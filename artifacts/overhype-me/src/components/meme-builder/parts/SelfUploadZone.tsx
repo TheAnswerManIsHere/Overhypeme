@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { cn } from "@/lib/utils";
-import { useUploadModeration } from "../hooks/useUploadModeration";
+import { useUploadModeration, type UploadState } from "../hooks/useUploadModeration";
+import { useUploadUnderWay } from "@/lib/uploadsUnderWay";
 import { UPLOAD_ERROR_COPY } from "../copy";
 import { LimitOffer } from "@/components/upgrade/LimitOffer";
 import { RefusedPhotoRetry } from "@/components/upgrade/RefusedPhotoRetry";
@@ -24,27 +25,29 @@ interface Props {
   storedUrl?: string | null;
 }
 
+interface Ended { file: File; sent: boolean; state: UploadState }
+
 export function SelfUploadZone({ photoFor, onUploaded, onUploadStart, allowReplace = true, storedUrl = null }: Props) {
   const { waiting, refused, forget } = useRefusedPhoto(photoFor);
-  const sent = useRef<File | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const [isDragging, setIsDragging] = useState(false);
-  const { status, error, image, upload, reset, failure } = useUploadModeration();
+  const { status, error, image, upload, reset, failure, adopt, howItEnded } = useUploadModeration();
+  const follow = useUploadUnderWay<Ended>(photoFor, {
+    onEnd: ({ file, sent, state }) => {
+      if (sent && state.image) { forget(); onUploaded(state.image.objectPath); }
+      else if (state.failure) refused(state.failure, file);
+    },
+    onTakenOver: (run) => void adopt(run.then((end) => end.state)),
+  });
 
   const handleFile = useCallback(
     async (file: File) => {
       onUploadStart?.();
       if (file !== waiting?.file) forget();
-      sent.current = file;
-      const result = await upload(file);
-      if (!result) return;
-      forget();
-      onUploaded(result.objectPath);
+      await follow(upload(file).then((sent): Ended => ({ file, sent: sent !== null, state: howItEnded() })));
     },
-    [upload, onUploaded, onUploadStart, waiting, forget],
+    [upload, howItEnded, follow, onUploadStart, waiting, forget],
   );
-  useEffect(() => { if (failure && sent.current) refused(failure, sent.current); }, [failure, refused]);
-
   const onChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     // A picker opened before the pause would otherwise upload once a file is chosen (#1109).
@@ -64,6 +67,7 @@ export function SelfUploadZone({ photoFor, onUploaded, onUploadStart, allowRepla
 
   return (
     <div
+      data-spot="photo"
       onDragOver={(e) => {
         e.preventDefault();
         setIsDragging(true);

@@ -20,10 +20,16 @@
 
 ## Frontend entry points (one builder)
 
-- **The fact page's wizard:** `components/meme-builder/wizard/MemeBuilderWizard.tsx`,
-  mounted by `pages/FactDetail.tsx` on `/facts/:id/meme`. It opens directly on
+- **The meme builder's page:** `components/meme-builder/wizard/MemeBuilderWizard.tsx`,
+  mounted by `artifacts/overhype-me/src/pages/MakingPage.tsx` on `/facts/:id/meme`,
+  for someone signed in alone. It and the Overhype page are pages of their own,
+  drawn on one shell (`artifacts/overhype-me/src/components/making/MakingShell.tsx`):
+  the document's one scroll, with the top row, the meme's preview and the make
+  button locked in view
+  ([`decisions.md`](./decisions.md), 2026-12-23). It opens directly on
   its image builder, `wizard/step2-image/Step2Image.tsx`; the image-or-video
-  first step went with video.
+  first step went with video. Where every make button leads, signed in or out,
+  is `artifacts/overhype-me/src/lib/makingAddress.ts`.
 - **The loop's "Make your own"** (launch Phase 6, increment 3; Q3: 3, Q4: 1):
   anyone but the owner of a meme (`pages/MemePage.tsx`) or an Overhype
   (`pages/OverhypePage.tsx`) gets one button, "Make your own" with "about
@@ -49,7 +55,7 @@
   sends it with the save as the meme's `name`
   and `pronouns`; `createMemeRecord` bakes those and falls back to the
   profile only when they are absent. The member's profile and a picture's
-  recorded subject are untouched. A signed-out builder shows no choice. The deleted remix builder's
+  recorded subject are untouched. The deleted remix builder's
   Legendary stylise toggle and "Try AI mode" upsell went with PuLID (see *AI
   image memes*).
 
@@ -72,7 +78,10 @@
   (`components/ai-picture/overhypeDraft.ts`). Finishing a piece of work removes
   its draft; signing out removes them all. Leaving for Pricing saves first, asks
   before anything the browser refuses to keep is lost, and brings the member back
-  to the control they left by (`artifacts/overhype-me/src/lib/leavingWork.ts`).
+  to the control they left by (`artifacts/overhype-me/src/lib/leavingWork.ts`). A
+  photo still uploading as the page is left goes on, and joins the draft or the
+  page come back to (`artifacts/overhype-me/src/lib/uploadsUnderWay.ts`); a full
+  page load ends it.
 
 The legacy meme studio (`MemeStudio.tsx`, its legacy builder, video tab and
 pickers, and the `VITE_MBFO_WIZARD` flag that chose between it and the wizard)
@@ -82,9 +91,8 @@ ledger: [`docs/retired/README.md`](../retired/README.md)). Its code and this
 doc's description of it are at the `pre-cut/legacy-meme-studio` tag.
 
 **Where the visibility (Public/Private) choice lives.** `VisibilityToggle`
-(`meme-builder/parts/VisibilityToggle.tsx`), rendered next to the save action
-in the wizard's image builder via `WizardPrimaryAction`'s `aboveAction` slot
-(`step2-image/Step2Image.tsx`).
+(`meme-builder/parts/VisibilityToggle.tsx`), the last of the image builder's choices
+(`step2-image/Step2Image.tsx`), with the watermark.
 It is set **at creation time only** — no route or UI changes a meme's
 visibility afterwards. The client's lock is tier-only —
 `tier !== "legendary"` — and does not consult the

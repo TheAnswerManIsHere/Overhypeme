@@ -21,7 +21,8 @@ import {
 } from "@/components/ui/AdminMediaInfo";
 import { ReactionRow } from "@/components/reactions/ReactionRow";
 import { makeYourOwnHref } from "@/lib/loop-journey";
-import { overhypePagePath } from "@/components/ai-picture/pictureApi";
+import { makingHref } from "@/lib/makingAddress";
+import { useSignedIn } from "@/hooks/use-make";
 import { ItemPageFrame } from "@/components/itemPage/ItemPageFrame";
 import { ItemActionsPanel } from "@/components/itemPage/ItemActionsPanel";
 import { itemActions, makeYourOwnKind, memeKind, type ItemViewer } from "@/components/itemPage/itemActions";
@@ -87,6 +88,7 @@ type MemeResult =
 export default function MemePage() {
   const [, params] = useRoute("/m/:slug");
   const { user, can } = useAuth();
+  const signedIn = useSignedIn();
   const slug = params?.slug ?? "";
 
   const { data: memeResult, isLoading, error, refetch } = useQuery<MemeResult>({
@@ -177,8 +179,8 @@ export default function MemePage() {
   // that is gone never opens an empty builder (#851, plan C2). Make your own
   // goes to the meme builder on this fact, or, on a meme built on an Overhype,
   // to the fact's Overhype page (Q4: 1), through sign-up when signed out.
-  const makeHref = fact ? makeYourOwnHref(makeYourOwnKind(kind), meme.factId, !!user) : null;
-  const overhypeItHref = fact ? overhypePagePath(meme.factId) : null;
+  const makeHref = fact ? makeYourOwnHref(makeYourOwnKind(kind), meme.factId, signedIn) : null;
+  const overhypeItHref = fact ? makingHref({ kind: "overhype", factId: meme.factId, signedIn, drawable: fact.canOverhype !== false }) : null;
 
   // #875 R3: visibility and delete from the meme's own page. A refusal (a read-only
   // pause, the Legendary gate) is worded from its code, never the server's text;

@@ -5,6 +5,7 @@
  * Who can see what is the server's (`GET /api/overhypes/:slug`, the meme
  * visibility rule): this page shows what it is given.
  */
+import { makingPath } from "@/lib/makingAddress";
 import { MissingItem, missingOf } from "@/components/MissingItem";
 import { pickVoiceLine, RETAINED_LINE } from "@/lib/voiceLines";
 import { useNoIndex } from "@/lib/useNoIndex";
@@ -28,6 +29,7 @@ import { useToast } from "@/hooks/use-toast";
 import { CACHED_COPY_NOTICE } from "@/lib/cachedCopyNotice";
 import { loginHrefFrom } from "@/lib/safe-return-to";
 import { makeYourOwnHref } from "@/lib/loop-journey";
+import { useSignedIn } from "@/hooks/use-make";
 import { ItemPageFrame } from "@/components/itemPage/ItemPageFrame";
 import { ItemActionsPanel } from "@/components/itemPage/ItemActionsPanel";
 import { itemActions, makeYourOwnKind, type ItemViewer } from "@/components/itemPage/itemActions";
@@ -87,6 +89,7 @@ export default function OverhypePage() {
 }
 
 function OverhypeView({ overhype: o, signedIn }: { overhype: OverhypeView; signedIn: boolean }) {
+  const known = useSignedIn();
   const [, setLocation] = useLocation();
   const search = useSearch();
   const queryClient = useQueryClient();
@@ -137,7 +140,7 @@ function OverhypeView({ overhype: o, signedIn }: { overhype: OverhypeView; signe
       aspectRatio: o.aspectRatio,
       caption: o.drawnAs ? { name: o.drawnAs.name, pronouns: o.drawnAs.pronouns } : null,
     });
-    setLocation(`/facts/${o.factId}/meme`);
+    setLocation(makingPath("meme", o.factId));
   };
 
   // The one decision both item pages render (plan PLAN_ITEM_PAGES.md).
@@ -180,7 +183,7 @@ function OverhypeView({ overhype: o, signedIn }: { overhype: OverhypeView; signe
             prefix="overhype"
             actions={actions}
             // Anyone but its maker goes to this fact's Overhype page, through sign-up when signed out (Q3: 3).
-            makeHref={makeYourOwnHref(makeYourOwnKind("overhype"), o.factId, signedIn)}
+            makeHref={makeYourOwnHref(makeYourOwnKind("overhype"), o.factId, known)}
             onShare={() => setShareOpen(true)}
             onMakePublic={() => { void setPublic(true); }}
             onTurnIntoMeme={turnIntoMeme}

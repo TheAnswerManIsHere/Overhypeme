@@ -13,6 +13,14 @@
 
 ---
 
+### 2026-12-23 · The meme builder and the Overhype page are pages, with only three things locked in view (W11, Issue #1566)
+
+- **Decision:** each is a page of its own with one scroll, the document's. Locked in view are the top row (the Hypium balance, Help, Report a Bug and X), the meme's preview, and the make button with its one line saying why it can't be pressed. Everything else scrolls. X goes to the fact, with the work kept. The site's header, tab bar and footer are not there, and nothing of the fact page runs behind. Signed out, a make button goes straight to Create account.
+- **Why:** David, on the ten-journey walk: *"We should not treat the meme builder as a modal. It should be it's own full-screen page."* The builder was a window over a live fact page, with scrolling areas inside each other, so getting back up was a fight.
+- **On Claude's recommendation:** a swipe that starts on the preview scrolls the page unless the photo can move that way; a failed press brings its message into view; a photo still uploading as the member leaves joins their work when it arrives.
+- **Reference:** [`PLAN_MAKING_PAGES.md`](../plans/PLAN_MAKING_PAGES.md); `artifacts/overhype-me/src/components/making/MakingShell.tsx`.
+- **Revisit if:** something else needs to stay in view: every locked pixel is taken from the form.
+
 ### 2026-12-23 · Anything that scrolls inside a page shows that it does (W15, Issue #1566)
 
 - **Decision:** every area that scrolls inside a page, on member and admin screens alike, shows a fade and an arrow at each edge with more beyond it, and nothing at an edge without. One component makes every such area, and the build refuses one made any other way.

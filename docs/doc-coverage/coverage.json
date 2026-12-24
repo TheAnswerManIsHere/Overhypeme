@@ -487,7 +487,6 @@
         "artifacts/overhype-me/src/components/facts/FactActionCluster.tsx",
         "artifacts/overhype-me/src/components/meme-builder/wizard/step2-image/Step2Image.tsx",
         "artifacts/overhype-me/src/components/meme-builder/wizard/step2-image/AiPictureSelector.tsx",
-        "artifacts/overhype-me/src/components/meme-builder/wizard/step2-image/GuestPhotoSignupPanel.tsx",
         "artifacts/overhype-me/src/components/meme-builder/wizard/step2-image/LockedPreview.tsx",
         "artifacts/api-server/src/routes/memes.ts#POST /memes"
       ]
@@ -2056,7 +2055,6 @@
         "artifacts/overhype-me/src/lib/image-upload.ts#uploadUserImage",
         "artifacts/overhype-me/src/components/meme-builder/parts/SelfUploadZone.tsx",
         "artifacts/overhype-me/src/components/meme-builder/hooks/useUploadModeration.ts",
-        "artifacts/overhype-me/src/components/meme-builder/wizard/step2-image/GuestPhotoSignupPanel.tsx",
         "artifacts/overhype-me/src/components/meme-builder/wizard/step2-image/Step2Image.tsx",
         "artifacts/overhype-me/src/components/meme-builder/wizard/step2-image/AiPictureSelector.tsx",
         "artifacts/overhype-me/src/lib/loop-journey.ts",

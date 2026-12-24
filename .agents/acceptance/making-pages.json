@@ -4,7 +4,7 @@
   "digests": [
     "f8dce2a58d6137ade903def14ff9c8cf2d03f804ba1337d843fdb89c556afae2"
   ],
-  "builtThrough": 1,
+  "builtThrough": 2,
   "helpers": [
     "artifacts/overhype-me/e2e/acceptance/makingPagesKit.ts"
   ],
@@ -39,7 +39,7 @@
     },
     "PI-3": {
       "increment": 2,
-      "state": "pending",
+      "state": "required",
       "tests": [
         {
           "file": "artifacts/overhype-me/e2e/acceptance/makingPages.spec.ts",
@@ -53,7 +53,7 @@
     },
     "PI-4": {
       "increment": 2,
-      "state": "pending",
+      "state": "required",
       "tests": [
         {
           "file": "artifacts/overhype-me/e2e/acceptance/makingPages.spec.ts",
@@ -63,7 +63,7 @@
     },
     "PI-5": {
       "increment": 2,
-      "state": "pending",
+      "state": "required",
       "tests": [
         {
           "file": "artifacts/overhype-me/e2e/acceptance/makingPages.spec.ts",
@@ -73,7 +73,7 @@
     },
     "PI-6": {
       "increment": 2,
-      "state": "pending",
+      "state": "required",
       "tests": [
         {
           "file": "artifacts/overhype-me/e2e/acceptance/makingPages.spec.ts",
@@ -83,7 +83,7 @@
     },
     "PI-7": {
       "increment": 2,
-      "state": "pending",
+      "state": "required",
       "tests": [
         {
           "file": "artifacts/overhype-me/e2e/acceptance/makingPages.spec.ts",
@@ -93,7 +93,7 @@
     },
     "PI-8": {
       "increment": 2,
-      "state": "pending",
+      "state": "required",
       "tests": [
         {
           "file": "artifacts/overhype-me/e2e/acceptance/makingPages.spec.ts",
@@ -107,7 +107,7 @@
     },
     "PI-9": {
       "increment": 2,
-      "state": "pending",
+      "state": "required",
       "tests": [
         {
           "file": "artifacts/overhype-me/e2e/acceptance/makingPages.spec.ts",
@@ -117,7 +117,7 @@
     },
     "PI-10": {
       "increment": 2,
-      "state": "pending",
+      "state": "required",
       "tests": [
         {
           "file": "artifacts/overhype-me/e2e/acceptance/makingPages.spec.ts",
@@ -167,7 +167,7 @@
     },
     "MNC-3": {
       "increment": 2,
-      "state": "pending",
+      "state": "required",
       "tests": [
         {
           "file": "artifacts/overhype-me/e2e/acceptance/makingPagesReal.spec.ts",

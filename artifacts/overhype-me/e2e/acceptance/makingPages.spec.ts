@@ -286,7 +286,9 @@ await expect.poll(() => footCue(page, make(page)), `${name}: nothing more at the
       if (meme) await adjustText(page).click();
       const roof = Math.max(...(await Promise.all(locked.filter((l) => l !== locked[1]).map((l) => boxOf(l)))).map((x) => x.y + x.height));
       const floor = (await boxOf(make(page))).y;
-      await page.evaluate(() => { window.scrollTo(0, 0); (document.activeElement as HTMLElement | null)?.blur(); });
+      // From the page's first stop: with nothing focused, a browser goes on from what was last clicked.
+      await id(page, "skip-link").focus();
+      await page.evaluate(() => window.scrollTo(0, 0));
       const hidden: string[] = [];
       const visited = new Set<string>();
       for (let i = 0; i < 120; i += 1) {
@@ -398,7 +400,7 @@ test.describe("on a first visit", () => {
         const row = await boxOf(closePage(page));
         const bug = page.locator('button[aria-label="Report a Bug"]').filter({ visible: true });
         const chip = id(page, "nav-credits-chip").filter({ visible: true });
-        const help = page.getByRole("button", { name: /^help/i }).filter({ visible: true });
+        const help = page.getByRole("button", { name: /^help for this page/i }).filter({ visible: true });
         for (const [what, control] of [["the balance", chip], ["Help", help], ["Report a Bug", bug]] as const) {
           await expect(control, `${name}: ${what}`).toHaveCount(1);
           const b = await boxOf(control);

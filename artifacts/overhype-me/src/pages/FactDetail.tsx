@@ -1,12 +1,13 @@
-import { useState, useEffect, useRef, Suspense } from "react";
+import { useState, useEffect, useRef } from "react";
+import MakingPage from "@/pages/MakingPage";
 import { MissingItem, missingOf } from "@/components/MissingItem";
 import { VoiceLine } from "@/components/VoiceLine";
 import { scrollBehavior } from "@/lib/motion";
 import { CreatorName } from "@/components/creators/CreatorName";
-import { useRoute, Link, useLocation, useSearch } from "wouter";
+import { useRoute, useLocation, useSearch } from "wouter";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 
-import { useGetFact, useListRelatedFacts, getGetFactQueryKey, getListRelatedFactsQueryKey } from "@workspace/api-client-react";
+import { useListRelatedFacts, getListRelatedFactsQueryKey } from "@workspace/api-client-react";
 import type { ReactionCounts, ViewerReactions } from "@workspace/api-client-react";
 import { FactCardList } from "@/components/facts/hero/FactCardList";
 import { CommunityGalleryEmpty, communityEmptyState } from "@/components/facts/GalleryEmpty";
@@ -14,7 +15,8 @@ import { FactComments } from "@/components/facts/FactComments";
 import { HeroFactCard } from "@/components/facts/hero/HeroFactCard";
 import { useHeroPictures } from "@/components/facts/hero/heroPictures";
 import { useAuth } from "@workspace/replit-auth-web";
-import { useWriter } from "@/hooks/use-writer";
+import { useFactAddress } from "@/hooks/use-fact-address";
+import { useMake } from "@/hooks/use-make";
 import { useFactExpansion } from "@/contexts/fact-expansion-context";
 import { Layout } from "@/components/layout/Layout";
 import { Button } from "@/components/ui/Button";
@@ -26,25 +28,14 @@ import { ImageCard } from "@/components/ui/ImageCard";
 import { OwnerItemTile } from "@/components/library/OwnerItemTile";
 import { ReactionRow } from "@/components/reactions/ReactionRow";
 import { cn } from "@/components/ui/Button";
-import { useAskBefore, useIdentityGate, useRenderIdentity } from "@/hooks/use-identity-gate";
+import { useAskBefore, useIdentityGate } from "@/hooks/use-identity-gate";
 import { FREE_SIGN_UP_LINE } from "@/lib/makeSignup";
-import { signupHrefFrom } from "@/lib/safe-return-to";
 
-import { lazyWithRetry } from "@/lib/lazy-retry";
 import { AdminMediaInfo, getFileNameFromUrl, getMimeTypeFromUrl } from "@/components/ui/AdminMediaInfo";
-import { roleToIdentity } from "@/components/meme-builder/integration/studioAdapter";
-import { overhypePagePath } from "@/components/ai-picture/pictureApi";
 import { ShareModal } from "@/components/ShareModal";
 import { ReportControl } from "@/components/reports/ReportControl";
 import { PausedWhenReadOnly } from "@/components/PausedWhenReadOnly";
 import { throwFailure } from "@/lib/failure-copy";
-
-const AiPictureFlow = lazyWithRetry(() =>
-  import("@/components/ai-picture/AiPictureFlow").then(m => ({ default: m.AiPictureFlow })),
-);
-const MemeBuilderWizard = lazyWithRetry(() =>
-  import("@/components/meme-builder/wizard").then(m => ({ default: m.MemeBuilderWizard })),
-);
 
 type MemeItem = {
   id: number;
@@ -76,55 +67,30 @@ async function fetchMemes(factId: number, visibility: "community" | "my-public" 
   return res.json() as Promise<{ memes: MemeItem[] }>;
 }
 
+/** The addresses under a fact that make something: pages of their own, chosen before any of the fact page is mounted. */
+const MAKING = new Set(["meme", "overhype", "picture"]);
+
 /** Each fact opens afresh: going straight from one to another never carries a comment, a half-made picture or a photo across. */
 export default function FactDetail() {
   const [, params] = useRoute("/facts/:id/:sub?");
+  if (MAKING.has(params?.sub ?? "")) return <MakingPage key={`${params?.id}/${params?.sub}`} />;
   return <FactPage key={params?.id} />;
 }
 
 function FactPage() {
-  const [, params] = useRoute("/facts/:id/:sub?");
-  // An address that is not a whole number is malformed, never fetched (Phase 17, increment 2).
-  const addressOk = /^[1-9]\d{0,15}$/.test(params?.id ?? "");
-  const factId = addressOk ? parseInt(params!.id!, 10) : 0;
-  const isMemeRoute = params?.sub === "meme";
-  // The Overhype page (plan PLAN_PHASE7_OVERHYPES.md §6): /facts/:id/overhype,
-  // optionally ?gag=<id> to start on a gag. The old /picture address redirects.
-  const isPictureRoute = params?.sub === "overhype";
-  const isOldPictureRoute = params?.sub === "picture";
-  const search = new URLSearchParams(useSearch());
-  const pictureGag = Number(search.get("gag")) || null;
-  // ?attempt=<id>: follow that Overhype of this fact from the start (a Library tile's progress page).
-  const pictureAttempt = Number(search.get("attempt")) || null;
-  // Fact of the Day's two buttons (launch Phase 12, increment 2): "Make it
-  // about someone" opens the Overhype page on Someone Else, and "Send this to a
-  // friend" opens this page's share dialog (?share=1).
-  const pictureWho = search.get("who") === "someone" ? "someone" : "me";
-  const shareOnArrival = search.get("share") === "1";
-  const [location, setLocation] = useLocation();
-  const { isAuthenticated, isLoading: authLoading, user, role, entitlements } = useAuth();
-  const writer = useWriter();
+  const { addressOk, factId, fact, factLoading, factError, refetchFact } = useFactAddress();
+  // "Send this to a friend", from Fact of the Day (launch Phase 12, increment 2), opens the share dialog (?share=1).
+  const shareOnArrival = new URLSearchParams(useSearch()).get("share") === "1";
+  const [, setLocation] = useLocation();
+  const { isAuthenticated, isLoading: authLoading, user, entitlements } = useAuth();
   const comments = useFactExpansion();
   // Told, not derived: whether this member may make a meme private (the Mine tab's hint and its offer).
   const canSetPrivate = entitlements?.["meme_private_visibility"]?.allowed === true;
 
-  const { data: fact, isLoading: factLoading, error: factError, refetch: refetchFact } = useGetFact(factId, {
-    // A load that failed is retried; an answer saying why the fact is missing is final.
-    query: { queryKey: getGetFactQueryKey(factId), enabled: !!factId, retry: (count, err) => count < 2 && missingOf(err).kind === "load_failed" }
-  });
   const heroPictures = useHeroPictures(factId ? [factId] : []);
-  // Asking to make a meme or an Overhype while signed out goes straight to
-  // Create account, which says why and returns here (Issue #1731, version 3).
+  // Its make buttons know whether it can be drawn, so they go straight to where they lead.
+  const { make } = useMake(factId, fact ? fact.canOverhype !== false : null);
   const searchString = useSearch();
-  useEffect(() => {
-    if (authLoading || isAuthenticated) return;
-    if (!(isMemeRoute || isPictureRoute || isOldPictureRoute)) return;
-    // A fact with nothing to draw yet keeps its own answer on the Overhype page
-    // (it offers a meme instead, Q26: 1), so that waits for the fact.
-    if (!isMemeRoute && (factLoading || fact?.canOverhype === false)) return;
-    setLocation(signupHrefFrom(`${location}${searchString ? `?${searchString}` : ""}`), { replace: true });
-  }, [authLoading, isAuthenticated, isMemeRoute, isPictureRoute, isOldPictureRoute, location, searchString, setLocation, factLoading, fact?.canOverhype]);
-
   // In the address, as the Library's tabs are, so coming back opens the tab they were on.
   const galleryTab: "community" | "mine" = isAuthenticated && new URLSearchParams(searchString).get("gallery") === "mine" ? "mine" : "community";
   const setGalleryTab = (tab: "community" | "mine") => {
@@ -139,12 +105,10 @@ function FactPage() {
 
   const belowFoldSentinelRef = useRef<HTMLDivElement>(null);
 
-  // A builder copies the identity once at mount, so a builder reached by its
-  // route waits until the identity sheet has a complete identity (#719). The
-  // fact itself waits too (identity-flow Phase 4): a visitor without a name
-  // sees the identity sheet over the loading surface, never a fact read as
-  // "__", and the page renders once the identity is ready.
-  const { builderReady, builderSeed, contentReady } = useIdentityGate();
+  // The fact waits for the identity (identity-flow Phase 4): a visitor without a name
+  // sees the identity sheet over the loading surface, never a fact read as "__",
+  // and the page renders once the identity is ready.
+  const { contentReady } = useIdentityGate();
 
   useEffect(() => {
     if (belowFoldMounted) return;
@@ -229,23 +193,9 @@ function FactPage() {
     authLoading ? [{ count: undefined, failed: false }] : isAuthenticated ? [galleryList(myPublicQuery), galleryList(myPrivateQuery)] : [],
   );
 
-  // What the fact renders with: the fallback in a tab that closed the sheet (#1557).
-  const { name, pronouns } = useRenderIdentity();
-
-  // Meme builder open state is derived from URL (/facts/:id/meme)
-  // so that mobile browsers reloading the tab re-open the builder automatically.
-
   // In-page actions on this page ask for a missing identity first, then run
   // (identity-flow Phase 3); navigations need nothing, the next page asks.
   const askBefore = useAskBefore();
-  const showMemeStudio = isMemeRoute && builderReady;
-  const openMemeStudio = () => {
-    setLocation(`/facts/${factId}/meme`);
-  };
-  const closeMemeStudio = () => {
-    setLocation(`/facts/${factId}`);
-    void queryClient.invalidateQueries({ queryKey: ["listFactMemes", factId] });
-  };
 
   // "Send this to a friend" from the email: the share dialog opens once, on
   // arrival, after the identity gate (as the card's own Share button does),
@@ -262,13 +212,6 @@ function FactPage() {
     window.history.replaceState(window.history.state, "", `${window.location.pathname}${rest ? `?${rest}` : ""}`);
     askBefore(() => setShareOpen(true));
   }, [shareOnArrival, contentReady, factId, fact, askBefore]);
-
-  // Signed out, only a fact with nothing to draw yet stays here, to offer a meme instead; it needs no name (Issue #1731, version 3).
-  const showPictureFlow = isPictureRoute && (builderReady || (!authLoading && !isAuthenticated && fact?.canOverhype === false));
-  const closePictureFlow = () => setLocation(`/facts/${factId}`);
-  useEffect(() => {
-    if (isOldPictureRoute) setLocation(overhypePagePath(factId, { gagId: pictureGag ?? undefined }), { replace: true });
-  }, [isOldPictureRoute, factId, pictureGag, setLocation]);
 
   async function handleDeleteMeme(slug: string) {
     const res = await fetch(`/api/memes/${slug}`, { method: "DELETE", credentials: "include" });
@@ -290,27 +233,6 @@ function FactPage() {
 
   return (
     <Layout>
-      {showPictureFlow && (
-        <Suspense fallback={null}>
-          <AiPictureFlow
-            factId={String(factId)}
-            factText={fact.text}
-            memberName={builderSeed.name || user?.displayName || ""}
-            memberPronouns={builderSeed.pronouns || (user as { pronouns?: string } | undefined)?.pronouns || "they/them"}
-            signedIn={roleToIdentity(role) !== "unregistered"}
-            verified={(user as { eligibility?: string } | undefined)?.eligibility !== "unverified"}
-            initialGagId={pictureGag}
-            initialWho={pictureWho}
-            initialAttemptId={pictureAttempt}
-            canSetPrivate={canSetPrivate}
-            canRemoveWatermark={entitlements?.["remove_watermark"]?.allowed === true}
-            drawable={fact.canOverhype !== false}
-            onMakeMeme={openMemeStudio}
-            onBack={closePictureFlow}
-            onFinished={(slug) => setLocation(`/o/${slug}`)}
-          />
-        </Suspense>
-      )}
       {shareOpen && (
         <ShareModal
           open
@@ -319,34 +241,6 @@ function FactPage() {
           factId={factId}
           factTemplate={fact.text}
         />
-      )}
-      {showMemeStudio && (
-        <Suspense fallback={null}>
-          <MemeBuilderWizard
-              factId={String(factId)}
-              factText={fact.text}
-              viewerContext={{
-                tier: roleToIdentity(role),
-                entitlements,
-                userId: writer ?? undefined,
-                name: user?.displayName ?? undefined,
-                pronouns: (user as { pronouns?: string } | undefined)?.pronouns ?? pronouns ?? undefined,
-                hasLibraryImages: role !== "anonymous" && role !== "unregistered",
-              }}
-              entryFlow="fact-detail"
-              initialName={builderSeed.name || undefined}
-              initialPronouns={builderSeed.pronouns || undefined}
-              onComplete={(result) => {
-                if (result.kind === "saved" && result.permalinkUrl) {
-                                void queryClient.invalidateQueries({ queryKey: ["listFactMemes", factId] });
-                  setLocation(result.permalinkUrl);
-                } else {
-                  closeMemeStudio();
-                }
-              }}
-              onCancel={closeMemeStudio}
-            />
-        </Suspense>
       )}
       <div className="max-w-4xl mx-auto px-4 py-12 md:py-20">
 
@@ -393,7 +287,7 @@ function FactPage() {
             <Button
               variant="primary"
               size="lg"
-              onClick={() => setLocation(overhypePagePath(factId))}
+              onClick={() => make("overhype")}
               className="w-full h-14 gap-3 shadow-[0_8px_20px_rgba(255,101,0,0.22)] tracking-widest"
               data-testid="fact-overhype-me"
             >
@@ -405,7 +299,7 @@ function FactPage() {
           <Button
             variant="secondary"
             size="lg"
-            onClick={() => openMemeStudio()}
+            onClick={() => make("meme")}
             className="w-full h-14 gap-3 tracking-widest"
             data-testid="fact-make-meme"
           >
@@ -549,7 +443,7 @@ function FactPage() {
                 <Button
                   variant="primary"
                   size="lg"
-                  onClick={() => openMemeStudio()}
+                  onClick={() => make("meme")}
                   className="gap-3 tracking-widest shadow-[0_8px_20px_rgba(255,101,0,0.22)]"
                 >
                   <Flame className="w-5 h-5" />

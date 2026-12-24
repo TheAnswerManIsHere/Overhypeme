@@ -12,6 +12,7 @@ import { USABLE_PHOTOS_LINE, isOfferedForOverhype } from "@/lib/usablePhotos";
 import { useReadOn } from "@/hooks/use-read-on";
 import { sizedPictureUrl } from "@/lib/pictureSize";
 import { Scroller } from "@/components/ui/Scroller";
+import { letUploadGo } from "@/lib/uploadsUnderWay";
 
 interface Props {
   selected: MyImageSource | null;
@@ -127,7 +128,7 @@ export function MyImagePicker({ selected, onSelect, onAutoSelect, onUploadStart,
             isProfile: r.isProfile,
           }))}
           isSelected={isSelectedObject}
-          onSelect={(objectPath) => onSelect({ kind: "library", objectPath })}
+          onSelect={(objectPath) => { letUploadGo(photoFor); onSelect({ kind: "library", objectPath }); }}
           emptyText={library.hasMore ? "Some of your photos didn't load." : leftOut > 0 ? "None of your photos can be used for an Overhype. Upload one that can." : forSomeoneElse ? "No stored photos to use yet. Upload one of them instead." : <VoiceLine k="builderNoPhotos" />}
         />
       )}

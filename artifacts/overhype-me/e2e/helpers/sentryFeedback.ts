@@ -59,16 +59,6 @@ export async function tappableAcross(page: Page, locator: Locator): Promise<bool
   );
 }
 
-/**
- * Scrolls `scroller` so `target`'s middle sits level with `over`'s middle:
- * the position where a floating button would cover it, whether or not the
- * floating button is shown now.
- */
-export async function scrollLevelWith(scroller: Locator, target: Locator, over: Locator): Promise<void> {
-  const [t, o] = [await boxOf(target, "the target"), await boxOf(over, "the element it is levelled with")];
-  await scroller.evaluate((el, dy) => { el.scrollTop += dy; }, (t.y + t.height / 2) - (o.y + o.height / 2));
-}
-
 /** What holds focus inside Sentry's form: the focused element's tag and label, or null when focus is outside the form. */
 export async function focusInForm(page: Page): Promise<string | null> {
   return page.evaluate(() => {

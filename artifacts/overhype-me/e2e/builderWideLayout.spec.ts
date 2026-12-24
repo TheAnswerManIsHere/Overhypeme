@@ -95,7 +95,7 @@ test.describe("Meme builder on wide screens (Issue #850)", () => {
     { name: "iPad on its side", width: 1180, height: 820, factId: 851 },
     { name: "small phone on its side", width: 667, height: 375, factId: 861 },
   ]) {
-    test(`${vp.name} (${vp.width}x${vp.height}): the controls scroll on their own, and Make my meme stays in view with Advanced options open and Private chosen`, async ({ page }) => {
+    test(`${vp.name} (${vp.width}x${vp.height}): the page scrolls the controls past the preview, and Make my meme stays in view with Advanced options open and Private chosen`, async ({ page }) => {
       await page.setViewportSize(vp);
       await openBuilder(page, vp.factId);
       await expect(page.locator('[data-layout="wide"]')).toBeVisible();
@@ -104,12 +104,10 @@ test.describe("Meme builder on wide screens (Issue #850)", () => {
       await page.getByTestId("adjust-text-trigger").click();
       await page.getByTestId("advanced-options-trigger").click();
 
-      const scroller = page.getByTestId("builder-controls-scroll");
       const canvas = page.locator('canvas[aria-label="Meme preview"]');
       const before = await box(canvas);
-      expect(await scroller.evaluate((el) => el.scrollHeight > el.clientHeight)).toBe(true);
-      await scroller.evaluate((el) => el.scrollTo({ top: el.scrollHeight }));
-      await expect.poll(() => scroller.evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
+      await page.evaluate(() => window.scrollTo({ top: document.documentElement.scrollHeight, behavior: "instant" }));
+      await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
 
       // The preview did not move with the controls.
       const after = await box(canvas);
@@ -117,12 +115,11 @@ test.describe("Meme builder on wide screens (Issue #850)", () => {
       expect(after.height).toBeCloseTo(before.height, 0);
 
       // Make my meme is fully on screen, and the last control clears it.
-      const action = page.getByTestId("wizard-primary-action");
+      const action = page.getByTestId("making-foot");
       const actionBox = await box(action);
       expect(actionBox.y + actionBox.height).toBeLessThanOrEqual(vp.height + 1);
       await expect(page.getByRole("button", { name: "Make my meme" })).toBeInViewport();
-      const lastControl = scroller.locator(":scope > div > *").last();
-      const lastBox = await box(lastControl);
+      const lastBox = await box(page.getByTestId("watermark-checkbox"));
       expect(lastBox.y + lastBox.height).toBeLessThanOrEqual(actionBox.y + 1);
       // The action spans the controls column only, never the preview.
       const controlsCol = await box(page.getByTestId("builder-controls-column"));
@@ -140,7 +137,7 @@ test.describe("Meme builder on wide screens (Issue #850)", () => {
       await expect(page.getByTestId("builder-controls-column")).toHaveCount(0);
       // The preview sits above the controls.
       const canvas = await box(page.locator('canvas[aria-label="Meme preview"]'));
-      const controls = await box(page.getByTestId("builder-controls-scroll"));
+      const controls = await box(page.getByTestId("caption-who-me"));
       expect(canvas.y + canvas.height).toBeLessThanOrEqual(controls.y + 1);
     });
   }
@@ -268,18 +265,39 @@ test.describe("Meme builder on wide screens (Issue #850)", () => {
     // The member's photo picker (a builder is for members, Issue #1731, version 3).
     const photoPanel = await page.locator('[data-testid^="picker-tab-"]').first().elementHandle();
     const optionsTrigger = await page.getByTestId("advanced-options-trigger").elementHandle();
-    const controlsScroll = await page.getByTestId("builder-controls-scroll").elementHandle();
-    expect(photoPanel && optionsTrigger && controlsScroll).toBeTruthy();
+    const captionWho = await page.getByTestId("caption-who-me").elementHandle();
+    expect(photoPanel && optionsTrigger && captionWho).toBeTruthy();
 
     await page.setViewportSize({ width: 820, height: 1180 });
     await expect(page.locator('[data-layout="stacked"]')).toBeVisible();
     await page.setViewportSize({ width: 1180, height: 820 });
     await expect(page.locator('[data-layout="wide"]')).toBeVisible();
 
-    for (const el of [photoPanel!, optionsTrigger!, controlsScroll!]) {
+    for (const el of [photoPanel!, optionsTrigger!, captionWho!]) {
       expect(await el.evaluate((node) => node.isConnected)).toBe(true);
     }
     await expect(page.getByTestId("advanced-options-trigger")).toHaveAttribute("aria-expanded", "true");
   });
 
+  // docs/plans/PLAN_MAKING_PAGES.md: the page's own Escape, and nothing of it left behind on the next page.
+  test("Escape closes an open tip first and then the builder, whose hold on the document goes with it", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await seedIdentity(page);
+    await stubPublicFacts(page, { facts: [factDetail({ id: 856, text: FACT_TEXT })] });
+    await page.goto("/facts/856");
+    const held = () => page.evaluate(() => { const s = getComputedStyle(document.documentElement); return [s.scrollPaddingTop, s.scrollPaddingBottom, getComputedStyle(document.body).paddingBottom, document.documentElement.style.cssText.includes("--making")]; });
+    await expect(page.getByTestId("hero-fact-card").first()).toBeVisible();
+    const before = await held();
+    await page.getByTestId("fact-make-meme").click();
+    await expect(page.getByRole("button", { name: "Make my meme" })).toBeVisible();
+    expect(await held()).not.toEqual(before);
+    await page.getByTestId("meme-visibility-public").scrollIntoViewIfNeeded();
+    await page.getByRole("button", { name: /^Help: / }).first().click();
+    await page.keyboard.press("Escape");
+    await expect(page.getByTestId("meme-builder-wizard"), "the tip's to close, not the page").toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(page).toHaveURL(/\/facts\/856$/);
+    await expect(page.getByTestId("hero-fact-card").first()).toBeVisible();
+    expect(await held()).toEqual(before);
+  });
 });
