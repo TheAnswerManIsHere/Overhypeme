@@ -327,6 +327,18 @@ describe("the lists on other pages, whose ends are the page's own (Issue #2202),
     expect(y).toBe(left);
   });
 
+  it("a finger put down mid-glide holds the page where it is", () => {
+    openShortOf(0);
+    swipe(700, 560);
+    wait(80);
+    swipe(500, 500, () => {
+      const caught = y;
+      expect(caught).toBeLessThan(rest(1) - 10);
+      wait(600);
+      expect(y).toBe(caught);
+    });
+  });
+
   it("the page drawing itself again mid-glide neither stops nor hurries the glide", () => {
     const page = openShortOf(0);
     swipe(700, 560);
