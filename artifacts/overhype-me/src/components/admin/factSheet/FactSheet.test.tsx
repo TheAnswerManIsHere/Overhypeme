@@ -253,6 +253,7 @@ describe("FactSheet", () => {
     const note = screen.getByRole("textbox", { name: "Humor note" });
     expect((note as HTMLTextAreaElement).value).toBe("The joke is who blinks first.");
     expect((screen.getByTestId("sheet-save-note") as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.getByTestId("sheet-humor-note").textContent).toContain("the published gags stay as they are");
     expect((screen.getByTestId("reading-research")).textContent).toContain("out-stared");
     expect(await screen.findByTestId("fact-taxonomy-panel")).toBeTruthy();
 
@@ -273,13 +274,17 @@ describe("FactSheet", () => {
   });
 
   it("Deactivate asks first, then deactivates and reloads", async () => {
-    const calls = stub();
+    const calls = stub(SHEET, { sheetAfterAction: { ...SHEET, isActive: false } });
     const { onChanged } = open();
     fireEvent.click(await screen.findByTestId("deactivate-fact-button"));
-    expect(screen.getByTestId("sheet-deactivate-confirm").textContent).toContain("unpublished changes");
+    const asks = screen.getByTestId("sheet-deactivate-confirm").textContent;
+    expect(asks).toContain("unpublished changes");
+    expect(asks).toContain("It can be reactivated later.");
     fireEvent.click(screen.getByTestId("deactivate-fact-confirm"));
     await waitFor(() => expect(onChanged).toHaveBeenCalled());
     expect(calls.some((c) => c.method === "POST" && c.url.endsWith("/api/admin/facts/42/deactivate"))).toBe(true);
+    await waitFor(() => expect(screen.getByTestId("sheet-status").textContent).toContain("Deactivated"));
+    expect(screen.queryByTestId("deactivate-fact-button")).toBeNull();
   });
 
   it("a deactivated fact offers Reactivate, not Deactivate", async () => {
