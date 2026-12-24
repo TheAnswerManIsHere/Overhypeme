@@ -98,6 +98,12 @@ const RETIRED: Record<string, Array<[Method, string]>> = {
     ["delete", "/api/facts/1/links/1"],
     ["get", "/api/admin/resource-governance"],
   ],
+  "the review page's old actions": [
+    ["post", "/api/admin/reviews/1/enrich"],
+    ["patch", "/api/admin/reviews/1/staging-enrichment"],
+    ["post", "/api/admin/reviews/1/withdraw"],
+    ["post", "/api/admin/reviews/1/approve-variant"],
+  ],
   "the admin's old fact, taxonomy and account tools": [
     ["patch", "/api/admin/facts/1"],
     ["get", "/api/admin/facts/1/text-edit-history"],

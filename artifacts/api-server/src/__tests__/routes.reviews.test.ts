@@ -750,18 +750,6 @@ describe("POST /admin/reviews/:id/reject", () => {
   });
 });
 
-describe("POST /admin/reviews/:id/approve-variant — retired with variants", () => {
-  it("no longer exists", async () => {
-    const adminId = await createTestUser({ isAdmin: true });
-    const sid = await bearerForUser(adminId, { isAdmin: true });
-    const res = await request(makeApp())
-      .post("/admin/reviews/1/approve-variant")
-      .set("authorization", `Bearer ${sid}`)
-      .send({ parentFactId: 1 });
-    assert.equal(res.status, 404);
-  });
-});
-
 // ── Approval renderability gating (no synchronous preflight) ──────────────
 //
 // Approval makes NO model or compiler call of its own: renderability is shown
@@ -945,6 +933,7 @@ describe("POST /admin/reviews/:id/approve-for-production", () => {
       .set("authorization", `Bearer ${sid}`)
       .send({});
     assert.equal(res.status, 409);
+    assert.equal(res.body.code, "REVIEW_MOVED", "refused for its step, not for having no staging fact");
   });
 
   it("leaves the staging fact's stored taxonomy as it is through approval", async () => {
@@ -1383,17 +1372,6 @@ describe("reject from every step (PLAN_FACT_LIFECYCLE_REBUILD.md item 13)", () =
     const gags = await db.select().from(factGagsTable).where(eq(factGagsTable.factId, staging.id));
     assert.equal(gags.length, 1);
   });
-});
-
-describe("retired review routes are gone (Deprecated means removed)", () => {
-  for (const [method, path] of [["post", "/admin/reviews/123/enrich"], ["patch", "/admin/reviews/123/staging-enrichment"], ["post", "/admin/reviews/123/withdraw"]] as const) {
-    it(`${method.toUpperCase()} ${path} no longer exists`, async () => {
-      const adminId = await createTestUser({ isAdmin: true });
-      const sid = await bearerForUser(adminId, { isAdmin: true });
-      const res = await request(makeApp())[method](path).set("authorization", `Bearer ${sid}`).send({});
-      assert.equal(res.status, 404);
-    });
-  }
 });
 
 describe("GET /activity-feed", () => {

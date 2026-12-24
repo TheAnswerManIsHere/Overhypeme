@@ -203,12 +203,12 @@ describe("child-safety disposal", () => {
     // An open copyright-style report whose copy claim is already satisfied.
     await resetLimits();
     await submitReport(legal({ kind: "meme", key: m.slug, category: "about_me" }), asReq(null));
-    assert.equal((await disposeChildSafetyMaterial({ storage: remover(), only: only(m.id) })).destroyed, 0, "an open report keeps it");
+    assert.deepEqual(await disposeChildSafetyMaterial({ storage: remover(), only: only(m.id) }), { destroyed: 0, failed: 0 }, "an open report keeps it");
     await db.update(contentReportsTable).set({ status: "closed", closedAt: new Date() })
       .where(and(eq(contentReportsTable.targetKind, "meme"), eq(contentReportsTable.targetKey, String(m.id))));
     // Another report's claim, not yet satisfied.
     await db.insert(preservationClaimsTable).values({ targetKind: "meme", targetKey: String(m.id), kind: "copy", material: { objectPaths: [m.filePath] } });
-    assert.equal((await disposeChildSafetyMaterial({ storage: remover(), only: only(m.id) })).destroyed, 0, "an unsatisfied claim keeps it");
+    assert.deepEqual(await disposeChildSafetyMaterial({ storage: remover(), only: only(m.id) }), { destroyed: 0, failed: 0 }, "an unsatisfied claim keeps it, never a failure to retry");
     assert.equal((await db.select().from(memesTable).where(eq(memesTable.id, m.id))).length, 1);
   });
 
