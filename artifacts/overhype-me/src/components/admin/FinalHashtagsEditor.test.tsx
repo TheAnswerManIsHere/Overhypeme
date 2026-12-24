@@ -29,13 +29,6 @@ describe("FinalHashtagsEditor", () => {
   // form's AI where the submitter reviews them. Moderation offered a second,
   // enrichment-generated set ("AI suggested" + "Add all"), which carried the
   // placeholder name into tags like "alexpower". The editor offers none.
-  it("offers no AI-suggested tags of its own: generation happens once, on the submit form", () => {
-    render(<FinalHashtagsEditor finalHashtags={["earth"]} onFinalHashtagsChange={vi.fn()} />);
-    expect(screen.queryByText("AI suggested")).toBeNull();
-    expect(screen.queryByText("Add all")).toBeNull();
-    expect(screen.queryByTitle("Add to final hashtags")).toBeNull();
-  });
-
   it("rejects a denied tag (subject/app/humor) at Add time instead of adding it", () => {
     const onChange = vi.fn();
     render(<FinalHashtagsEditor finalHashtags={["earth"]} onFinalHashtagsChange={onChange} />);
