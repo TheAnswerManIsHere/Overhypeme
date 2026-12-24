@@ -80,7 +80,7 @@ export async function present(v: Verified, around: Around): Promise<void> {
       if (!turn || givenWay) { around.say(false); return; }
       const name = around.account()!.name, purchase = v.purchase;
       const how = await new Promise<"ended" | "left">((done) => {
-        leave = stage.celebrate({ direction: DIRECTIONS[dealShow(turn.seed, DIRECTIONS.length, turn.ordinal)]!, purchase, name, turn: turn.ordinal, device: matchMedia("(prefers-reduced-motion: reduce)").matches ? "reduced" : "full", onClosed: done });
+        leave = stage.celebrate({ direction: DIRECTIONS[dealShow(turn.seed, DIRECTIONS.length, turn.ordinal)]!, purchase, name, turn: turn.ordinal, reduced: matchMedia("(prefers-reduced-motion: reduce)").matches, onClosed: done });
       });
       if (how === "left" && mine()) around.say(true);
     } finally { db.close(); }
