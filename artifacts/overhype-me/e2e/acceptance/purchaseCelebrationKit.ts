@@ -139,11 +139,11 @@ export async function payUntouched(page: Page): Promise<void> {
   await cardForm(page);
   await page.getByTestId("stripe-stub-pay").evaluate((b) => { (b as HTMLButtonElement).click(); });
 }
-/** From a page inside the app to paid, by the footer's Pricing link. */
+/** From a page inside the app to paid, by the footer's Pricing link, or on the two making pages, which have no footer, by the Hypium balance. */
 export async function buyFrom(page: Page, at: string | null, what: Purchase): Promise<void> {
   if (at !== null) await page.goto(at);
   // The link itself, wherever this page's own bars leave it on a small screen.
-  await page.getByTestId("footer-pricing").evaluate((link) => { (link as HTMLAnchorElement).click(); });
+  await page.locator("[data-testid=footer-pricing], [data-making-page] [data-testid=nav-credits-chip]").evaluate((way) => { (way as HTMLElement).click(); });
   await choose(page, what);
   await payUntouched(page);
 }
