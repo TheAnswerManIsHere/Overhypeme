@@ -1,0 +1,14 @@
+{
+  "sections": {
+    "manual/10-payments-and-membership.md#How it works > For the admin": {
+      "sources": {
+        "artifacts/overhype-me/src/pages/admin/StripeOffersPanel.tsx": "a5a316e3e21df3e3c395b8296b3f57887361002ac16a48b6d97014ef68f06695"
+      }
+    },
+    "manual/11-admin-console.md#How it works > Money": {
+      "sources": {
+        "artifacts/overhype-me/src/pages/admin/StripeOffersPanel.tsx": "a5a316e3e21df3e3c395b8296b3f57887361002ac16a48b6d97014ef68f06695"
+      }
+    }
+  }
+}

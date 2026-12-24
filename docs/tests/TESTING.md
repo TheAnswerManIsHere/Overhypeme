@@ -198,9 +198,11 @@ the admin keyboard journeys (`a11yAdminJourneys.spec.ts`: every form and
 multi-step flow on the admin screens rebuilt after increment 2a, completed with
 the keyboard alone and walked with its data in); `e2e:surfaces`
 is the admin-surface suite drained out of the UAT documents (Queue Health and
-Admin Help) plus the member keyboard journeys (`a11yJourneys.spec.ts`: every
-form and multi-step flow on the member screens completed with the keyboard
-alone), moved there in CI Phase 2a to even out the shards. They are separate scripts rather than one so a red build names
+Admin Help) plus the member keyboard journeys (`a11yJourneys.spec.ts`: the
+forms and flows where our code decides where focus goes after a key is pressed,
+completed with the keyboard alone; that a click's action also answers a key,
+and a tab group the arrow keys, is `src/__tests__/keyboardHandlers.guard.test.ts`'s,
+for every screen), moved there in CI Phase 2a to even out the shards. They are separate scripts rather than one so a red build names
 which suite broke — but a developer following this page should exercise
 everything the gate does, or the local check quietly covers less than CI.
 
