@@ -1,0 +1,85 @@
+{
+  "sections": {
+    "help/facts.md#How do I share a fact with a friend?": {
+      "sources": {
+        "artifacts/overhype-me/src/components/share/ShareOptions.tsx#ShareOptions": "bcdf0f4c2a55986512afaae60c99a9dca69ab27b488eab7971c429106bcd7246"
+      }
+    },
+    "help/facts.md#What are the Community and Mine tabs?": {
+      "sources": {
+        "artifacts/overhype-me/src/pages/FactDetail.tsx": "1bce89a7e79582e3895c4230562de5349661439aababbf357b8f7419a5699f98"
+      }
+    },
+    "help/facts.md#What's the difference between Overhype me and Make a meme?": {
+      "sources": {
+        "artifacts/overhype-me/src/pages/FactDetail.tsx": "1bce89a7e79582e3895c4230562de5349661439aababbf357b8f7419a5699f98"
+      }
+    },
+    "help/facts.md#_intro": {
+      "sources": {
+        "artifacts/overhype-me/src/pages/FactDetail.tsx": "1bce89a7e79582e3895c4230562de5349661439aababbf357b8f7419a5699f98"
+      }
+    },
+    "help/finding-facts.md#What's in my Library?": {
+      "sources": {
+        "artifacts/overhype-me/src/pages/Library.tsx#Library": "3b31851e30905d22250dc83d0f526adbc1daecb4f8d8c475f1f4064073a9361a"
+      }
+    },
+    "help/making-memes.md#What can I do on a meme's page?": {
+      "text": "9eb380bca49a1b1f388c9a0a0bf1fc27314744445ac256c5310a4e74465acef7",
+      "sources": {
+        "artifacts/overhype-me/src/pages/MemePage.tsx": "9d8b76f8fadf9d00020d3f875e083d790e5be9b1dfd5a0e441a68c4f54987f08"
+      }
+    },
+    "help/making-memes.md#_intro": {
+      "sources": {
+        "artifacts/overhype-me/src/pages/MemePage.tsx": "9d8b76f8fadf9d00020d3f875e083d790e5be9b1dfd5a0e441a68c4f54987f08"
+      }
+    },
+    "help/overhypes.md#Can I return an Overhype I'm not happy with?": {
+      "sources": {
+        "artifacts/overhype-me/src/components/library/OwnerItemTile.tsx": "9f62f79cfbb581e9e2cbf9418ee142ef2e894ba1314a04365dd84a984177cfeb"
+      }
+    },
+    "help/overhypes.md#What can I do on an Overhype's page?": {
+      "text": "4564ae67aaf5d9954e07d9f8d1ca125ff1befade6fb887464efbd30b09d82f3e",
+      "sources": {
+        "artifacts/overhype-me/src/pages/OverhypePage.tsx": "9e030ca2ccbfea7a3d208071c0f190f82786d28e94967c3c29052131cd51f3a1"
+      }
+    },
+    "help/overhypes.md#What happens to my Overhype if its fact is taken off the site?": {
+      "sources": {
+        "artifacts/overhype-me/src/pages/OverhypePage.tsx": "9e030ca2ccbfea7a3d208071c0f190f82786d28e94967c3c29052131cd51f3a1"
+      }
+    },
+    "manual/6-meme-and-video-studio.md#How it works > Building a background": {
+      "sources": {
+        "artifacts/overhype-me/src/pages/FactDetail.tsx": "1bce89a7e79582e3895c4230562de5349661439aababbf357b8f7419a5699f98"
+      }
+    },
+    "manual/7-public-site-and-sharing.md#Boundaries & known limitations": {
+      "sources": {
+        "artifacts/overhype-me/src/pages/MemePage.tsx#MemePage": "47ab3a43e7549190ba40c5f03144100bf18162348037d66029d0fa0bf77750ab"
+      }
+    },
+    "manual/7-public-site-and-sharing.md#How it works > Sharing a meme makes a rich preview everywhere else": {
+      "text": "efb8c15454ae90e9822c9bb787fe2be9f0f81670350ac29a4aab949391d5601d",
+      "sources": {
+        "artifacts/overhype-me/src/components/share/MemeShareModal.tsx": "1d69f20520368f3cab4641599aec563eaaa4cb8994f99905f35f8a7e4c7d1fb6",
+        "artifacts/overhype-me/src/components/share/ShareOptions.tsx#ShareOptions": "bcdf0f4c2a55986512afaae60c99a9dca69ab27b488eab7971c429106bcd7246",
+        "artifacts/overhype-me/src/pages/MemePage.tsx#MemePage": "47ab3a43e7549190ba40c5f03144100bf18162348037d66029d0fa0bf77750ab"
+      }
+    },
+    "manual/7-public-site-and-sharing.md#What it does": {
+      "sources": {
+        "artifacts/overhype-me/src/components/share/MemeShareModal.tsx": "1d69f20520368f3cab4641599aec563eaaa4cb8994f99905f35f8a7e4c7d1fb6",
+        "artifacts/overhype-me/src/components/share/ShareOptions.tsx#ShareOptions": "bcdf0f4c2a55986512afaae60c99a9dca69ab27b488eab7971c429106bcd7246"
+      }
+    },
+    "manual/7-public-site-and-sharing.md#Why it works this way": {
+      "sources": {
+        "artifacts/overhype-me/src/components/share/MemeShareModal.tsx": "1d69f20520368f3cab4641599aec563eaaa4cb8994f99905f35f8a7e4c7d1fb6"
+      }
+    }
+  }
+}
