@@ -213,14 +213,18 @@ missing `catch`) was broken by hand.
 | **The child-safety quarantine tests ran nowhere**, CI included: they skipped themselves unless a real bucket was configured. Nothing tested directly that a picture we must report is kept, or that its report is made | They run against the storage double. 12 faults, all noticed: evidence lost or stored elsewhere, no report owed, the uploader's details or request lost, a storage failure ignored |
 | **Nothing tested that a known child-abuse match reaches the upload route as a match**: the test there only checked that a function exists | It checks a match and a clean picture. With a match called clean, it alone fails in its file |
 | **The audit ledger's status was read after other tests had put its guard back**, so a guard weak from the start went unseen | It is read first. A guard that can be bypassed, and one that runs as its owner, are both noticed now |
-| **Tests replayed old migrations.** A merged migration never changes and never runs again (integrator's ruling on the issue). Those up to 0112 sit behind the schema baseline: with all 113 files blanked, a new database comes out the same | 38 files, 36 of the 57 tests in `migrations.0097`, and the replays inside other files are gone. So are the helpers that rebuilt old schemas |
+| **Tests replayed old migrations.** A merged migration never changes and never runs again (integrator's ruling on the issue). Those up to 0112 sit behind the schema baseline: with all 113 files blanked, a new database comes out the same | 38 files, 36 of the 57 tests in `migrations.0097`, and the replays inside other files are gone. The 21 kept there, with `databaseRules.test.ts`, notice all 16 ways the audit ledger was weakened; the old file missed seven. So are the helpers that rebuilt old schemas |
 | **Those tests hardly noticed the rules they added**, because running the migration again put a missing rule back first. With 33 rules dropped from the database one at a time, they noticed 4 | `databaseRules.test.ts` tests the rules where they stand, and notices all 33 |
 | **56 tests that a removed route "answers 404" could mostly not fail**: a restored route answers 404 too, for a record it cannot find. Two of the routes brought back that way went unnoticed | One table in `retiredRoutes.test.ts` asks whether any handler answers. Six routes brought back, all noticed |
 | **Two tests that Profile and the admin page ignore the adult-content setting** checked a column that no longer exists | Removed. With either page taking the setting, the source scan beside them fails |
 | The picture-log purge's second test asserted nothing about what was deleted | It checks a row a day short of the limit |
 | **`migration0142` passed only beside `migration0151`**, which left behind the columns it needed | Found before the ruling above; the file is gone |
-| **Eight files changed settings for every test in the same process**: stand-ins, the site address, the storage folder. A shard is one process, so adding or removing any file could break another | Scoped to their own suites. Two more, in A1's and A3's sections, were reported to them |
-| **Six suites spent most of their time drawing the invisible watermark**, a neural network at about a second a picture, and never looked at it | They leave it out (`helpers/unmarkedPictures.ts`, and one test-only switch in `watermark.ts`). Three watermark faults are noticed by the same tests as before |
+| **Eight files changed settings for every test in the same process**: stand-ins, the site address, the storage folder. A shard is one process, so adding or removing any file could break another | Scoped to their own suites. Two more, in A1's and A3's sections, were reported to them. The rest were wrapped when the sections were combined |
+| **Six suites spent most of their time drawing the invisible watermark**, a neural network at about a second a picture, and never looked at it | They leave it out (`helpers/unmarkedPictures.ts`, and one test-only switch in `watermark.ts`). Three watermark faults are noticed by the same tests as before. On one busy machine the six took 250 seconds, and take 72 |
+| **Four admin tests could not see an admin page left open to every member**: the Stripe check, its repair, the price list's apply, and a child-safety hold. Their ordinary member had no invite, so the invite check gave the same refusal first | The member is invited. With the admin check taken off each route, its test fails |
+| **Five "two at once" tests passed with the protection removed**, since the two requests rarely met: a password reset, a Google picture answer, an account let in, a safety case recovered, the health record | The row is held until both wait for it. Each fails with its protection removed. Six more were tried the same way and already noticed |
+| **"The Safety summary reads the last successful run"** never had a failed run to tell it from | A later failed run is added. Showing the last run instead fails it |
+| **Five tests rehearsed the retirement of the old database login**, done on production on 2026-11-27 (Issue #1306) | One test stays, in `ownerLogin.test.ts`: the server starts and works as the database's owner, not a superuser. Three faults are noticed there and nowhere else |
 
 ### Seen to notice only by hand
 
@@ -236,6 +240,50 @@ missing `catch`) was broken by hand.
 | The meme's name colour and mark | another colour; another font |
 | A picture's subject is a person or a pet | a vehicle offered in each of four prompts and lists |
 | An alert that fails changes nothing else | the failure let through |
+| A photo confirmation's words belong to one version | the words changed under the same version |
+| Read-only mode lets the right writes through | a write nobody classified; an admin write without its check; the gate placed ahead of Stripe's webhook; "off" lost on a failed refresh |
+| The database refuses a filed case with no retention date | the rule dropped |
+| Every file that handles a meme's or a photo's file is listed | a file that handles one, unlisted |
+| Members-only looks | the check at the spend, before the photo check, for Legendary and for a missing entitlement; the picker locking nothing |
+| Untagged and archived products are left alone in Stripe | an archived product counted as on sale; an untagged one counted as ours |
+| The health record's 30 days match the retention schedule | the schedule changed |
+| An invited account may contribute, and an admin needs no invite | invites not read; the admin not exempt |
+
+### Removed files, and why
+
+51 files, one line each for its reason. What still stood moved to
+`databaseRules.test.ts` unless another place is named.
+
+**They only replayed a migration behind the schema baseline**, which no new
+database runs:
+
+- `migration.stripRetiredViolenceModifiers` (0073), `migration.stripRetiredTextModifiers` (0082)
+- `membershipConfigSeeds`: compared 0095's starting settings with the code's
+
+**They checked that a removed route answers 404, and replayed its migration.**
+The routes are in `retiredRoutes.test.ts`:
+
+- `phase4.merchRemoval`, `phase4.orphansRemoval`, `phase4.pulidRemoval`,
+  `phase4.routeStatsRemoval`, `phase4.videoRemoval`. The table keeps the last
+  one's looks list and the second's links on a fact
+- `phase4.stockRemoval`, `phase4.templateRemoval`: that a meme cannot be made from
+  either picture is in `retiredImageSources.test.ts`
+- `phase4.debugModeRemoval`: how a setting is read is in `adminConfig.getters.test.ts`
+- `phase4.legacyStudioRemoval`: the staged fact's job is in `firstTimeStagingPrep.test.ts`
+
+**They tested a merged migration's one-time step**, which never runs again:
+
+- AI settings, gags and engines: 0138, 0139, 0140, 0142, 0143, 0145, 0146, 0151,
+  0152, 0157, 0164, 0170, 0171, 0248
+- Facts, moderation and taxonomy: 0155, 0159, 0160, 0167to0169, 0212_0213
+- Accounts, members and settings: 0163, 0166, 0211, 0214, 0219, 0224
+- Reactions and shares: 0196, 0199, 0223, 0225, 0230
+- Child safety, reports and copyright: 0185, 0189, 0191, 0202, 0207, 0218, 0220, 0249
+
+`migration0222` became `retiredSettingsArchive.test.ts`: the archive's restore
+and what deleting an account does to it.
+
+**It rehearsed a step that has run**: `phase15.appRoleRetire`, above.
 
 ### Given up
 
