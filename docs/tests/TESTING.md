@@ -180,12 +180,6 @@ in particular is the regression net for the crash/reload-loop bug class (see
 it asserts each heavy route actually renders, doesn't loop, and doesn't hit the
 Sentry error boundary.
 
-**A new browser test is seen to fail before it merges** (David, 2026-12-23): the
-behaviour it protects is broken on purpose, and the pull request says how. It
-stays only if nothing cheaper notices the same break and the break would matter
-to someone. The rule, and the evidence for the tests that were here already, is
-[`BROWSER_TEST_PROOF.md`](BROWSER_TEST_PROOF.md).
-
 Locally (both servers already running, e.g. via Replit's workflows):
 
 ```sh

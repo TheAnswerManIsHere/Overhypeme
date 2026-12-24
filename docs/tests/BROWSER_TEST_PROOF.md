@@ -1,39 +1,13 @@
-# Does each browser test work, and does it deserve to exist?
+# What each browser test here was seen to catch
 
-David, 2026-12-23 (Q4: 2): *"I want proof that every test works and deserves to
-exist. If it doesn't work or doesn't provide real value, remove it. Optimize by
-improving how tests work and making sure they add the value they're supposed
-to. If they don't, either fix them or remove them."* Tracked on Issue #1971.
+Evidence about this repository's own browser suites, on Issue #1971. Each test
+is run with the behaviour it protects broken on purpose, beside the unit tests
+that might already notice. The rule for judging the answer is the fleet's and
+lives in KITT, not here.
 
-## What a test has to show
-
-1. **It works.** The product behaviour it protects is broken on purpose, on the
-   page a person would meet it, and the test fails for that reason. A fault that
-   turns out not to touch what the person sees is redone, never counted.
-2. **Nothing cheaper already shows it.** The unit tests run against the same
-   fault. Where one fails for the same reason, the browser copy goes, unless it
-   also proves something only a browser can.
-3. **The break would matter.** Someone loses money, access, privacy or work, or
-   cannot use or understand a screen; or it breaks the law or a standard David
-   set (WCAG 2.2 AA for customers, keyboard use for admin). A test of a
-   detail nobody would act on goes, working or not.
-
-One failing answer means **fix, move to a cheaper test, merge into another test,
-or remove**. Each result is a row below with the fault used.
-
-## What this does not decide
-
-- **Locked acceptance tests** are held to the same three questions, and the
-  verdict is recorded here. Changing or removing one still needs both
-  assessors' agreement to that exact change (`planning-contract.md`, section 9).
-- **The server's 5,573 written tests and the frontend unit tests** follow the browser tests,
-  by an automatic fault tool on a sample first: they took about 14% of a week of CI
-  together, and faulting each by hand would take weeks.
-
-## Order
-
-Most expensive first: the three page sweeps; then the screens, surfaces and
-account suites; then captures; then the acceptance suites.
+The order is dearest first: the page sweeps; the screens, surfaces and account
+suites; captures; then the locked acceptance suites, where a change still needs
+both assessors' agreement (`planning-contract.md`, section 9).
 
 ## Results
 
@@ -66,8 +40,8 @@ What was wrong, and what was done:
   `hall-of-fame`, `admin-comments`, `admin-reviews`, `admin-config`. Removed; one test
   proves the four old addresses still arrive.
 
-Kept, by question 3: WCAG 2.2 AA for customers and keyboard use for admin are
-standards David set, and no cheaper test caught the sampled faults in either.
+Kept: WCAG 2.2 AA for customers and keyboard use for admin are standards David
+set for this product, and no cheaper test caught the sampled faults in either.
 
 ### Found along the way, not yet settled
 
