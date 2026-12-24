@@ -31,6 +31,7 @@ describe("SignInMethods", () => {
 
     const { rerender } = render(<SignInMethods hasPassword={false} />);
     expect(await screen.findByText("Your only way in")).toBeTruthy();
+    expect(screen.getByText(`Connected as ${identity.email}`)).toBeTruthy();
     expect(screen.queryByTestId("sign-in-method-disconnect")).toBeNull();
 
     hasPassword = true;
