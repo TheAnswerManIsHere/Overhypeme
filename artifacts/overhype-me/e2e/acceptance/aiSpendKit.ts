@@ -124,11 +124,18 @@ export function nextDay(): void {
 
 // ── People ───────────────────────────────────────────────────────────
 
+/** Each member's own signed-in browser, as their first real sign-in left it: no item here is about signing in. */
+const signedIn = new Map<string, Awaited<ReturnType<BrowserContext["storageState"]>>>();
+
 /** A signed-in member in their own browser. */
 export async function member(browser: Browser, email: string): Promise<Page> {
-  const page = await (await browser.newContext()).newPage();
+  const kept = signedIn.get(email);
+  const page = await (await browser.newContext(kept ? { storageState: kept } : {})).newPage();
   page.setDefaultTimeout(SOON.timeout);
-  await signInThroughForm(page, email, TEST_ACCOUNT_PASSWORD);
+  if (!kept) {
+    await signInThroughForm(page, email, TEST_ACCOUNT_PASSWORD);
+    signedIn.set(email, await page.context().storageState());
+  }
   return page;
 }
 
