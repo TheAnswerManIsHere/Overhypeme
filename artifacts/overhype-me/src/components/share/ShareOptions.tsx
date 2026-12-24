@@ -10,14 +10,14 @@
 import { pickVoiceLine } from "@/lib/voiceLines";
 import { withShareMarker } from "@/lib/shareMarker";
 import { Fragment, useRef, useState, type ReactNode } from "react";
-import { Check, Copy, Download, Image, Loader2, Mail, Send, Share2 } from "lucide-react";
+import { Check, Copy, Download, Image, Loader2, Mail, MoreHorizontal, Send, Share2 } from "lucide-react";
 import { useAuth } from "@workspace/replit-auth-web";
 import { useToast } from "@/hooks/use-toast";
 import { Button } from "@/components/ui/Button";
 import { Turnstile, type TurnstileHandle } from "@/components/ui/Turnstile";
 import { PausedWhenReadOnly } from "@/components/PausedWhenReadOnly";
 import { isReadOnlyNow, noteReadOnlyRefusal } from "@/lib/readOnlyNotice";
-import { NETWORKS, shareChoices, thisDevice, type ShareChoice, type ShareNetwork } from "./shareChoices";
+import { shareChoices, thisDevice, type ShareChoice, type ShareNetwork } from "./shareChoices";
 import { usePictureFile } from "./usePictureFile";
 import type { SharedPicture } from "./useShareable";
 import { useDownloadPicture } from "@/hooks/use-download-picture";
@@ -81,7 +81,7 @@ export function ShareOptions({ item, url: rawUrl, title, text, twitterIntentUrl,
   const [device] = useState(thisDevice);
   const hasPicture = item !== null && item.kind !== "fact";
   const waiting = hasPicture && !picture;
-  const order = shareChoices(device, hasPicture);
+  const { order, networks } = shareChoices(device, hasPicture);
   const fileName = `overhype-${item?.id ?? ""}`;
   const file = usePictureFile(order.includes("picture") && picture ? picture.url : null, fileName);
   // The device took the picture and then would not send it: Download is offered beside it.
@@ -157,7 +157,6 @@ export function ShareOptions({ item, url: rawUrl, title, text, twitterIntentUrl,
 
   const downloadButton = <BigButton testId="share-modal-download" label="Download" icon={<Download className="h-5 w-5" />} onClick={download} disabled={waiting} />;
   const drawn: Record<ShareChoice, () => ReactNode> = {
-    sheet: () => <BigButton testId="share-modal-web-share" label="Share" icon={<Share2 className="h-5 w-5" />} onClick={sendLink} disabled={waiting} />,
     link: () => <BigButton testId="share-modal-web-share" label="Send the link" icon={<Share2 className="h-5 w-5" />} onClick={sendLink} disabled={waiting} primary />,
     picture: () => file.state === "unsupported" ? downloadButton : (
       <>
@@ -183,12 +182,14 @@ export function ShareOptions({ item, url: rawUrl, title, text, twitterIntentUrl,
     ),
     networks: () => (
       <div className="grid grid-cols-2 gap-2" role="group" aria-label="Share on">
-        {NETWORKS.map((n, i) => (
-          <SiteButton key={n} testId={`share-modal-${n}`} {...SITES[n]} onClick={site(n)} disabled={waiting} wide={i === NETWORKS.length - 1} />
+        {networks.map((n, i) => (
+          <SiteButton key={n} testId={`share-modal-${n}`} {...SITES[n]} onClick={site(n)} disabled={waiting} wide={networks.length % 2 === 1 && i === networks.length - 1} />
         ))}
       </div>
     ),
     email: () => <EmailInvite item={item} url={url} recipientName={recipientName} onSent={() => shared("email")} waiting={waiting} />,
+    download: () => downloadButton,
+    more: () => <BigButton testId="share-modal-more" label="More options" icon={<MoreHorizontal className="h-5 w-5" />} onClick={sendLink} disabled={waiting} />,
   };
 
   return (

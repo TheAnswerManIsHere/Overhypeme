@@ -4,7 +4,7 @@
   "digests": [
     "633a4304676f2eca1291bcecdf9770895a17374b69b55087c89d09eb9da22826"
   ],
-  "builtThrough": 1,
+  "builtThrough": 2,
   "helpers": [
     "artifacts/overhype-me/e2e/acceptance/sharingKit.ts",
     "artifacts/overhype-me/e2e/acceptance/walkRemovalsKit.ts"
@@ -52,7 +52,7 @@
     },
     "PI-5": {
       "increment": 2,
-      "state": "pending",
+      "state": "required",
       "tests": [
         {
           "file": "artifacts/overhype-me/e2e/acceptance/sharing.spec.ts",
@@ -62,7 +62,7 @@
     },
     "PI-6": {
       "increment": 2,
-      "state": "pending",
+      "state": "required",
       "tests": [
         {
           "file": "artifacts/overhype-me/e2e/acceptance/sharing.spec.ts",
@@ -72,7 +72,7 @@
     },
     "PI-7": {
       "increment": 2,
-      "state": "pending",
+      "state": "required",
       "tests": [
         {
           "file": "artifacts/overhype-me/e2e/acceptance/sharing.spec.ts",
@@ -82,7 +82,7 @@
     },
     "PI-8": {
       "increment": 2,
-      "state": "pending",
+      "state": "required",
       "tests": [
         {
           "file": "artifacts/overhype-me/e2e/acceptance/sharing.spec.ts",
