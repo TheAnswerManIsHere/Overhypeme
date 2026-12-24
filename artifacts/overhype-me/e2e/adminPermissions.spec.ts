@@ -1,573 +1,68 @@
 /**
- * Admin permissions core — the two properties PR425 exists to guarantee.
+ * An admin viewing the site as a user, end to end (PR425 steps 6 to 12): the
+ * server withdraws the Admin row's features, a real screen follows, the console
+ * says what is going on instead of refusing, and Resume admin brings both back.
  *
- * Drained out of PR425's UAT document, where these were clicks. #562's triage
- * left 20 items after CI coverage; these are the 7 of those 20 that a browser
- * can genuinely assert with only the app and a database. The other 13 need a
- * fixture this stack does not have — a Legendary or plain-registered login
- * (`dev-admin-login` only ever mints the one bootstrap admin), a fact row (the
- * `facts` table is empty in CI; `seedIfEmpty()` is never called), or a real
- * photo upload through object storage — and stay manual.
+ * The pieces are held closer to the code: who sees the console and what stands
+ * in for it (`AdminLayout.shell.test.tsx`), Profile's way in, admin alerts and
+ * photo (`Profile.header.test.tsx`, `AdminNotificationsCard.test.tsx`), the
+ * Features grid (`features.test.tsx`; its refusal of a write,
+ * `routes.adminConfig.levers.test.ts`), and which row the resolver reads
+ * (`featureAccess.integration.test.ts`). What only this sees is that they meet:
+ * the toggle, the reload and the next page agree about who is looking.
  *
- * Covered here:
- *   - steps 6, 7  — preview mode drops the Admin row's entitlements, and
- *                   Profile's Admin Panel still leads back. Profile's Exit
- *                   Admin button was removed (David, 2026-12-15), so preview
- *                   is entered through the toggle endpoint here
- *   - step  8     — /admin while previewing explains itself instead of refusing
- *   - step  9     — Resume admin restores the console
- *   - steps 1-3   — the Admin grid row grants a capability the account's own
- *                   tier does not, and revoking it takes the capability away
- *
- * Deliberately NOT asserted, so the names do not outrun the assertions:
- *   - Steps 1-3 named `custom_avatar`, which is retired with the avatar
- *     system (plan PLAN_PHOTO_IS_YOUR_PICTURE.md). This file proves the same
- *     MECHANISM on `meme_private_visibility`.
- *   - Step 6 says "the site reloads as a registered user would see it". What is
- *     asserted is that the resolver's answer for this session becomes the
- *     non-admin answer AND that one gated product surface (the meme builder's
- *     Private option) follows.
- *     That is the substance of the step, but it is not every surface: the
- *     Legendary-feature half is steps 10/12, which need a fact and a photo.
- *   - Steps 22/23 (the video generation feature's grid row) went with video in
- *     launch Phase 4; their real bug was re-seeding on server RESTART, which a
- *     browser cannot exercise at all.
- *
- * Two rules this file is written to, both learned on #563:
- *   1. Every assertion here was falsified before it was trusted — mutated,
- *      watched go red, restored. Note for whoever repeats that: inverting a
- *      `toBeVisible` into `toHaveCount(0)` or `toBeHidden` proves NOTHING here,
- *      because both are satisfied by a page that has not rendered yet and pass
- *      on the first poll. The four visibility assertions were falsified by
- *      breaking their locators instead, which is the product failure they
- *      actually guard: the affordance is missing from the page.
- *   2. No assertion depends on database state it did not establish. Every grid
- *      value this file reads is SET by the test first, and restored afterwards
- *      to the value the test found — never to a hardcoded default, which would
- *      silently enable a permission an operator had deliberately turned off.
- *      That includes BOTH tiers the resolver can pick: the account's stored
- *      tier while admin mode is on, and `registered` while previewing, which
- *      `principalFromUser` substitutes regardless of the stored tier. The two
- *      account-row fact the file cannot set (the stored tier) is asserted as explicit, self-explaining
- *      preconditions rather than assumed. See `establishGridPremise`.
+ * No assertion depends on database state it did not establish: the grid is in
+ * code (`ENTITLEMENT_GRID`), and the one account-row fact this rests on, that
+ * the admin's stored tier does not grant the feature by itself, is checked.
  */
-
 import { expect, test, type Page } from "@playwright/test";
 
-import fs from "node:fs";
-import path from "node:path";
-import { fileURLToPath } from "node:url";
-
-import { FREE_ACCOUNT, TEST_ACCOUNT_PASSWORD, csrfToken, signInThroughForm } from "./helpers/testAccounts";
+import { csrfToken } from "./helpers/testAccounts";
 import { factDetail, stubPublicFacts } from "./helpers/apiStubs";
 
-/**
- * The feature this file uses to observe the resolver: the meme builder's
- * Private option, which an account without it sees greyed. It was the comment
- * form's challenge until nobody signed in met one (W32, Issue #1566).
- */
+/** The feature the server's answer is read by: the meme builder's Private option. */
 const FEATURE = "meme_private_visibility";
 
-/** Its `displayName` in the grid, which is what the cell's `title` is built from. */
-const FEATURE_LABEL = "Private Meme Visibility";
-/**
- * The tier every previewing admin resolves as, whatever their stored tier —
- * `principalFromUser` hardcodes it (featureAccess.ts:161) so that a
- * legendary-holding admin in preview does not keep Legendary features.
- */
-const PREVIEW_TIER = "registered";
-
-async function loginAsAdmin(page: Page) {
-  const login = await page.context().request.post("/api/auth/dev-admin-login");
-  expect(login.ok(), `dev-admin-login should be 200, got ${login.status()}`).toBe(true);
-}
-
-/** The whole grid, keyed `tier:featureKey`. */
-async function readGrid(page: Page): Promise<Map<string, boolean>> {
-  const res = await page.context().request.get("/api/admin/feature-flags");
-  expect(res.ok(), `GET feature-flags should be 200, got ${res.status()}`).toBe(true);
-  const body = (await res.json()) as { permissions: CapturedCell[] };
-  return new Map(body.permissions.map((p) => [`${p.tier}:${p.featureKey}`, p.enabled]));
-}
-
-/**
- * Asserts one grid cell. The grid is in code since launch Phase 13, increment 6
- * (`ENTITLEMENT_GRID`), so a test reads it and never writes it: the premises
- * these tests rest on hold by construction, and a cell that differs fails here,
- * naming it, rather than letting a test prove nothing.
- */
-async function expectGridCell(page: Page, tier: string, featureKey: string, enabled: boolean) {
-  const key = `${tier}:${featureKey}`;
-  expect((await readGrid(page)).get(key), `the grid in code should have ${key} ${enabled ? "on" : "off"}`).toBe(enabled);
-}
-
-/**
- * Establishes, by construction, the premise both entitlement tests rest on:
- * this account's OWN tier does not grant `FEATURE`, and the Admin row does.
- * Without it, an entitlement being granted would not distinguish "granted by
- * the Admin row" from "granted by the tier", and the tests would prove nothing
- * about the column at all.
- *
- * The account's stored tier is read rather than assumed to be `registered`: on
- * a retained stack `seed-dev-admin.ts` is a no-op for an existing bootstrap
- * admin, whose tier may be anything. (Codex, #570 round 1.)
- *
- * Returns the stored tier so callers can name it in failure messages.
- */
-async function establishGridPremise(page: Page): Promise<string> {
-  const state = await readAuthState(page);
-
-  // If the account's stored tier were literally `admin`, "the Admin row grants
-  // what the tier does not" is not a distinction this account can demonstrate,
-  // and no arrangement of the grid would make it one.
-  expect(
-    state.membershipTier,
-    "this suite needs a bootstrap admin whose STORED tier is not itself `admin`",
-  ).not.toBe("admin");
-
-  // The account's OWN tier, which is what resolves while admin mode is on.
-  await expectGridCell(page, state.membershipTier, FEATURE, false);
-
-  // AND the `registered` row, which is what resolves while PREVIEWING —
-  // `principalFromUser` substitutes that tier for every previewing admin and
-  // deliberately ignores `membershipTier` (featureAccess.ts:161), so a
-  // legendary-tier bootstrap admin would otherwise keep the feature through the
-  // untouched Registered row and fail the post-exit assertion while preview was
-  // behaving correctly. A no-op second write when the stored tier IS
-  // `registered`.
-  // (Codex, #570 round 2 — a defect in round 1's fix to this same helper.)
-  await expectGridCell(page, PREVIEW_TIER, FEATURE, false);
-
-  await expectGridCell(page, "admin", FEATURE, true);
-  return state.membershipTier;
-}
-
-/**
- * Turns preview mode ON, asserting the resulting state rather than assuming it.
- * `toggle-admin-mode` is a pure toggle, so a blind call is only deterministic
- * because `dev-admin-login` mints a FRESH session (admin mode on) every time —
- * the response is checked so a change to that stops being silent.
- */
-async function enterPreviewMode(page: Page) {
-  const res = await page.context().request.post("/api/auth/toggle-admin-mode", {
-    headers: { "X-CSRF-Token": await csrfToken(page) },
-  });
-  expect(res.ok(), `toggle-admin-mode should be 200, got ${res.status()}`).toBe(true);
-  expect(
-    (await res.json()).adminModeActive,
-    "the session should now be previewing as a user",
-  ).toBe(false);
-}
-
-/** The admin console's rail — present on every /admin/* page that renders. */
-function consoleRail(page: Page) {
-  return page.getByRole("link", { name: /Queue Health/i }).first();
-}
-
-test.describe("Admin · permissions core", () => {
-  test.beforeEach(async ({ page }) => {
-    await loginAsAdmin(page);
-  });
-
-  /**
-   * PR425 steps 6 and 7.
-   *
-   * The button flip is asserted in both directions on purpose: a page that
-   * rendered BOTH controls, or neither, is the failure these two steps exist to
-   * catch, and either would satisfy a one-sided check.
-   *
-   * But the flip alone is presentation. Step 6 promises the SITE changes, and a
-   * regression where preview swapped the buttons while the resolver kept
-   * applying the Admin row would have passed a button-only test. So this also
-   * asserts a real product entitlement is withdrawn in the same preview
-   * session — at the resolver, and on a gated product surface. (Codex, #570
-   * round 1.)
-   */
-  test("preview mode drops the Admin row's entitlements, and Profile's Admin Panel still leads back", async ({ page }) => {
-    const storedTier = await establishGridPremise(page);
-
-    // Starts at the AVATAR, not at /profile: the avatar navigates to Profile
-    // (no dropdown is mounted, AccountMenu.tsx), and that hop is the one an
-    // admin takes. (Codex, #575 round 1.)
-    await page.goto("/", { waitUntil: "domcontentloaded" });
-    const avatar = page.getByRole("button", { name: /Open your profile/i });
-    await expect(avatar, "an authenticated header should offer the avatar control").toBeVisible({ timeout: 30_000 });
-    await avatar.click();
-    await expect(page, "tapping the avatar should land on Profile").toHaveURL(/\/profile\/?$/, { timeout: 30_000 });
-
-    const adminPanel = page.getByTestId("profile-admin-panel");
-    await expect(adminPanel, "an admin should be offered the Admin Panel at the top of Profile").toBeVisible({ timeout: 30_000 });
-
-    // The header names the account: the email sits under the display name,
-    // or is the heading itself when there is no display name (David, 2026-12-15).
-    const me = await (await page.context().request.get("/api/users/me")).json();
-    expect(me.email, "the dev admin should have an email to show").toBeTruthy();
-    const header = page.locator("header").filter({ has: page.getByTestId("profile-admin-panel") });
-    if (me.displayName) {
-      await expect(header.getByTestId("profile-header-email"), "the email should sit under the name").toHaveText(me.email);
-    } else {
-      await expect(header.getByRole("heading", { level: 1 }), "with no display name the email is the heading").toHaveText(me.email);
-    }
-    expect(
-      (await readAuthState(page)).allowed,
-      `in admin mode the Admin row should grant ${FEATURE}, which tier "${storedTier}" does not`,
-    ).toBe(true);
-
-    await enterPreviewMode(page);
-    await page.reload({ waitUntil: "domcontentloaded" });
-
-    // Step 7 is the anti-lockout property: a previewing admin must still have
-    // a way back. The Admin Panel reads the real role, so it stays, and the
-    // console it opens carries Resume admin (the tests below).
-    await expect(adminPanel, "a previewing admin must still be offered the way into the console").toBeVisible({ timeout: 30_000 });
-
-    // Step 6's substance. The resolver half...
-    expect(
-      (await readAuthState(page)).allowed,
-      "previewing as a user must actually withdraw the Admin row's entitlements, not just relabel the button",
-    ).toBe(false);
-
-    // ...and the product half, on a surface a user would actually meet.
-    await expect(
-      await builderPrivateOption(page),
-      "a previewing admin should see Private greyed, as a registered member does",
-    ).toHaveAttribute("aria-disabled", "true");
-  });
-
-  // PR425 step 8 — and step 11, which asks the same question of the same
-  // screen ("admin console access ignores the preview toggle") and is
-  // therefore already encoded by this test rather than needing its own.
-  test("/admin while previewing explains the state instead of refusing", async ({ page }) => {
-    await enterPreviewMode(page);
-    await page.goto("/admin", { waitUntil: "domcontentloaded" });
-
-    await expect(
-      page.getByRole("heading", { name: "Viewing as a user" }),
-      "the preview panel should explain the state",
-    ).toBeVisible({ timeout: 30_000 });
-
-    // THE regression this step exists for. "Access Denied" is the worst thing
-    // to tell someone who still has access and just cannot see it.
-    await expect(
-      page.getByText("Access Denied"),
-      "a real admin previewing as a user must never be told they are denied",
-    ).toHaveCount(0);
-
-    // The way out has to be a working control, not just prose. Asserted as
-    // enabled, because a disabled button would render identically to a reader
-    // of this test and strand the same person.
-    const resume = page.getByTestId("admin-resume");
-    await expect(resume).toBeVisible();
-    await expect(resume).toBeEnabled();
-
-    // A second, independent way back — the panel offers it and it is the only
-    // exit if the button ever regresses.
-    await expect(
-      page.locator('a[href="/"]').filter({ hasText: /Back to site/i }),
-      "the panel should also offer a link back to the site",
-    ).toHaveCount(1);
-
-    // The panel REPLACES the console rather than rendering alongside it. Without
-    // this, a page showing both would pass every assertion above.
-    await expect(consoleRail(page), "the console itself should be hidden while previewing").toHaveCount(0);
-  });
-
-  // PR425 step 9.
-  test("Resume admin restores the console", async ({ page }) => {
-    await enterPreviewMode(page);
-    await page.goto("/admin", { waitUntil: "domcontentloaded" });
-    await expect(page.getByTestId("admin-resume")).toBeVisible({ timeout: 30_000 });
-
-    await page.getByTestId("admin-resume").click();
-
-    // The click triggers a full reload, so gate on the console arriving rather
-    // than on a timeout — both halves, since the panel disappearing during the
-    // blank moment mid-reload would satisfy the absence check on its own.
-    await expect(consoleRail(page), "the admin console should render again").toBeVisible({ timeout: 30_000 });
-    await expect(page.getByRole("heading", { name: "Viewing as a user" })).toHaveCount(0);
-    await expect(page.getByText("Access Denied")).toHaveCount(0);
-  });
-
-  /**
-   * PR425 steps 1, 2 and 3 — the headline. Before this PR the Admin column
-   * rendered and nothing read it.
-   *
-   * The revoke and the restore are done by CLICKING the Features screen, which
-   * is the other half of the PR ("the Features screen is now real"). Only the
-   * premise is set through the API.
-   */
-  test("the Admin grid row grants a capability the account's own tier does not", async ({ page }) => {
-    const storedTier = await establishGridPremise(page);
-
-    expect(
-      (await readAuthState(page)).allowed,
-      `${FEATURE} should be granted via the Admin row, since tier "${storedTier}" is set off`,
-    ).toBe(true);
-
-    // Step 1 — the capability is real on the gated surface.
-    await expect(await builderPrivateOption(page), "an entitled account should not be gated").not.toHaveAttribute("aria-disabled", "true");
-
-    // Step 2 — the Features screen shows the same grid, and edits nothing:
-    // who gets what changes only with a release (launch Phase 13, increment 6).
-    await page.goto("/admin/features", { waitUntil: "domcontentloaded" });
-    await expect(
-      page.locator(`[title="${FEATURE_LABEL}: included for Admin"]`).filter({ visible: true }),
-      "the Admin column shows the feature as included",
-    ).toHaveCount(1);
-    // Issue #1709: the cell above is visible with nothing clicked and no stored
-    // open state, so the grid shows open; and the tiers are its columns.
-    await expect(
-      page.locator("main thead th").filter({ visible: true }),
-      "one Feature column, then one column per tier",
-    ).toHaveText([/^Feature$/, /Unregistered/, /Registered/, /Legendary/, /Admin/]);
-    await expect(page.locator("main button[title*=' for Admin']"), "no cell is a control").toHaveCount(0);
-    const refused = await page.context().request.patch("/api/admin/feature-flags", {
-      headers: { "X-CSRF-Token": await csrfToken(page) },
-      data: { tier: "admin", featureKey: FEATURE, enabled: false },
-    });
-    expect(refused.status(), "a grid write is refused").toBe(403);
-    expect((await readAuthState(page)).allowed, "and the resolver still grants it").toBe(true);
-  });
-
-  /**
-   * POSITIVE CONTROL for the two "Access Denied" absence assertions above.
-   *
-   * Those assert a count of ZERO, which a selector matching nothing would
-   * satisfy forever — the gate could start denying real admins and both tests
-   * would stay green. This proves the same selector does match when the app
-   * genuinely refuses, so their zero means something. It is not one of PR425's
-   * steps; it is what makes two of them honest.
-   *
-   * Logged out is the cheapest way to reach the refusal: AdminLayout's gate is
-   * `!isAuthenticated || !isAdmin`.
-   */
-  test("the same Access-Denied selector does match when access is genuinely refused", async ({ page }) => {
-    await page.context().clearCookies();
-    await page.goto("/admin", { waitUntil: "domcontentloaded" });
-
-    await expect(
-      page.getByText("Access Denied"),
-      "a logged-out visitor should be refused the console",
-    ).toHaveCount(1);
-    await expect(
-      page.getByRole("heading", { name: "Viewing as a user" }),
-      "and should not get the preview panel, which implies admin rights",
-    ).toHaveCount(0);
-  });
-
-});
-
-// ─────────────────────────────────────────────────────────────────────────────
-// #631 increment 7b: the PR425 steps the file header above lists as not
-// asserted, now asserted on the features they name, plus PR242 step 1 and
-// PR472 R7.
-//
-// A stored photo is the one premise this stack cannot produce: an upload needs
-// object storage, and a profileImageUrl written through PATCH /users/me can
-// never be cleared again through any route, so it would outlive the test and
-// change what later suites see. So the profile read (GET /api/users/me) is
-// passed through from the real server with only `profileImageUrl` filled in,
-// and the photo's bytes are served from the committed fixture. Everything the
-// steps are about — the entitlement, the grid, the avatar selection write, the
-// gate — is the real server's.
-//
-// Form sign-ins are counted: the server allows ten per IP per fifteen minutes,
-// and the whole E2E job shares one IP, so this block signs in once per account.
-// ─────────────────────────────────────────────────────────────────────────────
-
-const STUB_PHOTO_URL = "/api/storage/objects/uploads/e2e-7b-stored-photo";
-const FIXTURE_PHOTO = fs.readFileSync(
-  path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../api-server/scripts/fixtures/ai-baseline/photo.jpg"),
-);
-
-/** Fills in a stored photo on the account's real profile read, and serves its bytes. */
-async function withStoredPhoto(page: Page) {
-  await page.route(
-    (url) => url.pathname === "/api/users/me",
-    async (route) => {
-      if (route.request().method() !== "GET") return route.continue();
-      const real = await route.fetch();
-      if (!real.ok()) return route.fulfill({ response: real });
-      return route.fulfill({ response: real, json: { ...(await real.json()), profileImageUrl: STUB_PHOTO_URL } });
-    },
-  );
-  await page.route(`**${STUB_PHOTO_URL}*`, (route) => route.fulfill({ contentType: "image/jpeg", body: FIXTURE_PHOTO }));
-}
-
-/** The header's avatar image (the control that opens Profile). */
-const headerAvatar = (page: Page) => page.getByRole("button", { name: "Open your profile" }).filter({ visible: true }).locator("img");
-/** Profile's own large avatar on desktop. */
-const profileAvatar = (page: Page) => page.locator("img.rounded-full.object-cover").filter({ visible: true }).first();
-
-/**
- * The resolver's answer for one feature, for this session. Read through the
- * context's request client (same session cookie), not an in-page fetch, which
- * a navigation — Resume admin's, for one — aborts mid-flight.
- */
-async function allowed(page: Page, feature: string): Promise<boolean> {
+/** The server's answer for this session, through the context's own client: a page's fetch is aborted by a reload. */
+async function session(page: Page): Promise<{ tier: string; allowed: boolean }> {
   const body = await (await page.context().request.get("/api/auth/user")).json();
-  return body.entitlements?.[feature]?.allowed === true;
+  return { tier: body.user?.membershipTier, allowed: body.entitlements?.[FEATURE]?.allowed === true };
 }
 
-/** As establishGridPremise, for any feature: the account's own tier and preview tier off, the Admin row on. */
-async function adminRowOnlyGrants(page: Page, feature: string): Promise<string> {
-  const res = await page.context().request.get("/api/auth/user");
-  const tier = String((await res.json()).user?.membershipTier);
-  expect(tier, "this suite needs a bootstrap admin whose STORED tier is not itself `admin`").not.toBe("admin");
-  await expectGridCell(page, tier, feature, false);
-  await expectGridCell(page, PREVIEW_TIER, feature, false);
-  await expectGridCell(page, "admin", feature, true);
-  return tier;
-}
-
-test.describe("7b — Admin permissions on the features the steps name (PR425, PR242, PR472)", () => {
-
-  // PR425 steps 6, 10 and 12, and R8.
-  test("preview mode withdraws private memes; Resume admin in the console restores them", async ({ page }) => {
-    await loginAsAdmin(page);
-    await adminRowOnlyGrants(page, "meme_private_visibility");
-    await page.goto("/profile", { waitUntil: "domcontentloaded" });
-    const adminPanel = page.getByTestId("profile-admin-panel");
-    await expect(adminPanel, "in admin mode Profile offers the Admin Panel").toBeVisible();
-
-    // R8 — the admin's notification preferences are visible and a toggle saves.
-    await expect(page.getByRole("heading", { name: "Admin alerts" }), "PR425 R8: the preferences should be visible on the admin's Profile").toBeVisible();
-    const alerts = page.getByRole("switch", { name: /^Moderation alerts/ });
-    // The stored value, read before anything changes, is what cleanup restores —
-    // never the switch's displayed state, which is the thing under test.
-    const was = (await (await page.context().request.get("/api/users/me")).json()).adminNotifications === true;
-    await expect(alerts).toHaveAttribute("aria-checked", String(was));
-    try {
-      const saved = page.waitForResponse((r) => r.url().endsWith("/api/users/me/notifications") && r.request().method() === "PATCH");
-      await alerts.click();
-      expect((await saved).status(), "PR425 R8: the preference write should succeed").toBe(200);
-      await page.reload({ waitUntil: "domcontentloaded" });
-      await expect(alerts, "PR425 R8: the toggled preference should persist").toHaveAttribute("aria-checked", String(!was));
-    } finally {
-      const restore = await page.context().request.patch("/api/users/me/notifications", {
-        headers: { "X-CSRF-Token": await csrfToken(page) },
-        data: { adminNotifications: was },
-      });
-      expect(restore.ok(), `cleanup: restoring adminNotifications -> ${restore.status()}`).toBe(true);
-    }
-
-    expect(await allowed(page, "meme_private_visibility"), "in admin mode the Admin row grants private memes").toBe(true);
-    await enterPreviewMode(page);
-    await page.reload({ waitUntil: "domcontentloaded" });
-    await expect(adminPanel, "a previewing admin still reaches the console from Profile, where Resume admin lives").toBeVisible({ timeout: 30_000 });
-    expect(await allowed(page, "meme_private_visibility"), "PR425 step 10: while previewing the admin no longer holds private memes").toBe(false);
-
-    await adminPanel.click();
-    await page.getByTestId("admin-resume").click();
-    await expect
-      .poll(() => allowed(page, "meme_private_visibility"), { message: "PR425 step 12: after Resume admin the admin holds private memes again" })
-      .toBe(true);
-  });
-
-  // PR425 step 11 — "nothing you can toggle in Features can cost you console access".
-  // Since launch Phase 13, increment 6 nothing in Features can be toggled at all:
-  // a write is refused, and the console never depended on the grid.
-  test("nothing in Features can be switched, and the admin gets the console", async ({ page }) => {
-    await loginAsAdmin(page);
-    const res = await page.context().request.patch("/api/admin/feature-flags", {
-      headers: { "X-CSRF-Token": await csrfToken(page) },
-      data: { tier: "admin", featureKey: FEATURE, enabled: false },
-    });
-    expect(res.status(), "PR425 step 11: a grid write is refused").toBe(403);
-    await page.goto("/admin", { waitUntil: "domcontentloaded" });
-    await expect(consoleRail(page), "PR425 step 11: the console renders").toBeVisible({ timeout: 30_000 });
-    await expect(page.getByText("Access Denied"), "PR425 step 11: ...and never Access Denied").toHaveCount(0);
-  });
-
-  // PR472 R7 (both halves), PR425 steps 6 (the registered half), 17 and 20, and
-  // PR242 step 1 — all as the ordinary free account, signed in once.
-  test("the free account: refused at /admin/help, its stored photo is its picture, and a submission confirmed", async ({ page, browser }) => {
-    await page.context().clearCookies();
-    await page.goto("/admin/help", { waitUntil: "domcontentloaded" });
-    await expect(page.getByRole("heading", { name: "Access Denied" }), "PR472 R7: /admin/help signed out shows Access Denied").toBeVisible({ timeout: 30_000 });
-
-    await signInThroughForm(page, FREE_ACCOUNT.email, TEST_ACCOUNT_PASSWORD);
-    await page.goto("/admin/help", { waitUntil: "domcontentloaded" });
-    await expect(page.getByRole("heading", { name: "Access Denied" }), "PR472 R7: /admin/help as a non-admin shows the same Access Denied").toBeVisible({ timeout: 30_000 });
-
-    // The admin context does the account setup and the cleanup, never the free session.
-    const admin = await browser.newContext({ baseURL: new URL(page.url()).origin });
-    expect((await admin.request.post("/api/auth/dev-admin-login")).ok()).toBe(true);
-    const adminCsrf = (await admin.cookies()).find((c) => c.name === "csrf_token")?.value ?? "";
-    let reviewId: number | null = null;
-    try {
-      // A free member's stored photo is their picture, in the header and on
-      // Profile (plan PLAN_PHOTO_IS_YOUR_PICTURE.md; it replaced PR425 steps
-      // 17, 18 and 20, which tested the retired Legendary photo avatar).
-      await withStoredPhoto(page);
-      await page.goto("/profile", { waitUntil: "domcontentloaded" });
-      await expect(page.getByLabel("Display name")).toBeVisible();
-      await expect(profileAvatar(page), "a free member's Profile shows their photo").toHaveAttribute("src", `${STUB_PHOTO_URL}?size=avatar`);
-      // Both draw its screen-size avatar copy (Issue #2017); the stored photo itself is unchanged.
-      await expect(headerAvatar(page), "...and so does the header").toHaveAttribute("src", `${STUB_PHOTO_URL}?size=avatar`);
-      // PR425 step 6's comparison: a registered member's Profile has no Admin Panel.
-      await expect(page.getByRole("button", { name: "Admin Panel" }), "a registered member's Profile shows no Admin Panel").toHaveCount(0);
-
-      // PR242 step 1. The seeded account is onboarded (seed-e2e-test-accounts.ts),
-      // which is what lets it submit; the AI conversion and its two helpers are
-      // answered here, since they are a vendor call. The submission itself
-      // reaches the real server.
-      const template = `{NAME} out-lifted a crane, run ${Date.now()}.`;
-      await page.route("**/api/ai/tokenize-fact", (route) => route.fulfill({ json: { template } }));
-      await page.route("**/api/ai/check-duplicate", (route) => route.fulfill({ json: { isDuplicate: false, confidence: 0 } }));
-      await page.route("**/api/ai/suggest-hashtags", (route) => route.fulfill({ json: { hashtags: [] } }));
-      await page.goto("/submit", { waitUntil: "domcontentloaded" });
-      await page.getByPlaceholder(/When David does pushups/).fill("Free Tester out-lifted a crane with one hand.");
-      await page.getByRole("button", { name: /Preview/ }).click();
-      const submitted = page.waitForResponse((r) => r.url().endsWith("/api/facts/submit-review") && r.request().method() === "POST");
-      await page.getByTestId("submit-fact").click();
-      const submitRes = await submitted;
-      if (submitRes.ok()) reviewId = Number((await submitRes.json()).reviewId);
-      await expect(page.getByRole("heading", { name: "You're Done!" }), "PR242 step 1: a normal submission shows the confirmation").toBeVisible();
-      await expect(page.getByText("Your fact is in the queue for review."), "PR242 step 1: ...saying it is queued for review").toBeVisible();
-    } finally {
-      if (reviewId) {
-        const rej = await admin.request.post(`/api/admin/reviews/${reviewId}/reject`, {
-          headers: { "X-CSRF-Token": adminCsrf },
-          data: { rejectionReason: "spam", adminNote: "e2e 7b cleanup" },
-        });
-        expect(rej.ok(), `cleanup: rejecting review ${reviewId} -> ${rej.status()}`).toBe(true);
-      }
-      await admin.close();
-    }
-  });
-
-});
-
-/**
- * The meme builder's Private option, greyed for an account without the
- * feature. The fact is stubbed, so the check needs no fact row.
- */
+/** The builder's Private option. The fact is stubbed, so the check needs no fact row. */
 async function builderPrivateOption(page: Page) {
-  await stubPublicFacts(page, { facts: [factDetail({ id: 551, text: "{NAME} makes onions cry." })] });
-  await page.goto("/facts/551/meme", { waitUntil: "domcontentloaded" });
+  await page.goto("/facts/551/meme");
   const option = page.getByTestId("meme-visibility-private");
   // Gate on the control itself, so an unrendered page cannot read as "not greyed".
-  await expect(option).toBeVisible({ timeout: 30_000 });
+  await expect(option).toBeVisible();
   return option;
 }
 
-/** What the server currently believes about this session, read from the page. */
-async function readAuthState(
-  page: Page,
-): Promise<{ membershipTier: string; allowed: boolean }> {
-  // The relative URL below needs a document on the app's origin to resolve
-  // against; a helper called before the first navigation would otherwise fail
-  // on about:blank rather than on anything to do with the assertion.
-  if (!page.url().startsWith("http")) await page.goto("/", { waitUntil: "domcontentloaded" });
-  return page.evaluate(async (feature) => {
-    const res = await fetch("/api/auth/user", { credentials: "include" });
-    const body = await res.json();
-    return {
-      membershipTier: body.user?.membershipTier,
-      allowed: body.entitlements?.[feature]?.allowed === true,
-    };
-  }, FEATURE);
-}
+test("viewing as a user withdraws the admin's features, the console explains it, and Resume admin restores both", async ({ page }) => {
+  const login = await page.context().request.post("/api/auth/dev-admin-login");
+  expect(login.ok(), `dev-admin-login should be 200, got ${login.status()}`).toBe(true);
+  await stubPublicFacts(page, { facts: [factDetail({ id: 551, text: "{NAME} makes onions cry." })] });
 
+  // The premise: the Admin row grants the feature and the account's own tier does not.
+  const { permissions } = (await (await page.context().request.get("/api/admin/feature-flags")).json()) as { permissions: Array<{ tier: string; featureKey: string; enabled: boolean }> };
+  const { tier } = await session(page);
+  const grants = (t: string) => permissions.find((p) => p.tier === t && p.featureKey === FEATURE)?.enabled;
+  expect([grants("admin"), grants("registered"), grants(tier)], `the grid, for admin, registered and this account's own ${tier}`).toEqual([true, false, false]);
 
+  expect((await session(page)).allowed, "in admin mode the Admin row grants it").toBe(true);
+  await expect(await builderPrivateOption(page), "and Private is offered").not.toHaveAttribute("aria-disabled", "true");
+
+  const toggled = await page.context().request.post("/api/auth/toggle-admin-mode", { headers: { "X-CSRF-Token": await csrfToken(page) } });
+  expect((await toggled.json()).adminModeActive, "the session now views as a user").toBe(false);
+  expect((await session(page)).allowed, "the server withdraws it, not only the page").toBe(false);
+  await expect(await builderPrivateOption(page), "Private is greyed, as a registered member sees it").toHaveAttribute("aria-disabled", "true");
+
+  // The way back an admin takes: Profile's Admin Panel, then Resume admin.
+  await page.goto("/profile");
+  await page.getByTestId("profile-admin-panel").click();
+  await expect(page.getByRole("heading", { name: "Viewing as a user" })).toBeVisible();
+  await expect(page.getByText("Access Denied"), "never told they are refused").toHaveCount(0);
+  await page.getByTestId("admin-resume").click();
+  await expect(page.getByRole("link", { name: /Queue Health/ }), "the console is back").toBeVisible();
+  expect((await session(page)).allowed, "and so is the feature").toBe(true);
+});

@@ -113,6 +113,8 @@ async function holdOpen(kind: string, key: string): Promise<boolean> {
   return rows.length > 0;
 }
 
+// One process runs a whole shard, so a hook at file level would reach every file in it.
+describe("reports.childSafetyDisposal", () => {
 before(async () => {
   await resetLimits();
   photos.setUp();
@@ -330,4 +332,5 @@ describe("child-safety disposal", () => {
     assert.equal(judgeJobResult("reports-upkeep", { ...base, childSafetyFailed: 0 }), null);
     assert.match(judgeJobResult("reports-upkeep", { ...base, childSafetyFailed: 2 }) ?? "", /could not complete/);
   });
+});
 });

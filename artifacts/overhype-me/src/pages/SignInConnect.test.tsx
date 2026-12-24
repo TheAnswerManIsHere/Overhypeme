@@ -1,7 +1,7 @@
 /**
  * The "Already have an account?" step says what each choice does (#1396).
  *
- * @purpose Proves the step tells a returning member which button adds this Google or Apple account to their existing account and a new person which one starts a new account, naming both buttons as labelled; that once a choice is made its explainer gives way to the sign-in instruction at the same size; and that the sign-in screen behind "Sign in and connect it" lists the usual ways in and says what happens once they sign in — for either provider; and that without a followed invite (#1816) only Sign in and connect it is offered, beside the invite panel, and is never held up while the invite check runs.
+ * @purpose Proves the step tells a returning member which button adds this Google or Apple account to their existing account and a new person which one starts a new account, naming both buttons as labelled; that once a choice is made its explainer gives way to the sign-in instruction at the same size; and that the sign-in screen behind "Sign in and connect it" lists the usual ways in and says what happens once they sign in — for either provider; and that without a followed invite (#1816) only Sign in and connect it is offered, beside the invite panel, and is never held up while the invite check runs; and that each button does what it says: a new account goes on to set-up, a password or either provider signs in and comes back to the step, connecting returns to where the sign-in began, and Not now drops the waiting sign-in and leaves.
  * @subsystem accounts-auth
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
@@ -139,6 +139,76 @@ describe("SignInConnect — both password fields have an eye", () => {
       : json({ provider: "google", email: "alex@example.com", expiresAt: new Date(Date.now() + 600_000).toISOString(), signedIn: { email: "me@example.com", needsPassword: true } }));
     render(<SignInConnect />);
     showsAndHides((await screen.findByLabelText("Your Overhype.me password")) as HTMLInputElement);
+  });
+});
+
+describe("SignInConnect — each button leads where it says", () => {
+  /** Shows the step to `signedIn`, answers its posts, and returns where the page goes and what it posted. */
+  async function step(signedIn: { email: string; needsPassword: boolean } | null, answers: Record<string, unknown> = {}) {
+    const posts: Array<[string, unknown]> = [];
+    const location = { ...window.location, search: "", href: "", assign: vi.fn() };
+    vi.stubGlobal("location", location);
+    fetchMock.mockImplementation((url: string, init?: RequestInit) => {
+      if (init?.method === "POST") {
+        posts.push([url, JSON.parse(String(init.body))]);
+        return json(answers[url] ?? {});
+      }
+      if (url === "/api/invite/held") return json({ held: true });
+      return json({ provider: "google", email: "alex@example.com", expiresAt: new Date(Date.now() + 600_000).toISOString(), signedIn });
+    });
+    render(<SignInConnect />);
+    await screen.findByTestId(signedIn ? "sign-in-connect-confirm" : "sign-in-connect-create");
+    return { posts, location };
+  }
+
+  it("Create a new account goes where the server sends it", async () => {
+    const { posts, location } = await step(null, { "/api/auth/pending-identity/create": { redirect: "/onboard?returnTo=%2Flibrary&signup=google" } });
+    fireEvent.click(screen.getByTestId("sign-in-connect-create"));
+    await waitFor(() => expect(location.href).toBe("/onboard?returnTo=%2Flibrary&signup=google"));
+    expect(posts).toEqual([["/api/auth/pending-identity/create", {}]]);
+  });
+
+  it("signing in with a password comes back to the step, which then asks to connect", async () => {
+    const { posts, location } = await step(null);
+    fireEvent.click(screen.getByTestId("sign-in-connect-existing"));
+    fireEvent.change(await screen.findByLabelText("Email"), { target: { value: "me@example.com" } });
+    fireEvent.change(screen.getByLabelText("Password"), { target: { value: "hunter22" } });
+    fireEvent.click(screen.getByRole("button", { name: "SIGN IN" }));
+    await waitFor(() => expect(location.assign).toHaveBeenCalledWith("/sign-in/connect"));
+    expect(posts).toEqual([["/api/auth/local-login", { email: "me@example.com", password: "hunter22" }]]);
+    expect(location.href).toBe("");
+  });
+
+  for (const [button, provider] of [[/^sign in with apple$/i, "apple"], [/^sign in with another google account$/i, "google"]] as const) {
+    it(`${button.source} starts ${provider}, to come back to the step`, async () => {
+      const { location } = await step(null);
+      fireEvent.click(screen.getByTestId("sign-in-connect-existing"));
+      fireEvent.click(await screen.findByRole("button", { name: button }));
+      expect(location.href).toBe(`/api/login/${provider}?returnTo=%2F&connect=1`);
+    });
+  }
+
+  it("Connect sends the password it asked for, and returns to where the sign-in began", async () => {
+    const { posts, location } = await step({ email: "me@example.com", needsPassword: true }, { "/api/auth/pending-identity/connect": { connected: true, returnTo: "/library" } });
+    fireEvent.change(screen.getByLabelText("Your Overhype.me password"), { target: { value: "hunter22" } });
+    fireEvent.click(screen.getByTestId("sign-in-connect-confirm-button"));
+    await waitFor(() => expect(location.href).toBe("/library"));
+    expect(posts).toEqual([["/api/auth/pending-identity/connect", { password: "hunter22" }]]);
+  });
+
+  it("Connect asks for no password when the server needs none", async () => {
+    const { posts, location } = await step({ email: "me@example.com", needsPassword: false }, { "/api/auth/pending-identity/connect": { connected: true, returnTo: "/" } });
+    expect(screen.queryByLabelText("Your Overhype.me password")).toBeNull();
+    fireEvent.click(screen.getByTestId("sign-in-connect-confirm-button"));
+    await waitFor(() => expect(location.href).toBe("/"));
+    expect(posts).toEqual([["/api/auth/pending-identity/connect", {}]]);
+  });
+
+  it("Not now drops the waiting sign-in and leaves", async () => {
+    const { posts, location } = await step({ email: "me@example.com", needsPassword: false });
+    fireEvent.click(screen.getByTestId("sign-in-connect-not-now"));
+    await waitFor(() => expect(location.href).toBe("/"));
+    expect(posts).toEqual([["/api/auth/pending-identity/cancel", {}]]);
   });
 });
 

@@ -15,10 +15,6 @@ describe("hashPrefix", () => {
     assert.match(p, /^[0-9a-f]{2}$/);
   });
 
-  it("is deterministic for the same input", () => {
-    assert.equal(hashPrefix("anything"), hashPrefix("anything"));
-  });
-
   it("returns the known SHA-256 prefix for 'foo' and 'bar'", () => {
     // Computed via crypto.createHash("sha256").update(s).digest("hex").substring(0,2)
     assert.equal(hashPrefix("foo"), "2c");

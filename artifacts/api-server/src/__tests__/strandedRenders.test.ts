@@ -64,6 +64,8 @@ async function load(attemptId: number) {
   return row!;
 }
 
+// One process runs a whole shard, so a hook at file level would reach every file in it.
+describe("strandedRenders", () => {
 before(async () => {
   userId = `${USER_PREFIX}${randomUUID()}`;
   await db.insert(usersTable).values({
@@ -142,4 +144,5 @@ describe("a render the queue gave up on, whose failure was never written", () =>
     await runStrandedRenderPass(LATER());
     assert.deepEqual((await load(id)).updatedAt, once.updatedAt, "a second pass writes nothing");
   });
+});
 });

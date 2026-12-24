@@ -93,6 +93,14 @@ describe("the fact card's actions", () => {
     expect(screen.getByTestId("share-modal-open")).toBeTruthy();
   });
 
+  it("share is announced as Share, its count with it, never as the count alone", () => {
+    const shared = (shareCount: number) => Object.assign({}, fact, { shareCount });
+    const { rerender } = render(<FactActionCluster fact={shared(0)} onCommentClick={() => {}} />);
+    expect(screen.getByRole("button", { name: "Share" })).toBeTruthy();
+    rerender(<FactActionCluster fact={shared(1)} onCommentClick={() => {}} />);
+    expect(screen.getByRole("button", { name: "Share, shared 1 time" })).toBeTruthy();
+  });
+
   it("share opens at once when nothing has to wait", () => {
     render(<FactActionCluster fact={fact} onCommentClick={() => {}} />);
     fireEvent.click(screen.getByTitle("Share"));

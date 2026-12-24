@@ -107,6 +107,8 @@ async function atGags(): Promise<{ reviewId: number; factId: number }> {
 
 const prefill = (reviewId: number, factId: number) => runGagPrefill({ reviewId, factId, adminId }, castStub);
 
+// One process runs a whole shard, so a hook at file level would reach every file in it.
+describe("gagPrefill", () => {
 before(async () => {
   adminId = `t-prefill-admin-${RUN}`;
   await db.insert(usersTable).values({ id: adminId, email: `${adminId}@test.local`, isAdmin: true, membershipTier: "legendary" });
@@ -390,4 +392,5 @@ describe("a fill's status is its job's (Codex 4649903956 and 4649903966, PR #113
       restore();
     }
   });
+});
 });

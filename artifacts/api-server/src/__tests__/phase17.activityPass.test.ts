@@ -103,6 +103,8 @@ async function cleanup() {
   await db.delete(factsTable).where(like(factsTable.submittedById, `${PREFIX}%`));
   await db.delete(usersTable).where(like(usersTable.id, `${PREFIX}%`));
 }
+// One process runs a whole shard, so a hook at file level would reach every file in it.
+describe("phase17.activityPass", () => {
 before(async () => {
   await cleanup();
   startedAt = new Date();
@@ -286,4 +288,5 @@ describe("membership entries are worded about the source that changed (PR #1902 
     assert.equal(text("membership_set_to_end", "subscription_set_to_end"), "Your Legendary subscription is set to end when this billing period is over.");
     assert.equal(text("membership_ending_undone", "subscription_end_undone"), "Your Legendary subscription will keep renewing.");
   });
+});
 });

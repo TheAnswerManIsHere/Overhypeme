@@ -379,12 +379,12 @@ describe("GagsPanel", () => {
     const gags = render(<GagsPanel factId={5} reviewId={null} rendersEnabled={false} subjectNames={[]} />);
     const onGags = await screen.findByTestId("gag-card");
     expect(onGags.textContent).toMatch(/^Gag 1/);
-    expect(screen.getByTestId("gags-panel").textContent).not.toMatch(/\bof 3\b/);
+    expect(screen.getByTestId("gags-panel").textContent).not.toMatch(/of 3/);
     gags.unmount();
     render(<GagsPanel factId={5} reviewId={null} rendersEnabled subjectNames={[]} />);
     const onRenders = await screen.findByTestId("gag-card");
     expect(onRenders.textContent).toMatch(/^Gag 1/);
-    expect(screen.getByTestId("gags-panel").textContent).not.toMatch(/\bof 3\b|Visual gag 2/);
+    expect(screen.getByTestId("gags-panel").textContent).not.toMatch(/of 3|Visual gag 2/);
   });
 
   it("at Test Renders a gag is its three render windows and nothing else from the gag setup (plan PLAN_FACT_LIFECYCLE_REBUILD.md, item 11)", async () => {

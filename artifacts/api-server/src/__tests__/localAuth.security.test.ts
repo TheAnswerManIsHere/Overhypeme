@@ -53,6 +53,8 @@ async function cleanup() {
   await db.delete(usersTable).where(like(usersTable.id, `${PREFIX}%`));
 }
 
+// One process runs a whole shard, so a hook at file level would reach every file in it.
+describe("localAuth.security", () => {
 before(cleanup);
 after(cleanup);
 
@@ -260,4 +262,5 @@ describe("C7 retired: an admin cannot set a member's password (Q4: 1, PLAN_ADMIN
     const [row] = await db.select({ passwordHash: usersTable.passwordHash }).from(usersTable).where(eq(usersTable.id, id));
     assert.equal(await bcrypt.compare("old-password-x", row!.passwordHash!), true, "the old password still verifies");
   });
+});
 });

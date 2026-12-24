@@ -169,9 +169,11 @@ describe("Pricing — offers come from the catalogue", () => {
     readOnly.value = true;
     render(<Pricing />);
     await waitFor(() => expect(screen.getByTestId("credit-pack-buy")).toBeTruthy());
+    const here = window.location.href;
     fireEvent.click(screen.getByTestId("credit-pack-buy"));
     fireEvent.click(screen.getByTestId("pricing-join"));
-    expect(calls.some((c) => c.url.includes("checkout"))).toBe(false);
+    // Buying is going to the checkout page: this page asks the server for nothing.
+    expect(window.location.href).toBe(here);
   });
 
   it("with several packs, shows the cheapest per Hy in the comparison and every pack in the details, each buying its own price", async () => {

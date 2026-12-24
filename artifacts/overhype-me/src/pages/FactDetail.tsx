@@ -417,7 +417,6 @@ function FactPage() {
                       createdAt={meme.createdAt}
                       madeWithAi={meme.madeWithAi === true}
                       onDelete={() => handleDeleteMeme(meme.permalinkSlug)}
-                      onChanged={() => void queryClient.invalidateQueries({ queryKey: ["listFactMemes", factId] })}
                       askBefore={askBefore}
                       footer={<>{reactions}{admin}</>}
                     />

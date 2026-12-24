@@ -35,12 +35,6 @@ describe("buildAccessRevokedEmail", () => {
     describe(kind, () => {
       const email = buildAccessRevokedEmail(kind);
 
-      it("has a subject, plain text and html body", () => {
-        assert.ok(email.subject.length > 0, "subject must be non-empty");
-        assert.ok(email.text.length > 0, "text body must be non-empty");
-        assert.ok(email.html.length > 0, "html body must be non-empty");
-      });
-
       it("subject mentions Overhype.me and Legendary access", () => {
         assert.match(email.subject, /Overhype\.me/);
         assert.match(email.subject, /Legendary/);

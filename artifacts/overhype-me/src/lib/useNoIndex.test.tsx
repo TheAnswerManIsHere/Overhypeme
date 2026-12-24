@@ -1,7 +1,7 @@
 // The robots meta a Someone Else Overhype's page carries (plan PLAN_FRIEND_PHOTO_PROTECTIONS.md, intent 7).
 import { describe, expect, it } from "vitest";
 import { render } from "@testing-library/react";
-import { useNoIndex, NO_INDEX_CONTENT } from "./useNoIndex";
+import { useNoIndex } from "./useNoIndex";
 
 function Page({ noIndex }: { noIndex?: boolean }) {
   useNoIndex(noIndex);
@@ -15,7 +15,7 @@ describe("useNoIndex", () => {
     expect(robots()).toHaveLength(0);
     rerender(<Page noIndex />);
     expect(robots()).toHaveLength(1);
-    expect(robots()[0]!.getAttribute("content")).toBe(NO_INDEX_CONTENT);
+    expect(robots()[0]!.getAttribute("content")).toBe("noindex, noimageindex");
     unmount();
     expect(robots()).toHaveLength(0);
   });

@@ -1,5 +1,5 @@
 /**
- * @purpose The one set of share options for a fact, a meme or an Overhype (launch Phase 6, increment 2; plan docs/plans/PLAN_PHASE6_THE_LOOP.md, Proposed Design 2): copy link, the device's own share sheet where the browser has one, X, Facebook, WhatsApp, Telegram, LinkedIn, and email through the invite route. Each records the share when it is handed off (`logShareIntent`).
+ * @purpose The one set of share options for a fact, a meme or an Overhype (launch Phase 6, increment 2; plan docs/plans/PLAN_PHASE6_THE_LOOP.md, Proposed Design 2): copy link, the device's own share sheet, the picture itself, X, Facebook, WhatsApp, Telegram, LinkedIn, Download, and email through the invite route. Which of them, and in what order, is `shareChoices`'s (plan docs/plans/PLAN_SHARING.md). Each records the share when it is handed off (`logShareIntent`).
  * @subsystem studio
  *
  * **Every button calls its browser API inside the tap (#854).** Browsers let
@@ -9,15 +9,18 @@
  */
 import { pickVoiceLine } from "@/lib/voiceLines";
 import { withShareMarker } from "@/lib/shareMarker";
-import { useRef, useState } from "react";
-import { Check, Copy, Mail, Send, Share2 } from "lucide-react";
+import { Fragment, useRef, useState, type ReactNode } from "react";
+import { Check, Copy, Download, Image, Loader2, Mail, MoreHorizontal, Send, Share2 } from "lucide-react";
 import { useAuth } from "@workspace/replit-auth-web";
 import { useToast } from "@/hooks/use-toast";
 import { Button } from "@/components/ui/Button";
 import { Turnstile, type TurnstileHandle } from "@/components/ui/Turnstile";
 import { PausedWhenReadOnly } from "@/components/PausedWhenReadOnly";
 import { isReadOnlyNow, noteReadOnlyRefusal } from "@/lib/readOnlyNotice";
-import { useWebShareSupport } from "./useWebShareSupport";
+import { shareChoices, thisDevice, type ShareChoice, type ShareNetwork } from "./shareChoices";
+import { usePictureFile } from "./usePictureFile";
+import type { SharedPicture } from "./useShareable";
+import { useDownloadPicture } from "@/hooks/use-download-picture";
 import { logShareIntent, type ShareIntentPlatform, type ShareItem } from "./shareIntent";
 import { IconFacebook, IconLinkedIn, IconTelegram, IconWhatsApp, IconX } from "./shareIcons";
 import { failureCopy, failureFromResponse } from "@/lib/failure-copy";
@@ -38,6 +41,8 @@ export interface ShareOptionsProps {
   twitterIntentUrl?: string;
   /** The recipient's name, for an invite to a personalised fact page; a meme or an Overhype needs none. */
   recipientName?: string;
+  /** The picture itself, for a meme or an Overhype, once the server has said it may be shared: until then the choices are drawn and nothing leaves. */
+  picture?: SharedPicture;
   /** Called once a share has been handed off, e.g. to close the dialog. */
   onShared?: () => void;
 }
@@ -55,7 +60,7 @@ function popup(url: string): void {
 }
 
 /** Each site's share window, from the link and the sentence. */
-function platformUrls(url: string, text: string, twitterIntentUrl?: string): Record<"twitter" | "facebook" | "whatsapp" | "telegram" | "linkedin", string> {
+function platformUrls(url: string, text: string, twitterIntentUrl?: string): Record<ShareNetwork, string> {
   const u = encodeURIComponent(url);
   const t = encodeURIComponent(text);
   return {
@@ -67,14 +72,22 @@ function platformUrls(url: string, text: string, twitterIntentUrl?: string): Rec
   };
 }
 
-export function ShareOptions({ item, url: rawUrl, title, text, twitterIntentUrl, recipientName, onShared }: ShareOptionsProps) {
+export function ShareOptions({ item, url: rawUrl, title, text, twitterIntentUrl, recipientName, picture, onShared }: ShareOptionsProps) {
   // Every link handed out carries the share marker, so its opening is counted
   // (launch Phase 13, increment 1). Idempotent for a link the server marked.
   const url = withShareMarker(rawUrl);
   const { toast } = useToast();
   const { isAuthenticated } = useAuth();
-  const webShareSupported = useWebShareSupport();
+  const [device] = useState(thisDevice);
+  const hasPicture = item !== null && item.kind !== "fact";
+  const waiting = hasPicture && !picture;
+  const { order, networks } = shareChoices(device, hasPicture);
+  const fileName = `overhype-${item?.id ?? ""}`;
+  const file = usePictureFile(order.includes("picture") && picture ? picture.url : null, fileName);
+  // The device took the picture and then would not send it: Download is offered beside it.
+  const [refused, setRefused] = useState(false);
   const [copied, setCopied] = useState(false);
+  const save = useDownloadPicture();
 
   const shared = (platform: ShareIntentPlatform) => {
     logShareIntent(item, platform, isAuthenticated);
@@ -110,19 +123,31 @@ export function ShareOptions({ item, url: rawUrl, title, text, twitterIntentUrl,
     }
   };
 
-  const handleWebShare = () => {
-    navigator.share({ title, text, url }).then(
+  // An iPhone may never say how its sheet went, so nothing waits for the answer.
+  const openSheet = (data: ShareData, onRefused: () => void) => {
+    navigator.share(data).then(
       () => {
         shared("web_share");
         onShared?.();
       },
       (err: unknown) => {
-        // AbortError: the sheet was dismissed, a choice and not an error.
-        if (err instanceof Error && err.name === "AbortError") return;
-        toast({ title: "Couldn't share", description: "Try Copy link instead.", variant: "destructive" });
+        // Dismissed, or a sheet is still open: neither is an error.
+        if (err instanceof Error && (err.name === "AbortError" || err.name === "InvalidStateError")) return;
+        onRefused();
       },
     );
   };
+  const sendLink = () => openSheet({ title, text, url }, () => toast({ title: "Couldn't share", description: "Try Copy link instead.", variant: "destructive" }));
+  // The file goes alone: iPhones are reported to drop or refuse a picture sent with words.
+  const sharePicture = () => {
+    if (file.state === "failed") { file.retry(); return; }
+    if (file.state !== "ready") return;
+    openSheet({ files: [file.file] }, () => {
+      setRefused(true);
+      toast({ title: "The picture couldn't be shared.", description: "Download it, or send the link instead.", variant: "destructive" });
+    });
+  };
+  const download = () => { if (picture) save(picture.downloadUrl, fileName); };
 
   const links = platformUrls(url, text, twitterIntentUrl);
   const site = (platform: keyof typeof links) => () => {
@@ -130,42 +155,71 @@ export function ShareOptions({ item, url: rawUrl, title, text, twitterIntentUrl,
     shared(platform);
   };
 
-  return (
-    <div className="space-y-4" data-testid="share-options">
-      <div className="flex flex-col gap-2" role="group" aria-label="Share options">
-        {webShareSupported && (
-          <BigButton testId="share-modal-web-share" label="Share" icon={<Share2 className="h-5 w-5" />} onClick={handleWebShare} />
-        )}
+  const downloadButton = <BigButton testId="share-modal-download" label="Download" icon={<Download className="h-5 w-5" />} onClick={download} disabled={waiting} />;
+  const drawn: Record<ShareChoice, () => ReactNode> = {
+    link: () => <BigButton testId="share-modal-web-share" label="Send the link" icon={<Share2 className="h-5 w-5" />} onClick={sendLink} disabled={waiting} primary />,
+    picture: () => file.state === "unsupported" ? downloadButton : (
+      <>
         <BigButton
-          testId="share-modal-copy-link"
-          label={copied ? "Copied" : "Copy link"}
-          icon={copied ? <Check className="h-5 w-5" /> : <Copy className="h-5 w-5" />}
-          onClick={handleCopy}
+          testId="share-modal-picture"
+          label={file.state === "ready" ? "Share the picture" : file.state === "failed" ? "The picture didn't load. Try again." : "Getting the picture…"}
+          icon={file.state === "fetching" ? <Loader2 className="h-5 w-5 animate-spin" /> : <Image className="h-5 w-5" />}
+          onClick={sharePicture}
+          disabled={waiting || file.state === "fetching"}
+          primary
         />
-      </div>
-
+        {refused && downloadButton}
+      </>
+    ),
+    copy: () => (
+      <BigButton
+        testId="share-modal-copy-link"
+        label={copied ? "Copied" : "Copy link"}
+        icon={copied ? <Check className="h-5 w-5" /> : <Copy className="h-5 w-5" />}
+        onClick={handleCopy}
+        disabled={waiting}
+      />
+    ),
+    networks: () => (
       <div className="grid grid-cols-2 gap-2" role="group" aria-label="Share on">
-        <SiteButton testId="share-modal-twitter" label="X / Twitter" icon={<IconX />} brand="#1d9bf0" onClick={site("twitter")} />
-        <SiteButton testId="share-modal-whatsapp" label="WhatsApp" icon={<IconWhatsApp />} brand="#25d366" onClick={site("whatsapp")} />
-        <SiteButton testId="share-modal-facebook" label="Facebook" icon={<IconFacebook />} brand="#1877f2" onClick={site("facebook")} />
-        <SiteButton testId="share-modal-linkedin" label="LinkedIn" icon={<IconLinkedIn />} brand="#0a66c2" onClick={site("linkedin")} />
-        <SiteButton testId="share-modal-telegram" label="Telegram" icon={<IconTelegram />} brand="#0088cc" onClick={site("telegram")} wide />
+        {networks.map((n, i) => (
+          <SiteButton key={n} testId={`share-modal-${n}`} {...SITES[n]} onClick={site(n)} disabled={waiting} wide={networks.length % 2 === 1 && i === networks.length - 1} />
+        ))}
       </div>
+    ),
+    email: () => <EmailInvite item={item} url={url} recipientName={recipientName} onSent={() => shared("email")} waiting={waiting} />,
+    download: () => downloadButton,
+    more: () => <BigButton testId="share-modal-more" label="More options" icon={<MoreHorizontal className="h-5 w-5" />} onClick={sendLink} disabled={waiting} />,
+  };
 
-      <EmailInvite item={item} url={url} recipientName={recipientName} onSent={() => shared("email")} />
+  return (
+    <div className="space-y-3" role="group" aria-label="Share options" aria-busy={waiting} data-testid="share-options">
+      {order.map((c) => <Fragment key={c}>{drawn[c]()}</Fragment>)}
     </div>
   );
 }
 
-function BigButton({ testId, label, icon, onClick }: { testId: string; label: string; icon: React.ReactNode; onClick: () => void }) {
+const SITES: Record<ShareNetwork, { label: string; icon: ReactNode; brand: string }> = {
+  twitter: { label: "X / Twitter", icon: <IconX />, brand: "#1d9bf0" },
+  whatsapp: { label: "WhatsApp", icon: <IconWhatsApp />, brand: "#25d366" },
+  facebook: { label: "Facebook", icon: <IconFacebook />, brand: "#1877f2" },
+  linkedin: { label: "LinkedIn", icon: <IconLinkedIn />, brand: "#0a66c2" },
+  telegram: { label: "Telegram", icon: <IconTelegram />, brand: "#0088cc" },
+};
+
+function BigButton({ testId, label, icon, onClick, disabled = false, primary = false }: { testId: string; label: string; icon: ReactNode; onClick: () => void; disabled?: boolean; primary?: boolean }) {
   return (
     <button
       type="button"
       data-testid={testId}
-      onClick={onClick}
+      onClick={disabled ? undefined : onClick}
+      // Never `disabled`: the window opens on its first choice, and one it could not focus would leave that to the
+      // email box, which brings up a phone's keyboard.
+      aria-disabled={disabled}
       className={[
-        "group flex w-full items-center gap-4 rounded-lg border-2 border-border bg-secondary",
-        "px-5 py-3 text-left transition-all duration-200",
+        "group flex w-full items-center gap-4 rounded-lg border-2 px-5 text-left transition-all duration-200",
+        primary ? "border-primary/60 bg-primary/10 py-4" : "border-border bg-secondary py-3",
+        "aria-disabled:cursor-default aria-disabled:opacity-60",
         "hover:border-primary hover:bg-primary/5 hover:text-primary",
         "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background",
         "active:scale-[0.99]",
@@ -179,12 +233,13 @@ function BigButton({ testId, label, icon, onClick }: { testId: string; label: st
   );
 }
 
-function SiteButton({ testId, label, icon, brand, onClick, wide }: { testId: string; label: string; icon: React.ReactNode; brand: string; onClick: () => void; wide?: boolean }) {
+function SiteButton({ testId, label, icon, brand, onClick, disabled, wide }: { testId: string; label: string; icon: ReactNode; brand: string; onClick: () => void; disabled: boolean; wide: boolean }) {
   return (
     <button
       type="button"
       data-testid={testId}
-      onClick={onClick}
+      onClick={disabled ? undefined : onClick}
+      aria-disabled={disabled}
       style={{ ["--brand" as string]: brand }}
       className={[
         "flex items-center gap-2 rounded-sm border border-border bg-background px-3 py-2.5 text-xs font-bold text-muted-foreground transition-all",
@@ -204,7 +259,7 @@ function SiteButton({ testId, label, icon, brand, onClick, wide }: { testId: str
  * sender passes Turnstile first; it mounts only once an address is typed, so
  * nobody who never emails loads the third-party script.
  */
-function EmailInvite({ item, url, recipientName, onSent }: { item: ShareItem | null; url: string; recipientName?: string; onSent: () => void }) {
+function EmailInvite({ item, url, recipientName, onSent, waiting }: { item: ShareItem | null; url: string; recipientName?: string; onSent: () => void; waiting: boolean }) {
   const { toast } = useToast();
   const { isAuthenticated } = useAuth();
   const needsCaptcha = !isAuthenticated;
@@ -215,7 +270,7 @@ function EmailInvite({ item, url, recipientName, onSent }: { item: ShareItem | n
   const [sending, setSending] = useState(false);
   const [sent, setSent] = useState(false);
   const valid = EMAIL_REGEX.test(email.trim());
-  const canSend = valid && !sending && (!needsCaptcha || !!captchaToken);
+  const canSend = valid && !waiting && !sending && (!needsCaptcha || !!captchaToken);
 
   async function send() {
     if (!canSend) return;

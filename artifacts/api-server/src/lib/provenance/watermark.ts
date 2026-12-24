@@ -104,13 +104,20 @@ async function tensor(data: Float32Array, dims: number[]): Promise<Tensor> {
   return new (await loadOrt()).Tensor("float32", data, dims);
 }
 
+let markOverride: typeof mark | null = null;
+
+/** Stands in for the marker network, which takes about a second a picture; null puts it back. Only for tests that never look at the mark. */
+export function __setWatermarkMarkerForTest(impl: typeof mark | null): void {
+  markOverride = impl;
+}
+
 /**
  * Mark raw pixels in place with record `id`. `pixels` is RGB or RGBA, row-major, `channels` per pixel; alpha is
  * left alone. The change is invisible at normal viewing (measured in the plan's spike: no artefact a person could see).
  */
 export async function watermarkPixels(pixels: Buffer | Uint8ClampedArray, width: number, height: number, channels: 3 | 4, id: number): Promise<void> {
   try {
-    await mark(pixels, width, height, channels, id);
+    await (markOverride ?? mark)(pixels, width, height, channels, id);
   } catch (err) {
     throw new WatermarkError(err);
   }

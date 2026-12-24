@@ -105,207 +105,210 @@ async function command(userId: string, factId: number, extra: Partial<MemberPict
 const refusedForLook = (e: unknown) => e instanceof MemberPictureError && e.code === "look_members_only" && e.status === 403
   && e.message === STYLED_LOOK_REFUSED_MESSAGE;
 
-before(async () => {
-  photos.setUp();
-  process.env["FAL_AI_API_KEY"] ??= "test-fal-key";
-  await db.insert(lookStylesTable).values([
-    { id: LOCKED_LOOK, label: "Test locked look", promptSuffix: "Rendered as a mosaic.", promptSuffixReference: "Remade as a mosaic.", sortOrder: 9101 },
-    { id: OPEN_LOOK, label: "Test open look", promptSuffix: "Rendered as a fresco.", promptSuffixReference: "Remade as a fresco.", sortOrder: 9102, membersOnly: false },
-  ]);
-});
-
-beforeEach(() => {
-  photoChecks = 0;
-  __setTier3ForTest(async () => { photoChecks++; return { ...PERSON } as never; });
-  __setReferenceFalUploadForTest(async () => "https://example.test/member-reference.jpg");
-});
-afterEach(() => {
-  __setTier3ForTest(null);
-  __setReferenceFalUploadForTest(null);
-});
-
-after(async () => {
-  if (factIds.length) {
-    const attempts = await db.select({ id: imagePromptAttemptsTable.id }).from(imagePromptAttemptsTable).where(inArray(imagePromptAttemptsTable.factId, factIds));
-    if (attempts.length) {
-      await db.delete(asyncJobsTable).where(inArray(asyncJobsTable.dedupeKey, attempts.flatMap((a) => [`image_prompt:attempt:${a.id}`, `image_generation:attempt:${a.id}`])));
-    }
-  }
-  if (userIds.length) await db.delete(usersTable).where(inArray(usersTable.id, userIds));
-  if (factIds.length) {
-    await db.delete(imagePromptAttemptsTable).where(inArray(imagePromptAttemptsTable.factId, factIds));
-    await db.update(factsTable).set({ isActive: false }).where(inArray(factsTable.id, factIds));
-  }
-  await db.delete(lookStylesTable).where(inArray(lookStylesTable.id, [LOCKED_LOOK, OPEN_LOOK]));
-  await photos.tearDown();
-});
-
-describe("Phase 17 plan 3, L1-L3: a members-only look is admitted with Legendary, or on the free Hy", () => {
-  const lots: Lot[] = ["free", "pack", "admin", "redo_paid", "redo_unpaid"];
-  for (const tier of ["registered", "legendary"] as const) {
-    for (const lot of lots) {
-      for (const look of ["locked", "open", "photoreal"] as const) {
-        const admitted = tier === "legendary" || lot === "free" || look !== "locked";
-        it(`${tier}, ${lot} Hy, ${look} look: ${admitted ? "admitted" : "refused"}`, async () => {
-          const userId = await member(lot, tier);
-          const factId = await liveFact();
-          const cmd = await command(userId, factId, {
-            lookStyleId: look === "locked" ? LOCKED_LOOK : look === "open" ? OPEN_LOOK : null,
-            // As the route resolves it: Legendary holds `styled_looks`.
-            mayUseStyledLooks: tier === "legendary",
-          });
-          const before = await creditBalance(userId);
-          if (admitted) {
-            const handle = await requestMemberPicture(cmd);
-            assert.equal(handle.created, true);
-            assert.equal(await creditBalance(userId), before - 1, "one Hy spent");
-          } else {
-            await assert.rejects(requestMemberPicture(cmd), refusedForLook);
-            assert.equal(await creditBalance(userId), before, "nothing spent");
-            assert.equal(photoChecks, 0, "refused before the photo check: no AI call");
-          }
-        });
-      }
-    }
-  }
-
-  it("a command with no entitlement given is refused on a bought Hy: the check fails closed", async () => {
-    const userId = await member("pack");
-    const factId = await liveFact();
-    const cmd = await command(userId, factId);
-    delete cmd.mayUseStyledLooks;
-    await assert.rejects(requestMemberPicture(cmd), refusedForLook);
-  });
-
-  it("two styled requests on one free and one bought Hy start one drawing and keep the bought Hy (L1, decided at the spend)", async () => {
-    const userId = await member("free", "registered", 1);
-    const factId = await liveFact();
-    const key = await photos.seed(userId);
-    const results = await Promise.allSettled([
-      requestMemberPicture(await command(userId, factId, { uploadKey: key })),
-      requestMemberPicture(await command(userId, factId, { uploadKey: key })),
-    ]);
-    const made = results.filter((r) => r.status === "fulfilled");
-    const refused = results.filter((r) => r.status === "rejected") as PromiseRejectedResult[];
-    assert.equal(made.length, 1, JSON.stringify(results.map((r) => (r.status === "rejected" ? String(r.reason) : "ok"))));
-    assert.equal(refused.length, 1);
-    assert.ok(refusedForLook(refused[0]!.reason), String(refused[0]!.reason));
-    assert.equal(await creditBalance(userId), 1, "the bought Hy is kept");
-    const attempts = await db.select({ id: imagePromptAttemptsTable.id }).from(imagePromptAttemptsTable).where(eq(imagePromptAttemptsTable.userId, userId));
-    assert.equal(attempts.length, 1, "the refused one left no attempt behind");
-  });
-
-  it("a retry of the free styled picture, after its Hy is spent, returns that picture rather than refusing (L2, replay first)", async () => {
-    const userId = await member("free", "registered", 1);
-    const factId = await liveFact();
-    const cmd = await command(userId, factId);
-    const first = await requestMemberPicture(cmd);
-    const checks = photoChecks;
-    const again = await requestMemberPicture(cmd);
-    assert.equal(again.created, false);
-    assert.equal(again.attemptId, first.attemptId);
-    assert.equal(photoChecks, checks, "the replay made no AI call");
-    // A new styled command now meets the bought Hy and is refused.
-    await assert.rejects(requestMemberPicture(await command(userId, factId)), refusedForLook);
-    assert.equal(await creditBalance(userId), 1);
-  });
-});
-
-describe("Phase 17 plan 3, L4: the options answer agrees with the command", () => {
-  const app = (userId: string) => buildTestApp({ kind: "authenticated", userId }, memberPicturesRouter);
-
-  for (const [tier, lot] of [["registered", "free"], ["registered", "pack"], ["registered", "admin"], ["legendary", "pack"], ["legendary", "free"]] as const) {
-    it(`${tier} on a ${lot} Hy: the locked list says exactly what the command refuses`, async () => {
-      const userId = await member(lot, tier);
-      const factId = await liveFact();
-      const res = await request(app(userId)).get(`/api/facts/${factId}/picture-options`);
-      assert.equal(res.status, 200, JSON.stringify(res.body));
-      const locked: string[] = res.body.looks.locked;
-      const refuses = tier === "registered" && lot !== "free";
-      assert.equal(locked.includes(LOCKED_LOOK), refuses, "the members-only look");
-      assert.equal(locked.includes(OPEN_LOOK), false, "an open look is never locked");
-      assert.equal(res.body.looks.freePictureOpensLooks, tier === "registered" && lot === "free", "the free-picture line");
-
-      // The command, through the route, which resolves `styled_looks` itself.
-      const post = await request(app(userId)).post(`/api/facts/${factId}/member-pictures`).send({
-        requestId: `req${randomUUID().replace(/-/g, "")}`.slice(0, 40), uploadKey: await photos.seed(userId),
-        lookStyleId: LOCKED_LOOK, subject: { kind: "me" }, aspectRatio: "portrait",
-      });
-      if (refuses) {
-        assert.equal(post.status, 403, JSON.stringify(post.body));
-        assert.equal(post.body.error, "look_members_only");
-        assert.equal(post.body.memberMessage, STYLED_LOOK_REFUSED_MESSAGE, "the member reads why, in words");
-      } else {
-        assert.equal(post.status, 202, JSON.stringify(post.body));
-      }
-    });
-  }
-});
-
-describe("Phase 17 plan 3: migration 0237 and the code catalogue agree", () => {
-  it("photoreal is open and the five looks are members-only, in code and after the migration; a re-run changes nothing", async () => {
-    assert.deepEqual(
-      IMAGE_STYLES.map((s) => [s.id, s.membersOnly]),
-      [["none", false], ["anime", true], ["3d-cartoon", true], ["caricature", true], ["retro-photo", true], ["oil-painting", true]],
-    );
-    const sqlOf = (file: string) => readFileSync(new URL(`../../../../lib/db/migrations/${file}`, import.meta.url), "utf8").split("--> statement-breakpoint").join("\n");
-    const client = await pool.connect();
-    try {
-      await client.query("BEGIN");
-      // The catalogue as 0188 writes it, then a row set the wrong way each side, as a hand edit would leave it.
-      await client.query(sqlOf("0188_look_catalogue_short_list.sql"));
-      await client.query(`UPDATE look_styles SET members_only = (id = 'none') WHERE id IN ('none', 'anime')`);
-      await client.query(sqlOf("0237_members_only_looks.sql"));
-      const read = async () => Object.fromEntries((await client.query<{ id: string; members_only: boolean }>(
-        `SELECT id, members_only FROM look_styles WHERE id = ANY($1)`, [IMAGE_STYLES.map((s) => s.id)],
-      )).rows.map((r) => [r.id, r.members_only]));
-      const expected = Object.fromEntries(IMAGE_STYLES.map((s) => [s.id, s.membersOnly]));
-      assert.deepEqual(await read(), expected);
-      await client.query(sqlOf("0237_members_only_looks.sql"));
-      assert.deepEqual(await read(), expected, "a re-run changes nothing");
-      const [label] = (await client.query(`SELECT key FROM feature_flags WHERE key = 'styled_looks'`)).rows;
-      assert.ok(label, "the Features page has a label for the new feature");
-    } finally {
-      await client.query("ROLLBACK");
-      client.release();
-    }
-  });
-});
-
-describe("Phase 17 plan 3, L7: the samples check", () => {
-  let png: Buffer;
-  const files = new Map<string, { bytes: Buffer; isPublic: boolean }>();
+// One suite, so the hooks below apply to this file alone: a shard runs many files in one process.
+describe("members-only looks", () => {
   before(async () => {
-    png = await sharp({ create: { width: 600, height: 600, channels: 3, background: "#a33" } }).png().toBuffer();
-    __setLookSampleStorageForTest({
-      async read(path) { const f = files.get(path); if (!f) throw new Error("no such object"); return f.bytes; },
-      async isPublic(path) { return files.get(path)?.isPublic ?? false; },
-      store: { async uploadObjectBuffer() { throw new Error("the check writes nothing"); } },
+    photos.setUp();
+    process.env["FAL_AI_API_KEY"] ??= "test-fal-key";
+    await db.insert(lookStylesTable).values([
+      { id: LOCKED_LOOK, label: "Test locked look", promptSuffix: "Rendered as a mosaic.", promptSuffixReference: "Remade as a mosaic.", sortOrder: 9101 },
+      { id: OPEN_LOOK, label: "Test open look", promptSuffix: "Rendered as a fresco.", promptSuffixReference: "Remade as a fresco.", sortOrder: 9102, membersOnly: false },
+    ]);
+  });
+
+  beforeEach(() => {
+    photoChecks = 0;
+    __setTier3ForTest(async () => { photoChecks++; return { ...PERSON } as never; });
+    __setReferenceFalUploadForTest(async () => "https://example.test/member-reference.jpg");
+  });
+  afterEach(() => {
+    __setTier3ForTest(null);
+    __setReferenceFalUploadForTest(null);
+  });
+
+  after(async () => {
+    if (factIds.length) {
+      const attempts = await db.select({ id: imagePromptAttemptsTable.id }).from(imagePromptAttemptsTable).where(inArray(imagePromptAttemptsTable.factId, factIds));
+      if (attempts.length) {
+        await db.delete(asyncJobsTable).where(inArray(asyncJobsTable.dedupeKey, attempts.flatMap((a) => [`image_prompt:attempt:${a.id}`, `image_generation:attempt:${a.id}`])));
+      }
+    }
+    if (userIds.length) await db.delete(usersTable).where(inArray(usersTable.id, userIds));
+    if (factIds.length) {
+      await db.delete(imagePromptAttemptsTable).where(inArray(imagePromptAttemptsTable.factId, factIds));
+      await db.update(factsTable).set({ isActive: false }).where(inArray(factsTable.id, factIds));
+    }
+    await db.delete(lookStylesTable).where(inArray(lookStylesTable.id, [LOCKED_LOOK, OPEN_LOOK]));
+    await photos.tearDown();
+  });
+
+  describe("Phase 17 plan 3, L1-L3: a members-only look is admitted with Legendary, or on the free Hy", () => {
+    const lots: Lot[] = ["free", "pack", "admin", "redo_paid", "redo_unpaid"];
+    for (const tier of ["registered", "legendary"] as const) {
+      for (const lot of lots) {
+        for (const look of ["locked", "open", "photoreal"] as const) {
+          const admitted = tier === "legendary" || lot === "free" || look !== "locked";
+          it(`${tier}, ${lot} Hy, ${look} look: ${admitted ? "admitted" : "refused"}`, async () => {
+            const userId = await member(lot, tier);
+            const factId = await liveFact();
+            const cmd = await command(userId, factId, {
+              lookStyleId: look === "locked" ? LOCKED_LOOK : look === "open" ? OPEN_LOOK : null,
+              // As the route resolves it: Legendary holds `styled_looks`.
+              mayUseStyledLooks: tier === "legendary",
+            });
+            const before = await creditBalance(userId);
+            if (admitted) {
+              const handle = await requestMemberPicture(cmd);
+              assert.equal(handle.created, true);
+              assert.equal(await creditBalance(userId), before - 1, "one Hy spent");
+            } else {
+              await assert.rejects(requestMemberPicture(cmd), refusedForLook);
+              assert.equal(await creditBalance(userId), before, "nothing spent");
+              assert.equal(photoChecks, 0, "refused before the photo check: no AI call");
+            }
+          });
+        }
+      }
+    }
+
+    it("a command with no entitlement given is refused on a bought Hy: the check fails closed", async () => {
+      const userId = await member("pack");
+      const factId = await liveFact();
+      const cmd = await command(userId, factId);
+      delete cmd.mayUseStyledLooks;
+      await assert.rejects(requestMemberPicture(cmd), refusedForLook);
+    });
+
+    it("two styled requests on one free and one bought Hy start one drawing and keep the bought Hy (L1, decided at the spend)", async () => {
+      const userId = await member("free", "registered", 1);
+      const factId = await liveFact();
+      const key = await photos.seed(userId);
+      const results = await Promise.allSettled([
+        requestMemberPicture(await command(userId, factId, { uploadKey: key })),
+        requestMemberPicture(await command(userId, factId, { uploadKey: key })),
+      ]);
+      const made = results.filter((r) => r.status === "fulfilled");
+      const refused = results.filter((r) => r.status === "rejected") as PromiseRejectedResult[];
+      assert.equal(made.length, 1, JSON.stringify(results.map((r) => (r.status === "rejected" ? String(r.reason) : "ok"))));
+      assert.equal(refused.length, 1);
+      assert.ok(refusedForLook(refused[0]!.reason), String(refused[0]!.reason));
+      assert.equal(await creditBalance(userId), 1, "the bought Hy is kept");
+      const attempts = await db.select({ id: imagePromptAttemptsTable.id }).from(imagePromptAttemptsTable).where(eq(imagePromptAttemptsTable.userId, userId));
+      assert.equal(attempts.length, 1, "the refused one left no attempt behind");
+    });
+
+    it("a retry of the free styled picture, after its Hy is spent, returns that picture rather than refusing (L2, replay first)", async () => {
+      const userId = await member("free", "registered", 1);
+      const factId = await liveFact();
+      const cmd = await command(userId, factId);
+      const first = await requestMemberPicture(cmd);
+      const checks = photoChecks;
+      const again = await requestMemberPicture(cmd);
+      assert.equal(again.created, false);
+      assert.equal(again.attemptId, first.attemptId);
+      assert.equal(photoChecks, checks, "the replay made no AI call");
+      // A new styled command now meets the bought Hy and is refused.
+      await assert.rejects(requestMemberPicture(await command(userId, factId)), refusedForLook);
+      assert.equal(await creditBalance(userId), 1);
     });
   });
-  after(() => __setLookSampleStorageForTest(null));
 
-  it("names a members-only look with no sample, a private one, a non-picture and an unreadable one, and passes a public picture", async () => {
-    const mine = async () => (await checkLookSamples()).find((l) => l.lookStyleId === LOCKED_LOOK)!;
-    const set = (p: string | null) => db.update(lookStylesTable).set({ previewImagePath: p }).where(eq(lookStylesTable.id, LOCKED_LOOK));
-    try {
-      await set(null);
-      assert.deepEqual([(await mine()).loads, (await mine()).problem], [false, "no sample is set"]);
-      files.set("/objects/look-samples/a.png", { bytes: png, isPublic: false });
-      await set("/objects/look-samples/a.png");
-      assert.equal((await mine()).loads, false);
-      assert.match((await mine()).problem ?? "", /not public/);
-      files.set("/objects/look-samples/b.png", { bytes: Buffer.from("not a picture"), isPublic: true });
-      await set("/objects/look-samples/b.png");
-      assert.match((await mine()).problem ?? "", /not a picture/);
-      await set("/objects/look-samples/missing.png");
-      assert.match((await mine()).problem ?? "", /could not be read/);
-      files.set("/objects/look-samples/c.png", { bytes: png, isPublic: true });
-      await set("/objects/look-samples/c.png");
-      assert.deepEqual([(await mine()).loads, (await mine()).problem], [true, null]);
-      assert.equal((await checkLookSamples()).some((l) => l.lookStyleId === OPEN_LOOK), false, "an open look needs no sample to pass");
-    } finally {
-      await set(null);
+  describe("Phase 17 plan 3, L4: the options answer agrees with the command", () => {
+    const app = (userId: string) => buildTestApp({ kind: "authenticated", userId }, memberPicturesRouter);
+
+    for (const [tier, lot] of [["registered", "free"], ["registered", "pack"], ["registered", "admin"], ["legendary", "pack"], ["legendary", "free"]] as const) {
+      it(`${tier} on a ${lot} Hy: the locked list says exactly what the command refuses`, async () => {
+        const userId = await member(lot, tier);
+        const factId = await liveFact();
+        const res = await request(app(userId)).get(`/api/facts/${factId}/picture-options`);
+        assert.equal(res.status, 200, JSON.stringify(res.body));
+        const locked: string[] = res.body.looks.locked;
+        const refuses = tier === "registered" && lot !== "free";
+        assert.equal(locked.includes(LOCKED_LOOK), refuses, "the members-only look");
+        assert.equal(locked.includes(OPEN_LOOK), false, "an open look is never locked");
+        assert.equal(res.body.looks.freePictureOpensLooks, tier === "registered" && lot === "free", "the free-picture line");
+
+        // The command, through the route, which resolves `styled_looks` itself.
+        const post = await request(app(userId)).post(`/api/facts/${factId}/member-pictures`).send({
+          requestId: `req${randomUUID().replace(/-/g, "")}`.slice(0, 40), uploadKey: await photos.seed(userId),
+          lookStyleId: LOCKED_LOOK, subject: { kind: "me" }, aspectRatio: "portrait",
+        });
+        if (refuses) {
+          assert.equal(post.status, 403, JSON.stringify(post.body));
+          assert.equal(post.body.error, "look_members_only");
+          assert.equal(post.body.memberMessage, STYLED_LOOK_REFUSED_MESSAGE, "the member reads why, in words");
+        } else {
+          assert.equal(post.status, 202, JSON.stringify(post.body));
+        }
+      });
     }
+  });
+
+  describe("Phase 17 plan 3: migration 0237 and the code catalogue agree", () => {
+    it("photoreal is open and the five looks are members-only, in code and after the migration; a re-run changes nothing", async () => {
+      assert.deepEqual(
+        IMAGE_STYLES.map((s) => [s.id, s.membersOnly]),
+        [["none", false], ["anime", true], ["3d-cartoon", true], ["caricature", true], ["retro-photo", true], ["oil-painting", true]],
+      );
+      const sqlOf = (file: string) => readFileSync(new URL(`../../../../lib/db/migrations/${file}`, import.meta.url), "utf8").split("--> statement-breakpoint").join("\n");
+      const client = await pool.connect();
+      try {
+        await client.query("BEGIN");
+        // The catalogue as 0188 writes it, then a row set the wrong way each side, as a hand edit would leave it.
+        await client.query(sqlOf("0188_look_catalogue_short_list.sql"));
+        await client.query(`UPDATE look_styles SET members_only = (id = 'none') WHERE id IN ('none', 'anime')`);
+        await client.query(sqlOf("0237_members_only_looks.sql"));
+        const read = async () => Object.fromEntries((await client.query<{ id: string; members_only: boolean }>(
+          `SELECT id, members_only FROM look_styles WHERE id = ANY($1)`, [IMAGE_STYLES.map((s) => s.id)],
+        )).rows.map((r) => [r.id, r.members_only]));
+        const expected = Object.fromEntries(IMAGE_STYLES.map((s) => [s.id, s.membersOnly]));
+        assert.deepEqual(await read(), expected);
+        await client.query(sqlOf("0237_members_only_looks.sql"));
+        assert.deepEqual(await read(), expected, "a re-run changes nothing");
+        const [label] = (await client.query(`SELECT key FROM feature_flags WHERE key = 'styled_looks'`)).rows;
+        assert.ok(label, "the Features page has a label for the new feature");
+      } finally {
+        await client.query("ROLLBACK");
+        client.release();
+      }
+    });
+  });
+
+  describe("Phase 17 plan 3, L7: the samples check", () => {
+    let png: Buffer;
+    const files = new Map<string, { bytes: Buffer; isPublic: boolean }>();
+    before(async () => {
+      png = await sharp({ create: { width: 600, height: 600, channels: 3, background: "#a33" } }).png().toBuffer();
+      __setLookSampleStorageForTest({
+        async read(path) { const f = files.get(path); if (!f) throw new Error("no such object"); return f.bytes; },
+        async isPublic(path) { return files.get(path)?.isPublic ?? false; },
+        store: { async uploadObjectBuffer() { throw new Error("the check writes nothing"); } },
+      });
+    });
+    after(() => __setLookSampleStorageForTest(null));
+
+    it("names a members-only look with no sample, a private one, a non-picture and an unreadable one, and passes a public picture", async () => {
+      const mine = async () => (await checkLookSamples()).find((l) => l.lookStyleId === LOCKED_LOOK)!;
+      const set = (p: string | null) => db.update(lookStylesTable).set({ previewImagePath: p }).where(eq(lookStylesTable.id, LOCKED_LOOK));
+      try {
+        await set(null);
+        assert.deepEqual([(await mine()).loads, (await mine()).problem], [false, "no sample is set"]);
+        files.set("/objects/look-samples/a.png", { bytes: png, isPublic: false });
+        await set("/objects/look-samples/a.png");
+        assert.equal((await mine()).loads, false);
+        assert.match((await mine()).problem ?? "", /not public/);
+        files.set("/objects/look-samples/b.png", { bytes: Buffer.from("not a picture"), isPublic: true });
+        await set("/objects/look-samples/b.png");
+        assert.match((await mine()).problem ?? "", /not a picture/);
+        await set("/objects/look-samples/missing.png");
+        assert.match((await mine()).problem ?? "", /could not be read/);
+        files.set("/objects/look-samples/c.png", { bytes: png, isPublic: true });
+        await set("/objects/look-samples/c.png");
+        assert.deepEqual([(await mine()).loads, (await mine()).problem], [true, null]);
+        assert.equal((await checkLookSamples()).some((l) => l.lookStyleId === OPEN_LOOK), false, "an open look needs no sample to pass");
+      } finally {
+        await set(null);
+      }
+    });
   });
 });
