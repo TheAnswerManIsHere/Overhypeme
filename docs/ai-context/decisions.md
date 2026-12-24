@@ -13,6 +13,16 @@
 
 ---
 
+### 2026-12-24 · The rename reaches the addresses and the system's own names (Issue #2297)
+
+- **Decision:** David, in session chat, after reading the plan built on his first answers. A finished Overhype's address is `/o/<slug>`; the AI Image moves to an address of its own; the Library's link keys follow the new names; and the system's own names (tables, routes, stored kinds, files, code) say "overhype" for the finished thing and "AI image" for the bare picture. Nothing has to stay compatible with the past: old `/m/` links, the old meaning of `/o/` and old Library keys may stop working.
+- **Why:** David: *"I think I changed my mind about updating the slug naming and link names. Let's do it now when breaking something is cheap. Once we're in production we can't afford to break something. Please make overhypes use /o/ and update the library link keys. Nobody is using the site yet so we don't need to maintain consistency with the past. Make sure everything in the system is named and referenced appropriately with the new naming convention."* Claude agreed: code that says `overhype` for the bare picture while the product says "Overhype" for the finished thing makes every later change translate, and one that forgets attaches a rule to the wrong object.
+- **Supersedes,** in the entry below: "The addresses keep their letters" (his earlier Q1: 1) and "Internal names do not change".
+- **Claude's proposal, in a plan David has not yet approved; nothing is renamed yet:** the AI Image's address is `/i/<slug>`; Library keys `overhypes` (the default), `ai-images`, `photos`; routes `/api/overhypes` and `/api/ai-images`; stored kinds `overhype` and `ai_image`; tables `overhypes`, `overhype_enlargements`, `quarantined_overhypes`. The AI Image is renamed first, so "overhype" never means both at once. Files already stored stay where they are. Applied migrations, dated plans and decisions, model instructions and the fact classification `internet_meme` are not renamed. If the approved plan differs, the plan wins, and this line is corrected with it.
+- **Sequencing:** after Issue #2295's last increment has merged; until then every name is as it was, and Issue #2295 builds to its own plan.
+- **Reference:** Issue #2297; [glossary](./glossary.md#overhype).
+- **Revisit if:** Issue #2295 is abandoned or reshaped, which reopens the order.
+
 ### 2026-12-24 · The word "meme" leaves the site: the finished thing is an Overhype, the bare AI picture is an AI Image (Issues #2295, #2297)
 
 - **Decision:** David, in session chat. Copy a person reads never says "meme". The finished, captioned product is an **Overhype**, in two types: an **Overhype Photo** (a still) and an **Overhype Reel** (a video, not built yet). The bare AI picture with no words on it, called an Overhype since 2026-11-28, is an **AI Image**. In the Library, "My Overhypes" shows finished ones and the bare pictures sit under "My AI Images".
@@ -24,6 +34,7 @@
 - **Supersedes:** the **Naming** line of the 2026-11-28 entry below ("A member's AI picture is an Overhype. 'AI picture' leaves every member-facing surface"). The rest of that entry stands, read with "AI Image" for its "Overhype"; what Issue #2295 changes of it (where a finished drawing leads, who sees a new AI Image) is recorded with that work.
 - **Built in two workstreams:** Issue #2295 (one builder) writes the new words on the builder, the fact card and fact page, both item pages and their share window; Issue #2297 reshapes the Library and changes every other place. Until both finish, some screens still say "meme".
 - **Reference:** [glossary](./glossary.md#overhype), [AI Image](./glossary.md#ai-image).
+- **Superseded in part (2026-12-24, later the same day):** the addresses do not keep their letters and internal names do change ([The rename reaches the addresses and the system's own names](#2026-12-24--the-rename-reaches-the-addresses-and-the-systems-own-names-issue-2297)).
 - **Revisit if:** Reels ship and the two type names do not read well side by side in the Library.
 
 ### 2026-12-24 · Sharing uses the phone's own sheet, and anyone may download a public picture from Share (W21, Issue #1566)
