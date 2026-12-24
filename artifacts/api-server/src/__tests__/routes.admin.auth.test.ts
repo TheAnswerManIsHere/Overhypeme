@@ -157,6 +157,8 @@ let nonAdminId: string;
 let unauthApp: Express;
 let nonAdminApp: Express;
 
+// One process runs a whole shard, so a hook at file level would reach every file in it.
+describe("routes.admin.auth", () => {
 before(async () => {
   await cleanup();
   nonAdminId = await createNonAdmin();
@@ -285,4 +287,5 @@ describe("admin bulk backfill routes", () => {
     const res = await request(adminApp).post("/api/admin/facts/backfill-ai-memes");
     assert.equal(res.status, 404);
   });
+});
 });

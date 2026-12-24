@@ -208,11 +208,10 @@ describe("useFormDraft", () => {
       { initialProps: { text: "" } },
     );
     rerender({ text: "draft" });
-    // Discard mid-debounce: clear + empty the value, as the real call sites do.
+    // Discard mid-debounce, with the words still on the form: emptying it as well would hide a save still to come.
     act(() => {
       result.current.clear();
     });
-    rerender({ text: "" });
     await act(async () => {
       await vi.advanceTimersByTimeAsync(500);
     });

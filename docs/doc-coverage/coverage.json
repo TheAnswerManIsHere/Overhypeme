@@ -2140,7 +2140,7 @@
     },
     "manual/7-public-site-and-sharing.md#How it works > Merch": {
       "covers": [
-        "artifacts/api-server/src/__tests__/phase4.merchRemoval.test.ts"
+        "artifacts/api-server/src/__tests__/retiredRoutes.test.ts"
       ]
     },
     "manual/7-public-site-and-sharing.md#How it works > Search": {

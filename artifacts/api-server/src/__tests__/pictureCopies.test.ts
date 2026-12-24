@@ -124,6 +124,8 @@ async function cleanup(): Promise<void> {
   await db.delete(usersTable).where(like(usersTable.id, `${P}%`));
 }
 
+// One process runs a whole shard, so a hook at file level would reach every file in it.
+describe("pictureCopies", () => {
 before(async () => { photos.setUp(); await cleanup(); });
 after(async () => { await cleanup(); await photos.tearDown(); __setCopyStoreForTest(null); __setObjectExistsForTest(null); });
 
@@ -532,4 +534,5 @@ describe("the conversion gate and the backfill (Testing Plan 6)", () => {
     // Leave the gate as other suites expect it.
     await db.execute(sql`UPDATE picture_copy_conversion SET started_at = NULL, started_by = NULL WHERE kind = 'member_upload'`);
   });
+});
 });

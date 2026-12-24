@@ -141,6 +141,8 @@ async function pendingIdentity(provider: "google" | "apple", email: string): Pro
   return token;
 }
 
+// One process runs a whole shard, so a hook at file level would reach every file in it.
+describe("phase13.invites", () => {
 before(async () => {
   admin = (await createUser({ isAdmin: true })).id;
   adminApp = buildTestApp({ kind: "authenticated", userId: admin }, seedInvitesRouter);
@@ -636,4 +638,5 @@ describe("the Invites menu count (Codex round 1, F4)", () => {
     assert.equal((after.invites ?? 0) - (before.invites ?? 0), 2);
     assert.equal(after.invites, (await seedInviteSummary()).notYetOpened);
   });
+});
 });

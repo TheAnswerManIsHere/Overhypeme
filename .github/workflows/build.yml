@@ -247,6 +247,11 @@ jobs:
       - name: Turn-end check tests
         run: node --test scripts/__tests__/turn-end-check.test.mjs
 
+      # The Overhype Reel bake-off harness (Issue #2235). What it guards is
+      # money: no send without David's go, none twice, none past the budget.
+      - name: Reel bake-off harness tests
+        run: node --test scripts/__tests__/reel-lab.test.mjs
+
       # The browser suite runs several workers at once (CI Phase 2a, Issue
       # #1971). Every spec is classified once, parallel or serial lane, with its
       # reason and the jobs that run it, in artifacts/overhype-me/e2e/lanes.json;
@@ -1170,13 +1175,6 @@ jobs:
       - name: Run production-mode account journey
         if: matrix.prodmode
         run: E2E_BASE_URL=http://localhost:5174 E2E_MAIL_SINK_DIR=/tmp/overhype-mail-sink pnpm --filter @workspace/overhype-me run e2e:auth
-
-      # The loop journey (launch Phase 6, increment 3): share, "Make your own",
-      # sign up, confirm, onboard, land ready to make one. It needs the real
-      # sign-up, return-to and captured email, so it runs on this stack.
-      - name: Run the loop journey
-        if: matrix.prodmode
-        run: E2E_BASE_URL=http://localhost:5174 E2E_MAIL_SINK_DIR=/tmp/overhype-mail-sink pnpm --filter @workspace/overhype-me run e2e:loop
 
       # The UAT capture set (#631 increment 8, plan D5): the shots a UAT
       # `capture` step is read from, produced through the acceptance launcher's

@@ -162,6 +162,8 @@ const publicIntent = (res: request.Response) => /^public\b/.test(String(res.head
 /** Which viewer stands for the owner: a leaving item's owner is the leaving account. */
 const asViewer = (state: State, v: Viewer): Viewer | "leaver" => (state === "leaving" && v === "owner" ? "leaver" : v);
 
+// One process runs a whole shard, so a hook at file level would reach every file in it.
+describe("phase6.privacyRule", () => {
 before(async () => {
   photos.setUp();
   const f = await insertLiveFact(
@@ -524,4 +526,5 @@ describe("every route file that reads memes or Overhypes is accounted for", () =
     }
     assert.ok(found.includes("memes.ts") && found.includes("overhypes.ts") && found.includes("search.ts"), "the detector finds the files it is meant to find");
   });
+});
 });

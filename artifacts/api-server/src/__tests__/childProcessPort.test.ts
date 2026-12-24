@@ -12,15 +12,18 @@
  */
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { createServer, type AddressInfo } from "node:net";
 import { ephemeralPortFloor, firstBindable, portForChildProcess } from "./helpers/childProcessPort.js";
 
 describe("portForChildProcess", () => {
   it("never returns a port the kernel can hand to a listen(0) elsewhere", async () => {
-    const floor = ephemeralPortFloor();
+    // Read here, not from the helper: its own idea of the range is what is on trial.
+    let kernelFloor = 32_768;
+    try { kernelFloor = Math.min(kernelFloor, Number(readFileSync("/proc/sys/net/ipv4/ip_local_port_range", "utf8").trim().split(/\s+/)[0])); } catch { /* not Linux */ }
     for (let i = 0; i < 50; i++) {
       const port = await portForChildProcess();
-      assert.ok(port < floor, `port ${port} is inside the ephemeral range (floor ${floor})`);
+      assert.ok(port < kernelFloor, `port ${port} is inside the ephemeral range (floor ${kernelFloor})`);
       assert.ok(port >= 1024, `port ${port} is privileged`);
     }
   });

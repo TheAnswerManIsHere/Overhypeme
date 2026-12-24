@@ -471,8 +471,8 @@ left with no writer, went in removal 11 (migration 0110; same ledger).
 1. **Fact-level `ShareModal`** — captures the recipient's name/pronouns
    first, then builds a share URL that rewrites the personalization query
    params for whoever opens it (`buildShareUrl`,
-   `${origin}${path}?displayName=...&pronouns=...`). Offers copy-link,
-   social popups, and "Send via Email."
+   `${origin}${path}?displayName=...&pronouns=...`). What it then
+   offers is `shareChoices.ts`'s answer, below.
 
    **The email invite rebuilds its link on the site's own address** (#374,
    fixed 2026-11-21). `POST /share/invite` (`routes/share.ts`,
@@ -488,21 +488,41 @@ left with no writer, went in removal 11 (migration 0110; same ledger).
    Every share action also fires `POST /facts/:id/share` to bump
    `factsTable.shareCount` (rate-limited).
 
-2. **Meme-level `MemeShareModal`** — architecturally separate by design
-   (a meme is a fixed, already-rendered artifact; no name-swap needed).
-   Uses native `navigator.share()` when supported, else a platform popup
-   or `mailto:`. Copy/URLs are fetched server-side per-platform from
-   `GET /share-copy/:memeId/:platform` (auth-required, rate-limited,
-   template variables sourced from `admin_config`, Twitter-specific
-   character-budget truncation). **`POST /share-intents` logs a
-   successful share action, not every button click** — the Web Share
-   button only logs after `navigator.share()` resolves (dismissing the OS
-   sheet, an `AbortError`, logs nothing, `MemeShareModal.tsx:97-100`), and
-   Copy Link only logs after the clipboard write actually succeeds
-   (`MemeShareModal.tsx:120-139`). Even a logged "share," though, is still
-   only the local action (share sheet opened / link copied) — which app
-   the OS share sheet was ultimately used with is unobservable, per the
-   route's own doc comment.
+2. **`MemeShareModal`, for a meme or an Overhype** (from its page and from
+   its owner's tiles), separate by design: the item is the same for everyone,
+   so nobody is named. Both dialogs draw the one set of choices,
+   `components/share/ShareOptions.tsx`, and `shareChoices.ts` alone decides
+   which and in what order, from the device and the browser
+   ([`PLAN_SHARING.md`](../plans/PLAN_SHARING.md)).
+   - **On a phone or tablet with a share sheet**, a meme or an Overhype offers
+     Send the link and Share the picture, each opening the phone's sheet, then
+     Copy link and email; a fact offers the same without the picture. No
+     network buttons.
+   - **Everywhere else** the list is Copy link, the five networks, email,
+     Download for a meme or an Overhype, and last, where the browser has a
+     sheet, More options. An iPhone browser with no sheet gets no Facebook
+     button: it opens an empty post there.
+   - **Download in Share is for anyone who may share the item**, signed out
+     included, and saves the larger file once there is one. The item pages'
+     own Download stays the maker's.
+   - **Share the picture** hands over the picture its page serves (`/image`:
+     never the maxed file, a small copy or the unmarked original), alone, with
+     no link or words. It is fetched while the window is open
+     (`usePictureFile.ts`), because a browser opens its sheet only during the
+     tap. Where the sheet takes no files, or refuses this one, Download is
+     offered.
+   - **A private item is never shared.** Its tiles offer no Share, and the
+     window asks the server about the item each time it opens
+     (`useShareable.ts`): nothing leaves before the answer, and a private item
+     closes it. A change of who can see an item goes through
+     `artifacts/overhype-me/src/lib/relistItem.ts`, which refreshes every view of it. The server still
+     answers an owner who asks to share their own private link
+     (`phase6.privacyRule.test.ts`).
+   - The words come from `GET /share-copy/…`, fetched when the window opens.
+     **`POST /share-intents` records a share only once it is handed off**: a
+     sheet that was dismissed, refused or never answered records nothing, and
+     a download is not a share. A shared picture is recorded as `web_share`.
+     Which app took it can't be known.
 
 3. **`PostCreateShareScreen`** — deleted in launch Phase 4 with the legacy
    meme studio, its only mounter
@@ -510,11 +530,11 @@ left with no writer, went in removal 11 (migration 0110; same ledger).
    wizard sends a saved meme to its permalink, where `MemeShareModal` is the
    share surface.
 
-**Tracking summary:** `factsTable.shareCount` and `shareIntentsTable` each
-log a different local action (a fact share, a successful meme-share
-action) — neither of them, and nothing
-else on the site, tracks a share all the way to "someone actually opened
-the link."
+**Tracking summary:** `factsTable.shareCount` and `shareIntentsTable` record
+the hand-off. Openings are counted apart: every link handed out carries the
+share marker (`artifacts/overhype-me/src/lib/shareMarker.ts`), and a page loaded from one reports it once
+per browser session, which adds to a daily total and names nobody. No one share
+is tied to its openings. A shared picture carries no link, so nothing follows it.
 
 ## Member help (launch Phase 13, increment 5)
 

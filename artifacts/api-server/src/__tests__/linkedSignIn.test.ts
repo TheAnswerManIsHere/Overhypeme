@@ -53,6 +53,8 @@ const BINDING = `${OAUTH_BINDING_COOKIE}=${TEST_OAUTH_BINDING}`;
 let app: Express | undefined;
 /** Sign-up is by invite (launch Phase 18): each "Create a new account" carries a fresh one. */
 const invites = invitePool();
+// One process runs a whole shard, so a hook at file level would reach every file in it.
+describe("linkedSignIn", () => {
 before(() => invites.fill());
 function makeApp(): Express {
   app ??= createApp();
@@ -345,6 +347,29 @@ describe("completing the step", () => {
     assert.equal(later.headers["location"], "/library");
   });
 
+  it("a password just used to sign in is the proof: the step asks for no other, and connects", async () => {
+    fakeGoogle();
+    const sub = `${PREFIX}${randomUUID()}`;
+    const pending = pendingCookieOf(await googleCallback(tokens(sub, email())))!;
+    const user = await createUser();
+    const auth = `Bearer ${await sessionFor(user.id, { signInMethod: "password", signedInAt: Date.now() })}`;
+    const read = await request(makeApp()).get("/api/auth/pending-identity").set("authorization", auth).set("Cookie", pending);
+    assert.deepEqual(read.body.signedIn, { email: user.email, needsPassword: false });
+    const connected = await request(makeApp()).post("/api/auth/pending-identity/connect").set("authorization", auth).set("Cookie", pending).send({});
+    assert.equal(connected.status, 200, JSON.stringify(connected.body));
+    assert.deepEqual((await identitiesOf(user.id)).map((i) => i.subject), [sub]);
+  });
+
+  it("the step's own sign-in, when it reaches an account, signs in and returns to the step", async () => {
+    fakeGoogle();
+    const user = await createUser();
+    const sub = `${PREFIX}${randomUUID()}`;
+    await db.transaction((tx) => connectIdentity(tx, user.id, "google", sub, user.email));
+    const res = await googleCallback(tokens(sub, user.email), { connectPending: true });
+    assert.equal(res.headers["location"], "/sign-in/connect");
+    assert.equal((await sessionsOf(user.id)).length, 1);
+  });
+
   it("an account that cannot act, or a session with no proof, connects nothing and keeps the attempt", async () => {
     fakeGoogle();
     const res = await googleCallback(tokens(`${PREFIX}${randomUUID()}`, email()));
@@ -429,6 +454,20 @@ describe("\"Last used\" and proof", () => {
     assert.equal((session?.sess as unknown as SessionData).signInMethod, "password");
   });
 
+  it("a provider sign-in keeps its session across sites and marks the device's last method; one that reaches no account marks nothing", async () => {
+    fakeGoogle();
+    const user = await createUser();
+    const sub = `${PREFIX}${randomUUID()}`;
+    await db.transaction((tx) => connectIdentity(tx, user.id, "google", sub, user.email));
+    const marks = (res: request.Response) => cookiesOf(res).filter((c) => c.startsWith("oh_last_sign_in="));
+    const res = await googleCallback(tokens(sub, user.email));
+    assert.match(cookiesOf(res).find((c) => c.startsWith("sid=")) ?? "", /SameSite=None/i, "Apple's cross-site return, when connecting it later, carries the session");
+    const signedIn = marks(res);
+    assert.equal(signedIn.length, 1);
+    assert.match(signedIn[0]!, /^oh_last_sign_in=google;(?!.*HttpOnly)/i, "readable by the web app");
+    assert.deepEqual(marks(await googleCallback(tokens(`${PREFIX}${randomUUID()}`, email()))), []);
+  });
+
   it("connect-proof confirms a password on the session; a wrong one confirms nothing", async () => {
     const user = await createUser();
     const sid = await sessionFor(user.id, { signInMethod: "google", signedInAt: Date.now() });
@@ -440,4 +479,5 @@ describe("\"Last used\" and proof", () => {
     listed = await request(app).get("/api/auth/sign-in-methods").set("authorization", `Bearer ${sid}`);
     assert.equal(listed.body.hasConnectProof, true);
   });
+});
 });

@@ -68,6 +68,8 @@ async function cleanup() {
   await db.delete(usersTable).where(like(usersTable.id, `${USER_PREFIX}%`));
 }
 
+// One process runs a whole shard, so a hook at file level would reach every file in it.
+describe("routes.ai", () => {
 before(cleanup);
 after(cleanup);
 
@@ -455,4 +457,5 @@ describe("POST /ai/tokenize-enrichment — admin batch tokenize", () => {
       entries.map((e) => `[${e.value}]`),
     );
   });
+});
 });

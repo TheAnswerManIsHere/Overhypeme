@@ -165,6 +165,8 @@ async function linkCallback(app: Express, userId: string, tokens: TokenEndpointR
   return request(app).get("/api/callback/google").query({ code: "c", state });
 }
 
+// One process runs a whole shard, so a hook at file level would reach every file in it.
+describe("routes.oauth.link", () => {
 // ── Lifecycle ─────────────────────────────────────────────────────────────────
 
 before(cleanup);
@@ -192,6 +194,25 @@ describe("GET /api/login/:provider", () => {
     assert.equal(res.status, 302);
     assert.match(res.headers.location ?? "", /\/login\?error=provider_unavailable$/);
     assert.ok(!/Unknown provider/.test(res.text));
+  });
+
+  it("remembers whether the sign-in is in a window, and whether it is the step's own", async () => {
+    const restoreEnv = applyFakeGoogleEnv();
+    _setClientDiscoveryForTest(makeFakeDiscovery());
+    let state = "";
+    _setBuildAuthorizationUrlForTest((_config, params) => {
+      state = (params as Record<string, string>)["state"]!;
+      return new URL("https://accounts.google.com/o/oauth2/v2/auth");
+    });
+    try {
+      for (const [query, isPopup, connectPending] of [[{}, false, false], [{ popup: "1" }, true, false], [{ connect: "1" }, false, true]] as const) {
+        await request(makeApp()).get("/api/login/google").query({ ...query, returnTo: "/library" });
+        const [row] = await db.select().from(oauthPendingStatesTable).where(eq(oauthPendingStatesTable.state, state));
+        assert.deepEqual([row?.isPopup, row?.connectPending, row?.returnTo, row?.linkUserId], [isPopup, connectPending, "/library", null]);
+      }
+    } finally {
+      restoreEnv();
+    }
   });
 });
 
@@ -446,4 +467,5 @@ describe("the expired-journey sweep", () => {
       await db.delete(oauthPendingStatesTable).where(eq(oauthPendingStatesTable.state, live));
     }
   });
+});
 });

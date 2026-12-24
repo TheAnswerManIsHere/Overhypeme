@@ -33,6 +33,7 @@ import { OUT_OF_BOUNDS, arrayMax, defOf, intId, qInt, qPage, unboundedLeaves, un
 import { requireAdmin } from "../routes/admin.js";
 import { adminRoutes, type WalkedRoute } from "./helpers/adminRouteWalk.js";
 import { acceptCurrentLegal } from "./helpers/legalAcceptance.js";
+import { joinBySeedInvite } from "./helpers/seedInvite.js";
 
 const RUN = randomUUID().slice(0, 8);
 
@@ -103,6 +104,8 @@ describe("Explicit bounds on every admin input (the router walk)", () => {
       { id: ids.member, email: `${ids.member}@test.local`, membershipTier: "registered", isAdmin: false, emailVerifiedAt: new Date(), onboardingCompletedAt: new Date(), dateOfBirth: "1990-01-01" },
     ]);
     for (const id of [ids.admin, ids.member]) await acceptCurrentLegal(id);
+    // Invited, or the invite-only gate refuses the member's writes and the admin check is never asked.
+    await joinBySeedInvite(ids.member);
     adminSid = await createSession({ user: { id: ids.admin } as unknown as SessionData["user"], access_token: "t" }, ids.admin);
     memberSid = await createSession({ user: { id: ids.member } as unknown as SessionData["user"], access_token: "t" }, ids.member);
   });

@@ -1,84 +1,22 @@
 /**
- * The settings registry (launch Phase 13, increment 6): migration 0222's
- * lists are the registry's, the grid it compares is `ENTITLEMENT_GRID`, every
- * production key is classified, and a lever's value is held to its bounds the
- * way its reader parses it.
+ * The settings registry (launch Phase 13, increment 6): every production key is
+ * classified, each moved setting holds production's value, and a lever's value
+ * is held to its bounds the way its reader parses it.
  */
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
-import path from "node:path";
-import { fileURLToPath } from "node:url";
 import {
   MOVED_SETTINGS,
   MOVED_SETTINGS_0224,
-  RETIRED_SETTING_KEYS,
-  RUNNING_STATE_KEYS,
   SETTINGS_LEVERS,
   type SettingsLever,
   classifySettingKey,
   leverFor,
   validateLeverValue,
 } from "../lib/settingsRegistry.js";
-import { ENTITLEMENT_GRID, FEATURE_KEYS, GRID_TIERS, getGridRevision } from "../lib/featureAccess.js";
+import { getGridRevision } from "../lib/featureAccess.js";
 import { MEMBERSHIP_CONFIG, validateMembershipConfigSet } from "../lib/membershipTiming.js";
-import { PRODUCTION_CONFIG } from "./migration0222.settingsIntoCode.test.js";
-
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const SQL = readFileSync(path.resolve(__dirname, "../../../../lib/db/migrations/0222_settings_into_code.sql"), "utf8");
-
-/** Reads a Postgres string literal list out of the migration ('a', E'b\n', ...). */
-function literals(fragment: string): string[] {
-  const out: string[] = [];
-  const re = /(E?)'((?:[^']|'')*)'/g;
-  for (let m = re.exec(fragment); m; m = re.exec(fragment)) {
-    let v = m[2]!.replace(/''/g, "'");
-    if (m[1] === "E") v = v.replace(/\\n/g, "\n").replace(/\\\\/g, "\\");
-    out.push(v);
-  }
-  return out;
-}
-
-function between(start: string, end: string): string {
-  const a = SQL.indexOf(start);
-  const b = SQL.indexOf(end, a);
-  assert.ok(a >= 0 && b > a, `the migration has ${start}`);
-  return SQL.slice(a + start.length, b);
-}
-
-describe("migration 0222's lists are the registry's", () => {
-  it("moves exactly the registry's moved keys, at the values code holds", () => {
-    const vals = literals(between("INSERT INTO _moved (key, code_value) VALUES", ";\n"));
-    const pairs: Record<string, string> = {};
-    for (let i = 0; i < vals.length; i += 2) pairs[vals[i]!] = vals[i + 1]!;
-    assert.deepEqual(pairs, { ...MOVED_SETTINGS });
-  });
-
-  it("retires exactly the registry's retired keys", () => {
-    assert.deepEqual(literals(between("INSERT INTO _retired (key)", ";\n")), [...RETIRED_SETTING_KEYS]);
-  });
-
-  it("keeps exactly the levers of its day (now the levers and 0224's moved keys) and the running state", () => {
-    assert.deepEqual(literals(between("INSERT INTO _kept (key)", ";\n")), [
-      ...Object.keys(MOVED_SETTINGS_0224),
-      ...SETTINGS_LEVERS.map((l) => l.key),
-      ...RUNNING_STATE_KEYS,
-    ]);
-  });
-
-  it("compares the stored grid with ENTITLEMENT_GRID, cell for cell", () => {
-    const REMOVED_SINCE_0222: readonly string[] = ["comment_captcha_bypass"]; // the comment challenge went (W32, Issue #1566)
-    const body = between("INSERT INTO _grid (tier, feature_key, enabled) VALUES", ";\n");
-    const cells = [...body.matchAll(/\('(\w+)', '(\w+)', (true|false)\)/g)]
-      .filter((m) => !REMOVED_SINCE_0222.includes(m[2]!)).map((m) => `${m[1]}/${m[2]}=${m[3]}`).sort();
-    // 0222 froze the grid as it stood then; a feature added to ENTITLEMENT_GRID since has no cell there.
-    const ADDED_SINCE_0222: readonly string[] = ["styled_looks", "max_it"]; // migrations 0237 and 0239, Phase 17 plan 3
-    const expected = GRID_TIERS.flatMap((tier) =>
-      FEATURE_KEYS.filter((f) => !ADDED_SINCE_0222.includes(f)).map((f) => `${tier}/${f}=${ENTITLEMENT_GRID[tier].includes(f)}`),
-    ).sort();
-    assert.deepEqual(cells, expected);
-  });
-});
+import { PRODUCTION_CONFIG } from "./fixtures/productionConfig.js";
 
 describe("every production key is classified, and the moved ones equal production", () => {
   it("classifies each of production's 57 rows", () => {

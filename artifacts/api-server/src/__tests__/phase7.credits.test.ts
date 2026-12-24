@@ -19,6 +19,7 @@ import adminCreditsRouter from "../routes/adminCredits.js";
 import { createSession, type SessionData } from "../lib/auth.js";
 import { applyAdminAdjustment, creditBalance, creditEntries } from "../lib/credits/ledger.js";
 import { acceptCurrentLegal } from "./helpers/legalAcceptance.js";
+import { waitForLockWaiters } from "./helpers/lockWaiters.js";
 
 const PREFIX = "t-p7cred-";
 
@@ -156,10 +157,15 @@ describe("credits (launch Phase 7, increment 1)", () => {
   it("two debits of the whole balance at once: one applies, the other is refused, and the balance is never negative", async () => {
     const id = await createUser();
     await applyAdminAdjustment({ userId: id, credits: 4, note: "seed", requestId: randomUUID(), admin });
-    const results = await Promise.allSettled([
-      applyAdminAdjustment({ userId: id, credits: -5, note: "race", requestId: randomUUID(), admin }),
-      applyAdminAdjustment({ userId: id, credits: -5, note: "race", requestId: randomUUID(), admin }),
-    ]);
+    // Held until both are waiting on the account, so they overlap every time.
+    let debits: Array<Promise<unknown>> = [];
+    await db.transaction(async (tx) => {
+      await tx.select({ id: usersTable.id }).from(usersTable).where(eq(usersTable.id, id)).for("update");
+      debits = [1, 2].map(() => applyAdminAdjustment({ userId: id, credits: -5, note: "race", requestId: randomUUID(), admin }));
+      void Promise.allSettled(debits);
+      await waitForLockWaiters(2);
+    });
+    const results = await Promise.allSettled(debits);
     assert.equal(results.filter((r) => r.status === "fulfilled").length, 1);
     assert.equal(await creditBalance(id), 0);
   });
