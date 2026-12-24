@@ -589,6 +589,16 @@ describe("the namespace wrapper leaves no sink on any exit (plan D5)", () => {
     });
   }
 
+  it("starts the payload with Go's preemption signal off, which strace 6.8 can die on (Issue #2191)", async () => {
+    const work = fs.mkdtempSync(path.join(os.tmpdir(), "netns-work-"));
+    const out = path.join(work, "godebug");
+    const child = start(work, process.execPath, ["-e", "require('fs').writeFileSync(process.argv[1], process.env.GODEBUG ?? '')", out]);
+    const { code } = await exited(child);
+    assert.equal(code, 0);
+    assert.equal(fs.readFileSync(out, "utf8"), "asyncpreemptoff=1");
+    fs.rmSync(work, { recursive: true, force: true });
+  });
+
   it("a fail after the sink started exits 90 and stops the sink", async () => {
     const work = fs.mkdtempSync(path.join(os.tmpdir(), "netns-work-"));
     // A sink that starts and never becomes ready, so the wrapper fails after it.
