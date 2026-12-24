@@ -70,8 +70,11 @@ export interface InnerConfig {
 
 const node = process.execPath;
 
+/** The detector's setting for the Go program under every tsx start (netns-run.sh); absent outside the detector. */
+const goDebug: NodeJS.ProcessEnv = process.env.GODEBUG ? { GODEBUG: process.env.GODEBUG } : {};
+
 function run(script: string, env: NodeJS.ProcessEnv, label: string): void {
-  const r = spawnSync(node, ["--import", "tsx/esm", script], { cwd: API_ROOT, env, encoding: "utf8" });
+  const r = spawnSync(node, ["--import", "tsx/esm", script], { cwd: API_ROOT, env: { ...env, ...goDebug }, encoding: "utf8" });
   if (r.status !== 0) throw new Error(`${label} failed (exit ${r.status}):\n${(r.stderr || r.stdout || "").slice(-2000)}`);
 }
 
@@ -236,6 +239,7 @@ async function journeys(cfg: InnerConfig): Promise<Record<string, unknown>> {
     entry = "src/testing/aiRecorderLauncher.ts";
   } else {
     Object.assign(values, {
+      ...goDebug,
       AI_BACKEND: "recorded-double",
       AI_DOUBLE_MISS_LOG: cfg.missLog,
       AI_DOUBLE_CALL_LOG: cfg.callRecord,
