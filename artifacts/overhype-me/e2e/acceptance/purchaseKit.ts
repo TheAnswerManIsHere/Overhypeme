@@ -151,7 +151,7 @@ export async function closeCelebrations(page: Page): Promise<void> {
   });
   await page.addLocatorHandler(celebration(page), async (dialog) => {
     // One that ends by itself as we reach for Close has gone, which is all that was wanted; one still up has a Close that does not work.
-    await dialog.getByRole("button", { name: "Close" }).click({ timeout: 3_000 }).catch(async (e: unknown) => { if (await dialog.isVisible()) throw e; });
+    await dialog.getByRole("button", { name: "Close" }).click(SOON).catch(async (e: unknown) => { if (await dialog.isVisible()) throw e; });
   });
 }
 /** For a test about the celebration itself: leave it up. */
