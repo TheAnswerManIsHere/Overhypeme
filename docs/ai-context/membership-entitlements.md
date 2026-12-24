@@ -926,6 +926,24 @@ no `from`, and ends as it always did: a membership on Profile, a pack on Pricing
   absent when nothing is due or the grant could not be read, and the page never takes that as
   outstanding. While it is outstanding the Overhype page says so and offers nothing more to buy.
 
+### What was bought is celebrated there
+
+A purchase this browser started, and the server verified, is celebrated over the page it ends on
+(`docs/plans/PLAN_PURCHASE_CELEBRATION.md`; `artifacts/overhype-me/src/components/checkout/celebration/`). It is
+decoration on a finished purchase: it grants nothing, and nothing about the return waits for it.
+
+- **The server says what may be celebrated.** `POST /stripe/checkout/confirm` adds a read-only `celebrate`
+  (kind, session, exact Hy, and a membership's period). For a membership it is there only when this very session was
+  paid and its own subscription is active, because an account can read as Legendary for another reason.
+- **Once, and only here.** The fresh attempt id a Buy press makes is kept in the browser's IndexedDB (`earned.ts`).
+  Spending it and taking the account's next turn among the five are one transaction, so reloads, other tabs and old
+  checkout addresses never bring one back. A browser that did not start the purchase, or keeps nothing, shows the short
+  message instead (David, Q10: 1).
+- **The short message** ("You're Legendary.", "10 Hy added...") is also what a buyer sees after leaving a celebration
+  early, or when its code does not arrive within a second.
+- **A question for the buyer comes first.** A celebration covers the page and any window on it, so whatever has to ask
+  something while one is up, or on its way, calls `giveWay()` (`present.ts`), as Profile's unsaved-changes guard does.
+
 ### What was being done comes back too
 
 - **The two making pages' unfinished work:** [`meme-and-video-studio.md`](./meme-and-video-studio.md).

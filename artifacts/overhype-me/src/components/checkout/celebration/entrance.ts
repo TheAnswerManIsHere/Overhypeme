@@ -1,5 +1,5 @@
 /**
- * @purpose The Entrance (prototype, #2186): a title sequence. A searchlight finds the name, it slams in, an impossible fact, then LEGENDARY. Leaning or dragging moves the light; a tap is a camera flash. A pack is one title card.
+ * @purpose The Entrance (docs/plans/PLAN_PURCHASE_CELEBRATION.md): a title sequence. A searchlight finds the name, it slams in, an impossible fact, then LEGENDARY. Leaning or dragging moves the light; a tap is a camera flash. A pack is one title card.
  * @subsystem membership
  */
 import { clamp, smooth } from "@/components/ai-picture/show/math";
@@ -10,7 +10,6 @@ import { factFor } from "./purchase";
 import { passed, type Scene, type SceneContext } from "./scene";
 
 const SLAM = 1.4, FACT = 3.1;
-let turn = 0;
 /** Arrives from far too close, hits, settles. */
 const slam = (s: number) => 1 + 2.4 * Math.pow(1 - clamp(s / 0.17), 2.2) + (s > 0.17 ? 0.035 * Math.exp(-(s - 0.17) * 9) * Math.cos((s - 0.17) * 40) : 0);
 
@@ -18,7 +17,7 @@ export function entrance(c: SceneContext): Scene {
   const { gl, purchase, sound } = c, px = c.light() ? 480 : 860;
   const name = letter(gl, purchase.legendary ? breakName(c.name) : [String(purchase.hy)], 0.88, purchase.legendary ? 0.46 : 0.62, px);
   const big = letter(gl, [purchase.legendary ? "LEGENDARY" : "HYPIUM"], 0.9, 0.4, px);
-  const marquee = createMarquee(gl), sparks = createSparks(gl, 420), fact = factFor(c.name, turn++);
+  const marquee = createMarquee(gl), sparks = createSparks(gl, 420), fact = factFor(c.name, c.turn);
   let lamp: [number, number] = [-0.9, 0.5], flash = 0, hand = 0;
   const a: Word = { art: name, at: [0, 0, 1], on: 0, burn: 0 }, b: Word = { art: big, at: [0, 0, 1], on: 0, burn: 1 };
 
@@ -38,7 +37,7 @@ export function entrance(c: SceneContext): Scene {
       if (L) {
         if (passed(m, SLAM + 0.15)) { sound.boom(); c.shake(0.7); c.haptic(40); c.flash(0.35); sparks.burst(0, 0, 90, 1.5); }
         if (passed(m, FACT)) { c.title(fact, "fact"); }
-        if (passed(m, 5.2)) sound.rise(1.5);
+        if (passed(m, 5.2)) sound.rise(1.8);
         const s = t - SLAM, away = smooth((t - FACT + 0.25) / 0.45);
         // Glimpsed in the searchlight before it arrives.
         a.on = after === null ? (s < 0 ? 0.5 * smooth(t / 0.8) : 1) * (1 - 0.86 * away) : 1;
@@ -57,7 +56,6 @@ export function entrance(c: SceneContext): Scene {
       }
       if (after !== null && L) { b.on = 1; b.at = [0, -0.17, slam(after + 0.05)]; a.burn = 0; }
       const power = (L ? 0.9 : 1.15) * smooth(t / 0.5) + flash * 1.6 + (after !== null ? 1 * Math.exp(-after * 0.8) + 0.6 : 0);
-      if (gl.canvas instanceof HTMLCanvasElement) gl.canvas.dataset["at"] = lamp[0].toFixed(2);
       gl.disable(gl.DEPTH_TEST);
       marquee.draw({ half, words: [a, b], lamp, power, ring: after ?? 0, bloom: after !== null ? 0.6 * Math.exp(-after * 4) : 0, t, light: c.light() });
       sparks.draw(dt, half, [input.tilt.x * 0.8, -1.1]);

@@ -188,8 +188,8 @@ async function elementKeys(page: Page, targets: string[][]): Promise<string[]> {
   return named.map((n, i) => n ?? targets[i]!.join(" >> "));
 }
 
-async function scan(page: Page, entry: ScanEntry): Promise<Finding[]> {
-  const builder = new AxeBuilder({ page })
+async function scan(page: Page, entry: ScanEntry, within?: string): Promise<Finding[]> {
+  const builder = (within ? new AxeBuilder({ page }).include(within) : new AxeBuilder({ page }))
     .withTags(entry.audience === "admin" ? ADMIN_TAGS : CUSTOMER_TAGS)
     // Other companies' steps are held to their own statements (Q5: 1); our side of each step is in scope.
     .exclude('iframe[src*="challenges.cloudflare.com"]');
@@ -234,8 +234,8 @@ function assertAgainstBaseline(entry: ScanEntry, state: string, findings: Findin
  * leaving its button at phone width (walk item W31, Issue #1566), after the walk
  * because they resize the page. Each check reports for itself, so one failing never hides another.
  */
-async function checkPage(page: Page, entry: ScanEntry, state: string): Promise<void> {
-  assertAgainstBaseline(entry, state, await scan(page, entry));
+async function checkPage(page: Page, entry: ScanEntry, state: string, within?: string): Promise<void> {
+  assertAgainstBaseline(entry, state, await scan(page, entry, within));
   if (process.env["A11Y_OBSERVED_DIR"]) return;
   const where = `${entry.url} (${state})`;
   // A window open over the page holds the keyboard; walk inside it. Otherwise (a validation error) walk the page.
@@ -282,7 +282,7 @@ test.describe("accessibility guard: pages", () => {
           await openEntry(page, entry);
           await state.open(page);
           await settle(page);
-          await checkPage(page, entry, state.name);
+          await checkPage(page, entry, state.name, state.within);
         });
       }
     });

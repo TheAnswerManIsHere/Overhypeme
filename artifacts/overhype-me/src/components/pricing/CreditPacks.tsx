@@ -10,7 +10,8 @@ import { MY_CREDITS_QUERY_KEY } from "@/components/account/creditsQuery";
 import { isReadOnlyNow } from "@/lib/readOnlyNotice";
 import { accountHrefFrom } from "@/lib/account-entry";
 import { BusyLabel } from "@/components/ui/BusyLabel";
-import { newAttemptId } from "@/components/checkout/checkoutFlow";
+import { armSound } from "@/components/checkout/celebration/armedSound";
+import { freshPurchase } from "@/components/checkout/celebration/earned";
 import { checkoutHref, returnFromHere } from "@/lib/pricingRoute";
 
 const PENDING = "Your Hypium will arrive as soon as Stripe confirms the payment.";
@@ -89,12 +90,14 @@ export function useCheckoutStart() {
   const start = useCallback((priceId: string) => {
     if (isReadOnlyNow()) return; // purchases are paused while the site is read-only (#1109)
     // Signing in goes on to this same checkout, so what they chose is not asked again.
-    if (!isAuthenticated) { setLocation(accountHrefFrom(checkoutHref(priceId, newAttemptId(), returnFromHere()))); return; }
+    // The buyer's last touch on our own page: it lets the celebration be heard, and starts what may be celebrated.
+    armSound();
+    if (!isAuthenticated) { setLocation(accountHrefFrom(checkoutHref(priceId, freshPurchase(), returnFromHere()))); return; }
     // A double click is one press: the first navigation wins.
     if (pressed.current) return;
     pressed.current = true;
     setLoadingPriceId(priceId);
-    setLocation(checkoutHref(priceId, newAttemptId(), returnFromHere()));
+    setLocation(checkoutHref(priceId, freshPurchase(), returnFromHere()));
   }, [isAuthenticated, setLocation]);
 
   return { start, loadingPriceId };

@@ -11,6 +11,7 @@ import { getGetMyProfileQueryKey } from "@workspace/api-client-react";
 import { Camera, Eraser, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { PausedWhenReadOnly } from "@/components/PausedWhenReadOnly";
+import { useCelebrating } from "@/components/checkout/celebration/showing";
 import { PhotoCropEditor } from "@/components/PhotoCropEditor";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { CLIENT_MAX_UPLOAD_BYTES, CLIENT_MAX_UPLOAD_MB, uploadUserImage } from "@/lib/image-upload";
@@ -200,6 +201,8 @@ export function useProfilePhoto(): ProfilePhoto {
   // In an effect: a first render React discards would spend it.
   useEffect(() => { if (takeSpot() === "photo") setCameBack(true); }, []);
   const reopened = useRef(false);
+  /** A purchase's celebration is over the page: the editor opens after it. */
+  const celebrating = useCelebrating();
   /** The photo whose editor the page opened, not they: if it cannot be shown, it waits for them again. */
   const byItself = useRef<File | null>(null);
   useEffect(() => {
@@ -411,7 +414,7 @@ export function useProfilePhoto(): ProfilePhoto {
         className="hidden"
         onChange={handlePhotoChange}
       />
-      <Dialog open={cropFile !== null} onOpenChange={(open) => { if (!open && !uploading) setCropFile(null); }}>
+      <Dialog open={cropFile !== null && !celebrating} onOpenChange={(open) => { if (!open && !uploading) setCropFile(null); }}>
         <DialogContent className="max-w-sm" data-testid="profile-photo-crop-dialog">
           <DialogTitle className="font-display uppercase tracking-tight">Frame your photo</DialogTitle>
           <DialogDescription className="text-xs">

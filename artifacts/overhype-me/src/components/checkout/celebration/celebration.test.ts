@@ -1,12 +1,12 @@
 /**
- * @purpose The celebration lab's machine checks (prototype, #2186): how long it lasts touched and untouched, one coin for each Hy, the flash limit, and names that fit.
+ * @purpose The celebrations' machine checks (docs/plans/PLAN_PURCHASE_CELEBRATION.md): how long it lasts touched and untouched, one coin for each Hy, the flash limit, and names that fit.
  * @subsystem membership
  */
 import { describe, expect, it } from "vitest";
 import { createPile } from "./coins";
 import { breakName } from "./lettering";
 import { dealShow } from "@/components/ai-picture/show/deal";
-import { DIRECTIONS, PURCHASES } from "./purchase";
+import { celebrates, DIRECTIONS, secondLine } from "./purchase";
 import { createFlashLimit, createTimeline, LEGENDARY, PACK, type Shape } from "./timeline";
 
 const DT = 1 / 60;
@@ -18,18 +18,18 @@ function play(shape: Shape, taps: number[] = []) {
 }
 
 describe("how long it lasts", () => {
-  it("untouched: Legendary about 10 seconds, a pack about 5 (version 2: both were too fast)", () => {
-    expect(play(LEGENDARY).end).toBeCloseTo(10.3, 1); expect(play(PACK).end).toBeCloseTo(5.3, 1);
+  it("untouched: Legendary about 12.5 seconds, a pack about 5.5", () => {
+    expect(play(LEGENDARY).end).toBeCloseTo(12.4, 1); expect(play(PACK).end).toBeCloseTo(5.3, 1);
   });
   it("an early tap changes nothing about the finale or the end", () => {
     expect(play(LEGENDARY, [0.5])).toEqual(play(LEGENDARY)); expect(play(PACK, [0.5])).toEqual(play(PACK));
   });
   it("a tap once the finale is near sets it off, and what follows is still whole", () => {
-    const { finale, end } = play(LEGENDARY, [5.5]);
-    expect(finale).toBeCloseTo(5.5, 1); expect(end - finale).toBeCloseTo(LEGENDARY.tail, 1);
+    const { finale, end } = play(LEGENDARY, [6.6]);
+    expect(finale).toBeCloseTo(6.6, 1); expect(end - finale).toBeCloseTo(LEGENDARY.tail, 1);
   });
   it("playing near the end holds it open until three seconds after the last touch", () => {
-    expect(play(LEGENDARY, [9, 11]).end).toBeCloseTo(14, 1); expect(play(PACK, [4.5]).end).toBeCloseTo(7.5, 1);
+    expect(play(LEGENDARY, [10, 12]).end).toBeCloseTo(15, 1); expect(play(PACK, [4.5]).end).toBeCloseTo(7.5, 1);
   });
 });
 
@@ -38,8 +38,8 @@ it("takes turns: any five purchases in a row are five different celebrations", (
 });
 
 describe("the coins", () => {
-  it.each([["legendary", 20], ["pack1", 10], ["pack3", 30], ["pack99", 990]] as const)("%s pours exactly %i, however often it is asked", (id, n) => {
-    const half: [number, number] = [0.5, 1.08], pile = createPile(PURCHASES[id].hy, half);
+  it.each([10, 20, 30, 240, 990])("%i Hy pours exactly that many, however often it is asked", (n) => {
+    const half: [number, number] = [0.5, 1.08], pile = createPile(n, half);
     for (let t = 0; t < 2.5; t += DT) { pile.pour(Math.ceil((n * t) / 0.5), half); pile.step(DT, half, [0, -13], [], 0); }
     expect(pile.poured).toBe(n); expect(pile.coins).toHaveLength(n);
     for (const c of pile.coins) { expect(Math.abs(c.x)).toBeLessThanOrEqual(half[0] + 0.01); expect(c.y).toBeGreaterThanOrEqual(-half[1] - 0.01); }
@@ -57,4 +57,15 @@ it("breaks a name into at most three lines and loses no word", () => {
     const lines = breakName(n);
     expect(lines.length).toBeLessThanOrEqual(3); expect(lines.join(" ").replace("- ", "-")).toBe(n.toUpperCase());
   }
+});
+
+describe("what is celebrated is the server's word", () => {
+  it("a pack and a membership, with the exact Hy", () => {
+    expect(celebrates({ kind: "pack", sessionId: "cs_1", hy: 30 }, "cs_1", "w")).toEqual({ legendary: false, hy: 30, period: null, words: "w" });
+    const year = celebrates({ kind: "membership", sessionId: "cs_1", hy: 240, period: "year" }, "cs_1", "w")!;
+    expect(secondLine(year, "Casey")).toBe("Casey, with 240 Hy for the year.");
+  });
+  it("anything missing, inconsistent or for another session is nothing, never a guess", () => {
+    for (const c of [undefined, null, {}, { kind: "pack", sessionId: "cs_1" }, { kind: "pack", sessionId: "cs_2", hy: 10 }, { kind: "pack", sessionId: "cs_1", hy: 0 }, { kind: "membership", sessionId: "cs_1", hy: 20 }, { kind: "gift", sessionId: "cs_1", hy: 20 }]) expect(celebrates(c, "cs_1", "w")).toBeNull();
+  });
 });

@@ -1,5 +1,5 @@
 /**
- * @purpose The Reaction (prototype, #2186): one six-sided coin for each Hy bought pours in, slides with a lean and flies from a finger. For Legendary they fuse and detonate into the name; for a pack they land while the count runs to the exact amount.
+ * @purpose The Reaction (docs/plans/PLAN_PURCHASE_CELEBRATION.md): one six-sided coin for each Hy bought pours in, slides with a lean and flies from a finger. For Legendary they fuse and detonate into the name; for a pack they land while the count runs to the exact amount.
  * @subsystem membership
  */
 import { clamp, smooth } from "@/components/ai-picture/show/math";
@@ -97,7 +97,6 @@ void main(){ vec3 n=normalize(nn), l=normalize(vec3(uKey-w.xy,.8)); float d=max(
       gl.enable(gl.DEPTH_TEST); gl.clear(gl.DEPTH_BUFFER_BIT); gl.bindVertexArray(vao); gl.bindBuffer(gl.ARRAY_BUFFER, ib); gl.bufferSubData(gl.ARRAY_BUFFER, 0, inst, 0, pile.coins.length * 8);
       gl.drawArraysInstanced(gl.TRIANGLES, 0, mesh.length / 6, pile.coins.length); gl.bindVertexArray(null); gl.disable(gl.DEPTH_TEST);
       sparks.draw(dt, half, [tilted, -0.9]);
-      if (gl.canvas instanceof HTMLCanvasElement) { gl.canvas.dataset["coins"] = String(pile.poured); gl.canvas.dataset["at"] = (pile.coins.reduce((s, k) => s + k.x, 0) / Math.max(1, pile.coins.length)).toFixed(2); }
     },
     dispose() { pr.dispose(); back.dispose(); marquee?.dispose(); sparks.dispose(); gl.deleteTexture(tex); gl.deleteBuffer(vb); gl.deleteBuffer(ib); gl.deleteVertexArray(vao); },
   };

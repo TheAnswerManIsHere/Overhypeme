@@ -31,7 +31,7 @@ import { InviteOnlyNotice } from "@/components/account/InviteOnlyNotice";
 import SentryFallback from "@/components/SentryFallback";
 import { CantSaveDialog } from "@/components/upgrade/CantSaveDialog";
 import { HypiumArrivalWatcher } from "@/components/checkout/HypiumArrivalWatcher";
-import { PurchaseNotice } from "@/components/checkout/useAfterPurchase";
+import { PurchaseCelebration } from "@/components/checkout/celebration/PurchaseCelebration";
 import { isCreditsArrival } from "@/lib/creditsLanding";
 import { isProfileSectionArrival } from "@/lib/profileLanding";
 import { useRouteFocus } from "@/lib/routeFocus";
@@ -327,7 +327,7 @@ function Router() {
       <InviteOnlyNotice />
       <ShareLinkResolver />
       <PendingActionRunner />
-      <PurchaseNotice />
+      <PurchaseCelebration />
       <CantSaveDialog />
       <HypiumArrivalWatcher />
       <BehindFrontDoor>

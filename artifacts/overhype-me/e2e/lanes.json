@@ -627,6 +627,13 @@
         "screens-member"
       ]
     },
+    "purchaseCelebrationPolicy.spec.ts": {
+      "lane": "parallel",
+      "reason": "Signs in as its worker's own free account and stubs the purchase; it writes nothing the server keeps.",
+      "jobs": [
+        "csp"
+      ]
+    },
     "publicScreens.spec.ts": {
       "lane": "parallel",
       "reason": "Signs in as its worker's own copy of the ordinary accounts and writes nothing the server keeps: the rest of its data is stubbed in the browser.",

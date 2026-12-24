@@ -1,5 +1,5 @@
 /**
- * @purpose The Sky (prototype, #2186): thousands of stars leave their places and gather into the name; a finger combs through them, a tap scatters them, a lean slides the whole sky. Then a supernova, and they fall back into place as LEGENDARY. A pack is one comet for each Hy, which become the number.
+ * @purpose The Sky (docs/plans/PLAN_PURCHASE_CELEBRATION.md): thousands of stars leave their places and gather into the name; a finger combs through them, a tap scatters them, a lean slides the whole sky. Then a supernova, and they fall back into place as LEGENDARY. A pack is one comet for each Hy, which become the number.
  * @subsystem membership
  */
 import { clamp, smooth } from "@/components/ai-picture/show/math";
@@ -60,9 +60,9 @@ void main(){ vec2 q=gl_PointCoord*2.-1.; float a=exp(-4.5*dot(q,q))-.011; if(a<=
     frame(m) {
       const { t, after, input } = m, dt = Math.min(m.dt, 0.04), half = c.half();
       const k0 = 1 - Math.exp(-dt * 6); lean = [lean[0] + (input.tilt.x - lean[0]) * k0, lean[1] + (-input.tilt.y - lean[1]) * k0];
-      if (L && passed(m, GATHER)) sound.rise(1.5);
+      if (L && passed(m, GATHER)) sound.rise(1.8);
       if (L && passed(m, GATHER + 1.6)) { sound.boom(0.7); c.haptic(20); }
-      if (L && passed(m, 5.2)) sound.rise(1.5);
+      if (L && passed(m, 5.2)) sound.rise(1.8);
       if (!L && passed(m, 0.2)) sound.rise(1.6);
       if (m.finale) {
         sound.boom(L ? 1.5 : 0.8); sound.brass(L); c.haptic(L ? [100, 40, 160] : 35); c.shake(L ? 0.9 : 0.3); if (L) c.flash(0.7);
@@ -98,7 +98,6 @@ void main(){ vec2 q=gl_PointCoord*2.-1.; float a=exp(-4.5*dot(q,q))-.011; if(a<=
       pr.use(); gl.uniform2f(pr.u("uHalf"), ...half); gl.uniform1f(pr.u("uPx"), Math.max(1, gl.drawingBufferWidth / (half[0] * 2) / 390) * (c.light() ? 1.5 : 1));
       gl.bindVertexArray(vao); gl.bindBuffer(gl.ARRAY_BUFFER, buf); gl.bufferSubData(gl.ARRAY_BUFFER, 0, look); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE);
       gl.drawArrays(gl.POINTS, 0, N); gl.disable(gl.BLEND); gl.bindVertexArray(null);
-      if (gl.canvas instanceof HTMLCanvasElement) gl.canvas.dataset["at"] = lean[0].toFixed(2);
     },
     dispose() { back.dispose(); pr.dispose(); gl.deleteBuffer(buf); gl.deleteVertexArray(vao); },
   };

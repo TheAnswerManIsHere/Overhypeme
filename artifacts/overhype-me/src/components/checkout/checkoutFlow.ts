@@ -17,7 +17,7 @@ export type CheckoutSummary =
   | { kind: "pack"; name: string; credits: number; maxQuantity: number };
 
 /** A verified purchase. `added` is a pack's Hy as the server verified it, `balance` the balance after it; null for a membership, whose Hypium comes with its invoice. */
-export interface Purchased { kind: PurchaseKind; sessionId: string; added: number | null; balance: number | null }
+export interface Purchased { kind: PurchaseKind; sessionId: string; added: number | null; balance: number | null; /** The server's description of what may be celebrated, as it came; absent when there is nothing to. */ celebrate?: unknown }
 
 /**
  * Every state the page can show. `unknown` never says no charge was made and
@@ -25,7 +25,7 @@ export interface Purchased { kind: PurchaseKind; sessionId: string; added: numbe
  */
 export type CheckoutView =
   | { state: "loading" }
-  | { state: "open"; clientSecret: string; summary: CheckoutSummary | null; kind: PurchaseKind }
+  | { state: "open"; clientSecret: string; summary: CheckoutSummary | null; kind: PurchaseKind; sessionId: string | null }
   | { state: "confirming" }
   | { state: "done"; next: string; purchase: Purchased }
   | { state: "unknown" }
@@ -81,7 +81,7 @@ export async function confirmPurchase(kind: PurchaseKind, sessionId: string, f: 
     const body = await json(res);
     if (res.ok) {
       const number = (v: unknown) => (typeof v === "number" ? v : null);
-      return { state: "done", next: destinationAfter(kind, sessionId), purchase: { kind, sessionId, added: number(body.added), balance: number(body.credits) } };
+      return { state: "done", next: destinationAfter(kind, sessionId), purchase: { kind, sessionId, added: number(body.added), balance: number(body.credits), ...(body.celebrate ? { celebrate: body.celebrate } : {}) } };
     }
     if (res.status === 401) return { state: "signed-out" };
     // The session belongs to another account: say so, and offer nothing to pay.
@@ -120,7 +120,7 @@ export async function startPurchase(kind: PurchaseKind, priceId: string, attempt
   if (res.status === 401) return { state: "signed-out" };
   if (res.ok) {
     if (body.state === "open" && typeof body.clientSecret === "string") {
-      return { state: "open", clientSecret: body.clientSecret, summary: (body.summary as CheckoutSummary | null) ?? null, kind };
+      return { state: "open", clientSecret: body.clientSecret, summary: (body.summary as CheckoutSummary | null) ?? null, kind, sessionId: typeof body.sessionId === "string" ? body.sessionId : null };
     }
     return (await settle(body, kind, f)) ?? { state: "failed", message: FAILED_TO_LOAD };
   }

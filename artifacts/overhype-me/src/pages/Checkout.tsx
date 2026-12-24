@@ -13,12 +13,13 @@ import { AlreadyMember } from "@/components/pricing/AlreadyMember";
 import { CREDITS_NOT_REFUNDED } from "@/components/pricing/purchaseCopy";
 import { preloadStripe, StripeCheckoutForm, type CheckoutLine } from "@/components/checkout/StripeCheckoutForm";
 import {
-  newAttemptId,
   resolveAttempt,
   type CheckoutSummary,
   type CheckoutView,
 } from "@/components/checkout/checkoutFlow";
 import { useAfterPurchase } from "@/components/checkout/useAfterPurchase";
+import { freshPurchase, tiePurchase } from "@/components/checkout/celebration/earned";
+import { loadStage } from "@/components/checkout/celebration/present";
 import { loginHrefHere } from "@/lib/safe-return-to";
 import { checkoutHref, placeToReturn, pricingHref } from "@/lib/pricingRoute";
 import { noteTabSignIn, recallReturn, rememberReturn } from "@/lib/purchaseMemory";
@@ -215,6 +216,14 @@ export default function Checkout() {
     return () => clearTimeout(timer);
   }, [view, resolve]);
 
+  // This account's open form: what may be celebrated is tied to it, and the celebration's code is fetched while they pay.
+  const openSession = view.state === "open" ? view.sessionId : null;
+  useEffect(() => {
+    if (!openSession || !userId || !attemptId) return;
+    void tiePurchase(attemptId, userId, openSession);
+    void loadStage().catch(() => { /* the short message says it */ });
+  }, [openSession, userId, attemptId]);
+
   // One ending for one verified purchase, however often the account is read again meanwhile.
   const finished = useRef<CheckoutView | null>(null);
   useEffect(() => {
@@ -231,7 +240,7 @@ export default function Checkout() {
     resolve({ afterPayment: true });
   }, [resolve]);
 
-  const freshAttempt = useCallback(() => { if (priceId) setLocation(checkoutHref(priceId, newAttemptId(), from), { replace: true }); }, [priceId, from, setLocation]);
+  const freshAttempt = useCallback(() => { if (priceId) setLocation(checkoutHref(priceId, freshPurchase(), from), { replace: true }); }, [priceId, from, setLocation]);
   // A signed-in visitor's address opened without an attempt gets one written into it, so a reload
   // resumes the same purchase. A visitor is sent to sign in first (above), and gets theirs on return:
   // writing one now would replace that navigation.

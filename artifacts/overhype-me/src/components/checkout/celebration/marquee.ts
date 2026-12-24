@@ -1,5 +1,5 @@
 /**
- * @purpose Lettering made of light (prototype, #2186): up to two poster letterings, metal or burning, a lamp behind them that streams light through, and a shock ring. The Entrance is built on it, and the Reaction's finale.
+ * @purpose Lettering made of light (docs/plans/PLAN_PURCHASE_CELEBRATION.md): up to two poster letterings, metal or burning, a lamp behind them that streams light through, and a shock ring. The Entrance is built on it, and the Reaction's finale.
  * @subsystem membership
  */
 import { NOISE, program, SCREEN_VS, type GL } from "./gl";
@@ -7,14 +7,14 @@ import { FIELD, type Lettering } from "./lettering";
 
 export interface Word { art: Lettering; at: [number, number, number]; /** 0 unseen to 1. */ on: number; /** 0 steel, 1 burning. */ burn: number }
 export interface Marquee {
-  draw(o: { half: [number, number]; words: [Word, Word]; lamp: [number, number]; power: number; ring: number; bloom: number; t: number; light: boolean; add?: boolean }): void;
+  draw(o: { half: [number, number]; words: [Word, Word]; lamp: [number, number]; power: number; ring: number; bloom: number; t: number; light: boolean }): void;
   dispose(): void;
 }
 
 export function createMarquee(gl: GL): Marquee {
   const make = (steps: number) => program(gl, SCREEN_VS, `
 in vec2 p; out vec4 o;
-uniform sampler2D uA, uB; uniform vec2 uHA, uHB, uHalf, uLamp; uniform vec3 uPA, uPB; uniform vec4 uOn; uniform float uPower, uRing, uBloom, uT, uAdd;
+uniform sampler2D uA, uB; uniform vec2 uHA, uHB, uHalf, uLamp; uniform vec3 uPA, uPB; uniform vec4 uOn; uniform float uPower, uRing, uBloom, uT;
 ${NOISE}${FIELD}
 float a(vec2 q){ return field(uA,uHA,uPA,q); } float b(vec2 q){ return field(uB,uHB,uPB,q); }
 float glow(vec2 q){ return max(smoothstep(-.002,.004,a(q))*uOn.x*mix(.55,1.,uOn.z), smoothstep(-.002,.004,b(q))*uOn.y*mix(.55,1.,uOn.w)); }
@@ -42,21 +42,19 @@ void main(){
   float ring = uRing>0. ? exp(-pow((length(p)-uRing*2.1)*(16.-10.*min(uRing,1.)),2.))*exp(-uRing*2.6) : 0.;
   c += vec3(1.,.6,.3)*ring*1.4 + vec3(1.,.72,.45)*uBloom*exp(-dot(p,p)*1.4);
   c = c/(1.+max(max(c.r,c.g),c.b)*.22); c += (hash(p*431.+uT)-.5)*.018;
-  o = vec4(c, 1.-uAdd); }`);
+  o = vec4(c, 1.); }`);
   const full = make(30), low = make(9);
   const bind = (unit: number, w: Word, pr: ReturnType<typeof make>, k: "A" | "B") => {
     gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, w.art.texture);
     gl.uniform1i(pr.u(`u${k}`), unit); gl.uniform2f(pr.u(`uH${k}`), ...w.art.half); gl.uniform3f(pr.u(`uP${k}`), ...w.at);
   };
   return {
-    draw({ half, words: [a, b], lamp, power, ring, bloom, t, light, add = false }) {
+    draw({ half, words: [a, b], lamp, power, ring, bloom, t, light }) {
       const pr = light ? low : full;
       pr.use(); bind(0, a, pr, "A"); bind(1, b, pr, "B");
       gl.uniform2f(pr.u("uHalf"), ...half); gl.uniform2f(pr.u("uLamp"), ...lamp); gl.uniform4f(pr.u("uOn"), a.on, b.on, a.burn, b.burn);
-      gl.uniform1f(pr.u("uPower"), power); gl.uniform1f(pr.u("uRing"), ring); gl.uniform1f(pr.u("uBloom"), bloom); gl.uniform1f(pr.u("uT"), t); gl.uniform1f(pr.u("uAdd"), add ? 1 : 0);
-      if (add) { gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); }
+      gl.uniform1f(pr.u("uPower"), power); gl.uniform1f(pr.u("uRing"), ring); gl.uniform1f(pr.u("uBloom"), bloom); gl.uniform1f(pr.u("uT"), t);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
-      if (add) gl.disable(gl.BLEND);
     },
     dispose() { full.dispose(); low.dispose(); },
   };

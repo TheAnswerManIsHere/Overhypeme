@@ -3,6 +3,7 @@
  * @subsystem frontend-shell
  */
 import { useEffect } from "react";
+import { isCelebrating } from "@/components/checkout/celebration/showing";
 import { NAVIGATION_EVENTS } from "@/lib/creditsLanding";
 
 /**
@@ -91,7 +92,9 @@ function landOn(section: ProfileSection): () => void {
   const resizes = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(align);
   resizes?.observe(document.body);
   let deadline = window.setTimeout(stop, FIND_MS);
-  for (const e of TAKEOVER_EVENTS) window.addEventListener(e, stop, { capture: true, passive: true });
+  // A touch of a purchase's celebration, over the page, is not the visitor taking over.
+  const takeover = () => { if (!isCelebrating()) stop(); };
+  for (const e of TAKEOVER_EVENTS) window.addEventListener(e, takeover, { capture: true, passive: true });
 
   function stop() {
     if (stopped) return;
@@ -100,7 +103,7 @@ function landOn(section: ProfileSection): () => void {
     mutations.disconnect();
     resizes?.disconnect();
     window.clearTimeout(deadline);
-    for (const e of TAKEOVER_EVENTS) window.removeEventListener(e, stop, { capture: true });
+    for (const e of TAKEOVER_EVENTS) window.removeEventListener(e, takeover, { capture: true });
   }
 
   align();

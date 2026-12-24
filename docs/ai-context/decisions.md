@@ -50,9 +50,9 @@
 ### 2026-12-23 · A moment meant to delight comes in at least three versions, and five is better (Issue #2186)
 
 - **Decision:** a moment a member meets again and again and is meant to enjoy (the drawing screen's animations, a purchase celebration, the rotating messages) is built in several genuinely different versions that take turns, so nobody sees one again until they have seen them all. At least three; aim for five. An agent plans for this without asking which single version wins.
-- **Pace:** such a moment gives people time to take it in. It errs long, and a large Close serves the impatient. For purchase celebrations: about 10 seconds for Legendary, about 5 for a Hypium pack.
+- **Pace:** such a moment gives people time to take it in. It errs long, and a large Close serves the impatient. For purchase celebrations: about 12.5 seconds for Legendary, about 5.5 for a Hypium pack.
 - **Why:** David, asked to pick one of three celebrations: *"All of them. This is a pattern you should recognize. We build many versions of things so that users don't get bored. I like having at least 3. Why not 5?"* And on pace: *"They're all too fast … Humans are slow, squishy meat sacks and take a long time to absorb experiences. For those who are fast and impatient they can hit the close button."*
-- **Reference:** `artifacts/overhype-me/src/components/checkout/celebration-lab/`; `dealShow` in `artifacts/overhype-me/src/components/ai-picture/show/deal.ts` is the turn-taking to reuse.
+- **Reference:** `artifacts/overhype-me/src/components/checkout/celebration/`; `dealShow` in `artifacts/overhype-me/src/components/ai-picture/show/deal.ts` is the turn-taking to reuse.
 - **Revisit if:** members tell us a particular moment outstays its welcome.
 
 ### 2026-12-23 · The old AI pictures leave the site and are kept in an archive folder (W24, Issue #1566; Q3)

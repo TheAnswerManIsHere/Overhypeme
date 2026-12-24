@@ -1,5 +1,5 @@
 /**
- * @purpose The celebration lab's few WebGL2 helpers: a program, a screen-filling triangle, instanced quads for sparks (prototype, #2186).
+ * @purpose The celebrations' few WebGL2 helpers: a program, a screen-filling triangle, instanced quads for sparks (docs/plans/PLAN_PURCHASE_CELEBRATION.md).
  * @subsystem membership
  */
 export type GL = WebGL2RenderingContext;

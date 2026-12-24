@@ -1,0 +1,25 @@
+/* The celebrations' own frame (docs/plans/PLAN_PURCHASE_CELEBRATION.md): the whole screen, the words, and the ways to leave. */
+.celebration { --ink: #f5f1ec; --orange: hsl(24 100% 50%); position: fixed; inset: 0; width: 100vw; height: 100dvh; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; color: var(--ink); background: #0b0a0a; font: 16px/1.45 Inter, system-ui, sans-serif; overflow: hidden; user-select: none; -webkit-user-select: none; overscroll-behavior: none; touch-action: none; }
+.celebration::backdrop { background: none; }
+.celebration [hidden] { display: none; }
+.celebration.leaving { opacity: 0; transition: opacity 0.3s; pointer-events: none; }
+.celebration .stage { position: absolute; inset: -14px; }
+.celebration canvas { display: block; width: 100%; height: 100%; }
+.celebration .flash { position: absolute; inset: 0; background: #ff8a4a; mix-blend-mode: screen; opacity: 0; pointer-events: none; }
+.celebration .title { position: absolute; inset: 0; display: grid; place-items: center; align-content: center; text-align: center; pointer-events: none; font-family: Oswald, sans-serif; font-weight: 700; color: #fff4e8; }
+.celebration .fact { display: block; inset: auto 6vw; top: 50%; translate: 0 -50%; height: max-content; font-size: min(12.5vw, 72px); line-height: 1.12; text-wrap: balance; overflow-wrap: anywhere; text-shadow: 0 2px 24px #000, 0 0 60px #000; }
+.celebration .fact span { display: inline-block; opacity: 0; animation: arrive 0.22s cubic-bezier(0.2, 1.3, 0.4, 1) forwards; }
+.celebration .count { align-content: start; padding-top: 20svh; font-size: min(36vw, 26svh); line-height: 1; font-variant-numeric: tabular-nums; text-shadow: 0 4px 0 #7a2a08, 0 0 44px #0b0a0a; }
+@keyframes arrive { from { opacity: 0; transform: translateY(0.35em) scale(1.25); } to { opacity: 1; transform: none; } }
+.celebration button:focus-visible { outline: 3px solid var(--orange); outline-offset: 2px; }
+.celebration .said small { display: block; font-size: 15px; font-weight: 500; opacity: 0.85; overflow-wrap: anywhere; }
+.celebration .said { position: absolute; left: 16px; right: 16px; bottom: max(22px, env(safe-area-inset-bottom)); width: max-content; max-width: 92vw; margin: 0 auto; padding: 7px 16px; border-radius: 20px; background: rgba(8,6,5,0.8); text-align: center; font-size: 18px; font-weight: 600; pointer-events: none; }
+.celebration .invite { position: absolute; left: 0; right: 0; bottom: calc(max(22px, env(safe-area-inset-bottom)) + 78px); width: max-content; max-width: 88vw; margin: 0 auto; padding: 8px 18px; border-radius: 22px; text-align: center; background: rgba(0,0,0,0.62); color: #ffd9b8; font-size: 16px; pointer-events: none; }
+/* Lettering, never a button: a tap anywhere does it, so there is nothing here to aim at. */
+.celebration .invite.now { background: none; color: #fff4e8; font: 700 34px/1.1 Oswald, sans-serif; text-shadow: 0 0 3px #000, 0 1px 6px #000, 0 0 18px #000, 0 0 30px #000; animation: beckon 0.6s ease-in-out infinite alternate; }
+@keyframes beckon { from { transform: scale(0.96); } to { transform: scale(1.06); } }
+.celebration button { position: absolute; top: max(12px, env(safe-area-inset-top)); min-height: 48px; background: rgba(0,0,0,0.6); border: 1px solid rgba(255,255,255,0.3); color: var(--ink); font: inherit; font-weight: 600; cursor: pointer; border-radius: 999px; z-index: 2; }
+.celebration .close { right: 12px; padding: 0 24px; font-size: 18px; } .celebration .mute { left: 12px; padding: 0 16px; font-size: 14px; }
+.celebration .still { position: absolute; inset: 0; display: grid; align-content: center; justify-items: center; gap: 0.06em; font: 700 20px/1.08 Oswald, sans-serif; text-transform: uppercase; background: radial-gradient(circle at 50% 46%, #43190a, #0b0a0a 68%); animation: appear 0.5s ease-out; }
+.celebration .hot { color: var(--orange); }
+@keyframes appear { from { opacity: 0; } to { opacity: 1; } }

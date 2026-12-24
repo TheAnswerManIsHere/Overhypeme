@@ -5,6 +5,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import { Volume2, VolumeX } from "lucide-react";
 import { mountShow, type ShowHost, type ShowMoment } from "./show/host";
+import { useCelebrating } from "@/components/checkout/celebration/showing";
 import { readPicture } from "./show/picture";
 import type { ShowName } from "./show/roster";
 import { readMuted, rememberMuted } from "./show/sound";
@@ -33,7 +34,9 @@ export function LiveShow({ name, figure, still, frame, moment, done, imageUrl }:
   live.current = moment;
   const [muted, setMuted] = useState(readMuted);
   const mutedNow = useRef(muted);
-  mutedNow.current = muted;
+  // A purchase's celebration has the sound while it plays; its mute is this one, so it is read again after.
+  const celebrating = useCelebrating();
+  mutedNow.current = muted || celebrating;
   const [waiting, setWaiting] = useState({ sound: false, tilt: false });
   const [wink, setWink] = useState<{ text: string } | null>(null);
   const loaded = useRef<HTMLImageElement | null>(null);
@@ -52,6 +55,12 @@ export function LiveShow({ name, figure, still, frame, moment, done, imageUrl }:
     if (loaded.current) h.setPicture(readPicture(loaded.current));
     return () => { host.current = null; h.dispose(); };
   }, [name, figure, still]);
+
+  useEffect(() => {
+    if (!celebrating) return;
+    host.current?.setMuted(true);
+    return () => { const m = readMuted(); setMuted(m); host.current?.setMuted(m); };
+  }, [celebrating]);
 
   useEffect(() => { if (done) host.current?.finish(); }, [done]);
 

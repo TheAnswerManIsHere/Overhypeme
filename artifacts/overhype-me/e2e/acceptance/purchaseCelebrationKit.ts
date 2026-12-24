@@ -26,12 +26,21 @@ export interface Phone {
   reducedMotion?: boolean;
 }
 
-interface Kit { step: (frames: number) => void; contexts: number; loud: (recordings?: boolean) => number; asked: number; answer: () => void; allowed: boolean }
+interface Kit { step: (frames: number) => void; contexts: number; loud: (recordings?: boolean) => number; asked: number; answer: () => void; allowed: boolean; shown: number; stayed: number; heardAfter: number | null }
 type KitWindow = Window & { __celebrationKit: Kit };
 
 function install(o: Phone): void {
-  const kit: Kit = { step: () => {}, contexts: 0, loud: () => 0, asked: 0, answer: () => {}, allowed: !o.soundNeedsTouch };
+  const kit: Kit = { step: () => {}, contexts: 0, loud: () => 0, asked: 0, answer: () => {}, allowed: !o.soundNeedsTouch, shown: 0, stayed: 0, heardAfter: null };
   (window as unknown as KitWindow).__celebrationKit = kit;
+
+  // When the celebration now up appeared, and how long the last one stayed, by the page's own clock.
+  new MutationObserver(() => {
+    const up = document.querySelector("[data-celebration]") !== null;
+    if (up === kit.shown > 0) return;
+    if (!up) kit.stayed = performance.now() - kit.shown;
+    kit.shown = up ? performance.now() : 0;
+    if (up) kit.heardAfter = null;
+  }).observe(document, { subtree: true, childList: true });
 
   if (o.noWebgl) {
     const real = HTMLCanvasElement.prototype.getContext as (this: HTMLCanvasElement, type: string, ...rest: unknown[]) => unknown;
@@ -104,6 +113,8 @@ function install(o: Phone): void {
     }
     return Math.sqrt(sum);
   };
+  // How long after it appeared a celebration was first heard, however late the test asks.
+  window.setInterval(() => { if (kit.shown && kit.heardAfter === null && kit.loud() > 0.002) kit.heardAfter = performance.now() - kit.shown; }, 50);
   for (const t of ["pointerup", "click", "keydown"]) window.addEventListener(t, () => { kit.allowed = true; }, true);
 
   for (const E of [window.DeviceOrientationEvent, window.DeviceMotionEvent] as unknown as Array<{ requestPermission?: () => Promise<string> }>) {
@@ -131,11 +142,11 @@ export async function payUntouched(page: Page): Promise<void> {
   await cardForm(page);
   await page.getByTestId("stripe-stub-pay").evaluate((b) => { (b as HTMLButtonElement).click(); });
 }
-/** From a page inside the app to paid, by the footer's Pricing link. */
+/** From a page inside the app to paid, by the footer's Pricing link, or on the two making pages, which have no footer, by the Hypium balance. */
 export async function buyFrom(page: Page, at: string | null, what: Purchase): Promise<void> {
   if (at !== null) await page.goto(at);
   // The link itself, wherever this page's own bars leave it on a small screen.
-  await page.getByTestId("footer-pricing").evaluate((link) => { (link as HTMLAnchorElement).click(); });
+  await page.locator("[data-testid=footer-pricing], [data-making-page] [data-testid=nav-credits-chip]").evaluate((way) => { (way as HTMLElement).click(); });
   await choose(page, what);
   await payUntouched(page);
 }
@@ -145,11 +156,22 @@ export async function celebrating(page: Page): Promise<string> {
   await expect(celebration(page)).toBeVisible(SOON);
   return (await celebration(page).getAttribute("data-celebration"))!;
 }
+/** How long the celebration has been up, in milliseconds, however late the test noticed it. */
+export const upFor = (page: Page): Promise<number> => page.evaluate(() => performance.now() - (window as unknown as KitWindow).__celebrationKit.shown);
+/** How long the one that has just gone was up, in milliseconds. */
+export const stayed = (page: Page): Promise<number> => page.evaluate(() => (window as unknown as KitWindow).__celebrationKit.stayed);
+/** How long after it appeared this one was first heard, in milliseconds. */
+export async function heardAfter(page: Page): Promise<number> {
+  const at = () => page.evaluate(() => (window as unknown as KitWindow).__celebrationKit.heardAfter);
+  await expect.poll(at, { message: "something reaches the speakers", timeout: SOON.timeout }).not.toBeNull();
+  return (await at())!;
+}
 export async function none(page: Page, forMs = 2_500): Promise<void> {
   await page.waitForTimeout(forMs);
   await expect(celebration(page)).toHaveCount(0);
 }
-export async function gone(page: Page, within = 20_000): Promise<void> { await expect(celebration(page)).toHaveCount(0, { timeout: within }); }
+/** Off the page: one a window beneath has hidden from screen readers is still on the screen, so it is not looked for by its role. */
+export async function gone(page: Page, within = 20_000): Promise<void> { await expect(page.locator("[data-celebration]")).toHaveCount(0, { timeout: within }); }
 export const leaveBy = (page: Page) => celebration(page).getByRole("button", { name: "Close" });
 
 export const loud = (page: Page): Promise<number> => page.evaluate(() => (window as unknown as KitWindow).__celebrationKit.loud());

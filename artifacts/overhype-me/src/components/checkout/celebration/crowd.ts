@@ -1,5 +1,5 @@
 /**
- * @purpose The Crowd (prototype, #2186): a full stadium at night. Phone lights come on, beams snap up, the big screen shows the name and the crowd stamps along; a tap makes it roar and sends a wave of camera flashes out. Then LEGENDARY on the screen and flames either side. A pack runs its number up the scoreboard.
+ * @purpose The Crowd (docs/plans/PLAN_PURCHASE_CELEBRATION.md): a full stadium at night. Phone lights come on, beams snap up, the big screen shows the name and the crowd stamps along; a tap makes it roar and sends a wave of camera flashes out. Then LEGENDARY on the screen and flames either side. A pack runs its number up the scoreboard.
  * @subsystem membership
  */
 import { clamp, smooth } from "@/components/ai-picture/show/math";
@@ -16,8 +16,9 @@ export function crowd(c: SceneContext): Scene {
   const tex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, tex);
   for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.NEAREST], [gl.TEXTURE_MAG_FILTER, gl.NEAREST], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]] as const) gl.texParameteri(gl.TEXTURE_2D, k, v);
   let showing = "";
-  const show = (rows: Array<{ text: string; high: number; color: string }>) => {
-    const key = JSON.stringify(rows); if (key === showing) return; showing = key;
+  const show = (key: string, make: () => Array<{ text: string; high: number; color: string }>) => {
+    if (key === showing) return;
+    showing = key; const rows = make();
     g.fillStyle = "#000"; g.fillRect(0, 0, W, H); g.textAlign = "center"; g.textBaseline = "alphabetic";
     const total = rows.reduce((s, r) => s + r.high, 0) + (rows.length - 1) * 5; let y = (H - total) / 2;
     for (const r of rows) {
@@ -67,22 +68,21 @@ void main(){
       const beat = Math.floor((t - lit) / (BEAT / 2));
       if (t > lit + 0.4 && beat !== stamp) { stamp = beat; const b = ((beat % 4) + 4) % 4; if (b < 2) { sound.stamp(); hop = 1; } else if (b === 2) { sound.clap(); hop = 0.6; } }
       hop *= Math.exp(-dt * 7); joy += ((after === null ? 0.35 : 0.8) * smooth(t / 1.5) - joy) * (1 - Math.exp(-dt * 1.1));
-      if (L && passed(m, 5.2)) sound.rise(1.5);
+      if (L && passed(m, 5.2)) sound.rise(1.8);
       for (const [x, y] of m.taps) { wave(x, y); joy = 1; hop = 1; sound.roar(0.9, 1.8); c.haptic(15); sparks.burst(x, y, 30, 1); }
       if (m.finale) { sound.boom(L ? 1.5 : 0.8); sound.brass(L); sound.roar(1.2, L ? 4 : 2.5); c.shake(L ? 1 : 0.4); c.haptic(L ? [100, 40, 160] : 35); if (L) c.flash(0.6); joy = 1; hop = 1; wave(0, 0.27); flames = L ? 1.5 : 0.7; }
       if (flames > 0) { flames -= dt; for (const s of [-1, 1]) sparks.burst(s * 0.4, -0.08, Math.ceil(dt * 260), 0.35, { up: 2.6, life: 0.9, size: 0.011 }); }
 
       const blink = after !== null && after < 0.75 && Math.floor(after / 0.25) % 2 === 1;
-      if (L && after !== null) { const s = name.length > 2 ? 11 : name.length > 1 ? 15 : 24; show([...name.map((n) => ({ text: n, high: s, color: WHITE })), { text: "LEGENDARY", high: 36, color: blink ? WHITE : FIRE }]); }
-      else if (L) show(t < lit ? [] : name.map((n) => ({ text: n, high: Math.min(46, (H - 14 - (name.length - 1) * 5) / name.length), color: WHITE })));
-      else { const to = m.t < lit ? 0 : after === null ? Math.min(purchase.hy - 1, Math.floor(purchase.hy * smooth((t - lit) / 2))) : purchase.hy; show([{ text: `+${to}`, high: 50, color: after === null ? WHITE : blink ? WHITE : FIRE }, { text: "HYPIUM", high: 17, color: FIRE }]); }
+      if (L && after !== null) { const s = name.length > 2 ? 11 : name.length > 1 ? 15 : 24; show(`finale ${blink}`, () => [...name.map((n) => ({ text: n, high: s, color: WHITE })), { text: "LEGENDARY", high: 36, color: blink ? WHITE : FIRE }]); }
+      else if (L) show(t < lit ? "dark" : "name", () => t < lit ? [] : name.map((n) => ({ text: n, high: Math.min(46, (H - 14 - (name.length - 1) * 5) / name.length), color: WHITE })));
+      else { const to = m.t < lit ? 0 : after === null ? Math.min(purchase.hy - 1, Math.floor(purchase.hy * smooth((t - lit) / 2))) : purchase.hy; show(`${to} ${after === null} ${blink}`, () => [{ text: `+${to}`, high: 50, color: after === null ? WHITE : blink ? WHITE : FIRE }, { text: "HYPIUM", high: 17, color: FIRE }]); }
       gl.disable(gl.DEPTH_TEST); pr.use(); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, tex); gl.uniform1i(pr.u("uB"), 0);
       gl.uniform2f(pr.u("uHalf"), ...half); const w = new Float32Array([0, 0, -1, 0, 0, -1, 0, 0, -1]); waves.forEach((v, i) => w.set(v, i * 3)); gl.uniform3fv(pr.u("uWave[0]"), w);
       const on = clamp((t - lit) / 0.12);
       gl.uniform1f(pr.u("uT"), t); gl.uniform1f(pr.u("uOn"), smooth(t / (L ? 1.8 : 0.8))); gl.uniform1f(pr.u("uBoard"), on * (after !== null ? 1.15 : 1)); gl.uniform1f(pr.u("uBeam"), on * (0.8 + 0.6 * (after !== null ? 1 : 0)));
       gl.uniform1f(pr.u("uLean"), input.tilt.x); gl.uniform1f(pr.u("uHop"), hop); gl.uniform1f(pr.u("uJoy"), clamp(joy)); gl.uniform1f(pr.u("uGrow"), 1 + (after !== null ? 0.07 * smooth(after / 0.2) : 0) + 0.012 * hop);
       gl.drawArrays(gl.TRIANGLES, 0, 3); sparks.draw(dt, half, [input.tilt.x, -2.2]);
-      if (gl.canvas instanceof HTMLCanvasElement) gl.canvas.dataset["at"] = input.tilt.x.toFixed(2);
     },
     dispose() { pr.dispose(); sparks.dispose(); gl.deleteTexture(tex); },
   };

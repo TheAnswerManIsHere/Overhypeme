@@ -1,5 +1,5 @@
 /**
- * @purpose What a celebration direction is given and what it implements (prototype, #2186).
+ * @purpose What a celebration direction is given and what it implements (docs/plans/PLAN_PURCHASE_CELEBRATION.md).
  * @subsystem membership
  */
 import type { ShowInput } from "@/components/ai-picture/show/types";
@@ -11,6 +11,8 @@ export interface SceneContext {
   gl: GL;
   purchase: Purchase;
   name: string;
+  /** Which of its lines The Entrance tells. */
+  turn: number;
   sound: Sound;
   /** Light rendering, from the first frame or stepped down to. Ask each frame. */
   light(): boolean;
@@ -26,7 +28,11 @@ export interface SceneContext {
 }
 
 export interface Moment {
+  /** Where the story is, in the scene's own seconds. Cues are placed on this. */
   t: number;
+  /** How far the story moved this frame, however few frames are drawn. */
+  step: number;
+  /** Seconds for things that move; never a long jump. */
   dt: number;
   /** Seconds since the finale, or null before it. */
   after: number | null;
@@ -42,4 +48,4 @@ export interface Scene {
   dispose(): void;
 }
 /** Each scene's Legendary beats; packs go straight to their finale. True on the frame `at` is passed. */
-export const passed = (m: Moment, at: number): boolean => m.t >= at && m.t - m.dt < at;
+export const passed = (m: Moment, at: number): boolean => m.t >= at && m.t - m.step < at;

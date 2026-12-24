@@ -272,7 +272,7 @@ export const MEMBER_HELP_SEARCH_INDEX: MemberHelpSearchEntry[] = [
     "doc": "overhypes",
     "section": "what-happens-while-its-drawing",
     "sectionTitle": "What happens while it's drawing?",
-    "text": "What happens while it's drawing? You watch it being drawn, then it opens on its own page. You can leave while it draws: it keeps going and will be waiting in My Overhypes in your Library. If drawing fails, the Hypium it used is returned to you. While you wait, play with the animation: touch it, and tilt or shake your phone. It has its own music. If a button asks you to tap for sound or tilt, your phone needs that tap before it allows them. The speaker button in the corner mutes the sound, and it stays muted for your next pictures until you turn it back on. Playing doesn't change how long the drawing takes. If your device is set to reduce motion, or can't run the animation smoothly, you see a still image instead."
+    "text": "What happens while it's drawing? You watch it being drawn, then it opens on its own page. You can leave while it draws: it keeps going and will be waiting in My Overhypes in your Library. If drawing fails, the Hypium it used is returned to you. While you wait, play with the animation: touch it, and tilt or shake your phone. It has its own music. If a button asks you to tap for sound or tilt, your phone needs that tap before it allows them. The speaker button in the corner mutes the sound, and it stays muted for your next pictures, and for the celebration when you buy something, until you turn it back on. Playing doesn't change how long the drawing takes. If your device is set to reduce motion, or can't run the animation smoothly, you see a still image instead."
   },
   {
     "doc": "overhypes",
@@ -440,7 +440,7 @@ export const MEMBER_HELP_SEARCH_INDEX: MemberHelpSearchEntry[] = [
     "doc": "hypium-and-membership",
     "section": "what-happens-to-what-i-was-doing-when-i-upgrade",
     "sectionTitle": "What happens to what I was doing when I upgrade?",
-    "text": "What happens to what I was doing when I upgrade? You come back to the page you left, whether you buy or not, with what you were doing as you left it. That covers an unfinished Overhype or meme, a fact, a comment, a support message, a report and what you typed on your profile. If a photo was refused because you'd used up the day's uploads, it's still there too: choose Upload it now . It's kept for a day, on this device and for your account only. Support messages, reports and profile changes stay in the browser tab you started them in, so finish them there. Signing out removes everything we kept."
+    "text": "What happens to what I was doing when I upgrade? You come back to the page you left, whether you buy or not, with what you were doing as you left it. That covers an unfinished Overhype or meme, a fact, a comment, a support message, a report and what you typed on your profile. If a photo was refused because you'd used up the day's uploads, it's still there too: choose Upload it now . When you buy, a short celebration plays over that page first. Tap and tilt your phone to play with it. Close it whenever you like, or let it finish: it ends by itself. What you were doing is kept for a day, on this device and for your account only. Support messages, reports and profile changes stay in the browser tab you started them in, so finish them there. Signing out removes everything we kept."
   },
   {
     "doc": "hypium-and-membership",

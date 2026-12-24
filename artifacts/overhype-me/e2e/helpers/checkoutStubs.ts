@@ -97,7 +97,9 @@ export async function stubCheckoutPurchase(page: Page, opts: { kind?: "membershi
   });
   await page.route("**/api/stripe/checkout/confirm", (r) => {
     confirms.push(r.request().postDataJSON());
-    return r.fulfill({ json: kind === "pack" ? { source: "credit_pack", result: "granted", added: 10, credits: 10 } : { source: "subscription", result: "granted", tier: "legendary" } });
+    return r.fulfill({ json: kind === "pack" 
+      ? { source: "credit_pack", result: "granted", added: 10, credits: 10, celebrate: { kind, sessionId: "cs_test_e2e", hy: 10 } }
+      : { source: "subscription", result: "granted", tier: "legendary", celebrate: { kind, sessionId: "cs_test_e2e", hy: 240, period: "year" } } });
   });
   await page.exposeFunction("__checkoutStubPaid", () => { paid = true; });
   return { starts, confirms };

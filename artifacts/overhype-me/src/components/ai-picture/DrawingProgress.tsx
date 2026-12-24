@@ -21,6 +21,7 @@ import { PHRASE_SETS, phraseAt } from "./show/phrases";
 import { SHOWS } from "./show/roster";
 import { smooth } from "./show/math";
 import type { ShowMoment } from "./show/host";
+import { useCelebrating } from "@/components/checkout/celebration/showing";
 import { LiveShow } from "./LiveShow";
 
 /** How long the reveal plays before Continue appears, whatever loaded. */
@@ -96,12 +97,17 @@ export function DrawingProgress({ picture, readFailed, onContinue }: Props) {
   // After the reveal, Continue counts down and then moves on by itself. Both
   // belong to this picture: the timer dies with this screen.
   const revealMs = reduced ? 0 : REVEAL_MS;
-  const afterReveal = sinceDoneMs === null ? -1 : sinceDoneMs - revealMs;
+  // Under a purchase's celebration nobody is looking: the countdown starts, in full, once it has gone.
+  const celebrating = useCelebrating();
+  const [freeAt, setFreeAt] = useState<number | null>(null);
+  useEffect(() => (celebrating ? () => setFreeAt(performance.now()) : undefined), [celebrating]);
+  const waited = doneAt.current === null || freeAt === null ? 0 : Math.max(0, freeAt - doneAt.current - revealMs);
+  const afterReveal = sinceDoneMs === null || celebrating ? -1 : sinceDoneMs - revealMs - waited;
   useEffect(() => {
-    if (!done || !onContinue) return;
-    const t = setTimeout(onContinue, revealMs + CONTINUE_SECONDS * 1000);
+    if (!done || !onContinue || celebrating || doneAt.current === null) return;
+    const t = setTimeout(onContinue, Math.max(0, doneAt.current + revealMs + waited - performance.now()) + CONTINUE_SECONDS * 1000);
     return () => clearTimeout(t);
-  }, [done, onContinue, revealMs]);
+  }, [done, onContinue, revealMs, celebrating, waited]);
 
   const phrase = phraseAt({ set, subject: picture.subject ?? null, status: picture.status, bar, elapsedMs, medianMs: (pacing ?? DEFAULT_PACING).medianMs });
   const reached = done ? 2 : picture.status === "drawing" ? 1 : 0;

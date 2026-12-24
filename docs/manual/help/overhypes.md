@@ -52,7 +52,7 @@ The X at the top takes you back to the fact. Your choices are kept for a day, in
 
 You watch it being drawn, then it opens on its own page. You can leave while it draws: it keeps going and will be waiting in **My Overhypes** in your Library. If drawing fails, the Hypium it used is returned to you.
 
-While you wait, play with the animation: touch it, and tilt or shake your phone. It has its own music. If a button asks you to tap for sound or tilt, your phone needs that tap before it allows them. The speaker button in the corner mutes the sound, and it stays muted for your next pictures until you turn it back on. Playing doesn't change how long the drawing takes.
+While you wait, play with the animation: touch it, and tilt or shake your phone. It has its own music. If a button asks you to tap for sound or tilt, your phone needs that tap before it allows them. The speaker button in the corner mutes the sound, and it stays muted for your next pictures, and for the celebration when you buy something, until you turn it back on. Playing doesn't change how long the drawing takes.
 
 If your device is set to reduce motion, or can't run the animation smoothly, you see a still image instead.
 

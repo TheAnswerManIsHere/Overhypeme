@@ -7,6 +7,7 @@ import { factDetail, json, memeDetail, memeItem, stubPublicFacts, NO_REACTIONS, 
 import { LEGAL_SLUGS } from "../../src/generated/legal/index";
 import { stubInviteHeld } from "../helpers/seedInvite";
 import { stubCheckoutPurchase, stubStripeJs } from "../helpers/checkoutStubs";
+import { stubPricingReads } from "../helpers/pricingStubs";
 
 /** Who the scan is signed in as. `visitor` is signed out. */
 export type Account = "visitor" | "free" | "paid" | "admin";
@@ -16,6 +17,8 @@ export interface OpenState {
   name: string;
   /** Opens the state from the entry's rendered surface, and asserts it is open. */
   open: (page: Page) => Promise<void>;
+  /** Scan only this window: it ends on another entry's page, which is scanned there. */
+  within?: string;
 }
 
 export interface ScanEntry {
@@ -238,8 +241,21 @@ const customer: ScanEntry[] = [
     // The checkout page with its form open (PLAN_OWN_CHECKOUT_PAGE.md, Phase 2). Stripe's own form is drawn in
     // Stripe's iframe and audited by Stripe; the scan covers our page around it, with a stand-in in its place.
     id: "checkout", declaration: "/checkout", audience: "customer", url: "/checkout?price=price_y&attempt=11111111-2222-4333-8444-555555555555", account: "free",
-    prepare: async (page) => { await stubStripeJs(page); await stubCheckoutPurchase(page); },
+    prepare: async (page) => { await stubPricingReads(page, 0); await stubStripeJs(page); await stubCheckoutPurchase(page); },
     ready: testId("stripe-stub-form"),
+    states: [{
+      // The celebration over the page a purchase ends on (docs/plans/PLAN_PURCHASE_CELEBRATION.md), for one this browser started.
+      name: "celebration", within: '[data-testid="purchase-celebration"]',
+      open: async (page) => {
+        await page.getByTestId("checkout-back").click();
+        await page.getByTestId("pricing-join").click();
+        await page.getByTestId("stripe-stub-pay").click();
+        await expect(page.getByRole("dialog", { name: "Purchase complete" })).toBeVisible();
+        // A finger on the picture holds it open for as long as the checks take.
+        await page.mouse.move(640, 520);
+        await page.mouse.down();
+      },
+    }],
   },
   {
     id: "login", declaration: "/login", audience: "customer", url: "/login", account: "visitor", ready: h1(/sign in/i),

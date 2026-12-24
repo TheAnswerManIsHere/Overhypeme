@@ -348,6 +348,7 @@ describe("the checkout page's purchase attempts (PLAN_OWN_CHECKOUT_PAGE.md, Phas
       const confirmed = await confirm(b.sid, sessionId);
       assert.equal(confirmed.status, 200, JSON.stringify(confirmed.body));
       assert.equal(await tier(b.userId), "legendary", "granted on return, before the webhook");
+      assert.deepEqual(confirmed.body.celebrate, { kind: "membership", sessionId, hy: FAKE_MONTHLY_CREDITS, period: "month" }, "what the app may celebrate: this purchase, at the terms it was sold on");
       // Another grant meanwhile moves the balance, and is not this purchase's.
       await db.insert(creditLedgerTable).values({ userId: b.userId, kind: "pack_grant", credits: 5, ref: `hypium-meanwhile-${attempt}` });
       assert.equal((await read(b.sid, FAKE_MEMBER_MONTHLY_PRICE_ID, attempt)).body.hypium, "outstanding");
@@ -361,6 +362,19 @@ describe("the checkout page's purchase attempts (PLAN_OWN_CHECKOUT_PAGE.md, Phas
       const credits = await db.select().from(creditLedgerTable).where(eq(creditLedgerTable.userId, b.userId));
       assert.equal(credits.filter((c) => c.credits === FAKE_MONTHLY_CREDITS && c.credits > 0).length, 1, "the paid invoice's credits, once");
       assert.equal(await tier(b.userId), "legendary");
+    });
+
+    it("a membership is confirmed but not celebrated when its own subscription is no longer active", async () => {
+      const b = await buyer();
+      const sessionId = assertOpenForm(await start(b.sid, FAKE_MEMBER_MONTHLY_PRICE_ID, randomUUID()), "open");
+      account.paySession(sessionId);
+      assert.ok((await confirm(b.sid, sessionId)).body.celebrate, "active: celebrated");
+      const [id, sold] = [...account.subscriptions][0]!;
+      for (const status of ["past_due", "canceled", "incomplete"] as const) {
+        account.subscriptions.set(id, { ...sold, status });
+        const res = await confirm(b.sid, sessionId);
+        assert.equal(res.body.celebrate, undefined, `${status}: ${JSON.stringify(res.body)}`);
+      }
     });
 
     it("a pack: confirm then a duplicate delivery grants once; a buyer who never returns is completed by the webhook", async () => {
@@ -398,6 +412,7 @@ describe("the checkout page's purchase attempts (PLAN_OWN_CHECKOUT_PAGE.md, Phas
       await deliver(...paid.events);
       const again = await confirm(b.sid, sessionId);
       assert.deepEqual([again.body.result, again.body.added], ["already_recorded", 3 * FAKE_PACK_CREDITS], "a replay still reports this purchase's Hy");
+      assert.deepEqual(first.body.celebrate, { kind: "pack", sessionId, hy: 3 * FAKE_PACK_CREDITS });
       assert.equal(again.body.credits, first.body.credits, "the balance moved once");
       assert.equal(await packGrants(b.userId), 1, "one grant for the three packs");
       const rows = await db.select().from(creditLedgerTable).where(eq(creditLedgerTable.userId, b.userId));

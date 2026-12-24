@@ -1,5 +1,5 @@
 /**
- * @purpose The Reaction's coins as bodies (prototype, #2186): one for each Hy bought, poured, piled, slid by a lean and flung by a finger, light enough on the processor for 990 on a phone.
+ * @purpose The Reaction's coins as bodies (docs/plans/PLAN_PURCHASE_CELEBRATION.md): one for each Hy bought, poured, piled, slid by a lean and flung by a finger, light enough on the processor for 990 on a phone.
  * @subsystem membership
  */
 export interface Coin { x: number; y: number; vx: number; vy: number; turn: number; spin: number; tip: number; tipV: number; axis: number; out: boolean }

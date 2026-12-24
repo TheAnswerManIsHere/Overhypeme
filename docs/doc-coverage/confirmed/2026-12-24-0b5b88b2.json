@@ -1,0 +1,49 @@
+{
+  "sections": {
+    "help/finding-facts.md#Where did Top Facts go?": {
+      "sources": {
+        "artifacts/overhype-me/src/App.tsx#Router": "e02b735cc76d554d45275cd62d08fb68ee73aeb1fe361668e53803fe6617e09f"
+      }
+    },
+    "help/home.md#I landed on a page that doesn't exist": {
+      "sources": {
+        "artifacts/overhype-me/src/App.tsx#Router": "e02b735cc76d554d45275cd62d08fb68ee73aeb1fe361668e53803fe6617e09f"
+      }
+    },
+    "help/hypium-and-membership.md#I paid but my Hypium hasn't arrived": {
+      "sources": {
+        "artifacts/api-server/src/routes/stripe.ts#POST /stripe/checkout/confirm": "d676be96b9942f6255e239806221b42a4c0616a0dad639ccfbe27ec8f0bf7f60"
+      }
+    },
+    "help/hypium-and-membership.md#What happens to what I was doing when I upgrade?": {
+      "sources": {
+        "artifacts/overhype-me/src/lib/refusedPhotos.ts": "54ed5e21551b557810ce2cab6bfba744dc538a5dac52b64d3c7a1648ffed126c"
+      },
+      "text": "a54e161b0c6c7476d0d47bb250a9db282817caabb26d1131779a4a68cd405b87"
+    },
+    "help/overhypes.md#What happens while it's drawing?": {
+      "sources": {
+        "artifacts/overhype-me/src/components/ai-picture/DrawingProgress.tsx": "958f978aa9b18777ebef19ed76ca50d6bd015055121a7503acf1fb3c77595e61",
+        "artifacts/overhype-me/src/components/ai-picture/LiveShow.tsx": "c1537aae0de4575b7bed372c5e47de9126fc86f6e7981ea4d6ac28390fb25bd1"
+      },
+      "text": "205d46c1d625d3d0cfecafb310ed58814e92103b9be5ed89567400428871d436"
+    },
+    "help/your-profile.md#How do I change my name, pronouns or email?": {
+      "sources": {
+        "artifacts/overhype-me/src/lib/unsavedChanges.tsx": "2f0a08088ffe7a1af95fa0d55e315e071c278fe477f6f2e3ff3e24d2ab717943"
+      }
+    },
+    "help/your-profile.md#What is my profile picture for?": {
+      "sources": {
+        "artifacts/overhype-me/src/components/profile/ProfilePhotoCard.tsx": "492c5976fd3fca5821a7f46422533e688b1f909999f0b320cebd85d6a526030d"
+      }
+    },
+    "manual/10-payments-and-membership.md#How it works > For the visitor / user": {
+      "sources": {
+        "artifacts/api-server/src/routes/stripe.ts#POST /stripe/checkout/confirm": "d676be96b9942f6255e239806221b42a4c0616a0dad639ccfbe27ec8f0bf7f60",
+        "artifacts/overhype-me/src/pages/Checkout.tsx": "dce4bccaf038ff46f370d9c4780a6bbdb036af9558168fcc6587a6a35b0ed406"
+      },
+      "text": "91ed82d4b2ff470dbca21a53d8ac6048c59d01d9eba0bbb872ac73c7921c7c62"
+    }
+  }
+}

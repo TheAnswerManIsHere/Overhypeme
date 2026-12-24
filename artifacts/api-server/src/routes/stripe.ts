@@ -39,7 +39,7 @@ import { priceGrantsMembership } from "../lib/membershipPricing";
 import { STRIPE_APP_TAG } from "../lib/stripeAppTag";
 import { applyPack, isPackSession, PACK_QUANTITY, PACK_SESSION_KEYS, packCreditsOf, preparePackGrant, releasePackPrepared } from "../lib/credits/pack";
 import { creditBalance } from "../lib/credits/ledger";
-import { membershipCheckoutRefusal, membershipSnapshotFor } from "../lib/credits/membership";
+import { membershipCheckoutRefusal, membershipSnapshotFor, membershipTermsOf } from "../lib/credits/membership";
 import { OFFER_UPDATING, offerOnSale } from "../lib/stripeCatalogue/gate";
 import { CATALOGUE_CURRENCY } from "../lib/stripeCatalogue/definition";
 import { holdsBillableMembershipSubscription } from "../lib/billableSubscriptions";
@@ -711,6 +711,23 @@ router.get("/stripe/checkout/attempt", async (req: Request, res: Response) => {
 // This endpoint handles only the initial grant so the UX is instant (~500ms) instead
 // of waiting up to 30 seconds for the webhook to arrive.
 
+/**
+ * What the app may celebrate (docs/plans/PLAN_PURCHASE_CELEBRATION.md): a membership this very session paid for, whose
+ * own subscription is what is active, with the terms frozen when it was sold. A refresh that applied proves neither, and
+ * an account can be Legendary for another reason. The confirmation stands whatever this read does.
+ */
+async function membershipToCelebrate(stripe: StripeApi, session: Stripe.Checkout.Session, subscriptionId: string): Promise<{ kind: "membership"; sessionId: string; hy: number; period: "month" | "year" } | null> {
+  const terms = membershipTermsOf(session.metadata);
+  if (!terms || session.payment_status !== "paid") return null;
+  try {
+    const subscription = await stripe.subscriptions.retrieve(subscriptionId);
+    return subscription.status === "active" ? { kind: "membership", sessionId: session.id, ...terms } : null;
+  } catch (err) {
+    logger.warn({ err, sessionId: session.id }, "checkout/confirm: nothing to celebrate, the subscription could not be read");
+    return null;
+  }
+}
+
 const confirmBodySchema = z.object({
   sessionId: z.string().min(1).refine((s) => s.startsWith("cs_"), {
     message: "sessionId must start with cs_",
@@ -771,7 +788,8 @@ router.post("/stripe/checkout/confirm", async (req: Request, res: Response) => {
         return;
       }
       const membership = await getEffectiveMembership(req.user.id);
-      res.json({ source: "subscription", result: "granted", tier: membership?.tier ?? null });
+      const celebrate = membership?.tier === "legendary" ? await membershipToCelebrate(stripe, session, subscriptionId) : null;
+      res.json({ source: "subscription", result: "granted", tier: membership?.tier ?? null, ...(celebrate ? { celebrate } : {}) });
       return;
     }
 
@@ -795,6 +813,7 @@ router.post("/stripe/checkout/confirm", async (req: Request, res: Response) => {
         res.json({
           source: "credit_pack", result: applied.granted ? "granted" : "already_recorded",
           added: pack.grant?.credits ?? null, credits: await creditBalance(req.user.id),
+          ...(pack.grant ? { celebrate: { kind: "pack", sessionId, hy: pack.grant.credits } } : {}),
         });
       } finally {
         await releasePackPrepared(pack);

@@ -74,6 +74,14 @@ at Pricing and not buying leads back there too, by *Back to what you were
 doing*. Opened on its own, Pricing ends a membership on the profile page and a
 pack on Pricing. If a new membership's Hypium is still on its way, the
 Overhype page says so and updates by itself when it arrives.
+
+Every purchase is celebrated over the page it ends on: one of five full-screen
+celebrations, taking turns so none repeats until all five have been seen, with
+the buyer's name and exactly what they bought. Legendary's is the longer of the
+two, and Close, Escape or Back ends either at once. It plays once, in the browser that started the purchase; anywhere else, or if it
+cannot run, a short message says what was bought instead. It changes nothing
+about the purchase, which is complete before it starts.
+
 Legendary for Life is no longer sold; a lifetime purchase made before that,
 and a lifetime grant from an admin, keep counting exactly as before. From
 there:
