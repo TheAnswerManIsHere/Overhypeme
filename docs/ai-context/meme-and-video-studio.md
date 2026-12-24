@@ -153,7 +153,10 @@ thread (`artifacts/api-server/src/lib/heicToJpeg.ts`), because `sharp`'s prebuil
 decoder; and the resulting JPEG goes through the same JPEG check, size limit
 and moderation scans as an uploaded one. The browser still converts to JPEG
 first where it can, as an optimisation, and sends a PNG or HEIC it cannot
-read as it is. A JPEG's picture data is stored as sent, no server-side
+read as it is. The framing window for a profile photo cannot do that: a HEIC
+the browser cannot open is sent to `POST /storage/prepare-heic`, which hands it
+back as a JPEG through the same checks and converter and stores nothing
+(`heicForFraming`; 5 a day free, 10 Legendary; Issue #2189). A JPEG's picture data is stored as sent, no server-side
 resize/recompress, but its embedded data is cut out first
 (`artifacts/api-server/src/lib/jpegEmbeddedData.ts`, #1744): EXIF (a phone's
 location among it), XMP, IPTC, comments, extra embedded pictures and anything
