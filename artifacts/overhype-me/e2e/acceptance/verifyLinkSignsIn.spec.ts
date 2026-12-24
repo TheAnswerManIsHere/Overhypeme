@@ -5,10 +5,10 @@
  *
  * They run against the production-mode stack (the `acceptance-auth` job),
  * because its captured mail holds the real links and it serves the fake Google
- * and Apple. That stack allows ten sign-ups an hour and the email-change specs
- * use nine, so an email account here is prepared in the stack's own database,
- * exactly as sign-up leaves one: a password, no verified address, a joined
- * invite and the page it signed up from. Its link is never prepared: the
+ * and Apple. That stack allows ten sign-ups an hour, so an email account here is
+ * prepared in the stack's own database, exactly as sign-up leaves one: a
+ * password, no verified address, a joined invite and the page it signed up
+ * from. Its link is never prepared: the
  * product sends it when the account first signs in. A Google or Apple account
  * is made through the product. Each test has its own accounts.
  */
@@ -19,6 +19,7 @@ import { expect, obligation, test } from "./fixture";
 import { clickFinishSetUp } from "../helpers/finishSetUp";
 import { capturedEmails, mailSinkDir, waitForEmailLink } from "../helpers/mailSink";
 import { followSeededInvite } from "../helpers/seedInvite";
+import { passingTurnstile } from "../helpers/turnstile";
 import { csrfToken, currentUser, signInThroughForm, submitLoginForm, TEST_ACCOUNT_PASSWORD } from "../helpers/testAccounts";
 
 /** Above the mail worker's poll interval, so a queued message has time to be captured. */
@@ -91,9 +92,16 @@ async function openCheckYourEmail(page: Page, email: string): Promise<string> {
   return newLinkTo(email);
 }
 
-/** A browser that has never been here: no session, nothing shared with any other. */
+/**
+ * A browser that has never been here: no session, nothing shared with any other.
+ * Set-up's human check answers by itself, as in every page here that finishes
+ * set-up, so no test waits on Cloudflare's frame (Issue #2238); that set-up
+ * asks for it is walkNoCaptcha.spec.ts's to prove.
+ */
 async function anotherBrowser(browser: Browser): Promise<Page> {
-  return (await browser.newContext()).newPage();
+  const page = await (await browser.newContext()).newPage();
+  await passingTurnstile(page);
+  return page;
 }
 
 async function accountId(page: Page): Promise<unknown> {
@@ -285,6 +293,7 @@ test("once set-up is finished in another tab, Continue here goes to the page the
   await page.goto("/check-email?returnTo=%2Fpricing");
   await expect(checkYourEmail(page)).toBeVisible();
   const tab = await page.context().newPage();
+  await passingTurnstile(tab);
 
   await obligation("PI-5", async () => {
     await openLinkAndExpectSetUp(tab, link, email);
@@ -299,6 +308,7 @@ test("once set-up is finished in another tab, Continue here goes to the page the
 // ── PI-6, PI-7: what a link can no longer do, and whose account it opens ──
 
 test("once a link has verified the address, no sign-up link signs anybody in, and one carries on where they are signed in", async ({ page, browser }) => {
+  await passingTurnstile(page);
   const email = signedUpAccount("spent");
   const first = await openCheckYourEmail(page, email);
   let second = "";

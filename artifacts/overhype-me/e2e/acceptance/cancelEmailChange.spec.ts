@@ -17,6 +17,7 @@ import { clickFinishSetUp } from "../helpers/finishSetUp";
 import { capturedEmails, mailSinkDir, waitForEmailLink } from "../helpers/mailSink";
 import { followSeededInvite } from "../helpers/seedInvite";
 import { signInThroughForm, TEST_ACCOUNT_PASSWORD } from "../helpers/testAccounts";
+import { passingTurnstile } from "../helpers/turnstile";
 import { makeAccount, sqlOn } from "./walkRemovalsKit";
 
 /** Above the mail worker's poll interval, so a queued message has time to be captured. */
@@ -54,6 +55,8 @@ async function newMember(page: Page): Promise<string> {
 async function signUpMember(page: Page): Promise<string> {
   mailSinkDir(); // fail fast, with the reason, when not given the production-mode stack
   const email = address("member");
+  // Set-up's human check answers by itself, so this never waits on Cloudflare's frame (Issue #2238).
+  await passingTurnstile(page);
   await followSeededInvite(page);
   const registeredAt = new Date();
   await page.goto("/login");
