@@ -1,0 +1,30 @@
+{
+  "gag": "g4",
+  "account": "Two locked shots in a pine clearing at dusk. First, a medium view: Alex, a woman in a red checked shirt and jeans, sits relaxed on a fallen log by a small campfire, turning a marshmallow on a stick. At 2 s a hard cut goes to a wide view from the tree edge: two real brown bears stand large in the foreground on their hind legs, with Alex and the fire small behind. The bears haul together on a rope over a branch, hoisting their own sack bulging with fish and berries high out of her reach, and glance back over their shoulders at her, as campers do with food to keep it from bears. At about 5.5 s Alex looks up from the marshmallow toward them. Both bears freeze with the sack swinging, then pull much faster. It ends on them frantically hoisting. Rope creaking, low huffs, crackling fire; no speech, music or camera movement.",
+  "marks": [
+    {
+      "statement": "There are exactly two bears",
+      "mark": "yes"
+    },
+    {
+      "statement": "The bears stand on their hind legs and pull a rope that goes over a branch",
+      "mark": "yes"
+    },
+    {
+      "statement": "A sack rises off the ground on the rope",
+      "mark": "yes"
+    },
+    {
+      "statement": "Alex and the campfire are visible behind the bears in the same frame",
+      "mark": "yes"
+    },
+    {
+      "statement": "Alex looks up, the bears freeze, then pull faster",
+      "mark": "yes"
+    },
+    {
+      "statement": "The bears look and move like real bears and do not talk",
+      "mark": "yes"
+    }
+  ]
+}

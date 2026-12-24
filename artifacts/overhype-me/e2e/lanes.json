@@ -586,7 +586,7 @@
     },
     "oauthJourney.spec.ts": {
       "lane": "parallel",
-      "reason": "Creates its own accounts through the fake issuer with run-unique names, and links an identity only to its worker's own free account; its tests run in order on one worker (serial describe).",
+      "reason": "Connects run-unique Google and Apple identities from the fake issuer to its worker's own free account, and creates none.",
       "jobs": [
         "auth",
         "csp-auth"
