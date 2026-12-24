@@ -300,7 +300,7 @@ was removed, so read that as the machine, not a saving.
 | Item | Could not fail on | Repair |
 |---|---|---|
 | MNC-10, reading order | the make button or Public/Private before the rest: Tab went round the page and found it anyway | going round the page again is a failure |
-| MNC-10, less motion | the arrow over the button bouncing: the page was only looked at from its foot, where the arrow is gone | looked at from the top as well, with the arrow there |
+| MNC-10, less motion | the arrow over the button bouncing: the page was only looked at from its foot, where the arrow is gone | looked at from the top as well, with the arrow there, and with no screenshot first, which would end a movement that ends by itself |
 | PI-12, each picture whole | a picture squashed, or cut by the box around it | its proportions are measured however it is fitted, and nothing around it may cut it |
 
 `makingPagesReal` is section L3's.

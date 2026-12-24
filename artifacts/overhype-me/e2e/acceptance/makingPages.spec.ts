@@ -749,8 +749,9 @@ test("both making pages work by keyboard alone, in reading order, and nothing mo
   const still = async (where: string) => expect(await page.evaluate(() => document.getAnimations()
     .filter((a) => a.playState === "running" && Number(a.effect?.getComputedTiming().endTime ?? 0) > 20 && !(a.effect as KeyframeEffect | null)?.target?.closest?.(".animate-spin"))
     .map((a) => (a.effect as KeyframeEffect | null)?.target?.outerHTML.slice(0, 120))), `${where}: nothing is moving`).toEqual([]);
-  // The arrow over the button shows only while there is more below: looked at from the top, where it is.
-  const moreBelow = (make: ReturnType<Page["locator"]>) => expect.poll(async () => (await footCue(page, make)).arrow, "the arrow is there to look at").toBe(true);
+  // The arrow over the button shows only while there is more below: looked at from the top, where it is. Found by reading the
+  // page, never by footCue: its screenshot ends every animation that would end by itself, before it could be looked at.
+  const moreBelow = (make: ReturnType<Page["locator"]>) => expect(id(page, "making-foot").filter({ has: make }).locator('[data-scroll-cue="bottom"] svg'), "the arrow is there to look at").toBeInViewport();
   await obligation("MNC-10", async () => {
     await open(page, memePage);
     await moreBelow(makeMeme(page));
