@@ -102,6 +102,10 @@ export function useFormDraft<T>(opts: UseFormDraftOptions<T>): UseFormDraftResul
   // Gate autosave until restore-on-mount has run, so the initial (empty) form
   // state can never clobber or clear a valid restored draft.
   const [restored, setRestored] = useState(!restoreOnMount);
+  // The same, known before the next draw. It never goes back: a keystroke can
+  // be drawn ahead of `restored`, with its old value.
+  const restoredRef = useRef(restored);
+  if (restored) restoredRef.current = true;
 
   // Monotonic sequence so out-of-order async resolutions and clear-vs-save races
   // are resolved deterministically: only the latest-issued op may mutate state.
@@ -183,11 +187,25 @@ export function useFormDraft<T>(opts: UseFormDraftOptions<T>): UseFormDraftResul
       return;
     }
     const seqAtStart = seqRef.current;
+    let found: ReturnType<StorageAdapter<T>["load"]> = null;
+    try {
+      found = optsRef.current.adapter.load();
+    } catch {
+      /* as if nothing was kept */
+    }
+    if (found === null) {
+      // Nothing to bring back, so what is typed from now on is kept at once:
+      // a form left before its next draw still saves it (Issue #2224). A draft
+      // that was found is never written over before it has been shown.
+      restoredRef.current = true;
+      setRestored(true);
+      return;
+    }
     void (async () => {
       try {
         let loaded: Awaited<ReturnType<StorageAdapter<T>["load"]>> = null;
         try {
-          loaded = await Promise.resolve(optsRef.current.adapter.load());
+          loaded = await found;
         } catch {
           loaded = null;
         }
@@ -210,8 +228,6 @@ export function useFormDraft<T>(opts: UseFormDraftOptions<T>): UseFormDraftResul
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ready]);
 
-  const restoredRef = useRef(restored);
-  restoredRef.current = restored;
   /** Save now if there is anything not saved yet; false when the store refused it. */
   const keepNow = useCallback((): boolean | Promise<boolean> => {
     if (debounceTimerRef.current) clearTimeout(debounceTimerRef.current);
