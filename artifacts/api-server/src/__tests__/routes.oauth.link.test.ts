@@ -165,6 +165,8 @@ async function linkCallback(app: Express, userId: string, tokens: TokenEndpointR
   return request(app).get("/api/callback/google").query({ code: "c", state });
 }
 
+// One process runs a whole shard, so a hook at file level would reach every file in it.
+describe("routes.oauth.link", () => {
 // ── Lifecycle ─────────────────────────────────────────────────────────────────
 
 before(cleanup);
@@ -465,4 +467,5 @@ describe("the expired-journey sweep", () => {
       await db.delete(oauthPendingStatesTable).where(eq(oauthPendingStatesTable.state, live));
     }
   });
+});
 });

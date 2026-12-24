@@ -32,6 +32,8 @@ function newSync(): StripeSync {
   return sync;
 }
 
+// One process runs a whole shard, so a hook at file level would reach every file in it.
+describe("stripeSyncAdaptations", () => {
 // The `stripe` schema is the library's, not ours: a per-worker test database is
 // cloned from `public` only, so build the mirror's tables here, as
 // stripeFakeDriver.test.ts does.
@@ -326,4 +328,5 @@ describe("payment-method sync adaptation", () => {
     stubList(sync, [], (c) => (c === live ? outage : null));
     await assert.rejects(sync.syncPaymentMethods(), /Stripe is down/);
   });
+});
 });

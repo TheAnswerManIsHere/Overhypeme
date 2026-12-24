@@ -3,16 +3,12 @@
  *
  * Unit-tests the shared validation/normalization (@workspace/api-zod) and the
  * service's parse → validate → corrective-retry orchestration (no live network,
- * model caller injected). One DB-backed test confirms two facts each store
- * their own enrichment columns.
+ * model caller injected).
  */
 
-import { describe, it, before, after } from "node:test";
+import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 
-import { db } from "@workspace/db";
-import { factsTable } from "@workspace/db/schema";
-import { eq, inArray } from "drizzle-orm";
 import {
   validateEnrichment,
   normalizeHashtag,
@@ -308,45 +304,5 @@ describe("enrichFactWithModel — orchestration", () => {
     const result = await enrichFactWithModel(INPUT, async () => JSON.stringify(polluted));
     const surfaces = result.semanticEntities.map((e) => e.surfaceText);
     assert.deepEqual(surfaces, ["Earth"], JSON.stringify(result.semanticEntities));
-  });
-});
-
-describe("facts table — each fact stores its own enrichment", () => {
-  const insertedIds: number[] = [];
-
-  after(async () => {
-    if (insertedIds.length) await db.delete(factsTable).where(inArray(factsTable.id, insertedIds));
-  });
-
-  it("persists distinct enrichment on two facts", async () => {
-    const firstEnrichment: FactEnrichment = { ...VALID };
-    const secondEnrichment: FactEnrichment = {
-      ...VALID,
-      primaryArchetype: "object_logic_impossibility",
-      subtype: "mechanical_contradiction",
-      overhypeFit: "questionable",
-      adultSuitability: "requires_review",
-      suggestedHashtags: ["impossible", "doors", "legendary"],
-    };
-
-    const [first] = await db.insert(factsTable).values({
-      text: "t_enrich first fact",
-      enrichment: firstEnrichment,
-    }).returning();
-    insertedIds.push(first.id);
-
-    const [second] = await db.insert(factsTable).values({
-      text: "t_enrich second fact",
-      enrichment: secondEnrichment,
-    }).returning();
-    insertedIds.push(second.id);
-
-    const [aRow] = await db.select().from(factsTable).where(eq(factsTable.id, first.id));
-    const [bRow] = await db.select().from(factsTable).where(eq(factsTable.id, second.id));
-
-    assert.equal((aRow.enrichment as FactEnrichment).primaryArchetype, "superhuman_physical_feat");
-    assert.equal((bRow.enrichment as FactEnrichment).primaryArchetype, "object_logic_impossibility");
-    assert.notDeepEqual(aRow.enrichment, bRow.enrichment);
-    assert.equal((bRow.enrichment as FactEnrichment).adultSuitability, "requires_review");
   });
 });

@@ -137,6 +137,8 @@ function makeFakeDiscovery(): typeof import("openid-client").discovery {
   return async () => ({} as Configuration);
 }
 
+// One process runs a whole shard, so a hook at file level would reach every file in it.
+describe("routes.apple.callback", () => {
 // ── Lifecycle ─────────────────────────────────────────────────────────────────
 
 before(cleanup);
@@ -364,4 +366,5 @@ describe("POST /api/callback/apple", () => {
       restoreEnv();
     }
   });
+});
 });

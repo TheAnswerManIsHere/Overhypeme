@@ -170,5 +170,4 @@ re-classified only when an admin asks, for one fact or for a selection.
   `artifacts/overhype-me/src/components/admin/factsList/BulkActions.tsx`
 - Tests: `factEnrichment.test.ts`, `factEnrichmentEngine.test.ts`,
   `factCharacters.test.ts`, `routes.adminFactsEnrichment.test.ts`,
-  `taxonomyRegressionFixtures.test.ts`, `migration0159.factTaxonomyRuns.test.ts`,
-  `migration0160.taxonomyDrops.test.ts`
+  `taxonomyRegressionFixtures.test.ts`

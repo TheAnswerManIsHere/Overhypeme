@@ -85,6 +85,8 @@ async function cleanupTestUsers() {
   await db.delete(usersTable).where(like(usersTable.id, `${USER_PREFIX}%`));
 }
 
+// One process runs a whole shard, so a hook at file level would reach every file in it.
+describe("auth", () => {
 before(async () => { await cleanupTestUsers(); });
 after(async () => { await cleanupTestUsers(); });
 
@@ -230,9 +232,12 @@ describe("deleteSession", () => {
     assert.equal(row, undefined);
   });
 
-  it("is a no-op for an unknown sid", async () => {
+  it("deletes nobody's session for an unknown sid", async () => {
+    const userId = await createTestUser();
+    const sid = await createSession(makeSessionData(userId), userId);
     await deleteSession(`${USER_PREFIX}never-existed`);
-    // No throw = success.
+    const [row] = await db.select().from(sessionsTable).where(eq(sessionsTable.sid, sid));
+    assert.ok(row, "another person's session must survive");
   });
 });
 
@@ -338,4 +343,5 @@ describe("clearSession", () => {
     assert.equal(res.clearCookieCalls.length, 1);
     assert.equal(res.clearCookieCalls[0]?.name, SESSION_COOKIE);
   });
+});
 });

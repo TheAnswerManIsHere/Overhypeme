@@ -94,6 +94,8 @@ let ownerId: string;
 let ownerSid: string;
 let photo: { type: "upload"; uploadKey: string };
 
+// One process runs a whole shard, so a hook at file level would reach every file in it.
+describe("phase4.render.routes", () => {
 before(async () => {
   await cleanup();
   ownerId = await createTestUser();
@@ -396,3 +398,4 @@ async function countTransientRenders(): Promise<number> {
   const all = await db.select({ id: transientRendersTable.id }).from(transientRendersTable);
   return all.length;
 }
+});

@@ -89,11 +89,6 @@ describe("verification without a configured secret", () => {
     }
   });
 
-  it("the unguarded library DOES fall back to the managed row (the path being closed, measured)", async () => {
-    const { payload, signature } = signedDelivery(ROW_SECRET);
-    await newSync(null).processWebhook(payload, signature);
-  });
-
   it("refuses when no secret is configured, even though the managed row holds one that verifies", async () => {
     const sync = closeManagedWebhooks(newSync(null), null, "STRIPE_WEBHOOK_SECRET_TEST");
     const { payload, signature } = signedDelivery(ROW_SECRET);

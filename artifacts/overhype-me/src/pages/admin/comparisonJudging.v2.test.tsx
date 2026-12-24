@@ -7,6 +7,8 @@
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { Router } from "wouter";
+import { memoryLocation } from "wouter/memory-location";
 
 vi.mock("@/components/admin/AdminLayout", () => ({
   AdminLayout: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
@@ -102,6 +104,25 @@ describe("ComparisonJudging, second edition", () => {
     render(<ComparisonJudging params={{ setId: "9" }} />);
     const shown = await screen.findAllByTestId("judging-bubble");
     expect(shown.map((b) => b.textContent)).toEqual(["Speech from mom: “Put it down, Alex!”", "Thought from Alex: “Easy.”"]);
+  });
+
+  it("Finish, offered once every panel is judged, finishes the evaluation and opens its results", async () => {
+    judgement = {
+      scores: { [A]: { visualQuality: 3, gagFidelity: 3, realism: 3, likeness: 3 }, [B]: { visualQuality: 5, gagFidelity: 5, realism: 5, likeness: 5 } },
+      bestToken: B, brokenTokens: [], judgedAt: "2026-11-12T00:00:00Z",
+    };
+    const finished: string[] = [];
+    const reads = routeFetch();
+    vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
+      if (init?.method !== "POST") return reads(url, init);
+      finished.push(url);
+      return { ok: true, json: async () => ({}) } as unknown as Response;
+    }));
+    const { hook, history } = memoryLocation({ path: "/admin/eval/judge/9", record: true });
+    render(<Router hook={hook}><ComparisonJudging params={{ setId: "9" }} /></Router>);
+    fireEvent.click(await screen.findByTestId("judging-finish"));
+    await waitFor(() => expect(history!.at(-1)).toBe("/admin/eval/results?sets=9"));
+    expect(finished).toEqual(["/api/admin/comparison/evaluations/9/finish"]);
   });
 
   it("loads a saved judgement, and saving is offered only after a change", async () => {

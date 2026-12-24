@@ -23,6 +23,8 @@ const adminId = `${P}-admin`;
 let cells: Array<{ id: number }> = [];
 let setId = 0;
 
+// One process runs a whole shard, so a hook at file level would reach every file in it.
+describe("comparisonBilledCost", () => {
 before(async () => {
   for (const src of ["flux-3", "flux-3-edit"]) {
     const def = ALL_ENGINES.find((e) => e.id === src)!;
@@ -83,4 +85,5 @@ describe("reading fal's bills onto comparison cells", () => {
     assert.throws(() => parseBillingEvents({ billing_events: [{ request_id: "x", cost_total: "0.04" }] }), /malformed/);
     assert.throws(() => parseBillingEvents({ billing_events: [{ request_id: "x", cost_total: -1 }] }), /malformed/);
   });
+});
 });

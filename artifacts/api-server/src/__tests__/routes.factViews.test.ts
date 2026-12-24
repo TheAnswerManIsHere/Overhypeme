@@ -77,6 +77,8 @@ async function cleanup() {
   if (userIds.length) await db.delete(usersTable).where(inArray(usersTable.id, userIds));
   if (factIds.length) await db.delete(factsTable).where(inArray(factsTable.id, factIds));
 }
+// One process runs a whole shard, so a hook at file level would reach every file in it.
+describe("routes.factViews", () => {
 before(cleanup);
 after(cleanup);
 
@@ -212,4 +214,5 @@ describe("account deletion", () => {
     await db.delete(usersTable).where(eq(usersTable.id, userId));
     assert.equal((await seenRows(userId)).length, 0);
   });
+});
 });
