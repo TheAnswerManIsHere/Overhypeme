@@ -631,7 +631,16 @@ test("interpretations are side by side on a phone, each whole with an EXAMPLE ba
     await expect.poll(() => img.evaluate((el) => (el as HTMLImageElement).naturalWidth), `${what} has loaded`).toBeGreaterThan(0);
     const p = await boxOf(img);
     const fit = await img.evaluate((el) => getComputedStyle(el).objectFit);
-    if (fit === "cover") expect(Math.abs(p.width / p.height - w / h), `${what} is not cropped`).toBeLessThan(0.03);
+    if (fit !== "contain" && fit !== "scale-down") expect(Math.abs(p.width / p.height - w / h), `${what} is not cropped or squashed`).toBeLessThan(0.03);
+    expect(await img.evaluate((el) => {
+      const r = el.getBoundingClientRect();
+      for (let n = el.parentElement; n && n !== document.body; n = n.parentElement) {
+        const [c, s] = [n.getBoundingClientRect(), getComputedStyle(n)];
+        if (/hidden|clip/.test(s.overflowX) && (r.left < c.left - 1 || r.right > c.right + 1)) return "cut at a side";
+        if (/hidden|clip/.test(s.overflowY) && (r.top < c.top - 1 || r.bottom > c.bottom + 1)) return "cut at the top or foot";
+      }
+      return "whole";
+    }), `${what}: nothing around it cuts it`).toBe("whole");
     const word = inside.getByText("EXAMPLE", { exact: true });
     await expect(word, `${what} says EXAMPLE`).toHaveCount(1);
     const b = await boxOf(word);
@@ -726,11 +735,13 @@ test("both making pages work by keyboard alone, in reading order, and nothing mo
   await page.setViewportSize(COMPUTER);
   await signIn(page);
   const stubs = await serveMaking(page);
-  /** Tab until the control has focus, seen on screen. */
+  /** Tab until the control has focus, seen on screen. Never round to the page's start again: a control passed by is out of order. */
+  let begun = false;
   const reach = async (target: ReturnType<Page["locator"]>, what: string) => {
     for (let i = 0; i < 80; i += 1) {
-      if (await target.evaluate((el) => el === document.activeElement || el.contains(document.activeElement)).catch(() => false)) { await expect(target, what).toBeInViewport(); return; }
+      if (await target.evaluate((el) => el === document.activeElement || el.contains(document.activeElement)).catch(() => false)) { await expect(target, what).toBeInViewport(); begun = true; return; }
       await page.keyboard.press("Tab");
+      if (begun) expect(await page.evaluate(() => document.activeElement === document.body || document.activeElement?.getAttribute("data-testid") === "skip-link"), `${what}: Tab reached the end of the page without it`).toBe(false);
     }
     throw new Error(`Tab never reached ${what}`);
   };
@@ -753,6 +764,7 @@ test("both making pages work by keyboard alone, in reading order, and nothing mo
     await page.keyboard.press("Enter");
     await expect.poll(() => stubs.memes.length, "Enter makes it").toBe(1);
     await open(page, overhypePage);
+    begun = false;
     await reach(page.getByRole("radiogroup", { name: "Layout" }), "the layouts");
     await reach(id(page, "meme-visibility-public"), "Public or Private, after the layouts");
     await reach(makeIt(page), "Make it");
