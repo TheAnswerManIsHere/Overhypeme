@@ -292,7 +292,9 @@ test("at $10 in a day one account's new AI work stops until the next day, and no
   const email = legendary(0);
   giveHypium(email, "given", 2);
   const page = await member(browser, email);
+  const drew = page.waitForRequest((r) => r.method() === "POST" && /\/member-pictures$/.test(r.url()));
   await makeOverhype(page);
+  const command = (await drew).postDataJSON() as Record<string, unknown>;
   const overhype = page.url();
   const had = await hypium(page);
   await spendOnAPhotoCheck(page, 10.5);
@@ -303,6 +305,10 @@ test("at $10 in a day one account's new AI work stops until the next day, and no
     await expect(page.getByText(STOPPED).first()).toBeVisible(SOON);
     await chooseNewPhoto(page);
     await expect(page.getByText(STOPPED).first()).toBeVisible(SOON);
+    // A new picture from the photo already checked, which needs no upload to be refused.
+    const another = await page.request.post(`/api/facts/${FACT_ID}/member-pictures`, { headers: { "X-CSRF-Token": await csrfToken(page) }, data: { ...command, requestId: crypto.randomUUID() } });
+    expect(another.status(), "another picture is refused").toBe(503);
+    expect(await another.text()).toContain(STOPPED);
     const helper = await page.request.post("/api/ai/tokenize-fact", { headers: { "X-CSRF-Token": await csrfToken(page) }, data: { text: "David once counted to infinity. Twice. The second time he did it backwards to check his work." } });
     expect(helper.status(), "a writing helper is refused too").toBe(503);
     expect(await hypium(page), "no Hypium was taken").toBe(had);
