@@ -57,6 +57,8 @@ async function handleOf(id: string): Promise<string | null> {
   return r?.handle ?? null;
 }
 
+// One process runs a whole shard, so a hook at file level would reach every file in it.
+describe("handles", () => {
 after(async () => {
   await db.delete(handleHistoryTable).where(like(handleHistoryTable.handle, `%${RUN}%`));
   await db.delete(handleHistoryTable).where(inArray(handleHistoryTable.userId, people.length ? people : ["-"]));
@@ -303,4 +305,5 @@ describe("routes", () => {
       await db.delete(factsTable).where(inArray(factsTable.id, made));
     }
   });
+});
 });

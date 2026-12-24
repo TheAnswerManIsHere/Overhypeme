@@ -24,6 +24,8 @@ import { openAiAnswerCost } from "../lib/costLedger/pricing.js";
 
 const rowsFor = (endpoint: string) => db.select().from(aiCostRecordsTable).where(eq(aiCostRecordsTable.endpoint, endpoint));
 
+// One process runs a whole shard, so a hook at file level would reach every file in it.
+describe("costLedger.seam", () => {
 afterEach(async () => {
   await flushCostWrites();
   await db.delete(aiCostRecordsTable).where(like(aiCostRecordsTable.endpoint, "%tcl-%"));
@@ -246,4 +248,5 @@ describe("every job queue names its kind of work", () => {
     assert.ok(queues.size >= 10, `found only ${queues.size} queues`);
     for (const q of queues) assert.ok(q in QUEUE_COST_KIND, `queue "${q}" has no kind of work in QUEUE_COST_KIND`);
   });
+});
 });

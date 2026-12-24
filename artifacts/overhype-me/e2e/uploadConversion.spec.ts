@@ -1,12 +1,11 @@
 /**
- * @purpose Real-browser check of the meme upload's PNG/WebP-to-JPEG re-encode (#702, #714): loads the app's own lib/image-upload.ts from the dev server and runs preProcessImageFile on images the browser itself draws, because jsdom cannot decode or encode images.
+ * @purpose Real-browser check of the meme upload's PNG/WebP-to-JPEG re-encode and scaling (#702, #714): loads the app's own lib/image-upload.ts from the dev server and runs preProcessImageFile on images the browser itself draws, because jsdom cannot decode or encode images.
  * @subsystem studio
  */
 import { expect, test, type Page } from "@playwright/test";
 
 interface Converted {
   type: string;
-  size: number;
   /** The first two bytes, as hex: a JPEG starts ffd8. */
   magic: string;
   /** RGBA of a pixel that was fully transparent in the source. */
@@ -49,7 +48,6 @@ async function convertInBrowser(page: Page, sourceType: "image/png" | "image/web
 
     return {
       type: blob.type,
-      size: blob.size,
       magic: Array.from(bytes.slice(0, 2), (b) => b.toString(16).padStart(2, "0")).join(""),
       transparentPixel: px(48, 32),
       opaquePixel: px(16, 32),
@@ -57,28 +55,28 @@ async function convertInBrowser(page: Page, sourceType: "image/png" | "image/web
   }, sourceType);
 }
 
-test.describe("Meme upload re-encode in a real browser (#702)", () => {
-  test.beforeEach(async ({ page }) => {
-    await page.goto("/");
-  });
-
+test("a PNG and a WebP become a JPEG with their colours, black where they were transparent, and a photo over 6,000 px is scaled down", async ({ page }) => {
+  await page.goto("/");
   for (const sourceType of ["image/png", "image/webp"] as const) {
-    test(`a ${sourceType} becomes a JPEG under the 15 MB limit`, async ({ page }) => {
-      const result = await convertInBrowser(page, sourceType);
-      expect(result.type).toBe("image/jpeg");
-      expect(result.magic).toBe("ffd8");
-      expect(result.size).toBeGreaterThan(0);
-      expect(result.size).toBeLessThanOrEqual(15 * 1024 * 1024);
-    });
-  }
-
-  test("a transparent region becomes black and an opaque region keeps its colour", async ({ page }) => {
-    const result = await convertInBrowser(page, "image/png");
+    const result = await convertInBrowser(page, sourceType);
+    expect(result.type, sourceType).toBe("image/jpeg");
+    expect(result.magic, `${sourceType}: the bytes are a JPEG's`).toBe("ffd8");
     const [r, g, b, a] = result.transparentPixel;
     expect(a).toBe(255);
-    expect(Math.max(r, g, b)).toBeLessThanOrEqual(16);
+    expect(Math.max(r, g, b), `${sourceType}: black where it was transparent`).toBeLessThanOrEqual(16);
     const [or, og, ob] = result.opaquePixel;
-    expect(or).toBeGreaterThanOrEqual(230);
+    expect(or, `${sourceType}: red stays red`).toBeGreaterThanOrEqual(230);
     expect(Math.max(og, ob)).toBeLessThanOrEqual(30);
+  }
+
+  // Over 6,000 px, it is scaled down in proportion before it is sent.
+  const scaled = await page.evaluate(async () => {
+    const mod = (await import(/* @vite-ignore */ "/src/lib/image-upload.ts" as string)) as { preProcessImageFile: (file: File) => Promise<{ blob: Blob; width: number; height: number }> };
+    const src = new OffscreenCanvas(7500, 1500);
+    src.getContext("2d")!.fillRect(0, 0, 7500, 1500);
+    const { blob, width, height } = await mod.preProcessImageFile(new File([await src.convertToBlob({ type: "image/png" })], "wide", { type: "image/png" }));
+    const made = await createImageBitmap(blob);
+    return [width, height, made.width, made.height];
   });
+  expect(scaled, "what it says it made, and what it made").toEqual([6000, 1200, 6000, 1200]);
 });

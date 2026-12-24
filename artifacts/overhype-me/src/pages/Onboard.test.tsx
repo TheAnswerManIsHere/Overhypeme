@@ -232,7 +232,11 @@ describe("Onboard screen", () => {
   it("states no age, and a young date shows nothing and blocks nothing before it is submitted", async () => {
     const { container } = render(<Onboard />);
     const year = await screen.findByLabelText("Year");
-    expect(container.textContent).not.toMatch(/\b(13|18)\b|adult|over\b/i);
+    // Each piece of text by itself: `textContent` runs them together ("Date of birth18 and up"), where a whole word is never found.
+    const said: string[] = [];
+    const texts = document.createTreeWalker(container, NodeFilter.SHOW_TEXT);
+    while (texts.nextNode()) said.push(texts.currentNode.textContent ?? "");
+    expect(said.join(" | ")).not.toMatch(/\b(13|18)\b|adult|over\b/i);
     fireEvent.change(year, { target: { value: String(new Date().getUTCFullYear() - 15) } });
     fireEvent.click(screen.getByTestId("turnstile-pass"));
     fireEvent.click(screen.getByTestId("onboard-legal-agree"));
@@ -323,6 +327,7 @@ describe("Onboard screen", () => {
       }
       return new Response(JSON.stringify({ saved: true, completed: true }), { status: 200 });
     }));
+    window.history.replaceState(null, "", "/onboard?returnTo=%2Ffacts%2F7%2Fmeme");
     render(<Onboard />);
     await screen.findByTestId("onboard-dob-corrected");
     fireEvent.click(screen.getByTestId("turnstile-pass"));
@@ -330,7 +335,8 @@ describe("Onboard screen", () => {
     fireEvent.click(screen.getByRole("button", { name: "Finish set-up" }));
     await screen.findByText("Add a real photo of you");
     fireEvent.click(screen.getByRole("button", { name: "Skip for now" }));
-    expect(setLocation).toHaveBeenLastCalledWith("/");
+    expect(setLocation, "the page the sign-up came from").toHaveBeenLastCalledWith("/facts/7/meme");
+    window.history.replaceState(null, "", "/");
     expect(setLocation).not.toHaveBeenCalledWith("/account/adults-only");
     expect(window.localStorage.getItem("overhype.ageRefused")).toBe("1");
     authUser = null;

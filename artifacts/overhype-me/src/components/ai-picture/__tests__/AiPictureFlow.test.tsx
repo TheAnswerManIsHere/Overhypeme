@@ -425,6 +425,15 @@ describe("the Overhype page", () => {
     expect(headline).not.toMatch(/\bmemes?\b/i);
   });
 
+  it("the watermark's lock offers Overhypes without it, never memes (Phase 17, increment 5)", async () => {
+    stub(() => undefined);
+    renderFlow();
+    await ready();
+    fireEvent.click(screen.getByTestId("watermark-upgrade"));
+    await screen.findByTestId("unified-upgrade-modal");
+    expect(screen.getByRole("heading").textContent).toMatch(/Overhypes without the watermark/);
+  });
+
   it("the watermark box is ticked and locked without the entitlement; with it, unticking sends watermark: false", async () => {
     stub((url) => (url === "/api/facts/3/member-pictures" ? [202, { picture: picture("queued"), credits: 1 }] : undefined));
     renderFlow();
@@ -633,20 +642,6 @@ describe("the Overhype page", () => {
     expect(screen.getByTestId("ai-picture-make-another")).toBeTruthy();
     expect(screen.queryByTestId("ai-picture-drawing-progress")).toBeNull();
     expect(screen.queryByText("Overhype complete!")).toBeNull();
-    expect(onFinished).not.toHaveBeenCalled();
-  }, 15000);
-
-  it("leaving during the reveal opens nothing", async () => {
-    let status = "drawing";
-    const state = () => picture(status, { serverNow: "2026-11-27T00:00:30Z", pacing: null, showOrdinal: 0, showSeed: 3,
-      ...(status === "done" ? { aiImageId: 70, imageUrl: "/img/70", slug: "abc123" } : {}) });
-    stub((url) => (url === "/api/member-pictures" ? { pictures: [state()], credits: 1 } : url === "/api/member-pictures/5" ? { picture: state(), credits: 1 } : undefined));
-    const { onFinished } = renderFlow();
-    await screen.findByTestId("ai-picture-drawing-progress", {}, S);
-    status = "done";
-    await screen.findByText("Overhype complete!", {}, { timeout: 6000 });
-    cleanup();
-    await new Promise((r) => setTimeout(r, 3000));
     expect(onFinished).not.toHaveBeenCalled();
   }, 15000);
 

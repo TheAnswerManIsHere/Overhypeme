@@ -183,29 +183,11 @@ describe("runRateLimitCounterPurger", () => {
     assert.equal(result.batchSize, 50_000);
   });
 
-  it("lets concurrent runs divide the work without double-deleting or dropping rows", async () => {
-    // Autoscale runs this on every instance at once. FOR UPDATE SKIP LOCKED is
-    // what keeps that from serializing — or from two runs claiming one row.
-    await seedCounters({ prefix: "concurrent-", count: 200, expired: true });
-
-    const [a, b] = await Promise.all([
-      runRateLimitCounterPurger({ batchSize: 25, maxBatches: 20 }),
-      runRateLimitCounterPurger({ batchSize: 25, maxBatches: 20 }),
-    ]);
-
-    // Every row deleted exactly once, by whichever run got to it.
-    assert.equal(a.deleted + b.deleted, 200);
-    assert.equal(await countRateLimitCounters(), 0);
-  });
-
   it("skips a row locked by another run instead of blocking on it (Codex round 1)", async () => {
-    // The test above only proved the two runs' totals summed to 200 with none
-    // left over — full serialization (each run waiting for the other's lock,
-    // one after another) satisfies that assertion just as well as real
-    // concurrency, so it never actually exercised SKIP LOCKED. This one holds
-    // a batch's rows locked-but-uncommitted in an explicit transaction and
-    // proves a concurrent purger run claims the OTHER rows instead of
-    // blocking on the held ones.
+    // Autoscale runs this on every instance at once. Two runs whose totals add
+    // up prove nothing: they do that when each waits for the other too. So this
+    // holds a batch's rows locked in an open transaction and proves a
+    // concurrent run claims the OTHER rows instead of waiting for the held ones.
     //
     // Bounded by an explicit deadline (Codex round 2): the canonical test
     // runner (scripts/lib/test-db.sh) sets no `--test-timeout`, so without

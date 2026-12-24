@@ -13,13 +13,26 @@
 
 ---
 
+### 2026-12-24 · The word "meme" leaves the site: the finished thing is an Overhype, the bare AI picture is an AI Image (Issues #2295, #2297)
+
+- **Decision:** David, in session chat. Copy a person reads never says "meme". The finished, captioned product is an **Overhype**, in two types: an **Overhype Photo** (a still) and an **Overhype Reel** (a video, not built yet). The bare AI picture with no words on it, called an Overhype since 2026-11-28, is an **AI Image**. In the Library, "My Overhypes" shows finished ones and the bare pictures sit under "My AI Images".
+  - **The addresses keep their letters** (Q1: 1, the Library session): `/m/<slug>` opens a finished Overhype and `/o/<slug>` opens an AI Image, so every link already shared keeps working.
+  - **The change reaches everything a person reads** (Q2: "everything"): the member site, help pages, emails, link previews, legal pages and admin screens, admin screens last. A legal page changed for this ships as an editorial version nobody re-accepts.
+  - **The bare picture's name is "AI Image"** (Q3: 1), taken from his "AI Images or something like that".
+  - **Internal names do not change:** the `memes` and `user_ai_images` tables, the `/api/memes` and `/api/overhypes` routes, item kinds and identifiers keep their words. A rename there would be a migration with no gain a person could see.
+- **Why:** David: *"We should get rid of the work "meme" everywhere on the site and instead refer to them as "Overhypes". There are two types of "Overhypes": 1) Overhype Photos. 2) Overhype Reels. What we're currently calling Overhypes (the bare AI image without the words) should be renamed "AI Images" or something like that. Keep the name Overhype for a completed product that is the meme."* The bare picture carries no joke once it leaves the site, so the product's own name belongs on the thing people share.
+- **Supersedes:** the **Naming** line of the 2026-11-28 entry below ("A member's AI picture is an Overhype. 'AI picture' leaves every member-facing surface"). The rest of that entry stands, read with "AI Image" for its "Overhype"; what Issue #2295 changes of it (where a finished drawing leads, who sees a new AI Image) is recorded with that work.
+- **Built in two workstreams:** Issue #2295 (one builder) writes the new words on the builder, the fact card and fact page, both item pages and their share window; Issue #2297 reshapes the Library and changes every other place. Until both finish, some screens still say "meme".
+- **Reference:** [glossary](./glossary.md#overhype), [AI Image](./glossary.md#ai-image).
+- **Revisit if:** Reels ship and the two type names do not read well side by side in the Library.
+
 ### 2026-12-24 · Sharing uses the phone's own sheet, and anyone may download a public picture from Share (W21, Issue #1566)
 
-- **Decision:** on a phone or tablet, Share on a meme or an Overhype offers two plain choices, Send the link and Share the picture, each opening the phone's own sheet, then Copy link and email, and no network buttons. A computer gets Copy link first, then the networks, email and Download. A private item is never shared, from a tile or anywhere else. **Anyone who may share a public picture may download it from Share, signed out included.**
+- **Decision:** on a phone or tablet, Share on a meme or an Overhype offers two plain choices, Send the link and Share the picture, each opening the phone's own sheet, then Copy link and email, and no network buttons; a fact offers the same without the picture. A computer gets Copy link first, then the networks, email, Download, and More options where it has a sheet of its own. A private item is never shared, from a tile or anywhere else. **Anyone who may share a public picture may download it from Share, signed out included.**
 - **Why:** David, on the ten-journey walk: *"it's not a pass because it's unclear. We need to make it clear to the users how to share properly."* On Download (Q2: 1): *"Approved, let anyone download public pictures from Share."* The phone's sheet hands the picture over anyway.
 - **Supersedes,** for Share alone: Phase 6's Q13 (downloading needs an account) and `PLAN_ITEM_PAGES.md` (Download is the maker's). The item pages' own Download button stays the maker's.
 - **On Claude's recommendation:** the picture goes out alone, at the size its page shows, and is recorded as a share through the sheet.
-- **Built in two increments:** the phone's list for memes and Overhypes first, then David's trial of sending a picture to Instagram, then the rest. `.agents/acceptance/sharing.json` says which are built.
+- **The trial:** on David's iPhone, 2026-12-24, Instagram took a meme and an Overhype from Share the picture, so the line prepared for a refusal was never added.
 - **Reference:** [`PLAN_SHARING.md`](../plans/PLAN_SHARING.md); `artifacts/overhype-me/src/components/share/shareChoices.ts`.
 - **Revisit if:** Instagram gains an address that starts a post from a link.
 
@@ -608,6 +621,7 @@
 - **Why:** David, 2026-11-28: *"We need to redo the flow for how the user gets into the picture builder vs. the meme builder … Only show the male version of the visual gag. It's too confusing with the three options. We need to change the moderation page to make it so that the female and pet versions are optional. From now on, all examples will default to the male version."*
 - **Supersedes:** the three-example requirement of [the 2026-11-15 entry](#2026-11-15--a-gag-carries-a-male-a-female-and-a-pet-example-renders-are-drawn-as-the-moderator-iterates) (male, female and pet stay the supported kinds), and the picture-inside-the-builder flow of the PR #1340 plan (`PLAN_PHASE7_AI_PICTURE_FLOW.md`).
 - **Revisit if:** members need the female or pet example to choose between gags, or an Overhype needs to be reusable on another fact.
+- **Superseded in part (2026-12-24):** the *Naming* line no longer holds. The finished, captioned thing is an Overhype and the bare AI picture is an AI Image ([The word "meme" leaves the site](#2026-12-24--the-word-meme-leaves-the-site-the-finished-thing-is-an-overhype-the-bare-ai-picture-is-an-ai-image-issues-2295-2297)); read this entry's "Overhype" as "AI Image".
 
 ### 2026-11-27 · Production's app uses Replit's database login; the audit ledger's guard is accepted as unenforced against it (Issue #1306, Launch Phase 15, 5c)
 - **Decision:** David, Q20 → 1. In every environment the app connects with `DATABASE_URL`, the login Replit supplies (production: the database owner, `neondb_owner`). The NCMEC audit ledger's append-only triggers and guard function stay exactly as they are. David accepts that the guard is not enforced against the application's own login, which closes Phase 15 plan item 7 by acceptance. The separate login 5b created (`overhype_app`, `APP_DATABASE_URL`) is retired by `lib/db/runbooks/app-role-retire.sql`. Plan amendment `docs/plans/PLAN_PHASE15_5C_OWNER_LOGIN.md` (sha256 `0441e50c…430f`).

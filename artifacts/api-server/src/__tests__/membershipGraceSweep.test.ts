@@ -65,6 +65,8 @@ async function makePastDueSource(userId: string, deadline: Date, providerRef: st
   });
 }
 
+// One process runs a whole shard, so a hook at file level would reach every file in it.
+describe("membershipGraceSweep", () => {
 beforeEach(cleanup);
 after(cleanup);
 
@@ -250,4 +252,5 @@ describe("driftedMembershipUsers — the per-item altitude", () => {
       assert.equal(result.truncated, result.total > result.users.length);
     }
   });
+});
 });

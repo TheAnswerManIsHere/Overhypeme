@@ -81,13 +81,14 @@ preview. Overhypes, facts and creator pages get a rich preview too (a fact
 link that names a friend shows the fact written for them); a link to a
 search or to the home page itself doesn't produce one.
 
-Sharing itself works a few ways depending on where you start: copying a
-link, tapping a platform's share button, or sending an invite by email,
+What Share offers depends on what you're holding. A phone or tablet
+starts with its own list of apps: send the link, or, for a meme or an
+Overhype, share the picture itself. A computer starts with copying the
+link, then a button for each platform, and offers the picture as a
+download, to anyone looking at it. Both can send an invite by email,
 which links the friend to what you shared on
-Overhype.me's own address (see Boundaries below). On a phone or tablet, a
-meme or an Overhype offers two plain choices instead of the platforms'
-buttons: send its link, or share the picture itself, each through the
-phone's own list of apps. A private one can't be shared at all until you
+Overhype.me's own address (see Boundaries below). A private meme or
+Overhype can't be shared at all until you
 make it public. Sharing a meme is deliberately different
 from sharing a fact: a meme is a finished, already-rendered thing you're
 passing along as-is, while sharing a *fact* rewrites the link so the

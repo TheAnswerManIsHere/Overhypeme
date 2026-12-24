@@ -1,8 +1,8 @@
 -- Reverse of migration 0143_gag_example_sets (plan docs/plans/PLAN_GAG_EXAMPLES.md,
 -- "Data Model and Migration Impact"). NOT a migration: the runner never reads
 -- this directory. It is run by hand, on David's say, with the release before
--- 0143 deployed, and is tested by
--- artifacts/api-server/src/__tests__/migration0143.gagExampleSets.test.ts.
+-- 0143 deployed. Its test went on 2026-12-24 with the migration's own
+-- (Issue #1971).
 --
 -- 0143 copied the example selections and left approved_example_attempt_id and
 -- pending_example_attempt_id untouched, so dropping the new table restores the

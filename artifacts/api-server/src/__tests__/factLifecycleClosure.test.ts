@@ -40,6 +40,8 @@ async function cleanup() {
 const ADMIN = `${PREFIX}admin`;
 const OTHER_ADMIN = `${PREFIX}admin2`;
 
+// One process runs a whole shard, so a hook at file level would reach every file in it.
+describe("factLifecycleClosure", () => {
 before(async () => {
   await cleanup();
   await db.insert(usersTable).values([{ id: ADMIN }, { id: OTHER_ADMIN }]).onConflictDoNothing();
@@ -241,4 +243,5 @@ describe("Migration 0092 backfill block — the real statements", () => {
     assert.equal(result.get("no-enrichment")!.is_active, false, "no enrichment: deactivated, not stamped");
     assert.equal(result.get("no-archetype")!.scene, "A hero stands tall.", "a deactivated row is not rewritten either");
   });
+});
 });

@@ -16,10 +16,13 @@ import {
   heatEventsTable,
 } from "@workspace/db/schema";
 import { eq, like, inArray } from "drizzle-orm";
+import sharp from "sharp";
 import { insertLiveFact } from "@workspace/db/live-fact-fixture";
 import { buildPlaceholderFactEnrichment, buildPlaceholderGag } from "@workspace/api-zod";
 
 import { createMemeRecord, CreateMemeError, type MemeAuthorizationDecisions } from "../lib/createMemeRecord.js";
+import { ObjectStorageService } from "../lib/objectStorage.js";
+import { memeKey } from "../lib/storageKeys.js";
 import { ownUpload } from "./helpers/ownedUpload.js";
 import { photoBackgrounds } from "./helpers/photoBackground.js";
 
@@ -68,6 +71,8 @@ async function cleanup(): Promise<void> {
   insertedUserIds.length = 0;
 }
 
+// One process runs a whole shard, so a hook at file level would reach every file in it.
+describe("createMemeRecord", () => {
 before(cleanup);
 after(cleanup);
 
@@ -152,6 +157,20 @@ describe("createMemeRecord (photos in the local storage double)", () => {
       assert.ok(fact!.heat > 4.99, `the fact gained the made weight (heat ${fact!.heat})`);
     });
 
+    // The preview is drawn in the chosen shape in the browser; the file must be too.
+    it("draws the saved file in the shape asked for", async () => {
+      const userId = await createTestUser();
+      const factId = await insertFact();
+      const uploadKey = await ownUpload(userId, `/objects/uploads/t_cmr_ratio_${userId}.jpg`);
+      const storage = new ObjectStorageService();
+      for (const [aspectRatio, ratio] of [["landscape", 16 / 9], ["square", 1], ["portrait", 9 / 16]] as const) {
+        const { permalinkSlug } = await createMemeRecord({ userId, factId, imageSource: { type: "upload", uploadKey }, aspectRatio, decisions: ALLOW_ALL });
+        const file = Buffer.from(await (await storage.downloadObject(await storage.getObjectEntityFile(`/objects/${memeKey(permalinkSlug, "jpg")}`))).arrayBuffer());
+        const { width, height } = await sharp(file).metadata();
+        assert.ok(Math.abs(width! / height! - ratio) < 0.01, `${aspectRatio}: ${width}x${height}`);
+      }
+    });
+
     // Launch Phase 6, increment 3 (Q15): a meme captioned for a friend
     // carries the friend's name and pronouns; the saver's account keeps its own.
     it("a caption named for someone else is baked into the meme and leaves the saver's account unchanged", async () => {
@@ -209,4 +228,5 @@ describe("createMemeRecord (photos in the local storage double)", () => {
       assert.notEqual(unmarked.idempotent, true);
     });
   });
+});
 });

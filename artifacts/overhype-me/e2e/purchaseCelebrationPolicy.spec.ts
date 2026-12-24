@@ -21,7 +21,7 @@ test("a purchase is celebrated from the production build", async ({ page }) => {
   const celebration = page.getByRole("dialog", { name: "Purchase complete" });
   await expect(celebration).toBeVisible();
   await expect(celebration).toContainText("240 Hy for the year");
-  expect(await page.evaluate(() => [...document.fonts].some((f) => /oswald/i.test(f.family) && f.status === "loaded")), "its lettering's font").toBe(true);
+  expect(await page.evaluate(() => [...document.fonts].some((f) => /oswald/i.test(f.family) && f.weight === "700" && f.status === "loaded")), "its lettering's font").toBe(true);
   await celebration.getByRole("button", { name: "Close" }).click();
   await expect(celebration).toHaveCount(0);
 });

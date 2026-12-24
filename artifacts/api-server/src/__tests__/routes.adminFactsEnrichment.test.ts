@@ -107,6 +107,8 @@ async function cleanup(): Promise<void> {
   await db.delete(usersTable).where(like(usersTable.id, `${USER_PREFIX}%`));
 }
 
+// One process runs a whole shard, so a hook at file level would reach every file in it.
+describe("routes.adminFactsEnrichment", () => {
 before(async () => {
   await cleanup();
   adminId = `${USER_PREFIX}${randomUUID()}`;
@@ -671,3 +673,4 @@ describe("saving a gag — blank scene and typed scene", () => {
 // a fact's gags live in fact_gags since migration 0139, so the enrichment's
 // override summary no longer reports one and the Facts editor shows gags in its
 // Gags panel instead.
+});
