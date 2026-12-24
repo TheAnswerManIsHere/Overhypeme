@@ -14,6 +14,8 @@ import {
 import { PHONE, inTheOpen, preview } from "./makingPagesKit";
 
 test.describe.configure({ mode: "parallel" });
+// Each person's browser goes with its test. Left open, its pages keep asking and drawing beside every test after it.
+test.afterEach(async ({ browser }) => { await Promise.all(browser.contexts().map((c) => c.close())); });
 test.beforeAll(() => {
   offerSomeoneElse();
   secondGag(FACT);
@@ -272,9 +274,10 @@ test("two tabs' refused photos each stay their own tab's, and neither goes on to
     // Straight on to the other fact: nothing of this one's is offered there.
     await go(`/facts/${OTHER_FACT}/meme`);
     await expect(uploads).toBeVisible();
-    await one.waitForTimeout(800);
     await uploads.click();
     await expect(one.locator('input[type="file"]').first()).toBeAttached();
+    // A kept photo is read from the device once this is open, and would be offered a moment later.
+    await one.waitForTimeout(800);
     await expect(again(one)).toHaveCount(0);
     await expect(id(one, "limit-offer-cta")).toHaveCount(0);
     expect(await one.evaluate(() => (window as unknown as { same?: boolean }).same), "it was not a reload").toBe(true);

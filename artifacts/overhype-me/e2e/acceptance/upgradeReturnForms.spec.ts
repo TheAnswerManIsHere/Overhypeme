@@ -15,6 +15,8 @@ import {
 
 // Every test has members of its own, so they may run side by side.
 test.describe.configure({ mode: "parallel" });
+// Each person's browser goes with its test. Left open, its pages keep asking and drawing beside every test after it.
+test.afterEach(async ({ browser }) => { await Promise.all(browser.contexts().map((c) => c.close())); });
 
 const id = (page: Page, testId: string) => page.getByTestId(testId);
 const back = async (page: Page, at: string) => { await expect.poll(() => new URL(page.url()).pathname, SOON).toBe(at); };
@@ -185,6 +187,12 @@ test("a comment comes back as typed, leaving straight after the last key, on a f
       await lastKeys(card.getByPlaceholder("Add a comment…"));
       await headerBalance(page);
       await page.reload(); // nothing the page held in memory survives
+      // The list they come back to is shuffled anew, and half the time its first page would hold their fact by luck: here it never does.
+      await page.route(/\/api\/facts\?/, async (r) => {
+        const answer = await r.fetch();
+        const body = (await answer.json()) as { facts: Array<{ id: number }> };
+        await r.fulfill({ response: answer, json: { ...body, facts: body.facts.filter((f) => String(f.id) !== fact) } });
+      });
       await buy(page, "pack");
       await back(page, "/discover");
       const again = page.locator(`[data-testid="hero-fact-card"][data-fact-id="${fact}"]`);

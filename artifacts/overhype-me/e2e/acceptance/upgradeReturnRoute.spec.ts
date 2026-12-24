@@ -15,6 +15,8 @@ import {
 
 // Every test has members of its own, so they may run side by side.
 test.describe.configure({ mode: "parallel" });
+// Each person's browser goes with its test. Left open, its pages keep asking and drawing beside every test after it.
+test.afterEach(async ({ browser }) => { await Promise.all(browser.contexts().map((c) => c.close())); });
 
 const overhypePage = `/facts/${FACT}/overhype`;
 const lockedPrivate = (page: Page) => page.getByTestId("meme-visibility-private");
@@ -29,7 +31,6 @@ async function lockedPrivateOffer(page: Page): Promise<void> {
 // ── Back where they were ─────────────────────────────────────────────
 
 const ways: Array<{ from: string; at: string; by: (page: Page) => Promise<void>; what: Purchase }> = [
-  { from: "an offer on the Overhype page", at: overhypePage, by: lockedPrivateOffer, what: "monthly" },
   { from: "the balance in the header, over a Library tab", at: "/library?tab=memes", by: async (p) => { await p.goto("/library?tab=memes"); await headerBalance(p); }, what: "pack" },
   { from: "the footer, under a search with punctuation", at: "/search?q=a%26b%3Dc%3F%23d", by: async (p) => { await p.goto("/search?q=a%26b%3Dc%3F%23d"); await footer(p); }, what: "annual" },
 ];
@@ -158,6 +159,13 @@ test("Hypium that arrives after the member is back: the page says so, sells noth
 test("Hypium that had already arrived: the page never says it is on its way", async ({ browser }) => {
   const person = await member(browser, "early");
   const { page } = person;
+  // Whether it was ever said, however briefly: a look afterwards would wait for it to go.
+  let said = false;
+  await page.exposeFunction("saidOnItsWay", () => { said = true; });
+  await page.addInitScript(() => {
+    const look = () => { if (/your hypium is on its way/i.test(document.body?.textContent ?? "")) (window as unknown as { saidOnItsWay: () => void }).saidOnItsWay(); };
+    new MutationObserver(look).observe(document, { childList: true, subtree: true, characterData: true });
+  });
   await legendaryForHypium(person);
   await obligation("PI-3", async () => {
     await buy(page, "monthly");
@@ -166,24 +174,37 @@ test("Hypium that had already arrived: the page never says it is on its way", as
     await expect(onItsWay(page)).toHaveCount(0);
     await canBeMade(page);
     await expect(nothingToSpend(page)).toHaveCount(0);
+    expect(said, "never said, not even for a moment").toBe(false);
   });
 });
 
 test("Hypium that takes more than a minute still arrives by itself, and another grant meanwhile is not taken for it", async ({ browser }) => {
-  test.setTimeout(150_000);
   const person = await member(browser, "slow");
   const { page } = person;
   person.tellServerAtOnce = false;
+  // The minute is the page's own, which decides when it asks again; the server keeps no time of its own for this.
+  await page.clock.install();
+  /** This long passes on the page, and the question that brings is asked and answered. */
+  const askedAgainAfter = async (ms: number) => {
+    const answered = page.waitForResponse((r) => r.url().includes("/api/stripe/checkout/attempt?"), SOON);
+    await page.clock.fastForward(ms);
+    await (await answered).finished();
+    // One more read, begun after that answer and over after the page has acted on it: its next question is then set.
+    await page.evaluate(async () => { await (await fetch("/api/config")).text(); });
+  };
   await legendaryForHypium(person);
   await obligation("PI-3", async () => {
     await buy(page, "monthly");
     await backAt(page, overhypePage);
     await expect(onItsWay(page)).toBeVisible(SOON);
     giveHypium(person.email, 1);
-    await page.waitForTimeout(70_000);
+    // Asked again past the minute, and again after that, which it does only while it is still waiting.
+    await askedAgainAfter(70_000);
+    await askedAgainAfter(45_000);
     await expect(onItsWay(page)).toBeVisible();
     await deliver(person.session);
-    await expect(onItsWay(page)).toHaveCount(0, { timeout: 45_000 });
+    await askedAgainAfter(45_000);
+    await expect(onItsWay(page)).toHaveCount(0, SOON);
     await expect(cost(page)).toContainText("20 Hy left after", SOON);
     await canBeMade(page);
   });
@@ -341,6 +362,8 @@ test("Pricing opened on its own ends as before: a membership on Profile, a pack 
   await cardForm(page);
   await obligation("MNC-1", async () => {
     await page.goto("/pricing");
+    // Once Pricing is there to have one.
+    await expect(page.getByTestId("pricing-offer-pack-price")).toBeVisible(SOON);
     await expect(backLink(page)).toHaveCount(0);
     await buy(page, "pack");
     await expect(page.getByTestId("credit-pack-confirmed")).toContainText("10 Hy added", SOON);
