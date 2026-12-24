@@ -48,6 +48,11 @@ describe("the launch-environment allowlists", () => {
     assert.equal(LIVE_ENV_ALLOWLIST.includes("STRIPE_SECRET_KEY_TEST"), false);
   });
 
+  it("lets the detector's Go setting reach the acceptance server and no other launch (Issue #2191)", () => {
+    assert.equal(ACCEPTANCE_ENV_ALLOWLIST.includes("GODEBUG"), true);
+    for (const list of [RECORDER_ENV_ALLOWLIST, LIVE_ENV_ALLOWLIST, PRODUCTION_MODE_ENV_ALLOWLIST]) assert.equal(list.includes("GODEBUG"), false);
+  });
+
   it("names every stray variable in one refusal", () => {
     const env = { PATH: "/bin", ZED: "1", ALPHA: "2" };
     assert.deepEqual(outsideAllowlist(env, ["PATH"]), ["ALPHA", "ZED"]);

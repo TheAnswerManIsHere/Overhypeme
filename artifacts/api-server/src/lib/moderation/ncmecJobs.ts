@@ -52,6 +52,10 @@ export function isFiledSql(): SQL {
   return sql`(${ncmecReportsTable.manuallyFiledAt} IS NOT NULL OR ${ncmecReportsTable.submissionStatus} IN ('submitted','filed_manually'))`;
 }
 
+/** `isFiledSql`, for a row already read. */
+export const isFiled = (r: Pick<typeof ncmecReportsTable.$inferSelect, "manuallyFiledAt" | "submissionStatus">): boolean =>
+  r.manuallyFiledAt != null || r.submissionStatus === "submitted" || r.submissionStatus === "filed_manually";
+
 /** A case still to be filed: not filed, and not recorded as not reportable. */
 export function isUnfiledSql(): SQL {
   return sql`(NOT ${isFiledSql()} AND ${ncmecReportsTable.submissionStatus} <> 'not_reportable')`;

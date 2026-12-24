@@ -100,6 +100,15 @@ if [ -n "$drop" ]; then
 fi
 printf '{"ok":true,"ipv6":%s,"privilege":"%s"}\n' "$( [ "$ipv6" = yes ] && echo true || echo false )" "$privilege" > "$work/netns.json"
 
+# strace up to 7.3 ends the whole trace, and the run with it, when a thread's
+# signal races its process's exit: it reads the vanished thread as stopped and
+# dies on "ptrace(PTRACE_LISTEN,...): Input/output error" (strace/strace#433;
+# Issue #2191). The signal here is SIGURG, which the Go runtime sends its own
+# threads to preempt them, and the Go program is esbuild, under every tsx start.
+# This turns that signal off and changes nothing strace records. inner.ts passes
+# it on to the processes it starts, whose environments are constructed.
+export GODEBUG=asyncpreemptoff=1
+
 # setsid gives the payload its own process group (a background child of this
 # shell is not a group leader, so setsid does not fork and $! is that group).
 setsid strace -f -ttt --seccomp-bpf -e trace=socket,connect,sendto,sendmsg,sendmmsg -o "$work/strace.log" -- "${runner[@]}" "$node" "$@" &

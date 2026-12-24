@@ -74,7 +74,10 @@ on and the case is not already **In manual handling**, first type why and
    are as of the upload; report them as they are.
 3. **Do not attach the file, and do not try to get it.** There is no viewer
    and no download, by design. NCMEC says how it wants the file, and the file
-   is then sent by the transfer below.
+   is then sent by the transfer below. **Look at the case's *Evidence* list
+   first**: a maxed picture's case holds two files, the maxed version and the
+   page version, and an enlargement can change a face. If there is more than
+   one, say so in the report, with what each is.
 4. **Submit the report on NCMEC's site and note the report number it gives
    you.**
 5. **Record the filing on the Safety screen.** In the case's *Record the
@@ -87,6 +90,12 @@ on and the case is not already **In manual handling**, first type why and
 6. **A mistake in a recorded filing** is corrected in the same box, which then
    asks why. The correction is a second entry in the audit log; the first is
    never overwritten.
+
+**A file added after you filed.** A later report on the same item can add a
+version the case did not have. The case's heading then says *A file was added
+after it was filed*. Tell NCMEC, quoting the report number, and send the new
+file by the transfer below. The kept-until date does not move, and it may
+already have passed: place a hold if the new file must be kept longer.
 
 To hand a case back to automatic filing instead, type why and **Resume
 automatic filing**; a failed case then still needs **Retry**.
@@ -103,7 +112,8 @@ audit log with your account.
 
 ## When evidence is deleted
 
-The daily run deletes a case's evidence only when all of these are true at the
+A case with two files is deleted file by file, and shows **Evidence deleted**
+only when every one is gone. The daily run deletes a case's evidence only when all of these are true at the
 moment of deletion: the case is filed, its *kept until* date has passed, and it
 has no hold. It checks again just before deleting, so a hold placed after the
 run started still wins. The case then shows **Evidence deleted** with the date;
@@ -118,11 +128,16 @@ nothing downloaded to your device. Only on your instruction, and with counsel
 when the recipient is law enforcement acting under legal process.
 
 1. Get from the recipient (NCMEC, or the agency through counsel) an HTTPS
-   upload address and their reference.
-2. Tell Claude: the case number, the address, who the recipient is, and why
+   upload address and their reference: **one address for each file** the case's
+   *Evidence* list shows as held. A second file sent to the first one's
+   address could replace it, so the transfer refuses that. It cannot check a
+   transfer made before December 2026, when addresses were not fingerprinted:
+   if the case's first file was sent before then, ask for a fresh address for
+   the added one, and settle any uncertain transfer first.
+2. Tell Claude: the case number, the file's number, the address, who the recipient is, and why
    (the request it answers). Claude runs the transfer through the Replit
    connector on the published app:
-   `scripts/transfer-child-safety-evidence.ts --case <n> --to <address>
+   `scripts/transfer-child-safety-evidence.ts --case <n> --file <n> --to <address>
    --recipient "<who>" --reason "<why>" --admin <your admin email>`.
 3. The attempt is written to the audit log, attributed to you, before a byte
    is read; if that write fails, nothing is sent. The run then reports the
@@ -130,10 +145,22 @@ when the recipient is law enforcement acting under legal process.
    the outcome beside the attempt: **delivered**, **refused** (the recipient
    answered with an error), **uncertain** (the connection failed after bytes
    left, so they may have arrived), or **not sent**. The address itself is
-   never stored, since it may carry the recipient's token.
+   never stored, since it may carry the recipient's token; a one-way
+   fingerprint of it is. The run ends by naming any file this recipient has
+   not been sent.
 4. **Anything but delivered:** ask the recipient whether the file arrived
    before sending it again. An attempt with no outcome beside it (the run was
    cut off) is treated as uncertain.
+
+## A handoff that failed partway
+
+If confirming a report fails, nothing is half made: the report waits as
+*Awaiting hand-off* and can be confirmed again. An alert naming a report with
+*child_safety_leftover_files* means copies may have been stored that no case
+names. Tell Claude the report's number. The copies are named
+`report-<report id>-…` under `restricted/quarantine/`; Claude compares them
+with the files the item's case names and brings you what is left over, and one
+is deleted only on your word. The item's originals are held throughout.
 
 ## Switching automatic filing on
 
