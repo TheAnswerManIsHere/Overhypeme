@@ -244,7 +244,7 @@ missing `catch`) was broken by hand.
   schema.
 - Nothing in CI stops someone editing a merged migration, before or after this.
 
-## The small suites, and the server's last third, A3 (in progress) (2026-12-24)
+## The small suites, and the server's last third, A3 (2026-12-24)
 
 Evidence for Issue #1971. Each test was run with the code it protects broken on
 purpose. A unit test is cheap, so it stays if it notices any break that matters.
@@ -280,7 +280,9 @@ Seen to notice only by hand:
 
 ### The server's last third
 
-In progress: counts are given when the section is finished.
+2,463 tests in 156 files became 2,383 in 156: one file went and one came. Every
+one was seen to fail with the code it protects broken, by the screen or by hand;
+none is left *not tried*.
 
 Each test was first screened automatically: small changes to the code it
 reaches, one at a time, each run on a database of its own, until the test
@@ -307,6 +309,7 @@ change SQL, lists or text a test reads, so it names many sound tests.
 | A Google popup's destination carrying markup | the sign-in was a new account's, so the destination never reached the page | an existing account's, and the destination must be on the page |
 | A sign-up whose account a reset clears midway | the server failing with an error passed as "not signed in" | an error fails it |
 | A name of only spaces is stored as none | the account had no name to begin with, and the answer was not read | it has one, and the save must succeed |
+| The classifier's prompt carries the grenade example | the example could go: another line of the prompt mentions the grenade | the example's own line is read, with the class it points at |
 
 #### One file's hooks reached another's tests
 
@@ -343,6 +346,9 @@ the server's, and `hooksInsideDescribe.test.ts` fails on any that does not.
 - **Reports and child safety** (`reports.phase9`, 27 faults): the one view to
   assess, a copy landing after the report closed or after child safety took the
   item, a held item's text and picture, the three-year clearing.
+- **A member's picture and its credit** (`phase7.memberPictures`, 26 faults): one
+  spend per request, every way a failed picture's credit comes back, who may use
+  it, and when a friend's photo is deleted.
 - **Classification and gags** (`routes.adminFactsEnrichment`, 32 faults): every
   outcome of a run and its history row, and every refusal of a gag.
 - **Guards that read the source:** timers, `req.ip`, unawaited streams, control
