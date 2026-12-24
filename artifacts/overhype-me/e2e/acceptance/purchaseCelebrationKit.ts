@@ -18,7 +18,7 @@ export interface Phone {
   stepped?: boolean;
   /** Milliseconds between frames, on a device that cannot keep up. */
   frameMs?: number;
-  /** The page's frames are at most 1/30 s apart by their own clock, so a machine too slow to draw a celebration tells the same story later, instead of being given the still, which has other sounds. Nothing is painted, which keeps it from being much later. For a test of what is heard: `heardAfter` goes by that clock. */
+  /** On a machine too slow to draw every frame, the ones it missed are run when the next one comes, so a celebration keeps to the clock and is not given the still, which has other sounds. Nothing is painted, so that costs little. For a test of what is heard. */
   steady?: boolean;
   noWebgl?: boolean;
   /** Hold sound until a touch, whatever came before, as a phone does on a page it has only just loaded. */
@@ -35,14 +35,13 @@ function install(o: Phone): void {
   const kit: Kit = { step: () => {}, contexts: 0, loud: () => 0, asked: 0, answer: () => {}, allowed: !o.soundNeedsTouch, shown: 0, stayed: 0, heardAfter: null };
   (window as unknown as KitWindow).__celebrationKit = kit;
 
-  let lost = 0, drawn = 0, lostBefore = 0;
   // When the celebration now up appeared, and how long the last one stayed, by the page's own clock.
   new MutationObserver(() => {
     const up = document.querySelector("[data-celebration]") !== null;
     if (up === kit.shown > 0) return;
     if (!up) kit.stayed = performance.now() - kit.shown;
     kit.shown = up ? performance.now() : 0;
-    if (up) { kit.heardAfter = null; lostBefore = lost; }
+    if (up) kit.heardAfter = null;
   }).observe(document, { subtree: true, childList: true });
 
   if (o.noWebgl) {
@@ -51,12 +50,28 @@ function install(o: Phone): void {
   }
 
   const raf = window.requestAnimationFrame.bind(window);
-  if (o.steady) for (const draw of ["drawArrays", "drawArraysInstanced"]) Object.assign(WebGL2RenderingContext.prototype, { [draw]: () => {} });
-  if (o.steady) window.requestAnimationFrame = (f) => raf((at) => {
-    // Every callback of one frame is given the same time, as a browser does.
-    if (at !== drawn) { if (drawn) lost += Math.max(0, at - drawn - 1000 / 30); drawn = at; }
-    f(at - lost);
-  });
+  if (o.steady) {
+    for (const draw of ["drawArrays", "drawArraysInstanced"]) Object.assign(WebGL2RenderingContext.prototype, { [draw]: () => {} });
+    // 40 ms apart: a celebration draws less when frames come more than 1/24 s apart. Only what one frame asks of the next can have
+    // missed any: something new starts at the frame it is given, as in any browser.
+    const apart = 40;
+    let waiting = new Map<number, { f: FrameRequestCallback; goesOn: boolean }>(), now = waiting, ids = 1e6, last = 0, booked = false, running = false;
+    const run = (at: number, missed: boolean) => {
+      now = waiting; waiting = new Map(); running = true;
+      for (const [id, w] of now) {
+        if (missed && !w.goesOn) waiting.set(id, w);
+        else try { w.f(at); } catch (e) { reportError(e); }
+      }
+      running = false;
+    };
+    const frame = (at: number) => {
+      booked = false;
+      for (let t = last + apart; t < at; t += apart) run(t, true);
+      run(at, false); last = at;
+    };
+    window.requestAnimationFrame = (f) => { if (!booked) { booked = true; raf(frame); } waiting.set(++ids, { f, goesOn: running }); return ids; };
+    window.cancelAnimationFrame = (id) => { waiting.delete(id); now.delete(id); };
+  }
   if (o.frameMs) window.requestAnimationFrame = (f) => window.setTimeout(() => f(performance.now()), o.frameMs) as unknown as number;
   if (o.frameMs) window.cancelAnimationFrame = (id) => { window.clearTimeout(id); };
   if (o.stepped) {
@@ -123,7 +138,7 @@ function install(o: Phone): void {
     return Math.sqrt(sum);
   };
   // How long after it appeared a celebration was first heard, however late the test asks.
-  window.setInterval(() => { if (kit.shown && kit.heardAfter === null && kit.loud() > 0.002) kit.heardAfter = performance.now() - kit.shown - (lost - lostBefore); }, 50);
+  window.setInterval(() => { if (kit.shown && kit.heardAfter === null && kit.loud() > 0.002) kit.heardAfter = performance.now() - kit.shown; }, 50);
   for (const t of ["pointerup", "click", "keydown"]) window.addEventListener(t, () => { kit.allowed = true; }, true);
 
   for (const E of [window.DeviceOrientationEvent, window.DeviceMotionEvent] as unknown as Array<{ requestPermission?: () => Promise<string> }>) {

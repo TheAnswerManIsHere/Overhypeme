@@ -31,19 +31,36 @@ test("the read-only switch is saved by the time its helper is done", async ({ pa
   expect(await page.getByTestId("read-only-state").textContent()).toMatch(/^Off/);
 });
 
-test("a celebration's first sound is timed by its own clock, on a machine that starts by drawing two frames a second", async ({ page }) => {
+/** The product's own celebration of a membership, opened 1.5 seconds after anything last moved. `deaf`: nothing is heard for this long, as with an opening that makes no sound. */
+async function celebrate(page: Page, direction: "forge" | "sky", o: { slow?: boolean; deaf?: number }): Promise<void> {
   await standIn(page, "/heard", "<button>Buy</button>");
   await onPhone({} as Person, page, { steady: true });
   await page.getByRole("button", { name: "Buy" }).click();
-  await page.evaluate(async () => {
+  await page.evaluate(async ({ direction, slow, deaf = 0 }) => {
     const from = "/src/components/checkout/celebration/stage.ts";
     const { celebrate } = (await import(/* @vite-ignore */ from)) as typeof import("../src/components/checkout/celebration/stage");
+    const { __celebrationKit: kit } = window as unknown as { __celebrationKit: { loud: () => number; shown: number } }, loud = kit.loud;
+    kit.loud = () => (performance.now() - kit.shown < deaf ? 0 : loud());
+    await new Promise(requestAnimationFrame);
+    await new Promise((r) => setTimeout(r, 1_500));
     const began = performance.now();
     const draw = () => { const until = performance.now() + (performance.now() - began < 2_000 ? 600 : 50); while (performance.now() < until) { /* a slow machine */ } setTimeout(draw); };
-    draw();
-    // The Sky is the last of the five to be heard, at 3.1 seconds. Its still is first heard at 8.
-    celebrate({ direction: "sky", purchase: { legendary: true, hy: 20, period: "month", words: "You're Legendary." }, name: "Casey Tester", turn: 0, device: "full", onClosed: () => {} });
-  });
+    if (slow) draw();
+    celebrate({ direction, purchase: { legendary: true, hy: 20, period: "month", words: "You're Legendary." }, name: "Casey Tester", turn: 0, device: "full", onClosed: () => {} });
+  }, { direction, ...o });
+}
+
+test("a celebration's first sound comes on time on a machine that starts by drawing two frames a second", async ({ page }) => {
+  // The Sky is the last of the five to be heard, at 3.1 seconds. Its still is first heard at 8.
+  await celebrate(page, "sky", { slow: true });
   expect(await heardAfter(page)).toBeLessThan(3_800);
   await expect(page.locator(".still"), "it is still being drawn").toHaveCount(0);
 });
+
+for (const slow of [false, true]) {
+  test(`an opening that makes no sound is not covered by a later one${slow ? ", on a slow machine too" : ""}`, async ({ page }) => {
+    // The Forge's first blow is due at 1.8 seconds and its second at 4. It is allowed 3.
+    await celebrate(page, "forge", { slow, deaf: 3_100 });
+    expect(await heardAfter(page)).toBeGreaterThan(3_000);
+  });
+}
