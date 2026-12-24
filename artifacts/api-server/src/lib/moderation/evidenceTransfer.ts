@@ -9,7 +9,7 @@ import { db } from "@workspace/db";
 import { ncmecReportsTable, ncmecSafetyAuditLogTable } from "@workspace/db/schema";
 import { and, eq, sql } from "drizzle-orm";
 import { caseFiles, VERSION_LABEL, type CaseFile } from "./caseFiles";
-import { readCaseEvidence } from "./safetyCases";
+import { queueForCase, readCaseEvidence } from "./safetyCases";
 
 export interface EvidenceTransferInput {
   caseId: number;
@@ -70,6 +70,7 @@ export async function transferEvidence(input: EvidenceTransferInput, open: Evide
   url.hash = "";
   const addressFingerprint = createHash("sha256").update(url.href).digest("hex");
   const file = await db.transaction(async (tx) => {
+    await queueForCase(tx, input.caseId);
     const [row] = await tx.select().from(ncmecReportsTable).where(eq(ncmecReportsTable.id, input.caseId)).for("update");
     if (!row) throw new EvidenceTransferError(`No case ${input.caseId}.`);
     if (row.evidenceDeletedAt) throw new EvidenceTransferError(`Case ${input.caseId}'s evidence was deleted on ${row.evidenceDeletedAt.toISOString()}.`);

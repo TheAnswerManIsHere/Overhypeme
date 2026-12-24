@@ -12,7 +12,7 @@ import { NCMEC_RESPONSE_CODES, readNcmecCredentials, type NcmecEnvironment } fro
 import { isFiled, NCMEC_SUBMIT_QUEUE, readSubmissionConfig, submitDedupeKey } from "./ncmecJobs";
 import { clientFor, enqueueSubmission, finaliseFiled, ProductionRefusedError, productionRefusal, readReportingIdentity } from "./ncmecSubmission";
 import { classifyWaitingState, type NcmecWaitingState } from "./ncmecWorker";
-import { audit, automationHold, iso, readSafetyCases, REPORT_ID_RE, SafetyCaseError, safetySummary, type CaseRow, type SafetyActor, type SafetyCase, type SafetySummary, type Tx } from "./safetyCases";
+import { audit, automationHold, iso, queueForCase, readSafetyCases, REPORT_ID_RE, SafetyCaseError, safetySummary, type CaseRow, type SafetyActor, type SafetyCase, type SafetySummary, type Tx } from "./safetyCases";
 import type { NcmecEligibilityConfig } from "./ncmecWorker";
 
 type Executor = typeof db | Parameters<Parameters<typeof db.transaction>[0]>[0];
@@ -324,6 +324,7 @@ export async function acknowledgeTestFiling(testReportId: string, reason: string
 // ─── Per-case actions ───────────────────────────────────────────────────────
 
 async function lockCase(tx: Tx, id: number): Promise<CaseRow> {
+  await queueForCase(tx, id);
   const [row] = await tx.select().from(ncmecReportsTable).where(eq(ncmecReportsTable.id, id)).for("update");
   if (!row) throw new SafetyCaseError(404, "No such case.");
   return row;
