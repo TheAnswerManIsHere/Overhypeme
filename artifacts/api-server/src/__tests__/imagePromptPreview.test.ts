@@ -313,9 +313,10 @@ describe("image-prompt preview — non-mutation", () => {
     const factId = await seedFact();
     const [before] = await db.select({ enrichment: factsTable.enrichment }).from(factsTable).where(eq(factsTable.id, factId));
 
-    await request(adminApp())
+    const res = await request(adminApp())
       .post("/api/admin/image-prompt/preview")
       .send({ factId, subjectRenderMode: "human_identity_i2i" });
+    assert.equal(res.status, 200, "the preview must have run");
 
     const [after] = await db.select({ enrichment: factsTable.enrichment }).from(factsTable).where(eq(factsTable.id, factId));
     assert.deepEqual(after!.enrichment, before!.enrichment);

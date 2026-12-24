@@ -217,8 +217,10 @@ describe("the historical repair", () => {
     const missing = await legacyMember("declined", "none");
     await db.insert(emailListChoicesTable).values(TOPICS.map((topic) => ({ userId: missing.id, topic, subscribed: false, source: "complaint" })));
     const unrecorded = await legacyMember(null);
+    const agreed = [await legacyMember("ticked", "none"), await legacyMember("default_checked", "none")];
 
     await db.execute(sql.raw(migrationRepair));
+    for (const m of agreed) assert.deepEqual((await signupRecords(m.id)).map((r) => r.subscribed), [true, true], "a box left ticked is a yes");
     assert.deepEqual((await signupRecords(filled.id)).map((r) => [r.method, r.subscribed]), [["ticked", true], ["ticked", true]]);
     assert.deepEqual(await signupRecords(missing.id), TOPICS.map((topic) => ({ topic, subscribed: false, method: "declined", wording: "marketing-2026-11-01" })));
     assert.deepEqual((await signupRecords(unrecorded.id)).map((r) => r.method), [null, null], "an unrecorded answer is never made a decline");
