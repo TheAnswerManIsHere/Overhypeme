@@ -5,6 +5,7 @@ import path from "path";
 import runtimeErrorOverlay from "@replit/vite-plugin-runtime-error-modal";
 import { sentryVitePlugin } from "@sentry/vite-plugin";
 import { showInDevOverlay } from "./build/devOverlayFilter";
+import { KEEP_ALIVE_TIMEOUT_MS } from "./server/serve.mjs";
 
 // Single source of truth for the Sentry release name. Used by both the source-map
 // upload plugin (below) AND injected into the client bundle as
@@ -36,6 +37,14 @@ if (!basePath && !isBuild) {
 
 const repoRoot = path.resolve(import.meta.dirname, "..", "..");
 
+/** The dev server keeps idle connections open as the published one does (server/serve.mjs says why, Issue #2200). */
+function idleConnections(): Plugin {
+  return {
+    name: "overhype-idle-connections",
+    configureServer(server) { if (server.httpServer) (server.httpServer as import("node:http").Server).keepAliveTimeout = KEEP_ALIVE_TIMEOUT_MS; },
+  };
+}
+
 /** `/unsubscribe` → `/unsubscribe.html` and `/stop-invites` → `/stop-invites.html` (launch Phase 12), and `/support-access/allow` and `/support-access/stop` → `/support-access.html` (sign in as a member), ahead of the app's fallback. */
 function standalonePages(): Plugin {
   const pages: Record<string, string> = {
@@ -66,6 +75,7 @@ export default defineConfig({
     // The standalone unsubscribe page, served outside the app at its clean path in
     // dev and preview, as server/serve.mjs serves it in a build.
     standalonePages(),
+    idleConnections(),
     react(),
     tailwindcss(),
     // Shows the app's own errors only; see build/devOverlayFilter.ts.

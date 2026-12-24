@@ -3,7 +3,7 @@
  * @subsystem public-site
  */
 import { describe, expect, it } from "vitest";
-import { pageTarget, wheelNotches, wheelPixels } from "./HeroFactList";
+import { pageTarget, wheelNotches, wheelPixels } from "./oneCardPerGesture";
 
 const base = { idx: 2, count: 5, released: false, aboveStart: false, pastEnd: false };
 

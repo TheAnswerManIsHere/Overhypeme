@@ -266,7 +266,7 @@ function SubmissionList({ type, status, q, sort, typeIsEmpty, onClearSearch }: {
 
   return (
     <div>
-      {liveFacts.length > 0 && <FactCardList facts={liveFacts} trialList />}
+      {liveFacts.length > 0 && <FactCardList facts={liveFacts} oneAtATime />}
       {others.length > 0 && (
         <div className={type === "comments" ? "space-y-3" : "grid grid-cols-1 md:grid-cols-2 gap-4 md:gap-6"}>
           {others.map((item) => <SubmissionCard key={`${item.kind}:${item.id}`} item={item} status={status} />)}

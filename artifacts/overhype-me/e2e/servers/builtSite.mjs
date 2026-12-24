@@ -20,11 +20,11 @@
  * `http://localhost:8080`), `CSP_REPORT_LOG` (required, a file path),
  * `WEB_PUBLIC_DIR` (default: the app's `dist/public`).
  */
-import { createServer, request as httpRequest } from "node:http";
+import { request as httpRequest } from "node:http";
 import { appendFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { createHandler } from "../../server/serve.mjs";
+import { createHandler, createSiteServer } from "../../server/serve.mjs";
 
 const REPORT_PATH = /^\/api\/csp-report\/[a-z]+$/;
 /** A report body is small; anything bigger is recorded truncated rather than buffered without limit. */
@@ -93,7 +93,7 @@ function forwardToApi(req, res) {
   req.pipe(upstream);
 }
 
-createServer((req, res) => {
+createSiteServer((req, res) => {
   const pathname = new URL(req.url ?? "/", "http://local").pathname;
   if (req.method === "POST" && REPORT_PATH.test(pathname)) return recordReport(req, res);
   if (pathname === "/api" || pathname.startsWith("/api/")) return forwardToApi(req, res);
