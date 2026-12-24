@@ -9,8 +9,8 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { celebration, closeCelebrations } from "./acceptance/purchaseKit";
 
-/** ready: when Close can be pressed; works: whether that closes it; ends: when, if ever, it ends by itself, after the press for `afterPress`; twice: two Close buttons; frame: how long each frame takes to draw; next: another celebration follows one that ended by itself, and its Close works, or cannot be pressed; swap: it gives way to that one, or is joined by it, as the helper looks, after three seconds, at what is up; named: what gives the celebration its name, when it is not the label the product gives it. */
-interface StandIn { ready?: number; works?: boolean; ends?: number; afterPress?: boolean; twice?: boolean; frame?: number; next?: "works" | "stuck"; swap?: boolean | "beside"; named?: "spaced" | "heading" | "title" }
+/** ready: when Close can be pressed; works: whether that closes it; ends: when, if ever, it ends by itself, after the press for `afterPress`; twice: two Close buttons; frame: how long each frame takes to draw; next: another celebration follows one that ended by itself, and its Close works, or cannot be pressed, or cannot and it ends by itself at 1.5 s; after: how long after; swap: it gives way to that one, or is joined by it, just after the helper looks at what is up; named: its name is a heading with a mark in it that is not read out, and not the product's label. */
+interface StandIn { ready?: number; works?: boolean; ends?: number; afterPress?: boolean; twice?: boolean; frame?: number; next?: "works" | "stuck" | "brief"; after?: number; swap?: boolean | "beside"; named?: true }
 
 /** The helper, called on a stand-in as Playwright calls it: directly, because a failure inside Playwright's own call ends the test. */
 async function reach(page: Page, o: StandIn): Promise<void> {
@@ -19,27 +19,27 @@ async function reach(page: Page, o: StandIn): Promise<void> {
   await closeCelebrations(page);
   await page.route("http://celebration.test/", (r) => r.fulfill({ contentType: "text/html", body: "<!doctype html><title>Stand-in</title>" }));
   await page.goto("http://celebration.test/");
-  await page.evaluate(({ ready = 0, works = false, ends, afterPress = false, twice = false, frame = 0, next, swap = false, named }) => {
+  await page.evaluate(({ ready = 0, works = false, ends, afterPress = false, twice = false, frame = 0, next, after = 0, swap = false, named }) => {
     // As the real one does (stage.ts): Close takes it away during the press, and by itself it fades, out of reach, for 320 ms.
     const up = document.createElement("dialog");
     up.setAttribute("role", "dialog");
-    if (named === "heading") {
+    if (named) {
       up.setAttribute("aria-labelledby", "its-name");
-      Object.assign(up.appendChild(document.createElement("h2")), { id: "its-name", textContent: "Purchase complete" });
-    } else if (named === "title") up.title = "Purchase complete";
-    else up.setAttribute("aria-label", named === "spaced" ? " Purchase  complete " : "Purchase complete");
+      Object.assign(up.appendChild(document.createElement("h2")), { id: "its-name", innerHTML: 'Purchase <span aria-hidden="true">★</span> complete' });
+    } else up.setAttribute("aria-label", "Purchase complete");
     const follow = () => {
       const another = up.cloneNode() as HTMLDialogElement, button = another.appendChild(document.createElement("button"));
-      for (const not of ["open", "data-closing", "aria-labelledby", "title"]) another.removeAttribute(not);
+      for (const not of ["open", "data-dialog-number", "aria-labelledby"]) another.removeAttribute(not);
       another.setAttribute("aria-label", "Purchase complete");
       button.textContent = "Close";
-      button.disabled = next === "stuck";
+      button.disabled = next !== "works";
+      if (next === "brief") setTimeout(() => another.remove(), 1_500);
       button.addEventListener("click", () => another.remove());
       document.body.append(another);
       another.style.pointerEvents = "";
       another.showModal();
     };
-    const end = () => { up.style.pointerEvents = "none"; setTimeout(() => { up.remove(); if (next) follow(); }, 320); };
+    const end = () => { up.style.pointerEvents = "none"; setTimeout(() => { up.remove(); if (next) setTimeout(follow, after); }, 320); };
     for (let i = 0; i < (twice ? 2 : 1); i++) {
       const button = up.appendChild(document.createElement("button"));
       button.textContent = "Close";
@@ -49,19 +49,15 @@ async function reach(page: Page, o: StandIn): Promise<void> {
     }
     document.body.append(up);
     up.showModal();
-    // Playwright's own waiting looks from a world of its own, so only the helper's look is seen here.
-    if (swap) setTimeout(() => {
-      document.querySelectorAll = ((what: string) => {
-        if (swap === "beside" && document.querySelector("[title]") === up && !up.nextSibling) follow();
-        else if (up.isConnected && swap !== "beside") queueMicrotask(() => { up.remove(); follow(); });
-        return Document.prototype.querySelectorAll.call(document, what);
-      }) as typeof document.querySelectorAll;
-    }, 2_000);
+    if (swap) Object.assign(window, { __looked: () => { if (!up.isConnected || up.nextSibling) return; if (swap !== "beside") up.remove(); follow(); } });
     if (ends !== undefined) setTimeout(end, ends);
     const draw = () => { for (const from = performance.now(); performance.now() - from < frame;); if (up.isConnected) requestAnimationFrame(draw); };
     if (frame) requestAnimationFrame(draw);
   }, o);
-  await close(celebration(page));
+  // Just after the helper has read whose turn it is, which nothing in the page can tell.
+  const dialog = celebration(page), read = dialog.getAttribute.bind(dialog);
+  dialog.getAttribute = async (...what) => { const it = await read(...what); await page.evaluate(() => (window as unknown as { __looked?: () => void }).__looked?.()); return it; };
+  await close(dialog);
 }
 
 const NEVER = 60_000;
@@ -85,15 +81,19 @@ test("one that takes the place of a celebration that ended by itself is closed t
   await expect(celebration(page)).toHaveCount(0);
 });
 
+test("one that comes up just after three seconds has a turn of its own, and may end by itself in it", async ({ page }) => {
+  await reach(page, { ready: NEVER, ends: 1_500, next: "brief", after: 1_700 });
+  await expect(celebration(page)).toHaveCount(0);
+});
+
 for (const [broken, o, why] of [
   ["does nothing, though the celebration starts to end by itself at that moment", { afterPress: true }, /was pressed and did not close it/],
   ["cannot be pressed, though the celebration ends by itself later and one that can be closed follows", { ready: NEVER, ends: 5_000, next: "works" }, /Timeout/],
   ["cannot be pressed on the one that takes the first one's place", { ready: NEVER, ends: 1_500, next: "stuck" }, /Timeout/],
-  ["cannot be pressed, though another takes the celebration's place just as it is looked at", { ready: NEVER, next: "works", swap: true }, /Timeout/],
-  ["cannot be pressed, on a celebration whose label has other spaces in it,", { ready: NEVER, ends: 5_000, named: "spaced" }, /Timeout/],
-  ["cannot be pressed, on a celebration named by its heading, though another takes its place as it is looked at,", { ready: NEVER, next: "works", swap: true, named: "heading" }, /Timeout/],
-  ["cannot be pressed, on a celebration named in a way the helper does not know, though another takes its place as it is looked at,", { ready: NEVER, next: "works", swap: true, named: "title" }, /does not recognise|Timeout/],
-  ["cannot be pressed, on a celebration named in a way the helper does not know, though another opens beside it,", { ready: NEVER, next: "works", swap: "beside", named: "title" }, /strict mode violation|does not recognise|Timeout/],
+  ["cannot be pressed on one that comes up just after three seconds", { ready: NEVER, ends: 1_500, next: "stuck", after: 1_700 }, /Timeout/],
+  ["cannot be pressed, though another takes the celebration's place just after it is looked at,", { ready: NEVER, next: "works", swap: true }, /Timeout/],
+  ["cannot be pressed, though another opens beside it just after it is looked at,", { ready: NEVER, next: "works", swap: "beside" }, /Timeout/],
+  ["cannot be pressed, though another takes the celebration's place just after it is looked at, and its name is not written as Playwright reads it,", { ready: NEVER, next: "works", swap: true, named: true }, /Timeout/],
   ["is there twice, though the celebration ends by itself soon", { twice: true, works: true, ends: 1_000 }, /strict mode violation/],
 ] as const) {
   test(`a Close that ${broken} is a failure`, async ({ page }) => {
