@@ -725,7 +725,7 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
     <MakeBar
       label={unconfirmed ? "Try again" : price ? `Make it · ${price}` : "Make it"}
       onPress={() => void makeIt()}
-      reason={unconfirmed ? null : blocker}
+      reason={unconfirmed ? null : blocker?.endsWith("…") ? <BusyLabel>{blocker}</BusyLabel> : blocker}
       busy={submitting && <BusyLabel>Starting…</BusyLabel>}
       testId="ai-picture-confirm"
       reasonTestId="ai-picture-blocker"

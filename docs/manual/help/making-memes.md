@@ -5,7 +5,7 @@ The meme builder puts a fact over a picture to make a meme you can share. Every 
 
 ## How do I make a meme?
 
-Open a fact and tap **Make a meme**. Pick a picture, check the preview, and choose **Make my meme**. Your meme opens on its own page, ready to share.
+Open a fact and tap **Make a meme**. The preview and the make button stay in view while the choices scroll between them, and when the button can't be pressed, the line above it says why. Pick a picture, check the preview, and choose **Make my meme**. Your meme opens on its own page, ready to share.
 
 For the picture, the **Photos** tab uses one of your photos or uploads a new one. The **Overhypes** tab uses an Overhype you made of this fact. You need to be signed in to use your own photo.
 
@@ -17,11 +17,11 @@ Choose **Me** to use your own name and pronouns. Choose **Someone Else** and typ
 
 Open **Adjust the text** to choose where the fact splits between the top and bottom captions, change the text size, and move each caption up or down. **Advanced options** changes the text color, outline, effect and capitals.
 
-**Layout** sets the meme's shape: **Horizontal**, **Square** or **Vertical**, with an example of each. Your picture fills the shape you choose. If any edges are cropped, drag the picture in the preview to choose what shows.
+**Layout** sets the meme's shape: **Horizontal**, **Square** or **Vertical**, with an example of each. Your picture fills the shape you choose. If any edges are cropped, drag the picture in the preview to choose what shows. The line under the preview is there only when there is something to move.
 
 ## What if I leave before I save it?
 
-Your choices are kept for a day, in this browser. Come back to the same fact and your meme is as you left it. Signing out removes it.
+The X at the top takes you back to the fact. Your choices are kept for a day, in this browser. Come back to the same fact and your meme is as you left it. Signing out removes it.
 
 ## Who can see my meme?
 

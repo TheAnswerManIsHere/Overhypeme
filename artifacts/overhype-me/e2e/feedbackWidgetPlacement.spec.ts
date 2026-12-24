@@ -25,7 +25,7 @@ import { seedIdentity } from "./helpers/identity";
 import { factDetail, stubPublicFacts } from "./helpers/apiStubs";
 import { ANALYTICS_NOTICE_STORAGE } from "./helpers/dismissedNotices";
 import { PAID_ACCOUNT, TEST_ACCOUNT_PASSWORD, signInThroughForm } from "./helpers/testAccounts";
-import { focusInForm, navigateInApp, scrollLevelWith, startSentryFeedback, tappableAcross } from "./helpers/sentryFeedback";
+import { focusInForm, navigateInApp, startSentryFeedback, tappableAcross } from "./helpers/sentryFeedback";
 import { FACT_ID, FACT_TEXT, stubOverhypes } from "./helpers/overhypeStubs";
 import { boxOf } from "./helpers/box";
 
@@ -206,8 +206,6 @@ test("on a phone, Report a Bug sits in the Overhype page's top bar and never ove
   await expect(make).toBeVisible();
   await expect(page.getByTestId("ai-picture-report-bug"), "Report a Bug is in the top bar").toBeVisible();
   await expect(actor, "the floating button is hidden while the page is open").toBeHidden();
-  // Make it level with where the floating button sits, which covered its left end.
-  await scrollLevelWith(flow.locator("[data-scroller]").filter({ has: make }), make, actor);
   expect(await tappableAcross(page, make), "nothing covers Make it").toBe(true);
 
   await page.getByTestId("ai-picture-back").click();

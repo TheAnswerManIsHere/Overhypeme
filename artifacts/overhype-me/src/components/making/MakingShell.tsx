@@ -10,7 +10,6 @@ import { ReportBugButton } from "@/components/feedback/ReportBugButton";
 import { useMemberHelp } from "@/components/help/MemberHelpContext";
 import { memberHelpPageFor } from "@/components/help/memberHelpMap";
 import { CreditsChip } from "@/components/layout/CreditsChip";
-import { BusyLabel } from "@/components/ui/BusyLabel";
 import { edgesOf } from "@/components/ui/Scroller";
 import { useHeightVar } from "@/hooks/use-height-var";
 import { cn } from "@/lib/utils";
@@ -124,8 +123,8 @@ function MoreBelow() {
 interface BarProps {
   label: string;
   onPress: () => void;
-  /** Why it cannot be pressed; null when it can. A reason still being worked on ends in "…". */
-  reason: string | null;
+  /** Why it cannot be pressed; null when it can. */
+  reason: ReactNode;
   disabled?: boolean;
   /** Said in place of the label while the press is being answered. */
   busy?: ReactNode;
@@ -134,13 +133,13 @@ interface BarProps {
 }
 
 /** The make button and its one line. The form that owns the request draws it: there is no second button with an idea of its own. */
-export function MakeBar({ label, onPress, reason, disabled = reason !== null, busy = null, testId, reasonTestId }: BarProps) {
+export function MakeBar({ label, onPress, reason, disabled = !!reason, busy = null, testId, reasonTestId }: BarProps) {
   const reasonId = useId();
   return (
     <div className="space-y-1.5">
       {reason && (
         <p id={reasonId} className="text-center text-xs text-white/70" data-testid={reasonTestId}>
-          {reason.endsWith("…") ? <BusyLabel>{reason}</BusyLabel> : reason}
+          {reason}
         </p>
       )}
       {/* Grayed out, with its explanation, while the site is read-only (#1109). */}

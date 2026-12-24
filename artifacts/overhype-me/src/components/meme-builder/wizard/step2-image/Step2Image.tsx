@@ -465,7 +465,7 @@ export function Step2Image({
   // Why Make my meme cannot be pressed, in one line beside it (walk item W5).
   const reason = !sourceSelected ? "Choose a photo to make your meme."
     : captionNameMissing ? "Give their name to make the meme."
-    : captionFontStatus === "loading" ? "Loading this caption style…"
+    : captionFontStatus === "loading" ? <BusyLabel>Loading this caption style…</BusyLabel>
     : captionFontStatus === "failed" ? "This caption style didn't load. Try again, or pick another under Advanced options."
     : null;
 
