@@ -38,7 +38,6 @@ import {
 import { getSiteBaseUrl } from "../lib/siteUrl";
 import { getSafeReturnTo, getSafeSignupReturnTo } from "../lib/safeReturnTo";
 import { logger } from "../lib/logger";
-import { recordTaskCompleted } from "../lib/recurringTasks";
 import { googlePictureUrl } from "../lib/providerPicture";
 import { effectiveTierForRow } from "../lib/membershipState";
 import { isReadOnly, READ_ONLY_CODE, READ_ONLY_MESSAGE } from "../lib/readOnlyMode";
@@ -240,19 +239,19 @@ export async function sweepExpiredJourneys(now = new Date()): Promise<Unfinished
   return journeys;
 }
 
-// Sweep expired rows every 5 minutes so the table doesn't grow unboundedly.
-setInterval(async () => {
-  try {
-    const now = new Date();
-    await sweepExpiredJourneys(now);
-    await db
-      .delete(pendingSignInIdentitiesTable)
-      .where(lt(pendingSignInIdentitiesTable.expiresAt, now));
-    void recordTaskCompleted("oauth_state_sweep");
-  } catch {
-    // Non-fatal — stale rows will be ignored by consumePendingState anyway.
-  }
-}, 5 * 60 * 1000).unref();
+/**
+ * Clears expired sign-in rows, so neither table grows unboundedly; a failed run
+ * is safe to repeat, since every reader ignores a stale row. index.ts schedules
+ * it. It is never started here: importing this file must start no timer, or
+ * every process that loads the routes, the tests' included, writes to the
+ * database on its own (Issue #2246).
+ */
+export async function runSignInStateSweep(now = new Date()): Promise<void> {
+  await sweepExpiredJourneys(now);
+  await db
+    .delete(pendingSignInIdentitiesTable)
+    .where(lt(pendingSignInIdentitiesTable.expiresAt, now));
+}
 
 // ── Router ────────────────────────────────────────────────────────────────────
 
