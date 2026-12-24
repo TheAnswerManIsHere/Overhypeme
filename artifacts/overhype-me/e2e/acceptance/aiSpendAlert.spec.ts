@@ -192,6 +192,8 @@ test("stopping and resuming AI by hand controls it, and a resumed day pauses onl
   await obligation("MNC-1", async () => {
     await stopAi(david);
     expect((await uploadPhoto(page)).status, "a photo needing a safety check is refused while stopped").toBe(503);
+    // An admin is never held by the maintenance that comes with a stop, so this refusal is the stop's own.
+    expect((await uploadPhoto(david)).body["code"], "and so is an admin's").toBe("AI_PAUSED");
     await resumeAi(david);
     await spendOnAPhotoCheck(page, 0.002);
 
