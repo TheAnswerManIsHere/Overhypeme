@@ -157,19 +157,17 @@ const atSearch = (page: Page) => expect.poll(() => new URL(page.url()).pathname,
 
 // ── The framing window ───────────────────────────────────────────────
 
-for (const [kind, type] of [["an iPhone's HEIC", "image/heic"], ["a HEIC Windows gives no type", ""]] as const) {
-  test(`Profile: ${kind} is framed, and what was framed is the picture`, async ({ browser }) => {
-    const { page } = await onProfile(browser, "heic-profile");
-    await pick(page, PROFILE_INPUT, heic(type));
-    await confirmPhoto(page);
-    await obligation("PI-1", async () => {
-      const framed = await frame(page);
-      await save(page);
-      await expect(editor(page)).toHaveCount(0, SOON);
-      await expect.poll(async () => apart(await drawn(page, "profile-picture"), framed), { message: "the picture is the framing", ...SOON }).toBeLessThan(3);
-    });
+test("Profile: a HEIC Windows gives no type is framed, and what was framed is the picture", async ({ browser }) => {
+  const { page } = await onProfile(browser, "heic-profile");
+  await pick(page, PROFILE_INPUT, heic(""));
+  await confirmPhoto(page);
+  await obligation("PI-1", async () => {
+    const framed = await frame(page);
+    await save(page);
+    await expect(editor(page)).toHaveCount(0, SOON);
+    await expect.poll(async () => apart(await drawn(page, "profile-picture"), framed), { message: "the picture is the framing", ...SOON }).toBeLessThan(3);
   });
-}
+});
 
 test("Profile: a framed HEIC today's upload limit refused comes back as it was framed, without being made ready again", async ({ browser }) => {
   const { page, email } = await onProfile(browser, "heic-held");
@@ -207,25 +205,6 @@ test("sign-up: an iPhone's HEIC is framed, saved, and set-up goes on", async ({ 
 
 // ── The wait ─────────────────────────────────────────────────────────
 
-test("Profile: the wait says what it is doing, and cancelling it leaves everything as it was", async ({ browser }) => {
-  const { page } = await onProfile(browser, "heic-wait");
-  let answer!: () => void;
-  const held = new Promise<void>((r) => { answer = r; });
-  await onHeic(page, async (route) => { await held; await route.continue().catch(() => undefined); });
-  await pick(page, PROFILE_INPUT, heic());
-  await confirmPhoto(page);
-  await obligation("PI-3", async () => {
-    await expect(ready(page)).toBeVisible(SOON);
-    await page.getByRole("dialog").getByRole("button", { name: /cancel/i }).click();
-    await expect(page.getByRole("dialog")).toHaveCount(0);
-    answer();
-    await page.waitForTimeout(6_000);
-    await expect(page.getByRole("dialog")).toHaveCount(0);
-    await expect(picture(page)).toHaveCount(0);
-    expect(await myPhotos(page)).toBe(0);
-  });
-});
-
 test("sign-up: skipping during the wait moves on, and nothing follows", async ({ browser }) => {
   const { page } = await onPhotoStep(browser, "heic-skip");
   let answer!: () => void;
@@ -246,7 +225,7 @@ test("sign-up: skipping during the wait moves on, and nothing follows", async ({
 
 // ── What it costs ────────────────────────────────────────────────────
 
-test("one HEIC is one photo, one of today's uploads and one question, and nothing before it is saved", async ({ browser }) => {
+test("Profile: one HEIC is one photo, one of today's uploads and one question; its wait says so and can be cancelled; nothing is kept before it is saved, and what was framed is the picture", async ({ browser }) => {
   const { page, email } = await onProfile(browser, "heic-count");
   leaveOneUpload(email);
   const sent = photosSent(page);
@@ -256,15 +235,20 @@ test("one HEIC is one photo, one of today's uploads and one question, and nothin
   await onHeic(page, async (route) => { reached += 1; await held; await route.continue().catch(() => undefined); });
   await pick(page, PROFILE_INPUT, heic());
   await confirmPhoto(page);
-  await obligation("PI-4", async () => {
+  await obligation("PI-3", async () => {
     // Cancelled while it is being made ready.
     await expect(ready(page)).toBeVisible(SOON);
     await expect.poll(() => reached, SOON).toBe(1);
     await page.getByRole("dialog").getByRole("button", { name: /cancel/i }).click();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
     answer();
     await page.waitForTimeout(6_000);
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await expect(picture(page)).toHaveCount(0);
     expect(await myPhotos(page)).toBe(0);
     expect(uploadsCounted(email)).toBe(19);
+  });
+  await obligation("PI-4", async () => {
     await pick(page, PROFILE_INPUT, heic());
     await confirmPhoto(page);
     // Framed, then closed without saving.
@@ -283,16 +267,20 @@ test("one HEIC is one photo, one of today's uploads and one question, and nothin
     // Saved, with the last upload of the day and no second question.
     await pick(page, PROFILE_INPUT, heic());
     await confirmPhoto(page);
-    await frame(page);
+    const framed = await frame(page);
     await save(page);
     await expect(picture(page)).toBeVisible(SOON);
     await expect(question(page)).toHaveCount(0);
     expect(await myPhotos(page)).toBe(1);
     expect(uploadsCounted(email)).toBe(20);
+    await obligation("PI-1", async () => {
+      await expect(editor(page)).toHaveCount(0, SOON);
+      await expect.poll(async () => apart(await drawn(page, "profile-picture"), framed), { message: "the picture is the framing", ...SOON }).toBeLessThan(3);
+    });
   });
 });
 
-test("a framing that fails to save is kept, and the photo is not sent instead", async ({ browser }) => {
+test("a HEIC the browser can open is framed at once with nothing sent first, and a framing that then fails to save is kept, the photo not sent instead", async ({ browser }) => {
   const { page } = await onProfile(browser, "heic-export");
   await openHeicsLikeSafari(page);
   await page.evaluate(() => {
@@ -304,7 +292,12 @@ test("a framing that fails to save is kept, and the photo is not sent instead", 
   const failSaving = (on: boolean) => page.evaluate((on) => { (window as { failSaving?: boolean }).failSaving = on; }, on);
   const sent = photosSent(page);
   await pick(page, PROFILE_INPUT, heic());
-  const framed = await frame(page);
+  let framed: number[] = [];
+  await obligation("MNC-1", async () => {
+    framed = await frame(page);
+    await expect(question(page)).toHaveCount(0);
+    expect(sent).toEqual([]);
+  });
   await failSaving(true);
   await save(page);
   await obligation("PI-4", async () => {
@@ -364,18 +357,6 @@ test("a free member's sixth HEIC of the day is told to come back tomorrow, and a
 });
 
 // ── What must not change ─────────────────────────────────────────────
-
-test("a photo the browser can open is framed at once, whatever it is called, with nothing sent first", async ({ browser }) => {
-  const { page } = await onProfile(browser, "heic-safari");
-  await openHeicsLikeSafari(page);
-  const sent = photosSent(page);
-  await pick(page, PROFILE_INPUT, heic());
-  await obligation("MNC-1", async () => {
-    await frame(page);
-    await expect(question(page)).toHaveCount(0);
-    expect(sent).toEqual([]);
-  });
-});
 
 test("a framed photo the check refuses says why, stays in My Photos, and leaves the current picture", async ({ browser }) => {
   const { page } = await onProfile(browser, "heic-refused");
