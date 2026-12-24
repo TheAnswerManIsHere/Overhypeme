@@ -91,6 +91,8 @@ export async function returnUrlOf(sessionId: string): Promise<URL> {
 export class Person {
   /** The checkout session each of their pages last opened. */
   session = "";
+  /** Each page's latest checkout, being answered. */
+  private readonly opening = new Map<Page, Promise<void>>();
   /** Every session opened in this browser, in order. */
   readonly sessions: string[] = [];
   /** False: a payment's news waits for `deliver`. */
@@ -103,18 +105,24 @@ export class Person {
   async wire(): Promise<void> {
     await stubStripeJs(this.context);
     this.context.on("request", (r) => this.asked.push(r.url()));
-    this.context.on("response", (r) => {
-      if (r.request().method() !== "POST" || !/\/api\/stripe\/(credit-pack\/)?checkout$/.test(new URL(r.url()).pathname)) return;
-      void r.json().then((b: { sessionId?: string; state?: string }) => {
-        if (b.state !== "open" || !b.sessionId) return;
+    this.context.on("request", (r) => {
+      if (r.method() !== "POST" || !/\/api\/stripe\/(credit-pack\/)?checkout$/.test(new URL(r.url()).pathname)) return;
+      this.opening.set(r.frame().page(), r.response().then((answer) => answer?.json()).then((b?: { sessionId?: string; state?: string }) => {
+        if (b?.state !== "open" || !b.sessionId) return;
         this.session = b.sessionId;
         if (!this.sessions.includes(b.sessionId)) this.sessions.push(b.sessionId);
-      }).catch(() => undefined);
+      }).catch(() => undefined));
     });
-    await this.context.exposeFunction("__checkoutStubPaid", async () => {
-      await control("POST", "/pay", this.session);
+    await this.context.exposeBinding("__checkoutStubPaid", async ({ page }) => {
+      await control("POST", "/pay", await this.checkout(page));
       if (this.tellServerAtOnce) await deliver(this.session);
     });
+  }
+
+  /** The session of the checkout open on that page: its card form can be on screen before the answer has been read here. */
+  async checkout(page = this.page): Promise<string> {
+    await this.opening.get(page);
+    return this.session;
   }
 
   /** Another tab of the same browser. */

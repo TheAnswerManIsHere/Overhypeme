@@ -35,7 +35,7 @@ async function goLegendaryAgain(person: Person, what: Purchase = "monthly"): Pro
   await buyFrom(person.page, searched, what);
   const which = await celebrating(person.page);
   await leaveBy(person.page).click();
-  await endMembership(person.session);
+  await endMembership(await person.checkout());
   return which;
 }
 /** An Overhype about somebody else, half made. */
@@ -82,7 +82,7 @@ test("several packs in one payment, and each Legendary, say exactly what was bou
   await footer(page);
   await choose(page, "pack");
   await cardForm(page);
-  await choosePacks(person.session, 3);
+  await choosePacks(await person.checkout(), 3);
   await obligation("PI-1", async () => {
     await payUntouched(page);
     await celebrating(page);
@@ -97,7 +97,7 @@ test("several packs in one payment, and each Legendary, say exactly what was bou
       await expect(celebration(page)).not.toContainText(/added|you now have/i);
       await names(page);
       await leaveBy(page).click();
-      await endMembership(person.session);
+      await endMembership(await person.checkout());
     }
   });
 });
@@ -234,8 +234,8 @@ test("where the phone holds the sound, one line asks and one tap starts it", asy
   await footer(person.page);
   await choose(person.page, "monthly");
   await cardForm(person.page);
-  await payAtTheBank(person.session);
-  const url = await returnUrlOf(person.session);
+  await payAtTheBank(await person.checkout());
+  const url = await returnUrlOf(await person.checkout());
   await obligation("PI-5", async () => {
     // The bank's own tab: a page nobody has touched.
     const bank = await person.tab();
@@ -579,8 +579,8 @@ test("two tabs that verify one purchase together play one celebration", async ({
   await footer(page);
   await choose(page, "pack");
   await cardForm(page);
-  await payAtTheBank(person.session);
-  const url = await returnUrlOf(person.session);
+  await payAtTheBank(await person.checkout());
+  const url = await returnUrlOf(await person.checkout());
   await obligation("MNC-2", async () => {
     const tabs = [await person.tab(), await person.tab()];
     for (const t of tabs) await onPhone(person, t);
@@ -630,7 +630,7 @@ test("nothing celebrates a payment that is abandoned, expired or not yet settled
     await footer(page); await choose(page, "pack"); await cardForm(page);
     await page.goto(searched); await none(page, 1_500);
     await footer(page); await choose(page, "pack"); await cardForm(page);
-    await expire(person.session);
+    await expire(await person.checkout());
     await page.reload();
     await expect(id(page, "checkout-start-again")).toBeVisible(SOON);
     await expect(celebration(page)).toHaveCount(0);
@@ -656,8 +656,8 @@ test("a membership that is over before the buyer is back celebrates nothing, tho
   await obligation("MNC-3", async () => {
     await goLegendaryAgain(person);
     await page.goto(searched); await footer(page); await choose(page, "monthly"); await cardForm(page);
-    await payAtTheBank(person.session);
-    await endMembership(person.session);
+    await payAtTheBank(await person.checkout());
+    await endMembership(await person.checkout());
     sql(`INSERT INTO membership_entitlements (user_id, source_type, lifecycle_status, granted_by_admin_label, grant_reason, source_state_as_of)
            SELECT id, 'admin_grant', 'active', 'acceptance', 'acceptance', 1 FROM users WHERE email = :'email';
          UPDATE users SET membership_tier = 'legendary', legendary_since = now() WHERE email = :'email';`, { email: person.email });
@@ -669,7 +669,7 @@ test("a membership that is over before the buyer is back celebrates nothing, tho
 
 async function buyUnsettled(person: Person): Promise<void> {
   await person.page.goto(searched); await footer(person.page); await choose(person.page, "pack"); await cardForm(person.page);
-  await leaveUnsettled(person.session);
+  await leaveUnsettled(await person.checkout());
   await person.page.reload();
 }
 
@@ -828,7 +828,7 @@ test("one charge and one grant for each purchase, and a membership's late Hypium
     expect(hypiumOf(person.email), "nothing granted before its invoice").toBe(0);
     await leaveBy(page).click();
     await expect(onItsWay.first()).toBeVisible(SOON);
-    await deliver(person.session);
+    await deliver(await person.checkout());
     await expect(onItsWay).toHaveCount(0, { timeout: 30_000 });
     expect(hypiumOf(person.email)).toBe(20);
     person.tellServerAtOnce = true;
@@ -836,7 +836,7 @@ test("one charge and one grant for each purchase, and a membership's late Hypium
     await celebrating(page);
     expect(hypiumOf(person.email)).toBe(30);
     expect(person.sessions).toHaveLength(2);
-    expect((await chargesOf(person.session)).sort((a, b) => a - b), "Stripe charged for the month and the pack, once each").toEqual(CENTS);
+    expect((await chargesOf(await person.checkout())).sort((a, b) => a - b), "Stripe charged for the month and the pack, once each").toEqual(CENTS);
   });
 });
 
