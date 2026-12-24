@@ -54,8 +54,8 @@
       "state": "required",
       "tests": [
         {
-          "file": "artifacts/overhype-me/e2e/acceptance/newestEmailChangeLink.spec.ts",
-          "title": "a change link works for 24 hours and not after"
+          "file": "artifacts/overhype-me/e2e/acceptance/cancelEmailChange.spec.ts",
+          "title": "Resend sends another link that works"
         }
       ]
     },
