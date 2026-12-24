@@ -121,8 +121,10 @@ for (const { name, viewport } of WIDTHS) {
       const tile = page.getByTestId("owner-tile-meme");
       await expect(tile).toHaveCount(3);
       await expect(tile.first().getByRole("link")).toHaveAttribute("href", "/m/e2e-tile-landscape");
-      await expect(page.getByTestId("tile-share")).toHaveCount(3);
       await expect(page.getByTestId("tile-private")).toHaveCount(1);
+      // A private meme offers no Share (PLAN_SHARING.md, PI-4).
+      await expect(page.getByTestId("tile-share")).toHaveCount(2);
+      await expect(tile.filter({ has: page.getByTestId("tile-private") }).getByTestId("tile-share")).toHaveCount(0);
       // Counts only, and only where there are some (Q38: 1).
       await expect(page.getByTestId("library-own-counts")).toHaveCount(1);
       // "Made with AI" legible at the tile's real size: whole inside the tile, at least 10 px.
@@ -132,7 +134,7 @@ for (const { name, viewport } of WIDTHS) {
       expect(l.x >= t.x && l.x + l.width <= t.x + t.width, "the label sits whole inside its tile").toBe(true);
       expect(parseFloat(await label.evaluate((el) => getComputedStyle(el).fontSize))).toBeGreaterThanOrEqual(10);
       saveShot(`tiles-memes-${name}`, await page.screenshot({ fullPage: true }), {
-        doc: DOC, step: "capture", shows: `My Memes at ${name} width: three shapes drawn whole (orange edges uncut), Share on each, Private on the private one, counts on the one with reactions, Made with AI on the one built on an Overhype`,
+        doc: DOC, step: "capture", shows: `My Memes at ${name} width: three shapes drawn whole (orange edges uncut), Share on each but the private one, which says Private, counts on the one with reactions, Made with AI on the one built on an Overhype`,
       });
 
       await tile.first().getByTestId("tile-menu").click();
@@ -219,7 +221,7 @@ for (const { name, viewport } of WIDTHS) {
       await expect(page.getByTestId("owner-tile-meme")).toHaveCount(3);
       await expect(page.getByText(/^public$/i)).toHaveCount(0);
       await expect(page.getByTestId("tile-private")).toHaveCount(1);
-      saveShot(`tiles-fact-mine-${name}`, await page.screenshot({ fullPage: true }), { doc: DOC, step: "capture", shows: `a fact's Mine at ${name} width: the owner's tiles with Share and the menu, Private only on the private one, no PUBLIC badge over the menu` });
+      saveShot(`tiles-fact-mine-${name}`, await page.screenshot({ fullPage: true }), { doc: DOC, step: "capture", shows: `a fact's Mine at ${name} width: the owner's tiles with the menu, Share on each but the private one, which says Private, no PUBLIC badge over the menu` });
     });
   });
 }
