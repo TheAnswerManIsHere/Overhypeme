@@ -53,21 +53,59 @@ demand for any name/pronoun set. Not stored per-name.
 
 Two senses, told apart by context:
 
-1. **An Overhype (a member's AI picture of a fact)**, since 2026-11-28. It is
-   drawn from one of the fact's gags with the member's own photo of themselves
-   or their pet, costs 1 Hy, and is made from the fact page's "Overhype
-   me". It has its own page at `/o/:slug`, public or private like a meme, and
-   can be turned into a meme. Stored as a `user_ai_images` row of
-   `image_type = 'member_picture'`; the generation attempt is its record of how
-   it was made. Member-facing copy never says "AI picture"
-   ([decision](./decisions.md#2026-11-28--overhypes-an-ai-picture-is-made-from-the-fact-page-has-its-own-shareable-page-and-a-gag-needs-only-its-male-example-issues-1345-1346);
-   plan `docs/plans/PLAN_PHASE7_OVERHYPES.md`).
+1. **An Overhype (the finished product)**, since 2026-12-24: a picture or
+   video with the fact's caption on it, about the member or a friend. It comes
+   in two types, an [Overhype Photo](#overhype-photo) and an
+   [Overhype Reel](#overhype-reel). It is what the site called a meme until
+   then, and it is still stored in the `memes` table with its page at
+   `/m/:slug`; [Meme](#meme) is now the internal name only. Copy a person reads
+   says "Overhype" and never "meme"
+   ([decision](./decisions.md#2026-12-24--the-word-meme-leaves-the-site-the-finished-thing-is-an-overhype-the-bare-ai-picture-is-an-ai-image-issues-2295-2297)).
+   The bare AI picture it may be built on is an [AI Image](#ai-image).
 2. **Overhype fit**, the product's own joke premise as a classification field:
    how strongly a fact reads as an absurd, over-the-top exaggeration about a
    person. Enrichment scores it; a weak fit is a signal for a moderator, not an
-   automatic rejection.
+   automatic rejection. Unrelated to sense 1, and unchanged by the renaming.
+
+**An older sense survives in internal names.** From 2026-11-28 to 2026-12-24
+"an Overhype" meant the bare AI picture, now an [AI Image](#ai-image). Code,
+routes and stored values written in that time still say `overhype` for it (the
+`/o/:slug` address, `routes/overhypes.ts`, the `overhype` item kind), and plans
+and decisions dated in that window use the word that way. Those names stay;
+only copy a person reads changes. Docs and manual chapters not yet updated
+by Issues #2295 and #2297 also use it that way: where one says "memes and
+Overhypes", read "Overhypes and AI Images". "Overhype me", the button, and Overhype.me,
+the product, are neither sense.
 
 → [product-brief](./product-brief.md), [taxonomy-and-enrichment](./taxonomy-and-enrichment.md)
+
+### AI Image
+
+The bare AI picture of a fact, with no caption on it: drawn from one of the
+fact's gags with a photo of the member, their pet or a friend, for 1 Hy. It is
+an ingredient, not the finished product; captioned, it becomes an
+[Overhype](#overhype). It has its own page at `/o/:slug`, and is stored as a
+`user_ai_images` row of `image_type = 'member_picture'`, with the generation
+attempt as its record of how it was made. Called an Overhype from 2026-11-28
+to 2026-12-24, so internal names still say `overhype` for it (see
+[Overhype](#overhype)). The name reverses the 2026-11-28 rule that
+member-facing copy never says "AI picture"
+([decision](./decisions.md#2026-12-24--the-word-meme-leaves-the-site-the-finished-thing-is-an-overhype-the-bare-ai-picture-is-an-ai-image-issues-2295-2297)).
+In the Library these are "My AI Images".
+→ [meme-and-video-studio](./meme-and-video-studio.md), plan `docs/plans/PLAN_PHASE7_OVERHYPES.md`
+
+### Overhype Photo
+
+An [Overhype](#overhype) that is a still picture: the fact's caption composed
+over the member's own photo or over an [AI Image](#ai-image). Every Overhype
+made today is one. The type name is used where the type matters; elsewhere
+copy says "Overhype".
+
+### Overhype Reel
+
+An [Overhype](#overhype) that is a video. Not built yet: video returns after
+launch ([product strategy](./product-strategy.md)). The name is settled so
+copy and the Library are ready for it.
 
 ### Staging fact
 
@@ -240,8 +278,8 @@ A one-time purchase of [Hypium](#hypium): $2.99 for 10 Hy at launch prices
 
 ### Redo
 
-A Legendary member's once-a-membership-month return of one Overhype delivered
-that month, for 1 Hy back (David, 2026-12-13; Q64: 2, Q66: 2). The Overhype
+A Legendary member's once-a-membership-month return of one [AI Image](#ai-image) delivered
+that month, for 1 Hy back (David, 2026-12-13; Q64: 2, Q66: 2). The AI Image
 stays, links and all (Q69: 2). The *membership month* runs from the member's
 `users.legendary_since`, the start of their uninterrupted Legendary
 membership. A `redo_grant` lot in `credit_ledger`; the rule is
@@ -835,10 +873,16 @@ field of the engine's code definition. The read-only `/admin/ai` page shows them
 
 ### Meme
 
-The rendered artifact (`memes` table): a fact rendered to an image.
-Every tier makes photo memes. (Video memes and AI image memes were deleted in
+**The internal name for an [Overhype](#overhype)**, since 2026-12-24: the
+`memes` table, the `/m/:slug` address, the `/api/memes` routes, and every
+identifier built on them keep the word. Copy a person reads never says "meme";
+it says "Overhype" (an [Overhype Photo](#overhype-photo) or an
+[Overhype Reel](#overhype-reel) where the type matters). The rendered
+artifact itself: a fact rendered to an image. Every tier makes them from their own
+photo or an [AI Image](#ai-image). (Video memes and AI image memes were deleted in
 launch Phase 4; a stored video meme is a soft-deleted row — ledger
-[`docs/retired/README.md`](../retired/README.md).)
+[`docs/retired/README.md`](../retired/README.md).) The entries below, and the
+docs they point to, still say "meme" where they describe that stored thing.
 → [product-brief](./product-brief.md), [meme-and-video-studio](./meme-and-video-studio.md)
 
 ### Studio
@@ -916,7 +960,7 @@ loads the picture at about the size it is drawn. One of five named sizes
 the picture's own address; downloads and full-screen views keep the original.
 A copy is a representation of its picture, never an object of its own: who may
 see it, its holds and its deletion are its picture's. Phase 1 (Issue #2017)
-copies member uploads; memes and Overhypes follow in Phase 2.
+copies member uploads; Overhypes and AI Images follow in Phase 2.
 → [security-model](./security-model.md#authorization--objects-media-and-memes)
 
 ### Facts page
@@ -942,7 +986,7 @@ after a week, the [returning-visitor strip](#returning-visitor-strip)
 The one card every list of facts shows (Issue #1673; everywhere since W25,
 Issue #1566), also just called the [fact card](#fact-card): a card about
 half the screen with the fact in the visitor's name, its rank and hashtags,
-a picture (the member's own Overhype of themselves, else the gag example,
+a picture (the member's own [AI Image](#ai-image) of themselves, else the gag example,
 else a placeholder) down the right — or, when landscape, whole under the
 fact — and the action row at its foot. The Facts page moves one card per
 gesture, with no momentum, and so do the four lists that hold only facts
@@ -1038,15 +1082,15 @@ hashtags, and a [hashtag pill](#hashtag-pill) filters by one.
 
 ### Library
 
-Your own private collection — your Overhypes, memes and photos, facts you liked
+Your own private collection — your Overhypes, AI Images and photos, facts you liked
 or submitted, your search history, and what you recently deleted — visible only
 to you (`/library`). The only public per-person view is a creator's page
-(`/@handle`), which lists just their public memes, Overhypes and approved facts.
+(`/@handle`), which lists just their public Overhypes, AI Images and approved facts.
 → [public-site-and-sharing](./public-site-and-sharing.md)
 
 ### Rich preview
 
-The image/title/description card that appears when a **meme** or **Overhype**
+The image/title/description card that appears when an **Overhype** or **AI Image**
 link is shared into a chat app or social post (the OG card). Respects the same
 privacy rule the item does, and exists **only** for those links — sharing a
 fact, a search, or the home page produces no rich preview. Not to be confused with
@@ -1074,7 +1118,7 @@ the tag `pre-cut/merch`.
 ### Reaction
 
 One of 👍 🔥 😂 ❤️ 🤯, shown with its count, or the small 👎, which is never
-counted or shown to anyone but admins. Every fact, meme, Overhype and comment
+counted or shown to anyone but admins. Every fact, Overhype, AI Image and comment
 takes the row, and any content a person can have an opinion about will. A
 verified member may hold several of the five on one item, each turned on and
 off by tapping it; 👎 is held alone (choosing it clears the five, and choosing
@@ -1090,11 +1134,11 @@ and a person holding 👎 as down. Search does **not** factor reactions in. Repl
 ### Heat
 
 What is hot **now**, as a property of a fact: the sum of its credited events
-— a verified member's first reaction (not 👎), first share, and first meme or
-Overhype made of it — each weighted (1, 3, 5) and halving every 90 days, the
+— a verified member's first reaction (not 👎), first share, and first Overhype or
+AI Image made of it — each weighted (1, 3, 5) and halving every 90 days, the
 four set in code (`HEAT_CONFIG`, `heat.ts`; moved off the removed Configuration
-page by migration 0222). An event on a meme or
-an Overhype credits its fact; a comment reaction credits nothing; each person
+page by migration 0222). An event on an Overhype or
+an AI Image credits its fact; a comment reaction credits nothing; each person
 earns a fact credit once per item and kind. The [Facts page](#facts-page)'s
 Hot Now tab (`sort=trending`) lists only facts whose stored heat is above zero,
 by heat now, Wilson breaking ties — a fact credited once stays, sinking as it
@@ -1160,8 +1204,8 @@ having skipped [onboarding](#onboarding).
 ### Legendary
 
 The paid tier: Hypium (every month on Monthly, up front on Annual) and the
-perks Pricing lists from `LEGENDARY_PERKS`: no Overhype.me watermark on memes
-and Overhypes, private memes and Overhypes, a monthly [redo](#redo), a higher daily meme save limit, and no
+perks Pricing lists from `LEGENDARY_PERKS`: no Overhype.me watermark on Overhypes
+and AI Images, private Overhypes and AI Images, a monthly [redo](#redo), a higher daily Overhype save limit, and no
 ads (David, Q2: 1 on #1447; the Fact of the Day
 email is free for everyone, and nobody signed in meets a CAPTCHA since 2026-12-22). (A photo avatar was a Legendary perk until 2026-11-23: a member's own
 photo is now their picture, free for everyone: [*A member's picture*](accounts-and-auth.md#a-members-picture).) ([AI image memes](#ai-image-meme) went with PuLID in
