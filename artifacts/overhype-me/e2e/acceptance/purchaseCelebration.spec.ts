@@ -11,7 +11,7 @@ import {
   newBrowser, newPhoto, confirmPhoto, offerSomeoneElse, onScreen, OTHER_FACT, payAtTheBank, returnUrlOf, signInHere, SOON, sql, takeOffer, tells, useUpUploads, type Person, type Purchase,
 } from "./purchaseKit";
 import {
-  answerTilt, apart, askedForTilt, buyer, buyFrom, celebrating, contexts, drawingLoud, FIVE, gone, heard, heardAfter, lean, leaveBy, listen, loud, none, onPhone, payUntouched, picture, silent, stayed, step, upFor,
+  answerTilt, apart, askedForTilt, buyer, buyFrom, celebrating, contexts, drawingLoud, FIVE, gone, heard, heardAfter, lean, leaveBy, listen, loud, none, noneUp, onPhone, payUntouched, picture, silent, stayed, step, upFor,
 } from "./purchaseCelebrationKit";
 import { boxOf } from "../helpers/box";
 import type { Page } from "@playwright/test";
@@ -148,7 +148,7 @@ test("any five packs' celebrations in a row are five different ones, whatever el
         await page.route(/\/celebration\/stage/, (r) => r.abort());
         await buyFrom(page, searched, "pack");
         await tells(page, /10 Hy added/);
-        await expect(celebration(page)).toHaveCount(0);
+        await noneUp(page);
         await page.unroute(/\/celebration\/stage/);
       }
     }
@@ -219,12 +219,38 @@ test("an early touch never shortens it, and playing near the end holds it open f
     const whole = await lasted(page, async (since) => { for (const s of [4, 5.5, 7]) { await until(page, since, s); await tap(page); last = since() / 1000; } });
     expect(whole - last, "after the last touch").toBeGreaterThan(2.3);
     expect(whole - last, "after the last touch").toBeLessThan(5);
+    // Tapped at Legendary's invitation, the finale's 4.3 seconds follow; left alone, 6.1 would. The page's own clock times it,
+    // whatever the test's distance from it, in a window small enough to be drawn in full, invitation and all, without graphics hardware.
+    await page.goto(searched);
+    await footer(page);
+    await choose(page, "monthly");
+    await cardForm(page);
+    await page.setViewportSize({ width: 200, height: 320 });
+    await payUntouched(page);
+    await celebrating(page);
+    const fromCue = page.evaluate(() => new Promise<number>((done) => {
+      let cue = 0;
+      const look = () => {
+        const up = document.querySelector("[data-celebration]");
+        if (!cue && /now!/i.test(up?.textContent ?? "")) cue = performance.now();
+        if (!up) { seen.disconnect(); done(cue ? (performance.now() - cue) / 1000 : 0); }
+      };
+      const seen = new MutationObserver(look);
+      seen.observe(document.documentElement, { subtree: true, childList: true, characterData: true });
+    }));
+    await page.waitForFunction(() => /now!/i.test(document.querySelector("[data-celebration]")?.textContent ?? ""), undefined, SOON);
+    await tap(page, 100, 160);
+    expect(await fromCue, "from the invitation to the end").toBeGreaterThan(4);
+    expect(await fromCue, "from the invitation to the end").toBeLessThan(6);
+    // And in all, where untouched is about 12.5.
+    const tapped = await stayed(page) / 1000;
+    expect(tapped).toBeGreaterThan(9); expect(tapped).toBeLessThan(11.7);
   });
 });
 
 // ── Sound ────────────────────────────────────────────────────────────
 
-test("it is heard from the start with no touch inside it, and silent the moment it is left", async ({ browser }) => {
+test("it is heard from the start with no touch inside it, again after its mute is pressed twice, and silent the moment it is left", async ({ browser }) => {
   const { page } = await buyer(browser, "cel-sound", { steady: true, soundNeedsPress: true });
   await page.goto(searched);
   await obligation("PI-5", async () => {
@@ -234,6 +260,14 @@ test("it is heard from the start with no touch inside it, and silent the moment 
     expect(await heardAfter(page), `${which}'s opening`).toBeLessThan(which === "sky" ? 3_800 : 3_000);
     // Read once: asked again and again, this would pass as soon as the line changed for the invitation.
     expect(await celebration(page).textContent()).not.toMatch(/tap for sound/i);
+    // Muted and then not, inside the one celebration: it is heard again.
+    await obligation("PI-6", async () => {
+      const mute = celebration(page).getByRole("button", { name: "Mute" });
+      await mute.click();
+      await silent(page);
+      await mute.click();
+      await heard(page);
+    });
     await leaveBy(page).click();
     await silent(page);
   });
@@ -269,14 +303,9 @@ test("the mute is the drawing screen's, both ways, and across a reload", async (
   const drawingMute = id(page, "ai-picture-show-mute");
   await page.goto(searched);
   await obligation("PI-6", async () => {
-    await buyFrom(page, null, "monthly");
+    await buyFrom(page, null, "pack");
     await celebrating(page);
-    const mute = celebration(page).getByRole("button", { name: "Mute" });
-    await mute.click();
-    await silent(page);
-    await mute.click();
-    await heard(page);
-    await mute.click();
+    await celebration(page).getByRole("button", { name: "Mute" }).click();
     await silent(page);
     await leaveBy(page).click();
     await page.reload();
@@ -549,7 +578,8 @@ test("the return is W17's in full, after it ends and when the page is reloaded d
     await onScreen(kept);
     await page.waitForTimeout(500);
     const brought = await where();
-    await page.mouse.move(160, 300); await page.mouse.wheel(0, 900); await tap(page);
+    // Both ways, unevenly: the control is near the foot of the page, which a turn down alone could not move.
+    await page.mouse.move(160, 300); await page.mouse.wheel(0, 900); await page.mouse.wheel(0, -600); await tap(page);
     await gone(page);
     await stillHalfMadeForSam(page);
     expect(Math.abs(await where() - brought), "the page beneath was not moved").toBeLessThan(5);
@@ -679,7 +709,7 @@ test("nothing celebrates a payment that is abandoned, expired or not yet settled
     await expire(await person.checkout());
     await page.reload();
     await expect(id(page, "checkout-start-again")).toBeVisible(SOON);
-    await expect(celebration(page)).toHaveCount(0);
+    await noneUp(page);
     // Paid, but the confirmation itself is kept waiting.
     let letGo = () => {};
     await page.route(/\/api\/stripe\/checkout\/confirm$/, async (r) => { await new Promise<void>((go) => { letGo = go; }); await r.continue(); });
@@ -802,7 +832,8 @@ test("it is never shown to another account that signs in before it could play", 
     await swap;
     await at(page, searched);
     await none(page, 4_000);
-    await expect(page.getByText(/10 Hy added/)).toHaveCount(0);
+    // Looked at once: the message goes by itself after eight seconds.
+    expect(await page.getByText(/10 Hy added/).count(), "nothing said to them").toBe(0);
   });
 });
 

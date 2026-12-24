@@ -121,7 +121,7 @@ function install(o: Phone): void {
   const may = (a: BaseAudioContext) => kit.allowed && (!o.soundNeedsPress || pressed.has(a));
   class Counted extends Real {
     constructor(opts?: AudioContextOptions) { super(opts); kit.contexts++; if (!may(this)) void super.suspend(); }
-    override get state() { return may(this) ? super.state : "suspended"; }
+    override get state(): AudioContextState { return may(this) ? super.state : "suspended"; }
     /** The drawing screen plays recordings; a celebration's sounds are made in code. That tells whose sound it is. */
     override decodeAudioData(...a: Parameters<AudioContext["decodeAudioData"]>) { recorded.add(this); return super.decodeAudioData(...a); }
     override resume() { if (pressing) pressed.add(this); return may(this) ? super.resume() : new Promise<void>(() => { /* held until a touch */ }); }
@@ -194,9 +194,12 @@ export async function heardAfter(page: Page): Promise<number> {
   await expect.poll(at, { message: "something reaches the speakers", timeout: SOON.timeout }).not.toBeNull();
   return (await at())!;
 }
+/** None is up now. Looked at once: one that is playing ends by itself, so asking until there is none would always be answered. */
+export async function noneUp(page: Page): Promise<void> { expect(await page.locator("[data-celebration]").count(), "no celebration is up").toBe(0); }
+/** None has come. A pack's, the shortest, is up for over five seconds, longer than any wait here, so one that came is still there to be seen. */
 export async function none(page: Page, forMs = 2_500): Promise<void> {
   await page.waitForTimeout(forMs);
-  await expect(celebration(page)).toHaveCount(0);
+  await noneUp(page);
 }
 /** Off the page: one a window beneath has hidden from screen readers is still on the screen, so it is not looked for by its role. */
 export async function gone(page: Page, within = 20_000): Promise<void> { await expect(page.locator("[data-celebration]")).toHaveCount(0, { timeout: within }); }
