@@ -1,6 +1,6 @@
 /**
  * Which clips the bake-off sends, and in what order. Price weighs more than
- * quality (David, 2026-12-24), so the four cheap engines draw every gag and the
+ * quality (David, 2026-12-24), so the three cheap engines draw every gag and the
  * dear ones draw only the gags that answer a question about them.
  *
  * About $40 of the $50 budget is left. The first round is sized to leave room
@@ -18,7 +18,8 @@ export const BUDGET_USD = 40;
 /** The same seed everywhere one is accepted, so a repeat can be asked for later. */
 export const SEED = 2235;
 
-const CHEAP = ["muse2", "happywan", "h3turbo", "magi2"];
+/** Magi 2 is out by David's decision of 2026-12-24; its profile stays in `engines.mjs`. */
+const CHEAP = ["muse2", "happywan", "h3turbo"];
 
 export const ROUND_ONE = [
   ...GAGS.flatMap((g) => CHEAP.map((engine) => ({ gag: g.id, engine }))),
