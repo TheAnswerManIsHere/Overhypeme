@@ -168,6 +168,8 @@ describe("/admin/operations", () => {
       assert.equal(res.body.lanes.status, "ok");
       assert.ok(Array.isArray(res.body.lanes.lanes));
       assert.deepEqual(res.body.incidents, { status: "unavailable", reason: "not_configured" });
+      // The Read-only section, which the dashboard's tile opens, is drawn from this.
+      assert.ok(["on", "off"].includes(res.body.readOnly?.enforcing), JSON.stringify(res.body.readOnly));
     } finally {
       if (saved !== undefined) process.env["SENTRY_API_TOKEN"] = saved;
     }
