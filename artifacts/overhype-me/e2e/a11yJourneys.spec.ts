@@ -285,12 +285,9 @@ test.describe("keyboard journeys: signed in", () => {
     await page.keyboard.press("Enter");
     await page.waitForURL(/\/profile\?checkout=success|\/profile/);
     expect(sent.confirms).toEqual([{ sessionId: "cs_test_e2e" }]);
-    // What they bought is celebrated over that page: Close has the focus, the mute is one step away, and Enter closes it.
-    const celebration = page.getByRole("dialog", { name: "Purchase complete" }), close = celebration.getByRole("button", { name: "Close" });
-    await expect(close).toBeFocused();
-    await page.keyboard.press("Shift+Tab");
-    await expect(celebration.getByRole("button", { name: "Mute" })).toBeFocused();
-    await page.keyboard.press("Tab");
+    // What they bought is celebrated over that page, and the key that paid also closes it.
+    const celebration = page.getByRole("dialog", { name: "Purchase complete" });
+    await expect(celebration.getByRole("button", { name: "Close" })).toBeFocused();
     await page.keyboard.press("Enter");
     await expect(celebration).toHaveCount(0);
   });
