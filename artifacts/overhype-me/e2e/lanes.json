@@ -435,7 +435,7 @@
     },
     "inviteOnly.spec.ts": {
       "lane": "parallel",
-      "reason": "Opens invites from its worker's part of the pool, uses one to sign up a new account with a unique address (#1600), and signs in as its worker's own free account.",
+      "reason": "Writes nothing the server keeps: its account and the refused write are stubbed in the browser.",
       "jobs": [
         "surfaces"
       ]
@@ -526,16 +526,9 @@
         "screens-pages"
       ]
     },
-    "readOnlyDisabledActions.spec.ts": {
-      "lane": "serial",
-      "reason": "Turns the server-wide read-only switch on and off in each of its four tests: while it is on, every other spec's writes are refused and every page shows the notice.",
-      "jobs": [
-        "surfaces"
-      ]
-    },
     "readOnlyMode.spec.ts": {
       "lane": "serial",
-      "reason": "Turns the server-wide read-only switch on and off through Operations, and fires a real operations test alert: while it is on, every other spec's writes are refused and every page shows the notice.",
+      "reason": "Turns the server-wide read-only switch on and off through Operations: while it is on, every other spec's writes are refused and every page shows the notice.",
       "jobs": [
         "surfaces"
       ]

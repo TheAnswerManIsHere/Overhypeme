@@ -1,7 +1,7 @@
 /**
  * Stubs for the Overhype page, its own page and the builder (plan
- * docs/plans/PLAN_PHASE7_OVERHYPES.md §5–§8), shared by aiPictureFlow.spec.ts
- * and feedbackWidgetPlacement.spec.ts. The CI dev stack has no facts, gags or
+ * docs/plans/PLAN_PHASE7_OVERHYPES.md §5–§8), shared by the
+ * specs that open them. The CI dev stack has no facts, gags or
  * AI doubles, so these typed answers stand in for the API.
  */
 import type { Page, Route } from "@playwright/test";

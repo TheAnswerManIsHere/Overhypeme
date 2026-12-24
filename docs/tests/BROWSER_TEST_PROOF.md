@@ -812,6 +812,105 @@ showing LIVE; and what is set up. The existing unit tests noticed 2 of the 39.
 - The server's test-only route `POST /api/admin/stripe/sync/_test/simulate` has
   no user left. Its removal is a product change, so it is not made here.
 
+### Keyboard use of the admin screens, `a11yAdminJourneys` (2026-12-24): 8 tests became 4
+
+31 faults. The 8 old tests noticed all 31, and so do the 4 with the unit tests.
+
+| Kept: a keyboard walk with the data in | Faults only that walk notices |
+|---|---|
+| Moderation | a review that Enter cannot open or Escape cannot close; Approve and Confirm Reject out of the Tab order; the reject note without a focus ring |
+| Users | a search result that is not a button; a notification switch out of the Tab order |
+| Reports | Uphold, its confirmation, and Record the notice, each out of the Tab order |
+| Billing | Repair out of the Tab order; focus dropped when Repair switches itself off |
+
+`a11yGuard` walks these pages empty, so it never meets a row's buttons.
+
+Unit tests hold the rest: where focus goes after each key
+(`src/pages/admin/adminFocus.test.tsx`, new), the tabs' arrow keys
+(`keyboardHandlers.guard.test.ts`), what a window does with focus
+(`focusFoundation.test.tsx`), and an administrator's notification switch saving
+(`users.test.tsx`, new there).
+
+### The keyboard foundation, `a11yFoundation` (2026-12-24): 8 tests became 3
+
+23 faults. The 8 noticed 22; the 3 with the unit tests notice all 23. The one
+nobody noticed before is an animation still running for someone who asked for
+reduced motion.
+
+| Kept, because nothing cheaper notices | Faults |
+|---|---|
+| The skip link, then the new page's heading, then a ring on the next control | link gone, always showing, never showing, changing the address, or moving nothing; no ring |
+| A making page is a page | its heading not taking focus; focus held inside it |
+| Reduced motion and the dark scheme | animations, transitions or smooth scrolling left on; the scheme light; other companies' frames made dark |
+
+Arriving at a Profile section or the credit pack is
+`src/lib/routeFocus.test.tsx`'s now (new). What a hand-built window does with
+focus was already `focusFoundation.test.tsx`'s.
+
+### Report a Bug and the help button, `feedbackWidgetPlacement` (2026-12-24): 14 tests became 3
+
+19 faults. No unit test notices any of them. The 14 noticed 18 and the 3 notice
+all 19: nobody noticed the buttons sitting on the phone's tab bar.
+
+- **The two "form still opens" tests noticed only the whole widget missing**,
+  which every other test noticed too.
+- **Six tests checked the same two corners** on three pages at two sizes. One
+  page at each size notices the same faults. Each now starts as a first visit,
+  so it holds the analytics notice's rule as well.
+
+Given up: the Overhype page's own check that Report a Bug is in its top bar. The
+meme builder's stands for both, since one component (`MakingShell`) draws the
+bar. A fault in the Overhype page alone would not be noticed.
+
+### Read-only mode, `readOnlyDisabledActions` and `readOnlyMode` (2026-12-24): 5 tests became 1
+
+35 faults. All 35 are noticed now. The old 5 noticed 32 of the 33 they finished
+on. Two were not finished: with the share button disabled, or with the notice
+never read again, the old tests hung past the time limit and were stopped.
+
+The one kept test turns the real switch on in Operations. What it alone notices:
+the notice covering the admin screen, on one line or several; the admin's own
+wording missing; the server's refusal not heard, or not explained; and the
+explanation drawn under a picture's menu.
+
+Which controls gray out is `src/__tests__/readOnlyPlaces.test.tsx`'s now (new).
+
+Given up in a browser, still held by the API suite
+(`phase16.readOnlyMode.test.ts`): a name saving on the real server during the
+pause, and the operations test alert being sent during it.
+
+### Invite-only, `inviteOnly` (2026-12-24): 3 tests became 1
+
+16 faults, all noticed before and after. Unit tests notice 14 (`Login.test.tsx`,
+`Invite.test.tsx`, `InviteOnlyNotice.test.tsx`, `setup-redirect.test.ts`). The
+kept test alone notices the other two: the app not listening for the server's
+refusal, and the notice not being on the page.
+
+Given up: one unbroken run from a named invite's real link to a real new account.
+Each step is held by its own unit or API test, and making an account in a
+browser is `authJourney`'s.
+
+### The end of a support viewing, `supportViewingLock` (2026-12-24): 3 tests became 1
+
+13 faults. The 3 noticed 11, and the unit tests that were already there notice
+all but three.
+
+- **Kept, on a touch screen**: it alone notices a tap on Exit doing nothing
+  because the touch was stopped, and the server's refusal not being heard.
+- **Noticed by nothing, before or now**: the lock drawn beneath an open window.
+  Exit still works and nothing under it answers, but the reader could not see
+  the message. Not fixed here; the record says so.
+
+Given up in a browser: the lock against a mouse and a keyboard, which the unit
+tests hold.
+
+#### Not tried, for the six sections from the admin screens' keyboard use on
+
+- Whether `a11yGuard` and `a11yJourneys` also notice the keyboard faults above.
+- The hover explanation over a profile photo with a real mouse. The unit test
+  checks that the grayed area is the whole photo.
+- The whole web and server suites. The unit files each fault could reach were run.
+
 ### Found along the way, not yet settled
 
 - `layoutStep.spec.ts`, 320 px with a public meme, stays green with the
