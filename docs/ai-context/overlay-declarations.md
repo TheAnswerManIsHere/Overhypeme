@@ -125,7 +125,7 @@ opens, as one row:
 | Welcome screen: a first-time visitor's landing (#1731) | production | 2026-12-22 | `main` (pre-launch, nothing downstream) | `artifacts/overhype-me/src/components/welcome/` (hardened by `docs/plans/PLAN_WELCOME_SCREEN_HARDENING.md`) |
 | Example pictures: the face covered as "your face here", cut-out vs pixelated (#1733) | production | 2026-12-09 | `main` (pre-launch, nothing downstream) | `artifacts/overhype-me/src/components/facts/example-mask/` |
 | Drawing screen: playful GPU progress animations, Claude vs Astra bake-off (#2046) | production | 2026-12-23 | `main` (pre-launch, nothing downstream) | `artifacts/overhype-me/src/components/ai-picture/show/` (hardened by `docs/plans/PLAN_DRAWING_SHOW_LIVE.md`; the lab that held the bake-off is gone) |
-| Purchase celebration: a full-screen moment for going Legendary and for a Hypium pack (#2186) | production | 2026-12-23 | `main` (pre-launch, nothing downstream) | `artifacts/overhype-me/src/components/checkout/` (its `celebration-lab` folder holds `questions.json`) |
+| Purchase celebration: a full-screen moment for going Legendary and for a Hypium pack (#2186) | production | 2026-12-23 | `main` (pre-launch, nothing downstream) | `artifacts/overhype-me/src/components/checkout/` (`celebration/`; the lab that settled it is gone, its answers in `docs/plans/PLAN_PURCHASE_CELEBRATION.md`) |
 | One fact at a time in the fact lists outside the Facts page (#2202) | production | 2026-12-23 | `main` (pre-launch, nothing downstream) | `artifacts/overhype-me/src/components/facts/hero/` (hardened by `docs/plans/PLAN_FACT_LIST_ONE_AT_A_TIME_LIVE.md`) |
 
 Overhype.me has users downstream of `main` once it launches (#628), so a

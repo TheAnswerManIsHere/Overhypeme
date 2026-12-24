@@ -4,7 +4,6 @@
  */
 export const DIRECTIONS = ["entrance", "forge", "reaction", "sky", "crowd"] as const;
 export type Direction = (typeof DIRECTIONS)[number];
-export type Device = "full" | "light" | "reduced";
 
 export interface Purchase {
   legendary: boolean;

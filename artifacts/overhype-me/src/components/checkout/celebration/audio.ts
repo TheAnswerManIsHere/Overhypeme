@@ -9,7 +9,7 @@ export interface Sound {
   unlock(): void;
   /** Whether the browser is holding it until the buyer taps. */
   readonly held: boolean;
-  readonly state: "silent" | "playing" | "closed";
+  readonly playing: boolean;
   setMuted(muted: boolean): void;
   /** The deep hit under every arrival. */
   boom(size?: number): void;
@@ -66,7 +66,7 @@ export function createSound(muted: boolean, armed: AudioContext | null): Sound {
 
   return {
     get held() { return !closed && !muted && !!a && a.state !== "running"; },
-    get state() { return closed ? "closed" : live() ? "playing" : "silent"; },
+    get playing() { return !!live(); },
     unlock() {
       // Muted, nothing of ours claims the phone's sound.
       if (closed || muted || live()) return;
