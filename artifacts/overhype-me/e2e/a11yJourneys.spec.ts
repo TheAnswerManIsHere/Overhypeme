@@ -28,7 +28,7 @@ import { INVENTORY } from "./a11y/inventory";
 import { openEntry, signedIn } from "./a11y/open";
 import { factDetail, stubPublicFacts } from "./helpers/apiStubs";
 import { seedIdentity } from "./helpers/identity";
-import { FREE_ACCOUNT, TEST_ACCOUNT_PASSWORD, csrfToken, signInThroughForm } from "./helpers/testAccounts";
+import { FREE_ACCOUNT, TEST_ACCOUNT_PASSWORD, csrfToken } from "./helpers/testAccounts";
 
 const DESKTOP = { width: 1280, height: 900 };
 
@@ -151,7 +151,7 @@ test.describe("keyboard journeys: first visit and the meme builder", () => {
   test("the meme builder: ratio and font by the arrow keys, the caption sliders by the keys, Escape leaves", async ({ page }) => {
     await page.setViewportSize(DESKTOP);
     // A builder is for members: signed out, it opens Create account (Issue #1731, version 3).
-    await signInThroughForm(page, FREE_ACCOUNT.email, TEST_ACCOUNT_PASSWORD);
+    await signedIn(page, "free");
     await seedIdentity(page, "David Franklin", "he/him");
     await stubPublicFacts(page, { facts: [factDetail({ id: 802, text: "{NAME} out-ran the weekend." })] });
     await page.goto("/facts/802");
