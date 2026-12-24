@@ -137,6 +137,7 @@ describe("while the site is read-only", () => {
     fireEvent.click(screen.getByTestId("profile-identity-save"));
     await waitFor(() => expect(screen.getByTestId("profile-identity-status").textContent).toContain("Your name and pronouns are saved."));
     expect(h.sent).toEqual([{ displayName: "Toes" }]);
+    expect((screen.getByLabelText("Display name") as HTMLInputElement).disabled, "a name can be typed again").toBe(false);
     expect(first().value).toBe("Pedicured");
     pause(false);
     expect(first().value).toBe("Pedicured");

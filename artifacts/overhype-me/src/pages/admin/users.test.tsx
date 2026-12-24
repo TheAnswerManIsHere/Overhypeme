@@ -1,5 +1,5 @@
 /**
- * @purpose Admin → Users as a support desk (plan docs/plans/PLAN_ADMIN_USERS_SUPPORT.md, increment 1): the page lists nobody until a search is typed and has no Add User; a result opens the member sheet with its eight tabs (increment 3 added Email and support, and History), and `?member=&tab=` opens it directly; a switch saves at once with one PATCH and, refused, returns to the stored position and says why (the test-purchase switch keeps its admin-default wording, Issue #1604); a form's Save is enabled only while it differs from what was stored, and leaving with a typed change asks first; a slow answer for one member never lands in another's sheet.
+ * @purpose Admin → Users as a support desk (plan docs/plans/PLAN_ADMIN_USERS_SUPPORT.md, increment 1): the page lists nobody until a search is typed and has no Add User; a result opens the member sheet with its eight tabs (increment 3 added Email and support, and History), and `?member=&tab=` opens it directly; a switch saves at once with one PATCH and, refused, returns to the stored position and says why (the test-purchase switch keeps its admin-default wording, Issue #1604); an administrator's notification switch saves that setting alone; a form's Save is enabled only while it differs from what was stored, and leaving with a typed change asks first; a slow answer for one member never lands in another's sheet.
  * @subsystem accounts-auth
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -24,6 +24,7 @@ const byId: Record<string, typeof bea> = { "u-1": tess, "u-2": bea };
 let patches: Array<{ url: string; body: Record<string, unknown> }>;
 let patchReply: (url: string, body: Record<string, unknown>) => Promise<Response>;
 let searches: string[];
+let administrators: unknown[];
 
 function json(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), { status });
@@ -32,6 +33,7 @@ function json(body: unknown, status = 200) {
 beforeEach(() => {
   patches = [];
   searches = [];
+  administrators = [];
   window.history.replaceState(null, "", "/admin/users");
   patchReply = async (url, body) => json({ success: true, user: { ...byId[url.split("/").pop()!]!, ...body, mayTestPurchaseIsDefault: !("mayTestPurchase" in body) } });
   vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
@@ -43,7 +45,7 @@ beforeEach(() => {
       return json({ users, total: users.length, offset: 0, limit: 25 });
     }
     if (url === "/api/admin/account-deletions") return json({ requests: [] });
-    if (url === "/api/admin/administrators") return json({ administrators: [] });
+    if (url === "/api/admin/administrators") return json({ administrators });
     const member = url.match(/^\/api\/admin\/users\/(u-\d)$/)?.[1];
     if (member && method === "GET") return json({ user: byId[member] });
     if (member && method === "PATCH") {
@@ -245,6 +247,19 @@ describe("Admin → Users: Undo and a saved change are never overtaken (PR #1632
     releaseRead();
     await new Promise((r) => setTimeout(r, 0));
     expect(screen.getByTestId("admin-user-may-test-purchase").getAttribute("aria-checked")).toBe("false");
+  });
+});
+
+describe("Admin → Users: the administrators", () => {
+  it("a notification switch saves that one setting for that administrator, and shows it", async () => {
+    administrators = [{ ...tess, adminNotifications: true, disputeNotifications: false }];
+    render(<AdminUsers />);
+    fireEvent.click(screen.getByTestId("users-tab-administrators"));
+    const disputes = await screen.findByTestId("admin-notify-disputeNotifications");
+    expect(disputes.getAttribute("aria-checked")).toBe("false");
+    fireEvent.click(disputes);
+    await waitFor(() => expect(disputes.getAttribute("aria-checked")).toBe("true"));
+    expect(patches).toEqual([{ url: "/api/admin/users/u-1", body: { disputeNotifications: true } }]);
   });
 });
 
