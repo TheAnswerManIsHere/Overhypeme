@@ -448,11 +448,23 @@ test("nothing to draw, no Hy or a refusal of AI drawing still leaves the member'
       await saveIt(person.page);
       expect(finishedOf(person.email)).toHaveLength(before + 1);
     }
-    sql("UPDATE users SET email_verified_at = NULL WHERE email = :'email';", { email: unverified.email });
+    // Ready to save while verified, so what refuses is the gate and not an empty builder.
     await unverified.page.goto(photoPage());
-    await unverified.page.waitForTimeout(2_000);
-    await expect(save(unverified.page).and(unverified.page.locator(":enabled"))).toHaveCount(0);
+    await upload(unverified.page);
+    await expect(save(unverified.page)).toBeEnabled(SOON);
+    sql("UPDATE users SET email_verified_at = NULL WHERE email = :'email';", { email: unverified.email });
+    const heldAt = async (address: RegExp, act: () => Promise<unknown>) => {
+      const answer = unverified.page.waitForResponse((a) => a.request().method() === "POST" && address.test(new URL(a.url()).pathname), SOON);
+      await act();
+      const res = await answer;
+      expect(res.status(), `${address}`).toBe(403);
+      expect(await res.json()).toMatchObject({ code: "EMAIL_VERIFICATION_REQUIRED" });
+    };
+    await heldAt(/^\/api\/memes$/, () => save(unverified.page).click());
+    await heldAt(/^\/api\/storage\/upload-/, () => upload(unverified.page, "second.jpg"));
     expect(finishedOf(unverified.email)).toHaveLength(0);
+    await unverified.page.goto(photoPage());
+    await expect(unverified.page).toHaveURL(/\/check-email/, SOON);
   });
 });
 
@@ -540,41 +552,64 @@ test("an AI Image's page leads its maker to an Overhype first, with sharing the 
   });
 });
 
-test("an AI Image an Overhype was made from leaves the maker's public page, its counts and search for good, and stays in their Library", async ({ browser }) => {
-  const { page, email } = await onAPhone(browser, "used", { hypium: 1, legendary: true });
+test("an AI Image an Overhype was made from leaves the maker's public page, its counts and search for good, and stays in their Library; one not used stays public", async ({ browser }) => {
+  const { page, email } = await onAPhone(browser, "used", { hypium: 2, legendary: true });
   const visitor = await newBrowser(browser);
+  // Two of one fact, so that using one is seen to hide that one alone. Their reactions tell them apart in the count.
   const image = await drawn(page, email);
-  publish(image.slug);
-  sql("UPDATE user_ai_images SET reaction_total = 3 WHERE permalink_slug = :'slug';", { slug: image.slug });
+  const other = await drawn(page, email);
+  for (const [slug, reactions] of [[image.slug, "3"], [other.slug, "5"]] as const) {
+    publish(slug);
+    sql("UPDATE user_ai_images SET reaction_total = :n WHERE permalink_slug = :'slug';", { slug, n: reactions });
+  }
   const handle = sql("SELECT handle FROM users WHERE email = :'email';", { email });
-  /** What anyone finds of the bare picture: on the creator's page, in its counts, in search. */
+  /** What anyone finds of the bare pictures: on the creator's page, in its counts, in search. */
   const found = async () => {
     const { creator } = (await (await visitor.page.request.get(`/api/creators/${handle}`)).json()) as { creator: { counts: { overhypes: number }; reactionsReceived: number } };
     const list = await (await visitor.page.request.get(`/api/creators/${handle}/overhypes`)).text();
     const search = await (await visitor.page.request.get("/api/search?q=time%20waits&type=overhypes")).text();
-    return { count: creator.counts.overhypes, reactions: creator.reactionsReceived, listed: list.includes(image.slug), searched: search.includes(image.slug) };
+    const among = (text: string) => [image, other].filter((i) => text.includes(i.slug)).map((i) => i.slug);
+    return { count: creator.counts.overhypes, reactions: creator.reactionsReceived, listed: among(list), searched: among(search) };
   };
-  expect(await found()).toEqual({ count: 1, reactions: 3, listed: true, searched: true });
+  const both = [image.slug, other.slug];
+  expect(await found()).toEqual({ count: 2, reactions: 8, listed: both, searched: both });
   await page.goto(`/o/${image.slug}`);
   await turnInto(page).click();
   const finished = await saveIt(page);
   await obligation("PI-10", async () => {
-    const gone = { count: 0, reactions: 0, listed: false, searched: false };
-    expect(await found(), "once an Overhype was made from it").toEqual(gone);
+    const otherOnly = { count: 1, reactions: 5, listed: [other.slug], searched: [other.slug] };
+    const madePrivate = () => id(page, "meme-visibility-private").click();
+    expect(await found(), "once an Overhype was made from one").toEqual(otherOnly);
     await visitor.page.goto(`/@${handle}`);
     await expect(visitor.page.locator(`a[href="${finished}"]`).first()).toBeVisible(SOON);
+    // The bare pictures have a tab of their own.
+    await id(visitor.page, "creator-tab-overhypes").click();
+    await expect(visitor.page.locator(`a[href="/o/${other.slug}"]`).first()).toBeVisible(SOON);
     await expect(visitor.page.locator(`a[href="/o/${image.slug}"]`)).toHaveCount(0);
     await inLibrary(page, `/o/${image.slug}`);
     await page.goto(finished);
-    await id(page, "meme-visibility-private").click();
+    await madePrivate();
     await expect.poll(() => finishedOf(email)[0]!.isPublic, SOON).toBe(false);
-    expect(await found(), "with that Overhype private").toEqual(gone);
+    expect(await found(), "with that Overhype private").toEqual(otherOnly);
+    const row = finishedOf(email)[0]!.id;
     await page.reload();
     await id(page, "meme-delete").click();
     await page.getByRole("dialog").or(page.getByRole("alertdialog")).getByRole("button", { name: /delete/i }).click();
     await expect.poll(() => finishedOf(email).length, SOON).toBe(0);
-    expect(await found(), "with that Overhype deleted").toEqual(gone);
+    expect(await found(), "with that Overhype deleted").toEqual(otherOnly);
+    // A deleted Overhype's row is erased once it can no longer be restored, and its recipe goes with it.
+    expect(sql("WITH erased AS (DELETE FROM memes WHERE id = :id RETURNING id) SELECT count(*) FROM erased;", { id: row })).toBe("1");
+    expect(await found(), "with that Overhype erased").toEqual(otherOnly);
     await inLibrary(page, `/o/${image.slug}`);
+    // Used for the first time by an Overhype that is private from the start.
+    await page.goto(`/o/${other.slug}`);
+    await turnInto(page).click();
+    await expect(save(page)).toBeEnabled(SOON);
+    await madePrivate();
+    await saveIt(page);
+    expect(finishedOf(email)).toMatchObject([{ isPublic: false, aiImageId: other.id }]);
+    expect(await found(), "once a private Overhype was made from the other").toEqual({ count: 0, reactions: 0, listed: [], searched: [] });
+    await inLibrary(page, `/o/${other.slug}`);
   });
 });
 

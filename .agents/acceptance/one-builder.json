@@ -111,7 +111,7 @@
       "tests": [
         {
           "file": "artifacts/overhype-me/e2e/acceptance/oneBuilder.spec.ts",
-          "title": "an AI Image an Overhype was made from leaves the maker's public page, its counts and search for good, and stays in their Library"
+          "title": "an AI Image an Overhype was made from leaves the maker's public page, its counts and search for good, and stays in their Library; one not used stays public"
         }
       ]
     },
