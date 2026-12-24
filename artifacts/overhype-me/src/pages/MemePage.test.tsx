@@ -142,7 +142,7 @@ describe("MemePage — when it was made, and its fact (#875 R8)", () => {
     renderAt("/m/abc");
     expect((await screen.findByTestId("reaction-row")).dataset["own"]).toBe("true");
     fireEvent.click(screen.getByRole("button", { name: /download/i }));
-    await waitFor(() => expect(downloadSpy).toHaveBeenCalledWith(meme.imageUrl, "overhype-abc.jpg"));
+    await waitFor(() => expect(downloadSpy).toHaveBeenCalledWith(meme.imageUrl, "overhype-abc"));
     user = { id: "viewer-1" };
   });
 

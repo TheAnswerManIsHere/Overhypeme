@@ -529,6 +529,94 @@ Not tried:
   pass on the dev server, and the three `adminScreens` tests under the published
   site's security policy.
 
+### Submitting, submissions and photo uploads (2026-12-24): 12 tests became 2
+
+`submitDuplicate`, `submitHouseStyle`, `librarySubmissions`, `uploadConversion`
+and `photoUpload`. 50 faults. The 12 took 75 seconds of test time on one
+machine; the 2 take 16, with that machine busier.
+
+| Kept, because nothing cheaper notices | Faults |
+|---|---|
+| `uploadConversion`: a PNG and a WebP become a JPEG with their colours, black where they were transparent, and a photo over 6,000 px is scaled down | sent as a PNG; sent as a WebP; white behind it; drawn blank; not scaled |
+| `photoUpload`: a member's photo is readable by nobody else, is their picture in the header and on Profile once chosen, and is still theirs to choose again after they remove it | stored readable by anyone; the header or Profile without it, or with a picture that does not load; still shown after removal |
+
+- **A photo stored readable by anyone was noticed by this browser test alone.**
+  The ten server suites that read uploads and storage stayed green. They do
+  notice the serving route letting anyone in, or any signed-in member, which
+  this test notices too.
+- **Not scaling a photo over 6,000 px was noticed by nothing.** It is now.
+- `photoUpload` ran its first and third parts on one account, and the second
+  passed only on a database no run had used. It is one journey now, and makes
+  its own starting point.
+
+Moved to unit tests, which notice every fault tried:
+
+- **A fact like one already here, and the preview's house style** (17 faults):
+  `SubmitFact.duplicate.test.tsx`. In a browser, the locked
+  `acceptance/submitPreviewWords.spec.ts` also holds the warning, the refusal
+  and the Advanced edit.
+- **The Library's Submissions tab** (18 faults): `Library.submissions.test.tsx`.
+  The address, a reload and Back are the page's own history, which jsdom keeps.
+
+Noticed by nothing, before or after: a JPEG saved at a very low quality.
+
+### The capture set (2026-12-24): 57 tests became 2
+
+76 faults. The 57 took 335 seconds of test time on one machine; the 2 take
+7.
+
+A capture takes the picture one UAT step is read from. Each of the 57 was
+written for a UAT that is now accepted or retired, and none that is still owed
+cites one of these shots, so what was left to judge is what each asserts on the
+way to its picture.
+
+| Kept, because nothing cheaper notices | Faults |
+|---|---|
+| `tiles.capture`: on a phone, a tile's "Made with AI" is whole inside it and readable, and "Private" is clear of the menu button | the label off the tile's edge; at 7 px; under the button |
+| `overhypeGuidance.capture`: a look's sample spans the column on a phone and is a readable width on an iPad | drawn as a thumbnail |
+
+These two also keep the capture command working, for the next UAT that needs
+a picture.
+
+**44 of the faults were noticed by no unit test**: most of what the Library, a
+fact's gallery and the two builders pass to the parts that are tested. The
+browser keeps the four above. The other 40 are held now by
+`Library.tiles.test.tsx`, `FactDetail.gallery.test.tsx`, `SplitSlider.test.tsx`,
+and additions to `MemePage`, `CreatorPage`, `MemeBuilderWizard`,
+`AiPictureFlow`, `captionSliders` and `saveMemePayload`. **And a saved file
+drawn in the wrong shape** was noticed by none of nine server suites tried;
+`createMemeRecord.test.ts` holds it now.
+
+Held elsewhere already: the face cut-out in each place it is drawn
+(`MaskedExample.test.tsx`, and `exampleMask.spec.ts` in a browser); a fact off
+the site (`OverhypePage.test.tsx`); the Overhype page's guidance
+(`AiPictureFlow.test.tsx`); the Activity feed's entries, reaction counts and
+who owns what (`phase17.activity`, `activity` and `phase17.imageTiles` on the
+server). The locked `acceptance/makingPagesReal.spec.ts` also saves a meme on
+the real server and compares it with its preview; that was read, not tried.
+
+### The loop journey, `loopJourney` (2026-12-24): 5 tests became none
+
+18 faults, every one noticed by a unit test. The 5 took 101 seconds of test
+time on one machine.
+
+| What it walked | Held by |
+|---|---|
+| A meme captioned for a friend carries their name and pronouns, and the sender's account keeps its own | `MemeBuilderWizard.test.tsx`, `createMemeRecord.test.ts` |
+| The links Share hands out for a meme and for a fact in a friend's name | `MemePage.test.tsx`, `ShareModal.factShare.test.tsx`; in a browser, the locked `acceptance/sharing.spec.ts` |
+| Make your own on a shared meme, Overhype or fact is Create account, for the right page, with nothing asked first | `MemePage`, `OverhypePage`, `loop-journey` and `identity` tests; in a browser, the locked `acceptance/makingPages.spec.ts` |
+| Create account says why, and a reaction on something shared opens it too | `Login.test.tsx`, `safe-return-to.test.ts` |
+| Signing up, confirming and setting up ends on that page | `Login`, `VerifyEmail` and `Onboard` tests, `routes.localAuth.test.ts`; in a browser, the locked `acceptance/verifyLinkSignsIn.spec.ts` |
+
+Four faults were noticed by no unit test until this section added them: the
+meme's link, the line saying why, and the page lost at confirmation or at the
+end of set-up.
+
+The locked specs named here were read, not tried.
+
+Given up: one walk through all of it in a row. Each joint between the parts is
+an address, and each side of every joint is asserted.
+
 ### Found along the way, not yet settled
 
 - `layoutStep.spec.ts`, 320 px with a public meme, stays green with the
