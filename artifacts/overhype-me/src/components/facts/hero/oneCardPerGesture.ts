@@ -1,33 +1,27 @@
 /**
- * @purpose PROTOTYPE (Issue #2202; plan docs/plans/PLAN_FACT_LIST_ONE_AT_A_TIME.md): one fact at a time in the four lists outside the Facts page that hold only facts. A copy of the Facts page's movement (HeroFactList) for a page with other content above and below its facts: the page scrolls normally until the first fact reaches the site's own bars, a scroll that began above keeps its momentum and settles on the nearest fact, and an outward swipe, wheel click or key at the first or last fact is the browser's from the start. No Facts bar, no hidden bars, no blank space after the last fact. Only on the dev site, while the address carries oneFact=1 (trial.ts).
+ * @purpose One card per gesture, for every list of hero cards (Issues #1673, #1738, #2202; plans docs/plans/PLAN_FACTS_HERO_HARDENING.md, PLAN_FACTS_CARDS_EVERYWHERE.md and PLAN_FACT_LIST_ONE_AT_A_TIME_LIVE.md; version 7's feel, David, 2026-12-07: "each swipe is really a movement of one position up or down", "The animation should be very smooth"). A swipe is followed by the finger alone (no native momentum); on release the list moves exactly one card up or down, or, too short to count, back, and the card glides into place below the page's bars on a critically damped spring that starts at the finger's own speed. A trackpad gesture moves one card, its inertia tail swallowed, a mouse wheel one card for every click (Issue #1752), and so do the arrow, Page and space keys when no control has focus. Scrolling the list did not make snaps to the nearest card once it stops, and, while a mouse button is held (the scroll bar dragged), only once it is let go. Above the first card and below the last, scrolling is free. A gesture that begins in a dialog, menu or popup, and any wheel or key while a fact's comments are open or a dialog holds the page, belong to the browser. Under reduced motion a card is placed, not glided. While the page is pinch-zoomed the list does none of this, and zoomed back out it settles on the nearest card (Issue #2079). A card that changes height (a late landscape picture) never moves a landing: the target is a fact, and its resting place is re-read. What differs between the Facts page and the lists on other pages is declared by the page (CardPage), never copied.
  * @subsystem public-site
  */
-import { useCallback, useEffect, useRef } from "react";
+import { useCallback, useEffect, useRef, type RefObject } from "react";
 import type { FactSummary } from "@workspace/api-client-react";
-import { HeroFactCard } from "../hero/HeroFactCard";
-import { useHeroPictures } from "../hero/heroPictures";
-import { pageTarget, swipeTarget, wheelNotches, wheelPixels } from "../hero/HeroFactList";
 import { scrollBehavior } from "@/lib/motion";
 import { useFactExpansion } from "@/contexts/fact-expansion-context";
 import { isShortScreen, PHONE_QUERY } from "@/hooks/use-mobile";
-import { bottomNavHeight, topBarsHeight } from "@/lib/pageBars";
+import { bottomNavHeight } from "@/lib/pageBars";
 import { pageZoomed } from "@/lib/pageZoom";
 
 /** A swipe moves one card once the finger has travelled this far … */
 const SWIPE_MIN_PX = 40;
+/** … or lifted at this speed (px/ms), however short. */
+const SWIPE_MIN_SPEED = 0.3;
 /** Only the finger's last stretch of movement counts toward its speed. */
 const VELOCITY_WINDOW_MS = 90;
 /** The spring's natural frequency (rad/s): critically damped, it settles in about a third of a second. */
 const SPRING_OMEGA = 13;
-/** A card at rest sits this far below the site's bars; less on a short screen, where the room is scarce. */
-const slotGap = () => (isShortScreen() ? 8 : 12);
 /** Scrolling that is not a swipe snaps once it has been still this long. */
 const SCROLL_IDLE_MS = 140;
 /** How far from a resting place still counts as at it. */
 const AT_REST_PX = 4;
-/** The gap between cards (the list's gap-4), and how much of the next card shows below one at rest. */
-const LIST_GAP = 16;
-const PEEK_PX = 16;
 /** Wheel events closer together than this are one gesture (a trackpad's inertia tail included). */
 const WHEEL_GAP_MS = 200;
 /** A wheel gesture moves a card once it has travelled this far (px, after normalising). */
@@ -45,6 +39,51 @@ const WHEEL_RATE_MAX = 1.3;
 /** After a touchpad's fingers lift, a movement this many times its last few, and at least this far, is a new swipe (Issue #1774). */
 const NEW_SWIPE_RISE = 2.5;
 const NEW_SWIPE_MIN_PX = 8;
+
+/**
+ * How many clicks of a notched mouse wheel one wheel event carries, or 0 for a
+ * smooth device (a trackpad, a free-spinning wheel), whose gesture moves one
+ * card whatever its length (Issue #1752, Q5: each click moves one card). A
+ * line-mode event (Firefox) is a wheel, three lines a click. Elsewhere the
+ * legacy `wheelDeltaY` is 120 a click from a notched wheel (Chrome and Edge
+ * on Windows and Linux; on a Mac too, for a wheel that clicks), while a
+ * smooth device's is its accelerated travel, three times `deltaY`; Safari's
+ * is always that, so Safari's wheel is read as smooth.
+ */
+export function wheelNotches(e: { deltaY: number; deltaMode: number; wheelDeltaY?: number }): number {
+  const mode = e.deltaMode; // read before deltaY: Firefox then reports a wheel in lines
+  if (e.deltaY === 0) return 0;
+  if (mode === 1) return Math.max(1, Math.round(Math.abs(e.deltaY) / 3));
+  if (mode === 2) return 1;
+  const w = e.wheelDeltaY ?? 0;
+  return w !== 0 && w % 120 === 0 && w !== -3 * e.deltaY ? Math.abs(w) / 120 : 0;
+}
+
+/** A wheel event's vertical travel in pixels, whatever unit it came in. */
+export function wheelPixels(e: { deltaY: number; deltaMode: number }, viewportH: number): number {
+  return e.deltaMode === 1 ? e.deltaY * 16 : e.deltaMode === 2 ? e.deltaY * viewportH : e.deltaY;
+}
+
+/**
+ * Who a new wheel or key gesture belongs to, and where it takes the list.
+ * `dir` is +1 down the list, -1 up. The browser's ("free") when the list is
+ * released (comments open, a dialog holding the page, the gesture begun in a
+ * surface of its own), when the page sits below the last card's resting place,
+ * or when the gesture leaves the list outward
+ * from its first or last card; otherwise the index of the card it moves to.
+ * Above the first card's resting place it is the browser's too, save one case:
+ * a move down while the first card is already whole on screen (`firstWhole`;
+ * the top of a desktop page, its header showing) goes to the second card, as
+ * from the first at rest.
+ */
+export function pageTarget({ dir, idx, count, released, aboveStart, pastEnd, firstWhole = false }: {
+  dir: number; idx: number; count: number; released: boolean; aboveStart: boolean; pastEnd: boolean; firstWhole?: boolean;
+}): number | "free" {
+  if (released || pastEnd || dir === 0 || count === 0) return "free";
+  if (aboveStart) return dir > 0 && firstWhole && count > 1 ? 1 : "free";
+  const to = idx + Math.sign(dir);
+  return to < 0 || to >= count ? "free" : to;
+}
 
 /** A dialog, menu or popup that keeps its own wheel and keys. */
 const OWN_SURFACE = '[role="dialog"],[role="alertdialog"],[role="menu"],[role="listbox"],[data-radix-popper-content-wrapper]';
@@ -68,9 +107,81 @@ function pageLocked(): boolean {
   return b.hasAttribute("data-scroll-locked") || getComputedStyle(b).overflow === "hidden";
 }
 
-export function OneAtATimeList({ facts }: { facts: readonly FactSummary[] }) {
-  const listRef = useRef<HTMLDivElement>(null);
-  const cards = useRef(new Map<number, HTMLElement>());
+/** Shows or hides the short screen's bars (index.css styles data-chrome). */
+function setChromeHidden(hidden: boolean) {
+  const root = document.documentElement;
+  if (hidden) root.dataset.chrome = "hidden"; else delete root.dataset.chrome;
+}
+function chromeHidden(): boolean {
+  return document.documentElement.dataset.chrome === "hidden";
+}
+
+/**
+ * Where a swipe ends: one card on (`dy` > 0, swiping up) or back, once the
+ * finger has moved `SWIPE_MIN_PX` or lifted at `SWIPE_MIN_SPEED`; else where
+ * it began. Never more than one, however fast. `v` is px/ms, positive up. A
+ * swipe that began above the first card's resting place (`startIdx` -1) moves
+ * to the first card, or — too short to count — stays free (null).
+ */
+export function swipeTarget({ dy, v, startIdx, count }: { dy: number; v: number; startIdx: number; count: number }): number | null {
+  const dir = Math.abs(v) >= SWIPE_MIN_SPEED ? Math.sign(v) : Math.abs(dy) >= SWIPE_MIN_PX ? Math.sign(dy) : 0;
+  if (startIdx < 0) return dir > 0 ? 0 : null;
+  return Math.min(count - 1, Math.max(0, startIdx + dir));
+}
+
+/**
+ * Whether a vertical swipe is the browser's rather than the list's: one moving
+ * the page down (the finger going down, `fingerDown`) from the first card at or
+ * above its resting place — so the browser's pull-to-refresh and the content
+ * above the list are reached as on any page.
+ */
+export function swipeIsBrowsers({ atOrAboveFirst, fingerDown }: { atOrAboveFirst: boolean; fingerDown: boolean }): boolean {
+  return atOrAboveFirst && fingerDown;
+}
+
+/** What the movement has to know about the page its list is on. A constant, or memoised: a new one starts the movement afresh. */
+export interface CardPage {
+  /**
+   * How far down the screen the page's fixed bars reach once stuck. Read from
+   * layout (a sticky top and a height), never from a bar's box on screen: iOS
+   * Safari places sticky and fixed elements against a layout viewport it
+   * updates after a scrollTo rather than with it, so mid-glide the bar's box
+   * still reports where it sat a moment ago; a resting place read from it then
+   * leads the page in the direction it is moving, and the spring chasing it
+   * overshoots, back and forth (Issue #1728).
+   */
+  barFoot(): number;
+  /** How far below the bars a card rests. */
+  gap(): number;
+  /** The foot of the bars as they are on screen now, where that can differ (a bar not yet stuck). */
+  barFootNow?(): number;
+  /** On a short screen the bars slide away while the list moves down (data-chrome, styled in index.css). */
+  slidesBars: boolean;
+  /**
+   * The list is part of a page with content of its own above and below (the
+   * lists outside the Facts page, Issue #2202). A gesture that begins above
+   * the first card's resting place, or outward from the first or last card, is
+   * the browser's from start to finish; and the last card rests at the foot of the
+   * page where the page ends too soon for it.
+   * The Facts page's own list instead brings its first card to rest on a swipe
+   * from above, and leaves room below its last.
+   */
+  openEnds: boolean;
+}
+
+/**
+ * Moves the page one card per gesture over `facts`, each card found by the
+ * element `cards` holds for its fact. `facts` must be the same array for as long
+ * as it holds the same facts in the same order: a new one starts the movement
+ * afresh, a glide included. `off`: the page scrolls on its own.
+ */
+export function useOneCardPerGesture({ facts, listRef, cards, page, off = false }: {
+  facts: readonly FactSummary[];
+  listRef: RefObject<HTMLElement | null>;
+  cards: RefObject<Map<number, HTMLElement>>;
+  page: CardPage;
+  off?: boolean;
+}): void {
   const anim = useRef<number | null>(null);
   /** The glide's speed now (scroll px/ms), so a wheel click mid-glide carries it on to the next card. */
   const glideV = useRef(0);
@@ -90,29 +201,31 @@ export function OneAtATimeList({ facts }: { facts: readonly FactSummary[] }) {
   const firstId = facts[0]?.id;
   useEffect(() => { currentId.current = null; }, [firstId]);
 
-  /**
-   * The scroll position at which a fact's card rests just below the site's
-   * bars, as the page is laid out now; the foot of the page where the page
-   * ends before the card can get there.
-   */
-  const restOf = useCallback((factId: number | undefined): number | null => {
+  /** The foot of the page's bars; the top of a short screen whose bars have slid away. */
+  const barsFoot = useCallback(() => (page.slidesBars && chromeHidden() && isShortScreen() ? 0 : page.barFoot()), [page]);
+  /** Where a card at rest has its top on screen. */
+  const slot = useCallback(() => barsFoot() + page.gap(), [barsFoot, page]);
+
+  /** The scroll position at which a fact's card rests, as the page is laid out now. */
+  const restOf = useCallback((factId: number | undefined, at = slot()): number | null => {
     const el = cards.current.get(factId ?? -1);
     if (!el) return null;
-    const foot = document.documentElement.scrollHeight - window.innerHeight;
-    return Math.max(0, Math.min(foot, window.scrollY + el.getBoundingClientRect().top - topBarsHeight() - slotGap()));
-  }, []);
+    const rest = Math.max(0, window.scrollY + el.getBoundingClientRect().top - at);
+    return page.openEnds ? Math.min(rest, Math.max(0, document.documentElement.scrollHeight - window.innerHeight)) : rest;
+  }, [cards, page, slot]);
 
   /** The card nearest to its resting place now. */
   const nearest = useCallback((): number => {
+    const at = slot();
     let best = 0, bestD = Infinity;
     facts.forEach((f, i) => {
-      const to = restOf(f.id);
+      const to = restOf(f.id, at);
       if (to == null) return;
       const d = Math.abs(to - window.scrollY);
       if (d < bestD) { bestD = d; best = i; }
     });
     return best;
-  }, [facts, restOf]);
+  }, [facts, restOf, slot]);
 
   const stop = () => { if (anim.current != null) { cancelAnimationFrame(anim.current); anim.current = null; } };
 
@@ -125,10 +238,15 @@ export function OneAtATimeList({ facts }: { facts: readonly FactSummary[] }) {
    * at the speed it had, toward the new place — so the landing never moves.
    * Under reduced motion the card is placed at once.
    */
-  const glideTo = useCallback((factId: number, v0 = 0) => {
+  const glideTo = useCallback((factId: number, v0 = 0, dir = 0) => {
     stop();
     if (pageZoomed()) return; // the page is the reader's to pan
-    let to = restOf(factId);
+    // A short screen's bars go with the direction of travel, set before the
+    // resting place is read so it is read for the state they are moving to.
+    if (page.slidesBars && isShortScreen() && dir !== 0) setChromeHidden(dir > 0 && facts[0]?.id !== factId);
+    // Bars that stay put are measured once, not on every frame.
+    const at = page.slidesBars ? undefined : slot();
+    let to = restOf(factId, at);
     if (to == null) return;
     currentId.current = factId;
     if (scrollBehavior() === "auto") { window.scrollTo(0, to); placed.current = { id: factId, to }; return; } // less motion asked for
@@ -136,7 +254,7 @@ export function OneAtATimeList({ facts }: { facts: readonly FactSummary[] }) {
     let x0 = window.scrollY - to, v = v0, start = performance.now();
     glideV.current = v0;
     const step = (now: number) => {
-      const fresh = restOf(factId);
+      const fresh = restOf(factId, at);
       if (fresh != null && Math.abs(fresh - to!) > 0.5) { to = fresh; x0 = window.scrollY - to; v0 = v; start = now; }
       // Never before the release: a frame's time is when the frame began, which can be a
       // little before the finger lifted, and the spring run back in time steps backwards (Issue #2173).
@@ -154,15 +272,17 @@ export function OneAtATimeList({ facts }: { facts: readonly FactSummary[] }) {
       anim.current = requestAnimationFrame(step);
     };
     anim.current = requestAnimationFrame(step);
-  }, [restOf]);
+  }, [restOf, slot, facts, page]);
 
   useEffect(() => {
-    // Nothing to step through: the page is any page.
-    if (facts.length < 2) return;
+    // Off: none of the list's own gestures, snapping or repositioning, and the
+    // bars are shown.
+    if (off) { stop(); if (page.slidesBars) setChromeHidden(false); currentId.current = null; return; }
     const firstRest = () => restOf(facts[0]?.id);
+    const lastRest = () => restOf(facts[facts.length - 1]?.id);
     // Below the last card (Load more and the foot of the list), scrolling is free …
     const pastEnd = () => {
-      const last = restOf(facts[facts.length - 1]?.id);
+      const last = lastRest();
       return last != null && window.scrollY > last + AT_REST_PX;
     };
     // … and above the first (the strip, the top of the page).
@@ -170,17 +290,22 @@ export function OneAtATimeList({ facts }: { facts: readonly FactSummary[] }) {
       const first = firstRest();
       return first != null && window.scrollY < first - AT_REST_PX;
     };
-    /** The last fact is at rest, or the page is past it. */
+    /** The last card is at rest, or the page is past it. */
     const atLast = () => {
-      const last = restOf(facts[facts.length - 1]?.id);
+      const last = lastRest();
       return last != null && window.scrollY >= last - AT_REST_PX;
+    };
+    // The first card whole on screen, above the bottom navigation where there is one.
+    const firstWhole = () => {
+      const el = cards.current.get(facts[0]?.id ?? -1);
+      return !!el && el.getBoundingClientRect().bottom <= window.innerHeight - bottomNavHeight();
     };
     let idle: number | undefined;
     let gesture: {
       y0: number; x0: number; scroll0: number; startIdx: number;
       /** The card the drag is anchored to, and where it sat in the document when the finger went down. */
       anchorId: number; anchorTop0: number;
-      atFirst: boolean; atLast: boolean; vertical: boolean | null; samples: { t: number; y: number }[];
+      atOrAboveFirst: boolean; atLast: boolean; vertical: boolean | null; samples: { t: number; y: number }[];
     } | null = null;
     const docTop = (id: number) => (cards.current.get(id)?.getBoundingClientRect().top ?? 0) + window.scrollY;
 
@@ -208,7 +333,8 @@ export function OneAtATimeList({ facts }: { facts: readonly FactSummary[] }) {
     // back out is not snapped under the fingers. At rest again unzoomed, the
     // list settles on the nearest card.
     let pinching = false;
-    // A finger scrolling the page natively may rest mid-way: nothing settles under it.
+    // With open ends a finger may be scrolling the page natively and rest
+    // mid-way: nothing settles under it.
     let touching = false, scrolledUnderFinger = false;
     let zoomed = pageZoomed();
     const onZoom = () => {
@@ -242,9 +368,11 @@ export function OneAtATimeList({ facts }: { facts: readonly FactSummary[] }) {
     const onScroll = () => {
       window.clearTimeout(idle);
       if (pageZoomed()) return;
+      // Free above the first card, a short screen's bars are always shown.
+      if (page.slidesBars && chromeHidden() && isShortScreen() && (window.scrollY <= 0 || aboveStart())) setChromeHidden(false);
       if (gesture || anim.current != null) return;
-      // Out of the list the reader has left its cards: a late picture there moves nothing.
-      if (aboveStart() || pastEnd()) currentId.current = null;
+      // Out of an open end the reader has left the list: a late picture there moves nothing.
+      if (page.openEnds && currentId.current != null && (aboveStart() || pastEnd())) currentId.current = null;
       if (released.current) return;
       if (held) { scrolledWhileHeld = true; return; }
       if (touching) { scrolledUnderFinger = true; return; }
@@ -267,9 +395,9 @@ export function OneAtATimeList({ facts }: { facts: readonly FactSummary[] }) {
     const aroundList = (t: Touch, target: EventTarget | null) => {
       const list = listRef.current;
       if (!list || !(target instanceof Element) || window.matchMedia?.(PHONE_QUERY).matches !== false) return false;
-      if (pageLocked() || aboveStart() || pastEnd()) return false;
+      if (pageLocked() || pastEnd() || (page.openEnds && aboveStart())) return false;
       if (target.closest(OWN_SURFACE) || scrollsItself(target, 1) || scrollsItself(target, -1)) return false;
-      if (t.clientY <= topBarsHeight()) return !target.closest("[data-bottom-nav]");
+      if (t.clientY <= Math.max(barsFoot(), page.barFootNow?.() ?? 0)) return !target.closest("[data-bottom-nav]");
       const r = list.getBoundingClientRect();
       if (t.clientX >= r.left && t.clientX <= r.right) return false;
       if (t.clientY <= r.top || t.clientY >= r.bottom) return false;
@@ -277,22 +405,25 @@ export function OneAtATimeList({ facts }: { facts: readonly FactSummary[] }) {
     };
     const down = (e: TouchEvent) => {
       const t = e.touches[0];
-      touching = true; scrolledUnderFinger = false;
       pinching = e.touches.length > 1;
+      if (page.openEnds) { touching = true; scrolledUnderFinger = false; }
       if (pinching || pageZoomed()) { stop(); gesture = null; return; }
       const inList = e.target instanceof Node && listRef.current?.contains(e.target);
       if (!t || !(inList || aroundList(t, e.target))) { gesture = null; return; }
       stop(); // a finger catches the glide
-      // Above the first fact's resting place, or past the last's, the page is
-      // the browser's, momentum included; a page within a swipe's least travel
-      // of the first is at it (Issue #1778).
+      // A page closer to the first card's resting place than a swipe's own
+      // least travel is at the first card: a tablet's page loads 12px above
+      // it, and entering the list from there only glided those 12px, which
+      // read as the swipe bouncing back (Issue #1778). Further above (the
+      // strip on screen) the first swipe still brings the first card to rest.
       const first = firstRest();
-      if (pastEnd() || (first != null && first - window.scrollY > SWIPE_MIN_PX)) { gesture = null; return; }
-      const startIdx = nearest();
-      const anchorId = facts[startIdx]?.id ?? -1;
+      const above = aboveStart() && first != null && first - window.scrollY > SWIPE_MIN_PX;
+      if (page.openEnds && (above || pastEnd())) { gesture = null; return; } // the page's, momentum included
+      const startIdx = above ? -1 : nearest();
+      const anchorId = facts[Math.max(0, startIdx)]?.id ?? -1;
       gesture = {
         y0: t.clientY, x0: t.clientX, scroll0: window.scrollY, startIdx, anchorId, anchorTop0: docTop(anchorId),
-        atFirst: first != null && window.scrollY <= first + AT_REST_PX, atLast: atLast(),
+        atOrAboveFirst: first != null && window.scrollY <= first + AT_REST_PX, atLast: page.openEnds && atLast(),
         vertical: null, samples: [{ t: e.timeStamp, y: t.clientY }],
       };
     };
@@ -303,8 +434,10 @@ export function OneAtATimeList({ facts }: { facts: readonly FactSummary[] }) {
         const dx = Math.abs(t.clientX - gesture.x0), dy = Math.abs(t.clientY - gesture.y0);
         if (dx < 4 && dy < 4) return;
         gesture.vertical = dy >= dx;
-        // Outward from the first or last fact, the swipe is the browser's, start to finish.
-        if (gesture.vertical && (t.clientY > gesture.y0 ? gesture.atFirst : gesture.atLast)) {
+        // The page going down from the first card is the browser's, start to
+        // finish; and, where the ends are open, going up from the last.
+        const fingerDown = t.clientY > gesture.y0;
+        if (gesture.vertical && (swipeIsBrowsers({ atOrAboveFirst: gesture.atOrAboveFirst, fingerDown }) || (gesture.atLast && !fingerDown))) {
           gesture = null;
           currentId.current = null;
           return;
@@ -322,16 +455,17 @@ export function OneAtATimeList({ facts }: { facts: readonly FactSummary[] }) {
     const up = (e: TouchEvent) => {
       const g = gesture;
       gesture = null;
-      if (e.touches.length === 0) { touching = false; if (scrolledUnderFinger) armSnap(); }
+      if (touching && e.touches.length === 0) { touching = false; if (scrolledUnderFinger) armSnap(); }
       if (pinching && e.touches.length === 0) { pinching = false; armSnap(); }
       if (!g?.vertical) return;
       const last = g.samples[g.samples.length - 1]!;
       const first = g.samples.find((s) => last.t - s.t <= VELOCITY_WINDOW_MS) ?? last;
       const stale = e.timeStamp - last.t > VELOCITY_WINDOW_MS; // held still before lifting
       const v = stale || last.t === first.t ? 0 : (first.y - last.y) / (last.t - first.t);
+      if (!page.openEnds && pastEnd() && v >= 0) return;
       const target = swipeTarget({ dy: g.y0 - last.y, v, startIdx: g.startIdx, count: facts.length });
       const f = target == null ? undefined : facts[target];
-      if (f) glideTo(f.id, v);
+      if (f) glideTo(f.id, v, target! - g.startIdx);
     };
 
     /** The card the list is at now: the one at rest or being glided to, else the nearest. */
@@ -339,15 +473,22 @@ export function OneAtATimeList({ facts }: { facts: readonly FactSummary[] }) {
       const i = currentId.current == null ? -1 : facts.findIndex((f) => f.id === currentId.current);
       return i >= 0 && (anim.current != null || Math.abs((restOf(currentId.current!) ?? -1e9) - window.scrollY) <= AT_REST_PX) ? i : nearest();
     };
-    // Once a glide the list started is running, the card it is going to is
-    // where the next move starts, however near the top the page still is.
-    const target = (dir: number, idx: number, fresh: boolean, released: boolean): number | "free" => {
-      const to = pageTarget({ dir, idx, count: facts.length, released, aboveStart: fresh && aboveStart(), pastEnd: fresh && pastEnd() });
-      // A card the page's foot already holds in place is no move at all.
-      if (to !== "free" && fresh && Math.abs((restOf(facts[to]!.id) ?? 0) - window.scrollY) <= 1) return "free";
+    // Above the first card, a move down enters the list; once a glide the
+    // list started is running, the card it is going to is where the next
+    // move starts, however near the top the page still is (PR #1759 round 1).
+    const entering = () => anim.current == null;
+    /** Where a move from card `idx` goes; `first`: the first of its gesture's moves, made from where the page is. */
+    const moveFrom = (idx: number, dir: number, first: boolean, released: boolean) => {
+      const here = first && entering();
+      const to = pageTarget({
+        dir, idx, count: facts.length, released, aboveStart: here && aboveStart(), pastEnd: first && pastEnd(),
+        firstWhole: !page.openEnds && here && firstWhole(),
+      });
+      // A card the foot of the page already holds in place is no move at all.
+      if (page.openEnds && to !== "free" && here && Math.abs((restOf(facts[to]!.id) ?? 0) - window.scrollY) <= 1) return "free";
       return to;
     };
-    const targetFor = (dir: number, released: boolean) => target(dir, currentIdx(), anim.current == null, released);
+    const targetFor = (dir: number, released: boolean) => moveFrom(currentIdx(), dir, true, released);
 
     // A wheel or trackpad gesture: classified on its first event, then owned
     // to its end. A smooth one (a trackpad) that is the list's moves one card
@@ -423,11 +564,11 @@ export function OneAtATimeList({ facts }: { facts: readonly FactSummary[] }) {
         const dir = Math.sign(dy);
         let to: number | "free" = "free";
         for (let i = 0, at = currentIdx(); i < clicks; i++) {
-          const next = target(dir, at, i === 0 && anim.current == null, false);
+          const next = moveFrom(at, dir, i === 0, false);
           if (next === "free") break;
           to = at = next;
         }
-        if (to !== "free") glideTo(facts[to]!.id, anim.current != null && Math.sign(glideV.current) === dir ? glideV.current : 0);
+        if (to !== "free") glideTo(facts[to]!.id, anim.current != null && Math.sign(glideV.current) === dir ? glideV.current : 0, dir);
         return;
       }
       if (wheel.moved) return;
@@ -437,7 +578,7 @@ export function OneAtATimeList({ facts }: { facts: readonly FactSummary[] }) {
       const to = targetFor(dir, false);
       wheel.moved = true;
       wheel.dir = dir;
-      if (to !== "free") glideTo(facts[to]!.id);
+      if (to !== "free") glideTo(facts[to]!.id, 0, dir);
     };
 
     // The arrow, Page and space keys, when nothing focused keeps its own keys.
@@ -451,7 +592,7 @@ export function OneAtATimeList({ facts }: { facts: readonly FactSummary[] }) {
       const to = targetFor(dir, released.current || own);
       if (to === "free") return;
       e.preventDefault();
-      glideTo(facts[to]!.id);
+      glideTo(facts[to]!.id, 0, dir);
     };
 
     // A card that changes height while the list is at rest (a late picture
@@ -505,26 +646,10 @@ export function OneAtATimeList({ facts }: { facts: readonly FactSummary[] }) {
       window.clearTimeout(idle);
       stop();
     };
-  }, [facts, glideTo, nearest, restOf]);
+  }, [facts, listRef, cards, page, glideTo, nearest, restOf, barsFoot, off]);
 
-  // The room a card at rest has between the site's bars, less the gaps and the
-  // next card's peek (none on a short screen), for a card to size itself by.
-  // Not read while the page is zoomed (Issue #2079).
-  useEffect(() => {
-    const measure = () => {
-      if (pageZoomed()) return;
-      const spare = isShortScreen() ? slotGap() : LIST_GAP + PEEK_PX;
-      const room = window.innerHeight - topBarsHeight() - bottomNavHeight() - slotGap() - spare;
-      listRef.current?.style.setProperty("--hero-room", `${Math.max(0, room)}px`);
-    };
-    measure();
-    window.addEventListener("resize", measure);
-    window.visualViewport?.addEventListener("resize", measure); // zoomed back out
-    return () => {
-      window.removeEventListener("resize", measure);
-      window.visualViewport?.removeEventListener("resize", measure);
-    };
-  }, []);
+  // Leaving the page (or the list) always brings a short screen's bars back.
+  useEffect(() => () => { if (page.slidesBars) setChromeHidden(false); }, [page]);
 
   // Closing comments with a mouse or keyboard returns the list to a card; on
   // touch the next swipe does that, as before.
@@ -532,20 +657,8 @@ export function OneAtATimeList({ facts }: { facts: readonly FactSummary[] }) {
   useEffect(() => {
     const closed = wasOpen.current && !commentsOpen;
     wasOpen.current = commentsOpen;
-    if (!closed || facts.length < 2 || typeof window.matchMedia !== "function" || !window.matchMedia("(pointer: fine)").matches) return;
+    if (!closed || off || typeof window.matchMedia !== "function" || !window.matchMedia("(pointer: fine)").matches) return;
     const f = facts[nearest()];
     if (f) glideTo(f.id);
-  }, [commentsOpen, facts, glideTo, nearest]);
-
-  const pictures = useHeroPictures(facts.map((f) => f.id));
-
-  return (
-    <div ref={listRef} className="mx-auto flex w-full max-w-[632px] flex-col gap-4" data-testid="fact-card-list" data-one-at-a-time="">
-      {facts.map((fact) => (
-        <div key={fact.id} ref={(el) => { if (el) cards.current.set(fact.id, el); else cards.current.delete(fact.id); }}>
-          <HeroFactCard fact={fact} showRank={false} picture={pictures.get(fact.id)} />
-        </div>
-      ))}
-    </div>
-  );
+  }, [commentsOpen, facts, page, glideTo, nearest, off]);
 }
