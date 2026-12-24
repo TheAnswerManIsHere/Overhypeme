@@ -271,9 +271,22 @@ export async function purgeChildSafetyEvidence(deleter: EvidenceDeleter = defaul
   return out;
 }
 
+/**
+ * Joins the queue for a case, before its row is locked: asked for by
+ * everything that decides on a case or its evidence. A row lock alone is not a
+ * queue. When it is let go, one asked for that moment can be granted before
+ * one that has been waiting, so a hold placed while the first of two files was
+ * being deleted could lose the second (Issue #2266). This is granted in the
+ * order asked, and ends with the transaction.
+ */
+export async function queueForCase(tx: Tx, id: number): Promise<void> {
+  await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${`child-safety-case:${id}`}))`);
+}
+
 /** Deletes one file of a due case: `more` when others are still held, `deleted` with the last. */
 async function purgeNextFile(id: number, deleter: EvidenceDeleter): Promise<"more" | "deleted" | "skipped"> {
   return db.transaction(async (tx) => {
+    await queueForCase(tx, id);
     const [row] = await tx.select().from(ncmecReportsTable).where(and(eq(ncmecReportsTable.id, id), isPurgeDueSql)).for("update");
     if (!row) return "skipped";
     const evidence = await readCaseEvidence(tx, row);
@@ -494,6 +507,7 @@ export async function recordFiling(
   }
 
   await db.transaction(async (tx) => {
+    await queueForCase(tx, reportId);
     const [before] = await tx.select().from(ncmecReportsTable).where(eq(ncmecReportsTable.id, reportId)).for("update");
     if (!before) throw new SafetyCaseError(404, "No such case.");
     if (before.submissionStatus === "not_reportable") throw new SafetyCaseError(409, "This case was recorded as not reportable.");
@@ -584,6 +598,7 @@ export async function takeManualHandling(reportId: number, reason: string, actor
   const why = reason.trim();
   if (!why) throw new SafetyCaseError(400, "Say why this case is being filed by hand.");
   await db.transaction(async (tx) => {
+    await queueForCase(tx, reportId);
     const [before] = await tx.select().from(ncmecReportsTable).where(eq(ncmecReportsTable.id, reportId)).for("update");
     if (!before) throw new SafetyCaseError(404, "No such case.");
     if (!MANUAL_HANDLING_STATUSES.has(before.submissionStatus)) {
@@ -603,6 +618,7 @@ export async function resumeAutomatic(reportId: number, reason: string, actor: S
   const why = reason.trim();
   if (!why) throw new SafetyCaseError(400, "Say why automatic filing should resume.");
   await db.transaction(async (tx) => {
+    await queueForCase(tx, reportId);
     const [before] = await tx.select().from(ncmecReportsTable).where(eq(ncmecReportsTable.id, reportId)).for("update");
     if (!before) throw new SafetyCaseError(404, "No such case.");
     if (!before.manualHandlingSince) throw new SafetyCaseError(409, "This case is not in manual handling.");
@@ -623,6 +639,7 @@ export async function setHold(reportId: number, place: boolean, reason: string, 
   const why = reason.trim();
   if (!why) throw new SafetyCaseError(400, place ? "Say why the evidence must be held." : "Say why the hold is being released.");
   await db.transaction(async (tx) => {
+    await queueForCase(tx, reportId);
     const [before] = await tx.select().from(ncmecReportsTable).where(eq(ncmecReportsTable.id, reportId)).for("update");
     if (!before) throw new SafetyCaseError(404, "No such case.");
     const onHold = isOnHold(before);
