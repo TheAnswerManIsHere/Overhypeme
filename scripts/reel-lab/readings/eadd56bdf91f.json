@@ -1,0 +1,30 @@
+{
+  "gag": "g3",
+  "account": "Two shots. First, a very wide locked-off view across a city street: a long empty kerb space between a red hatchback and a white van, and a man in a brown coat biting a sandwich on the pavement. A full-size diesel locomotive with two carriages skids sideways down the tarmac, sparks flying from its wheels, swings its tail in and slides backwards into the space like a parallel-parking car, stopping with a hand's width at each end and dwarfing both vehicles. A screech, a thump, a hiss of air brakes. At 5.5 seconds it cuts to a medium view of the cab window. Alex, in a navy work jacket, leans out, checks ahead, checks behind and gives a small satisfied nod. Below, the man has stopped chewing, sandwich halfway to his mouth, which is where it ends. No voices, music or text.",
+  "marks": [
+    {
+      "statement": "There are no rails on the street",
+      "mark": "absent"
+    },
+    {
+      "statement": "A full-size locomotive with two carriages slides sideways with sparks at its wheels",
+      "mark": "yes"
+    },
+    {
+      "statement": "It ends up in the space between the red hatchback and the white van without touching either",
+      "mark": "yes"
+    },
+    {
+      "statement": "The train is far larger than the cars beside it",
+      "mark": "yes"
+    },
+    {
+      "statement": "Alex leans out of the cab window and nods once",
+      "mark": "yes"
+    },
+    {
+      "statement": "The man with the sandwich has stopped eating",
+      "mark": "yes"
+    }
+  ]
+}

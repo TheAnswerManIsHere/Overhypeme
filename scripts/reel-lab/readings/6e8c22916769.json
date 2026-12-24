@@ -1,0 +1,30 @@
+{
+  "gag": "g8b",
+  "account": "A locked medium-wide shot in a tidy bedroom: a woman in a pale blue shirt with rolled sleeves stands at the foot of the bed; a person in a grey jumper sits on it beside a crumpled white fitted sheet, with a laundry basket nearby. She lifts a fitted sheet from the basket, its elastic corners sagging, and snaps it out once at arm's length with a sharp crack. Hard cut to a close view of the bedspread: her two hands set down the sheet as a perfect flat square next to the crumpled ball, with a soft pat. The seated person leans into the frame, looks at the crumpled one, then at the square, and it ends there. No speech, music or text; the camera never moves.\nUnclear: the folding is never seen, so it reads either as one snap magically folding the sheet or as time skipped by the cut.\nUnclear: the close view lasts until 5 s and the next beat runs 5 to 7 s with no cut, so the person leans into the same close shot, which may only show them partly.",
+  "marks": [
+    {
+      "statement": "The sheet starts loose, with puckered elastic corners",
+      "mark": "yes"
+    },
+    {
+      "statement": "Alex snaps it out once",
+      "mark": "yes"
+    },
+    {
+      "statement": "There is a cut straight from the snap to the finished square",
+      "mark": "yes"
+    },
+    {
+      "statement": "The result is a flat, square, crisp folded sheet",
+      "mark": "yes"
+    },
+    {
+      "statement": "The crumpled sheet and the folded one are in the same frame",
+      "mark": "yes"
+    },
+    {
+      "statement": "The second person looks from one to the other",
+      "mark": "yes"
+    }
+  ]
+}
