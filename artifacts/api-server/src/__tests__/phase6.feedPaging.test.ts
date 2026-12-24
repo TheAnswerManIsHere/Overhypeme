@@ -65,50 +65,47 @@ async function cleanup() {
   if (factIds.length) await db.delete(factsTable).where(inArray(factsTable.id, factIds));
   await db.delete(hashtagsTable).where(like(hashtagsTable.name, `tpg%${RUN}`));
 }
-// One suite, so the hooks below apply to this file alone: a shard runs many files in one process.
-describe("feed paging", () => {
-  // One process runs a whole shard, so a hook at file level would reach every file in it.
-  describe("phase6.feedPaging", () => {
-  before(cleanup);
-  after(async () => { await cleanup(); });
+// One process runs a whole shard, so a hook at file level would reach every file in it.
+describe("phase6.feedPaging", () => {
+before(cleanup);
+after(async () => { await cleanup(); });
 
-  describe("Load more: paging by offset", () => {
-    it("reaches every fact exactly once in newest, top, trending and discover, with ties on the sort key", async () => {
-      const app = makeApp();
-      for (let i = 0; i < 5; i++) await fact();
-      // Every fact ties on creation time, on Wilson and on heat (so all are on
-      // Hot Now), so only the id orders them.
-      const at = new Date("2026-01-01T00:00:00Z");
-      await db.update(factsTable).set({ createdAt: at, wilsonScore: 0.5, heat: 1, heatAt: at }).where(inArray(factsTable.id, factIds));
-      for (const sort of ["newest", "top", "trending", "discover"]) {
-        const { ids, totals } = await allPages(app, { search: TOKEN, sort, seed: "12345" }, 2);
-        assert.deepEqual([...ids].sort((a, b) => a - b), [...factIds].sort((a, b) => a - b), `${sort}: every fact, each once`);
-        assert.ok(totals.every((t) => t === 5), `${sort}: every page reports the whole list's total (${totals.join(",")})`);
-      }
-    });
+describe("Load more: paging by offset", () => {
+  it("reaches every fact exactly once in newest, top, trending and discover, with ties on the sort key", async () => {
+    const app = makeApp();
+    for (let i = 0; i < 5; i++) await fact();
+    // Every fact ties on creation time, on Wilson and on heat (so all are on
+    // Hot Now), so only the id orders them.
+    const at = new Date("2026-01-01T00:00:00Z");
+    await db.update(factsTable).set({ createdAt: at, wilsonScore: 0.5, heat: 1, heatAt: at }).where(inArray(factsTable.id, factIds));
+    for (const sort of ["newest", "top", "trending", "discover"]) {
+      const { ids, totals } = await allPages(app, { search: TOKEN, sort, seed: "12345" }, 2);
+      assert.deepEqual([...ids].sort((a, b) => a - b), [...factIds].sort((a, b) => a - b), `${sort}: every fact, each once`);
+      assert.ok(totals.every((t) => t === 5), `${sort}: every page reports the whole list's total (${totals.join(",")})`);
+    }
   });
+});
 
-  describe("Home's tag filter, on the server", () => {
-    it("several tags list the facts carrying all of them; one tag lists all of its own; an unknown tag lists nothing", async () => {
-      const app = makeApp();
-      const both = await fact();
-      const onlyA = await fact();
-      const onlyB = await fact();
-      await tag(tagNames[0]!, [both, onlyA]);
-      await tag(tagNames[1]!, [both, onlyB]);
+describe("Home's tag filter, on the server", () => {
+  it("several tags list the facts carrying all of them; one tag lists all of its own; an unknown tag lists nothing", async () => {
+    const app = makeApp();
+    const both = await fact();
+    const onlyA = await fact();
+    const onlyB = await fact();
+    await tag(tagNames[0]!, [both, onlyA]);
+    await tag(tagNames[1]!, [both, onlyB]);
 
-      const all = await allPages(app, { hashtag: tagNames.join(","), sort: "newest" }, 1);
-      assert.deepEqual(all.ids, [both]);
-      assert.ok(all.totals.every((t) => t === 1), `the total is the filter's, not the first tag's (${all.totals.join(",")})`);
+    const all = await allPages(app, { hashtag: tagNames.join(","), sort: "newest" }, 1);
+    assert.deepEqual(all.ids, [both]);
+    assert.ok(all.totals.every((t) => t === 1), `the total is the filter's, not the first tag's (${all.totals.join(",")})`);
 
-      const one = await allPages(app, { hashtag: tagNames[0]!, sort: "newest" }, 1);
-      assert.deepEqual([...one.ids].sort((a, b) => a - b), [both, onlyA].sort((a, b) => a - b));
-      assert.ok(one.totals.every((t) => t === 2));
+    const one = await allPages(app, { hashtag: tagNames[0]!, sort: "newest" }, 1);
+    assert.deepEqual([...one.ids].sort((a, b) => a - b), [both, onlyA].sort((a, b) => a - b));
+    assert.ok(one.totals.every((t) => t === 2));
 
-      const unknown = await request(app).get("/facts").query({ hashtag: `${tagNames[0]},tpgnone${RUN}` });
-      assert.equal(unknown.status, 200);
-      assert.deepEqual([unknown.body.facts.length, unknown.body.total], [0, 0]);
-    });
+    const unknown = await request(app).get("/facts").query({ hashtag: `${tagNames[0]},tpgnone${RUN}` });
+    assert.equal(unknown.status, 200);
+    assert.deepEqual([unknown.body.facts.length, unknown.body.total], [0, 0]);
   });
-  });
+});
 });

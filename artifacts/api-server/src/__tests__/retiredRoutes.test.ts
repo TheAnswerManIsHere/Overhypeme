@@ -104,73 +104,70 @@ const adminId = `t_retired_${randomUUID()}`;
 const app = createApp();
 let sid: string;
 
-// One suite, so the hooks below apply to this file alone: a shard runs many files in one process.
-describe("retired routes", () => {
-  // One process runs a whole shard, so a hook at file level would reach every file in it.
-  describe("retiredRoutes", () => {
-  before(async () => {
-    await db.insert(usersTable).values({
-      id: adminId, email: `${adminId}@test.local`, isAdmin: true, membershipTier: "legendary",
-      emailVerifiedAt: new Date(), onboardingCompletedAt: new Date(),
-    });
-    await acceptCurrentLegal(adminId);
-    sid = await createSession({ user: { id: adminId, membershipTier: "legendary" } as unknown as SessionData["user"], access_token: "test-token", isAdmin: true }, adminId);
+// One process runs a whole shard, so a hook at file level would reach every file in it.
+describe("retiredRoutes", () => {
+before(async () => {
+  await db.insert(usersTable).values({
+    id: adminId, email: `${adminId}@test.local`, isAdmin: true, membershipTier: "legendary",
+    emailVerifiedAt: new Date(), onboardingCompletedAt: new Date(),
   });
-  after(async () => { await db.delete(usersTable).where(eq(usersTable.id, adminId)); });
+  await acceptCurrentLegal(adminId);
+  sid = await createSession({ user: { id: adminId, membershipTier: "legendary" } as unknown as SessionData["user"], access_token: "test-token", isAdmin: true }, adminId);
+});
+after(async () => { await db.delete(usersTable).where(eq(usersTable.id, adminId)); });
 
-  const MEME_LINKS = ["/api/memes/templates", "/api/memes/stock-photo?gender=person"];
+const MEME_LINKS = ["/api/memes/templates", "/api/memes/stock-photo?gender=person"];
 
-  /** What answered: nothing of ours, or a handler's status. */
-  async function answer(method: Method, url: string): Promise<string> {
-    const call = request(app)[method](url).set("Authorization", `Bearer ${sid}`);
-    const res = await (method === "get" ? call : call.send({}));
-    if (MEME_LINKS.includes(url) && res.status === 404 && res.body.error === "Meme not found") return "no handler";
-    return res.status === 404 && res.text.includes(`Cannot ${method.toUpperCase()} ${url.split("?")[0]}`) ? "no handler" : `a handler answered ${res.status}`;
+/** What answered: nothing of ours, or a handler's status. */
+async function answer(method: Method, url: string): Promise<string> {
+  const call = request(app)[method](url).set("Authorization", `Bearer ${sid}`);
+  const res = await (method === "get" ? call : call.send({}));
+  if (MEME_LINKS.includes(url) && res.status === 404 && res.body.error === "Meme not found") return "no handler";
+  return res.status === 404 && res.text.includes(`Cannot ${method.toUpperCase()} ${url.split("?")[0]}`) ? "no handler" : `a handler answered ${res.status}`;
+}
+
+describe("routes retired before launch", () => {
+  it("tells a handler's own 404 from an address nothing answers", async () => {
+    assert.equal(await answer("get", "/api/memes/no-such-meme"), "a handler answered 404");
+    assert.equal(await answer("get", "/api/no-such-route"), "no handler");
+  });
+
+  for (const [what, routes] of Object.entries(RETIRED)) {
+    it(`nothing answers for ${what}, even to an admin`, async () => {
+      const answered: string[] = [];
+      for (const [method, url] of routes) {
+        const a = await answer(method, url);
+        if (a !== "no handler") answered.push(`${method.toUpperCase()} ${url}: ${a}`);
+      }
+      assert.deepEqual(answered, []);
+    });
   }
+});
 
-  describe("routes retired before launch", () => {
-    it("tells a handler's own 404 from an address nothing answers", async () => {
-      assert.equal(await answer("get", "/api/memes/no-such-meme"), "a handler answered 404");
-      assert.equal(await answer("get", "/api/no-such-route"), "no handler");
-    });
-
-    for (const [what, routes] of Object.entries(RETIRED)) {
-      it(`nothing answers for ${what}, even to an admin`, async () => {
-        const answered: string[] = [];
-        for (const [method, url] of routes) {
-          const a = await answer(method, url);
-          if (a !== "no handler") answered.push(`${method.toUpperCase()} ${url}: ${a}`);
-        }
-        assert.deepEqual(answered, []);
-      });
-    }
+describe("what the removals left standing", () => {
+  const looks = [`${adminId}_on`, `${adminId}_off`];
+  let factId = 0;
+  after(async () => {
+    await db.delete(lookStylesTable).where(inArray(lookStylesTable.id, looks));
+    await db.delete(factsTable).where(eq(factsTable.id, factId));
   });
 
-  describe("what the removals left standing", () => {
-    const looks = [`${adminId}_on`, `${adminId}_off`];
-    let factId = 0;
-    after(async () => {
-      await db.delete(lookStylesTable).where(inArray(lookStylesTable.id, looks));
-      await db.delete(factsTable).where(eq(factsTable.id, factId));
-    });
-
-    it("a fact's page still carries its links", async () => {
-      factId = (await insertLiveFact({ text: "{NAME} out-pruned the orphans.", submittedById: adminId, enrichment: buildPlaceholderFactEnrichment() }, buildPlaceholderGag())).id;
-      await db.insert(externalLinksTable).values({ factId, url: "https://example.com/kept", addedById: adminId });
-      const res = await request(app).get(`/api/facts/${factId}`);
-      assert.equal(res.status, 200);
-      assert.deepEqual((res.body.links as Array<{ url: string }>).map((l) => l.url), ["https://example.com/kept"]);
-    });
-
-    it("the looks list has the active looks, without the prompt words only the server may see", async () => {
-      await db.insert(lookStylesTable).values(looks.map((id, i) => ({ id, label: "Test look", promptSuffix: "secret suffix", sortOrder: 9999, isActive: i === 0 })));
-      const res = await request(app).get("/api/look-styles");
-      assert.equal(res.status, 200);
-      const mine = (res.body as Array<Record<string, unknown>>).filter((s) => looks.includes(String(s.id)));
-      assert.deepEqual(mine.map((s) => s.id), [looks[0]]);
-      assert.equal(mine[0]!.label, "Test look");
-      assert.doesNotMatch(JSON.stringify(mine), /secret suffix/);
-    });
+  it("a fact's page still carries its links", async () => {
+    factId = (await insertLiveFact({ text: "{NAME} out-pruned the orphans.", submittedById: adminId, enrichment: buildPlaceholderFactEnrichment() }, buildPlaceholderGag())).id;
+    await db.insert(externalLinksTable).values({ factId, url: "https://example.com/kept", addedById: adminId });
+    const res = await request(app).get(`/api/facts/${factId}`);
+    assert.equal(res.status, 200);
+    assert.deepEqual((res.body.links as Array<{ url: string }>).map((l) => l.url), ["https://example.com/kept"]);
   });
+
+  it("the looks list has the active looks, without the prompt words only the server may see", async () => {
+    await db.insert(lookStylesTable).values(looks.map((id, i) => ({ id, label: "Test look", promptSuffix: "secret suffix", sortOrder: 9999, isActive: i === 0 })));
+    const res = await request(app).get("/api/look-styles");
+    assert.equal(res.status, 200);
+    const mine = (res.body as Array<Record<string, unknown>>).filter((s) => looks.includes(String(s.id)));
+    assert.deepEqual(mine.map((s) => s.id), [looks[0]]);
+    assert.equal(mine[0]!.label, "Test look");
+    assert.doesNotMatch(JSON.stringify(mine), /secret suffix/);
   });
+});
 });

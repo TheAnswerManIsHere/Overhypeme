@@ -82,29 +82,27 @@ async function cleanup() {
   await db.delete(usersTable).where(like(usersTable.id, `${USER_PREFIX}%`));
 }
 
-// One suite, so the hooks below apply to this file alone: a shard runs many files in one process.
-describe("lineage", () => {
-  // One process runs a whole shard, so a hook at file level would reach every file in it.
-  describe("phase3.lineage.integration", () => {
-  before(cleanup);
-  after(cleanup);
+// One process runs a whole shard, so a hook at file level would reach every file in it.
+describe("phase3.lineage.integration", () => {
+before(cleanup);
+after(cleanup);
 
-  describe("Phase 3 — lineage columns on upload_image_metadata", () => {
-    it("the migration added image_transform to memes", async () => {
-      const rows = await db.execute(sql`
+describe("Phase 3 — lineage columns on upload_image_metadata", () => {
+  it("the migration added image_transform to memes", async () => {
+    const rows = await db.execute(sql`
       SELECT column_name, data_type, character_maximum_length
       FROM information_schema.columns
       WHERE table_schema = current_schema()
         AND table_name = 'memes' AND column_name = 'image_transform'
     `);
-      assert.equal(rows.rows.length, 1);
-      const col = rows.rows[0] as { data_type: string; character_maximum_length: number | null };
-      assert.equal(col.data_type, "character varying");
-      assert.equal(col.character_maximum_length, 24);
-    });
+    assert.equal(rows.rows.length, 1);
+    const col = rows.rows[0] as { data_type: string; character_maximum_length: number | null };
+    assert.equal(col.data_type, "character varying");
+    assert.equal(col.character_maximum_length, 24);
+  });
 
-    it("the migration added all four lineage columns to upload_image_metadata", async () => {
-      const rows = await db.execute<{ column_name: string }>(sql`
+  it("the migration added all four lineage columns to upload_image_metadata", async () => {
+    const rows = await db.execute<{ column_name: string }>(sql`
       SELECT column_name
       FROM information_schema.columns
       WHERE table_schema = current_schema()
@@ -112,187 +110,186 @@ describe("lineage", () => {
         AND column_name IN ('transform','source_object_path','fact_id','transform_params_hash')
       ORDER BY column_name
     `);
-      const names = rows.rows.map((r) => r.column_name);
-      assert.deepEqual(names, ["fact_id", "source_object_path", "transform", "transform_params_hash"]);
-    });
+    const names = rows.rows.map((r) => r.column_name);
+    assert.deepEqual(names, ["fact_id", "source_object_path", "transform", "transform_params_hash"]);
+  });
 
-    it("the dedup index exists with the expected predicate", async () => {
-      const rows = await db.execute<{ indexdef: string }>(sql`
+  it("the dedup index exists with the expected predicate", async () => {
+    const rows = await db.execute<{ indexdef: string }>(sql`
       SELECT indexdef FROM pg_indexes
       WHERE schemaname = current_schema()
         AND tablename = 'upload_image_metadata' AND indexname = 'IDX_uim_pulid_dedup'
     `);
-      assert.equal(rows.rows.length, 1);
-      // Postgres normalizes the predicate; just confirm the discriminating bit.
-      assert.match(rows.rows[0]!.indexdef, /transform/);
-      assert.match(rows.rows[0]!.indexdef, /'pulid'/);
-    });
-
-    it("inserts a raw upload then a PuLID derivative; both round-trip with correct lineage", async () => {
-      const userId = await createTestUser();
-      const factId = await createTestFact(userId);
-
-      const sourcePath = `t/${randomUUID()}/source.jpg`;
-      await db.insert(uploadImageMetadataTable).values({
-        objectPath: sourcePath,
-        width: 1024,
-        height: 1024,
-        fileSizeBytes: 12345,
-        userId,
-        // No lineage fields → raw upload
-      });
-
-      const stylingPath = `t/${randomUUID()}/styled.jpg`;
-      await db.insert(uploadImageMetadataTable).values({
-        objectPath: stylingPath,
-        width: 1024,
-        height: 1024,
-        fileSizeBytes: 23456,
-        userId,
-        transform: "pulid",
-        sourceObjectPath: sourcePath,
-        factId,
-        transformParamsHash: "deadbeef",
-      });
-
-      const rows = await db
-        .select()
-        .from(uploadImageMetadataTable)
-        .where(eq(uploadImageMetadataTable.userId, userId));
-
-      const raw = rows.find((r) => r.objectPath === sourcePath)!;
-      const styled = rows.find((r) => r.objectPath === stylingPath)!;
-      assert.equal(raw.transform, null);
-      assert.equal(raw.factId, null);
-      assert.equal(styled.transform, "pulid");
-      assert.equal(styled.factId, factId);
-      assert.equal(styled.sourceObjectPath, sourcePath);
-      assert.equal(styled.transformParamsHash, "deadbeef");
-    });
-
-    it("rejects an invalid transform value via CHECK constraint", async () => {
-      const userId = await createTestUser();
-      await assert.rejects(
-        () =>
-          db.insert(uploadImageMetadataTable).values({
-            objectPath: `t/${randomUUID()}/bad.jpg`,
-            width: 1,
-            height: 1,
-            fileSizeBytes: 1,
-            userId,
-            transform: "totally-made-up",
-          }),
-        // Drizzle wraps the underlying pg error; constraint name isn't in the
-        // message string. The 23514 code (check_violation) is what we care about.
-        (err: unknown) => {
-          const e = err as { cause?: { code?: string }; code?: string; message?: string };
-          return e?.cause?.code === "23514"
-            || e?.code === "23514"
-            || /check\s*constraint|uim_transform_chk/i.test(e?.message ?? "");
-        },
-      );
-    });
+    assert.equal(rows.rows.length, 1);
+    // Postgres normalizes the predicate; just confirm the discriminating bit.
+    assert.match(rows.rows[0]!.indexdef, /transform/);
+    assert.match(rows.rows[0]!.indexdef, /'pulid'/);
   });
 
-  describe("Phase 3 — GET /users/me/uploads filters", () => {
-    it("default (no params) returns only raw uploads", async () => {
-      const userId = await createTestUser();
-      const sid = await bearerForUser(userId);
-      const factId = await createTestFact(userId);
+  it("inserts a raw upload then a PuLID derivative; both round-trip with correct lineage", async () => {
+    const userId = await createTestUser();
+    const factId = await createTestFact(userId);
 
-      const rawPath = `t/${randomUUID()}/raw.jpg`;
-      const aiPath  = `t/${randomUUID()}/ai.jpg`;
-      await db.insert(uploadImageMetadataTable).values([
-        { objectPath: rawPath, width: 100, height: 100, fileSizeBytes: 1, userId },
-        { objectPath: aiPath,  width: 200, height: 200, fileSizeBytes: 2, userId,
-          transform: "pulid", sourceObjectPath: rawPath, factId, transformParamsHash: "h" },
-      ]);
+    const sourcePath = `t/${randomUUID()}/source.jpg`;
+    await db.insert(uploadImageMetadataTable).values({
+      objectPath: sourcePath,
+      width: 1024,
+      height: 1024,
+      fileSizeBytes: 12345,
+      userId,
+      // No lineage fields → raw upload
+    });
 
+    const stylingPath = `t/${randomUUID()}/styled.jpg`;
+    await db.insert(uploadImageMetadataTable).values({
+      objectPath: stylingPath,
+      width: 1024,
+      height: 1024,
+      fileSizeBytes: 23456,
+      userId,
+      transform: "pulid",
+      sourceObjectPath: sourcePath,
+      factId,
+      transformParamsHash: "deadbeef",
+    });
+
+    const rows = await db
+      .select()
+      .from(uploadImageMetadataTable)
+      .where(eq(uploadImageMetadataTable.userId, userId));
+
+    const raw = rows.find((r) => r.objectPath === sourcePath)!;
+    const styled = rows.find((r) => r.objectPath === stylingPath)!;
+    assert.equal(raw.transform, null);
+    assert.equal(raw.factId, null);
+    assert.equal(styled.transform, "pulid");
+    assert.equal(styled.factId, factId);
+    assert.equal(styled.sourceObjectPath, sourcePath);
+    assert.equal(styled.transformParamsHash, "deadbeef");
+  });
+
+  it("rejects an invalid transform value via CHECK constraint", async () => {
+    const userId = await createTestUser();
+    await assert.rejects(
+      () =>
+        db.insert(uploadImageMetadataTable).values({
+          objectPath: `t/${randomUUID()}/bad.jpg`,
+          width: 1,
+          height: 1,
+          fileSizeBytes: 1,
+          userId,
+          transform: "totally-made-up",
+        }),
+      // Drizzle wraps the underlying pg error; constraint name isn't in the
+      // message string. The 23514 code (check_violation) is what we care about.
+      (err: unknown) => {
+        const e = err as { cause?: { code?: string }; code?: string; message?: string };
+        return e?.cause?.code === "23514"
+          || e?.code === "23514"
+          || /check\s*constraint|uim_transform_chk/i.test(e?.message ?? "");
+      },
+    );
+  });
+});
+
+describe("Phase 3 — GET /users/me/uploads filters", () => {
+  it("default (no params) returns only raw uploads", async () => {
+    const userId = await createTestUser();
+    const sid = await bearerForUser(userId);
+    const factId = await createTestFact(userId);
+
+    const rawPath = `t/${randomUUID()}/raw.jpg`;
+    const aiPath  = `t/${randomUUID()}/ai.jpg`;
+    await db.insert(uploadImageMetadataTable).values([
+      { objectPath: rawPath, width: 100, height: 100, fileSizeBytes: 1, userId },
+      { objectPath: aiPath,  width: 200, height: 200, fileSizeBytes: 2, userId,
+        transform: "pulid", sourceObjectPath: rawPath, factId, transformParamsHash: "h" },
+    ]);
+
+    const res = await request(makeApp())
+      .get("/users/me/uploads")
+      .set("authorization", `Bearer ${sid}`);
+    assert.equal(res.status, 200);
+    const paths: string[] = res.body.uploads.map((u: { objectPath: string }) => u.objectPath);
+    assert.equal(paths.length, 1);
+    assert.equal(paths[0], rawPath);
+  });
+
+  it("the AI-styling filters went with PuLID: transform=ai and transform=pulid fall back to raw uploads", async () => {
+    const userId = await createTestUser();
+    const sid = await bearerForUser(userId);
+    const factId = await createTestFact(userId);
+
+    const rawPath = `t/${randomUUID()}/raw.jpg`;
+    const pulidPath = `t/${randomUUID()}/p.jpg`;
+    await db.insert(uploadImageMetadataTable).values([
+      { objectPath: rawPath, width: 1, height: 1, fileSizeBytes: 1, userId },
+      { objectPath: pulidPath, width: 1, height: 1, fileSizeBytes: 1, userId,
+        transform: "pulid", sourceObjectPath: rawPath, factId, transformParamsHash: "h1" },
+    ]);
+
+    for (const transform of ["ai", "pulid", "all"]) {
       const res = await request(makeApp())
-        .get("/users/me/uploads")
+        .get(`/users/me/uploads?transform=${transform}`)
         .set("authorization", `Bearer ${sid}`);
       assert.equal(res.status, 200);
       const paths: string[] = res.body.uploads.map((u: { objectPath: string }) => u.objectPath);
-      assert.equal(paths.length, 1);
-      assert.equal(paths[0], rawPath);
-    });
-
-    it("the AI-styling filters went with PuLID: transform=ai and transform=pulid fall back to raw uploads", async () => {
-      const userId = await createTestUser();
-      const sid = await bearerForUser(userId);
-      const factId = await createTestFact(userId);
-
-      const rawPath = `t/${randomUUID()}/raw.jpg`;
-      const pulidPath = `t/${randomUUID()}/p.jpg`;
-      await db.insert(uploadImageMetadataTable).values([
-        { objectPath: rawPath, width: 1, height: 1, fileSizeBytes: 1, userId },
-        { objectPath: pulidPath, width: 1, height: 1, fileSizeBytes: 1, userId,
-          transform: "pulid", sourceObjectPath: rawPath, factId, transformParamsHash: "h1" },
-      ]);
-
-      for (const transform of ["ai", "pulid", "all"]) {
-        const res = await request(makeApp())
-          .get(`/users/me/uploads?transform=${transform}`)
-          .set("authorization", `Bearer ${sid}`);
-        assert.equal(res.status, 200);
-        const paths: string[] = res.body.uploads.map((u: { objectPath: string }) => u.objectPath);
-        assert.deepEqual(paths, [rawPath], `transform=${transform} lists only the raw upload`);
-      }
-    });
-
-    it("response shape includes the four new lineage fields", async () => {
-      const userId = await createTestUser();
-      const sid = await bearerForUser(userId);
-
-      await db.insert(uploadImageMetadataTable).values({
-        objectPath: `t/${randomUUID()}/r.jpg`,
-        width: 1, height: 1, fileSizeBytes: 1, userId,
-      });
-
-      const res = await request(makeApp())
-        .get("/users/me/uploads")
-        .set("authorization", `Bearer ${sid}`);
-      assert.equal(res.status, 200);
-      const row = res.body.uploads[0];
-      assert.ok("transform" in row, "transform field must be present");
-      assert.ok("sourceObjectPath" in row, "sourceObjectPath field must be present");
-      assert.ok("factId" in row, "factId field must be present");
-      assert.ok("transformParamsHash" in row, "transformParamsHash field must be present");
-    });
+      assert.deepEqual(paths, [rawPath], `transform=${transform} lists only the raw upload`);
+    }
   });
 
-  describe("Phase 3 — memes.image_transform", () => {
-    it("accepts NULL, 'pulid', and 'pulid_fallback_text' but rejects garbage", async () => {
-      const userId = await createTestUser();
-      const factId = await createTestFact(userId);
-      const slug = () => randomUUID().replace(/-/g, "").slice(0, 12);
+  it("response shape includes the four new lineage fields", async () => {
+    const userId = await createTestUser();
+    const sid = await bearerForUser(userId);
 
-      // Three valid inserts.
-      await db.insert(memesTable).values([
-        { factId, templateId: "tpl", imageUrl: "https://e/a.jpg", permalinkSlug: slug(), createdById: userId, imageTransform: null },
-        { factId, templateId: "tpl", imageUrl: "https://e/b.jpg", permalinkSlug: slug(), createdById: userId, imageTransform: "pulid" },
-        { factId, templateId: "tpl", imageUrl: "https://e/c.jpg", permalinkSlug: slug(), createdById: userId, imageTransform: "pulid_fallback_text" },
-      ]);
-
-      // One invalid insert.
-      await assert.rejects(
-        () =>
-          db.insert(memesTable).values({
-            factId,
-            templateId: "tpl",
-            imageUrl: "https://e/x.jpg",
-            permalinkSlug: slug(),
-            createdById: userId,
-            imageTransform: "not-a-real-transform",
-          }),
-        (err: unknown) => {
-          const e = err as { cause?: { code?: string }; code?: string; message?: string };
-          return e?.cause?.code === "23514"
-            || e?.code === "23514"
-            || /check\s*constraint|memes_image_transform_chk/i.test(e?.message ?? "");
-        },
-      );
+    await db.insert(uploadImageMetadataTable).values({
+      objectPath: `t/${randomUUID()}/r.jpg`,
+      width: 1, height: 1, fileSizeBytes: 1, userId,
     });
+
+    const res = await request(makeApp())
+      .get("/users/me/uploads")
+      .set("authorization", `Bearer ${sid}`);
+    assert.equal(res.status, 200);
+    const row = res.body.uploads[0];
+    assert.ok("transform" in row, "transform field must be present");
+    assert.ok("sourceObjectPath" in row, "sourceObjectPath field must be present");
+    assert.ok("factId" in row, "factId field must be present");
+    assert.ok("transformParamsHash" in row, "transformParamsHash field must be present");
   });
+});
+
+describe("Phase 3 — memes.image_transform", () => {
+  it("accepts NULL, 'pulid', and 'pulid_fallback_text' but rejects garbage", async () => {
+    const userId = await createTestUser();
+    const factId = await createTestFact(userId);
+    const slug = () => randomUUID().replace(/-/g, "").slice(0, 12);
+
+    // Three valid inserts.
+    await db.insert(memesTable).values([
+      { factId, templateId: "tpl", imageUrl: "https://e/a.jpg", permalinkSlug: slug(), createdById: userId, imageTransform: null },
+      { factId, templateId: "tpl", imageUrl: "https://e/b.jpg", permalinkSlug: slug(), createdById: userId, imageTransform: "pulid" },
+      { factId, templateId: "tpl", imageUrl: "https://e/c.jpg", permalinkSlug: slug(), createdById: userId, imageTransform: "pulid_fallback_text" },
+    ]);
+
+    // One invalid insert.
+    await assert.rejects(
+      () =>
+        db.insert(memesTable).values({
+          factId,
+          templateId: "tpl",
+          imageUrl: "https://e/x.jpg",
+          permalinkSlug: slug(),
+          createdById: userId,
+          imageTransform: "not-a-real-transform",
+        }),
+      (err: unknown) => {
+        const e = err as { cause?: { code?: string }; code?: string; message?: string };
+        return e?.cause?.code === "23514"
+          || e?.code === "23514"
+          || /check\s*constraint|memes_image_transform_chk/i.test(e?.message ?? "");
+      },
+    );
   });
+});
 });
