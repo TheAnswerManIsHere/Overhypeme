@@ -26,11 +26,11 @@ export interface Phone {
   reducedMotion?: boolean;
 }
 
-interface Kit { step: (frames: number) => void; contexts: number; loud: (recordings?: boolean) => number; asked: number; answer: () => void; allowed: boolean; shown: number; stayed: number }
+interface Kit { step: (frames: number) => void; contexts: number; loud: (recordings?: boolean) => number; asked: number; answer: () => void; allowed: boolean; shown: number; stayed: number; heardAfter: number | null }
 type KitWindow = Window & { __celebrationKit: Kit };
 
 function install(o: Phone): void {
-  const kit: Kit = { step: () => {}, contexts: 0, loud: () => 0, asked: 0, answer: () => {}, allowed: !o.soundNeedsTouch, shown: 0, stayed: 0 };
+  const kit: Kit = { step: () => {}, contexts: 0, loud: () => 0, asked: 0, answer: () => {}, allowed: !o.soundNeedsTouch, shown: 0, stayed: 0, heardAfter: null };
   (window as unknown as KitWindow).__celebrationKit = kit;
 
   // When the celebration now up appeared, and how long the last one stayed, by the page's own clock.
@@ -39,6 +39,7 @@ function install(o: Phone): void {
     if (up === kit.shown > 0) return;
     if (!up) kit.stayed = performance.now() - kit.shown;
     kit.shown = up ? performance.now() : 0;
+    if (up) kit.heardAfter = null;
   }).observe(document, { subtree: true, childList: true });
 
   if (o.noWebgl) {
@@ -112,6 +113,8 @@ function install(o: Phone): void {
     }
     return Math.sqrt(sum);
   };
+  // How long after it appeared a celebration was first heard, however late the test asks.
+  window.setInterval(() => { if (kit.shown && kit.heardAfter === null && kit.loud() > 0.002) kit.heardAfter = performance.now() - kit.shown; }, 50);
   for (const t of ["pointerup", "click", "keydown"]) window.addEventListener(t, () => { kit.allowed = true; }, true);
 
   for (const E of [window.DeviceOrientationEvent, window.DeviceMotionEvent] as unknown as Array<{ requestPermission?: () => Promise<string> }>) {
@@ -157,6 +160,12 @@ export async function celebrating(page: Page): Promise<string> {
 export const upFor = (page: Page): Promise<number> => page.evaluate(() => performance.now() - (window as unknown as KitWindow).__celebrationKit.shown);
 /** How long the one that has just gone was up, in milliseconds. */
 export const stayed = (page: Page): Promise<number> => page.evaluate(() => (window as unknown as KitWindow).__celebrationKit.stayed);
+/** How long after it appeared this one was first heard, in milliseconds. */
+export async function heardAfter(page: Page): Promise<number> {
+  const at = () => page.evaluate(() => (window as unknown as KitWindow).__celebrationKit.heardAfter);
+  await expect.poll(at, { message: "something reaches the speakers", timeout: SOON.timeout }).not.toBeNull();
+  return (await at())!;
+}
 export async function none(page: Page, forMs = 2_500): Promise<void> {
   await page.waitForTimeout(forMs);
   await expect(celebration(page)).toHaveCount(0);

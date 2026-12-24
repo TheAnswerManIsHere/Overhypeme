@@ -11,7 +11,7 @@ import {
   newBrowser, newPhoto, confirmPhoto, offerSomeoneElse, onScreen, OTHER_FACT, payAtTheBank, returnUrlOf, signInHere, SOON, sql, takeOffer, tells, useUpUploads, type Person, type Purchase,
 } from "./purchaseKit";
 import {
-  answerTilt, apart, askedForTilt, buyer, buyFrom, celebrating, contexts, drawingLoud, FIVE, gone, heard, lean, leaveBy, listen, loud, none, onPhone, payUntouched, picture, silent, stayed, step, upFor,
+  answerTilt, apart, askedForTilt, buyer, buyFrom, celebrating, contexts, drawingLoud, FIVE, gone, heard, heardAfter, lean, leaveBy, listen, loud, none, onPhone, payUntouched, picture, silent, stayed, step, upFor,
 } from "./purchaseCelebrationKit";
 import { boxOf } from "../helpers/box";
 import type { Page } from "@playwright/test";
@@ -229,10 +229,13 @@ test("an early touch never shortens it, and playing near the end holds it open f
       const seen = new MutationObserver(look);
       seen.observe(document.documentElement, { subtree: true, childList: true, characterData: true });
     }));
-    await expect(celebration(page).getByText(/now!/i)).toBeVisible(SOON);
+    await page.waitForFunction(() => /now!/i.test(document.querySelector("[data-celebration]")?.textContent ?? ""), undefined, SOON);
     await tap(page, 100, 160);
     expect(await fromCue, "from the invitation to the end").toBeGreaterThan(4);
     expect(await fromCue, "from the invitation to the end").toBeLessThan(6);
+    // And in all, where untouched is about 12.5.
+    const tapped = await stayed(page) / 1000;
+    expect(tapped).toBeGreaterThan(9); expect(tapped).toBeLessThan(11.7);
   });
 });
 
@@ -243,9 +246,9 @@ test("it is heard from the start with no touch inside it, and silent the moment 
   await page.goto(searched);
   await obligation("PI-5", async () => {
     await buyFrom(page, null, "monthly");
-    await celebrating(page);
-    // The finale is eight seconds in, so this is the opening's own sound.
-    await heard(page, 6_000);
+    const which = await celebrating(page);
+    // Its own first sound, by the page's clock and before its second. The Sky opens on a swell, heard at 3.1 seconds; the others are heard by 2.1.
+    expect(await heardAfter(page), `${which}'s opening`).toBeLessThan(which === "sky" ? 3_800 : 3_000);
     await expect(celebration(page)).not.toContainText(/tap for sound/i);
     await leaveBy(page).click();
     await silent(page);
@@ -512,7 +515,10 @@ test("Legendary asks about motion on the first touch and stops its story while t
     await celebrating(page);
     await step(page, 3); await tap(page); await step(page, 3);
     expect(await askedForTilt(page)).toBe(0);
-    await buyFrom(page, searched, "monthly");
+    // The same page buys again, so whatever the pack left behind is still there. The step after Close lets the page draw by itself again.
+    await leaveBy(page).click();
+    await step(page, 1);
+    await buyFrom(page, null, "monthly");
     await celebrating(page);
     await step(page, 3);
     await expect(celebration(page)).toContainText(/motion/i);
