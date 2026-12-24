@@ -66,7 +66,7 @@ You can change who can see an Overhype later from its page.
 
 On your own Overhype you'll see **Share** (or **Make it public to share** while it's private), **Turn this into a meme**, **Download**, the public or private switch, **Max it** (see *What is "Max it"?* below), **Return for 1 Hy** when your monthly redo can take it, **Something wrong with this picture?**, and last **Delete**. The switch, Max it and Return each have a question-mark button beside them that opens their help. Private, Max it and Return come with Legendary: without it, they're shown greyed out, and tapping one opens the Legendary offer for it. Tap the picture to see it full screen. Deleted Overhypes go to **Recently Deleted** in your Library.
 
-On a phone or tablet you can choose **Send the link** and **Share the picture**. Each opens your phone's own list of apps. A picture goes out without its link.
+On a phone or tablet, sharing starts with **Send the link** and **Share the picture**. Each opens your phone's own list of apps. A picture goes out without its link. On a computer you get **Copy link**, a button for each network, and a download. Anyone can share a public one or download it there, signed in or not.
 
 On someone else's Overhype, **Make your own** starts one of your own from the same fact.
 
