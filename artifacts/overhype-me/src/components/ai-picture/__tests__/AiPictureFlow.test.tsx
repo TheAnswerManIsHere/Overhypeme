@@ -1336,21 +1336,22 @@ describe("an unfinished Overhype", () => {
     stub((url, _b, method) => (method === "HEAD" ? {} : url === "/api/facts/3/picture-options" ? options({ outfits }) : url === MAKE ? { picture: picture("drawing"), credits: 1 } : undefined));
     renderFlow();
     await ready();
-    const pick = (name: string) => screen.findByRole("radio", { name }, S) as Promise<HTMLInputElement>;
-    expect((await pick("Whatever the scene calls for")).checked).toBe(true);
+    const pick = (name: string) => screen.findByRole("radio", { name }, S);
+    const picked = async (name: string) => (await pick(name)).getAttribute("aria-checked");
+    expect(await picked("Whatever the scene calls for")).toBe("true");
     expect(screen.queryByRole("radio", { name: "Pet Admiral" })).toBeNull();
     fireEvent.click(await pick("Opera Gown"));
     leaveWithWork(() => undefined);
     cleanup();
 
     renderFlow();
-    await waitFor(async () => expect((await pick("Opera Gown")).checked).toBe(true), S);
+    await waitFor(async () => expect(await picked("Opera Gown")).toBe("true"), S);
     fireEvent.click(tile("pet.jpg"));
     await pick("Pet Admiral");
-    await waitFor(async () => expect((await pick("Whatever the scene calls for")).checked).toBe(true), S);
+    await waitFor(async () => expect(await picked("Whatever the scene calls for")).toBe("true"), S);
     expect(screen.queryByRole("radio", { name: "Opera Gown" })).toBeNull();
     fireEvent.click(await tile("me.jpg"));
-    await waitFor(async () => expect((await pick("Whatever the scene calls for")).checked).toBe(true), S);
+    await waitFor(async () => expect(await picked("Whatever the scene calls for")).toBe("true"), S);
     fireEvent.click(await pick("Opera Gown"));
     await ready();
     fireEvent.click(confirm());

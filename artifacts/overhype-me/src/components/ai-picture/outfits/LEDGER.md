@@ -8,3 +8,4 @@
 - The longest scenes plus an outfit can pass the prompt's length limit; that Overhype fails and its Hy comes back.
 - Overhype Reels, helmets that hide the face, and a back view of each outfit are left out.
 - The page does not show its build; the version is named in chat.
+- Help (`docs/manual/help/overhypes.md`) and the manual do not mention outfits, since members cannot use them yet.

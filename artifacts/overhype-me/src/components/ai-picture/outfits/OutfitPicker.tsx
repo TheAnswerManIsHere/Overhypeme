@@ -1,5 +1,6 @@
 import { Shirt } from "lucide-react";
 import type { ReactNode } from "react";
+import { rovingKeys, rovingTabIndex } from "@/lib/rovingFocus";
 import type { OutfitOption } from "../pictureApi";
 import { StepHeading } from "../StepHeading";
 
@@ -23,14 +24,18 @@ interface Props {
 
 function Tile({ picked, onPick, label, children }: { picked: boolean; onPick: () => void; label: string; children: ReactNode }) {
   return (
-    <label
-      className={`flex cursor-pointer flex-col overflow-hidden rounded-lg border-2 transition-colors focus-within:ring-2 focus-within:ring-primary focus-within:ring-offset-2 focus-within:ring-offset-background ${picked ? "border-primary bg-primary/10" : "border-white/15 hover:border-white/30"}`}
+    <button
+      type="button"
+      role="radio"
+      aria-checked={picked}
+      tabIndex={rovingTabIndex(picked)}
+      onClick={onPick}
+      className={`flex flex-col overflow-hidden rounded-lg border-2 transition-colors ${picked ? "border-primary bg-primary/10" : "border-white/15 hover:border-white/30"}`}
       data-testid="ai-picture-outfit"
     >
-      <input type="radio" name="ai-picture-outfit" className="sr-only" checked={picked} onChange={onPick} />
       <span className="block aspect-[3/4] w-full">{children}</span>
-      <span className="flex flex-1 items-center justify-center px-1 py-2 text-center text-xs font-medium leading-tight">{label}</span>
-    </label>
+      <span className="flex w-full flex-1 items-center justify-center px-1 py-2 text-center text-xs font-medium leading-tight">{label}</span>
+    </button>
   );
 }
 
@@ -43,7 +48,7 @@ export function OutfitPicker({ step, who, outfits, kind, value, onChange }: Prop
       {kind === null ? (
         <p className="text-sm text-muted-foreground" data-testid="ai-picture-outfit-waiting">Pick a photo first. Then we'll show the outfits that fit.</p>
       ) : (
-        <div role="radiogroup" aria-labelledby="ai-picture-outfit-heading" className="relative grid grid-cols-3 gap-2 sm:grid-cols-5 sm:gap-3">
+        <div role="radiogroup" aria-labelledby="ai-picture-outfit-heading" onKeyDown={rovingKeys} className="grid grid-cols-3 gap-2 sm:grid-cols-5 sm:gap-3">
           <Tile picked={value === null} onPick={() => onChange(null)} label="Whatever the scene calls for">
             <span className="flex h-full w-full items-center justify-center bg-secondary"><Shirt aria-hidden className="h-8 w-8 text-muted-foreground" /></span>
           </Tile>
