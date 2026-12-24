@@ -361,6 +361,11 @@ numbers said to be stale. No unit test noticed any before.
 It timed the page's real poll, so it ran alone. It times nothing now, and runs
 beside the others.
 
+Test time went from 21 seconds to 2. The console around the page was then tried
+with five more faults (an admin refused, no menu entry, no heading, the menu's
+order, the wrong chapter behind the ?): `AdminLayout.shell.test.tsx` and
+`adminHelpLink.test.tsx` notice all five.
+
 ### Child-safety filing, `adminSafetyFiling` (2026-12-24): 11 tests became none
 
 39 faults. Every test ran against a stubbed API, and none looked at layout.
@@ -752,6 +757,60 @@ site serves it.
   all noticed by `server/serve.headers.test.mjs` or `serve.test.mjs`. It stays
   because every other check in that lane rests on reports arriving: with none
   recorded, the lane's own check still passed.
+
+### Moderation, `moderationKeyboard`, `moderationReading`, `moderationHumorNote`, `moderationTestRenders`, `bubbleSpeakers` (2026-12-24): 27 tests became 1
+
+88 faults across the page and its parts. 135 seconds of test time became 3.
+
+| Kept, because nothing cheaper notices | Faults |
+|---|---|
+| On a phone, a review's header keeps its number, both step buttons and Close in view, with the keys in lowercase | the header wider than the screen; the header scrolling away; the button style's capitals |
+
+The rest is `moderation.test.tsx`, the first test of the page as a whole (19
+tests), and the unit tests its parts already had: moving through the queue and
+deciding by key or button, a decision that lands after the next fact is open,
+the Analysis step at every stage, Regenerate, the first draw's gate, and the
+lock on publishing.
+
+- **Noticed by nothing before, noticed now**: the gags vanishing while new ideas
+  are written, and "Back to Gags and renders" doing nothing.
+- **One break would have been lost, and is not**: a deleted render staying in its
+  gag's history. `GagsPanel.test.tsx` checks the list now.
+- **Held elsewhere**: the gag ideas shown above the gags, by `adminScreens.spec.ts`,
+  even when styling alone moves them.
+- **Given up without a fault to try**: that the removed AI suggestion, Advanced
+  Options, taxonomy editor and characters editor are still absent from this
+  screen. Only writing them again could break it.
+
+### Engine comparison judging, `comparisonJudging` (2026-12-24): 1 test became none
+
+11 faults, 12 seconds of test time. The page's unit tests noticed 8 of them. The
+other three, a saved face mark not shown again, the Next button doing nothing
+and pictures loaded from a wrong address, are in `comparisonJudging.test.tsx` now.
+
+### Billing, `adminBillingSync` (2026-12-24): 2 tests became 1
+
+39 faults in the page and 3 in the server. 31 seconds of test time became 7.
+
+| Kept, because nothing cheaper notices | Faults |
+|---|---|
+| Both syncs run on the real server; the finished line, the products and prices, the member counts and the account check are the server's own, after a reload too | Full sync answering "started" and starting nothing |
+
+The other two server faults, the products-only sync starting nothing and a
+renamed count, are noticed by this and by the server's tests.
+
+Moved to `billing.page.test.tsx` (11 tests): a failed sync that must still say so
+after a reload, which is the defect the browser test was written for; a run
+followed to its end; never synced; the mode switch, and a refused one never
+showing LIVE; and what is set up. The existing unit tests noticed 2 of the 39.
+
+- **Noticed by nothing before, noticed now**: the products not read again after a
+  sync, and a switch the server accepted not showing.
+- **Given up**: Full sync's hover text no longer promising payment methods.
+- **Noticed by nothing, before or after**: the account check starting empty. It
+  asks for itself and fills in.
+- The server's test-only route `POST /api/admin/stripe/sync/_test/simulate` has
+  no user left. Its removal is a product change, so it is not made here.
 
 ### Found along the way, not yet settled
 
