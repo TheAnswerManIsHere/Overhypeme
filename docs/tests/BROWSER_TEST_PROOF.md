@@ -1051,6 +1051,69 @@ the 50 runs of the new tests had such failures and were run again with the
 counter cleared, as were the old tests' five where they were the only failure.
 The other B4 runs were checked and had none.
 
+### Facts on a phone, `factsPhone` (2026-12-24): 82 browser tests became 19
+
+113 faults. The 82 took 383 seconds of test time; the 19 take 113. The old tests
+noticed 101 of the faults. Everything they noticed is still noticed: 74 by the 19,
+26 by unit tests, and one, reduced motion ignored, by the locked
+`acceptance/factListOneAtATime.spec.ts` (PI-4), seen to fail on it. Eight they
+missed are noticed now.
+
+| Kept, because nothing cheaper notices | Faults |
+|---|---|
+| The first fact is whole with the next in sight; a swipe held still before lifting goes back | the list pushed down the page; the hold ignored |
+| With the returning strip the first fact is still whole | the strip made tall |
+| A pull down from the first fact reaches the top of the page and stays | the top snapping back to the fact |
+| A landscape or square picture leaves the card whole above the tab bar, on a short phone | no limit on its height; the tab bar left out of the room; the words given too much |
+| A fact is seen once its words show, even after a late picture changes its layout | seen when mounted; never seen; only its first layout watched |
+| The name changes from the top bar at 320px, its editor wholly on screen | the name not taken up; the editor off the edge |
+| One centred column on a desktop | too wide; to the left |
+| A control Tab reaches stays on screen; the wheel or a far scroll is not pulled back to it | four, one for each way of losing or holding it |
+| On a tablet a swipe beside the list or on the bars moves one card, a tap on a tab still opens it, and below the last fact the page is free | each left to the browser, or taken from it; the tap swallowed |
+| Pinch-zoomed, the page is the reader's; a large picture can be dragged; zoomed out, the list settles after the fingers lift | eight |
+| In a short window one slim row stands in for the header, and it and the tab bar slide away and return | eight, among them the tab bar staying |
+| Report a Bug moves into that row and back | not hidden; not attached; not returned |
+| A screen 450px tall is a phone on every page | the layout judged by width alone, two ways; the dialog in the middle |
+| "I'm stubborn" gives upright-size cards that scroll freely, and lasts a reload | five |
+| Turning sideways keeps the message in view when iPhone Safari moves the page | not held |
+
+Now in `cardGestures.test.tsx`, which replays recorded wheels and touchpads
+through the real movement, on a page whose clock and layout the test owns: the
+wheel, the touchpad, the keys, a dragged scroll bar, open comments, late
+pictures, and the iPhone's lagging bar (#1728). In `FactsSlimRow.test.tsx` and
+`FactDetail.rank.test.tsx`: the slim row's buttons and the rank on a fact's page.
+
+**What could not fail, or not for what it said:**
+
+- **Both late-picture tests.** With the code they protect removed, Chromium keeps
+  the reader's place by itself. Safari does not. The unit tests notice both faults.
+- **"Hides it and the tab bar"** stayed green with the tab bar left in place, and
+  the Share window's "phone placement" with the window in the middle of the screen.
+- **"A short slow drag snaps back"** was too short to count as a swipe either way.
+- **A control left behind the bars where its card is taller than the screen** was
+  noticed by none of the three Tab tests. A unit test holds it.
+- **"At the last card a burst stays"** failed in two of four full runs with no
+  fault in place, on a busy machine. It is a unit test now.
+
+Removed as repeats: a second and third screen size where each noticed the same
+faults; the four tab addresses (`Home.facts.test.tsx`); no build label, which
+nothing in the product draws; which devices are a phone held sideways
+(`use-sideways-phone.test.ts`); a member's seen list (`seenFacts.test.ts`, and the
+server's checks in `routes.factViews.test.ts`).
+
+**Given up:**
+
+- Turning the screen in a browser. The code that keeps the place is unit-tested,
+  but only for one card growing. Turning from far down the list does lose the
+  place: Issue #2287, whose fix should bring its own test.
+- A comment being typed while the screen turns. Three separate layers keep it, and
+  the old test failed only with all of them broken.
+- A comment posted, and a member's list recorded, with a real sign-in.
+
+Noticed by nothing, before or after: the `sm` layouts judged by width alone on a
+short screen; and a clicking wheel not recognised by its first event, which
+changes nothing a reader meets, since the next check recognises it.
+
 ### Found along the way, not yet settled
 
 Nothing is left here.
