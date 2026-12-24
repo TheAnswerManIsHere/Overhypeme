@@ -492,7 +492,6 @@ took 33 seconds of test time; the 6 unit tests in their place take about one.
 
 ### Page loads and the support desk, `routeLoadSmoke` (2026-12-24): 19 tests became 3
 
-64 faults. 19 tests took 103 seconds of test time on one machine; the 3 take 42.
 64 faults. 19 tests took 103 seconds of test time on one machine; the 3 take 45,
 measured while other work ran on it.
 
@@ -510,9 +509,6 @@ still opens pages the page guard (`a11yGuard`) also opens.
 What the other tests stood for, cheaper:
 
 - **Eight tests each watched one page for four seconds**, for a page that keeps
-  reloading. The new test does not see that fault. The page guard does, and
-  every page whose code could not load. How often a failed load may reload the
-  page is `lazyWithRetry.test.ts`.
   reloading. The new test does not see that. The page guard noticed that fault too, and every page whose code
   could not load. How often a failed load may reload the page is
   `lazyWithRetry.test.ts`.
