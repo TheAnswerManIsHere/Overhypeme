@@ -32,6 +32,7 @@ import { ObjectStorageService } from "../lib/objectStorage.js";
 import { memeKey } from "../lib/storageKeys.js";
 import { buildTestApp } from "./helpers/buildTestApp.js";
 import { photoBackgrounds, solidJpeg } from "./helpers/photoBackground.js";
+import { unmarkedPictures } from "./helpers/unmarkedPictures.js";
 
 const PREFIX = "t-p5vis-";
 const ALLOW_ALL: MemeAuthorizationDecisions = { meme_private_visibility: true, meme_rate_limit_high: true, remove_watermark: false };
@@ -82,6 +83,7 @@ async function storeObject(subPath: string): Promise<string> {
 const past = () => new Date(Date.now() - 60_000);
 
 describe("content visibility (T4)", () => {
+  unmarkedPictures();
   const photos = photoBackgrounds();
   let owner: string;
   let other: string;

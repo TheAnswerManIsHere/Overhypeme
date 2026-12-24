@@ -70,6 +70,8 @@ async function whileHeld<T>(lock: { text: string; values: unknown[] }, work: () 
 
 const deleting = (id: string) => ({ text: "DELETE FROM users WHERE id = $1", values: [id] });
 
+// One process runs a whole shard, so a hook at file level would reach every file in it.
+describe("issue2172.deleteDuringActivity", () => {
 after(async () => {
   if (ids.length === 0) return;
   await db.delete(accountDeletionRequestsTable).where(inArray(accountDeletionRequestsTable.userId, ids));
@@ -137,4 +139,5 @@ describe("an Activity entry for a member who is here", () => {
     assert.equal(await recordActivity(db, occurrence), false);
     assert.deepEqual(await keysOf(id), ["membership:2"]);
   });
+});
 });

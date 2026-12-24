@@ -52,8 +52,12 @@ describe("a control disabled while it has focus", () => {
   });
 
   it("does nothing for a control removed from the page", async () => {
-    $("save").focus();
-    $("save").remove();
+    const save = $("save") as HTMLButtonElement;
+    save.focus();
+    // jsdom sends no focusout for a removed element, so the browser's is sent by hand.
+    save.disabled = true;
+    save.dispatchEvent(new FocusEvent("focusout", { bubbles: true, relatedTarget: null }));
+    save.remove();
     await tick();
     expect(document.activeElement).toBe(document.body);
   });

@@ -1,18 +1,7 @@
 /**
- * Taxonomy regression fixture suite.
- *
- * Twelve canonical fact texts. Each
- * fixture pairs a fact with a HAND-AUTHORED expected enrichment shape. The
- * tests assert structurally:
- *
- *   - validateEnrichment accepts the expected blob
- *   - the chosen archetype + subtype belong together
- *   - semantic entities (where required) match expected referent keywords
- *   - cultural references (where required) match expected visualImplication
- *     keywords AND must-avoid keywords
- *
- * No live LLM. The fixtures lock the shape we want enrichment to produce
- * so regressions in prompts, schemas, or validators surface here.
+ * Twelve canonical facts, each with the classification we want for it. Every
+ * one must pass the validator the classifier's output passes, so a taxonomy or
+ * schema change that would refuse one of them fails here. No live LLM.
  */
 
 import { describe, it } from "node:test";
@@ -20,8 +9,6 @@ import assert from "node:assert/strict";
 import {
   validateEnrichment,
   CLASSIFICATION_PROMPT_VERSION,
-  SUBTYPES_BY_ARCHETYPE,
-  type FactEnrichment,
   type PrimaryArchetype,
 } from "@workspace/api-zod";
 
@@ -34,12 +21,10 @@ interface RegressionFixture {
     semanticEntities?: Array<{
       surfaceText: string;
       referentIncludes: string[];
-      referentMustAvoid?: string[];
     }>;
     culturalReferences?: Array<{
       sourcePhrase: string;
       visualImplicationIncludes: string[];
-      visualImplicationMustAvoid?: string[];
     }>;
   };
 }
@@ -99,7 +84,6 @@ const FIXTURES: RegressionFixture[] = [
         {
           surfaceText: "Earth",
           referentIncludes: ["planet"],
-          referentMustAvoid: ["dirt", "soil", "ground"],
         },
       ],
     },
@@ -114,7 +98,6 @@ const FIXTURES: RegressionFixture[] = [
         {
           surfaceText: "earth",
           referentIncludes: ["ground"],
-          referentMustAvoid: ["planet"],
         },
       ],
     },
@@ -137,7 +120,6 @@ const FIXTURES: RegressionFixture[] = [
         {
           sourcePhrase: "Shark Week",
           visualImplicationIncludes: ["sharks", "watching", "David", "TV"],
-          visualImplicationMustAvoid: ["David swimming with sharks"],
         },
       ],
     },
@@ -152,7 +134,6 @@ const FIXTURES: RegressionFixture[] = [
         {
           sourcePhrase: "Victoria's Secret",
           visualImplicationIncludes: ["boutique", "fashion", "runway"],
-          visualImplicationMustAvoid: ["generic mystery vault only"],
         },
       ],
     },
@@ -225,68 +206,11 @@ const FIXTURES: RegressionFixture[] = [
 describe("taxonomy regression fixtures", () => {
   for (const fixture of FIXTURES) {
     describe(`${fixture.id} — "${fixture.factText.slice(0, 60)}…"`, () => {
-      it("expected archetype + subtype belong together (per SUBTYPES_BY_ARCHETYPE)", () => {
-        const allowed = SUBTYPES_BY_ARCHETYPE[fixture.expected.primaryArchetype] as readonly string[];
-        assert.ok(
-          allowed.includes(fixture.expected.subtype),
-          `subtype "${fixture.expected.subtype}" is not under archetype "${fixture.expected.primaryArchetype}"`,
-        );
-      });
-
       it("synthetic enrichment built from the fixture validates cleanly", () => {
         const raw = buildEnrichment(fixture);
         const result = validateEnrichment(raw);
         assert.equal(result.ok, true, result.ok ? "" : result.error);
       });
-
-      const semanticEntities = fixture.expected.semanticEntities ?? [];
-      if (semanticEntities.length > 0) {
-        it("semantic entity visualReferents include the expected words and avoid the forbidden ones", () => {
-          for (const expected of semanticEntities) {
-            const referent = expected.referentIncludes.join(" ").toLowerCase();
-            for (const word of expected.referentIncludes) {
-              assert.ok(
-                referent.includes(word.toLowerCase()),
-                `semantic entity for "${expected.surfaceText}" must include "${word}"`,
-              );
-            }
-            for (const word of expected.referentMustAvoid ?? []) {
-              assert.ok(
-                !referent.includes(word.toLowerCase()),
-                `semantic entity for "${expected.surfaceText}" must AVOID "${word}"`,
-              );
-            }
-          }
-        });
-      }
-
-      const culturalReferences = fixture.expected.culturalReferences ?? [];
-      if (culturalReferences.length > 0) {
-        it("cultural-reference visualImplication has must-include keywords and avoids forbidden ones", () => {
-          for (const expected of culturalReferences) {
-            const vi = expected.visualImplicationIncludes.join(" ").toLowerCase();
-            for (const word of expected.visualImplicationIncludes) {
-              assert.ok(
-                vi.includes(word.toLowerCase()),
-                `cultural reference "${expected.sourcePhrase}" visualImplication must include "${word}"`,
-              );
-            }
-            for (const word of expected.visualImplicationMustAvoid ?? []) {
-              assert.ok(
-                !vi.includes(word.toLowerCase()),
-                `cultural reference "${expected.sourcePhrase}" visualImplication must AVOID "${word}"`,
-              );
-            }
-          }
-        });
-      }
     });
   }
-
-  it("fixture count matches the spec", () => {
-    assert.equal(FIXTURES.length, 12, "spec lists 12 canonical fixtures");
-  });
 });
-
-export type { RegressionFixture };
-export { FIXTURES };

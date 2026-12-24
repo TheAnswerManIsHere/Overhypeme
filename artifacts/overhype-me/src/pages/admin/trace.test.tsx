@@ -5,7 +5,7 @@
  * account, and what was tried when nothing matched.
  */
 import { describe, it, expect, vi, afterEach } from "vitest";
-import { render, screen, fireEvent } from "@testing-library/react";
+import { cleanup, render, screen, fireEvent } from "@testing-library/react";
 
 vi.mock("@/components/admin/AdminLayout", () => ({
   AdminLayout: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
@@ -244,6 +244,12 @@ describe("AdminTrace — take down a member's meme or photo (#875 R9)", () => {
     render(<AdminTrace />);
     trace("abc123");
     await screen.findByText(/meme since deleted/);
+    expect(screen.queryByTestId("takedown")).toBeNull();
+    cleanup();
+    vi.stubGlobal("fetch", vi.fn(async () => ({ ok: true, json: async () => TRACED }) as unknown as Response));
+    render(<AdminTrace />);
+    trace("1234567890123");
+    await screen.findByText(/Found by the record id/);
     expect(screen.queryByTestId("takedown")).toBeNull();
   });
 });

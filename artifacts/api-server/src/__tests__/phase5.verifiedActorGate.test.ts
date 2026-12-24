@@ -150,6 +150,8 @@ async function cleanup(): Promise<void> {
   await db.delete(usersTable).where(like(usersTable.id, `${USER_PREFIX}%`));
 }
 
+// One process runs a whole shard, so a hook at file level would reach every file in it.
+describe("phase5.verifiedActorGate", () => {
 before(cleanup);
 after(cleanup);
 
@@ -331,4 +333,5 @@ describe("an under-age account reads nothing as itself (launch Phase 14, increme
     const apple = await request(app).post("/api/callback/apple").set("authorization", `Bearer ${minor}`).send({});
     assert.notEqual(apple.body?.code, "UNDER_AGE");
   });
+});
 });

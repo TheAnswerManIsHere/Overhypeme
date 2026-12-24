@@ -9,6 +9,8 @@ import pg from "pg";
 import { droppablePool } from "./helpers/droppablePool.js";
 
 const killer = new pg.Pool({ connectionString: process.env.DATABASE_URL, max: 1 });
+// One process runs a whole shard, so a hook at file level would reach every file in it.
+describe("droppablePool", () => {
 after(() => killer.end());
 
 describe("a droppable pool (#808)", () => {
@@ -26,4 +28,5 @@ describe("a droppable pool (#808)", () => {
       await pool.end();
     }
   });
+});
 });

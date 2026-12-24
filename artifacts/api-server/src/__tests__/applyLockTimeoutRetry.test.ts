@@ -17,6 +17,8 @@ import { APPLY_LOCK_TIMEOUT_MS } from "../lib/membershipTiming.js";
 
 const TABLE = "apply_lock_retry_probe";
 
+// One process runs a whole shard, so a hook at file level would reach every file in it.
+describe("applyLockTimeoutRetry", () => {
 before(async () => {
   await db.execute(sql.raw(`CREATE TABLE IF NOT EXISTS ${TABLE} (id integer PRIMARY KEY, n integer NOT NULL DEFAULT 0)`));
   await db.execute(sql.raw(`INSERT INTO ${TABLE} (id) VALUES (1) ON CONFLICT (id) DO UPDATE SET n = 0`));
@@ -76,4 +78,5 @@ describe("runBoundedApply under lock contention", () => {
       holder.release();
     }
   });
+});
 });

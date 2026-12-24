@@ -53,6 +53,8 @@ const BINDING = `${OAUTH_BINDING_COOKIE}=${TEST_OAUTH_BINDING}`;
 let app: Express | undefined;
 /** Sign-up is by invite (launch Phase 18): each "Create a new account" carries a fresh one. */
 const invites = invitePool();
+// One process runs a whole shard, so a hook at file level would reach every file in it.
+describe("linkedSignIn", () => {
 before(() => invites.fill());
 function makeApp(): Express {
   app ??= createApp();
@@ -477,4 +479,5 @@ describe("\"Last used\" and proof", () => {
     listed = await request(app).get("/api/auth/sign-in-methods").set("authorization", `Bearer ${sid}`);
     assert.equal(listed.body.hasConnectProof, true);
   });
+});
 });

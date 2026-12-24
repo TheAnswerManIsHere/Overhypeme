@@ -19,6 +19,8 @@ const fakeClient = {
   },
 } as unknown as Parameters<typeof __setUtilityLLMClientForTest>[0];
 
+// One process runs a whole shard, so a hook at file level would reach every file in it.
+describe("utilityLLM.retries", () => {
 after(() => __setUtilityLLMClientForTest(null));
 
 describe("utility LLM retries", () => {
@@ -34,4 +36,5 @@ describe("utility LLM retries", () => {
     assert.equal(seen[1]?.["maxRetries"], 0);
     assert.equal(seen[2]?.["maxRetries"], undefined);
   });
+});
 });

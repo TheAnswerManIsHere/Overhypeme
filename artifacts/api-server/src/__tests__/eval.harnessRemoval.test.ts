@@ -21,6 +21,8 @@ async function cleanup() {
   await db.delete(usersTable).where(like(usersTable.id, `${PREFIX}%`));
 }
 
+// One process runs a whole shard, so a hook at file level would reach every file in it.
+describe("eval.harnessRemoval", () => {
 before(async () => {
   await cleanup();
   const adminId = `${PREFIX}${randomUUID()}`;
@@ -53,4 +55,5 @@ describe("the old eval harness routes are gone", () => {
       assert.equal(res.status, 404);
     });
   }
+});
 });
