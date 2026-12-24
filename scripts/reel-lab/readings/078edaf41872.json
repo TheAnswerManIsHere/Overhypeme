@@ -1,0 +1,30 @@
+{
+  "gag": "g7",
+  "account": "Three locked shots at a home kitchen counter in soft daylight. First, a medium view: Alex, a woman in a linen apron over a white T-shirt, picks up a kitchen knife and looks down at a whole brown onion on a wooden board. The onion has a small face, and its two eyes look up at her. At 2 s, a hard cut to a close view of the onion, with her hand resting motionless beside it, still holding the knife. The onion's lower lip wobbles, its eyes fill, and tears run down its papery skin into a small puddle on the board. At 5.5 s, a hard cut to a medium close view of Alex's face with the onion low in the foreground. Dry-eyed and unmoved, or faintly sceptical, she slowly raises one eyebrow, and the onion sniffs, ending the clip. The joke is that the onion is the one crying. Wet sniffle, drops on wood, quiet room tone; no speech or music.",
+  "marks": [
+    {
+      "statement": "There is one onion and it has a face with two eyes and a mouth",
+      "mark": "yes"
+    },
+    {
+      "statement": "The onion looks up at Alex",
+      "mark": "yes"
+    },
+    {
+      "statement": "Tears roll down the onion and pool on the board",
+      "mark": "yes"
+    },
+    {
+      "statement": "The knife never cuts the onion",
+      "mark": "yes"
+    },
+    {
+      "statement": "Alex's eyes stay dry and one eyebrow goes up",
+      "mark": "yes"
+    },
+    {
+      "statement": "Nobody speaks, the onion included",
+      "mark": "yes"
+    }
+  ]
+}

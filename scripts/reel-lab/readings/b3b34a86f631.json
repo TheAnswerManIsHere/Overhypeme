@@ -1,0 +1,30 @@
+{
+  "gag": "g3",
+  "account": "First a locked, very wide view across a city street: a long empty kerb space with a red hatchback at one end and a white van at the other, a man in a brown coat on the pavement biting a sandwich. A diesel locomotive with two carriages slides sideways down the tarmac, wheels sparking, swings its tail in and slides backwards into the gap, stopping with a hand's width to spare at each end, like a parallel park, looming over both vehicles. Hard cut to a medium view of the cab window with the man below. The driver, in a navy work jacket, leans out, checks front, checks back and gives a small satisfied nod. The man below is frozen mid-chew, sandwich halfway to his mouth. Sounds: long steel screech, one heavy thump, hiss of air brakes. No speech, music or text.\nUnclear: a skid that is broadside, tail-in and then backwards all at once could be drawn as a car-style parallel park or as the train sliding in sideways; the space would also need to be enormously long for three rail vehicles to fit in one wide frame.",
+  "marks": [
+    {
+      "statement": "There are no rails on the street",
+      "mark": "absent"
+    },
+    {
+      "statement": "A full-size locomotive with two carriages slides sideways with sparks at its wheels",
+      "mark": "yes"
+    },
+    {
+      "statement": "It ends up in the space between the red hatchback and the white van without touching either",
+      "mark": "yes"
+    },
+    {
+      "statement": "The train is far larger than the cars beside it",
+      "mark": "yes"
+    },
+    {
+      "statement": "Alex leans out of the cab window and nods once",
+      "mark": "yes"
+    },
+    {
+      "statement": "The man with the sandwich has stopped eating",
+      "mark": "yes"
+    }
+  ]
+}
