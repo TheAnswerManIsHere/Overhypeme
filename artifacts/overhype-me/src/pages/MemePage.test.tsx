@@ -15,7 +15,7 @@ let role = "registered";
 let user: { id: string } | null = { id: "viewer-1" };
 let factAvailable = true;
 vi.mock("@workspace/replit-auth-web", () => ({
-  useAuth: () => ({ user, role, can: (k: string) => k === "meme_private_visibility" && role === "legendary" }),
+  useAuth: () => ({ user, role, isAuthenticated: !!user, status: "resolved", can: (k: string) => k === "meme_private_visibility" && role === "legendary" }),
 }));
 vi.mock("@workspace/api-client-react", () => ({
   useGetFact: (id: number) => ({ data: id && factAvailable ? { id, text: "{NAME} fought a bear and won." } : undefined }),

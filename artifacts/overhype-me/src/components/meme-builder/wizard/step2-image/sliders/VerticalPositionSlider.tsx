@@ -25,19 +25,18 @@ export function VerticalPositionSlider({ label, value, min, max, onChange }: Pro
         <span className="text-xs uppercase tracking-wider text-muted-foreground">{label}</span>
         <span className="text-xs tabular-nums text-muted-foreground">{clamped}%</span>
       </div>
-      <div style={{ touchAction: "none" }}>
-        <Slider
-          value={[clamped]}
-          min={stuck ? 0 : min}
-          max={stuck ? 100 : max}
-          disabled={stuck}
-          step={1}
-          onValueChange={(next) => {
-            const n = next[0];
-            if (typeof n === "number") onChange(Math.round(n));
-          }}
-        />
-      </div>
+      <Slider
+        aria-label={label}
+        value={[clamped]}
+        min={stuck ? 0 : min}
+        max={stuck ? 100 : max}
+        disabled={stuck}
+        step={1}
+        onValueChange={(next) => {
+          const n = next[0];
+          if (typeof n === "number") onChange(Math.round(n));
+        }}
+      />
     </div>
   );
 }

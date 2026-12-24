@@ -12,7 +12,7 @@ import { memoryLocation } from "wouter/memory-location";
 import OverhypePage from "./OverhypePage";
 
 let user: { id: string } | null = { id: "owner-1" };
-vi.mock("@workspace/replit-auth-web", () => ({ useAuth: () => ({ user }) }));
+vi.mock("@workspace/replit-auth-web", () => ({ useAuth: () => ({ user, isAuthenticated: !!user, status: "resolved" }) }));
 vi.mock("@/components/layout/Layout", () => ({ Layout: ({ children }: { children: React.ReactNode }) => <>{children}</> }));
 vi.mock("@/components/share/MemeShareModal", () => ({ MemeShareModal: () => null }));
 const { toastSpy } = vi.hoisted(() => ({ toastSpy: vi.fn() }));

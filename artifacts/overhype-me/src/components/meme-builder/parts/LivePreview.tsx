@@ -43,6 +43,8 @@ interface Props {
    * marks reach a file only when Make my meme saves it.
    */
   madeWithAi?: boolean;
+  /** The picture it has loaded and is drawing, or null: how far that one overhangs the canvas is what dragging can move. */
+  onPicture?: (size: { w: number; h: number } | null) => void;
 }
 
 /**
@@ -71,6 +73,7 @@ export function LivePreview({
   canvasStyle,
   includeWatermark = true,
   madeWithAi = false,
+  onPicture,
 }: Props) {
   const internalCanvasRef = useRef<HTMLCanvasElement>(null);
   const canvasRef = externalCanvasRef ?? internalCanvasRef;
@@ -85,6 +88,7 @@ export function LivePreview({
 
   // Cached by URL so redraws do not reload it.
   const bgImage = useLoadedImage(backgroundUrl);
+  useEffect(() => { onPicture?.(bgImage ? { w: bgImage.width, h: bgImage.height } : null); }, [bgImage, onPicture]);
 
   useEffect(() => {
     const canvas = canvasRef.current;

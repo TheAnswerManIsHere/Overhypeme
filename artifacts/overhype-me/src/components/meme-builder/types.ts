@@ -17,12 +17,6 @@ export type Mode = "self-upload";
 
 export type Tier = "unregistered" | "registered" | "legendary";
 
-export type EntryFlow =
-  | "fact-detail"
-  | "library"
-  | "remix"
-  | "creation";
-
 export type AspectRatio = "landscape" | "square" | "portrait";
 
 /**
@@ -76,8 +70,6 @@ export interface ViewerContext {
   userId?: string;
   name?: string;
   pronouns?: string;
-  /** Hint to show or hide the "My library" tab without making it call the API just to know. */
-  hasLibraryImages?: boolean;
 }
 
 export type BuilderResult =
@@ -85,19 +77,6 @@ export type BuilderResult =
   | { kind: "downloaded" }
   | { kind: "upgrade-required";  targetTier: Tier; reason: string }
   | { kind: "cancelled" };
-
-export interface MemeBuilderProps {
-  mode: Mode;
-  factId: string;
-  /** The text template for the fact, with tokens like `{NAME}` / `{SUBJ}`. */
-  factText: string;
-  viewerContext: ViewerContext;
-  entryFlow: EntryFlow;
-  initialName?: string;
-  initialPronouns?: string;
-  onComplete: (result: BuilderResult) => void;
-  onCancel: () => void;
-}
 
 /* ─── Header copy ─────────────────────────────────────────────────────────── */
 

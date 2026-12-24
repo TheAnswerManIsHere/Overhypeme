@@ -156,8 +156,8 @@ test.describe("keyboard journeys: first visit and the meme builder", () => {
     await stubPublicFacts(page, { facts: [factDetail({ id: 802, text: "{NAME} out-ran the weekend." })] });
     await page.goto("/facts/802");
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
-    await page.goto("/facts/802/meme");
-    const builder = page.getByRole("dialog", { name: "Meme builder" });
+    await page.getByTestId("fact-make-meme").click();
+    const builder = page.getByRole("main").filter({ has: page.getByRole("heading", { level: 1, name: "Build your meme" }) });
     await expect(builder).toBeVisible();
     await expectFocusIn(builder, "the builder opening");
 
