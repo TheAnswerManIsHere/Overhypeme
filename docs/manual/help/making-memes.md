@@ -11,7 +11,7 @@ For the picture, the **Photos** tab uses one of your photos or uploads a new one
 
 ## Whose name goes in the caption?
 
-Choose **Me** to use your own name and pronouns. Choose **Someone Else** and type their name and pronouns to make the caption about a friend. The picture stays the one you chose.
+Choose **Me** to use your own name and pronouns. Choose **Someone Else** and type their name to make the caption about a friend. If the fact's words change with their pronouns, you're asked for those too. The picture stays the one you chose.
 
 ## How do I change how the text looks?
 

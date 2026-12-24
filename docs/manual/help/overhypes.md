@@ -30,7 +30,7 @@ When you Overhype someone else, you confirm they agreed to it. Read the words be
 
 ## What are Fact Visual Interpretations?
 
-Each one is a different way of picturing the same fact. The examples show someone else in the scene; yours will show the person or pet you chose. Tap one to see it larger and choose it.
+Each one is a different way of picturing the same fact, shown side by side. The pictures are marked EXAMPLE because they star someone else; yours will show the person or pet you chose. Tap one to see it larger and choose it.
 
 ## What does it cost?
 

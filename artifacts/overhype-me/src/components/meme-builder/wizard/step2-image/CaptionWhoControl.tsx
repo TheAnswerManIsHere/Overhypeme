@@ -1,5 +1,5 @@
 /**
- * @purpose Whose name the meme's caption carries (launch Phase 6, increment 3; Q15: "just like with the Overhype"): Me, the account's own name and pronouns, or Someone Else, with the name and pronouns the member gives. No photo and no permission tick: a friend's name needs no gate, and the picture is still the member's own photo or Overhype.
+ * @purpose Whose name the meme's caption carries (launch Phase 6, increment 3; Q15: "just like with the Overhype"): Me, the account's own name and pronouns, or Someone Else, with the name the member gives, and their pronouns when the fact's words change with them. No photo and no permission tick: a friend's name needs no gate, and the picture is still the member's own photo or Overhype.
  * @subsystem studio
  */
 import { NameFieldHint, useNameField } from "@/hooks/use-name-field";
@@ -30,6 +30,7 @@ export function CaptionWhoControl({
   onFriendName,
   friendPronouns,
   onFriendPronouns,
+  asksPronouns,
 }: {
   who: CaptionWho;
   onWho: (next: CaptionWho) => void;
@@ -37,6 +38,8 @@ export function CaptionWhoControl({
   onFriendName: (next: string) => void;
   friendPronouns: string;
   onFriendPronouns: (next: string) => void;
+  /** Whether the fact's words change with the pronouns. When they don't, the picker is hidden and the pronouns already given are kept. */
+  asksPronouns: boolean;
 }) {
   const nameField = useNameField(friendName, onFriendName);
   const someone = who === "someone";
@@ -63,7 +66,7 @@ export function CaptionWhoControl({
       </div>
       {someone && (
         <div className="space-y-1" data-testid="caption-someone">
-          <p className="text-sm">What name and pronoun should we use?</p>
+          <p className="text-sm">{asksPronouns ? "What name and pronoun should we use?" : "What name should we use?"}</p>
           <div className="flex gap-2">
             <input
               {...nameField.inputProps}
@@ -73,7 +76,7 @@ export function CaptionWhoControl({
               className="min-w-0 flex-1 rounded-md border border-white/20 bg-transparent px-3 py-2 text-sm"
               data-testid="caption-someone-name"
             />
-            <select
+            {asksPronouns && <select
               value={friendPronouns}
               onChange={(e) => onFriendPronouns(e.target.value)}
               aria-label="Their pronouns"
@@ -81,7 +84,7 @@ export function CaptionWhoControl({
               data-testid="caption-someone-pronouns"
             >
               {PRONOUN_PRESETS.map((p) => <option key={p} value={p}>{p}</option>)}
-            </select>
+            </select>}
           </div>
           <NameFieldHint hint={nameField.hint} id="caption-someone-hint" />
           {!friendName.trim() && (
