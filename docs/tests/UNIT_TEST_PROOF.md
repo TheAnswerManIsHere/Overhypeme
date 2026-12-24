@@ -79,7 +79,172 @@ a list worded otherwise would pass. It is a bug's regression test (David,
 - Rules the browser alone applies, such as layout and real scrolling, are not in
   these tests.
 
-## The small suites, and the server's last third (in progress) (2026-12-24)
+## The web app's unit tests outside components, W2 (2026-12-24): 1,615 tests, 14 repaired, none removed
+
+Every vitest test in `artifacts/overhype-me/src/` outside `src/components/`:
+pages, hooks, `lib`, `__tests__` and `test-support`. 149 files when the work
+began, 153 (1,631 tests) with what landed on `main` during it, which was tried
+too. All pass. They take about 70 test-seconds, before and after.
+
+**How.** The automatic screen (Issue #1971, comment of 2026-12-24 20:45 UTC)
+changed the source under each test, one small change at a time.
+
+| Pass | Changes tried | What it asked |
+|---|---|---|
+| First | 1,470 | Does the test's own check fail on any change? 1,549 of 1,615 did |
+| Second | 3,135 | For the tests that mostly say something is *absent* or did *not* happen: did that check fail, and not just the set-up before it? |
+| Again, on repaired files and on new tests | 160 | The same as the first |
+
+The second pass was needed because the first cannot tell the two apart: a test
+that a button is missing also fails when the page does not load. Nine of the 14
+faulty tests passed the first: six came out of the second, two out of reading, and
+one out of W1's later advice to look at fixed waits and whole-word searches.
+
+What the screen left was broken by hand, with about 200 faults: every test it
+named, the guards that read source files, the two email pages in `public/`, the
+legal-page script, and each page's absence checks that the second pass did not
+reach.
+
+### The 14 that could not notice the break they name
+
+| Test | Why it could not fail | Now |
+|---|---|---|
+| `Pricing`: starts no checkout while the site is read-only | looked for a server call that Pricing stopped making when checkout got its own page | checks the buyer stays on Pricing |
+| `Checkout`: a paid attempt is never offered a second form | looked after the page had moved on | checks no form was drawn on the way |
+| `Search`: choosing a suggestion, and arrows with Enter, record nothing (2 tests) | looked before a recording could be sent | wait for one |
+| `CreatorPage`: the route matches a handle | tested a copy of the route's pattern | reads the route from `App.tsx` |
+| `Report.prefill`: a members-only category is not chosen | looked for it among choices a visitor is not shown | checks Send stays off |
+| `Onboard`: states no age before the date of birth is given | looked for "18" as a whole word in text whose lines run together ("birth18") | looks in each piece of text by itself |
+| `useNoIndex`: the page asks search engines to stay away | compared the words with the constant that sets them | states the words |
+| `use-form-draft`: `clear()` cancels a pending save | emptied the form too, which hid the save | leaves the words on the form |
+| `focusKeeper`: nothing for a removed control | jsdom sends no event for one | sends the browser's |
+| `fetchMembership-race`: only the latest fetch ends loading | looked before the first had finished | waits for it |
+| `evalDashboard`: a changed gag choice is kept | waited for a second read that never came | goes on and comes back, which reads again |
+| `trace`: no takedown for a picture that is not a member's | only the other half of its name was tried | tries both |
+| `MemePage`: old controls are gone | listed controls deleted long ago | keeps its one live check, the free sign-up line |
+
+Each was run against its break before and after, or its break was seen to go
+unnoticed first: silent before, failing now.
+
+The Pricing one mattered most. With both safeguards taken out, buying went
+ahead while the site was read-only and nothing in the web app's tests noticed.
+
+### Guards
+
+Each was given back what it forbids, and failed: a password field with no eye,
+a tab list with no arrow keys, an action on a press, the flat `renderFact`, a
+name highlighted by splitting text, a DiceBear address (web and server), a
+sign-in link that loses the page, a route nobody classified, a Facts tab the
+router does not know.
+
+### Given up
+
+`MemePage` no longer checks that six deleted controls, "What's next" and "Back
+to fact" are absent. It could fail only if one came back under its old name.
+
+### Not shown
+
+- **A test was shown to notice a break, not each line in it.** Of 636 tests the
+  second pass took, 303 failed on an absence check. The rest failed on another
+  check of their own. The ones about a page were then broken by hand; the ones
+  about a plain function were not taken further.
+- **Two behaviours no test here holds.** A second make-button press taking the
+  place of the first (`use-make.ts`; the page's address check covers the usual
+  case). And that the legal-page script *calls* its rule that changed text needs
+  a new version: the rule is tested, its use is not.
+
+### Found on the way
+
+Issue #2292: on Admin → Invites, Resend, Revoke and Send say nothing changed
+when the connection drops, which they cannot know.
+
+## Server tests, first third, A1 (in progress) (2026-12-24)
+
+The first 160 files of `artifacts/api-server/src/__tests__`, by name:
+`acceptanceCapture` to `localAuth.devAdminLogin.security`. The work is in
+progress; this page grows with each hand-over.
+
+**How.** A screen makes one small change at a time in the server's source (a
+condition turned round, a call taken out, a filter dropped, a number or a word
+changed), runs the test file that reaches it, and records which tests fail. A
+test that noticed nothing was then tried by hand, with a fault aimed at what
+it says it protects. The screen and how to run it are in the comment of
+2026-12-24 on Issue #1971.
+
+### Repaired: these could not fail
+
+| Test | Why it could not | Now |
+|---|---|---|
+| `activity`: a failed write after a decision is swallowed | the "failing" write no longer failed: for an unknown member it writes nothing, without an error | uses a write the database refuses, and first shows it is refused |
+| `costLedger.otherCosts`: a member is refused every write | the member had no invite, so the invite-only gate gave the same 403 with the admin check removed | the member is invited; removing the admin check from any of the five routes fails it |
+| `adminInputBounds`: a non-administrator is refused before the bounds are read | the same, for every write route | the same |
+| `auth`: signing out an unknown session does nothing | asserted nothing; a sign-out that ended everybody's session passed | another person's session must survive |
+| `excludedClassesInventory`: the inventory runs read-only | opened its own read-only transaction, so it tested Postgres | attempts a write inside the inventory's own transaction |
+| `childProcessPort`: the port is outside the range the system hands out | asked the helper on trial what that range is | reads the range from the system |
+| `autoConjugatePersonSubjectVerbs`: running twice equals running once | passed when the function did nothing | the first run must change something |
+
+### Removed
+
+- `factEnrichment`, "persists distinct enrichment on two facts": it wrote two
+  rows and read them back with no code of ours between. It noticed none of the
+  ten changes that reached it, nor the column read as another type. Nothing is
+  given up.
+
+## Server tests, second third, A2 (in progress) (2026-12-24)
+
+Evidence for Issue #1971. The section is lines 161 to 320 of the server's test
+files on 2026-12-24. Each test was run with the code it protects broken on
+purpose. A unit test is cheap, so it stays if it notices any break that matters.
+
+Counts are given when the section is finished.
+
+### How each test was tried
+
+A1's screen changed the code each test runs, one small change at a time, until
+the test failed or 20 to 30 changes had been tried. Two faults in how it counted
+were corrected on the way: a change that only runs while a file loads used up a
+test's tries. What it cannot reach (database rules, prompts, source scans, a
+missing `catch`) was broken by hand.
+
+### What was wrong, and what was done
+
+| What was wrong | What was done |
+|---|---|
+| **The child-safety quarantine tests ran nowhere**, CI included: they skipped themselves unless a real bucket was configured. Nothing tested directly that a picture we must report is kept, or that its report is made | They run against the storage double. 12 faults, all noticed: evidence lost or stored elsewhere, no report owed, the uploader's details or request lost, a storage failure ignored |
+| **Nothing tested that a known child-abuse match reaches the upload route as a match**: the test there only checked that a function exists | It checks a match and a clean picture. With a match called clean, it alone fails in its file |
+| **The audit ledger's status was read after other tests had put its guard back**, so a guard weak from the start went unseen | It is read first. A guard that can be bypassed, and one that runs as its owner, are both noticed now |
+| **Tests replayed old migrations.** A merged migration never changes and never runs again (integrator's ruling on the issue). Those up to 0112 sit behind the schema baseline: with all 113 files blanked, a new database comes out the same | 38 files, 36 of the 57 tests in `migrations.0097`, and the replays inside other files are gone. So are the helpers that rebuilt old schemas |
+| **Those tests hardly noticed the rules they added**, because running the migration again put a missing rule back first. With 33 rules dropped from the database one at a time, they noticed 4 | `databaseRules.test.ts` tests the rules where they stand, and notices all 33 |
+| **56 tests that a removed route "answers 404" could mostly not fail**: a restored route answers 404 too, for a record it cannot find. Two of the routes brought back that way went unnoticed | One table in `retiredRoutes.test.ts` asks whether any handler answers. Six routes brought back, all noticed |
+| **Two tests that Profile and the admin page ignore the adult-content setting** checked a column that no longer exists | Removed. With either page taking the setting, the source scan beside them fails |
+| The picture-log purge's second test asserted nothing about what was deleted | It checks a row a day short of the limit |
+| **`migration0142` passed only beside `migration0151`**, which left behind the columns it needed | Found before the ruling above; the file is gone |
+| **Eight files changed settings for every test in the same process**: stand-ins, the site address, the storage folder. A shard is one process, so adding or removing any file could break another | Scoped to their own suites. Two more, in A1's and A3's sections, were reported to them |
+| **Six suites spent most of their time drawing the invisible watermark**, a neural network at about a second a picture, and never looked at it | They leave it out (`helpers/unmarkedPictures.ts`, and one test-only switch in `watermark.ts`). Three watermark faults are noticed by the same tests as before |
+
+### Seen to notice only by hand
+
+| Test | Fault |
+|---|---|
+| Stored pictures are deleted only through the preserving path | a direct delete in a route; the storage service deleting directly; an overwrite allowed |
+| No child-safety file gets a signed link | the client importing the signer |
+| A filing's time limit and its queue | a limit past the queue's reclaim; the queue set to fast reclaim |
+| Whether a case may be filed | filed while switched off; filed from the test environment; a case mid-attempt refused; everything refused |
+| The upload's picture check leaves nothing at fal | a plain upload instead of the expiring one |
+| The four moderation steps | a stage added; a label changed; a reason in one list only |
+| The letters a name may hold | one left out; one let in |
+| The meme's name colour and mark | another colour; another font |
+| A picture's subject is a person or a pet | a vehicle offered in each of four prompts and lists |
+| An alert that fails changes nothing else | the failure let through |
+
+### Given up
+
+- That an old migration's one-time step did the right thing to old rows, and that
+  the two reverse scripts in `lib/db/reverse/` work. Neither can run on today's
+  schema.
+- Nothing in CI stops someone editing a merged migration, before or after this.
+
+## The small suites, and the server's last third, A3 (in progress) (2026-12-24)
 
 Evidence for Issue #1971. Each test was run with the code it protects broken on
 purpose. A unit test is cheap, so it stays if it notices any break that matters.
@@ -111,3 +276,53 @@ Seen to notice only by hand:
 | The browser suite's own lanes are sound | a spec left off the list; evidence kept from an earlier attempt |
 | Database settings are read from the catalog | the two read the wrong way round |
 | The migration runner's entry points | the module running by itself; the command line passing with no database, or unable to apply |
+
+### The server's last third
+
+In progress: counts are given when the section is finished.
+
+Each test was first screened automatically: small changes to the code it
+reaches, one at a time, each run on a database of its own, until the test
+failed. A test the screen named was then broken by hand. The screen cannot
+change SQL, lists or text a test reads, so it names many sound tests.
+
+#### Tests that could not notice what they were for, repaired
+
+| Test | What went unnoticed | Now |
+|---|---|---|
+| Two debits of the whole balance at once; two pictures on one credit; two approvals of one review | the lock removed: the two requests did not overlap | the row is held until both wait for it, so they overlap every time |
+| Nothing imports the test harness | `import "./testing/…"` for its effect, the form that would run it in production | every form of import is seen |
+| The boot check is imported for its effect alone | it did notice, but printed the whole syntax tree, took 11 GB and was killed before saying so | it compares the text, and fails with its message |
+| A review rejected while it is being accepted | waited a tenth of a second and hoped | waits until the acceptance is at the lock |
+
+#### One file's hooks reached another's tests
+
+A shard runs its files in one process, so a hook written at file level ran for
+every test in it. `phase7.aiPictureFlow` with `phase17.maxIt` failed five
+tests. 21 files here now wrap their tests in one `describe`.
+
+#### Removed
+
+| Removed | Why, and what holds the rule |
+|---|---|
+| The one-time data steps of migrations 0188, 0204 (two) and 0215, and four comparisons with 0222's lists | a merged migration never changes. Kept: each look's copy equals the code's; every production setting is classified, and holds production's value (`settingsRegistry.test.ts`); the plan features (`featureAccess.integration.test.ts`). Each was seen to fail |
+| `visualPromptStrategies.test.ts` (17), and the strategy cases of `redundantMechanism.test.ts` | nothing but tests reads that map (Issue #2294) |
+| Of `taxonomyRegressionFixtures.test.ts`: words checked against themselves, a count of the fixtures, and a subtype check | the first two cannot fail; the validator, still run on all twelve, notices the third |
+| Of `redundantMechanism.test.ts`: three classifications built and read back | the same |
+| Two runs of the rate-limit cleanup whose totals add up | silent with either lock fault; the test that holds rows locked notices |
+| The unguarded Stripe library falling back to a stored secret | ran none of our code; the refusal beside it fails when our guard is taken out |
+| Checks that something removed on purpose is still gone: the triage suggestion (four), the Withdraw route, a classifier sentence and retired modifiers | only a decision to bring it back could fail them |
+| Three "the email is not empty", two restated constants, one hash compared with itself, one budget sum | a neighbour notices every fault they did |
+
+#### Seen to notice only by hand
+
+- **Child safety, legal, privacy:** every table and outside store has a Privacy
+  row, and no row names one that does not exist; the retention schedule; the
+  published page's table; the photo confirmation on every way a photo comes in;
+  a deleted or leaving member's Overhype on every surface.
+- **Money and sign-in:** the free credit (four faults in the database's
+  triggers), the append-only ledger, the oldest credit first, the webhook secret
+  and its endpoint's six answers, two clicks on one sign-up link. With the admin
+  check letting everyone in, all 68 routes in `routes.admin.auth.test.ts` fail.
+- **Guards that read the source:** timers, `req.ip`, unawaited streams, control
+  characters, the shared pool, the boot order, the fake Stripe driver's imports.
