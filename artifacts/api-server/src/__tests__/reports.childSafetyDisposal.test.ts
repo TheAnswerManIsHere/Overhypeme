@@ -17,6 +17,7 @@ import { insertLiveFact } from "@workspace/db/live-fact-fixture";
 import { buildPlaceholderFactEnrichment, buildPlaceholderGag } from "@workspace/api-zod";
 
 import { photoBackgrounds, solidJpeg } from "./helpers/photoBackground.js";
+import { waitForLockWaiters } from "./helpers/lockWaiters.js";
 import { ObjectStorageService } from "../lib/objectStorage.js";
 import { submitReport, type ReportSubmission } from "../lib/reports/intake.js";
 import { confirmChildSafety } from "../lib/reports/actions.js";
@@ -68,11 +69,12 @@ async function resetLimits(): Promise<void> {
 }
 
 /** A fake remover: records deletes, optionally failing on a path or waiting on a gate first. */
-function remover(opts: { failOn?: (p: string) => boolean; gate?: Promise<void> } = {}): Remover & { deleted: string[] } {
+function remover(opts: { failOn?: (p: string) => boolean; gate?: Promise<void>; onReached?: () => void } = {}): Remover & { deleted: string[] } {
   const deleted: string[] = [];
   return {
     deleted,
     async deleteObject(p: string) {
+      opts.onReached?.();
       if (opts.gate) await opts.gate;
       if (opts.failOn?.(p)) throw new Error(`storage refused ${p}`);
       deleted.push(p);
@@ -257,11 +259,12 @@ describe("child-safety disposal", () => {
     let open!: () => void;
     const gate = new Promise<void>((resolve) => { open = resolve; });
     await resetLimits();
-    const disposal = disposeChildSafetyMaterial({ storage: remover({ gate }), only: only(m.id) });
-    await new Promise((r) => setTimeout(r, 150));
+    let deleting!: () => void;
+    const reached = new Promise<void>((resolve) => { deleting = resolve; });
+    const disposal = disposeChildSafetyMaterial({ storage: remover({ gate, onReached: deleting }), only: only(m.id) });
+    await reached;
     const intake = submitReport(legal({ kind: "meme", key: m.slug, category: "about_me" }), asReq(null));
-    await new Promise((r) => setTimeout(r, 150));
-    open();
+    await waitForLockWaiters(1).finally(open);
     const [out] = await Promise.all([disposal, intake]);
     assert.equal(out.destroyed, 1);
     const late = await db.select().from(contentReportsTable).where(and(eq(contentReportsTable.targetKind, "meme"), eq(contentReportsTable.category, "about_me"), sql`${contentReportsTable.targetSnapshot}->>'slug' = ${m.slug} OR ${contentReportsTable.targetKey} = ${m.slug}`));
