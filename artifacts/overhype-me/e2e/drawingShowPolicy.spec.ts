@@ -48,6 +48,23 @@ test("each animation draws and is heard from the production build, on small reco
   for (const bytes of recordings) expect(bytes).toBeLessThanOrEqual(RECORDING_LIMIT);
 });
 
+// The acceptance tests' own meter (Issue #2217): a busy machine can go seconds between two looks at it.
+test("a tap is heard however long the machine stalls after it, and never counts towards the next listen", async ({ page }) => {
+  test.setTimeout(240_000);
+  const s = await Screen.prepare(page, [drawing({ ordinal: 0 })]);
+  s.audioAnswer = "hold";
+  await s.open();
+  await s.listen(1200);
+  const stall = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
+  const quiet = (await s.listen(400, () => stall(1500))).rms;
+  for (const ms of [0, 900, 2500]) {
+    const heard = (await s.listen(400, async () => { await s.tap(0.5, 0.8); await stall(ms); })).rms;
+    expect(heard, `a stall of ${ms} ms, against ${quiet} untouched`).toBeGreaterThan(quiet * 3);
+    await s.listen(1500);
+    expect((await s.listen(400, () => stall(1500))).rms, "the tap before").toBeLessThan(quiet * 2);
+  }
+});
+
 test("a first page load carries none of the animations' code or music", async ({ page }) => {
   const files = watchFiles(page);
   await page.goto("/", { waitUntil: "networkidle" });
