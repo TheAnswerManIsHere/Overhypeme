@@ -76,6 +76,7 @@ describe("Admin → Users: the page", () => {
     expect(screen.getByTestId("member-search-prompt")).toBeTruthy();
     expect(document.activeElement).toBe(screen.getByTestId("member-search"));
     expect(screen.queryByText(/add user/i)).toBeNull();
+    expect(screen.getAllByRole("tab").map((t) => t.textContent)).toEqual(["Find a member", "Account deletions", "Administrators"]);
     expect(screen.queryAllByTestId("member-result")).toHaveLength(0);
     await new Promise((r) => setTimeout(r, 350));
     expect(searches, "a blank box asks the server for nobody").toEqual([]);
