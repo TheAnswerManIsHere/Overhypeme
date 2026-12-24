@@ -85,6 +85,8 @@ async function cleanupTestUsers() {
   await db.delete(usersTable).where(like(usersTable.id, `${USER_PREFIX}%`));
 }
 
+// One process runs a whole shard, so a hook at file level would reach every file in it.
+describe("auth", () => {
 before(async () => { await cleanupTestUsers(); });
 after(async () => { await cleanupTestUsers(); });
 
@@ -341,4 +343,5 @@ describe("clearSession", () => {
     assert.equal(res.clearCookieCalls.length, 1);
     assert.equal(res.clearCookieCalls[0]?.name, SESSION_COOKIE);
   });
+});
 });

@@ -68,6 +68,8 @@ function captureWarn(): Logged[] {
   return lines;
 }
 
+// One process runs a whole shard, so a hook at file level would reach every file in it.
+describe("cspReport", () => {
 afterEach(() => mock.restoreAll());
 
 describe("CSP report collector — accepts a report and logs it bounded", () => {
@@ -203,4 +205,5 @@ describe("CSP report collector — the pure reading of a body", () => {
     assert.ok((parsed?.violations[0]?.directive ?? "").length <= 300);
     assert.ok((parsed?.violations[0]?.blocked ?? "").length <= 300);
   });
+});
 });

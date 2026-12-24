@@ -137,6 +137,8 @@ async function cleanup() {
   await db.delete(usersTable).where(like(usersTable.id, `${USER_PREFIX}%`));
 }
 
+// One process runs a whole shard, so a hook at file level would reach every file in it.
+describe("phase4.memes.save", () => {
 before(cleanup);
 after(cleanup);
 
@@ -446,4 +448,5 @@ describe("POST /api/memes (photos in the local storage double)", () => {
       assert.notEqual(rows[0].permalinkSlug, rows[1].permalinkSlug);
     });
   });
+});
 });

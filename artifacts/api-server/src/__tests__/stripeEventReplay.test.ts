@@ -105,6 +105,8 @@ const adminRows = async (id: string) =>
   (await db.select().from(adminActionsTable).where(and(eq(adminActionsTable.actorId, ADMIN), sql`${adminActionsTable.detail}->>'eventId' = ${id}`)).orderBy(adminActionsTable.id))
     .map((r) => (r.detail as { phase: string }).phase);
 
+// One process runs a whole shard, so a hook at file level would reach every file in it.
+describe("stripeEventReplay", () => {
 before(async () => {
   await db.insert(usersTable).values([
     { id: USER, email: `${USER}@test.local`, stripeCustomerId: CUSTOMER },
@@ -397,4 +399,5 @@ describe("the admin routes", () => {
     assert.equal(res.status, 400);
     assert.deepEqual(res.body, { outcome: "refused", reason: "malformed_id", eventId: "not-an-event" });
   });
+});
 });

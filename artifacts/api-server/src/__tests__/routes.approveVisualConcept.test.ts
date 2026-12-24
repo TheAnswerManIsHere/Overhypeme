@@ -202,6 +202,8 @@ async function cleanup() {
   insertedFactIds.length = 0;
 }
 
+// One process runs a whole shard, so a hook at file level would reach every file in it.
+describe("routes.approveVisualConcept", () => {
 before(async () => {
   await cleanup();
   adminId = await createUser({ isAdmin: true });
@@ -406,4 +408,5 @@ describe("POST /admin/reviews/:id/back-to-visual-concept", () => {
 
     assert.equal(await attemptsOn(stagingFactId), 1, "re-approval starts no render: only the prior one is there");
   });
+});
 });

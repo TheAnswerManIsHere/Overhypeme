@@ -73,6 +73,8 @@ async function accepted(): Promise<{ reviewId: number; factId: number; readingId
   return { reviewId: row!.id, factId, readingId: run!.id };
 }
 
+// One process runs a whole shard, so a hook at file level would reach every file in it.
+describe("readingStep", () => {
 before(async () => {
   adminId = `t-reading-admin-${RUN}`;
   await db.insert(usersTable).values({ id: adminId, email: `${adminId}@test.local`, isAdmin: true, membershipTier: "legendary" });
@@ -448,3 +450,4 @@ const stubIdeas: typeof generateVisualConcepts = async () => ({
   candidates: [0, 1, 2].map((i) => ({ title: `Idea ${i}`, whyItWorks: "Because.", sceneDescription: `{NAME} does thing ${i}.`, bubbles: [] })),
   provenance: { engineId: "stub", model: "stub", reasoningEffort: null, timeoutMs: 1, promptVersion: "stub", fallbackReason: null },
 }) as never;
+});

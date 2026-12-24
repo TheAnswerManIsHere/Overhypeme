@@ -125,6 +125,8 @@ async function cleanup(): Promise<void> {
   await db.delete(asyncJobsTable).where(like(asyncJobsTable.queue, `${QUEUE_PREFIX}%`));
 }
 
+// One process runs a whole shard, so a hook at file level would reach every file in it.
+describe("phase12.emailChoices", () => {
 before(cleanup);
 after(cleanup);
 
@@ -786,4 +788,5 @@ describe("an address change ends the old links for good (PR #1453 round 1)", () 
     assert.equal((await readChoices(db, m.id)).fact_of_the_day, false, "the authorised request's change landed");
     assert.equal(await resolveMemberListToken(db, token, true), null, "and once the change committed, the link speaks for no one");
   });
+});
 });

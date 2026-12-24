@@ -138,6 +138,8 @@ async function cleanupUsers() {
   await db.delete(usersTable).where(like(usersTable.email, `${USER_PREFIX}%`));
 }
 
+// One process runs a whole shard, so a hook at file level would reach every file in it.
+describe("routes.localAuth", () => {
 before(async () => {
   await cleanupRateLimitCounters();
   await cleanupOutbox();
@@ -1045,4 +1047,5 @@ describe("POST /auth/resend-verification { ifNoneOut: true } — the check-email
     const res = await request(makeApp()).post("/auth/resend-verification").set("authorization", `Bearer ${sid}`).send({ ifNoneOut: true });
     assert.equal(res.status, 429);
   });
+});
 });

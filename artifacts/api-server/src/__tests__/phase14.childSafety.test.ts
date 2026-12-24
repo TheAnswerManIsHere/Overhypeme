@@ -79,6 +79,8 @@ async function caseRow(state: { filedDaysAgo?: number; retentionPassed?: boolean
   return { id: r!.id, path };
 }
 
+// One process runs a whole shard, so a hook at file level would reach every file in it.
+describe("phase14.childSafety", () => {
 before(async () => {
   delete process.env.TURNSTILE_SECRET_KEY;
 });
@@ -406,4 +408,4 @@ describe("the evidence transfer", () => {
     assert.ok(!JSON.stringify(a).includes("token=secret"));
   });
 });
-
+});

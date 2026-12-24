@@ -39,6 +39,8 @@ import { recoverLostReceipt } from "../lib/renderRequestRecovery.js";
 const Y2001 = (d: number) => `2001-01-${String(d).padStart(2, "0")}`;
 const created: { users: string[]; requests: number[]; starts: number[] } = { users: [], requests: [], starts: [] };
 
+// One process runs a whole shard, so a hook at file level would reach every file in it.
+describe("costLedger.lifecycle", () => {
 afterEach(async () => {
   await db.delete(aiCostRecordsTable).where(like(aiCostRecordsTable.endpoint, "%tcl-%"));
   await db.delete(aiCostDailyTotalsTable).where(like(aiCostDailyTotalsTable.endpoint, "%tcl-%"));
@@ -268,4 +270,5 @@ describe("an account's purge", () => {
     const [row] = await rowsForRequest(id);
     assert.equal(row!.providerRequestId, null);
   });
+});
 });

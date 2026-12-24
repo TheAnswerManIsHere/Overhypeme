@@ -68,6 +68,8 @@ async function cleanup(): Promise<void> {
   insertedUserIds.length = 0;
 }
 
+// One process runs a whole shard, so a hook at file level would reach every file in it.
+describe("createMemeRecord", () => {
 before(cleanup);
 after(cleanup);
 
@@ -209,4 +211,5 @@ describe("createMemeRecord (photos in the local storage double)", () => {
       assert.notEqual(unmarked.idempotent, true);
     });
   });
+});
 });

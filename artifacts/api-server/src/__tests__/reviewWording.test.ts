@@ -52,6 +52,8 @@ const reviewRow = async (id: number) => (await db.select().from(pendingReviewsTa
 const url = (id: number, rest: string) => `/api/admin/reviews/${id}/${rest}`;
 const accept = (id: number) => request(app).post(url(id, "provisional-approve")).send({});
 
+// One process runs a whole shard, so a hook at file level would reach every file in it.
+describe("reviewWording", () => {
 before(async () => {
   adminId = `t-wording-admin-${RUN}`;
   submitterId = `t-wording-user-${RUN}`;
@@ -250,4 +252,5 @@ describe("Reject past triage: the wording needs replacing", () => {
     assert.equal((await request(app).post(url(id, "withdraw")).send({})).status, 404);
     assert.equal((await reviewRow(id)).status, "pending");
   });
+});
 });

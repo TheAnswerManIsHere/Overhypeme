@@ -29,6 +29,8 @@ const app = createApp();
 let sid: string;
 let factId: number;
 
+// One process runs a whole shard, so a hook at file level would reach every file in it.
+describe("retiredImageSources", () => {
 before(async () => {
   await db.insert(usersTable).values({ id: userId, email: `${userId}@test.local`, emailVerifiedAt: new Date(), onboardingCompletedAt: new Date() });
   await acceptCurrentLegal(userId);
@@ -65,4 +67,5 @@ describe("retired picture sources", () => {
       assert.equal(res.body.error, "mode_requires_auth", route);
     }
   });
+});
 });

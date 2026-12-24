@@ -41,6 +41,8 @@ async function cleanup() {
   await db.delete(membershipLeasesTable).where(like(membershipLeasesTable.scope, `${SCOPE_PREFIX}%`));
 }
 
+// One process runs a whole shard, so a hook at file level would reach every file in it.
+describe("membershipLease", () => {
 beforeEach(cleanup);
 after(cleanup);
 
@@ -209,4 +211,5 @@ describe("releaseLease — compare and release", () => {
     assert.equal(await acquireLease(s, 60, "holder-c"), null);
     assert.equal(await releaseLease(successor), true);
   });
+});
 });

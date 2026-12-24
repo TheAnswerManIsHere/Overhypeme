@@ -19,6 +19,8 @@ async function purgeTestRows() {
   await db.execute(sql`DELETE FROM transient_renders WHERE ip_hash = ${FAKE_HASH}`);
 }
 
+// One process runs a whole shard, so a hook at file level would reach every file in it.
+describe("phase4.purger", () => {
 before(purgeTestRows);
 after(purgeTestRows);
 
@@ -60,4 +62,5 @@ describe("Phase 4 — transient_renders purger", () => {
     `);
     assert.equal(remaining.rows[0]?.count, "1");
   });
+});
 });
