@@ -135,10 +135,14 @@ describe("version 2: the turned oval, the arrow's tip", () => {
     expect(a.end.y).toBeCloseTo(300, 6);
   });
 
-  it("keeps an old placement (no turn, no tip) drawing exactly as before", () => {
-    const before = maskToPixels(mask, 1000, 1000).arrow;
-    const after = maskToPixels({ ...mask, rotation: null, tip: null }, 1000, 1000).arrow;
-    expect(after).toEqual(before);
+  it("keeps an old placement (no turn, no tip) upright, its arrow meeting the rim on the handle's side", () => {
+    for (const old of [mask, { ...mask, rotation: null, tip: null }]) {
+      const { rotation, arrow } = maskToPixels(old, 1000, 1000);
+      expect(rotation).toBe(0);
+      // The oval's centre is (500, 350) and the handle (300, 550): down and left in equal measure.
+      expect(arrow.end.x).toBeCloseTo(416.795, 3);
+      expect(arrow.end.y).toBeCloseTo(433.205, 3);
+    }
   });
 
   it("resizes a turned oval from a corner, keeping the opposite corner put", () => {
