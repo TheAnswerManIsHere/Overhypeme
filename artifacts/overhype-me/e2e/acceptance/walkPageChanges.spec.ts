@@ -449,6 +449,9 @@ test("Liked Facts, approved submissions, search results, a creator's page and Mo
       await expect(page.getByRole("heading", { name: /parallel parked the moon/i }).first(), address).toBeVisible();
       await obligation("PI-8", async () => {
         await isTheFactsPageCard(page, 9651, /parallel parked the moon/i);
+        // Mixed search results and "More facts you'll like" scroll as their page does. The four lists that hold only
+        // facts move one fact at a time instead (David, 2026-12-23, Issue #2202): factListOneAtATime.spec.ts holds that.
+        if (address !== "/search?q=moon" && address !== "/facts/9601") return;
         // One wheel turn inside the list moves the page by exactly that much and leaves it there: no card is snapped to.
         await cardOf(page, 9653).scrollIntoViewIfNeeded();
         await page.mouse.move(screen.width / 2, screen.height / 2);
