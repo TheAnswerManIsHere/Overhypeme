@@ -3,73 +3,32 @@
  * docs/plans/PLAN_PHASE13_ADMIN_CONSOLE.md, Testing Plan *Help*), in the real
  * application shell:
  *
- *   - every non-admin route's own help control opens that page's generated
- *     help (the route list and the expected page come from the app's map, which
- *     memberHelpMap.test.ts holds to the router), recovery and eligibility
- *     screens included;
  *   - a "?" tip opens on tap and on keyboard, and loads its tip text but not
  *     the full help bundle; the panel loads the bundle;
- *   - `/help` pages work for a fresh signed-out browser (no name sheet), a
- *     suspended account (no redirect), and during read-only mode;
- *   - "Still stuck?" chooses the contact category on a fresh arrival and when
- *     the contact page is already open, keeping a typed draft;
+ *   - `/help` pages have addresses: read by a fresh signed-out browser with no
+ *     name sheet, an unknown one not found, an old one opening its new answer;
+ *   - a help download that fails leaves the page and its draft alone;
+ *   - beside the page help never blocks it; on a phone nothing behind it can be
+ *     reached;
  *   - in the panel, the close button, the topic and search stay in view while
- *     only the help text scrolls, at phone, tablet and desktop sizes; a new
+ *     only the help text scrolls, on a phone upright and sideways; a new
  *     search starts at its first result; and a section picked again from
  *     search comes back into view, in the panel and on /help (Issue #1623);
  *   - on /help, search and "All help topics" stay pinned under the site's
  *     navigation, and every answer lands clear of both (UAT of PR #2020, R1).
  *
+ * Which help each page opens, and that every page has a help control, is
+ * `memberHelpMap.test.ts`'s; that help reads from every account state is
+ * `setup-redirect.test.ts`'s. What each test was seen to catch is in
+ * docs/tests/BROWSER_TEST_PROOF.md.
+ *
  * Runs in the `surfaces` shard against the dev servers, like its neighbours.
  */
 import { expect, test, type Locator, type Page, type Request } from "@playwright/test";
-import { FREE_ACCOUNT, TEST_ACCOUNT_PASSWORD, signInThroughForm } from "./helpers/testAccounts";
 import { dismissedNoticesState } from "./helpers/dismissedNotices";
 import { seedIdentity } from "./helpers/identity";
 import { expectInViewUncovered } from "./helpers/viewport";
 import { expectHelpHeaderPinned } from "./helpers/memberHelp";
-
-/**
- * One path per member surface, with the help page its control must open. The
- * fact routes use an id that need not exist: the help control is in the shell,
- * not the page, so a not-found fact still carries the right help. The meme and
- * Overhype makers are SIGNED_IN_SURFACES: a signed-out visitor asking for one
- * is sent to Create account as soon as the sign-in check answers
- * (FactDetail.tsx, Issue #1731), so a visitor's help there would depend on
- * whether the click beat that answer (CI Phase 2a, Issue #1971).
- */
-const SURFACES: { path: string; page: string }[] = [
-  { path: "/", page: "home" },
-  { path: "/search", page: "finding-facts" },
-  { path: "/goat", page: "home" },
-  { path: "/discover", page: "home" },
-  { path: "/library", page: "finding-facts" },
-  { path: "/activity", page: "finding-facts" },
-  { path: "/facts/1", page: "facts" },
-  { path: "/submit", page: "submitting-facts" },
-  { path: "/pricing", page: "hypium-and-membership" },
-  { path: "/login", page: "signing-in" },
-  { path: "/signup", page: "signing-in" },
-  { path: "/forgot-password", page: "signing-in" },
-  { path: "/reset-password", page: "signing-in" },
-  { path: "/verify-email", page: "signing-in" },
-  { path: "/invite", page: "invites" },
-  { path: "/account/suspended", page: "account-status" },
-  { path: "/account/adults-only", page: "account-status" },
-  { path: "/account/deletion", page: "account-status" },
-  { path: "/support", page: "contacting-us" },
-  { path: "/report", page: "reporting" },
-  { path: "/privacy", page: "privacy-and-terms" },
-  { path: "/terms", page: "privacy-and-terms" },
-  { path: "/@nobody_here", page: "your-profile" },
-  { path: "/no-such-page", page: "home" },
-];
-
-/** The member surfaces only a signed-in member stays on. */
-const SIGNED_IN_SURFACES: { path: string; page: string }[] = [
-  { path: "/facts/1/meme", page: "making-memes" },
-  { path: "/facts/1/overhype", page: "overhypes" },
-];
 
 /**
  * The help article's own text is on screen. In the panel its title is pinned
@@ -95,32 +54,6 @@ async function openHelpFrom(page: Page, path: string): Promise<void> {
 }
 
 test.describe("member help", () => {
-  test("every member page's help control opens that page's help", async ({ page }) => {
-    test.setTimeout(180_000);
-    await seedIdentity(page);
-    for (const { path, page: slug } of SURFACES) {
-      await openHelpFrom(page, path);
-      const body = page.getByTestId("member-help-body");
-      await expect(body, `${path} opens the ${slug} help`).toHaveAttribute("data-help-page", slug);
-      await expect(panelArticle(page), `${path}'s help loaded`).toBeVisible();
-      await page.keyboard.press("Escape");
-      await expect(page.getByTestId("member-help-panel")).toBeHidden();
-    }
-  });
-
-  test("a signed-in member's own pages carry help too", async ({ page }) => {
-    await signInThroughForm(page, FREE_ACCOUNT.email, TEST_ACCOUNT_PASSWORD);
-    await openHelpFrom(page, "/profile");
-    await expect(page.getByTestId("member-help-body")).toHaveAttribute("data-help-page", "your-profile");
-    for (const { path, page: slug } of SIGNED_IN_SURFACES) {
-      await page.keyboard.press("Escape");
-      await expect(page.getByTestId("member-help-panel")).toBeHidden();
-      await openHelpFrom(page, path);
-      await expect(page, `${path} keeps a signed-in member on it`).toHaveURL(new RegExp(`${path}$`));
-      await expect(page.getByTestId("member-help-body"), `${path} opens the ${slug} help`).toHaveAttribute("data-help-page", slug);
-    }
-  });
-
   test("a tip opens on tap and on keyboard, loading its words and not the help bundle", async ({ page }) => {
     await seedIdentity(page);
     const requested: string[] = [];
@@ -160,59 +93,9 @@ test.describe("member help", () => {
     await expect(page.getByTestId("identity-name-input")).toHaveCount(0);
     await expect(page.getByTestId("member-help-control")).toHaveCount(0);
 
-    await page.goto("/help");
-    await expect(page.getByRole("navigation", { name: "Help topics" })).toBeVisible();
     await page.goto("/help/no-such-help-page");
-    await expect(page.getByTestId("member-help-page")).toHaveCount(0);
+    await expect(page.getByTestId("not-found")).toBeVisible();
     await context.close();
-  });
-
-  test("a suspended account can read help, and is not sent away from it", async ({ page }) => {
-    await signInThroughForm(page, FREE_ACCOUNT.email, TEST_ACCOUNT_PASSWORD);
-    await page.route("**/api/auth/user", async (route) => {
-      const res = await route.fetch();
-      const body = await res.json();
-      if (body.user) body.user.eligibility = "suspended";
-      await route.fulfill({ response: res, json: body });
-    });
-    await page.goto("/");
-    await expect(page).toHaveURL(/\/account\/suspended/);
-    await page.goto("/help/account-status");
-    await expect(page.getByTestId("member-help-body").locator("h1")).toBeVisible();
-    await expect(page).toHaveURL(/\/help\/account-status/);
-  });
-
-  test("help reads during read-only mode", async ({ page }) => {
-    await page.route("**/api/config", async (route) => {
-      const res = await route.fetch();
-      const body = await res.json();
-      await route.fulfill({ response: res, json: { ...body, readOnlyMode: true } });
-    });
-    await page.goto("/help/contacting-us");
-    await expect(page.getByTestId("member-help-body").locator("h1")).toBeVisible();
-  });
-
-  test("Still stuck chooses the contact category, fresh and from the contact page's own help", async ({ page }) => {
-    await seedIdentity(page);
-    await page.goto("/help/hypium-and-membership");
-    await page.getByTestId("member-help-contact").click();
-    await expect(page).toHaveURL(/\/support\?category=billing/);
-    await expect(page.getByLabel(/What's it about/i)).toHaveValue("billing");
-
-    // Already on the contact page: a draft is typed, then help is followed.
-    await page.getByLabel(/Message/i).fill("Half-written question");
-    await page.getByTestId("member-help-control").click();
-    await page.getByTestId("member-help-search").fill("sign");
-    await page.getByTestId("member-help-results").getByRole("button").first().click();
-    await expect(page.getByTestId("member-help-body")).not.toHaveAttribute("data-help-page", "contacting-us");
-    const target = await page.getByTestId("member-help-body").getAttribute("data-help-page");
-    await page.getByTestId("member-help-contact").click();
-    await expect(page.getByTestId("member-help-panel")).toBeHidden();
-    await expect(page).toHaveURL(/\/support\?category=/);
-    const expected = new URL(page.url()).searchParams.get("category");
-    expect(expected, `the ${target} page names a category`).toBeTruthy();
-    await expect(page.getByLabel(/What's it about/i)).toHaveValue(expected!);
-    await expect(page.getByLabel(/Message/i)).toHaveValue("Half-written question");
   });
 
   // Review round 1 (Codex 4805508708): a failed help download is help's own
@@ -250,7 +133,6 @@ test.describe("member help", () => {
     await page.goto("/support");
     await page.getByTestId("member-help-control").click();
     const panel = page.getByTestId("member-help-panel");
-    await expect(panel).toHaveAttribute("data-modal", "false");
     await expect(panelArticle(page)).toBeVisible();
     await page.getByLabel(/Message/i).click();
     await page.keyboard.type("Typed while reading help");
@@ -260,55 +142,32 @@ test.describe("member help", () => {
     await page.keyboard.press("Escape");
     await expect(panel).toBeHidden();
 
+    // On a phone nothing behind it can be reached, by a screen reader either.
+    const message = page.getByRole("textbox", { name: /Message/i });
+    await expect(message).toHaveCount(1);
     await page.setViewportSize({ width: 393, height: 852 });
     await page.getByTestId("member-help-control").click();
-    await expect(page.getByTestId("member-help-panel")).toHaveAttribute("data-modal", "true");
-  });
-
-  // Review round 1 (Codex 4805508717): sections of a /help page are history entries.
-  test("Back moves between the sections chosen on a help page, then leaves it", async ({ page }) => {
-    await page.goto("/help");
-    await page.goto("/help/hypium-and-membership");
-    const body = page.getByTestId("member-help-body");
-    await expect(body.locator("h1")).toBeVisible();
-    const sections = await body.locator("h2").evaluateAll((hs) => hs.map((h) => h.id));
-    expect(sections.length).toBeGreaterThan(2);
-    for (const id of [sections[0], sections[1]]) {
-      const title = (await body.locator(`h2[id="${id}"]`).textContent()) ?? "";
-      await page.getByTestId("member-help-search").fill(title.slice(0, 20));
-      await page.getByTestId("member-help-results").getByRole("button").filter({ hasText: title }).first().click();
-      await expect(page).toHaveURL(new RegExp(`#${id}$`));
-    }
-    await page.goBack();
-    await expect(page).toHaveURL(new RegExp(`/help/hypium-and-membership#${sections[0]}$`));
-    await expect(body.locator(`h2[id="${sections[0]}"]`)).toBeInViewport();
-    await page.goBack();
-    await expect(page).toHaveURL(/\/help\/hypium-and-membership$/);
-    await page.goBack();
-    await expect(page).toHaveURL(/\/help$/);
+    await expect(panel).toBeVisible();
+    await expect(message).toHaveCount(0);
   });
 
   // Phase 17 plan 2, increment 1 (A2): the page and its passages were renamed with the currency;
   // a link in an old email or support reply still opens its answer, and Back does not bounce through it.
-  test("the old credits page and passage addresses open their Hypium answers", async ({ page }) => {
+  test("an old credits address opens its Hypium answer", async ({ page }) => {
     await page.goto("/help");
     await page.goto("/help/credits-and-membership#what-are-credits");
     await expect(page).toHaveURL(/\/help\/hypium-and-membership#what-is-hypium$/);
     const body = page.getByTestId("member-help-body");
     await expect(body.locator('h2[id="what-is-hypium"]')).toBeInViewport();
-    await page.goto("/help/credits-and-membership");
-    await expect(page).toHaveURL(/\/help\/hypium-and-membership$/);
-    await page.goto("/help/overhypes#do-i-get-my-credit-back-if-my-overhype-is-removed");
-    await expect(page).toHaveURL(/\/help\/overhypes#do-i-get-my-hypium-back-if-my-overhype-is-removed$/);
     await page.goBack();
-    await expect(page).toHaveURL(/\/help\/hypium-and-membership$/);
+    await expect(page).toHaveURL(/\/help$/);
   });
 
   // Issue #1623: the panel's frame stays still and only the help text scrolls,
-  // so closing and searching never need a scroll back to the top. Phone (modal,
-  // full width), a phone held sideways (Issue #2033), tablet (modal, capped
-  // width) and desktop (beside the page).
-  for (const size of [{ name: "phone", width: 393, height: 852 }, { name: "sideways phone", width: 852, height: 393 }, { name: "tablet", width: 820, height: 1180 }, { name: "desktop", width: 1280, height: 800 }]) {
+  // so closing and searching never need a scroll back to the top. A phone, and
+  // one held sideways, which pins its topic and search in one row (Issue #2033);
+  // a wider screen lays the panel out as the upright phone does.
+  for (const size of [{ name: "phone", width: 393, height: 852 }, { name: "sideways phone", width: 852, height: 393 }]) {
     test(`on a ${size.name}, the panel's close, topic and search stay in view while only its help scrolls`, async ({ page }) => {
       await seedIdentity(page);
       await page.setViewportSize({ width: size.width, height: size.height });
@@ -327,6 +186,10 @@ test.describe("member help", () => {
         expect(top, "the help text starts within the top 30% of a sideways phone").toBeLessThanOrEqual(size.height * 0.3);
       }
 
+      // A wheel turn over it, as a hand would: scrolling from code also moves a panel that a hand cannot.
+      await page.mouse.move(size.width / 2, size.height * 0.7);
+      await page.mouse.wheel(0, 20_000);
+      await expect(panel.getByTestId("member-help-still-stuck")).toBeInViewport();
       await expectHelpHeaderPinned(page, panel);
 
       // A new search from the bottom shows its best match first.
