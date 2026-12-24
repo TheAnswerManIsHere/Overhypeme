@@ -1,0 +1,34 @@
+{
+  "gag": "g2",
+  "account": "One locked wide shot from inside a marble lobby by day. Alex, a woman in a dark green coat over office clothes, turns from the reception desk at near left and strides to a four-winged revolving door inside a tall glass drum, while a white-shirted receptionist holds a pen over a form. At about 2.5 s she shoves the nearest wing with her palm. It breaks off the central post and, still upright, slides around the curved wall into the second wing, which breaks off and slides into the third, and that into the fourth, like upright dominoes. There are three loud glass-and-metal bangs in even rhythm, and nothing shatters. By 5.5 s all four panes lie flat against each other at one side of the drum, the bare post stands in the middle, and Alex walks out through the open doorway. It ends on the frozen receptionist in the hush. Footsteps on marble; no speech or music; no camera movement or cuts.",
+  "marks": [
+    {
+      "statement": "The revolving door has exactly four glass wings at the start",
+      "mark": "yes"
+    },
+    {
+      "statement": "Alex pushes one wing with an open hand",
+      "mark": "yes"
+    },
+    {
+      "statement": "The wings come off the post one after another, each set off by the one before",
+      "mark": "yes"
+    },
+    {
+      "statement": "Three separate bangs are heard",
+      "mark": "yes"
+    },
+    {
+      "statement": "At the end the wings are stacked flat together and the post is bare",
+      "mark": "yes"
+    },
+    {
+      "statement": "The glass does not shatter",
+      "mark": "yes"
+    },
+    {
+      "statement": "Alex walks out through the open doorway and the receptionist stays frozen",
+      "mark": "yes"
+    }
+  ]
+}
