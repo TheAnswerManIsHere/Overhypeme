@@ -219,10 +219,14 @@ export interface Answer { status: number; body: Record<string, unknown> }
 
 /** Upload a photo from the member's own page, as the app's uploader sends it. */
 export async function uploadPhoto(page: Page): Promise<Answer> {
-  const res = await page.request.post("/api/storage/upload-meme", {
+  const sent = {
     headers: { "Content-Type": "image/jpeg", "X-CSRF-Token": await csrfToken(page), [PHOTO_CONFIRMATION_HEADER]: await photoConfirmationVersion(page) },
     data: newPhoto(),
-  });
+  };
+  let res = await page.request.post("/api/storage/upload-meme", sent);
+  // A refusal the server gives before reading the photo can break Vite's proxy while it is still sending it, and Vite then
+  // answers for itself: a 500 with nothing in it, which the server never sends (Issue #2289). Only that answer is asked again.
+  for (let again = 0; again < 10 && res.status() === 500 && (await res.text()) === ""; again++) res = await page.request.post("/api/storage/upload-meme", sent);
   return { status: res.status(), body: (await res.json().catch(() => ({}))) as Record<string, unknown> };
 }
 
