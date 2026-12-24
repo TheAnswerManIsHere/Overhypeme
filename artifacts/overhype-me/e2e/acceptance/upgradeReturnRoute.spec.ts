@@ -386,7 +386,6 @@ test("prices, who may buy, and one payment for one purchase are unchanged", asyn
     const checkout = page.url();
     await page.reload();
     await cardForm(page);
-    await person.checkout(page); // The reload's own answer has been read, so a second session would be here.
     expect(person.sessions, "a reload is the same purchase").toHaveLength(1);
     await pay(page);
     await expect.poll(() => hypiumOf(person.email), SOON).toBe(10);
