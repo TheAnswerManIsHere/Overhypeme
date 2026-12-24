@@ -247,8 +247,9 @@ describe("boot wiring: the assertion runs before the database graph loads", () =
         .filter(ts.isImportDeclaration)
         .find((s) => ts.isStringLiteral(s.moduleSpecifier) && s.moduleSpecifier.text === BOOT_CHECKS);
       assert.ok(decl);
+      // Its text, never the node: a failing assert prints its operand, and the whole syntax tree takes gigabytes.
       assert.equal(
-        decl.importClause,
+        decl.importClause?.getText(source),
         undefined,
         "bootChecks must be imported for its side effect (`import \"./lib/bootChecks.js\"`) — " +
           "importing a binding from it invites someone to 'tidy up' the unused import",

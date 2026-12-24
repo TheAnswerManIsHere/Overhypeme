@@ -146,6 +146,8 @@ async function cleanup() {
   await db.delete(usersTable).where(like(usersTable.id, `${USER_PREFIX}%`));
 }
 
+// One process runs a whole shard, so a hook at file level would reach every file in it.
+describe("routes.reviews", () => {
 // A submission's post-commit duplicate check runs through this app's own stub
 // (makeApp): no paid call.
 after(() => __settleSubmitDuplicateChecksForTest());
@@ -1462,4 +1464,5 @@ describe("POST /activity-feed/mark-read", () => {
     assert.equal(rows.length, 2);
     assert.ok(rows.every((r) => r.read === true));
   });
+});
 });
