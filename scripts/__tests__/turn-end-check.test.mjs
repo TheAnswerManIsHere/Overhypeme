@@ -121,6 +121,7 @@ test("outside a cloud session nothing runs and nothing is recorded", async () =>
 test("a subagent's Stop is never checked", async () => {
   const r = await stop(withCodeChange(), { input: { agent_id: "a1" }, runner: stubRunner({ "check-tracked-env": { code: 1 } }) });
   assert.equal(r.exitCode, 0);
+  assert.equal(r.record, null, "nor recorded as a turn of the session");
   assert.deepEqual(r.runner.calls, []);
 });
 

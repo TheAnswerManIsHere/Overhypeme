@@ -60,6 +60,8 @@ async function cleanup() {
 }
 
 let moon: number, pair: number, pct: number, under: number, tagged: number;
+// One process runs a whole shard, so a hook at file level would reach every file in it.
+describe("searchFilter.factMatch", () => {
 before(async () => {
   await cleanup();
   moon = await fact(`{NAME} lifts the moon ${K} with {POSS} pinky`);
@@ -122,4 +124,5 @@ describe("the matching rule on the fact list", () => {
     const res = await request(makeApp()).get("/facts").query({ search: "x".repeat(101) });
     assert.equal(res.status, 400);
   });
+});
 });

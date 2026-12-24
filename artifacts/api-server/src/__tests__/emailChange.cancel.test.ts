@@ -123,6 +123,8 @@ async function cleanup(): Promise<void> {
 }
 
 const priorKey = process.env["RESEND_API_KEY_DEV"];
+// One process runs a whole shard, so a hook at file level would reach every file in it.
+describe("emailChange.cancel", () => {
 before(async () => {
   // A key that is not the suite's test key, so every send reaches the outbox and can be counted; nothing here delivers it.
   process.env["RESEND_API_KEY_DEV"] = "re_producer_check";
@@ -602,4 +604,5 @@ describe("a password change in Profile", () => {
       assert.equal(await passwordIs(m, "the-owners-new-password"), true);
     }
   });
+});
 });

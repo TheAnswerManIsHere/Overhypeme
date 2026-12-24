@@ -28,6 +28,8 @@ const YEAR_MS = 365 * 24 * 60 * 60 * 1000;
 
 // The suite shares one process: restore the upload seam another file may have set.
 let priorUpload: ReturnType<typeof __getReferenceFalUploadForTest> = null;
+// One process runs a whole shard, so a hook at file level would reach every file in it.
+describe("falRetention", () => {
 before(() => { priorUpload = __getReferenceFalUploadForTest(); });
 afterEach(() => { __setReferenceClockForTest(null); });
 after(() => { __setReferenceFalUploadForTest(priorUpload); });
@@ -127,4 +129,5 @@ describe("fal retention — generated pictures", () => {
       falQueueSubmitHeaders("k")["X-Fal-Object-Lifecycle-Preference"],
     );
   });
+});
 });

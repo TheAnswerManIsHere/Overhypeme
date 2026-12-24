@@ -1,7 +1,8 @@
 /**
- * Integration tests for DELETE /admin/email-queue (Task #259).
+ * Integration tests for /admin/email-queue: DELETE (Task #259), and what GET
+ * tells the page (Issue #1971).
  *
- * Verifies that the endpoint:
+ * Verifies that DELETE:
  *  - deletes only rows with the requested status (delivered or abandoned)
  *  - leaves rows with other statuses untouched
  *  - rejects missing or invalid status query params with 400
@@ -17,12 +18,14 @@ import { describe, it, before, after, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 import http from "node:http";
 import express from "express";
+import request from "supertest";
 import { randomUUID } from "node:crypto";
 
 import { db } from "@workspace/db";
 import { asyncJobsTable, usersTable } from "@workspace/db/schema";
-import { eq, and, sql } from "drizzle-orm";
+import { eq, and, count, sql } from "drizzle-orm";
 
+import { CODE_SETTINGS } from "../lib/codeSettings.js";
 import adminRouter from "../routes/admin.js";
 import { buildTestApp, type FakeAuth } from "./helpers/buildTestApp.js";
 import { TEST_KIND_PREFIX } from "./helpers/testConstants.js";
@@ -340,5 +343,31 @@ describe("DELETE /admin/email-queue", () => {
       const remainingIds = new Set(remaining.map((r) => r.id));
       assert.ok(remainingIds.has(pe.id), "pending row must still exist after a delivered-status delete");
     });
+  });
+});
+
+describe("GET /admin/email-queue", () => {
+  let adminUserId: string;
+  before(async () => { adminUserId = await createTestUser({ isAdmin: true }); });
+  after(async () => { await cleanupTestOutboxRows(); await deleteTestUser(adminUserId); });
+
+  it("a status shows only its own emails, with how many there are and how long finished ones are kept", async () => {
+    const failed = await insertOutboxRow("failed");
+    const done = await insertOutboxRow("done");
+    const app = buildTestApp({ kind: "authenticated", userId: adminUserId }, adminRouter);
+
+    const res = await request(app).get("/api/admin/email-queue?status=failed&limit=100");
+    assert.equal(res.status, 200);
+    const rows = res.body.rows as Array<{ id: number; status: string; subject: string }>;
+    assert.deepEqual([...new Set(rows.map((r) => r.status))], ["failed"]);
+    assert.equal(rows.find((r) => r.id === failed.id)?.subject, "Test subject");
+    assert.equal(rows.some((r) => r.id === done.id), false);
+    const [{ n }] = await db.select({ n: count() }).from(asyncJobsTable).where(and(eq(asyncJobsTable.queue, "email"), eq(asyncJobsTable.status, "failed")));
+    assert.equal(res.body.total, n);
+    assert.equal(res.body.retentionDays, CODE_SETTINGS.emailOutboxRetentionDays);
+
+    const all = await request(app).get("/api/admin/email-queue?limit=100");
+    const ids = (all.body.rows as Array<{ id: number }>).map((r) => r.id);
+    assert.ok(ids.includes(failed.id) && ids.includes(done.id), "with no status, both are listed");
   });
 });

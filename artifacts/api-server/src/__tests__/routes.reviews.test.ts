@@ -146,6 +146,8 @@ async function cleanup() {
   await db.delete(usersTable).where(like(usersTable.id, `${USER_PREFIX}%`));
 }
 
+// One process runs a whole shard, so a hook at file level would reach every file in it.
+describe("routes.reviews", () => {
 // A submission's post-commit duplicate check runs through this app's own stub
 // (makeApp): no paid call.
 after(() => __settleSubmitDuplicateChecksForTest());
@@ -559,7 +561,7 @@ describe("GET /admin/reviews/count", () => {
     assert.equal(res.status, 403);
   });
 
-  it("returns the pending count for admins", async () => {
+  it("counts pending reviews and no others for admins", async () => {
     const adminId = await createTestUser({ isAdmin: true });
     const submitterId = await createTestUser();
     const sid = await bearerForUser(adminId, { isAdmin: true });
@@ -573,7 +575,9 @@ describe("GET /admin/reviews/count", () => {
       .get("/admin/reviews/count")
       .set("authorization", `Bearer ${sid}`);
     assert.equal(res.status, 200);
-    assert.ok(res.body.total >= 1);
+    const pending = await db.$count(pendingReviewsTable, eq(pendingReviewsTable.status, "pending"));
+    assert.ok(pending >= 1);
+    assert.equal(res.body.total, pending);
   });
 });
 
@@ -1462,4 +1466,5 @@ describe("POST /activity-feed/mark-read", () => {
     assert.equal(rows.length, 2);
     assert.ok(rows.every((r) => r.read === true));
   });
+});
 });

@@ -443,7 +443,7 @@ worker can never claim its email.
 
 The list-email journey (`e2e/authJourneyEmailList.spec.ts`, launch Phase 12's
 *Definition of Done*; Issue #1513) runs with `e2e:auth`, whose `authJourney`
-filter its name matches: a member ticks Fact of the Day at onboarding, the
+filter its name matches: a member turns Fact of the Day on, the
 day's send emails them, they follow that email's unsubscribe link in a fresh
 browser, and the next day's send emails them nothing. The send runs at most
 once per New York day and the server spends the real day a few minutes after

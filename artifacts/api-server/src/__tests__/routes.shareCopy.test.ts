@@ -90,6 +90,8 @@ async function cleanup() {
 let _savedSiteBaseUrl: string | undefined;
 let testerUserId: string;
 
+// One process runs a whole shard, so a hook at file level would reach every file in it.
+describe("routes.shareCopy", () => {
 before(async () => {
   _savedSiteBaseUrl = process.env.SITE_BASE_URL;
   process.env.SITE_BASE_URL = "https://overhype.me";
@@ -293,4 +295,5 @@ describe("GET /api/share-copy/:memeId/:platform — rate limit", () => {
     const r = await request(app).get(`/api/share-copy/${slug}/copy_link`);
     assert.equal(r.status, 429);
   });
+});
 });

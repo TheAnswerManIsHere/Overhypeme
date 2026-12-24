@@ -77,8 +77,13 @@ describe("the show is drawn from the moment of each frame, not from the screen's
   });
 
   it("the bar a frame is drawn from never falls behind the bar the screen shows", async () => {
+    // Here the screen does re-render, and a frame then arrives carrying the time it began, a moment before that render.
+    vi.useFakeTimers({ toFake: ["performance", "Date", "requestAnimationFrame", "cancelAnimationFrame", "setInterval", "clearInterval"] });
+    const next = globalThis.requestAnimationFrame;
+    vi.stubGlobal("requestAnimationFrame", (draw: FrameRequestCallback) => next((t) => draw(t - 200)));
     const { getByTestId } = render(<DrawingProgress picture={drawing} readFailed={false} />);
     await arrived();
+    act(() => { vi.advanceTimersByTime(1000); });
     const shown = parseFloat(getByTestId("ai-picture-bar").style.width) / 100;
     expect(play(1)[0]!.c).toBeGreaterThanOrEqual(shown - 1e-4);
   });

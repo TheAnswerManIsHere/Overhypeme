@@ -25,7 +25,7 @@ You need to be signed in to react.
 
 ## How do I share a fact with a friend?
 
-Tap **Share** and type your friend's name and pronouns. We make a link personalised for them, so their name is already in the fact when they open it. Then copy the link or send it through the app you choose.
+Tap **Share** and type your friend's name and pronouns. We make a link personalised for them, so their name is already in the fact when they open it. Then choose how to send it. On a phone or tablet, **Send the link** opens your phone's own list of apps. On a computer, choose **Copy link** or a network.
 
 You can also send it by email straight from the share options.
 

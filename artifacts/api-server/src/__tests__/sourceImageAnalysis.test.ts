@@ -43,6 +43,8 @@ async function upload(): Promise<string> {
 const cached = async (objectPath: string) =>
   (await db.select().from(uploadImageMetadataTable).where(eq(uploadImageMetadataTable.objectPath, objectPath)))[0]!;
 
+// One process runs a whole shard, so a hook at file level would reach every file in it.
+describe("sourceImageAnalysis", () => {
 afterEach(() => __setTier3ForTest(null));
 after(async () => {
   await db.delete(uploadImageMetadataTable).where(like(uploadImageMetadataTable.objectPath, `${PREFIX}/%`));
@@ -180,4 +182,5 @@ describe("a failed photo check: passing or lasting, and an alert when the check 
     await ask();
     assert.equal(__photoCheckFailureStreakForTest(), 0, "a lasting failure means the check answered: the count resets");
   });
+});
 });

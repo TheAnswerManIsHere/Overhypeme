@@ -187,6 +187,34 @@
     },
     {
       "doc": "help/facts.md",
+      "section": "How do I share a fact with a friend?",
+      "text": "Send the link",
+      "kind": "name",
+      "screen": "/facts/:id",
+      "render": "artifacts/overhype-me/src/components/share/ShareOptions.tsx",
+      "channel": "prop",
+      "count": 1,
+      "prop": {
+        "component": "BigButton",
+        "name": "label"
+      }
+    },
+    {
+      "doc": "help/facts.md",
+      "section": "How do I share a fact with a friend?",
+      "text": "Copy link",
+      "kind": "name",
+      "screen": "/facts/:id",
+      "render": "artifacts/overhype-me/src/components/share/ShareOptions.tsx",
+      "channel": "prop",
+      "count": 1,
+      "prop": {
+        "component": "BigButton",
+        "name": "label"
+      }
+    },
+    {
+      "doc": "help/facts.md",
       "section": "How do comments work?",
       "text": "Post",
       "kind": "name",
@@ -1080,6 +1108,34 @@
     {
       "doc": "help/making-memes.md",
       "section": "What can I do on a meme's page?",
+      "text": "Send the link",
+      "kind": "name",
+      "screen": "/m/:slug",
+      "render": "artifacts/overhype-me/src/components/share/ShareOptions.tsx",
+      "channel": "prop",
+      "count": 1,
+      "prop": {
+        "component": "BigButton",
+        "name": "label"
+      }
+    },
+    {
+      "doc": "help/making-memes.md",
+      "section": "What can I do on a meme's page?",
+      "text": "Share the picture",
+      "kind": "name",
+      "screen": "/m/:slug",
+      "render": "artifacts/overhype-me/src/components/share/ShareOptions.tsx",
+      "channel": "prop",
+      "count": 1,
+      "prop": {
+        "component": "BigButton",
+        "name": "label"
+      }
+    },
+    {
+      "doc": "help/making-memes.md",
+      "section": "What can I do on a meme's page?",
       "text": "Make your own",
       "kind": "name",
       "screen": "/m/:slug",
@@ -1393,6 +1449,34 @@
         "name": "label"
       },
       "count": 1
+    },
+    {
+      "doc": "help/overhypes.md",
+      "section": "What can I do on an Overhype's page?",
+      "text": "Send the link",
+      "kind": "name",
+      "screen": "/o/:slug",
+      "render": "artifacts/overhype-me/src/components/share/ShareOptions.tsx",
+      "channel": "prop",
+      "count": 1,
+      "prop": {
+        "component": "BigButton",
+        "name": "label"
+      }
+    },
+    {
+      "doc": "help/overhypes.md",
+      "section": "What can I do on an Overhype's page?",
+      "text": "Share the picture",
+      "kind": "name",
+      "screen": "/o/:slug",
+      "render": "artifacts/overhype-me/src/components/share/ShareOptions.tsx",
+      "channel": "prop",
+      "count": 1,
+      "prop": {
+        "component": "BigButton",
+        "name": "label"
+      }
     },
     {
       "doc": "help/overhypes.md",
@@ -5018,6 +5102,20 @@
     },
     {
       "doc": "help/overhypes.md",
+      "section": "What can I do on an Overhype's page?",
+      "text": "Copy link",
+      "kind": "name",
+      "screen": "/o/:slug",
+      "render": "artifacts/overhype-me/src/components/share/ShareOptions.tsx",
+      "channel": "prop",
+      "count": 1,
+      "prop": {
+        "component": "BigButton",
+        "name": "label"
+      }
+    },
+    {
+      "doc": "help/overhypes.md",
       "section": "What is \"Max it\"?",
       "text": "Max it anyway",
       "kind": "name",
@@ -5045,6 +5143,20 @@
       "render": "artifacts/overhype-me/src/components/ai-picture/MaxedLabel.tsx",
       "channel": "text",
       "count": 1
+    },
+    {
+      "doc": "help/making-memes.md",
+      "section": "What can I do on a meme's page?",
+      "text": "Copy link",
+      "kind": "name",
+      "screen": "/m/:slug",
+      "render": "artifacts/overhype-me/src/components/share/ShareOptions.tsx",
+      "channel": "prop",
+      "count": 1,
+      "prop": {
+        "component": "BigButton",
+        "name": "label"
+      }
     }
   ]
 }

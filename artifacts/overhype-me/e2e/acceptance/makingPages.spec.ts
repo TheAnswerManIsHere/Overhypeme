@@ -206,6 +206,16 @@ test("each making page has one scroll, the page's own, with none of the fact pag
   });
 });
 
+/** The page has stopped: a swipe leaves it coasting, which bringing something into view does not end, so what is aimed at next would slide from under the finger. */
+const atRest = (page: Page) => page.evaluate(() => new Promise<void>((done) => {
+  let [y, still] = [window.scrollY, 0];
+  const look = () => {
+    if (window.scrollY === y) still += 1; else [y, still] = [window.scrollY, 0];
+    if (still >= 10) done(); else requestAnimationFrame(look);
+  };
+  requestAnimationFrame(look);
+}));
+
 test("in the meme builder a swipe up or down moves the page even when it starts on a slider or on a preview that cannot move that way", async ({ page }) => {
   await signIn(page);
   await serveMaking(page, { photos: [[1280, 720]] });
@@ -225,12 +235,14 @@ test("in the meme builder a swipe up or down moves the page even when it starts 
     await expect.poll(() => pageY(page), "a swipe on the slider scrolls the page").toBeLessThan(from - 100);
     await expect(slider, "and leaves the slider alone").toHaveAttribute("aria-valuenow", was!);
     // And the other way.
+    await atRest(page);
     await slider.evaluate((el) => el.scrollIntoView({ block: "center", behavior: "instant" as ScrollBehavior }));
     const higher = await pageY(page);
     await swipe(page, track, 160, { x: at });
     await expect.poll(() => pageY(page), "up as well as down").toBeGreaterThan(higher + 60);
     await expect(slider).toHaveAttribute("aria-valuenow", was!);
     // It is still a slider: a tap on its track moves it.
+    await atRest(page);
     await slider.evaluate((el) => el.scrollIntoView({ block: "center", behavior: "instant" as ScrollBehavior }));
     const t = await boxOf(track);
     await page.touchscreen.tap(t.x + t.width * at, t.y + t.height / 2);
@@ -726,11 +738,13 @@ test("both making pages work by keyboard alone, in reading order, and nothing mo
   await page.setViewportSize(COMPUTER);
   await signIn(page);
   const stubs = await serveMaking(page);
-  /** Tab until the control has focus, seen on screen. */
+  /** Tab until the control has focus, seen on screen. Never round to the page's start again: a control passed by is out of order. */
+  let begun = false;
   const reach = async (target: ReturnType<Page["locator"]>, what: string) => {
     for (let i = 0; i < 80; i += 1) {
-      if (await target.evaluate((el) => el === document.activeElement || el.contains(document.activeElement)).catch(() => false)) { await expect(target, what).toBeInViewport(); return; }
+      if (await target.evaluate((el) => el === document.activeElement || el.contains(document.activeElement)).catch(() => false)) { await expect(target, what).toBeInViewport(); begun = true; return; }
       await page.keyboard.press("Tab");
+      if (begun) expect(await page.evaluate(() => document.activeElement === document.body || document.activeElement?.getAttribute("data-testid") === "skip-link"), `${what}: Tab reached the end of the page without it`).toBe(false);
     }
     throw new Error(`Tab never reached ${what}`);
   };
@@ -738,8 +752,13 @@ test("both making pages work by keyboard alone, in reading order, and nothing mo
   const still = async (where: string) => expect(await page.evaluate(() => document.getAnimations()
     .filter((a) => a.playState === "running" && Number(a.effect?.getComputedTiming().endTime ?? 0) > 20 && !(a.effect as KeyframeEffect | null)?.target?.closest?.(".animate-spin"))
     .map((a) => (a.effect as KeyframeEffect | null)?.target?.outerHTML.slice(0, 120))), `${where}: nothing is moving`).toEqual([]);
+  // The arrow over the button shows only while there is more below: looked at from the top, where it is. Found by reading the
+  // page, never by footCue: its screenshot ends every animation that would end by itself, before it could be looked at.
+  const moreBelow = (make: ReturnType<Page["locator"]>) => expect(id(page, "making-foot").filter({ has: make }).locator('[data-scroll-cue="bottom"] svg'), "the arrow is there to look at").toBeInViewport();
   await obligation("MNC-10", async () => {
     await open(page, memePage);
+    await moreBelow(makeMeme(page));
+    await still("the meme builder, with more below");
     const layouts = page.getByRole("radiogroup", { name: "Layout" });
     await reach(layouts, "the layouts");
     await page.keyboard.press("ArrowRight");
@@ -753,6 +772,9 @@ test("both making pages work by keyboard alone, in reading order, and nothing mo
     await page.keyboard.press("Enter");
     await expect.poll(() => stubs.memes.length, "Enter makes it").toBe(1);
     await open(page, overhypePage);
+    begun = false;
+    await moreBelow(makeIt(page));
+    await still("the Overhype page, with more below");
     await reach(page.getByRole("radiogroup", { name: "Layout" }), "the layouts");
     await reach(id(page, "meme-visibility-public"), "Public or Private, after the layouts");
     await reach(makeIt(page), "Make it");

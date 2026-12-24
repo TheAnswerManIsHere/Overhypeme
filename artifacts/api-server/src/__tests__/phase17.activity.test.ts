@@ -94,6 +94,8 @@ async function cleanup() {
   if (factIds.length) await db.delete(factsTable).where(inArray(factsTable.id, factIds)).catch(() => undefined);
   await db.delete(usersTable).where(like(usersTable.id, `${PREFIX}%`)).catch(() => undefined);
 }
+// One process runs a whole shard, so a hook at file level would reach every file in it.
+describe("phase17.activity", () => {
 before(async () => {
   await db.execute(sql`DELETE FROM rate_limit_counters WHERE key_raw LIKE '%reports.%'`);
   await cleanup();
@@ -334,4 +336,5 @@ describe("approval of a submitted fact", () => {
     assert.equal(rows.length, 1);
     assert.equal(rows[0]!.message, null);
   });
+});
 });

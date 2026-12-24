@@ -6,7 +6,6 @@ import { CreatorName } from "@/components/creators/CreatorName";
 import { useLocation, useRoute } from "wouter";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useGetFact, getGetFactQueryKey } from "@workspace/api-client-react";
-import type { ReactionCounts, ViewerReactions } from "@workspace/api-client-react";
 import { useAuth } from "@workspace/replit-auth-web";
 import { useToast } from "@/hooks/use-toast";
 import { CACHED_COPY_NOTICE } from "@/lib/cachedCopyNotice";
@@ -26,7 +25,9 @@ import { useSignedIn } from "@/hooks/use-make";
 import { ItemPageFrame } from "@/components/itemPage/ItemPageFrame";
 import { ItemActionsPanel } from "@/components/itemPage/ItemActionsPanel";
 import { itemActions, makeYourOwnKind, memeKind, type ItemViewer } from "@/components/itemPage/itemActions";
-import { downloadPicture, DOWNLOAD_FAILED } from "@/lib/download";
+import { useDownloadPicture } from "@/hooks/use-download-picture";
+import { fetchMeme, type MemeResult } from "@/lib/fetchMeme";
+import { relistItem } from "@/lib/relistItem";
 import { formatShortDate } from "@/lib/formatDate";
 import { UnifiedUpgradeModal } from "@/components/upgrade/UnifiedUpgradeModal";
 import { MemeShareModal } from "@/components/share/MemeShareModal";
@@ -35,55 +36,7 @@ import { useAskBefore } from "@/hooks/use-identity-gate";
 import { failureCopy, failureFromResponse, throwFailure } from "@/lib/failure-copy";
 import { MaxedLabel } from "@/components/ai-picture/MaxedLabel";
 import { PictureModal } from "@/components/ui/PictureModal";
-import { MemeMaxItControl, memeMaxItBusy, type MemeMaxIt } from "@/components/ai-picture/MemeMaxIt";
-
-/** The meme's stored recipe: its own photo (`upload`, `identity`) or one of its maker's Overhypes (`ai_picture`). */
-interface StoredImageSource {
-  type?: "upload" | "identity" | "ai_picture";
-}
-
-interface MemeData {
-  /** Embeds a Someone Else Overhype: not for search engines (plan PLAN_FRIEND_PHOTO_PROTECTIONS.md, intent 7). */
-  noIndex?: boolean;
-  id: number;
-  factId: number;
-  templateId: string;
-  imageUrl: string;
-  permalinkSlug: string;
-  permalinkUrl: string;
-  isPublic: boolean;
-  factText: string;
-  createdAt: string;
-  createdById: string | null;
-  createdByName: string | null;
-  /** The creator page the name links to (launch Phase 6, increment 5). */
-  createdByHandle?: string | null;
-  /** The maker carries the Legendary mark beside their name (Phase 17, increment 5). */
-  createdByLegendary?: boolean;
-  originalWidth: number | null;
-  originalHeight: number | null;
-  uploadFileSizeBytes: number | null;
-  reactionCounts: ReactionCounts;
-  reactionTotal: number;
-  viewerReactions: ViewerReactions;
-  /** The viewer owns it: the reaction row shows counts only (Phase 17, increment 3). */
-  viewerOwns: boolean;
-  isNsfw: boolean;
-  imageTransform: string | null;
-  imageSource: StoredImageSource | null;
-  /** "Max it" made this meme's larger file (PLAN_PHASE17_MEME_MAXIT.md D5): the "Maxed" label. */
-  maxed?: boolean;
-  /** What the full-screen view and a download open: the larger file once published, else the meme's own (D9). */
-  fullImageUrl?: string;
-  /** Max it on this meme, as the server's one rule reads it for this viewer (D8). */
-  maxIt?: MemeMaxIt;
-}
-
-type MemeResult =
-  | { meme: MemeData; private: false }
-  // A live private meme this visitor may not see: the server says only that
-  // it is private, so its link reads as real rather than broken (#591).
-  | { meme: null; private: true };
+import { MemeMaxItControl, memeMaxItBusy } from "@/components/ai-picture/MemeMaxIt";
 
 export default function MemePage() {
   const [, params] = useRoute("/m/:slug");
@@ -93,14 +46,7 @@ export default function MemePage() {
 
   const { data: memeResult, isLoading, error, refetch } = useQuery<MemeResult>({
     queryKey: ["meme-page", slug],
-    queryFn: async () => {
-      const res = await fetch(`/api/memes/${slug}`, { credentials: "include" });
-      if (res.status === 403) return { meme: null, private: true as const };
-      // Why it cannot be shown is read off the answer by MissingItem (Phase 17, increment 2).
-      if (!res.ok) await throwFailure(res);
-      const data = (await res.json()) as MemeData;
-      return { meme: data, private: false as const };
-    },
+    queryFn: () => fetchMeme(slug),
     enabled: !!slug,
     retry: false,
     // While Max it is under way (the source being maxed, or the larger meme being prepared), the page reads it
@@ -118,6 +64,7 @@ export default function MemePage() {
   });
 
   const [, setLocation] = useLocation();
+  const save = useDownloadPicture();
   // In-page actions ask for a missing identity first (identity-flow Phase 3);
   // sign-in and sign-up go straight there (P3-1).
   const askBefore = useAskBefore();
@@ -209,9 +156,7 @@ export default function MemePage() {
     });
     if (!ok) return;
     toast(next ? { title: pickVoiceLine("madePublic", { noun: "meme" }) } : { title: "Your meme is private", description: CACHED_COPY_NOTICE });
-    void queryClient.invalidateQueries({ queryKey: ["meme-page", slug] });
-    void queryClient.invalidateQueries({ queryKey: ["profile-my-memes"] });
-    if (factId) void queryClient.invalidateQueries({ queryKey: ["listFactMemes", factId] });
+    void relistItem(queryClient, "meme", slug);
   };
   const handleDelete = async () => {
     const ok = await ownerRequest(`/api/memes/${slug}`, { method: "DELETE" });
@@ -227,7 +172,7 @@ export default function MemePage() {
   // The full-screen view and every download take the full representation: the larger file once published,
   // while the page itself keeps the meme's own (Intent 7; D9).
   const fullUrl = meme.fullImageUrl ?? meme.imageUrl;
-  const download = () => { void downloadPicture(fullUrl, meme.maxed ? `overhype-${slug}-maxed.jpg` : `overhype-${slug}.jpg`).then((ok) => { if (!ok) toast({ title: DOWNLOAD_FAILED, variant: "destructive" }); }); };
+  const download = () => save(fullUrl, `overhype-${slug}${meme.maxed ? "-maxed" : ""}`);
   // Max it sits with its maker's controls, and, greyed with the one offer, for everyone else too (D9).
   const maxItControl = <MemeMaxItControl slug={slug} maxIt={meme.maxIt} viewerLegendary={can("max_it")} onDownloadCurrent={viewer === "maker" ? download : undefined} />;
 

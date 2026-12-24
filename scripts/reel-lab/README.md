@@ -1,0 +1,67 @@
+# The Overhype Reel bake-off harness
+
+Internal tooling for one experiment (Issue #2235): which video engine can perform
+an impossible gag, for how much. Nothing here is part of the product, and no
+product code imports it. Technique only, in our own words.
+
+**Nothing is sent until David says go.** `go.json` holds his words and the date;
+while they are empty, `send` refuses.
+
+## The path of one clip
+
+1. **Gag card and brief** (`gags.mjs`). The card is what David approved. The
+   brief is the same gag as timed beats, engine-neutral, with the statements a
+   clip is scored against.
+2. **Compile** (`compile.mjs`, `engines.mjs`). One prompt per engine, from a
+   profile of how it reads. The prompt rewriter is off wherever there is a
+   setting for it. Seed and rewriter setting are recorded, including "this
+   engine has none".
+3. **Checks before paying** (`checks.mjs`, `coldread.mjs`). Timing against the
+   narration, a prompt linter, and a cold reader who sees only the prompt. A
+   second reader marks that account against the statements. Readings are kept in
+   `readings/` under a hash of the words, so a changed prompt needs a new one.
+4. **Send** (`ledger.mjs`). The ledger line is written before the send and holds
+   the most the clip could cost. A clip with no known answer cannot be sent
+   again. One retry at most, with a reason.
+5. **Arrive** (`arrive.mjs`). Real frame rate, repeated frames, frozen end, cuts
+   against the brief, and a contact sheet.
+6. **Edit** (`edit.mjs`). Someone marks the beats from the contact sheet; the
+   edit trims setup and never the payoff, places the narrator, and lowers the
+   engine's own sound under the voice.
+7. **View** (`page.mjs`). A blind page, clips lettered in a new order per gag
+   and lined up by beat. The key is written outside the page's folder.
+   `page <clips folder> <new folder>` builds it from real clips.
+
+## Running it
+
+`node scripts/reel-lab/cli.mjs check` prints every planned clip, its cost and its
+findings. `node scripts/reel-lab/cli.mjs dry-run <new folder>` runs the whole path
+on stand-in shapes with known faults, pays nothing, and writes both pages. It
+needs `ffmpeg`. The other commands are listed at the top of `cli.mjs`.
+
+fal is reached through the session's connector, which this code cannot call. So a
+real send is: `send <clip>` (holds the money, prints the request), upload the
+star's photo and put its address in place of `photo:…`, submit once through the
+connector, then `settle <take> sent --id <request id>`. When it returns,
+`settle <take> done --billed <dollars>`. If the bill is not known yet, leave
+`--billed` out and give the same command again with it later; until then the
+clip counts at its ceiling. If anything is unclear, read the status
+at fal first; never submit again to find out. `ledger.jsonl` is committed with
+the results, because the container it was written in does not last.
+
+## What it does not catch
+
+A wrong face, a voice the engine invented, words drawn on screen, or a joke that
+does not land. Those are looked and listened for. There is no automated likeness
+check, by David's decision of 2026-12-24.
+
+The beats file for `edit` is
+`{ "by": "eye", "proof": 2.4, "reaction": 6.1, "speech": 4.6 }`, in seconds in the
+clip as it arrived, `speech` only where the star has a line.
+
+## Round one
+
+`round-one/` holds what the clips themselves cannot say: the beats marked by eye,
+how long each clip took to come back, and the key to the letters. **Do not open or
+quote `key.json` to David before he has scored the page.** The money is in
+`ledger.jsonl`.

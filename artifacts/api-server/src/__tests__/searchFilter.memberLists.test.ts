@@ -131,6 +131,8 @@ async function cleanup() {
   await db.delete(usersTable).where(like(usersTable.id, `${USER_PREFIX}%`));
 }
 
+// One process runs a whole shard, so a hook at file level would reach every file in it.
+describe("searchFilter.memberLists", () => {
 before(cleanup);
 after(cleanup);
 
@@ -318,4 +320,5 @@ describe("Activity: what the card shows", () => {
     assert.equal(all.entries.length, 20, "the filter runs before paging");
     assert.equal(all.unread, 27, "the unread count is the whole feed's");
   });
+});
 });

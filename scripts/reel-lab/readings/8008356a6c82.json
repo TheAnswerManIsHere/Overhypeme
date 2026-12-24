@@ -1,0 +1,30 @@
+{
+  "gag": "g5",
+  "account": "On a suburban driveway in the morning, a young man in a plain college sweatshirt shuts the boot of a packed estate car and walks to his grey-haired dad, who is in slippers and dressing gown with a coffee. Cut to a close two-shot: the son puts a hand on Dad's shoulder, pauses, and says gently and gravely, \"You're the man of the house now.\" Dad straightens, nods and salutes with the mug hand, slopping coffee over the rim. The son turns back towards the car. Boot thunk, birdsong, coffee splash. Static camera, one cut, no music. It reads as a son leaving for college, role reversed.",
+  "marks": [
+    {
+      "statement": "Alex shuts the car boot",
+      "mark": "yes"
+    },
+    {
+      "statement": "Alex puts a hand on Dad's shoulder",
+      "mark": "yes"
+    },
+    {
+      "statement": "Alex says \"You're the man of the house now.\" word for word",
+      "mark": "yes"
+    },
+    {
+      "statement": "Nobody says anything else",
+      "mark": "absent"
+    },
+    {
+      "statement": "Dad nods and salutes with the hand holding the mug",
+      "mark": "yes"
+    },
+    {
+      "statement": "Coffee spills from the mug",
+      "mark": "yes"
+    }
+  ]
+}

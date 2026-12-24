@@ -30,6 +30,8 @@ import { DEV_ADMIN_EMAIL as ADMIN_EMAIL, seedBootstrapAdmin, sessionIdFromRespon
 const ENV_KEYS = ["ENABLE_DEV_ADMIN_LOGIN", "NODE_ENV", "REPLIT_DEPLOYMENT", "REPLIT_DEV_DOMAIN", "DEV_PREVIEW_KEY"] as const;
 let savedEnv: Record<string, string | undefined>;
 
+// One process runs a whole shard, so a hook at file level would reach every file in it.
+describe("localAuth.devAdminLogin.security", () => {
 beforeEach(() => {
   savedEnv = {};
   for (const k of ENV_KEYS) savedEnv[k] = process.env[k];
@@ -204,4 +206,5 @@ describe("dev-admin-login route — grants when enabled (non-prod preview)", () 
       assert.equal((await request(app()).post("/api/auth/dev-admin-login").set("Host", "localhost:8080").send({})).status, 200);
     });
   });
+});
 });

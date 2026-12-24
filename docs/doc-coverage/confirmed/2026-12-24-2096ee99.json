@@ -1,0 +1,49 @@
+{
+  "sections": {
+    "help/facts.md#How do I share a fact with a friend?": {
+      "text": "de5b779725b09100bb1fed2d254281b58b8bd49ccb68b9ee5e31e977854f6961",
+      "sources": {
+        "artifacts/overhype-me/src/components/share/ShareOptions.tsx#ShareOptions": "d26988ae63ba781851fbe0d7998028ab933dba4b9274834bb3ff5581cabe27f4"
+      }
+    },
+    "help/facts.md#_intro": {
+      "sources": {
+        "artifacts/overhype-me/src/components/facts/FactActionCluster.tsx#FactActionCluster": "a26fb47fe85ee34521ba9d263f6e5755ece3d96f5b254ea1f1b6c3412c98a7b3"
+      }
+    },
+    "help/home.md#What can I do with a fact in the list?": {
+      "sources": {
+        "artifacts/overhype-me/src/components/facts/FactActionCluster.tsx#FactActionCluster": "a26fb47fe85ee34521ba9d263f6e5755ece3d96f5b254ea1f1b6c3412c98a7b3"
+      }
+    },
+    "help/making-memes.md#How do I make a meme?": {
+      "sources": {
+        "artifacts/overhype-me/src/components/facts/FactActionCluster.tsx": "06fa54931661ea07d4801c64a51c4329fe0e45515b52fc37d55a52c1d6e8048b"
+      }
+    },
+    "help/making-memes.md#What can I do on a meme's page?": {
+      "text": "eef4fec2116a653631aadd5b924bb0fdb5c87cbb3055f300fc45a82075a27f76",
+      "sources": {}
+    },
+    "help/overhypes.md#How do I make an Overhype?": {
+      "sources": {
+        "artifacts/overhype-me/src/components/facts/FactActionCluster.tsx": "06fa54931661ea07d4801c64a51c4329fe0e45515b52fc37d55a52c1d6e8048b"
+      }
+    },
+    "help/overhypes.md#What can I do on an Overhype's page?": {
+      "text": "fe56b77a4e1fd3fbe7e76273f0a108a1ec5d628d7830583506d5ec0ff87dcd1f",
+      "sources": {}
+    },
+    "manual/7-public-site-and-sharing.md#How it works > Sharing a meme makes a rich preview everywhere else": {
+      "text": "a9b5abc66f5b858eefd6abe369e84aff8f335bffdac7a41e6410e8db574cb892",
+      "sources": {
+        "artifacts/overhype-me/src/components/share/ShareOptions.tsx#ShareOptions": "d26988ae63ba781851fbe0d7998028ab933dba4b9274834bb3ff5581cabe27f4"
+      }
+    },
+    "manual/7-public-site-and-sharing.md#What it does": {
+      "sources": {
+        "artifacts/overhype-me/src/components/share/ShareOptions.tsx#ShareOptions": "d26988ae63ba781851fbe0d7998028ab933dba4b9274834bb3ff5581cabe27f4"
+      }
+    }
+  }
+}

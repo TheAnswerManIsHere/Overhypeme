@@ -176,10 +176,12 @@ the server enforces it:
   that drives every declared unsafe route through the real app is
   `phase5.verifiedActorGate.test.ts`.
   The browser journeys for every sign-in method run in production mode:
-  `e2e/authJourney.spec.ts` (local sign-up) and `e2e/oauthJourney.spec.ts`
-  (Google and Apple, vouched and not, through
+  `e2e/authJourney.spec.ts` (local sign-up), `e2e/oauthJourney.spec.ts`
+  (Google and Apple connected to an account and opening it) and the locked
+  `e2e/acceptance/verifyLinkSignsIn.spec.ts` (a new account with either), the
+  last two through
   `artifacts/api-server/src/testing/fakeOAuthIssuer.ts`, a fake sign-in page
-  the production-mode launcher serves only when given `E2E_FAKE_OAUTH_PORT`).
+  the production-mode launcher serves only when given `E2E_FAKE_OAUTH_PORT`.
 - **Onboarding** is one screen for every sign-in method (`pages/Onboard.tsx`,
   `routes/onboarding.ts`): `GET /auth/onboarding` (the draft, the account's
   stored pronouns and name, the mailing lists in registry order, each box's

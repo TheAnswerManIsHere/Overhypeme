@@ -103,6 +103,8 @@ async function cleanup() {
   if (factIds.length) await db.delete(factsTable).where(inArray(factsTable.id, factIds));
   await db.delete(usersTable).where(like(usersTable.id, `${PREFIX}%`));
 }
+// One process runs a whole shard, so a hook at file level would reach every file in it.
+describe("routes.reactions", () => {
 before(cleanup);
 after(cleanup);
 
@@ -333,4 +335,5 @@ describe("PUT /reactions/:targetType/:targetId", () => {
     const ownerless = await fact();
     assert.equal((await toggle(app, owner.bearer, "fact", ownerless, "like")).status, 200, "an ownerless fact takes reactions");
   });
+});
 });

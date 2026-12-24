@@ -65,7 +65,7 @@ beforeEach(() => {
 });
 afterEach(() => { lists = {}; vi.unstubAllGlobals(); });
 
-it("My Memes: each opens its page and can be shared; Private, Made with AI and counts only on the ones they are true of; Delete deletes that one", async () => {
+it("My Memes: each opens its page, and all but a private one can be shared; Private, Made with AI and counts only on the ones they are true of; Delete deletes that one", async () => {
   lists = { memes: [
     meme(1, "public", { reactionCounts: { ...NONE, fire: 2 }, reactionTotal: 2 }), meme(2, "private", { isPublic: false }), meme(3, "ai", { madeWithAi: true }),
   ] };
@@ -73,7 +73,7 @@ it("My Memes: each opens its page and can be shared; Private, Made with AI and c
   const tiles = await screen.findAllByTestId("owner-tile-meme");
   expect(tiles.map((t) => within(t).getByRole("link").getAttribute("href"))).toEqual(["/m/public", "/m/private", "/m/ai"]);
   const having = (id: string) => tiles.map((t) => within(t).queryAllByTestId(id).length);
-  expect(having("tile-share")).toEqual([1, 1, 1]);
+  expect(having("tile-share"), "a private meme offers no Share (PLAN_SHARING.md, PI-4)").toEqual([1, 0, 1]);
   expect(having("tile-private")).toEqual([0, 1, 0]);
   expect(having("made-with-ai")).toEqual([0, 0, 1]);
   expect(having("library-own-counts"), "counts only where there are some (Q38: 1)").toEqual([1, 0, 0]);

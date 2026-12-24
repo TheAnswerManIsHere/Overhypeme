@@ -62,6 +62,8 @@ async function cleanup() {
   await db.delete(usersTable).where(like(usersTable.id, `${USER_PREFIX}%`));
 }
 
+// One process runs a whole shard, so a hook at file level would reach every file in it.
+describe("routes.storage", () => {
 before(cleanup);
 after(cleanup);
 
@@ -143,4 +145,5 @@ describe("POST /storage/upload-meme — pre-GCS gates", () => {
   // header check and fails later in the GCS upload → 500). Both responses are
   // 'we refused the upload', but the boundary isn't deterministic enough to
   // assert on without a real malformed-JPEG fixture.
+});
 });

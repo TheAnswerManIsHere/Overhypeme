@@ -1,0 +1,166 @@
+{
+ "g1-muse2": {
+  "by": "eye",
+  "proof": 1.7,
+  "reaction": 8.3
+ },
+ "g1-h3turbo": {
+  "by": "eye",
+  "proof": 1.9,
+  "reaction": 9.2
+ },
+ "g1-kling4": {
+  "by": "eye",
+  "proof": 2.4,
+  "reaction": 8.2
+ },
+ "g1-happywan": {
+  "by": "eye",
+  "proof": 1.5,
+  "reaction": 7.2
+ },
+ "g1-kling45": {
+  "by": "eye",
+  "proof": 3,
+  "reaction": 10
+ },
+ "g2-muse2": {
+  "by": "eye",
+  "proof": 2.2,
+  "reaction": 5.2
+ },
+ "g2-h3turbo": {
+  "by": "eye",
+  "proof": 2.2,
+  "reaction": 5.4
+ },
+ "g2-happywan": {
+  "by": "eye",
+  "proof": 1.4,
+  "reaction": 3.8
+ },
+ "g3-muse2": {
+  "by": "eye",
+  "proof": 1.5,
+  "reaction": 5.54
+ },
+ "g3-h3turbo": {
+  "by": "eye",
+  "proof": 1.2,
+  "reaction": 5.38
+ },
+ "g3-happywan": {
+  "by": "eye",
+  "proof": 1,
+  "reaction": 5.54
+ },
+ "g4-muse2": {
+  "by": "eye",
+  "proof": 2,
+  "reaction": 6.2
+ },
+ "g4-h3turbo": {
+  "by": "eye",
+  "proof": 2.04,
+  "reaction": 5.9
+ },
+ "g4-happywan": {
+  "by": "eye",
+  "proof": 2.04,
+  "reaction": 6
+ },
+ "g4-kling4": {
+  "by": "eye",
+  "proof": 2,
+  "reaction": 6.4
+ },
+ "g5-muse2": {
+  "by": "eye",
+  "proof": 2.5,
+  "reaction": 7,
+  "speech": 4.05
+ },
+ "g5-h3turbo": {
+  "by": "eye",
+  "proof": 2.29,
+  "reaction": 7.7,
+  "speech": 3.79
+ },
+ "g5-happywan": {
+  "by": "eye",
+  "proof": 2.54,
+  "reaction": 7.4,
+  "speech": 3.82
+ },
+ "g5-kling4": {
+  "by": "eye",
+  "proof": 2.58,
+  "reaction": 8.4,
+  "speech": 4.66
+ },
+ "g6-muse2": {
+  "by": "eye",
+  "proof": 1.96,
+  "reaction": 6.54
+ },
+ "g6-h3turbo": {
+  "by": "eye",
+  "proof": 2,
+  "reaction": 6.25
+ },
+ "g6-kling4": {
+  "by": "eye",
+  "proof": 1.96,
+  "reaction": 7
+ },
+ "g7-muse2": {
+  "by": "eye",
+  "proof": 1.96,
+  "reaction": 5.5
+ },
+ "g7-h3turbo": {
+  "by": "eye",
+  "proof": 2.04,
+  "reaction": 5.42
+ },
+ "g8a-muse2": {
+  "by": "eye",
+  "proof": 2.2,
+  "reaction": 6.4
+ },
+ "g8a-h3turbo": {
+  "by": "eye",
+  "proof": 3,
+  "reaction": 6.9
+ },
+ "g8b-muse2": {
+  "by": "eye",
+  "proof": 2.96,
+  "reaction": 5
+ },
+ "g8b-h3turbo": {
+  "by": "eye",
+  "proof": 2.88,
+  "reaction": 5.7
+ },
+ "g6-happywan": {
+  "by": "eye",
+  "proof": 2.04,
+  "reaction": 6.54
+ },
+ "g7-happywan": {
+  "by": "eye",
+  "proof": 2.04,
+  "reaction": 5.54
+ },
+ "g8a-happywan": {
+  "by": "eye",
+  "proof": 2.3,
+  "reaction": 6.6
+ },
+ "g8b-happywan": {
+  "by": "eye",
+  "proof": 3.04,
+  "reaction": 5.1
+ }
+}

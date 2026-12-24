@@ -49,6 +49,8 @@ async function cleanupTestRows(): Promise<void> {
 
 // ── Lifecycle ──────────────────────────────────────────────────────────────────
 
+// One process runs a whole shard, so a hook at file level would reach every file in it.
+describe("memberCosts", () => {
 after(cleanupTestRows);
 afterEach(cleanupTestRows);
 
@@ -227,3 +229,4 @@ async function readCounter(): Promise<number> {
     .where(eq(adminConfigTable.key, "ledger_write_failures"));
   return Number(row?.value ?? "0");
 }
+});

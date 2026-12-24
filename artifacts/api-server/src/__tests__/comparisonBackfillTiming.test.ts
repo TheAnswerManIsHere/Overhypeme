@@ -22,6 +22,8 @@ let factId = 0;
 const adminId = `${P}-admin`;
 let cells: Array<{ id: number }> = [];
 
+// One process runs a whole shard, so a hook at file level would reach every file in it.
+describe("comparisonBackfillTiming", () => {
 before(async () => {
   for (const src of ["flux-3", "flux-3-edit"]) {
     const def = ALL_ENGINES.find((e) => e.id === src)!;
@@ -77,4 +79,5 @@ describe("backfilling render times from fal", () => {
     assert.equal(rows.length, 85);
     assert.equal(new Set(rows.map((r) => r.request_id)).size, 85);
   });
+});
 });

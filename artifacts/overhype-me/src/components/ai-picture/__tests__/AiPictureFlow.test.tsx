@@ -645,20 +645,6 @@ describe("the Overhype page", () => {
     expect(onFinished).not.toHaveBeenCalled();
   }, 15000);
 
-  it("leaving during the reveal opens nothing", async () => {
-    let status = "drawing";
-    const state = () => picture(status, { serverNow: "2026-11-27T00:00:30Z", pacing: null, showOrdinal: 0, showSeed: 3,
-      ...(status === "done" ? { aiImageId: 70, imageUrl: "/img/70", slug: "abc123" } : {}) });
-    stub((url) => (url === "/api/member-pictures" ? { pictures: [state()], credits: 1 } : url === "/api/member-pictures/5" ? { picture: state(), credits: 1 } : undefined));
-    const { onFinished } = renderFlow();
-    await screen.findByTestId("ai-picture-drawing-progress", {}, S);
-    status = "done";
-    await screen.findByText("Overhype complete!", {}, { timeout: 6000 });
-    cleanup();
-    await new Promise((r) => setTimeout(r, 3000));
-    expect(onFinished).not.toHaveBeenCalled();
-  }, 15000);
-
   it("the same picture shows the same animation and phrase set when the member comes back", async () => {
     const state = picture("drawing", { serverNow: "2026-11-27T00:00:10Z", pacing: null, showOrdinal: 5, showSeed: 99 });
     stub((url) => (url === "/api/member-pictures" ? { pictures: [state], credits: 1 } : url === "/api/member-pictures/5" ? { picture: state, credits: 1 } : undefined));

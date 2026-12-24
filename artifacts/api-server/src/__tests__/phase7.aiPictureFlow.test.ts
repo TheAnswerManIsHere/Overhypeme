@@ -94,6 +94,8 @@ async function draftChange(factId: number, gagId: number, content: VisualPromptS
 
 const descriptionOf = async (factId: number) => (await availableGags(factId)).map((g) => g.description);
 
+// One process runs a whole shard, so a hook at file level would reach every file in it.
+describe("phase7.aiPictureFlow", () => {
 before(async () => {
   photos.setUp();
   process.env["FAL_AI_API_KEY"] ??= "test-fal-key";
@@ -439,4 +441,4 @@ describe("coverage at publication", () => {
     assert.equal(result.published, 1);
   });
 });
-
+});

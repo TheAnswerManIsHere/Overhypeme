@@ -1,0 +1,30 @@
+{
+  "gag": "g5",
+  "account": "A morning driveway. In a fixed wide shot Alex, a man in a plain sweatshirt, shuts the boot of a packed estate car and walks to Dad, grey-haired, in dressing gown and slippers, holding coffee. Hard cut to a close two-shot: Alex puts a hand on Dad's shoulder, pauses, and says gravely, \"You're the man of the house now.\" Dad straightens, nods and salutes with the mug hand, slopping coffee over the rim, as Alex turns for the car. It reads as a grown son leaving home and solemnly handing over to his own father. Boot thunk, birdsong, splash.",
+  "marks": [
+    {
+      "statement": "Alex shuts the car boot",
+      "mark": "yes"
+    },
+    {
+      "statement": "Alex puts a hand on Dad's shoulder",
+      "mark": "yes"
+    },
+    {
+      "statement": "Alex says \"You're the man of the house now.\" word for word",
+      "mark": "yes"
+    },
+    {
+      "statement": "Nobody says anything else",
+      "mark": "absent"
+    },
+    {
+      "statement": "Dad nods and salutes with the hand holding the mug",
+      "mark": "yes"
+    },
+    {
+      "statement": "Coffee spills from the mug",
+      "mark": "yes"
+    }
+  ]
+}

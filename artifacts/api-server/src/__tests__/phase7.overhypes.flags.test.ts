@@ -40,6 +40,8 @@ async function fact(content: VisualPromptStrategyOverride): Promise<number> {
 }
 
 let member: string;
+// One process runs a whole shard, so a hook at file level would reach every file in it.
+describe("phase7.overhypes.flags", () => {
 before(async () => {
   member = `t-ohf-${RUN}`;
   userIds.push(member);
@@ -102,4 +104,5 @@ describe("the public fact detail carries each offered gag's example (Launch Phas
     const res = await request(buildTestApp({ kind: "unauthenticated" }, factsRouter)).get(`/api/facts/${id}`);
     assert.deepEqual(res.body.overhypeExamples, []);
   });
+});
 });
