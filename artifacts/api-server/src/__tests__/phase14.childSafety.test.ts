@@ -31,6 +31,7 @@ import {
 import { transferEvidence, EvidenceTransferError } from "../lib/moderation/evidenceTransfer.js";
 import { runDailyMaintenance, MAINTENANCE_JOB_NAMES } from "../lib/maintenance.js";
 import { acceptCurrentLegal } from "./helpers/legalAcceptance.js";
+import { joinBySeedInvite } from "./helpers/seedInvite.js";
 
 const PREFIX = "t-p14safety-";
 const ACTOR = { userId: `${PREFIX}actor`, label: "safety-test-admin@test.local" };
@@ -266,6 +267,7 @@ describe("holds", () => {
 describe("the Safety routes", () => {
   it("refuse a member who is not an admin", async () => {
     const member = await account();
+    await joinBySeedInvite(member); // Invited, so the refusal below is the admin check's and not the invite gate's.
     const sid = await bearer(member);
     const res = await request(createApp()).get("/api/admin/safety").set("authorization", `Bearer ${sid}`);
     assert.equal(res.status, 403);
