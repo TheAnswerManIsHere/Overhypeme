@@ -9,8 +9,8 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { celebration, closeCelebrations } from "./acceptance/purchaseKit";
 
-/** ready: when Close can be pressed; works: whether that closes it; ends: when, if ever, it ends by itself, after the press for `afterPress`; twice: two Close buttons. */
-interface StandIn { ready?: number; works?: boolean; ends?: number; afterPress?: boolean; twice?: boolean }
+/** ready: when Close can be pressed; works: whether that closes it; ends: when, if ever, it ends by itself, after the press for `afterPress`; twice: two Close buttons; frame: how long each frame takes to draw. */
+interface StandIn { ready?: number; works?: boolean; ends?: number; afterPress?: boolean; twice?: boolean; frame?: number }
 
 /** The helper, called on a stand-in as Playwright calls it: directly, because a failure inside Playwright's own call ends the test. */
 async function reach(page: Page, o: StandIn): Promise<void> {
@@ -19,7 +19,7 @@ async function reach(page: Page, o: StandIn): Promise<void> {
   await closeCelebrations(page);
   await page.route("http://celebration.test/", (r) => r.fulfill({ contentType: "text/html", body: "<!doctype html><title>Stand-in</title>" }));
   await page.goto("http://celebration.test/");
-  await page.evaluate(({ ready = 0, works = false, ends, afterPress = false, twice = false }) => {
+  await page.evaluate(({ ready = 0, works = false, ends, afterPress = false, twice = false, frame = 0 }) => {
     // As the real one does (stage.ts): Close takes it away during the press, and by itself it fades, out of reach, for 320 ms.
     const up = document.createElement("dialog");
     up.setAttribute("role", "dialog");
@@ -35,6 +35,8 @@ async function reach(page: Page, o: StandIn): Promise<void> {
     document.body.append(up);
     up.showModal();
     if (ends !== undefined) setTimeout(end, ends);
+    const draw = () => { for (const from = performance.now(); performance.now() - from < frame;); if (up.isConnected) requestAnimationFrame(draw); };
+    if (frame) requestAnimationFrame(draw);
   }, o);
   await close(celebration(page));
 }
@@ -44,6 +46,10 @@ const NEVER = 60_000;
 test("a Close that takes over three seconds to be ready is pressed, as any other press would be", async ({ page }) => {
   await reach(page, { ready: 4_000, works: true });
   await expect(celebration(page)).toHaveCount(0);
+});
+
+test("a slow machine's press is not started again part way, so it lands before the celebration ends by itself", async ({ page }) => {
+  await reach(page, { works: true, frame: 350, ends: 6_000 });
 });
 
 test("a celebration that ends by itself as Close is reached for is let go", async ({ page }) => {

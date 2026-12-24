@@ -156,19 +156,18 @@ export async function closeCelebrations(page: Page): Promise<void> {
     }, true);
   });
   await page.addLocatorHandler(celebration(page), async (dialog) => {
-    const press = (timeout: number) => dialog.getByRole("button", { name: "Close" }).click({ timeout }).then(() => null, (why: unknown) => ({ why }));
-    /** What the last press did: closed it, or did nothing; undefined when none has landed. */
-    const did = () => page.evaluate(() => (window as { __closeDid?: Promise<boolean> }).__closeDid);
-    await page.evaluate(() => { delete (window as { __closeDid?: Promise<boolean> }).__closeDid; });
-    let refused = await press(3_000);
-    if (refused && await did() === undefined) {
-      // One that ends by itself as we reach for Close has gone, which is all that was wanted. One still up gets the time every
-      // other press has: a slow machine can take longer than that to be ready to press (Issue #2259).
-      if (!(await dialog.isVisible())) return;
-      refused = await press(SOON.timeout - 3_000);
-      if (refused && await did() === undefined) throw refused.why;
-    }
-    if (!(await did())) throw new Error("The purchase celebration's Close was pressed and did not close it");
+    // One press, with as long as any other to get ready (Issue #2259). It is never started again, and nothing but one look is
+    // asked of the page beside it: on a slow machine each costs a frame. Should it outlive a celebration that ended by itself,
+    // all it can press is a later one's Close, as this would.
+    const press = dialog.getByRole("button", { name: "Close" }).click(SOON).then(() => null, (why: unknown) => ({ why }));
+    const look = () => dialog.isVisible();
+    // One that ends by itself as we reach for Close has gone, which is all that was wanted. One still up, or that goes only
+    // later, must have been closed by the press.
+    const stillUp = await Promise.race([press.then(look), page.waitForTimeout(3_000).then(look)]);
+    const refused = stillUp ? await press : null;
+    const did = await page.evaluate(() => { const w = window as { __closeDid?: Promise<boolean> }, it = w.__closeDid; delete w.__closeDid; return it; });
+    if (refused && !did) throw refused.why;
+    if (did === false || (stillUp && !did)) throw new Error("The purchase celebration's Close was pressed and did not close it");
   });
 }
 /** For a test about the celebration itself: leave it up. */
