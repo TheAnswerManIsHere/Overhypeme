@@ -95,7 +95,9 @@ async function countStatements(fn: () => Promise<unknown>): Promise<number> {
     const c = await connect();
     const q = c.query;
     c.query = (...a: unknown[]) => { n++; return q.apply(c, a); };
-    restore.push(() => { c.query = q; });
+    // Deleted, not assigned back: `query` is the class's own method, and a copy left on a pooled
+    // connection hides it from the next test that patches the class (Issue #2248).
+    restore.push(() => { delete (c as Partial<typeof c>).query; });
     if (cb) { cb(undefined, c); return; }
     return c;
   };
@@ -104,6 +106,14 @@ async function countStatements(fn: () => Promise<unknown>): Promise<number> {
     restore.forEach((r) => r());
   }
   return n;
+}
+
+/** How many of the pool's idle connections carry a `query` of their own. */
+async function wrappedConnections(): Promise<number> {
+  const held = await Promise.all(Array.from({ length: pool.idleCount }, () => pool.connect()));
+  const own = held.filter((c) => Object.hasOwn(c, "query")).length;
+  held.forEach((c) => c.release());
+  return own;
 }
 
 const urlOf = (storagePath: string) => `/api/memes/ai-user/image?storagePath=${encodeURIComponent(storagePath)}`;
@@ -259,6 +269,7 @@ describe("the hero card's picture (Issue #1673)", () => {
     const many = await countStatements(() => heroPictures(facts, null));
     assert.ok(one > 0, "the counter sees the reads");
     assert.equal(many, one);
+    assert.equal(await wrappedConnections(), 0, "counting leaves every pooled connection as it was");
   });
 
   it("the route answers each distinct fact once, in order, never cached; malformed or over fifty ids are refused", async () => {
