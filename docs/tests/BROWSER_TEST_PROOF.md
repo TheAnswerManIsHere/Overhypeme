@@ -43,6 +43,41 @@ What was wrong, and what was done:
 Kept: WCAG 2.2 AA for customers and keyboard use for admin are standards David
 set for this product, and no cheaper test caught the sampled faults in either.
 
+### The name ask, `identityFlow` (2026-12-23): 33 tests became 12
+
+37 faults, each a different way to break asking for, keeping or using a
+visitor's name. A fault in *which page asks, or who is asked* is a decision in
+`lib/identity.ts`, and its unit tests caught every one. What only a browser
+caught is what the 12 hold:
+
+| Kept, because nothing cheaper notices | Faults |
+|---|---|
+| The ask saves the name and pronouns, and sends the name nowhere | saved name dropped; name sent for a suggestion |
+| A dead end shows with no ask over it | the page never says it is a dead end |
+| A share link fills in and leaves the address bar; a nameless account never keeps it | link not removed; link kept before sign-in is known |
+| A second tab's name is taken up | storage changes ignored |
+| Focus goes into the ask and stays there | focus not moved; both holds on focus removed |
+| The ask scrolls by hand on a short phone | its scroll removed |
+| Signing out clears the browser's copy | copy kept |
+| An in-page action asks first, runs, and the page takes the name | never asks; saved name not shown |
+| A signed-out reaction goes to sign-up without asking | asks first |
+| A fact is not shown before sign-in is known | the page does not wait |
+| Closing the ask saves nothing, lasts a reload, leaves sign-up's name empty | the × does nothing; the stand-in name reaches sign-up |
+
+Two of the 33 could not fail:
+
+- **The short-phone test scrolled from code**, which moves a panel a hand cannot.
+  It turns the wheel now.
+- **"Never shows its fact before sign-in is known" looked for lower-case words**
+  in text the page shows in capitals. It ignores case now.
+
+Removed: tests of which page asks (unit tests); the ones the locked
+`acceptance/welcomeScreen.spec.ts` also holds (the second tab's whole answer,
+the make buttons, Pricing and shared pages); a second screen size for a check
+that does not depend on it. Not held any more: a visitor who lands on a shared
+meme, leaves and comes *back* to it is asked there. If that broke, every
+ordinary page would still ask.
+
 ### Found along the way, not yet settled
 
 - `layoutStep.spec.ts`, 320 px with a public meme, stays green with the
