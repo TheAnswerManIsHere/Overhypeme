@@ -9,7 +9,7 @@
 import { type Browser, type Page } from "@playwright/test";
 import { expect, obligation, test } from "./fixture";
 import {
-  FACT_ID, SOON, admin, alerts, chooseNewPhoto, costsPanel, free, freshStart, giveHypium, hypium, legendary, makeOverhype, maxIt, member, nextDay,
+  type Answer, FACT_ID, SOON, admin, alerts, chooseNewPhoto, costsPanel, free, freshStart, giveHypium, hypium, legendary, makeOverhype, maxIt, member, nextDay,
   resumeAi, ringsOnce, setAi, setReadOnlySwitch, spendEarlierHypium, spendOnAPhotoCheck, sql, startDrawing, staysQuiet, stopAi, tryMaxIt, uploadPhoto, userId,
 } from "./aiSpendKit";
 import { csrfToken } from "../helpers/testAccounts";
@@ -192,6 +192,12 @@ test("stopping and resuming AI by hand controls it, and a resumed day pauses onl
   await obligation("MNC-1", async () => {
     await stopAi(david);
     expect((await uploadPhoto(page)).status, "a photo needing a safety check is refused while stopped").toBe(503);
+    // Maintenance refuses that photo too. The admin's writing helper stays open in it, so only the stop itself can refuse this.
+    const helper = await david.request.post("/api/ai/tokenize-enrichment", {
+      headers: { "X-CSRF-Token": await csrfToken(david) },
+      data: { entries: [{ path: "coreSceneOverride", kind: "prose", value: "David lifts his truck with one hand." }], subjectContext: { names: ["David"] } },
+    });
+    expect({ status: helper.status(), body: await helper.json() }, "the stop itself refuses AI work").toMatchObject({ status: 503, body: { code: "AI_PAUSED" } });
     await resumeAi(david);
     await spendOnAPhotoCheck(page, 0.002);
 
@@ -271,11 +277,14 @@ test("each account that reaches $5 in a day rings once, on its own, whatever its
     // Exactly $5: the check, and the upload's own safety check at no cost.
     setAi({ usd: { photoCheck: 5, safetyCheck: 0 } });
     expect((await uploadPhoto(page)).status).toBe(200);
-    await ringsOnce(page, "ai_spend_account_warning", userId(b));
+    const rang = (email: string) => expect.poll(() => alerts("ai_spend_account_warning", userId(email)).length, { message: `an alert for ${email}`, ...SOON }).toBeGreaterThan(0);
+    await rang(b);
     await spendOnAPhotoCheck(await member(browser, a), 0.2);
+    await rang(a);
     await spendOnAPhotoCheck(await member(browser, lower), 5.5);
-    await ringsOnce(page, "ai_spend_account_warning", userId(a));
+    // One watch, after all three have rung, for a second ring by any of them.
     await ringsOnce(page, "ai_spend_account_warning", userId(lower));
+    for (const email of [a, b]) expect(alerts("ai_spend_account_warning", userId(email)), `${email} rings once`).toHaveLength(1);
     // Three separate incidents, so one never hides another, and none names a person.
     const rung = alerts("ai_spend_account_warning");
     expect(new Set(rung.map((x) => x.fingerprint.join("|"))).size).toBe(3);
@@ -287,7 +296,9 @@ test("at $10 in a day one account's new AI work stops until the next day, and no
   const email = legendary(0);
   giveHypium(email, "given", 2);
   const page = await member(browser, email);
+  const drew = page.waitForRequest((r) => r.method() === "POST" && /\/member-pictures$/.test(r.url()));
   await makeOverhype(page);
+  const command = (await drew).postDataJSON() as Record<string, unknown>;
   const overhype = page.url();
   const had = await hypium(page);
   await spendOnAPhotoCheck(page, 10.5);
@@ -298,6 +309,10 @@ test("at $10 in a day one account's new AI work stops until the next day, and no
     await expect(page.getByText(STOPPED).first()).toBeVisible(SOON);
     await chooseNewPhoto(page);
     await expect(page.getByText(STOPPED).first()).toBeVisible(SOON);
+    // A new picture from the photo already checked, which needs no upload to be refused.
+    const another = await page.request.post(`/api/facts/${FACT_ID}/member-pictures`, { headers: { "X-CSRF-Token": await csrfToken(page) }, data: { ...command, requestId: crypto.randomUUID() } });
+    expect(another.status(), "another picture is refused").toBe(503);
+    expect(await another.text()).toContain(STOPPED);
     const helper = await page.request.post("/api/ai/tokenize-fact", { headers: { "X-CSRF-Token": await csrfToken(page) }, data: { text: "David once counted to infinity. Twice. The second time he did it backwards to check his work." } });
     expect(helper.status(), "a writing helper is refused too").toBe(503);
     expect(await hypium(page), "no Hypium was taken").toBe(had);
@@ -428,13 +443,32 @@ test("a safety check that cannot run lets nothing through", async ({ browser }) 
   });
 });
 
+/** Leaves this member `left` of the 20 Max its their first one counts among. The rest are finished ones that outlived their pictures, which still count. */
+async function maxesLeft(page: Page, email: string, left: number): Promise<void> {
+  sql(`INSERT INTO picture_enlargements (image_id, user_id, request_id, state, period_ref, factor, enlarged_path, enlarged_marked_path, finished_at)
+       SELECT (SELECT max(id) FROM user_ai_images WHERE user_id = :'id'), user_id, gen_random_uuid(), 'failed', period_ref, factor, enlarged_path, enlarged_marked_path, now()
+         FROM (SELECT * FROM picture_enlargements WHERE user_id = :'id' ORDER BY id LIMIT 1) one,
+              generate_series(1, 20 - :left - (SELECT count(*)::int FROM picture_enlargements WHERE user_id = :'id'));
+       UPDATE picture_enlargements SET state = 'done', image_id = NULL WHERE user_id = :'id';`, { id: userId(email), left: String(left) });
+  await page.reload();
+}
+
 test("three pictures at once, 20 photos a day and 20 Max its a month still hold", async ({ browser }) => {
   const email = legendary(2);
   giveHypium(email, "given", 5);
   const page = await member(browser, email);
   await makeOverhype(page);
   await obligation("MNC-5", async () => {
-    await expect(page.getByTestId("overhype-max-it")).toContainText(/20/);
+    await maxIt(page);
+    await expect(page.getByTestId("overhype-max-it-done")).toBeVisible(SOON);
+    await maxesLeft(page, email, 1);
+    await expect(page.getByTestId("overhype-max-it-allowance")).toHaveText("1 of 20 left this month.", SOON);
+    await maxesLeft(page, email, 0);
+    await expect(page.getByTestId("overhype-max-it-unavailable")).toContainText("You've maxed 20 Overhypes this month.", SOON);
+    await expect(page.getByTestId("overhype-max-it-open")).toHaveCount(0);
+    const past = await page.request.post(`/api/overhypes/${page.url().split("/").pop()}/max`, { headers: { "X-CSRF-Token": await csrfToken(page) }, data: { requestId: crypto.randomUUID() } });
+    expect(past.ok(), "a 21st is refused").toBe(false);
+    expect(await past.text()).toContain("over_limit");
     // Three drawing at once; the fourth is refused, in its own words.
     const sent = page.waitForRequest((r) => r.method() === "POST" && /\/member-pictures$/.test(r.url()));
     setAi({ drawMs: 20_000 });
@@ -450,12 +484,13 @@ test("three pictures at once, 20 photos a day and 20 Max its a month still hold"
 
     // The daily photo limit for a free account.
     const freePage = await member(browser, free(3));
-    let refused = 0;
+    let refused: Answer | null = null;
     for (let i = 0; i < 21 && !refused; i++) {
       const up = await uploadPhoto(freePage);
-      if (up.status !== 200) refused = up.status;
+      if (up.status !== 200) refused = up;
     }
-    expect(refused, "the 21st photo of the day at the latest").toBe(429);
+    expect(refused?.status, "the 21st photo of the day at the latest").toBe(429);
+    expect(refused?.body["limit"], "and the limit it met is 20").toBe(20);
   });
 });
 
@@ -466,6 +501,8 @@ test("an admin's own account has no warning, no stop and no place on the list", 
     await spendOnAPhotoCheck(david, 12);
     await staysQuiet(david, "ai_spend_account_warning", "ai_spend_account_stop");
     await spendOnAPhotoCheck(david, 0.002);
+    await david.goto("/admin/costs");
+    await expect(david.getByTestId("costs-accounts-today"), "nor a place on the list").toContainText("No account has reached $5 today", SOON);
     await david.goto(`/admin/users?member=${userId(free(0))}&tab=billing`);
     await expect(david.getByTestId("member-lifetime-grant").or(david.getByTestId("member-lifetime-revoke")).first(), "the sheet's other billing controls are there").toBeVisible(SOON);
   });
@@ -481,10 +518,10 @@ test("a suspended account and an uninvited one are still refused, each in its ow
   const id = userId(uninvited);
   await obligation("MNC-7", async () => {
     sql("UPDATE users SET suspended_at = now() WHERE email = :'email';", { email: suspended });
-    expect((await uploadPhoto(a)).body["code"]).toBe("ACCOUNT_SUSPENDED");
+    expect(await uploadPhoto(a)).toMatchObject({ status: 403, body: { code: "ACCOUNT_SUSPENDED", error: "This account is suspended." } });
     sql(`UPDATE seed_invites SET joined_user_id = NULL WHERE id::text = ANY (string_to_array(:'kept', ','));`, { kept });
     try {
-      expect((await uploadPhoto(b)).body["code"]).toBe("INVITE_REQUIRED");
+      expect(await uploadPhoto(b)).toMatchObject({ status: 403, body: { code: "INVITE_REQUIRED", error: expect.stringContaining("invite-only") } });
     } finally {
       sql(`UPDATE seed_invites SET joined_user_id = :'id' WHERE id::text = ANY (string_to_array(:'kept', ','));`, { kept, id });
     }
