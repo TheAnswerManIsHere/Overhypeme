@@ -28,6 +28,11 @@
       },
       "text": "205d46c1d625d3d0cfecafb310ed58814e92103b9be5ed89567400428871d436"
     },
+    "help/your-profile.md#How do I change my name, pronouns or email?": {
+      "sources": {
+        "artifacts/overhype-me/src/lib/unsavedChanges.tsx": "2f0a08088ffe7a1af95fa0d55e315e071c278fe477f6f2e3ff3e24d2ab717943"
+      }
+    },
     "help/your-profile.md#What is my profile picture for?": {
       "sources": {
         "artifacts/overhype-me/src/components/profile/ProfilePhotoCard.tsx": "492c5976fd3fca5821a7f46422533e688b1f909999f0b320cebd85d6a526030d"
