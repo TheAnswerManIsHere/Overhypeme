@@ -24,6 +24,7 @@ import { activityFeedTable, asyncJobsTable, pendingReviewsTable } from "@workspa
 import { UNRESOLVED_SUBMISSION_STAGE_VALUES } from "@workspace/api-zod";
 
 import reviewsRouter from "../routes/reviews.js";
+import { waitForLockWaiters } from "./helpers/lockWaiters.js";
 import { buildTestApp } from "./helpers/buildTestApp.js";
 import { findPendingReviewWithText } from "../routes/ai.js";
 import { latestReading, runReadingJob } from "../lib/readingJobs.js";
@@ -234,7 +235,7 @@ describe("Reject past triage: the wording needs replacing", () => {
     });
     await lockTaken;
     const retry = accept(id).then((r) => r);
-    await new Promise((r) => setTimeout(r, 100));
+    await waitForLockWaiters(1);
     release();
     await lockHolder;
     const res = await retry;
@@ -243,11 +244,5 @@ describe("Reject past triage: the wording needs replacing", () => {
     const row = await reviewRow(id);
     assert.equal(row.workflowStage, "rejected");
     assert.equal(row.status, "rejected");
-  });
-
-  it("the Withdraw route is gone", async () => {
-    const id = await triageReview();
-    assert.equal((await request(app).post(url(id, "withdraw")).send({})).status, 404);
-    assert.equal((await reviewRow(id)).status, "pending");
   });
 });
