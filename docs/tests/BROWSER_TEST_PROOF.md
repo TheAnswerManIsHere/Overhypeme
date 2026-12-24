@@ -289,10 +289,10 @@ otherwise.
 29 faults, all noticed, and every test noticed at least one. 116 seconds of test
 time. The welcome-screen test was run alone against its one fault.
 
-#### Making pages, `makingPages`: 23 tests, four checks repaired
+#### Making pages, `makingPages`: 23 tests, two checks repaired
 
-77 faults. The old tests missed eight; seven are noticed now, and the eighth was
-harmless (another guard still held Escape; with every guard out, it is noticed).
+77 faults. The old tests missed eight. Those of MNC-10 are noticed now, those of
+PI-12 are not, and one was harmless (another guard still held Escape; with every guard out, it is noticed).
 Most faults were put in together, each aimed at a different test, and told apart
 by the check that failed. 411 seconds of test time before, 347 after: no set-up
 was removed, so read that as the machine, not a saving.
@@ -301,14 +301,11 @@ was removed, so read that as the machine, not a saving.
 |---|---|---|
 | MNC-10, reading order | the make button or Public/Private before the rest: Tab went round the page and found it anyway | going round the page again is a failure |
 | MNC-10, less motion | the arrow over the button bouncing: the page was only looked at from its foot, where the arrow is gone | looked at from the top as well, with the arrow there, and with no screenshot first, which would end a movement that ends by itself |
-| PI-12, each picture whole | a picture squashed, or cropped by its own box, by one around it or by a mask; the same in the larger view | read off the screen, place by place along all four edges, with the EXAMPLE band taken away for the look; only today's 4 px rounded corners may be missing |
-| PI-12, the rest | a band nobody can see, or only a word in the corner; the words under the pictures instead of over them; a "larger" view that is not | each is measured, and the card and Select are tapped, not clicked |
 
-PI-12 was then read clause by clause: 27 faults, all noticed, most of them on the
-card and in the larger view apart. Three things that crop nothing pass: a solid
-band, square corners, and a picture with room to spare around it. An earlier
-version counted coloured pixels, so a picture with its corners cut away passed.
-Not noticed: a cut within 4 px of a corner, or 2 px of an edge.
+**PI-12 is not repaired.** Its test cannot fail on an example picture that is
+squashed, cropped or masked, on an EXAMPLE band nobody can see, on the words
+under the pictures, or on a larger view that is no larger. Three versions of a
+repair were refused, so whether to try again is David's (PR #2291).
 
 `makingPagesReal` is section L3's.
 
