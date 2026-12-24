@@ -606,13 +606,6 @@
         "storage"
       ]
     },
-    "pricingAlreadyMember.spec.ts": {
-      "lane": "parallel",
-      "reason": "Signs in as its worker's own copy of the ordinary accounts and writes nothing the server keeps: the rest of its data is stubbed in the browser.",
-      "jobs": [
-        "screens-pages"
-      ]
-    },
     "pricingEntryPoints.spec.ts": {
       "lane": "parallel",
       "reason": "Signs in as its worker's own copy of the ordinary accounts and writes nothing the server keeps: the rest of its data is stubbed in the browser.",
