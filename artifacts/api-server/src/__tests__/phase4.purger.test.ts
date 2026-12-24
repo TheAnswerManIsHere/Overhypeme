@@ -47,17 +47,15 @@ describe("Phase 4 — transient_renders purger", () => {
     assert.equal(remaining.rows[0]?.count, "1", "the fresh row must survive");
   });
 
-  it("returns 0 deleted when nothing is past retention", async () => {
+  it("deletes nothing when nothing is past retention, a row a day short of it included", async () => {
     await purgeTestRows();
-    const inWindow = new Date(Date.now() - 24 * 60 * 60 * 1000); // 1 day old
+    await runTransientRenderPurger(); // whatever other suites left past retention
+    const almost = new Date(Date.now() - (DEFAULT_RETENTION_DAYS - 1) * 24 * 60 * 60 * 1000);
     await db.execute(sql`
       INSERT INTO transient_renders (endpoint, ip_hash, result, created_at)
-      VALUES ('preview', ${FAKE_HASH}, 'success', ${inWindow})
+      VALUES ('preview', ${FAKE_HASH}, 'success', ${almost})
     `);
-    const result = await runTransientRenderPurger();
-    // result.deleted is the total deleted, not just our test rows — we can
-    // only assert the lower bound. The fresh row must still be here.
-    void result;
+    assert.equal((await runTransientRenderPurger()).deleted, 0);
     const remaining = await db.execute<{ count: string }>(sql`
       SELECT COUNT(*)::text AS count FROM transient_renders WHERE ip_hash = ${FAKE_HASH}
     `);

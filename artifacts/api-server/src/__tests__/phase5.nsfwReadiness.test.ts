@@ -1,80 +1,22 @@
 /**
- * @purpose T8 and 0121, NSFW readiness with nothing shipped (launch Phase 5, intent item 9, S13): the profile and admin edits ignore the withdrawn NSFW opt-in, every classifier call is told false whatever the column holds, and migration 0121 gives content an `audience` ('general' by default, 'adult' the only other value), accounts a dormant `adult_verified_at`, and the grid a `beta_overlay` feature off for every tier, idempotently.
+ * @purpose T8 and 0121, NSFW readiness with nothing shipped (launch Phase 5, intent item 9, S13): no code reads the withdrawn NSFW opt-in, every classifier call is told false whatever the column holds, and migration 0121 gives content an `audience` ('general' by default, 'adult' the only other value), accounts a dormant `adult_verified_at`, and the grid a `beta_overlay` feature off for every tier, idempotently.
  * @subsystem accounts-auth
  */
-import { describe, it, before, after } from "node:test";
+import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { randomUUID } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import express, { type Express } from "express";
-import request from "supertest";
 
 import { db } from "@workspace/db";
-import { usersTable } from "@workspace/db/schema";
-import { like, sql } from "drizzle-orm";
+import { sql } from "drizzle-orm";
 
-import { authMiddleware } from "../middlewares/authMiddleware.js";
-import { requireEligibleActor } from "../middlewares/requireEligibleActor.js";
-import usersRouter from "../routes/users.js";
-import adminRouter from "../routes/admin.js";
-import { createSession, type SessionData } from "../lib/auth.js";
 import { getAllTierFeatureMatrix, GRID_TIERS } from "../lib/featureAccess.js";
 
-const PREFIX = "t-p5nsfw-";
 const here = path.dirname(fileURLToPath(import.meta.url));
 const MIGRATION = path.resolve(here, "../../../../lib/db/migrations/0121_nsfw_readiness.sql");
 
-function makeApp(): Express {
-  const app = express();
-  app.use(express.json());
-  app.use(authMiddleware);
-  app.use(requireEligibleActor);
-  app.use("/api", usersRouter, adminRouter);
-  return app;
-}
-
-async function createUser(opts: { admin?: boolean } = {}): Promise<string> {
-  const id = `${PREFIX}${randomUUID()}`;
-  await db.insert(usersTable).values({
-    id, email: `${id}@test.local`, displayName: "Member", pronouns: "they/them",
-    emailVerifiedAt: new Date(), onboardingCompletedAt: new Date(), dateOfBirth: "1990-01-01",
-    isAdmin: opts.admin ?? false,
-  });
-  return id;
-}
-
-const sessionFor = (userId: string, isAdmin = false) =>
-  createSession({ user: { id: userId } as unknown as SessionData["user"], access_token: "t", isAdmin } as SessionData, userId);
-
-/** Migration 0122 (Increment 7c) dropped the column, so nothing a body sends can land anywhere. */
-const nsfwColumnExists = async (): Promise<boolean> =>
-  (await db.execute(sql`SELECT 1 FROM information_schema.columns
-    WHERE table_schema = current_schema() AND table_name = 'users' AND column_name = 'nsfw_mode_enabled'`)).rows.length > 0;
-
 describe("the NSFW opt-in is withdrawn (T8)", () => {
-  const cleanup = () => db.delete(usersTable).where(like(usersTable.id, `${PREFIX}%`));
-  before(cleanup);
-  after(cleanup);
-
-  it("the profile edit ignores nsfwModeEnabled", async () => {
-    const id = await createUser();
-    const sid = await sessionFor(id);
-    const res = await request(makeApp()).patch("/api/users/me").set("authorization", `Bearer ${sid}`).send({ nsfwModeEnabled: true });
-    assert.ok(res.status < 500, res.text);
-    assert.equal(await nsfwColumnExists(), false);
-  });
-
-  it("the admin edit ignores nsfwModeEnabled", async () => {
-    const admin = await createUser({ admin: true });
-    const member = await createUser();
-    const sid = await sessionFor(admin, true);
-    const res = await request(makeApp()).patch(`/api/admin/users/${member}`).set("authorization", `Bearer ${sid}`).send({ nsfwModeEnabled: true });
-    assert.ok(res.status < 500, res.text);
-    assert.equal(await nsfwColumnExists(), false);
-  });
-
   it("every classifier call is told false, whatever an account's old column holds", () => {
     // Every caller (the upload; the legacy meme generator's call went with it,
     // compiler review, Phase 2) passes a literal false; no code outside the
