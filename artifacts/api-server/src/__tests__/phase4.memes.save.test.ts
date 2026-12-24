@@ -27,6 +27,7 @@ import { buildPlaceholderFactEnrichment, buildPlaceholderGag } from "@workspace/
 
 import memesRouter from "../routes/memes.js";
 import { deriveUserRole } from "../lib/userRole.js";
+import { unmarkedPictures } from "./helpers/unmarkedPictures.js";
 
 const USER_PREFIX = "t_phase4_save_";
 const FACT_TEXT_PREFIX = "t_p4s_fact_";
@@ -142,6 +143,7 @@ after(cleanup);
 // A meme is rendered from its photo's bytes at save (plan S16), so the photos
 // live in the local storage double for the length of this file's suites.
 describe("POST /api/memes (photos in the local storage double)", () => {
+  unmarkedPictures();
   const photos = photoBackgrounds();
   before(() => photos.setUp());
   after(() => photos.tearDown());

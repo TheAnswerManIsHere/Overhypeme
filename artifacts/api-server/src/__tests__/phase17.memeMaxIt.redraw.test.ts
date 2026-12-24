@@ -40,6 +40,7 @@ import { JobInvocation, JobOwnershipLostError, runAsInvocation } from "../lib/jo
 import { runContentPurger } from "../jobs/contentPurger.js";
 import { buildTestApp } from "./helpers/buildTestApp.js";
 import { photoBackgrounds } from "./helpers/photoBackground.js";
+import { markedPictures, unmarkedPictures } from "./helpers/unmarkedPictures.js";
 
 const photos = photoBackgrounds();
 const PREFIX = `t-mmaxdraw-${randomUUID().slice(0, 6)}-`;
@@ -126,6 +127,7 @@ const binary = (res: request.Test) => res.buffer(true).parse((r, cb) => { const 
 const app = (userId: string | null) => buildTestApp(userId ? { kind: "authenticated", userId } : { kind: "unauthenticated" }, memesRouter);
 
 describe('"Max it" for memes, step 2: the larger meme', () => {
+  unmarkedPictures();
   before(async () => {
     photos.setUp();
     const f = await insertLiveFact({ text: `${PREFIX} {NAME} {outruns|outrun} the sunrise.`, enrichment: buildPlaceholderFactEnrichment(), canonicalText: `${PREFIX} They outrun the sunrise.` }, buildPlaceholderGag());
@@ -168,7 +170,7 @@ describe('"Max it" for memes, step 2: the larger meme', () => {
       const [row] = await rowsOf(m.id);
       assert.ok(row, "the run's completion scheduled the earlier meme");
       assert.equal(row!.enlargementId, run.id);
-      const result = await runRedraw(row!.id);
+      const result = await markedPictures(() => runRedraw(row!.id));
       assert.equal(result.ok, true, JSON.stringify(result));
       const [done] = await rowsOf(m.id);
       assert.equal(done!.state, "done");
