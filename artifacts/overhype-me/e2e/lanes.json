@@ -679,7 +679,7 @@
     },
     "routeLoadSmoke.spec.ts": {
       "lane": "serial",
-      "reason": "Changes an admin config row (the payment check's brake), signs up, grants, suspends and deletes an account, and asserts server-wide reads: the exact config keys, nothing hot, no member pending convergence, the seeded accounts' tiers; its reload-loop observation waits four seconds on a quiet stack.",
+      "reason": "Signs up, grants, suspends and deletes an account, and asserts server-wide reads: nothing hot, no review waiting, no fact in the admin list.",
       "jobs": [
         "csp",
         "smoke"

@@ -85,6 +85,15 @@ describe("Admin → Users: the page", () => {
     expect(window.location.search).toBe("?search=bea");
   });
 
+  it("each result carries its tier's icon and no other", async () => {
+    vi.mocked(fetch).mockImplementation(async (url) => (String(url).startsWith("/api/admin/users?")
+      ? json({ users: [tess, { ...bea, membershipTier: "legendary" }], total: 2, offset: 0, limit: 25 }) : json({ requests: [], administrators: [] })));
+    render(<AdminUsers />);
+    await search("e");
+    const icons = screen.getAllByTestId("member-result").map((r) => ["Legendary", "Registered"].filter((t) => within(r).queryByLabelText(t)));
+    expect(icons).toEqual([["Registered"], ["Legendary"]]);
+  });
+
   it("says when nothing matches", async () => {
     render(<AdminUsers />);
     fireEvent.change(screen.getByTestId("member-search"), { target: { value: "zzz" } });
@@ -272,5 +281,72 @@ describe("Admin → Users: a slow result never lands on another member (PR #1608
     fireEvent.click(screen.getByTestId("admin-user-save"));
     await waitFor(() => expect(patches).toHaveLength(2));
     expect(patches[1]!.url).toBe("/api/admin/users/u-2");
+  });
+});
+
+describe("Admin → Users: suspending a member (launch Phase 5, increment 6a)", () => {
+  const suspendButton = () => within(screen.getByTestId("member-suspension")).getByRole("button", { name: "Suspend" }) as HTMLButtonElement;
+
+  /** The server's part: what was posted, and the member it then answers with. */
+  function suspensions() {
+    const posted: Array<{ path: string; body: unknown }> = [];
+    let stored = { ...bea } as Record<string, unknown>;
+    const base = vi.mocked(fetch).getMockImplementation()!;
+    vi.mocked(fetch).mockImplementation(async (url: string | URL | Request, init?: RequestInit) => {
+      const path = String(url).match(/^\/api\/admin\/users\/u-2(?:\/(suspend|unsuspend))?$/);
+      if (path?.[1] && init?.method === "POST") {
+        const body = JSON.parse(String(init.body)) as { reason?: string };
+        posted.push({ path: path[1], body });
+        stored = { ...stored, suspendedAt: path[1] === "suspend" ? "2026-12-02T00:00:00Z" : null, suspendedReason: body.reason ?? null };
+        return json({ notice: { status: "queued" } });
+      }
+      if (path && !path[1] && (init?.method ?? "GET") === "GET") return json({ user: stored });
+      return base(url as string, init);
+    });
+    return posted;
+  }
+
+  it("asks why, shows admins the reason and marks the result; unsuspending clears both", async () => {
+    const posted = suspensions();
+    await openMember("Bea Other", "content");
+    fireEvent.click(suspendButton());
+    expect(suspendButton().disabled, "a suspension needs a reason").toBe(true);
+    fireEvent.change(document.querySelector("#suspend-reason")!, { target: { value: "spam comments" } });
+    fireEvent.change(document.querySelector("#suspend-member-note")!, { target: { value: "Please stop." } });
+    fireEvent.click(suspendButton());
+    expect(await screen.findByText("Reason (admins only): spam comments")).toBeTruthy();
+    const result = screen.getByTestId("member-result");
+    expect(await within(result).findByText("Suspended")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Unsuspend" }));
+    expect(await screen.findByText("Not suspended.")).toBeTruthy();
+    await waitFor(() => expect(within(result).queryByText("Suspended")).toBeNull());
+    expect(posted).toEqual([{ path: "suspend", body: { reason: "spam comments", memberNote: "Please stop." } }, { path: "unsuspend", body: {} }]);
+  });
+
+  it("a note typed for one member and left is gone when a sheet is opened again (Issue #1110)", async () => {
+    suspensions();
+    await openMember("Bea Other", "content");
+    fireEvent.click(suspendButton());
+    fireEvent.change(document.querySelector("#suspend-member-note")!, { target: { value: "a note for someone else" } });
+    fireEvent.click(screen.getByRole("button", { name: "Close the member" }));
+    fireEvent.click(screen.getByTestId("member-leave-confirm-button"));
+    fireEvent.click(screen.getByText("Bea Other"));
+    fireEvent.click(await screen.findByTestId("member-tab-content"));
+    fireEvent.click(suspendButton());
+    expect((document.querySelector("#suspend-member-note") as HTMLTextAreaElement).value).toBe("");
+    expect((document.querySelector("#suspend-reason") as HTMLInputElement).value).toBe("");
+  });
+
+  it("the delete confirmation says it overrides a member's own request, and closing it gives focus back to its button", async () => {
+    await openMember("Bea Other", "content");
+    const button = screen.getByTestId("member-delete");
+    for (const close of [() => fireEvent.click(screen.getByRole("button", { name: "Cancel" })), () => fireEvent.keyDown(document.activeElement ?? document.body, { key: "Escape" })]) {
+      button.focus();
+      fireEvent.click(button);
+      expect(screen.getByRole("dialog", { name: "Delete member" }).textContent).toContain("this overrides that request");
+      close();
+      expect(screen.queryByRole("dialog", { name: "Delete member" })).toBeNull();
+      await waitFor(() => expect(document.activeElement).toBe(button));
+    }
   });
 });
