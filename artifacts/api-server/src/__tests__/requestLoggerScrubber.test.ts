@@ -1,315 +1,67 @@
-import { describe, it } from "node:test";
+/**
+ * @purpose What the running server writes to its log for a request: an address's sensitive values are filtered, and nothing sensitive from a body appears. Reads the lines `createApp()`'s own request logger writes, so a change to its serializers fails here.
+ * @subsystem security
+ */
+import { describe, it, before, after } from "node:test";
 import assert from "node:assert/strict";
-import http from "node:http";
-import { Writable } from "node:stream";
-import express from "express";
-import pinoHttp from "pino-http";
+import type { Express } from "express";
 import pino from "pino";
-import { scrubObject, scrubUrl } from "@workspace/redact";
+import request, { type Test } from "supertest";
 
-function makeTestApp(logLines: string[]) {
-  const captureStream = new Writable({
-    write(chunk, _enc, cb) {
-      logLines.push(chunk.toString());
-      cb();
-    },
+import { createApp } from "../app.js";
+import { logger } from "../lib/logger.js";
+
+interface LoggedRequest { method: string; url: string }
+
+describe("what the server logs for a request", () => {
+  const streamOf = logger as unknown as Record<symbol, unknown>;
+  const lines: string[] = [];
+  let app: Express;
+  let realStream: unknown;
+
+  before(() => {
+    realStream = streamOf[pino.symbols.streamSym];
+    streamOf[pino.symbols.streamSym] = { write: (line: string) => { lines.push(line); return true; } };
+    app = createApp();
   });
+  after(() => { streamOf[pino.symbols.streamSym] = realStream; });
 
-  const testLogger = pino({ level: "info" }, captureStream);
-
-  const app = express();
-  app.use(express.json());
-  app.use(
-    pinoHttp({
-      logger: testLogger,
-      serializers: {
-        req(req) {
-          return {
-            id: req.id,
-            method: req.method,
-            url: req.url != null ? scrubUrl(req.url) : req.url,
-            body: scrubObject(req.raw?.body),
-          };
-        },
-        res(res) {
-          return { statusCode: res.statusCode };
-        },
-      },
-    }),
-  );
-  app.post("/test", (_req, res) => res.json({ ok: true }));
-  app.get("/test", (_req, res) => res.json({ ok: true }));
-  return app;
-}
-
-function postJson(
-  server: http.Server,
-  path: string,
-  body: unknown,
-): Promise<void> {
-  return new Promise((resolve, reject) => {
-    const payload = JSON.stringify(body);
-    const addr = server.address() as { port: number };
-    const req = http.request(
-      {
-        host: "127.0.0.1",
-        port: addr.port,
-        path,
-        method: "POST",
-        headers: {
-          "content-type": "application/json",
-          "content-length": Buffer.byteLength(payload),
-        },
-      },
-      (res) => {
-        res.resume();
-        res.once("end", () => setTimeout(resolve, 20));
-      },
-    );
-    req.once("error", reject);
-    req.end(payload);
-  });
-}
-
-function getRequest(server: http.Server, path: string): Promise<void> {
-  return new Promise((resolve, reject) => {
-    const addr = server.address() as { port: number };
-    const req = http.request(
-      { host: "127.0.0.1", port: addr.port, path, method: "GET" },
-      (res) => {
-        res.resume();
-        res.once("end", () => setTimeout(resolve, 20));
-      },
-    );
-    req.once("error", reject);
-    req.end();
-  });
-}
-
-function listenRandom(server: http.Server): Promise<void> {
-  return new Promise((resolve, reject) => {
-    server.once("error", reject);
-    server.listen(0, "127.0.0.1", () => resolve());
-  });
-}
-
-describe("pino-http request body scrubbing (integration)", () => {
-  it("replaces password field with [Filtered] in log output", async () => {
-    const logLines: string[] = [];
-    const app = makeTestApp(logLines);
-    const server = http.createServer(app);
-    await listenRandom(server);
-
-    try {
-      await postJson(server, "/test", { username: "raena", password: "s3cr3t" });
-      const log = logLines.find((l) => l.includes('"req"'));
-      assert.ok(log, "expected a request log line");
-      const parsed = JSON.parse(log) as { req: { body: Record<string, unknown> } };
-      assert.equal(parsed.req.body.password, "[Filtered]", "password must be filtered");
-      assert.equal(parsed.req.body.username, "raena", "username must be preserved");
-    } finally {
-      await new Promise<void>((r) => server.close(() => r()));
+  /** Send it, and return the request as the log holds it, with the whole line. */
+  async function logged(send: Test): Promise<{ req: LoggedRequest; line: string }> {
+    lines.length = 0;
+    await send;
+    for (let i = 0; i < 200; i++) {
+      const line = lines.find((l) => l.includes('"req":'));
+      if (line) return { req: (JSON.parse(line) as { req: LoggedRequest }).req, line };
+      await new Promise((r) => setTimeout(r, 10));
     }
+    throw new Error("the request was never logged");
+  }
+
+  // The logger is mounted ahead of the body parsers and serialises the request as it arrives, so today no
+  // body is logged at all. The serializer filters one too, for the day that order changes; either way
+  // nothing from a body may appear.
+  it("writes nothing sensitive from a body, parsed or raw, in any line", async () => {
+    const { req } = await logged(request(app).post("/api/log-scrub-test").send({
+      password: "s3cr3t", email: "raena@example.com", nested: { accessToken: "tok-abc" },
+    }));
+    assert.equal(req.method, "POST");
+    assert.doesNotMatch(lines.join(""), /s3cr3t|raena@example\.com|tok-abc/);
+
+    await logged(request(app).post("/api/stripe/webhook").set("content-type", "application/json").send('{"note":"sensitive webhook payload"}'));
+    assert.doesNotMatch(lines.join(""), /sensitive webhook payload/);
   });
 
-  it("replaces email and token fields with [Filtered] in log output", async () => {
-    const logLines: string[] = [];
-    const app = makeTestApp(logLines);
-    const server = http.createServer(app);
-    await listenRandom(server);
-
-    try {
-      await postJson(server, "/test", {
-        email: "raena@example.com",
-        accessToken: "tok-abc",
-        action: "login",
-      });
-      const log = logLines.find((l) => l.includes('"req"'));
-      assert.ok(log, "expected a request log line");
-      const parsed = JSON.parse(log) as { req: { body: Record<string, unknown> } };
-      assert.equal(parsed.req.body.email, "[Filtered]");
-      assert.equal(parsed.req.body.accessToken, "[Filtered]");
-      assert.equal(parsed.req.body.action, "login");
-    } finally {
-      await new Promise<void>((r) => server.close(() => r()));
-    }
+  it("filters an address's sensitive values and keeps the others", async () => {
+    const { req, line } = await logged(request(app).get("/api/log-scrub-test?token=super-secret&code=oauth-code&email=raena%40example.com&page=2"));
+    const query = new URL(req.url, "http://x").searchParams;
+    assert.deepEqual([...query].sort(), [["code", "[Filtered]"], ["email", "[Filtered]"], ["page", "2"], ["token", "[Filtered]"]]);
+    assert.doesNotMatch(line, /super-secret|oauth-code|raena/);
   });
 
-  it("logs non-sensitive body fields without modification", async () => {
-    const logLines: string[] = [];
-    const app = makeTestApp(logLines);
-    const server = http.createServer(app);
-    await listenRandom(server);
-
-    try {
-      await postJson(server, "/test", { title: "Hello", count: 42 });
-      const log = logLines.find((l) => l.includes('"req"'));
-      assert.ok(log, "expected a request log line");
-      const parsed = JSON.parse(log) as { req: { body: Record<string, unknown> } };
-      assert.equal(parsed.req.body.title, "Hello");
-      assert.equal(parsed.req.body.count, 42);
-    } finally {
-      await new Promise<void>((r) => server.close(() => r()));
-    }
-  });
-
-  it("replaces raw Buffer body with [Buffer] marker instead of serializing bytes", async () => {
-    const logLines: string[] = [];
-
-    const capture = new Writable({
-      write(chunk, _enc, cb) { logLines.push(chunk.toString()); cb(); },
-    });
-    const testLogger = pino({ level: "info" }, capture);
-
-    const app2 = express();
-    app2.use(express.raw({ type: "*/*" }));
-    app2.use(
-      pinoHttp({
-        logger: testLogger,
-        serializers: {
-          req(req) {
-            return {
-              id: req.id,
-              method: req.method,
-              url: req.url != null ? scrubUrl(req.url) : req.url,
-              body: Buffer.isBuffer(req.raw?.body) ? "[Buffer]" : scrubObject(req.raw?.body),
-            };
-          },
-          res(res) { return { statusCode: res.statusCode }; },
-        },
-      }),
-    );
-    app2.post("/test", (_req, res) => res.json({ ok: true }));
-
-    const server2 = http.createServer(app2);
-    await listenRandom(server2);
-
-    try {
-      const payload = Buffer.from("sensitive webhook payload");
-      await new Promise<void>((resolve, reject) => {
-        const addr = server2.address() as { port: number };
-        const req = http.request(
-          {
-            host: "127.0.0.1",
-            port: addr.port,
-            path: "/test",
-            method: "POST",
-            headers: { "content-type": "application/octet-stream", "content-length": payload.length },
-          },
-          (res) => { res.resume(); res.once("end", () => setTimeout(resolve, 20)); },
-        );
-        req.once("error", reject);
-        req.end(payload);
-      });
-      const log = logLines.find((l) => l.includes('"req"'));
-      assert.ok(log, "expected a request log line");
-      const parsed = JSON.parse(log) as { req: { body: unknown } };
-      assert.equal(parsed.req.body, "[Buffer]", "Buffer body must be replaced with [Buffer] marker");
-      assert.ok(!log.includes("sensitive webhook payload"), "raw payload bytes must not appear in the log");
-    } finally {
-      await new Promise<void>((r) => server2.close(() => r()));
-    }
-  });
-
-  it("logs body as undefined when there is no request body", async () => {
-    const logLines: string[] = [];
-    const app = makeTestApp(logLines);
-    const server = http.createServer(app);
-    await listenRandom(server);
-
-    try {
-      await new Promise<void>((resolve, reject) => {
-        const addr = server.address() as { port: number };
-        const req = http.request(
-          { host: "127.0.0.1", port: addr.port, path: "/test", method: "POST" },
-          (res) => { res.resume(); res.once("end", () => setTimeout(resolve, 20)); },
-        );
-        req.once("error", reject);
-        req.end();
-      });
-      const log = logLines.find((l) => l.includes('"req"'));
-      assert.ok(log, "expected a request log line");
-      const parsed = JSON.parse(log) as { req: { body?: unknown } };
-      assert.equal(parsed.req.body, undefined);
-    } finally {
-      await new Promise<void>((r) => server.close(() => r()));
-    }
-  });
-});
-
-describe("pino-http URL query parameter scrubbing (integration)", () => {
-  it("filters sensitive query params and preserves non-sensitive ones", async () => {
-    const logLines: string[] = [];
-    const app = makeTestApp(logLines);
-    const server = http.createServer(app);
-    await listenRandom(server);
-
-    try {
-      await getRequest(server, "/test?token=abc123&page=2&sort=asc");
-      const log = logLines.find((l) => l.includes('"req"'));
-      assert.ok(log, "expected a request log line");
-      const parsed = JSON.parse(log) as { req: { url: string } };
-      assert.ok(parsed.req.url.includes("token=%5BFiltered%5D"), "token param must be filtered");
-      assert.ok(parsed.req.url.includes("page=2"), "page param must be preserved");
-      assert.ok(parsed.req.url.includes("sort=asc"), "sort param must be preserved");
-      assert.ok(!parsed.req.url.includes("abc123"), "token value must not appear in log URL");
-    } finally {
-      await new Promise<void>((r) => server.close(() => r()));
-    }
-  });
-
-  it("filters code and email query params", async () => {
-    const logLines: string[] = [];
-    const app = makeTestApp(logLines);
-    const server = http.createServer(app);
-    await listenRandom(server);
-
-    try {
-      await getRequest(server, "/test?code=oauth-code&email=raena%40example.com&redirect=home");
-      const log = logLines.find((l) => l.includes('"req"'));
-      assert.ok(log, "expected a request log line");
-      const parsed = JSON.parse(log) as { req: { url: string } };
-      assert.ok(!parsed.req.url.includes("oauth-code"), "code value must not appear in log URL");
-      assert.ok(!parsed.req.url.includes("raena"), "email value must not appear in log URL");
-      assert.ok(parsed.req.url.includes("redirect=home"), "redirect param must be preserved");
-    } finally {
-      await new Promise<void>((r) => server.close(() => r()));
-    }
-  });
-
-  it("preserves the full URL unchanged when there are no query params", async () => {
-    const logLines: string[] = [];
-    const app = makeTestApp(logLines);
-    const server = http.createServer(app);
-    await listenRandom(server);
-
-    try {
-      await getRequest(server, "/test");
-      const log = logLines.find((l) => l.includes('"req"'));
-      assert.ok(log, "expected a request log line");
-      const parsed = JSON.parse(log) as { req: { url: string } };
-      assert.equal(parsed.req.url, "/test", "URL without query string must be logged as-is");
-    } finally {
-      await new Promise<void>((r) => server.close(() => r()));
-    }
-  });
-
-  it("preserves non-sensitive query params verbatim when no sensitive params are present", async () => {
-    const logLines: string[] = [];
-    const app = makeTestApp(logLines);
-    const server = http.createServer(app);
-    await listenRandom(server);
-
-    try {
-      await getRequest(server, "/test?page=3&limit=10&sort=desc");
-      const log = logLines.find((l) => l.includes('"req"'));
-      assert.ok(log, "expected a request log line");
-      const parsed = JSON.parse(log) as { req: { url: string } };
-      assert.ok(parsed.req.url.includes("page=3"), "page must be preserved");
-      assert.ok(parsed.req.url.includes("limit=10"), "limit must be preserved");
-      assert.ok(parsed.req.url.includes("sort=desc"), "sort must be preserved");
-    } finally {
-      await new Promise<void>((r) => server.close(() => r()));
+  it("leaves an address with nothing sensitive as it was", async () => {
+    for (const path of ["/api/log-scrub-test", "/api/log-scrub-test?page=2&sort=asc"]) {
+      assert.equal((await logged(request(app).get(path))).req.url, path);
     }
   });
 });
