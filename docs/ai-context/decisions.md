@@ -13,6 +13,19 @@
 
 ---
 
+### 2026-12-24 · The word "meme" leaves the site: the finished thing is an Overhype, the bare AI picture is an AI Image (Issues #2295, #2297)
+
+- **Decision:** David, in session chat. Copy a person reads never says "meme". The finished, captioned product is an **Overhype**, in two types: an **Overhype Photo** (a still) and an **Overhype Reel** (a video, not built yet). The bare AI picture with no words on it, called an Overhype since 2026-11-28, is an **AI Image**. In the Library, "My Overhypes" shows finished ones and the bare pictures sit under "My AI Images".
+  - **The addresses keep their letters** (Q1: 1, the Library session): `/m/<slug>` opens a finished Overhype and `/o/<slug>` opens an AI Image, so every link already shared keeps working.
+  - **The change reaches everything a person reads** (Q2: "everything"): the member site, help pages, emails, link previews, legal pages and admin screens. A legal page changed for this ships as an editorial version nobody re-accepts.
+  - **The bare picture's name is "AI Image"** (Q3: 1), taken from his "AI Images or something like that".
+  - **Internal names do not change:** the `memes` and `user_ai_images` tables, the `/api/memes` and `/api/overhypes` routes, item kinds and identifiers keep their words. A rename there would be a migration with no gain a person could see.
+- **Why:** David: *"We should get rid of the work "meme" everywhere on the site and instead refer to them as "Overhypes". There are two types of "Overhypes": 1) Overhype Photos. 2) Overhype Reels. What we're currently calling Overhypes (the bare AI image without the words) should be renamed "AI Images" or something like that. Keep the name Overhype for a completed product that is the meme."* The bare picture carries no joke once it leaves the site, so the product's own name belongs on the thing people share.
+- **Supersedes:** the **Naming** line of the 2026-11-28 entry below ("A member's AI picture is an Overhype. 'AI picture' leaves every member-facing surface"). The rest of that entry stands, read with "AI Image" for its "Overhype"; what Issue #2295 changes of it (where a finished drawing leads, who sees a new AI Image) is recorded with that work.
+- **Built in two workstreams:** Issue #2295 (one builder) writes the new words on the builder, the fact card and fact page, both item pages and their share window; Issue #2297 reshapes the Library and changes every other place. Until both finish, some screens still say "meme".
+- **Reference:** [glossary](./glossary.md#overhype), [AI Image](./glossary.md#ai-image).
+- **Revisit if:** Reels ship and the two type names do not read well side by side in the Library.
+
 ### 2026-12-24 · Sharing uses the phone's own sheet, and anyone may download a public picture from Share (W21, Issue #1566)
 
 - **Decision:** on a phone or tablet, Share on a meme or an Overhype offers two plain choices, Send the link and Share the picture, each opening the phone's own sheet, then Copy link and email, and no network buttons. A computer gets Copy link first, then the networks, email and Download. A private item is never shared, from a tile or anywhere else. **Anyone who may share a public picture may download it from Share, signed out included.**

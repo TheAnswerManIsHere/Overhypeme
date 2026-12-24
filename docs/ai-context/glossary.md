@@ -53,21 +53,57 @@ demand for any name/pronoun set. Not stored per-name.
 
 Two senses, told apart by context:
 
-1. **An Overhype (a member's AI picture of a fact)**, since 2026-11-28. It is
-   drawn from one of the fact's gags with the member's own photo of themselves
-   or their pet, costs 1 Hy, and is made from the fact page's "Overhype
-   me". It has its own page at `/o/:slug`, public or private like a meme, and
-   can be turned into a meme. Stored as a `user_ai_images` row of
-   `image_type = 'member_picture'`; the generation attempt is its record of how
-   it was made. Member-facing copy never says "AI picture"
-   ([decision](./decisions.md#2026-11-28--overhypes-an-ai-picture-is-made-from-the-fact-page-has-its-own-shareable-page-and-a-gag-needs-only-its-male-example-issues-1345-1346);
-   plan `docs/plans/PLAN_PHASE7_OVERHYPES.md`).
+1. **An Overhype (the finished product)**, since 2026-12-24: a picture or
+   video with the fact's caption on it, about the member or a friend. It comes
+   in two types, an [Overhype Photo](#overhype-photo) and an
+   [Overhype Reel](#overhype-reel). It is what the site called a meme until
+   then, and it is still stored in the `memes` table with its page at
+   `/m/:slug`; [Meme](#meme) is now the internal name only. Copy a person reads
+   says "Overhype" and never "meme"
+   ([decision](./decisions.md#2026-12-24--the-word-meme-leaves-the-site-the-finished-thing-is-an-overhype-the-bare-ai-picture-is-an-ai-image-issues-2295-2297)).
+   The bare AI picture it may be built on is an [AI Image](#ai-image).
 2. **Overhype fit**, the product's own joke premise as a classification field:
    how strongly a fact reads as an absurd, over-the-top exaggeration about a
    person. Enrichment scores it; a weak fit is a signal for a moderator, not an
-   automatic rejection.
+   automatic rejection. Unrelated to sense 1, and unchanged by the renaming.
+
+**An older sense survives in internal names.** From 2026-11-28 to 2026-12-24
+"an Overhype" meant the bare AI picture, now an [AI Image](#ai-image). Code,
+routes and stored values written in that time still say `overhype` for it (the
+`/o/:slug` address, `routes/overhypes.ts`, the `overhype` item kind), and plans
+and decisions dated in that window use the word that way. Those names stay;
+only copy a person reads changes. "Overhype me", the button, and Overhype.me,
+the product, are neither sense.
 
 → [product-brief](./product-brief.md), [taxonomy-and-enrichment](./taxonomy-and-enrichment.md)
+
+### AI Image
+
+The bare AI picture of a fact, with no caption on it: drawn from one of the
+fact's gags with a photo of the member, their pet or a friend, for 1 Hy. It is
+an ingredient, not the finished product; captioned, it becomes an
+[Overhype](#overhype). It has its own page at `/o/:slug`, and is stored as a
+`user_ai_images` row of `image_type = 'member_picture'`, with the generation
+attempt as its record of how it was made. Called an Overhype from 2026-11-28
+to 2026-12-24, so internal names still say `overhype` for it (see
+[Overhype](#overhype)). The name reverses the 2026-11-28 rule that
+member-facing copy never says "AI picture"
+([decision](./decisions.md#2026-12-24--the-word-meme-leaves-the-site-the-finished-thing-is-an-overhype-the-bare-ai-picture-is-an-ai-image-issues-2295-2297)).
+In the Library these are "My AI Images".
+→ [meme-and-video-studio](./meme-and-video-studio.md), plan `docs/plans/PLAN_PHASE7_OVERHYPES.md`
+
+### Overhype Photo
+
+An [Overhype](#overhype) that is a still picture: the fact's caption composed
+over the member's own photo or over an [AI Image](#ai-image). Every Overhype
+made today is one. The type name is used where the type matters; elsewhere
+copy says "Overhype".
+
+### Overhype Reel
+
+An [Overhype](#overhype) that is a video. Not built yet: video returns after
+launch ([product strategy](./product-strategy.md)). The name is settled so
+copy and the Library are ready for it.
 
 ### Staging fact
 
@@ -835,10 +871,16 @@ field of the engine's code definition. The read-only `/admin/ai` page shows them
 
 ### Meme
 
-The rendered artifact (`memes` table): a fact rendered to an image.
-Every tier makes photo memes. (Video memes and AI image memes were deleted in
+**The internal name for an [Overhype](#overhype)**, since 2026-12-24: the
+`memes` table, the `/m/:slug` address, the `/api/memes` routes, and every
+identifier built on them keep the word. Copy a person reads never says "meme";
+it says "Overhype" (an [Overhype Photo](#overhype-photo) or an
+[Overhype Reel](#overhype-reel) where the type matters). The rendered
+artifact itself: a fact rendered to an image. Every tier makes them from a
+photo. (Video memes and AI image memes were deleted in
 launch Phase 4; a stored video meme is a soft-deleted row — ledger
-[`docs/retired/README.md`](../retired/README.md).)
+[`docs/retired/README.md`](../retired/README.md).) The entries below, and the
+docs they point to, still say "meme" where they describe that stored thing.
 → [product-brief](./product-brief.md), [meme-and-video-studio](./meme-and-video-studio.md)
 
 ### Studio
