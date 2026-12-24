@@ -13,7 +13,7 @@
  * the browser then scrolls the other.
  *
  * It reads what is written, not what scrolls. The browser sweep
- * (artifacts/overhype-me/e2e/scrollCues.spec.ts) reads the screens themselves.
+ * (artifacts/overhype-me/e2e/a11yGuard.spec.ts) reads the screens themselves.
  */
 
 import { readFileSync, readdirSync } from "node:fs";

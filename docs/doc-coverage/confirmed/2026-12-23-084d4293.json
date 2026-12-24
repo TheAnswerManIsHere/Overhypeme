@@ -74,12 +74,12 @@
     },
     "help/overhypes.md#Can I Overhype a friend or my pet?": {
       "sources": {
-        "artifacts/overhype-me/src/components/ai-picture/AiPictureFlow.tsx": "14805be983d5c60cc999ce9b3f31617bd5d85b7701a4bab4c3868c8ea16e7910"
+        "artifacts/overhype-me/src/components/ai-picture/AiPictureFlow.tsx": "3d0667589811b6dfdf0949cbc5be9a756b57ea1f480fa3f7ac946f821e63f24d"
       }
     },
     "help/overhypes.md#How do I make an Overhype?": {
       "sources": {
-        "artifacts/overhype-me/src/components/ai-picture/AiPictureFlow.tsx": "14805be983d5c60cc999ce9b3f31617bd5d85b7701a4bab4c3868c8ea16e7910",
+        "artifacts/overhype-me/src/components/ai-picture/AiPictureFlow.tsx": "3d0667589811b6dfdf0949cbc5be9a756b57ea1f480fa3f7ac946f821e63f24d",
         "artifacts/overhype-me/src/components/ai-picture/GagOptions.tsx": "061f7f5b3a5ec003ec193e0ac74b10ece59a463f1ae21b245e67d54e1ee276bc"
       }
     },
@@ -90,17 +90,17 @@
     },
     "help/overhypes.md#What does it cost?": {
       "sources": {
-        "artifacts/overhype-me/src/components/ai-picture/AiPictureFlow.tsx": "14805be983d5c60cc999ce9b3f31617bd5d85b7701a4bab4c3868c8ea16e7910"
+        "artifacts/overhype-me/src/components/ai-picture/AiPictureFlow.tsx": "3d0667589811b6dfdf0949cbc5be9a756b57ea1f480fa3f7ac946f821e63f24d"
       }
     },
     "help/overhypes.md#Why do I have to tick a permission box?": {
       "sources": {
-        "artifacts/overhype-me/src/components/ai-picture/AiPictureFlow.tsx": "14805be983d5c60cc999ce9b3f31617bd5d85b7701a4bab4c3868c8ea16e7910"
+        "artifacts/overhype-me/src/components/ai-picture/AiPictureFlow.tsx": "3d0667589811b6dfdf0949cbc5be9a756b57ea1f480fa3f7ac946f821e63f24d"
       }
     },
     "help/overhypes.md#_intro": {
       "sources": {
-        "artifacts/overhype-me/src/components/ai-picture/AiPictureFlow.tsx": "14805be983d5c60cc999ce9b3f31617bd5d85b7701a4bab4c3868c8ea16e7910"
+        "artifacts/overhype-me/src/components/ai-picture/AiPictureFlow.tsx": "3d0667589811b6dfdf0949cbc5be9a756b57ea1f480fa3f7ac946f821e63f24d"
       }
     },
     "help/submitting-facts.md#What happens after I submit?": {
@@ -115,7 +115,7 @@
     },
     "help/your-profile.md#What is my profile picture for?": {
       "sources": {
-        "artifacts/overhype-me/src/components/profile/ProfilePhotoCard.tsx": "327ab68f6451506d81d706a16eb610997e4d1d16bf952c74f892d5b315a7197f"
+        "artifacts/overhype-me/src/components/profile/ProfilePhotoCard.tsx": "c3c1c15a81c485ed1146cf8e0c133b15ba9f76bf5582a301178cc24c4ff61e99"
       }
     },
     "help/your-profile.md#Where can I see my Hypium?": {
