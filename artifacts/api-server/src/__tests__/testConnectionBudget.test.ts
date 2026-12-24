@@ -1,5 +1,5 @@
 /**
- * @purpose A guard (bugfix, Tier A, #2149): the shards together stay inside one Postgres server's connection limit. They run at once against one server, and a non-superuser login (phase15.appRoleRetire connects as one) is refused first when only the reserved slots are left. Two things used it up: each shard's app pool filling to production's 20, and suites that dropped a cached Stripe sync without closing its pool, so each held a connection for ten more seconds.
+ * @purpose A guard (bugfix, Tier A, #2149): the shards together stay inside one Postgres server's connection limit. They run at once against one server, and a non-superuser login (ownerLogin connects as one) is refused first when only the reserved slots are left. Two things used it up: each shard's app pool filling to production's 20, and suites that dropped a cached Stripe sync without closing its pool, so each held a connection for ten more seconds.
  * @subsystem tooling
  */
 import { describe, it } from "node:test";
