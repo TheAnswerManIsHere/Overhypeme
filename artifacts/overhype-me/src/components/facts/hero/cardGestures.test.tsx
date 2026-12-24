@@ -249,7 +249,7 @@ describe("a picture arriving late in a card above, which grows", () => {
     grown = [120, 0];
     resized();
     // Read as the glide ends, before the list's own settling could put it right.
-    for (let still = 0, last = y; still < 4; last = y) { wait(16); still = y === last ? still + 1 : 0; }
+    for (let still = 0, last = y, i = 0; still < 4 && i < 200; last = y, i++) { wait(16); still = y === last ? still + 1 : 0; }
     expect(y).toBe(rest(2) + 120);
   });
 });
