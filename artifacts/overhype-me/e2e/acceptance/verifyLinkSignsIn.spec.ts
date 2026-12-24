@@ -236,7 +236,7 @@ test("a first Google sign-in to an unverified account leaves its password and it
 
 // ── PI-4, PI-5: the window left open ──────────────────────────────────────
 
-test("Check your email says to click the link and that the window can be closed, with no button to press", async ({ page }) => {
+test("Check your email says to click the link and that the window can be closed, with no button to press, and Sign out signs out", async ({ page }) => {
   const email = signedUpAccount("waiting");
   await openCheckYourEmail(page, email);
 
@@ -246,6 +246,10 @@ test("Check your email says to click the link and that the window can be closed,
     await expect(page.getByText(/click it/i).first()).toBeVisible(SOON);
     await expect(page.getByText(/can close this (window|tab|page)/i).first()).toBeVisible(SOON);
     await expect(page.getByRole("button", { name: /clicked the link/i })).toHaveCount(0);
+  });
+  await obligation("MNC-6", async () => {
+    await page.getByRole("button", { name: "Sign out" }).click();
+    await expect.poll(() => currentUser(page)).toBeNull();
   });
 });
 
@@ -297,8 +301,12 @@ test("once set-up is finished in another tab, Continue here goes to the page the
 test("once a link has verified the address, no sign-up link signs anybody in, and one carries on where they are signed in", async ({ page, browser }) => {
   const email = signedUpAccount("spent");
   const first = await openCheckYourEmail(page, email);
-  await page.getByRole("button", { name: "Send the link again" }).click();
-  const second = await newLinkTo(email, [first]);
+  let second = "";
+  await obligation("MNC-6", async () => {
+    await page.getByRole("button", { name: "Send the link again" }).click();
+    await expect(page.getByText(/sent\. check your inbox/i)).toBeVisible();
+    second = await newLinkTo(email, [first]);
+  });
 
   await obligation("PI-6", async () => {
     await openLinkAndExpectSetUp(page, first, email);
@@ -452,18 +460,5 @@ test("an account created with Google and verified by the link still signs in wit
     await openLinkAndExpectSetUp(elsewhere, link, as.email);
     await finishSetUp(elsewhere);
     await expect(elsewhere).toHaveURL(/\/pricing/, SOON);
-  });
-});
-
-test("Send the link again sends another link, and Sign out signs out", async ({ page }) => {
-  const email = signedUpAccount("again");
-  const first = await openCheckYourEmail(page, email);
-
-  await obligation("MNC-6", async () => {
-    await page.getByRole("button", { name: "Send the link again" }).click();
-    await expect(page.getByText(/sent\. check your inbox/i)).toBeVisible();
-    await newLinkTo(email, [first]);
-    await page.getByRole("button", { name: "Sign out" }).click();
-    await expect.poll(() => currentUser(page)).toBeNull();
   });
 });
