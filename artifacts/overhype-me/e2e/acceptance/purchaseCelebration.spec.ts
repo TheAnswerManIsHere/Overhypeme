@@ -102,7 +102,7 @@ test("several packs in one payment, and each Legendary, say exactly what was bou
   });
 });
 
-test("Pricing opened on its own celebrates over Pricing for a pack and over Profile for a membership", async ({ browser }) => {
+test("Pricing opened on its own celebrates over Pricing for a pack and over Profile for a membership, with their own confirmations beneath it", async ({ browser }) => {
   const { page } = await buyer(browser, "cel-alone");
   await page.goto("/pricing");
   await obligation("PI-2", async () => {
@@ -112,11 +112,18 @@ test("Pricing opened on its own celebrates over Pricing for a pack and over Prof
     expect(new URL(page.url()).pathname).toBe("/pricing");
     await coversTheScreen(page);
     await leaveBy(page).click();
+    await obligation("MNC-5", () => expect(id(page, "credit-pack-confirmed")).toContainText("10 Hy added", SOON));
     await page.goto("/pricing");
     await choose(page, "monthly");
     await payUntouched(page);
     await celebrating(page);
     expect(new URL(page.url()).pathname).toBe("/profile");
+    await coversTheScreen(page);
+    await leaveBy(page).click();
+    await obligation("MNC-5", async () => {
+      expect(new URL(page.url()).pathname).toBe("/profile");
+      await expect(page.getByText(/you're now legendary! your membership is active/i)).toBeVisible(SOON);
+    });
   });
 });
 
@@ -741,25 +748,6 @@ test("when its code cannot be fetched the short message says it, the page is usa
     await page.unroute(/\/celebration\/stage/);
     await page.reload();
     await none(page);
-  });
-});
-
-test("Pricing opened on its own keeps its own confirmations beneath the celebration", async ({ browser }) => {
-  const { page } = await buyer(browser, "cel-confirmed");
-  await page.goto("/pricing");
-  await obligation("MNC-5", async () => {
-    await choose(page, "pack");
-    await payUntouched(page);
-    await celebrating(page);
-    await leaveBy(page).click();
-    await expect(id(page, "credit-pack-confirmed")).toContainText("10 Hy added", SOON);
-    await page.goto("/pricing");
-    await choose(page, "monthly");
-    await payUntouched(page);
-    await celebrating(page);
-    await leaveBy(page).click();
-    expect(new URL(page.url()).pathname).toBe("/profile");
-    await expect(page.getByText(/legendary/i).first()).toBeVisible(SOON);
   });
 });
 

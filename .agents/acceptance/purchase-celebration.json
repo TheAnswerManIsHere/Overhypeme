@@ -29,7 +29,7 @@
       "tests": [
         {
           "file": "artifacts/overhype-me/e2e/acceptance/purchaseCelebration.spec.ts",
-          "title": "Pricing opened on its own celebrates over Pricing for a pack and over Profile for a membership"
+          "title": "Pricing opened on its own celebrates over Pricing for a pack and over Profile for a membership, with their own confirmations beneath it"
         }
       ]
     },
@@ -217,7 +217,7 @@
       "tests": [
         {
           "file": "artifacts/overhype-me/e2e/acceptance/purchaseCelebration.spec.ts",
-          "title": "Pricing opened on its own keeps its own confirmations beneath the celebration"
+          "title": "Pricing opened on its own celebrates over Pricing for a pack and over Profile for a membership, with their own confirmations beneath it"
         }
       ]
     },
