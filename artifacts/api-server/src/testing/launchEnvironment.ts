@@ -70,6 +70,8 @@ export const ACCEPTANCE_ENV_ALLOWLIST: readonly string[] = [
   // no credential, and the local address the captured email links to.
   "STRIPE_BACKEND",
   "SITE_BASE_URL",
+  // Set by the outbound-request detector alone (netns-run.sh says why).
+  "GODEBUG",
 ];
 
 /** Journey 1's production-mode launcher (`productionModeLauncher.ts`). */
