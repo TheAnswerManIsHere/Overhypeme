@@ -191,12 +191,12 @@ export async function closeCelebrations(page: Page): Promise<void> {
       if (it) throw nothing();
       const before = await numbers();
       up = await numberUp();
-      if (up === undefined) return;
       if (up === null) throw new Error("A purchase celebration is up that has no number");
-      if (before.includes(up)) break;
-      // It has come since, and has a turn of its own, so long as none that was up has gone without being closed.
+      if (up !== undefined && before.includes(up)) break;
+      // None, or one that has come since and has a turn of its own: so long as none that was up has gone without being closed.
       const now = await numbers(), closed = await did();
-      if (before.some((n) => !now.includes(n) && !(closed?.closed && closed.number === n))) throw new Error("A purchase celebration was up and went before its number was read");
+      if (before.some((n) => !now.includes(n) && !(closed?.closed && closed.number === n))) throw new Error("A purchase celebration was up and went by itself, and its Close was never seen to work");
+      if (up === undefined) return;
       if (landed) again();
     }
     for (;; again()) {
