@@ -32,6 +32,7 @@ import {
   assertAdminPopulationSurvives,
   assertNotSelfDemotion,
 } from "../lib/adminLockoutGuard.js";
+import { waitForLockWaiters } from "./helpers/lockWaiters.js";
 
 const PREFIX = "tlockout-";
 
@@ -109,29 +110,6 @@ async function assertLockoutAllowed(targetId: string): Promise<void> {
   await withOnlyOurAdmins(async (tx) => {
     await assertAdminPopulationSurvives(tx, targetId);
   });
-}
-
-/**
- * Admins reachable right now that this file did NOT create.
- *
- * A test below cannot be isolated with the rollback trick: it needs two
- * genuinely concurrent committed transactions. (Two more exercised the soft
- * delete's reservation until launch Phase 5's Increment 7a retired it.) It
- * asserts a property that is only meaningful when the target really is the
- * last reachable admin —
- * and committing a deactivation of foreign admins to arrange that is what broke
- * other suites the first time.
- *
- * So they state their precondition and skip when it does not hold, rather than
- * failing for a reason unrelated to the guard. In a clean shard database (the
- * canonical runner's normal case) and in isolation, it holds and they run.
- */
-async function foreignReachableAdminCount(): Promise<number> {
-  const { rows } = await db.execute<{ n: string | number }>(sql`
-    SELECT count(*) AS n FROM ${usersTable}
-    WHERE ${and(isReachableAdminSql(), not(like(usersTable.id, `${PREFIX}%`)))}
-  `);
-  return Number(rows[0]!.n);
 }
 
 /** Reachable admins created by THIS file. */
@@ -215,12 +193,7 @@ describe("self-demotion", () => {
 // ── Concurrency ──────────────────────────────────────────────────────────────
 
 describe("concurrent removals of DIFFERENT admins cannot both succeed", () => {
-  it("serializes on the advisory lock rather than on the rows being written", async (t) => {
-    if ((await foreignReachableAdminCount()) > 0) {
-      t.skip("needs an exclusive admin population; another suite has an active admin");
-      return;
-    }
-
+  it("serializes on the advisory lock rather than on the rows being written", async () => {
     // This is the case a transaction alone does not cover. At READ COMMITTED
     // both transactions read a count of two, both conclude they are safe, and
     // both commit — the rows they write don't overlap, so nothing serializes
@@ -228,21 +201,28 @@ describe("concurrent removals of DIFFERENT admins cannot both succeed", () => {
     const a = await createUser({ isAdmin: true });
     const b = await createUser({ isAdmin: true });
 
-    const removeUnderGuard = (target: string) =>
-      db.transaction(async (tx) => {
-        await assertAdminPopulationSurvives(tx, target);
-        await tx.update(usersTable).set({ isAdmin: false }).where(eq(usersTable.id, target));
-      });
-
-    const results = await Promise.allSettled([removeUnderGuard(a), removeUnderGuard(b)]);
-    const fulfilled = results.filter((r) => r.status === "fulfilled").length;
-
-    assert.equal(fulfilled, 1, "exactly one of two concurrent removals may succeed");
-    assert.equal(
-      await ourReachableAdminCount(),
-      1,
-      "the population must never reach zero, whatever the interleaving",
-    );
+    let finish!: () => void;
+    const held = new Promise<void>((r) => { finish = r; });
+    let decided!: () => void;
+    const firstDecided = new Promise<void>((r) => { decided = r; });
+    const first = db.transaction(async (tx) => {
+      await assertAdminPopulationSurvives(tx, a);
+      await tx.update(usersTable).set({ isAdmin: false }).where(eq(usersTable.id, a));
+      decided();
+      await held; // allowed, and not yet committed, while the second asks
+    });
+    await firstDecided;
+    // Only the second counts without other files' admins, in a transaction that
+    // is always rolled back, so this holds whoever else is an admin.
+    const second = assertLockoutRefused(b);
+    try {
+      await waitForLockWaiters(1);
+    } finally {
+      finish();
+    }
+    await first;
+    await second;
+    assert.equal(await ourReachableAdminCount(), 1, "the population never reaches zero");
   });
 });
 });

@@ -69,6 +69,7 @@ import { __setStripeCheckAccountForTest } from "../lib/stripeCheck/state.js";
 import { bustConfigCache } from "../lib/adminConfig.js";
 import { clearStripeEnv } from "./helpers/stripeGuardHarness.js";
 import { acceptCurrentLegal } from "./helpers/legalAcceptance.js";
+import { joinBySeedInvite } from "./helpers/seedInvite.js";
 import { fillFakeCatalogueMirror } from "./helpers/fakeCatalogueMirror.js";
 
 const RUN = randomUUID().slice(0, 6);
@@ -596,6 +597,7 @@ describe("Phase 10: repair from Stripe, replay and the brake, on the fake accoun
     const admin = await member({ admin: true });
     const adminSid = await createSession({ user: { id: admin.userId } as unknown as SessionData["user"], access_token: "t" }, admin.userId);
     const plain = await member();
+    await joinBySeedInvite(plain.userId); // Invited, so the refusal below is the admin check's and not the invite gate's.
     const plainSid = await createSession({ user: { id: plain.userId } as unknown as SessionData["user"], access_token: "t" }, plain.userId);
     const first = account.subscribe(plain.customer, plain.userId);
     await deliver(...first.events);

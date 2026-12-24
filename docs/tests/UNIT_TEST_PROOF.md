@@ -158,45 +158,105 @@ to fact" are absent. It could fail only if one came back under its old name.
 Issue #2292: on Admin → Invites, Resend, Revoke and Send say nothing changed
 when the connection drops, which they cannot know.
 
-## Server tests, first third, A1 (in progress) (2026-12-24)
+## Server tests, first third, A1 (2026-12-24)
 
 The first 160 files of `artifacts/api-server/src/__tests__`, by name:
-`acceptanceCapture` to `localAuth.devAdminLogin.security`. The work is in
-progress; this page grows with each hand-over.
+`acceptanceCapture` to `localAuth.devAdminLogin.security`.
 
-**How.** A screen makes one small change at a time in the server's source (a
-condition turned round, a call taken out, a filter dropped, a number or a word
-changed), runs the test file that reaches it, and records which tests fail. A
-test that noticed nothing was then tried by hand, with a fault aimed at what
-it says it protects. The screen and how to run it are in the comment of
-2026-12-24 on Issue #1971.
+**2,111 tests became 2,100** (20 removed, 9 added; 4 more came from other
+sections), in 158 files. In four shards on one machine they took 172 seconds
+of test time before and 154 after, much of that within the noise. The gain here
+is proof, not speed.
 
-### Repaired: these could not fail
+### How
 
-| Test | Why it could not | Now |
+A screen makes one small change at a time in the server's source (a condition
+turned round, a call taken out, a filter dropped, a number or a word changed),
+runs the test file that reaches it, and records which tests fail. 2,003 of the
+2,111 were seen to fail on at least one such change. The other 108 were tried
+by hand, each with a fault aimed at what it says it protects: a change to the
+source, to a document or script it reads, or, for a rule the database holds,
+the rule dropped. A second screen let everyone through one route's guard at a
+time, for the tests that say someone is refused. The screen and how to run it
+are in the comment of 2026-12-24 on Issue #1971.
+
+### Repaired
+
+Each old version was run with the thing it protects broken, and passed; each
+new one fails:
+
+| Test | Why it passed | Now |
 |---|---|---|
 | `activity`: a failed write after a decision is swallowed | the "failing" write no longer failed: for an unknown member it writes nothing, without an error | uses a write the database refuses, and first shows it is refused |
-| `costLedger.otherCosts`: a member is refused every write | the member had no invite, so the invite-only gate gave the same 403 with the admin check removed | the member is invited; removing the admin check from any of the five routes fails it |
-| `adminInputBounds`: a non-administrator is refused before the bounds are read | the same, for every write route | the same |
-| `auth`: signing out an unknown session does nothing | asserted nothing; a sign-out that ended everybody's session passed | another person's session must survive |
+| `costLedger.otherCosts`: a member is refused every write | the member had no invite, so the invite-only gate gave the same 403 with the admin check removed | the member is invited; opening any of the five routes fails it |
+| `adminInputBounds`: a non-administrator is refused before the bounds are read | the same, for the write routes | the same |
+| `imageProvenance`: the trace is admin-only | "not 200" was also the answer for a picture that does not exist | expects the refusal itself |
+| `auth`: signing out an unknown session | asserted nothing; a sign-out that ended everybody's session passed | another person's session must survive |
 | `excludedClassesInventory`: the inventory runs read-only | opened its own read-only transaction, so it tested Postgres | attempts a write inside the inventory's own transaction |
+| `legacyFixture`: a change after the rows are read does not reach the export | made the change after the second reader had already begun | makes it before |
 | `childProcessPort`: the port is outside the range the system hands out | asked the helper on trial what that range is | reads the range from the system |
 | `autoConjugatePersonSubjectVerbs`: running twice equals running once | passed when the function did nothing | the first run must change something |
+| `imagePromptPreview`: a preview does not change the fact | passed if the preview failed | the preview must succeed |
+
+**One often did not run.** `adminLockout`, "two admins removed at once", skipped
+itself whenever another file in its shard had left an admin behind. It needs no
+empty database now, and fails with the lock removed.
+
+**Three files hung instead of failing.** A test that fails while it holds
+something open kept its whole shard from ending. `childSafety.bothVersions`,
+`asyncJobs.leases` and `adminMemberSupport.increment3` let go on a failure now,
+and end with the broken test named. One extreme fault still hangs
+`asyncJobs.leases`: ownership checked against every job instead of one.
 
 ### Removed
 
-- `factEnrichment`, "persists distinct enrichment on two facts": it wrote two
-  rows and read them back with no code of ours between. It noticed none of the
-  ten changes that reached it, nor the column read as another type. Nothing is
-  given up.
+| Test | Why | Given up |
+|---|---|---|
+| Tests that only replay a merged migration: `legacyKeyRetirement` (5; 0060), three in `factLifecycleClosure` (0092), `houseStyleParity` (7; 0165), one in `comments.phase9` (0197), two in `gagWriter` (0137) | the integrator's ruling: a merged migration never changes and never runs again | that those one-time steps did the right thing to old rows |
+| `factEnrichment`: two facts store their own enrichment | wrote two rows and read them back, with none of our code between; noticed none of eleven changes | nothing |
+| `heicToJpeg`: sharp alone cannot read a phone's photo | states what a library cannot do; both other tests notice a wrong fixture | being told if the library learns to |
 
-## Server tests, second third, A2 (in progress) (2026-12-24)
+What those tests also held of the live product was kept:
+
+- **House style.** `houseStyleParity` alone noticed 11 of 176 changes to the
+  rule (four opening marks, and how an apostrophe is told from a quote). Seven
+  rows in the rule's table notice them all.
+- **The sign-up answers repair** (`issue1535.signupLists`) runs the
+  application's own repair in place of migration 0216's copy, and now with a
+  ticked box that has no history.
+- **A setting with no row reads as its default**: moved to `adminConfig.cache`.
+- **The gag writer's engine and effort**: one test, without the old migration.
+- `handles` still compares the reserved words with migration 0203's copy: it
+  makes whoever adds a word decide about an account that already holds it.
+
+### Kept, and worth knowing
+
+- **Tests that hold a decision** (the prompts' wording, the 41 refused places,
+  the enricher's model, the plan version) notice any change to it, meant or not.
+- **`issue2166`, "unadapted, a failed account write is remembered"** shows a
+  fault in the Stripe library, not in our code. Kept because it is payments,
+  and it says when our work-around is no longer needed.
+- **`cacheHeaders`, "can only be declared for a public policy"** is proved by
+  the typecheck, not by running it.
+- **Handles are protected twice**, by a lock and by a unique index. The race
+  test notices the lock removed, not the index alone.
+
+### Not shown
+
+- 285 of the 2,003 were seen to fail only by an error, or only when most of
+  their file failed too. Each noticed a break; none was looked at further.
+- A repeat of another test's proof is not something the screen can see, and
+  none was looked for.
+
+## Server tests, second third, A2 (2026-12-24): 1,752 tests in 160 files become 1,488 in 115
 
 Evidence for Issue #1971. The section is lines 161 to 320 of the server's test
 files on 2026-12-24. Each test was run with the code it protects broken on
 purpose. A unit test is cheap, so it stays if it notices any break that matters.
 
-Counts are given when the section is finished.
+Test time falls from 533 seconds to 365, each file alone on its own database, four
+at a time on one quiet machine, one run each. Most of the tests gone are the
+migration replays; most of the time saved is the watermark.
 
 ### How each test was tried
 
@@ -213,14 +273,21 @@ missing `catch`) was broken by hand.
 | **The child-safety quarantine tests ran nowhere**, CI included: they skipped themselves unless a real bucket was configured. Nothing tested directly that a picture we must report is kept, or that its report is made | They run against the storage double. 12 faults, all noticed: evidence lost or stored elsewhere, no report owed, the uploader's details or request lost, a storage failure ignored |
 | **Nothing tested that a known child-abuse match reaches the upload route as a match**: the test there only checked that a function exists | It checks a match and a clean picture. With a match called clean, it alone fails in its file |
 | **The audit ledger's status was read after other tests had put its guard back**, so a guard weak from the start went unseen | It is read first. A guard that can be bypassed, and one that runs as its owner, are both noticed now |
-| **Tests replayed old migrations.** A merged migration never changes and never runs again (integrator's ruling on the issue). Those up to 0112 sit behind the schema baseline: with all 113 files blanked, a new database comes out the same | 38 files, 36 of the 57 tests in `migrations.0097`, and the replays inside other files are gone. So are the helpers that rebuilt old schemas |
+| **Tests replayed old migrations.** A merged migration never changes and never runs again (integrator's ruling on the issue). Those up to 0112 sit behind the schema baseline: with all 113 files blanked, a new database comes out the same | 38 files, 36 of the 57 tests in `migrations.0097`, and the replays inside other files are gone. The 21 kept there, with `databaseRules.test.ts`, notice all 16 ways the audit ledger was weakened; the old file missed seven. So are the helpers that rebuilt old schemas |
 | **Those tests hardly noticed the rules they added**, because running the migration again put a missing rule back first. With 33 rules dropped from the database one at a time, they noticed 4 | `databaseRules.test.ts` tests the rules where they stand, and notices all 33 |
 | **56 tests that a removed route "answers 404" could mostly not fail**: a restored route answers 404 too, for a record it cannot find. Two of the routes brought back that way went unnoticed | One table in `retiredRoutes.test.ts` asks whether any handler answers. Six routes brought back, all noticed |
 | **Two tests that Profile and the admin page ignore the adult-content setting** checked a column that no longer exists | Removed. With either page taking the setting, the source scan beside them fails |
 | The picture-log purge's second test asserted nothing about what was deleted | It checks a row a day short of the limit |
 | **`migration0142` passed only beside `migration0151`**, which left behind the columns it needed | Found before the ruling above; the file is gone |
-| **Eight files changed settings for every test in the same process**: stand-ins, the site address, the storage folder. A shard is one process, so adding or removing any file could break another | Scoped to their own suites. Two more, in A1's and A3's sections, were reported to them |
-| **Six suites spent most of their time drawing the invisible watermark**, a neural network at about a second a picture, and never looked at it | They leave it out (`helpers/unmarkedPictures.ts`, and one test-only switch in `watermark.ts`). Three watermark faults are noticed by the same tests as before |
+| **Eight files changed settings for every test in the same process**: stand-ins, the site address, the storage folder. A shard is one process, so adding or removing any file could break another | Scoped to their own suites. Two more, in A1's and A3's sections, were reported to them. The rest were wrapped when the sections were combined |
+| **Six suites spent most of their time drawing the invisible watermark**, a neural network at about a second a picture, and never looked at it | They leave it out (`helpers/unmarkedPictures.ts`, and one test-only switch in `watermark.ts`). Three watermark faults are noticed by the same tests as before. On one busy machine the six took 250 seconds, and take 72 |
+| **Four admin tests could not see an admin page left open to every member**: the Stripe check, its repair, the price list's apply, and a child-safety hold. Their ordinary member had no invite, so the invite check gave the same refusal first | The member is invited. With the admin check taken off each route, its test fails |
+| **Five "two at once" tests passed with the protection removed**, since the two requests rarely met: a password reset, a Google picture answer, an account let in, a safety case recovered, the health record | The row is held until both wait for it. Each fails with its protection removed. Six more were tried the same way and already noticed |
+| **"The Safety summary reads the last successful run"** never had a failed run to tell it from | A later failed run is added. Showing the last run instead fails it |
+| **"Adopts as a non-superuser owner"** skipped itself when an earlier run had left its login behind | Each run has its own login, and only a missing permission skips it |
+| **"Signed-out visitors are not refused"** asked to sign out, which the gate lets everyone do | It asks to make a meme. With every signed-out write refused, it fails |
+| **Four tests in `phase3.lineage.integration`** read the schema, or their own rows back, with none of our code between | Removed. With either column dropped the tests beside them fail; the index they named serves the retired PuLID picture |
+| **Five tests rehearsed the retirement of the old database login**, done on production on 2026-11-27 (Issue #1306) | One test stays, in `ownerLogin.test.ts`: the server starts and works as the database's owner, not a superuser. Three faults are noticed there and nowhere else |
 
 ### Seen to notice only by hand
 
@@ -236,13 +303,75 @@ missing `catch`) was broken by hand.
 | The meme's name colour and mark | another colour; another font |
 | A picture's subject is a person or a pet | a vehicle offered in each of four prompts and lists |
 | An alert that fails changes nothing else | the failure let through |
+| A photo confirmation's words belong to one version | the words changed under the same version |
+| Read-only mode lets the right writes through | a write nobody classified; an admin write without its check; the gate placed ahead of Stripe's webhook; "off" lost on a failed refresh |
+| The database refuses a filed case with no retention date | the rule dropped |
+| Every file that handles a meme's or a photo's file is listed | a file that handles one, unlisted |
+| Members-only looks | the check at the spend, before the photo check, for Legendary and for a missing entitlement; the picker locking nothing |
+| Untagged and archived products are left alone in Stripe | an archived product counted as on sale; an untagged one counted as ours |
+| The health record's 30 days match the retention schedule | the schedule changed |
+| An invited account may contribute, and an admin needs no invite | invites not read; the admin not exempt |
+| Every sign-up path admits by invite; every reader uses the one rule for deleted content; no code reads the adult-content opt-in | a path without it; a reader with its own; the opt-in read |
+| The unsubscribe page and its links | cookies sent; an address changed since still accepted |
+| The welcome email waits while an account is suspended | put on the list that is sent anyway |
+| The two lists of tables agree | a table left off; child safety, jobs and credits called something else; a setting withheld |
+| Start-up changes no structure | a column widened; a column added |
+| The retired settings' archive | an updater who is gone kept; a row that exists again overwritten; a deleted account not forgotten; everyone forgotten |
+| The checks of production's structure and reset clean up after themselves | the scratch database left behind, in each |
+| Production's adoption tool, 19 tests | ten faults: each refusal removed, the rollback, the trigger modes, the sequences, a step only a superuser may do |
+
+### Removed files, and why
+
+51 files, one line each for its reason. What still stood moved to
+`databaseRules.test.ts` unless another place is named.
+
+**They only replayed a migration behind the schema baseline**, which no new
+database runs:
+
+- `migration.stripRetiredViolenceModifiers` (0073), `migration.stripRetiredTextModifiers` (0082)
+- `membershipConfigSeeds`: compared 0095's starting settings with the code's
+
+**They checked that a removed route answers 404, and replayed its migration.**
+The routes are in `retiredRoutes.test.ts`:
+
+- `phase4.merchRemoval`, `phase4.orphansRemoval`, `phase4.pulidRemoval`,
+  `phase4.routeStatsRemoval`, `phase4.videoRemoval`. The table keeps the last
+  one's looks list and the second's links on a fact
+- `phase4.stockRemoval`, `phase4.templateRemoval`: that a meme cannot be made from
+  either picture is in `retiredImageSources.test.ts`, and the first one's staged
+  job in `firstTimeStagingPrep.test.ts`
+- `phase4.debugModeRemoval`: how a setting is read is in `adminConfig.getters.test.ts`
+- `phase4.legacyStudioRemoval`
+
+**They tested a merged migration's one-time step**, which never runs again:
+
+- AI settings, gags and engines: 0138, 0139, 0140, 0142, 0143, 0145, 0146, 0151,
+  0152, 0157, 0164, 0170, 0171, 0248
+- Facts, moderation and taxonomy: 0155, 0159, 0160, 0167to0169, 0212_0213
+- Accounts, members and settings: 0163, 0166, 0211, 0214, 0219, 0224
+- Reactions and shares: 0196, 0199, 0223, 0225, 0230
+- Child safety, reports and copyright: 0185, 0189, 0191, 0202, 0207, 0218, 0220, 0249
+
+`migration0222` became `retiredSettingsArchive.test.ts`: the archive's restore
+and what deleting an account does to it.
+
+**It rehearsed a step that has run**: `phase15.appRoleRetire`, above.
 
 ### Given up
 
 - That an old migration's one-time step did the right thing to old rows, and that
   the two reverse scripts in `lib/db/reverse/` work. Neither can run on today's
   schema.
+- That the starting settings, look flags and feature labels old migrations wrote
+  are the right ones. A new test database holds none of those rows.
 - Nothing in CI stops someone editing a merged migration, before or after this.
+
+### Not tried
+
+- Nothing was left untried. A test that failed under a fault only by an error,
+  not by its own check, is counted as noticing: it fails either way.
+- "Two at once" was tried by removing one protection each. Where a second
+  protection stands behind it, that one was not removed too.
 
 ## The small suites, and the server's last third, A3 (2026-12-24)
 
@@ -282,7 +411,7 @@ Seen to notice only by hand:
 
 2,463 tests in 156 files became 2,383 in 156: one file went and one came. Every
 one was seen to fail with the code it protects broken, by the screen or by hand;
-none is left *not tried*.
+none is left *not tried*. Run one after another they take about 240 seconds.
 
 Each test was first screened automatically: small changes to the code it
 reaches, one at a time, each run on a database of its own, until the test

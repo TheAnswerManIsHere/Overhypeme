@@ -12,13 +12,6 @@ import { HeicConverterBusy, heicToJpeg, reserveHeicSlot } from "../lib/heicToJpe
 
 const PHONE_HEIC = fs.readFileSync(new URL("./fixtures/phone-photo.heic", import.meta.url));
 
-test("sharp alone cannot decode a phone's HEIC, which is why the converter exists", async () => {
-  const meta = await sharp(PHONE_HEIC).metadata();
-  assert.equal(meta.format, "heif");
-  assert.equal(meta.compression, "hevc");
-  await assert.rejects(sharp(PHONE_HEIC).jpeg().toBuffer(), /HEVC/);
-});
-
 test("two conversions run at once; a third is refused at once as busy, not queued", async () => {
   const both = [heicToJpeg(PHONE_HEIC), heicToJpeg(PHONE_HEIC)];
   const started = Date.now();
