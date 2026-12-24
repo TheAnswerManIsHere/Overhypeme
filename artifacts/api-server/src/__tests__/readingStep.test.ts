@@ -56,6 +56,8 @@ const ideaJobs = (reviewId: number, status?: "pending" | "processing" | "done") 
     ...(status ? [eq(asyncJobsTable.status, status)] : []),
   ))
   .orderBy(asyncJobsTable.id);
+// One process runs a whole shard, so a hook at file level would reach every file in it.
+describe("readingStep", () => {
 /** Run a queued ideas job as the worker would: from its own payload, which carries its generation. */
 const runIdeasJob = (job: { payload: unknown }, generate = stubIdeas) =>
   runVisualConceptsJob(job.payload as Parameters<typeof runVisualConceptsJob>[0], { generate });
@@ -73,8 +75,6 @@ async function accepted(): Promise<{ reviewId: number; factId: number; readingId
   return { reviewId: row!.id, factId, readingId: run!.id };
 }
 
-// One process runs a whole shard, so a hook at file level would reach every file in it.
-describe("readingStep", () => {
 before(async () => {
   adminId = `t-reading-admin-${RUN}`;
   await db.insert(usersTable).values({ id: adminId, email: `${adminId}@test.local`, isAdmin: true, membershipTier: "legendary" });
