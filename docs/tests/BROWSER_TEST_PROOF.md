@@ -293,10 +293,6 @@ time. The welcome-screen test was run alone against its one fault.
 
 77 faults. The old tests missed eight; seven are noticed now, and the eighth was
 harmless (another guard still held Escape; with every guard out, it is noticed).
-#### Making pages, `makingPages`: 23 tests, two checks repaired
-
-77 faults. The old tests missed eight. Those of MNC-10 are noticed now, those of
-PI-12 wait for the pull request below, and one was harmless (another guard still held Escape; with every guard out, it is noticed).
 Most faults were put in together, each aimed at a different test, and told apart
 by the check that failed. 411 seconds of test time before, 347 after: no set-up
 was removed, so read that as the machine, not a saving.
@@ -339,17 +335,6 @@ takes more than a second to come once the filter box is used.
 
 The other 20 tests: 40 faults, all noticed, and every test noticed at least one.
 Most were put in two or three at a time.
-
-PI-12 (each example picture whole) was also found unable to fail on a cropped or
-masked picture. Its repair is PR #2291.
-
-`makingPagesReal` is section L3's.
-
-#### Page changes, `walkPageChanges`: 22 tests
-
-Two hashtag tests never saw a phone held sideways, and miss other breaks. Their
-repair is PR #2291. The other 20 tests: 40 faults, all noticed, and every test
-noticed at least one.
 
 ### Email sign-up, the list email and analytics (2026-12-24): 6 tests became 3
 
