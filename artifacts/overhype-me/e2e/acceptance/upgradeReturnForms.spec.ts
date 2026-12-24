@@ -202,8 +202,6 @@ test("a comment comes back as typed, leaving straight after the last key, on a f
       const asLeft = async () => {
         await back(page, "/discover");
         await expect(again.getByPlaceholder("Add a comment…")).toHaveValue(`From the far end of the list.${LAST}`, SOON);
-        // Looked at once the list has settled: for a moment as it opens, everything on it can be on screen.
-        await page.waitForTimeout(1_000);
         await expect(again.getByPlaceholder("Add a comment…")).toBeInViewport(SOON);
       };
       await buy(page, "pack");
