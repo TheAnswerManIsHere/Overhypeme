@@ -28,6 +28,8 @@ const factIds: number[] = [];
 
 const url = (tag: string) => { const u = `https://v3.fal.media/files/t-${RUN}/${tag}-${randomUUID()}.jpg`; urls.push(u); return u; };
 
+// One process runs a whole shard, so a hook at file level would reach every file in it.
+describe("vendorCleanup", () => {
 after(async () => {
   if (urls.length) await db.delete(vendorFileCleanupsTable).where(inArray(vendorFileCleanupsTable.fileUrl, urls));
   if (requestIds.length) await db.delete(imageGenerationRequestsTable).where(inArray(imageGenerationRequestsTable.id, requestIds));
@@ -364,4 +366,5 @@ describe("Queue Health's counts", () => {
     assert.equal(after.filesInUse - before.filesInUse, 1);
     assert.equal(after.filesWaiting - before.filesWaiting, 1);
   });
+});
 });

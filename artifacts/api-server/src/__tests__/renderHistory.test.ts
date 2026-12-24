@@ -85,6 +85,8 @@ async function request_(attemptId: number, factId: number, over: { vendorRequest
 const pick = (gagId: number, kind: GagExampleKind, stage: "approved" | "pending", attemptId: number) =>
   db.insert(factGagExamplesTable).values({ gagId, subjectKind: kind, stage, attemptId, approvedBy: adminId });
 
+// One process runs a whole shard, so a hook at file level would reach every file in it.
+describe("renderHistory", () => {
 before(async () => {
   adminId = `t-hist-${RUN}`;
   await db.insert(usersTable).values({ id: adminId, email: `${adminId}@test.local`, displayName: "Hist Admin", isAdmin: true, membershipTier: "legendary" });
@@ -430,3 +432,4 @@ describe("deleting an old render (D6)", () => {
 });
 
 void GAG_EXAMPLE_KINDS;
+});

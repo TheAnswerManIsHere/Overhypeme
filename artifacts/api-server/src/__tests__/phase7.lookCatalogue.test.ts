@@ -4,7 +4,7 @@
  * photoreal plus anime, 3D cartoon, caricature, retro photo and painting, in
  * that order — and nothing else. Migration 0188 writes it from IMAGE_STYLES;
  * these tests hold its copy and the code table to the same list. The public route reads the table as it stands
- * (phase4.videoRemoval.test.ts); the order it serves is the table's sort_order.
+ * (retiredRoutes.test.ts); the order it serves is the table's sort_order.
  */
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";

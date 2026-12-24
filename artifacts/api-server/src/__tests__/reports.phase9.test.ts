@@ -88,6 +88,8 @@ async function resetLimits(): Promise<void> {
   await db.execute(sql`DELETE FROM rate_limit_counters WHERE key_raw LIKE '%reports.%'`);
 }
 
+// One process runs a whole shard, so a hook at file level would reach every file in it.
+describe("reports.phase9", () => {
 before(async () => {
   await resetLimits();
   // Earlier runs' open reports would crowd the queue's 200-row page: close them (test database only).
@@ -809,4 +811,5 @@ describe("round 9 corrections (Codex, PR #1517)", () => {
     const queued = await db.execute<{ path: string; reason: string }>(sql`SELECT path, reason FROM stored_file_deletions WHERE path = ${m.filePath} AND done_at IS NULL`);
     assert.equal(queued.rows[0]?.reason, "account_purge_preserved", "the kept original is queued");
   });
+});
 });

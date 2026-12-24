@@ -210,6 +210,8 @@ const PERSON = {
   subjectCount: 1, warnings: [], suggestedRenderMode: "human_identity_i2i", plainlyChild: false,
 } as const;
 
+// One process runs a whole shard, so a hook at file level would reach every file in it.
+describe("phase7.memberPictures", () => {
 before(async () => {
   photos.setUp();
   png = await sharp({ create: { width: 1024, height: 576, channels: 3, background: "#456" } }).png().toBuffer();
@@ -1854,4 +1856,5 @@ describe("Launch Phase 11: what funded a member's picture is decided at admissio
     const granted = await requestMemberPicture(await command(userId, factId));
     assert.equal((await promptJobContext(granted.attemptId)).funding, "unpaid");
   });
+});
 });
