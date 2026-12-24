@@ -9,7 +9,7 @@
  */
 import { expect, obligation, test } from "./fixture";
 import {
-  APPROVED, MAGENTA, MAGENTA_COLOUR, QUADRANTS, QUADRANT_COLOURS, RETIRED, Screen, average, changed, colourAt, copies, distance, drawing, lasting, mostChanged, painted, stance,
+  APPROVED, EDGE_COLOUR, MAGENTA, MAGENTA_COLOUR, QUADRANTS, QUADRANT_COLOURS, RETIRED, Screen, average, changed, colourAt, copies, distance, drawing, lasting, mostChanged, painted, stance,
   type Drawing, type Frame, type Shape,
 } from "./drawingShowKit";
 
@@ -31,8 +31,11 @@ const LEANED = 0.12;
 
 const near = (a: number[], b: number[], within: number) => a.every((v, i) => Math.abs(v - b[i]!) <= within);
 const QUARTERS: Record<keyof typeof QUADRANT_COLOURS, [number, number, number, number]> = { tl: [0.1, 0.1, 0.4, 0.4], tr: [0.6, 0.1, 0.9, 0.4], bl: [0.1, 0.6, 0.4, 0.9], br: [0.6, 0.6, 0.9, 0.9] };
-/** Whether the frame is filled by the four-colour picture, each colour in its own corner. */
-const showsQuadrants = (f: Frame) => (Object.keys(QUARTERS) as Array<keyof typeof QUARTERS>).every((k) => near(colourAt(f, ...QUARTERS[k]), QUADRANT_COLOURS[k], 45));
+/** The outermost line of the frame along each side, clear of its corners. */
+const SIDES: Array<[number, number, number, number]> = [[0.2, 0, 0.8, 0.01], [0.2, 0.99, 0.8, 1], [0, 0.2, 0.01, 0.8], [0.99, 0.2, 1, 0.8]];
+/** Whether the frame is filled by the whole four-colour picture: each colour in its own corner, and its edge along every side. */
+const showsQuadrants = (f: Frame) => (Object.keys(QUARTERS) as Array<keyof typeof QUARTERS>).every((k) => near(colourAt(f, ...QUARTERS[k]), QUADRANT_COLOURS[k], 45))
+  && SIDES.every((side) => near(colourAt(f, ...side), EDGE_COLOUR, 60));
 
 /** The show on screen is one of the five: nothing else said about a show means anything until it is. */
 async function isOneOfTheFive(s: Screen): Promise<void> { expect(APPROVED as readonly string[]).toContain(await s.name()); }
