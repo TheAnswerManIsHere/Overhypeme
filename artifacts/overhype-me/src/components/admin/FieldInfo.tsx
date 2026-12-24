@@ -7,6 +7,7 @@ import {
   type FieldDocKey,
 } from "./fieldDocs";
 import type { FieldDoc, FieldEffectClass, StaleBehavior, WorkedExample } from "./fieldDocs/types";
+import { Scroller } from "@/components/ui/Scroller";
 
 /**
  * The admin field-documentation surface: an Info icon beside a field label that
@@ -163,7 +164,7 @@ export function FieldInfo({ docKey, className }: { docKey: FieldDocKey; classNam
         collisionPadding={12}
         // z-[70]: above the review modal's fixed z-50 overlay. Scrollable +
         // persistent: stays open until Escape / outside tap / trigger re-tap.
-        className="z-[70] w-96 max-w-[90vw] max-h-[70vh] overflow-y-auto"
+        className="z-[70] flex w-96 max-w-[90vw] max-h-[70vh] flex-col p-0"
         data-testid={`field-info-content-${docKey}`}
         // Close only the popover (not the whole review modal) when the
         // dismissing tap lands on the modal backdrop — see guardModalOverlayDismiss.
@@ -171,7 +172,7 @@ export function FieldInfo({ docKey, className }: { docKey: FieldDocKey; classNam
           guardModalOverlayDismiss(e.detail.originalEvent.target as Element | null)
         }
       >
-        <div className="space-y-3">
+        <Scroller axis="y" frame="min-h-0 flex-1" className="space-y-3 p-4">
           <div>
             <p className="text-sm font-bold text-foreground">
               {doc.label}
@@ -203,7 +204,7 @@ export function FieldInfo({ docKey, className }: { docKey: FieldDocKey; classNam
               </span>
             )}
           </div>
-        </div>
+        </Scroller>
       </PopoverContent>
     </Popover>
   );

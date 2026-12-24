@@ -33,6 +33,7 @@ import { track } from "@/lib/analytics";
 import { useBuilderLayout } from "../../hooks/useWideBuilderLayout";
 import { WatermarkCheckbox } from "../../parts/WatermarkCheckbox";
 import { rovingKeys, rovingTabIndex } from "@/lib/rovingFocus";
+import { Scroller } from "@/components/ui/Scroller";
 
 /** The Layout step's three fixed examples (plan PLAN_LAYOUT_STEP.md). */
 const MEME_LAYOUT_EXAMPLES = layoutExamples("meme");
@@ -511,10 +512,8 @@ export function Step2Image({
         {/* Stacked: scroll padding matching the bottom padding below, so a
             control scrolled to by focus or by a choice (the Layout tiles, plan
             PLAN_LAYOUT_STEP.md) stops clear of the fixed action bar. */}
-        <div
-          className={`min-h-0 flex-1 overflow-y-auto overscroll-y-none ${wide ? "" : BAR_CLEARANCE[tier === "unregistered" ? "short" : "tall"].scroll}`}
-          data-testid="builder-controls-scroll"
-        >
+        <Scroller axis="y" frame="min-h-0 flex-1" className={`overscroll-y-none ${wide ? "" : BAR_CLEARANCE[tier === "unregistered" ? "short" : "tall"].scroll}`}
+          data-testid="builder-controls-scroll">
           {/* Stacked: bottom padding must clear the fixed action bar, which grows by a
               row when the visibility control is present — otherwise the last
               control sits under it and can't be reached. Sized for the bar's
@@ -531,7 +530,7 @@ export function Step2Image({
           >
             {controls}
           </div>
-        </div>
+        </Scroller>
         {action}
       </div>
 

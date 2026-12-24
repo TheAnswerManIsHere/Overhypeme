@@ -16,6 +16,7 @@ import { failureCopy } from "@/lib/failure-copy";
 import { BusyLabel } from "@/components/ui/BusyLabel";
 import { ASK_IDS, FRONT_DOOR_IDS, WelcomePanel } from "./WelcomePanel";
 import { useIdentityDraft } from "./identityDraft";
+import { Scroller } from "@/components/ui/Scroller";
 
 /** The ordinary ask opens this long after it is due, so a decision that settles at once never flashes it. */
 const ASK_DELAY_MS = 600;
@@ -78,6 +79,7 @@ function OpenAsk({ kind, onDone }: { kind: Kind; onDone: () => void }) {
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState("");
   const rootRef = useRef<HTMLDivElement>(null);
+  const scrollRef = useRef<HTMLElement>(null);
   const dialog = kind === "dialog";
 
   // Once the ordinary ask has shown a name nobody typed here, only the
@@ -93,7 +95,7 @@ function OpenAsk({ kind, onDone }: { kind: Kind; onDone: () => void }) {
     if (!dialog || !wasPage.current) return;
     wasPage.current = false;
     const y = window.scrollY;
-    if (rootRef.current) rootRef.current.scrollTop = y;
+    if (scrollRef.current) scrollRef.current.scrollTop = y;
     toTop();
   }, [dialog]);
 
@@ -204,9 +206,11 @@ function OpenAsk({ kind, onDone }: { kind: Kind; onDone: () => void }) {
         ? { role: "dialog", "aria-modal": true, "aria-label": "Your name and pronouns" }
         : { role: "main", id: "main-content" })}
       className={dialog
-        ? "fixed inset-0 z-[100] overflow-y-auto overscroll-contain bg-background text-foreground"
+        ? "fixed inset-0 z-[100] flex flex-col bg-background text-foreground"
         : "min-h-[100svh] bg-background text-foreground"}
     >
+      {/* Over a page it scrolls in itself; as the front door it is the page, and the page scrolls. */}
+      <Scroller axis="y" ref={scrollRef} frame={dialog ? "min-h-0 flex-1" : undefined} className={dialog ? "overscroll-contain" : "overflow-visible"}>
       <WelcomePanel
         ids={dialog ? ASK_IDS : FRONT_DOOR_IDS}
         draft={draft}
@@ -218,6 +222,7 @@ function OpenAsk({ kind, onDone }: { kind: Kind; onDone: () => void }) {
         signInHref={isAuthenticated ? null : loginHrefHere()}
         ownPage={!dialog}
       />
+      </Scroller>
     </div>
   );
 }

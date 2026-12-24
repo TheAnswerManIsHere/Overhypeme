@@ -48,6 +48,7 @@ import {
 } from "./factSheetView";
 import { describeHistory, historyFields, type FactHistoryEntry } from "./historyWords";
 import { rovingKeys, rovingTabIndex } from "@/lib/rovingFocus";
+import { Scroller } from "@/components/ui/Scroller";
 
 export const FACT_SHEET_TABS = [
   { id: "overview", label: "Overview" },
@@ -752,7 +753,7 @@ export function FactSheet({
           {/* Capped at a quarter of the screen and scrolled in its own box, so a
               long fact (up to 2,000 characters) never pushes the tabs or the
               footer off a phone (PR #1217 round 1). */}
-          {fact && <p className="text-sm text-foreground whitespace-pre-wrap max-h-[25dvh] overflow-y-auto" data-testid="sheet-wording">{fact.text}</p>}
+          {fact && <Scroller axis="y" as="p" frame="max-h-[25dvh]" className="text-sm text-foreground whitespace-pre-wrap" data-testid="sheet-wording">{fact.text}</Scroller>}
           <div role="tablist" onKeyDown={rovingKeys} aria-label="Fact sheet" className="flex flex-wrap gap-x-1 -mb-3">
             {FACT_SHEET_TABS.map((t) => (
               <button
@@ -792,7 +793,7 @@ export function FactSheet({
           </div>
         )}
 
-        <div className="flex-1 overflow-y-auto px-4 sm:px-6 py-4" role="tabpanel" data-testid={`sheet-panel-${tab}`}>
+        <Scroller axis="y" frame="min-h-0 flex-1" className="px-4 sm:px-6 py-4" role="tabpanel" data-testid={`sheet-panel-${tab}`}>
           {error ? (
             <p className="text-sm text-destructive flex items-center gap-2" role="alert"><AlertTriangle className="w-4 h-4" /> {error}</p>
           ) : !fact ? (
@@ -832,7 +833,7 @@ export function FactSheet({
               />
             </div>
           )}
-        </div>
+        </Scroller>
 
         {fact && (
           <footer className="border-t border-border px-4 sm:px-6 py-3 shrink-0 space-y-2" data-testid="sheet-footer">

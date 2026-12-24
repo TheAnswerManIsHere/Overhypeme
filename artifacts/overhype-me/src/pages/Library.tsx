@@ -22,7 +22,7 @@ import { Link, useLocation, useSearch } from "wouter";
 import { useToast } from "@/hooks/use-toast";
 import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
-  AlertTriangle, ChevronLeft, ChevronRight, Clock,
+  AlertTriangle, Clock,
   FileText, ImageIcon, Images, Plus, RotateCcw, Sparkles, ThumbsUp, Trash2,
 } from "lucide-react";
 import { PausedWhenReadOnly } from "@/components/PausedWhenReadOnly";
@@ -36,6 +36,7 @@ import { useUrlFilter } from "@/hooks/use-url-filter";
 import { useFirstPageOnFilterChange } from "@/hooks/use-fact-pages";
 import { LIKED_LIST_KEY } from "@/components/library/likedKey";
 import { DELETE_REFUSALS, failureCopy, throwFailure } from "@/lib/failure-copy";
+import { Scroller } from "@/components/ui/Scroller";
 
 const BASE_URL = import.meta.env.BASE_URL ?? "/";
 
@@ -201,36 +202,6 @@ export default function Library() {
   const filter = FILTERED_TABS[activeTab] ? addressFilter : "";
   const submissionCounts = useSubmissionCounts("", isAuthenticated);
   const submissionCount = submissionTotal(submissionCounts.data);
-  const tabsRef = useRef<HTMLDivElement>(null);
-  const [tabScroll, setTabScroll] = useState({ left: false, right: false });
-
-  const updateTabScroll = () => {
-    const el = tabsRef.current;
-    if (!el) return;
-    setTabScroll({
-      left: el.scrollLeft > 4,
-      right: el.scrollLeft + el.clientWidth < el.scrollWidth - 4,
-    });
-  };
-
-  useEffect(() => {
-    let raf2: number;
-    const raf1 = requestAnimationFrame(() => {
-      raf2 = requestAnimationFrame(updateTabScroll);
-    });
-    const timer = setTimeout(updateTabScroll, 200);
-    const el = tabsRef.current;
-    if (!el) return () => { cancelAnimationFrame(raf1); cancelAnimationFrame(raf2); clearTimeout(timer); };
-    const ro = new ResizeObserver(updateTabScroll);
-    ro.observe(el);
-    return () => {
-      cancelAnimationFrame(raf1);
-      cancelAnimationFrame(raf2);
-      clearTimeout(timer);
-      ro.disconnect();
-    };
-  }, []);
-
   const uploads = usePagedList<UploadItem>(
     "my-uploads", `${BASE_URL}api/users/me/uploads`,
     (page) => page.uploads as UploadItem[], isAuthenticated && activeTab === "photos",
@@ -403,24 +374,7 @@ export default function Library() {
           </PausedWhenReadOnly>
         </div>
 
-        <div className="relative mb-8">
-          {tabScroll.left && (
-            <div className="pointer-events-none absolute left-0 top-0 bottom-0 w-16 z-10 flex items-center justify-start"
-              style={{ background: "linear-gradient(to right, hsl(var(--background)) 30%, transparent)" }}>
-              <ChevronLeft className="w-6 h-6 text-foreground/60 ml-1 flex-shrink-0" />
-            </div>
-          )}
-          {tabScroll.right && (
-            <div className="pointer-events-none absolute right-0 top-0 bottom-0 w-16 z-10 flex items-center justify-end"
-              style={{ background: "linear-gradient(to left, hsl(var(--background)) 30%, transparent)" }}>
-              <ChevronRight className="w-6 h-6 text-foreground/60 mr-1 flex-shrink-0" />
-            </div>
-          )}
-          <div
-            ref={tabsRef}
-            onScroll={updateTabScroll}
-            className="flex overflow-x-auto gap-2 border-b-2 border-border no-scrollbar"
-          >
+        <Scroller axis="x" frame="mb-8 border-b-2 border-border" className="flex gap-2">
             <TabButton active={activeTab === "overhypes"} onClick={() => setActiveTab("overhypes")}
               icon={<Sparkles className="w-5 h-5" />} label="My Overhypes" />
             <TabButton active={activeTab === "memes"} onClick={() => setActiveTab("memes")}
@@ -437,8 +391,7 @@ export default function Library() {
             <TabButton active={activeTab === "deleted"} onClick={() => setActiveTab("deleted")}
               icon={<Trash2 className="w-5 h-5" />}
               label={deletedData && deletedData.items.length > 0 ? `Recently Deleted (${deletedData.items.length}${deletedData.truncated ? "+" : ""})` : "Recently Deleted"} />
-          </div>
-        </div>
+          </Scroller>
 
         <div className="min-h-[400px]">
           {FILTERED_TABS[activeTab] && (

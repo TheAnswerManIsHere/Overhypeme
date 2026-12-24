@@ -46,6 +46,7 @@ import { openEntry, settle } from "./a11y/open";
 import { NONE, check, markTopWindow } from "./a11y/keyboard";
 import { expectFocusKept } from "./a11y/journey";
 import { labelsLeavingButtons } from "./helpers/buttonLabels";
+import { scrollAreasWithoutCues } from "./helpers/scrollAreas";
 import { seedIdentity } from "./helpers/identity";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -192,7 +193,16 @@ async function scan(page: Page, entry: ScanEntry): Promise<Finding[]> {
     .withTags(entry.audience === "admin" ? ADMIN_TAGS : CUSTOMER_TAGS)
     // Other companies' steps are held to their own statements (Q5: 1); our side of each step is in scope.
     .exclude('iframe[src*="challenges.cloudflare.com"]');
+  // axe cannot judge contrast through a mask, and a scrolling area's fade is one (components/ui/Scroller.tsx):
+  // every word in it would come back undecided, and a real finding would look fixed. The fade is lifted to read, and put back.
+  const lifted = await page.evaluateHandle(() => {
+    const sheet = new CSSStyleSheet();
+    sheet.replaceSync("[data-scroller] { mask-image: none !important; -webkit-mask-image: none !important; }");
+    document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];
+    return sheet;
+  });
   const results = await builder.analyze();
+  await lifted.evaluate((sheet) => { document.adoptedStyleSheets = document.adoptedStyleSheets.filter((s) => s !== sheet); });
   const nodes = results.violations.flatMap((v) => v.nodes.map((node) => ({ rule: v.id, keyboard: v.tags.includes("cat.keyboard"), target: node.target as string[] })));
   const keys = await elementKeys(page, nodes.map((n) => n.target));
   return nodes.map((n, i) => ({ rule: n.rule, element: keys[i]!, keyboard: n.keyboard }));
@@ -219,9 +229,10 @@ function assertAgainstBaseline(entry: ScanEntry, state: string, findings: Findin
 
 /**
  * Everything one open page is held to, in one visit: the axe scan, the keyboard
- * walk, and on a customer page no button's label leaving its button at phone
- * width (walk item W31, Issue #1566), after the walk because it resizes the
- * page. Each check reports for itself, so one failing never hides another.
+ * walk, every area that scrolls showing it at computer and at phone width (walk
+ * item W15; decisions.md 2026-12-23), and on a customer page no button's label
+ * leaving its button at phone width (walk item W31, Issue #1566), after the walk
+ * because they resize the page. Each check reports for itself, so one failing never hides another.
  */
 async function checkPage(page: Page, entry: ScanEntry, state: string): Promise<void> {
   assertAgainstBaseline(entry, state, await scan(page, entry));
@@ -232,11 +243,11 @@ async function checkPage(page: Page, entry: ScanEntry, state: string): Promise<v
   const { walk, problems } = await check(page, scope);
   expect.soft(walk.forward.length, `${where} has Tab stops`).toBeGreaterThan(0);
   expect.soft(problems, `keyboard walk of ${where}`).toEqual(NONE);
-  if (entry.audience === "customer") {
-    await page.setViewportSize(PHONE);
-    await settle(page);
-    expect.soft(await labelsLeavingButtons(page), `button labels at phone width on ${where}`).toEqual([]);
-  }
+  expect.soft(await scrollAreasWithoutCues(page), `scrolling areas at computer width on ${where}`).toEqual([]);
+  await page.setViewportSize(PHONE);
+  await settle(page);
+  expect.soft(await scrollAreasWithoutCues(page), `scrolling areas at phone width on ${where}`).toEqual([]);
+  if (entry.audience === "customer") expect.soft(await labelsLeavingButtons(page), `button labels at phone width on ${where}`).toEqual([]);
   if (scope) {
     // A window closes on Escape, and focus goes somewhere on the page, never to its body.
     await page.keyboard.press("Escape");
@@ -293,5 +304,23 @@ test.describe("accessibility guard: pages", () => {
     await page.getByRole("button", { name: /send message/i }).focus();
     const { walk } = await check(page);
     expect(walk.forward.map((s) => s.name), "the fields above Send message are walked").toEqual(expect.arrayContaining([expect.stringContaining("#support-email")]));
+  });
+
+  test("the scrolling check sees an area with no cue, a missing fade and an arrow to nowhere, and passes what does not scroll", async ({ page }) => {
+    const area = (id: string, height: number, mask = "", cue = "") => `<div>
+      <div data-testid="${id}" style="height:100px;width:200px;overflow-y:auto;${mask}"><div style="height:${height}px">words</div></div>
+      ${cue ? `<span data-scroll-cue="${cue}">v</span>` : ""}</div>`;
+    await page.setContent([
+      area("bare", 400),
+      area("arrow-only", 400, "", "bottom"),
+      area("nowhere", 400, "mask-image:linear-gradient(#000,transparent)", "top"),
+      area("fits", 50),
+      `<div style="height:50px;overflow:hidden"><div style="height:400px">cut off, not scrolled</div></div>`,
+      `<textarea style="height:40px">${"line\n".repeat(40)}</textarea>`,
+      `<div data-page-scroll style="height:50px;overflow:auto"><div style="height:400px">the page's own</div></div>`,
+    ].join(""));
+    const found = (await scrollAreasWithoutCues(page)).filter((f) => f.includes("as it opens"));
+    expect(found.map((f) => /\[(.+?)\]/.exec(f)?.[1])).toEqual(["bare", "arrow-only", "nowhere"]);
+    expect(found[1]).toContain("no fade");
   });
 });

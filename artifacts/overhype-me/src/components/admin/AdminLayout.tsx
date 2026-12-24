@@ -36,6 +36,7 @@ import {
 } from "lucide-react";
 import { BusyLabel } from "@/components/ui/BusyLabel";
 import { FocusedDialog } from "@/components/FocusedDialog";
+import { Scroller } from "@/components/ui/Scroller";
 
 interface AdminLayoutProps {
   children: ReactNode;
@@ -131,7 +132,8 @@ export function isAdminNavItemActive(location: string, href: string, exact?: boo
 function ContentPane({ path, children }: { path: string; children: ReactNode }) {
   const ref = useRef<HTMLDivElement>(null);
   useLandOnFragment(path, ref, path.startsWith("/admin/help"));
-  return <div ref={ref} className="flex-1 min-h-0 p-3 sm:p-6 overflow-auto">{children}</div>;
+  // The page's own scroll: the shell is fixed to the screen and this pane fills it, so it shows no cue (check-scroll-areas.mjs names it).
+  return <div ref={ref} className="flex-1 min-h-0 p-3 sm:p-6 overflow-auto" data-page-scroll="">{children}</div>;
 }
 
 export function AdminLayout({ children, title }: AdminLayoutProps) {
@@ -253,7 +255,7 @@ export function AdminLayout({ children, title }: AdminLayoutProps) {
 
   function renderNav(forMobile: boolean) {
     return (
-      <nav className="flex-1 min-h-0 overflow-y-auto p-2 space-y-1">
+      <Scroller axis="y" as="nav" frame="flex-1 min-h-0" className="p-2 space-y-1">
         {NAV_GROUPS.map((group) => (
           <div key={group.heading ?? "top"} className="space-y-1">
             {group.heading && !(!forMobile && collapsed) && (
@@ -302,7 +304,7 @@ export function AdminLayout({ children, title }: AdminLayoutProps) {
         })}
           </div>
         ))}
-      </nav>
+      </Scroller>
     );
   }
 

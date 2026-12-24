@@ -13,6 +13,7 @@ import { useRef, useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { AlertTriangle, Loader2 } from "lucide-react";
 import { usd } from "./costsFormat";
+import { Scroller } from "@/components/ui/Scroller";
 
 export type CostCategory = "running_variable" | "running_fixed" | "building";
 export type CategoryAmounts = Record<CostCategory, number>;
@@ -153,7 +154,7 @@ export function VendorLedger({ ledger, entries, shares, onChanged }: { ledger: L
           </div>
         </div>
       )}
-      <div className="overflow-x-auto">
+      <Scroller axis="x">
         <table className="w-full text-sm">
           <thead>
             <tr className="text-left text-xs text-muted-foreground border-b border-border">
@@ -180,7 +181,7 @@ export function VendorLedger({ ledger, entries, shares, onChanged }: { ledger: L
             </tr>
           </tbody>
         </table>
-      </div>
+      </Scroller>
     </section>
   );
 }

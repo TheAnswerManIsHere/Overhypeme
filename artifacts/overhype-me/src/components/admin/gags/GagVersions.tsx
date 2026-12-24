@@ -16,6 +16,7 @@ import type { RenderHistoryEntry, VisualPromptStrategyOverride } from "@workspac
 import { renderHistoryApi } from "./gagApi";
 import { wordChanges, type WordRun } from "../wordChanges";
 import { BusyLabel } from "@/components/ui/BusyLabel";
+import { Scroller } from "@/components/ui/Scroller";
 
 export interface DrawnVersion {
   key: string;
@@ -119,7 +120,7 @@ export function GagVersions({ factId, gagId, refreshKey, disabled, onUse }: {
       {entries != null && versions.length === 0 && <p className="text-[11px] text-muted-foreground" data-testid="gag-versions-empty">No earlier drawn versions</p>}
       {versions.length > 0 && (
         <>
-          <div className="flex gap-2 overflow-x-auto pb-1" data-testid="gag-versions-strip">
+          <Scroller axis="x" className="flex gap-2 pb-1" data-testid="gag-versions-strip">
             {versions.map((v) => {
               const on = picked.includes(v.key);
               return (
@@ -137,7 +138,7 @@ export function GagVersions({ factId, gagId, refreshKey, disabled, onUse }: {
                 </div>
               );
             })}
-          </div>
+          </Scroller>
           <p className="text-[10px] text-muted-foreground">Pick two to compare. Using a version puts it in the editor; saving it draws nothing.</p>
         </>
       )}

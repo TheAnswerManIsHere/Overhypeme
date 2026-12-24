@@ -19,6 +19,7 @@ import { RECIPES_CHANGED_EVENT } from "@/components/admin/promoteRecipeVersion";
 import { gagApi } from "@/components/admin/gags/gagApi";
 import { BusyLabel } from "@/components/ui/BusyLabel";
 import { focusReadingPosition } from "@/lib/dialogFocus";
+import { Scroller } from "@/components/ui/Scroller";
 
 export type EvaluationKind = "engine" | "prompt" | "path";
 
@@ -362,7 +363,7 @@ function FactPicker({ chosen, onChange }: { chosen: FactHit[]; onChange: (facts:
         {loading && <Loader2 className="w-4 h-4 animate-spin text-muted-foreground" />}
       </label>
       {total != null && <p className="text-xs text-muted-foreground" data-testid="wizard-fact-total">{total} fact{total === 1 ? " is" : "s are"} ready to evaluate. Only active facts with complete enrichment are listed.</p>}
-      <ul className="max-h-64 overflow-auto divide-y divide-border rounded-sm border border-border" data-testid="wizard-fact-results">
+      <Scroller axis="y" as="ul" frame="max-h-64 rounded-sm border border-border" className="divide-y divide-border" data-testid="wizard-fact-results">
         {hits.length === 0 && !loading && <li className="p-2 text-xs text-muted-foreground">No matching facts.</li>}
         {hits.map((f) => (
           <li key={f.id}>
@@ -371,7 +372,7 @@ function FactPicker({ chosen, onChange }: { chosen: FactHit[]; onChange: (facts:
             </button>
           </li>
         ))}
-      </ul>
+      </Scroller>
     </div>
   );
 }

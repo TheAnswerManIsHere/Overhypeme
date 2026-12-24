@@ -25,6 +25,7 @@ import { useFactPages } from "@/hooks/use-fact-pages";
 import { ListFilter } from "@/components/ui/ListFilter";
 import { FACT_TAB_PATHS } from "@/lib/factTabs";
 import { readFactsFilter, withFactsFilter, type FactsFilter } from "@/lib/facts-view";
+import { Scroller } from "@/components/ui/Scroller";
 
 /** The four tabs, in the order they are shown: each one's address, its list order on the server, and whether its cards carry a rank. */
 const FACT_TABS = [
@@ -61,7 +62,7 @@ const FIRST_SCREEN_FACTS = 6;
 // A tab link keeps the address's query, so the filter stays as the visitor moves between tabs.
 function TabRow({ active, query, compact = false }: { active: FactTab | undefined; query: string; compact?: boolean }) {
   return (
-    <nav aria-label="Fact lists" className={cn("flex gap-1 overflow-x-auto no-scrollbar", compact ? "px-0" : "px-4 md:px-0 pt-3")} data-testid="fact-tabs">
+    <Scroller axis="x" as="nav" frame={compact ? "px-0" : "px-4 md:px-0 pt-3"} className="flex gap-1" aria-label="Fact lists" data-testid="fact-tabs">
       {FACT_TABS.map((t) => {
         const on = active?.id === t.id;
         return (
@@ -79,7 +80,7 @@ function TabRow({ active, query, compact = false }: { active: FactTab | undefine
           </Link>
         );
       })}
-    </nav>
+    </Scroller>
   );
 }
 

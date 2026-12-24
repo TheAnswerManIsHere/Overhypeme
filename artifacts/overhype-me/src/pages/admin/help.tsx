@@ -9,6 +9,7 @@ import { searchHelp, type HelpSearchHit } from "@/components/admin/helpSearch";
 import { internalHelpTarget, helpHref } from "@/components/admin/helpLinkGuard";
 import { BookOpen, ExternalLink, Search, ChevronLeft, FileQuestion } from "lucide-react";
 import { BusyLabel } from "@/components/ui/BusyLabel";
+import { Scroller } from "@/components/ui/Scroller";
 
 /**
  * Styling for generated Manual HTML. Written explicitly rather than via
@@ -25,7 +26,7 @@ const PROSE = [
   "[&_ul]:my-3 [&_ul]:list-disc [&_ul]:pl-6 [&_ol]:my-3 [&_ol]:list-decimal [&_ol]:pl-6 [&_li]:my-1.5",
   "[&_a]:text-primary [&_a]:underline [&_a]:underline-offset-2 hover:[&_a]:text-primary/80",
   "[&_code]:rounded [&_code]:bg-muted [&_code]:px-1.5 [&_code]:py-0.5 [&_code]:font-mono [&_code]:text-[13px]",
-  "[&_pre]:my-4 [&_pre]:overflow-x-auto [&_pre]:rounded-sm [&_pre]:border [&_pre]:border-border [&_pre]:bg-muted [&_pre]:p-4",
+  "[&_pre]:my-4 [&_pre]:rounded-sm [&_pre]:border [&_pre]:border-border [&_pre]:bg-muted [&_pre]:p-4",
   "[&_pre_code]:bg-transparent [&_pre_code]:p-0",
   "[&_blockquote]:my-4 [&_blockquote]:border-l-2 [&_blockquote]:border-primary/60 [&_blockquote]:pl-4 [&_blockquote]:text-muted-foreground",
   "[&_table]:my-4 [&_table]:w-full [&_table]:border-collapse [&_table]:text-sm",
@@ -36,7 +37,14 @@ const PROSE = [
 ].join(" ");
 
 /** Wide content (tables, code) must scroll inside itself, never the page. */
-const CONTENT_WRAP = "min-w-0 overflow-x-auto";
+const CONTENT_WRAP = "min-w-0";
+
+/** A chapter's generated HTML, its code blocks and tables each in the app's one scrolling component. The Manual writes both at the top level only. */
+function ChapterHtml({ html }: { html: string }) {
+  return html.split(/(<pre[\s\S]*?<\/pre>|<table[\s\S]*?<\/table>)/).filter(Boolean).map((part, i) => /^<(pre|table)/.test(part)
+    ? <Scroller key={i} axis="x"><div dangerouslySetInnerHTML={{ __html: part }} /></Scroller>
+    : <div key={i} dangerouslySetInnerHTML={{ __html: part }} />);
+}
 
 const ROUTER_BASE = import.meta.env.BASE_URL.replace(/\/$/, "");
 
@@ -338,7 +346,7 @@ function DocView({
         <>
           {/* Generated at build time from docs/manual/, with raw HTML dropped
               and the output asserted free of executable content. */}
-          <div ref={bodyRef} className={PROSE} onClick={onBodyClick} dangerouslySetInnerHTML={{ __html: html }} />
+          <div ref={bodyRef} className={PROSE} onClick={onBodyClick}><ChapterHtml html={html} /></div>
           <div className="mt-10 pt-4 border-t border-border">
             <a
               href={doc.githubUrl}

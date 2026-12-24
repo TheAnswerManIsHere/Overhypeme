@@ -7,6 +7,7 @@ import { ExternalLink, Loader2, Search } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { stripeDashboardUrl } from "@/lib/stripeDashboardUrl";
 import { formatAmount } from "@/components/subscriptionHelpers";
+import { Scroller } from "@/components/ui/Scroller";
 
 export interface CreditPurchaseRow {
   id: number;
@@ -91,7 +92,7 @@ export function CreditPurchases() {
       ) : rows.length === 0 ? (
         <p className="text-sm text-muted-foreground">No Hypium purchases{search ? " match that search" : " yet"}.</p>
       ) : (
-        <div className="overflow-x-auto">
+        <Scroller axis="x">
           <table className="w-full text-sm" data-testid="credit-purchases-table">
             <thead>
               <tr className="text-left text-xs uppercase text-muted-foreground border-b border-border">
@@ -137,7 +138,7 @@ export function CreditPurchases() {
               ))}
             </tbody>
           </table>
-        </div>
+        </Scroller>
       )}
       {pages > 1 && (
         <div className="flex items-center justify-end gap-2 text-xs text-muted-foreground">

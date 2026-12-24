@@ -1,6 +1,7 @@
 import { useEffect, useState, useCallback } from "react";
 import { AdminLayout } from "@/components/admin/AdminLayout";
 import { Loader2, CheckSquare, Square, AlertCircle, ToggleLeft } from "lucide-react";
+import { Scroller } from "@/components/ui/Scroller";
 
 interface FeatureFlag {
   key: string;
@@ -125,7 +126,7 @@ export default function AdminFeatures() {
 
         {/* Desktop table: one row per feature, one column per tier — hidden on small screens */}
         {/* Scrolls sideways when the grid is wider than the window: a focusable region, so a keyboard can scroll it. */}
-        <div className="hidden md:block overflow-x-auto rounded-lg border border-border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" tabIndex={0} role="region" aria-label="Feature permission grid">
+        <Scroller axis="x" frame="hidden md:flex rounded-lg border border-border" role="region" aria-label="Feature permission grid">
           <table className="w-full text-sm border-collapse">
             <thead>
               <tr className="bg-muted/60">
@@ -174,7 +175,7 @@ export default function AdminFeatures() {
               ))}
             </tbody>
           </table>
-        </div>
+        </Scroller>
 
         {/* Phone: one card per feature, its tiers in a row */}
         <div className="md:hidden space-y-3">

@@ -131,7 +131,7 @@ export function ShareModal({ open, onClose, path = "/", factId, factTemplate }: 
 
   return (
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="sm:max-w-md bg-background border-border max-h-[90vh] overflow-y-auto max-sm:top-4 max-sm:translate-y-0 max-sm:max-h-[calc(100dvh-2rem)]">
+      <DialogContent scrolls className="sm:max-w-md bg-background border-border max-sm:top-4 max-sm:translate-y-0 max-sm:max-h-[calc(100dvh-2rem)]">
         {step === "identity" ? (
           <>
             <DialogHeader>

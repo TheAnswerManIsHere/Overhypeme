@@ -9,6 +9,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Link } from "wouter";
 import { Button } from "@/components/ui/Button";
 import { usd } from "./costsFormat";
+import { Scroller } from "@/components/ui/Scroller";
 
 interface AccountRow {
   userId: string;
@@ -50,7 +51,7 @@ export function AccountsTodayPanel() {
       {!failed && !accounts && <div className="h-8 rounded bg-muted animate-pulse" />}
       {!failed && accounts?.length === 0 && <p className="text-sm">No account has reached $5 today.</p>}
       {!failed && accounts && accounts.length > 0 && (
-        <div className="overflow-x-auto">
+        <Scroller axis="x">
           <table className="w-full text-xs">
             <thead>
               <tr className="text-left text-muted-foreground">
@@ -71,7 +72,7 @@ export function AccountsTodayPanel() {
               ))}
             </tbody>
           </table>
-        </div>
+        </Scroller>
       )}
     </section>
   );

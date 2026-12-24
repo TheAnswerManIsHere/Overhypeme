@@ -11,6 +11,7 @@ import { BusyLabel } from "@/components/ui/BusyLabel";
 import { USABLE_PHOTOS_LINE, isOfferedForOverhype } from "@/lib/usablePhotos";
 import { useReadOn } from "@/hooks/use-read-on";
 import { sizedPictureUrl } from "@/lib/pictureSize";
+import { Scroller } from "@/components/ui/Scroller";
 
 interface Props {
   selected: MyImageSource | null;
@@ -194,39 +195,32 @@ function ImageGrid({ isDesktop, isLoading, isError, rows, isSelected, onSelect, 
   if (isLoading) return <div className="h-32 animate-pulse rounded-md bg-secondary/40" />;
   if (isError) return <p className="text-sm text-destructive">Could not load images.</p>;
   if (rows.length === 0) return <p className="text-sm text-muted-foreground">{emptyText}</p>;
-  return (
-    <div
+  const tiles = rows.map((r) => (
+    <button
+      key={r.objectPath}
+      type="button"
+      onClick={() => onSelect(r.objectPath)}
       className={cn(
-        isDesktop
-          ? "grid grid-cols-3 gap-2 sm:grid-cols-4"
-          : "flex snap-x snap-mandatory gap-2 overflow-x-auto pb-1",
+        "relative shrink-0 snap-start overflow-hidden rounded-md border-2 transition",
+        isDesktop ? "aspect-square" : "h-24 w-32",
+        isSelected(r.objectPath) ? "border-primary" : "border-transparent hover:border-secondary",
       )}
     >
-      {rows.map((r) => (
-        <button
-          key={r.objectPath}
-          type="button"
-          onClick={() => onSelect(r.objectPath)}
-          className={cn(
-            "relative shrink-0 snap-start overflow-hidden rounded-md border-2 transition",
-            isDesktop ? "aspect-square" : "h-24 w-32",
-            isSelected(r.objectPath) ? "border-primary" : "border-transparent hover:border-secondary",
-          )}
+      <img src={sizedPictureUrl(r.url, "tile")} alt="" loading="lazy" className="h-full w-full bg-black object-contain" />
+      {r.isProfile && (
+        <span
+          aria-label="Profile photo"
+          data-testid="my-image-profile-badge"
+          className="absolute left-1 top-1 rounded-sm bg-primary/90 px-1.5 py-0.5 font-mono text-[9px] uppercase tracking-wider text-primary-foreground"
         >
-          <img src={sizedPictureUrl(r.url, "tile")} alt="" loading="lazy" className="h-full w-full bg-black object-contain" />
-          {r.isProfile && (
-            <span
-              aria-label="Profile photo"
-              data-testid="my-image-profile-badge"
-              className="absolute left-1 top-1 rounded-sm bg-primary/90 px-1.5 py-0.5 font-mono text-[9px] uppercase tracking-wider text-primary-foreground"
-            >
-              Profile
-            </span>
-          )}
-        </button>
-      ))}
-    </div>
-  );
+          Profile
+        </span>
+      )}
+    </button>
+  ));
+  return isDesktop
+    ? <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">{tiles}</div>
+    : <Scroller axis="x" className="flex snap-x snap-mandatory gap-2 pb-1">{tiles}</Scroller>;
 }
 
 export type { MyImageRow };

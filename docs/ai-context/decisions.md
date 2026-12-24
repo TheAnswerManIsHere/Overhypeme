@@ -13,6 +13,15 @@
 
 ---
 
+### 2026-12-23 · Anything that scrolls inside a page shows that it does (W15, Issue #1566)
+
+- **Decision:** every area that scrolls inside a page, on member and admin screens alike, shows a fade and an arrow at each edge with more beyond it, and nothing at an edge without. One component makes every such area, and the build refuses one made any other way.
+- **Why:** David, on the ten-journey walk, asked for *"a universal 'obviously scrollable' rule in CI"*, and then for the admin areas too. Phones hide scrollbars, so a row of photos cut off at the screen's edge looked like the whole row.
+- **Outside the rule:** the page's own scroll; an admin screen's main panel, which is that page's scroll (on Claude's recommendation, in the approved plan); and boxes the browser draws and scrolls itself, such as a text field.
+- **Kept true by:** `scripts/check-scroll-areas.mjs` on what is written, and `e2e/a11yGuard.spec.ts` on every inventoried screen at phone and computer width.
+- **Reference:** [`PLAN_MAKING_PAGES.md`](../plans/PLAN_MAKING_PAGES.md); `artifacts/overhype-me/src/components/ui/Scroller.tsx`.
+- **Revisit if:** an area needs to scroll where a fade or an arrow would hide something that must be read.
+
 ### 2026-12-23 · A PR keeps its test results when an unrelated locked test changes (Issue #1971, Q5)
 
 - **Decision:** David, *"q5 1"*: an unrelated new or changed locked test may first run against the combined code right after a merge, not before it. `Lock drift: disjoint` in [`overlay-declarations.md`](overlay-declarations.md) switches it on.
