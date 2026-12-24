@@ -178,7 +178,7 @@ export async function closeCelebrations(page: Page): Promise<void> {
     // One task in the page finds what is up, tells whether it is the same one, and marks another. `evaluateAll` would not do: it
     // finds first and asks after, and a celebration can go in between.
     const look = () => page.evaluate(({ first, next }) => {
-      const up = [...document.querySelectorAll('dialog, [role="dialog"]')].filter((d) => d.getAttribute("aria-label") === "Purchase complete" && d.checkVisibility({ visibilityProperty: true }));
+      const up = [...document.querySelectorAll('dialog, [role="dialog"]')].filter((d) => /purchase\s+complete/i.test(d.getAttribute("aria-label") ?? "") && d.checkVisibility({ visibilityProperty: true }));
       if (!up.length) return "none";
       if (up.some((d) => d.getAttribute("data-closing") === first)) return "same";
       for (const d of up) d.setAttribute("data-closing", next);
@@ -186,8 +186,9 @@ export async function closeCelebrations(page: Page): Promise<void> {
     }, { first, next });
     await Promise.race([pressing, page.waitForTimeout(3_000)]);
     let up = await look();
-    // None, unless Playwright sees one: then one has come since, or is named in a way the look does not know, which must not pass.
-    while (up === "none" && await dialog.isVisible()) up = await look();
+    // Playwright may still see one: it has come since, and the second look finds it, or it takes its name from somewhere this
+    // does not look, and must not pass for none.
+    if (up === "none" && await dialog.isVisible() && (up = await look()) === "none") throw new Error("A purchase celebration is up that closeCelebrations does not recognise");
     await marked;
     if (up === "same") return closedBy(first, pressing);
     const closed = await did(first);
