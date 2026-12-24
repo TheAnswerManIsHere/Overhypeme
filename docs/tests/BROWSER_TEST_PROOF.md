@@ -839,7 +839,7 @@ site serves it.
 
 ### Locked: AI spend, `acceptance/aiSpendAlert` (2026-12-24): 21 tests, all kept
 
-55 faults, one at a time, each against the tests that could notice it. In CI
+70 faults, one at a time, each against the tests that could notice it. In CI
 the file takes 641 seconds of test time before this change.
 
 **Promises that could not fail, and can now:**
@@ -848,6 +848,8 @@ the file takes 641 seconds of test time before this change.
 |---|---|---|
 | MNC-5, 20 Max its a month | a limit of 200; a daily limit; a limit never enforced. The test looked for the digits "20" | one left is said, none left is said, and a 21st is refused |
 | MNC-5, 20 photos a day | a limit of 5 | the limit met must be 20 |
+| MNC-5, daily limits | the Legendary limit was never read | the 200th photo is taken, the 201st refused |
+| MNC-5, the sheet's other billing controls | one button being there was enough | each is used and put back, except "End this record", which needs a Stripe account this stack has none of |
 | MNC-1, stopping AI by hand | a stop that let AI run: maintenance refused the photo | the admin's writing helper, open during maintenance, must be refused by the stop |
 | PI-6, a stopped account's new work | a new picture from a photo already checked was never tried | tried, and refused in the agreed words |
 | MNC-5, no place on the list; MNC-7, each in its own words | neither was read | both are |
@@ -887,14 +889,15 @@ only after the server's 30-second copy expires, which no test waits for.
 
 ### Locked: child safety and old pictures (2026-12-24): 15 and 4 tests, all kept
 
-49 faults, one at a time, each against the tests that could notice it. Every
+51 faults, one at a time, each against the tests that could notice it. Every
 plan item keeps its tests. In CI the two files take 201 and 34 seconds of test
 time.
 
-**One promise could not fail.** MNC-4 says the one view to assess is spent
+**One promise could not fail, in two ways.** MNC-4 says the one view to assess is spent
 once. With the server allowing a second view, the test passed: it looked only
 at the button. It now asks the server again too, as a page opened earlier
-would, and must be refused.
+would, and must be refused. Nor did anything read the audit of that one view. It
+must now hold exactly one entry, by an admin.
 
 | Test | Faults it notices |
 |---|---|
