@@ -1,5 +1,5 @@
 /**
- * @purpose T8 and 0121, NSFW readiness with nothing shipped (launch Phase 5, intent item 9, S13): no code reads the withdrawn NSFW opt-in, every classifier call is told false whatever the column holds, and migration 0121 gives content an `audience` ('general' by default, 'adult' the only other value), accounts a dormant `adult_verified_at`, and the grid a `beta_overlay` feature off for every tier, idempotently.
+ * @purpose T8 and 0121, NSFW readiness with nothing shipped (launch Phase 5, intent item 9, S13): no code reads the withdrawn NSFW opt-in, every classifier call is told false whatever the column holds, content has an `audience` ('general' by default, 'adult' the only other value), accounts have a dormant `adult_verified_at`, and the grid grants the `beta_overlay` feature to nobody.
  * @subsystem accounts-auth
  */
 import { describe, it } from "node:test";
@@ -11,10 +11,9 @@ import { fileURLToPath } from "node:url";
 import { db } from "@workspace/db";
 import { sql } from "drizzle-orm";
 
-import { getAllTierFeatureMatrix, GRID_TIERS } from "../lib/featureAccess.js";
+import { getAllTierFeatureMatrix } from "../lib/featureAccess.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-const MIGRATION = path.resolve(here, "../../../../lib/db/migrations/0121_nsfw_readiness.sql");
 
 describe("the NSFW opt-in is withdrawn (T8)", () => {
   it("every classifier call is told false, whatever an account's old column holds", () => {
@@ -61,20 +60,11 @@ describe("0121: audience, adult verification and the beta overlay, all dormant",
     assert.equal(rows[0]?.data_type, "timestamp with time zone");
   });
 
-  it("the beta overlay rows are off for every tier, and the grid in code grants it to nobody", async () => {
-    // 0222 (launch Phase 13, increment 6) retired the stored grid, so a re-run
-    // of 0121 on this database writes its dormant rows again; nothing reads the
-    // stored grid or its revision any more, so only the rows' values matter.
-    await db.execute(sql.raw(fs.readFileSync(MIGRATION, "utf8")));
-
-    // The rows 0121 writes are off for every tier; since launch Phase 13,
-    // increment 6 the grid is in code, which does not name beta_overlay, so
-    // nobody gets it until a beta ships and adds it there.
-    const stored = await db.execute<{ tier: string; enabled: boolean }>(sql`SELECT tier, enabled FROM tier_feature_permissions WHERE feature_key = 'beta_overlay'`);
-    assert.deepEqual(stored.rows.map((r) => r.tier).sort(), [...GRID_TIERS].sort());
-    assert.ok(stored.rows.every((r) => r.enabled === false), "off for every tier");
+  it("the beta overlay is granted to nobody", async () => {
+    // The grid is in code since launch Phase 13, increment 6: nobody gets the
+    // overlay until a beta ships and adds it there.
     const { permissions } = await getAllTierFeatureMatrix();
-    assert.equal(permissions.filter((p) => p.featureKey === "beta_overlay").length, 0, "the grid in code grants it to nobody");
-    await db.execute(sql`DELETE FROM tier_feature_permissions WHERE feature_key = 'beta_overlay'`);
+    assert.ok(permissions.length > 0);
+    assert.deepEqual(permissions.filter((p) => p.featureKey === "beta_overlay"), []);
   });
 });

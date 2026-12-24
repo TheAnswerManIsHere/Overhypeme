@@ -9,7 +9,6 @@ import { describe, it, before, after } from "node:test";
 import assert from "node:assert/strict";
 
 import { db } from "@workspace/db";
-import { transientRendersTable } from "@workspace/db/schema";
 import { sql } from "drizzle-orm";
 
 import { runTransientRenderPurger, DEFAULT_RETENTION_DAYS } from "../jobs/transientRenderPurger.js";
