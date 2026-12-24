@@ -501,6 +501,8 @@ test("an admin's own account has no warning, no stop and no place on the list", 
     await spendOnAPhotoCheck(david, 12);
     await staysQuiet(david, "ai_spend_account_warning", "ai_spend_account_stop");
     await spendOnAPhotoCheck(david, 0.002);
+    await david.goto("/admin/costs");
+    await expect(david.getByTestId("costs-accounts-today"), "nor a place on the list").toContainText("No account has reached $5 today", SOON);
     await david.goto(`/admin/users?member=${userId(free(0))}&tab=billing`);
     await expect(david.getByTestId("member-lifetime-grant").or(david.getByTestId("member-lifetime-revoke")).first(), "the sheet's other billing controls are there").toBeVisible(SOON);
   });
