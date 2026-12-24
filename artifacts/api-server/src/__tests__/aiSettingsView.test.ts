@@ -3,11 +3,19 @@
  * values). It reads code only, and shows each OpenAI step's parameters as the
  * request actually carries them.
  */
-import { describe, it } from "node:test";
+import { describe, it, before, after } from "node:test";
 import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
+import request from "supertest";
+
+import { db } from "@workspace/db";
+import { usersTable } from "@workspace/db/schema";
+import { eq } from "drizzle-orm";
 
 import { aiSettingsView } from "../lib/aiSettingsView.js";
 import { CODE_OWNED_PROMPT_DEFS } from "../lib/codeOwnedPrompts.js";
+import adminAiSettingsRouter from "../routes/adminAiSettings.js";
+import { buildTestApp } from "./helpers/buildTestApp.js";
 
 const param = (row: { parameters: Array<{ name: string; value: string }> }, name: string) =>
   row.parameters.find((p) => p.name === name)?.value;
@@ -71,5 +79,17 @@ describe("aiSettingsView", () => {
     const { steps, prompts } = await aiSettingsView();
     assert.equal(steps.find((s) => /planner/i.test(s.step)), undefined);
     assert.equal(prompts.find((p) => p.key === "fact_image_prompt_system"), undefined);
+  });
+});
+
+describe("GET /admin/ai-settings", () => {
+  const adminId = `tai-${randomUUID()}`;
+  before(async () => { await db.insert(usersTable).values({ id: adminId, isAdmin: true }); });
+  after(async () => { await db.delete(usersTable).where(eq(usersTable.id, adminId)); });
+
+  it("answers an admin with the whole view, as the page reads it", async () => {
+    const res = await request(buildTestApp({ kind: "authenticated", userId: adminId }, adminAiSettingsRouter)).get("/api/admin/ai-settings");
+    assert.equal(res.status, 200);
+    assert.deepEqual(res.body, JSON.parse(JSON.stringify(await aiSettingsView())));
   });
 });

@@ -47,6 +47,18 @@ describe("buildSaveMemePayload", () => {
     expect(payload!.textOptions).toMatchObject({ topY: DEFAULT_TOP_Y, bottomY: DEFAULT_BOTTOM_Y });
   });
 
+  it("sends the chosen layout and the caption's two halves", () => {
+    for (const aspectRatio of ["landscape", "square", "portrait"] as const) {
+      const state: WizardRuntimeState = {
+        ...baseState(),
+        aspectRatio,
+        textOptions: { topText: "Firearms carry", bottomText: "{NAME} for protection." },
+        source: { kind: "self-upload", image: { kind: "library", objectPath: "/objects/foo.jpg" } },
+      };
+      expect(buildSaveMemePayload({ state, factId: 1 })).toMatchObject({ aspectRatio, textOptions: { topText: "Firearms carry", bottomText: "{NAME} for protection." } });
+    }
+  });
+
   it("sends the slider's positions when the user moved them (#707)", () => {
     const state: WizardRuntimeState = {
       ...baseState(),

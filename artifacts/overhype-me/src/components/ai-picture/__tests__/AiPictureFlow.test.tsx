@@ -425,6 +425,15 @@ describe("the Overhype page", () => {
     expect(headline).not.toMatch(/\bmemes?\b/i);
   });
 
+  it("the watermark's lock offers Overhypes without it, never memes (Phase 17, increment 5)", async () => {
+    stub(() => undefined);
+    renderFlow();
+    await ready();
+    fireEvent.click(screen.getByTestId("watermark-upgrade"));
+    await screen.findByTestId("unified-upgrade-modal");
+    expect(screen.getByRole("heading").textContent).toMatch(/Overhypes without the watermark/);
+  });
+
   it("the watermark box is ticked and locked without the entitlement; with it, unticking sends watermark: false", async () => {
     stub((url) => (url === "/api/facts/3/member-pictures" ? [202, { picture: picture("queued"), credits: 1 }] : undefined));
     renderFlow();

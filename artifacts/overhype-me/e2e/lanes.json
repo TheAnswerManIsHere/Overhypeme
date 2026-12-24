@@ -33,10 +33,6 @@
       "runs": "build.yml, E2E Smoke (billing-auth-capture): the production-mode stack (5174/8081), mail captured to a directory",
       "ci": true
     },
-    "loop": {
-      "runs": "build.yml, E2E Smoke (billing-auth-capture): the production-mode stack (5174/8081)",
-      "ci": true
-    },
     "capture": {
       "runs": "build.yml, E2E Smoke (billing-auth-capture): the acceptance launcher's serve mode (5180/8090)",
       "ci": true
@@ -359,56 +355,7 @@
         "screens-pages"
       ]
     },
-    "capture/activity.capture.spec.ts": {
-      "lane": "parallel",
-      "reason": "Saves a meme, reactions and a report as its worker's own accounts on the capture stack, in order; it counts reactions on its own meme, and files are handed to workers in name order, so it precedes reactions.capture on any worker that runs both.",
-      "jobs": [
-        "capture"
-      ]
-    },
-    "capture/exampleMask.capture.spec.ts": {
-      "lane": "parallel",
-      "reason": "Writes nothing the server keeps: its data is stubbed in the browser or only read, as a visitor or the dev admin.",
-      "jobs": [
-        "capture"
-      ]
-    },
-    "capture/imageTiles.capture.spec.ts": {
-      "lane": "parallel",
-      "reason": "Signs in as its worker's own copy of the ordinary accounts and writes nothing the server keeps: the rest of its data is stubbed in the browser.",
-      "jobs": [
-        "capture"
-      ]
-    },
-    "capture/memeCaption.capture.spec.ts": {
-      "lane": "parallel",
-      "reason": "Saves memes with photo uploads as its worker's own free account on the capture stack, in order (serial describe); nothing it asserts is shared.",
-      "jobs": [
-        "capture"
-      ]
-    },
     "capture/overhypeGuidance.capture.spec.ts": {
-      "lane": "parallel",
-      "reason": "Signs in as its worker's own copy of the ordinary accounts and writes nothing the server keeps: the rest of its data is stubbed in the browser.",
-      "jobs": [
-        "capture"
-      ]
-    },
-    "capture/pulledFact.capture.spec.ts": {
-      "lane": "parallel",
-      "reason": "Signs in as its worker's own copy of the ordinary accounts and writes nothing the server keeps: the rest of its data is stubbed in the browser.",
-      "jobs": [
-        "capture"
-      ]
-    },
-    "capture/reactions.capture.spec.ts": {
-      "lane": "parallel",
-      "reason": "Saves a meme, a held comment and reactions as its worker's own accounts on the capture stack, in order; files go to workers in name order, so it follows activity.capture on a shared worker.",
-      "jobs": [
-        "capture"
-      ]
-    },
-    "capture/upsells.capture.spec.ts": {
       "lane": "parallel",
       "reason": "Signs in as its worker's own copy of the ordinary accounts and writes nothing the server keeps: the rest of its data is stubbed in the browser.",
       "jobs": [
@@ -514,20 +461,6 @@
         "screens-member"
       ]
     },
-    "librarySubmissions.spec.ts": {
-      "lane": "parallel",
-      "reason": "Writes nothing the server keeps: its data is stubbed in the browser or only read, as a visitor or the dev admin.",
-      "jobs": [
-        "screens-member"
-      ]
-    },
-    "loopJourney.spec.ts": {
-      "lane": "parallel",
-      "reason": "Signs up its own new accounts with unique addresses from its worker's part of the invite pool; its tests run in order on one worker (serial describe).",
-      "jobs": [
-        "loop"
-      ]
-    },
     "memberHelp.spec.ts": {
       "lane": "parallel",
       "reason": "Reads help signed out and writes nothing the server keeps.",
@@ -576,13 +509,6 @@
       "reason": "Runs on the acceptance launcher's server, with the storage double (docs/tests/TESTING.md); its tests change its worker's own free account's photos and run in order on one worker.",
       "jobs": [
         "storage"
-      ]
-    },
-    "pricingAlreadyMember.spec.ts": {
-      "lane": "parallel",
-      "reason": "Signs in as its worker's own copy of the ordinary accounts and writes nothing the server keeps: the rest of its data is stubbed in the browser.",
-      "jobs": [
-        "screens-pages"
       ]
     },
     "pricingEntryPoints.spec.ts": {
@@ -657,20 +583,6 @@
         "smoke"
       ]
     },
-    "submitDuplicate.spec.ts": {
-      "lane": "parallel",
-      "reason": "Writes nothing the server keeps: its data is stubbed in the browser or only read, as a visitor or the dev admin.",
-      "jobs": [
-        "surfaces"
-      ]
-    },
-    "submitHouseStyle.spec.ts": {
-      "lane": "parallel",
-      "reason": "Writes nothing the server keeps: its data is stubbed in the browser or only read, as a visitor or the dev admin.",
-      "jobs": [
-        "surfaces"
-      ]
-    },
     "supportViewingLock.spec.ts": {
       "lane": "parallel",
       "reason": "Writes nothing the server keeps: its data is stubbed in the browser or only read, as a visitor or the dev admin.",
@@ -690,6 +602,13 @@
       "reason": "Writes nothing the server keeps: its data is stubbed in the browser or only read, as a visitor or the dev admin.",
       "jobs": [
         "screens-pages"
+      ]
+    },
+    "capture/tiles.capture.spec.ts": {
+      "lane": "parallel",
+      "reason": "Signs in as its worker's own copy of the ordinary accounts and writes nothing the server keeps: the rest of its data is stubbed in the browser.",
+      "jobs": [
+        "capture"
       ]
     }
   }
