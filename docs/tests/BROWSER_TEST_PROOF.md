@@ -401,6 +401,134 @@ took 33 seconds of test time; the 6 unit tests in their place take about one.
   ordinary page.** Nothing in the product reads `oneFact` any more. The same locked
   file holds that mixed search results settle on nothing.
 
+### Page loads and the support desk, `routeLoadSmoke` (2026-12-24): 19 tests became 3
+
+64 faults. 19 tests took 103 seconds of test time on one machine; the 3 take 45,
+measured while other work ran on it.
+
+| Kept, because nothing cheaper notices | Faults |
+|---|---|
+| Signed out, the front door, the feed and the library load with no failed call and no error; so do nine admin pages | a call to an address that does not answer; an error thrown once the page is up; an error logged by the app |
+| A page draws its own words | its code failing to load, once and for ever; the page throwing; another page in its place; the payment check's limit gone from Billing; the Email Queue asking the wrong address |
+| Users, against the real server: Legendary for Life granted and revoked, a suspension and its end, and History naming each | the server renaming the grant's reason: its own eleven tests still passed, and the sheet's use stand-in answers |
+| The delete confirmation covers the whole screen | drawn inside the scrolling tab, whose fade cuts it off |
+
+It runs a second time on the production build under the site's real security
+policy, where it is the only test that opens these admin pages. That is why it
+still opens pages the page guard (`a11yGuard`) also opens.
+
+What the other tests stood for, cheaper:
+
+- **Eight tests each watched one page for four seconds**, for a page that keeps
+  reloading. The new test does not see that. The page guard noticed that fault too, and every page whose code
+  could not load. How often a failed load may reload the page is
+  `lazyWithRetry.test.ts`.
+- **The fact sheet** (ten faults, two tests): `FactSheet.test.tsx` and
+  `FactTaxonomyPanel.test.tsx` noticed eight already and notice all ten now.
+- **The membership sweep's strip** (ten faults): noticed by nothing else before;
+  all ten are in `refundsDisputes.test.tsx` now.
+- **The payment check's limit**: `StripeCheckBrake.test.tsx`, the page guard's
+  old addresses, and the server's `routes.adminConfig.levers.test.ts`.
+- **The Email Queue's and trace page's own words**: `emailQueue.test.tsx`, `trace.test.tsx`.
+- **How the Users sheet behaves** (24 faults): unit tests noticed 11 before and
+  notice 23 now, in `users.test.tsx` and `memberSheet/BillingTab.test.tsx`; the
+  last is the delete confirmation above. Suspending a member had no unit test.
+- **The gag fold is on the Utilities tab**: `facts.utilities.test.tsx`.
+
+The old signed-out test could not tell the library from the sign-in page in its
+place. The new one reads each page's own words.
+
+Given up: that three removed things stay removed (Taxonomy Health, bulk import,
+the fact sheet's Send Back). Each can only return if someone builds it again. A
+returned Taxonomy Health page still fails the page guard, which wants an entry
+for every address, and the import addresses' absence is `routes.admin.test.ts`'s.
+Also given up: opening the fact sheet and saving the payment check's limit under
+the production security policy.
+
+### The dev site's first load, `devColdLoad` (2026-12-24): 1 test, kept as it is
+
+It takes 5 seconds. Six faults, each leaving one library out of the dev server's
+bundling: it noticed `lucide-react`, `framer-motion`, `@sentry/react` and
+`date-fns`, and nothing else would. Leaving out `zod`, or `recharts`, which the
+home page does not load, stays inside its budget of 500 files.
+
+### Admin screens (2026-12-24): 48 browser tests became 9
+
+`adminScreens` 18 to 3, `adminHelp` 7 to 2, `adminPermissions` 8 to 1,
+`dashboardLinks` 6 to 1, `adminEntryGesture` 3 to 1, `testAccounts` 3 to 1,
+`evalPage` 3 to none. 122 faults in the web app. The 48 took 147 seconds of
+test time on one machine; the 9 take 42. The old tests noticed 115 of the
+faults, and every one of those is still noticed.
+
+| Kept, because nothing cheaper notices | Faults |
+|---|---|
+| On a phone the fact sheet fills the screen, and the longest fact leaves its tabs, panel and Deactivate on it | gutters round it; tabs on one line; the wording not capped; the panel not the part that gives way |
+| On a tablet the sheet stays put when a tab is short | centred instead of pinned |
+| Moderation's gags step: the phase, the gag ideas, then the gags; the server's refusal of a long one keeps the edit | the order reversed; the phase's words gone |
+| The Manual reads as a document beside its chapter list | cells with no border; no bullets; bold not bold; the list above the text |
+| A bookmark, a link in another chapter and a search result land on their section | the landing not waiting for the chapter to load |
+| A dashboard tile, an incident link and a missed-payments link land on their section | landing mid-screen; either section's name lost |
+| Viewing as a user withdraws the admin's features on the server and on the page, and Resume admin restores both | Resume admin not reloading |
+| Three taps on the wordmark open the console on the stored token alone | the taps ignored; the token not stored, or not sent; no move to the console |
+
+The ninth is kept as the one check of the sign-in form against the real server
+that names itself: a wrong password is refused in place, then the right one
+signs in as the account's own tier. Its one web fault is also noticed by
+`Login.test.tsx`.
+
+Four things were wrong:
+
+- **The Moderation screen's test failed whenever any submission was waiting**,
+  with nothing broken: it looked for a menu entry named exactly "Moderation",
+  and a waiting submission adds its count to that name. Run alone on the
+  unbroken site it failed with two waiting and passed with none.
+- **Every box in the Features grid could read as ticked** and nothing noticed.
+- **An admin alert switch could spring back after saving** and nothing noticed:
+  the test reloaded the page before looking.
+- **The free account's Profile could lose Go Legendary from its header**: the
+  test took the first of any button with those words.
+
+What the other 39 stood for, cheaper, beside the code:
+
+| Unit test | Holds |
+|---|---|
+| `AdminLayout.shell.test.tsx` (new) | **the admin menu's entries and their order**, the lit one, counts, the collapsed menu, the phone drawer, View Site, Sign Out, and who is refused |
+| `facts.test.tsx` (new) | a row's reasons and unpublished changes, the needs-attention filter, stepping through it, a bulk run |
+| `dashboard.test.tsx` (new) | the dashboard's sections and their order; a whole row being one link |
+| `help.test.tsx` (new) | the chapter list, moving in place, search results, an unknown chapter |
+| `Profile.header.test.tsx`, `AdminNotificationsCard.test.tsx`, `AccountMenu.test.tsx` (new) | badge, Go Legendary and Admin Panel for each kind of account; the alert switches; the photo |
+| `features.test.tsx`, `moderation.section.test.tsx` (new) | the Features grid; Moderation's two lists and four filters |
+| `emailQueue`, `evalDashboard`, `comparisonJudging.v2`, `users`, `invites`, `aiSettings`, `Navbar.phone` (added to) | what each old test read there |
+
+Two faults are held outside this section, and both tests were run and noticed
+them: the old comments address (`a11yGuard`) and "You're Done!" after a
+submission (the locked `acceptance/submitPreviewWords`).
+
+`adminHelp` and `adminPermissions` write nothing shared any more, so both moved
+from the one-at-a-time lane to the parallel one.
+
+Noticed by nothing, before or after, because neither breaks anything: the
+phone sheet's own full height (its container already stretches it) and Help's
+retry for a heading that is not there yet.
+
+Given up:
+
+- The Moderation count on screen being compared with the live server's own
+  count. The unit test shows the number the server sends.
+- That the editor retired in the Facts rebuild is still gone.
+
+Not tried:
+
+- **No fault was put in the server.** The server's part of the removed tests is
+  held on reading by its own suites: a write to the Features grid refused
+  (`routes.adminConfig.levers`), the cookie given back beside a token
+  (`devAdminCookie.security`), a wrong password (`routes.localAuth`), the alert
+  setting stored (`routes.users`).
+- The faults ran on built copies of the site, one per fault, because the dev
+  server was too slow to judge fairly with several tests at once. The 9 also
+  pass on the dev server, and the three `adminScreens` tests under the published
+  site's security policy.
+
 ### Found along the way, not yet settled
 
 - `layoutStep.spec.ts`, 320 px with a public meme, stays green with the
