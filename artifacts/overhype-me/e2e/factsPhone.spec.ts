@@ -76,20 +76,20 @@ async function restingCard(page: Page): Promise<string | null> {
 const rests = (page: Page, id: number) => expect.poll(() => restingCard(page), { timeout: 3000 }).toBe(String(id));
 
 /**
- * A real touch swipe from y0 to y1, a move every `pace` ms (`hold` ms still
- * before lifting), then lifted. Each event carries its own timestamp, as a finger's
+ * A real touch swipe from y0 to y1, a move every 16 ms (`hold` ms still before
+ * lifting), then lifted. Each event carries its own timestamp, as a finger's
  * events do: the list reads a swipe's speed from them, and on a loaded machine
  * the protocol delivers the events spread out (Issue #1971).
  */
-async function swipe(page: Page, y0: number, y1: number, { hold = 0, x = 195, pace = 16 } = {}) {
+async function swipe(page: Page, y0: number, y1: number, { hold = 0, x = 195 } = {}) {
   const cdp = await page.context().newCDPSession(page);
   const point = (y: number) => [{ x, y, id: 1 }];
   const t0 = Date.now() / 1000;
   const at = (ms: number) => t0 + ms / 1000;
   await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: point(y0), timestamp: at(0) });
-  for (let i = 1; i <= 6; i++) await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: point(y0 + ((y1 - y0) * i) / 6), timestamp: at(pace * i) });
+  for (let i = 1; i <= 6; i++) await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: point(y0 + ((y1 - y0) * i) / 6), timestamp: at(16 * i) });
   if (hold) await page.waitForTimeout(hold);
-  await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [], timestamp: at(pace * 6 + hold) });
+  await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [], timestamp: at(16 * 6 + hold) });
   await cdp.detach();
 }
 
@@ -397,12 +397,12 @@ test.describe("on a tablet, by touch", () => {
     const swipes: [number, number, number, number][] = [
       [mid, 650, 400, 9101], // the first card is whole on screen at load, so the first swipe leaves it (Issue #1778)
       [col.x / 2, 650, 400, 9102], // beside the list
-      [mid, 86, 386, 9101], // the Facts/Library/Activity row
+      [mid, 86, 336, 9101], // the Facts/Library/Activity row
       [col.x + col.width + 40, bar.y + bar.height - 4, 4, 9102], // the Facts bar's foot, beside the list
     ];
     for (const [x, y0, y1, next] of swipes) {
       const moved = track(page, 1200);
-      await swipe(page, y0, y1, { x, pace: 40 }); // unhurried: a hard flick's spring runs a few pixels past its card by itself
+      await swipe(page, y0, y1, { x });
       const ys = await moved;
       await rests(page, next);
       const rest = await scrollY(page);
@@ -722,11 +722,13 @@ test.describe("in a short window that is not a phone's (Issue #1738)", () => {
     await expect(corner).toBeVisible();
   });
 
-  test("turning the screen, either way, keeps the fact in view", async ({ page }) => {
+  test("turning the screen, either way, keeps the fact being read in view", async ({ page }) => {
     await onLargeScreen(page);
     await open(page, PHONE);
     await swipe(page, 700, 560); // to the second fact: further down, the place is lost (Issue #2287)
     await rests(page, 9101);
+    // Its comments open, so the list settles nothing by itself: only keeping the place keeps it.
+    await cardOf(page, 9101).getByTitle("Comments").click();
     for (const size of [SIDEWAYS, PHONE]) {
       await page.setViewportSize(size);
       await expect(page.getByTestId("facts-slim-row")).toHaveCount(size === SIDEWAYS ? 1 : 0);
