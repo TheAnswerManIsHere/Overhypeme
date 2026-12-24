@@ -491,8 +491,41 @@ test("three pictures at once, 20 photos a day and 20 Max its a month still hold"
     }
     expect(refused?.status, "the 21st photo of the day at the latest").toBe(429);
     expect(refused?.body["limit"], "and the limit it met is 20").toBe(20);
+    // A Legendary account's is 200. This one has used 199, as the server counts them.
+    expect(sql("UPDATE rate_limit_counters SET count = 199 WHERE key_raw LIKE 'rl|upload-photo-daily|%|uid:' || :'id' || '|%' RETURNING count;", { id: userId(email) })).toBe("199");
+    expect((await uploadPhoto(page)).status, "the 200th photo").toBe(200);
+    expect(await uploadPhoto(page), "and not the 201st").toMatchObject({ status: 429, body: { limit: 200 } });
   });
 });
+
+/** The billing controls beside the daily stop, each used and put back. "End this record" needs a Stripe account, which this stack has none of. */
+async function otherBillingControlsWork(david: Page, id: string): Promise<void> {
+  const open = () => david.goto(`/admin/users?member=${id}&tab=billing`);
+  await open();
+  for (const [press, now, said] of [["grant", "revoke", "Legendary for Life granted."], ["revoke", "grant", "Legendary for Life revoked."]] as const) {
+    await david.getByTestId(`member-lifetime-${press}`).click(SOON);
+    await expect(david.getByTestId("member-lifetime-confirm"), "a reason is asked").toBeDisabled();
+    await david.getByTestId("member-lifetime-reason").fill("an acceptance test asks for it");
+    await david.getByTestId("member-lifetime-confirm").click();
+    await expect(david.getByTestId("member-lifetime-status")).toContainText(said, SOON);
+    await open();
+    await expect(david.getByTestId(`member-lifetime-${now}`), `after a ${press}, kept`).toBeVisible(SOON);
+  }
+  const testPurchases = david.getByTestId("admin-user-may-test-purchase");
+  await expect(testPurchases).toBeVisible(SOON);
+  const was = await testPurchases.isChecked();
+  for (const next of [!was, was]) {
+    const saved = david.waitForResponse((r) => r.request().method() === "PATCH" && r.url().includes(id));
+    await testPurchases.click();
+    expect((await saved).ok(), "the switch saves").toBe(true);
+    await open();
+    await expect(testPurchases, "and is kept").toBeChecked({ checked: next, ...SOON });
+  }
+  const recheck = david.waitForResponse((r) => r.request().method() === "POST" && r.url().endsWith(`/${id}/stripe-recheck`));
+  await david.getByTestId("member-stripe-recheck-start").click(SOON);
+  expect((await recheck).status(), "the re-check against Stripe starts").toBe(202);
+  await expect(david.getByTestId("member-stripe-recheck-state")).toContainText(/Waiting to start|Reading Stripe|Finished|Could not finish/, SOON);
+}
 
 test("an admin's own account has no warning, no stop and no place on the list", async ({ browser }) => {
   const david = await admin(browser);
@@ -503,8 +536,7 @@ test("an admin's own account has no warning, no stop and no place on the list", 
     await spendOnAPhotoCheck(david, 0.002);
     await david.goto("/admin/costs");
     await expect(david.getByTestId("costs-accounts-today"), "nor a place on the list").toContainText("No account has reached $5 today", SOON);
-    await david.goto(`/admin/users?member=${userId(free(0))}&tab=billing`);
-    await expect(david.getByTestId("member-lifetime-grant").or(david.getByTestId("member-lifetime-revoke")).first(), "the sheet's other billing controls are there").toBeVisible(SOON);
+    await otherBillingControlsWork(david, userId(free(3)));
   });
 });
 
