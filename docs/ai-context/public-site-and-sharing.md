@@ -471,8 +471,8 @@ left with no writer, went in removal 11 (migration 0110; same ledger).
 1. **Fact-level `ShareModal`** — captures the recipient's name/pronouns
    first, then builds a share URL that rewrites the personalization query
    params for whoever opens it (`buildShareUrl`,
-   `${origin}${path}?displayName=...&pronouns=...`). Offers copy-link,
-   social popups, and "Send via Email."
+   `${origin}${path}?displayName=...&pronouns=...`). What it then
+   offers is `shareChoices.ts`'s answer, below.
 
    **The email invite rebuilds its link on the site's own address** (#374,
    fixed 2026-11-21). `POST /share/invite` (`routes/share.ts`,
@@ -494,10 +494,17 @@ left with no writer, went in removal 11 (migration 0110; same ledger).
    `components/share/ShareOptions.tsx`, and `shareChoices.ts` alone decides
    which and in what order, from the device and the browser
    ([`PLAN_SHARING.md`](../plans/PLAN_SHARING.md)).
-   - **On a phone or tablet with a share sheet** a meme or an Overhype offers
+   - **On a phone or tablet with a share sheet**, a meme or an Overhype offers
      Send the link and Share the picture, each opening the phone's sheet, then
-     Copy link and email. Everything else still shows the one long list until
-     that plan's increment 2.
+     Copy link and email; a fact offers the same without the picture. No
+     network buttons.
+   - **Everywhere else** the list is Copy link, the five networks, email,
+     Download for a meme or an Overhype, and last, where the browser has a
+     sheet, More options. An iPhone browser with no sheet gets no Facebook
+     button: it opens an empty post there.
+   - **Download in Share is for anyone who may share the item**, signed out
+     included, and saves the larger file once there is one. The item pages'
+     own Download stays the maker's.
    - **Share the picture** hands over the picture its page serves (`/image`:
      never the maxed file, a small copy or the unmarked original), alone, with
      no link or words. It is fetched while the window is open

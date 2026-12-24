@@ -15,11 +15,11 @@
 
 ### 2026-12-24 · Sharing uses the phone's own sheet, and anyone may download a public picture from Share (W21, Issue #1566)
 
-- **Decision:** on a phone or tablet, Share on a meme or an Overhype offers two plain choices, Send the link and Share the picture, each opening the phone's own sheet, then Copy link and email, and no network buttons. A computer gets Copy link first, then the networks, email and Download. A private item is never shared, from a tile or anywhere else. **Anyone who may share a public picture may download it from Share, signed out included.**
+- **Decision:** on a phone or tablet, Share on a meme or an Overhype offers two plain choices, Send the link and Share the picture, each opening the phone's own sheet, then Copy link and email, and no network buttons; a fact offers the same without the picture. A computer gets Copy link first, then the networks, email, Download, and More options where it has a sheet of its own. A private item is never shared, from a tile or anywhere else. **Anyone who may share a public picture may download it from Share, signed out included.**
 - **Why:** David, on the ten-journey walk: *"it's not a pass because it's unclear. We need to make it clear to the users how to share properly."* On Download (Q2: 1): *"Approved, let anyone download public pictures from Share."* The phone's sheet hands the picture over anyway.
 - **Supersedes,** for Share alone: Phase 6's Q13 (downloading needs an account) and `PLAN_ITEM_PAGES.md` (Download is the maker's). The item pages' own Download button stays the maker's.
 - **On Claude's recommendation:** the picture goes out alone, at the size its page shows, and is recorded as a share through the sheet.
-- **Built in two increments:** the phone's list for memes and Overhypes first, then David's trial of sending a picture to Instagram, then the rest. `.agents/acceptance/sharing.json` says which are built.
+- **The trial:** on David's iPhone, 2026-12-24, Instagram took a meme and an Overhype from Share the picture, so the line prepared for a refusal was never added.
 - **Reference:** [`PLAN_SHARING.md`](../plans/PLAN_SHARING.md); `artifacts/overhype-me/src/components/share/shareChoices.ts`.
 - **Revisit if:** Instagram gains an address that starts a post from a link.
 
