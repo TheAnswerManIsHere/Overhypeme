@@ -1,0 +1,99 @@
+{"take":"g4-muse2#1","clip":"g4-muse2","state":"held","at":"2026-12-24T22:53:48.602Z","endpoint":"meta/muse-video-2/reference-to-video","promptHash":"1cedbc044c67","seed":"this engine takes no seed","rewriter":"this engine offers no setting","settings":{"aspect_ratio":"16:9","duration":8,"resolution":"720p"},"estimateUsd":0.32,"ceilingUsd":0.36}
+{"take":"g4-happywan#1","clip":"g4-happywan","state":"held","at":"2026-12-24T22:53:48.654Z","endpoint":"alibaba/happy-wan/reference-to-video","promptHash":"791a7b6dce30","seed":"this engine takes no seed","rewriter":"this engine offers no setting","settings":{"aspect_ratio":"16:9","duration":8,"resolution":"720p","audio":true},"estimateUsd":0.4,"ceilingUsd":0.44}
+{"take":"g4-h3turbo#1","clip":"g4-h3turbo","state":"held","at":"2026-12-24T22:53:48.700Z","endpoint":"minimax/h3-max-turbo/reference-to-video","promptHash":"044fb414b1c9","seed":"2235","rewriter":"prompt_expansion_mode = disabled","settings":{"aspect_ratio":"16:9","duration":8,"resolution":"768P","generate_audio":true,"prompt_expansion_mode":"disabled","seed":2235},"estimateUsd":0.64,"ceilingUsd":0.81}
+{"take":"g4-kling4#1","clip":"g4-kling4","state":"held","at":"2026-12-24T22:53:48.747Z","endpoint":"kling/v4/reference-to-video","promptHash":"9f7b3e202b10","seed":"this engine takes no seed","rewriter":"this engine offers no setting","settings":{"aspect_ratio":"16:9","duration":8,"resolution":"720p"},"estimateUsd":1.26,"ceilingUsd":1.39}
+{"take":"g4-seedance26f#1","clip":"g4-seedance26f","state":"held","at":"2026-12-24T22:53:48.795Z","endpoint":"bytedance/seedance-2.6/flash/reference-to-video","promptHash":"0bc357f2c474","seed":"2235","rewriter":"this engine offers no setting","settings":{"aspect_ratio":"16:9","duration":"8","resolution":"720p","generate_audio":true,"task":"reference","seed":2235},"estimateUsd":1.64,"ceilingUsd":1.8}
+{"take":"g4-muse2#1","state":"sent","at":"2026-12-24T22:54:25.009Z","requestId":"01a2aa43-26ea-75b3-a209-381217a1d705"}
+{"take":"g4-happywan#1","state":"sent","at":"2026-12-24T22:54:25.050Z","requestId":"01a2aa43-298c-7223-8f2e-4a4f9c230888"}
+{"take":"g4-h3turbo#1","state":"sent","at":"2026-12-24T22:54:25.089Z","requestId":"01a2aa43-26cf-73c2-bf27-07b4d452f6c8"}
+{"take":"g4-kling4#1","state":"sent","at":"2026-12-24T22:54:25.129Z","requestId":"01a2aa43-26ec-7b01-bb5c-93d7f89819da"}
+{"take":"g4-seedance26f#1","state":"sent","at":"2026-12-24T22:54:25.171Z","requestId":"01a2aa43-26e0-7cf3-aed3-e5f101816e8c"}
+{"take":"g4-seedance26f#1","state":"failed","at":"2026-12-24T22:55:13.327Z","note":"refused: the photo may contain the likeness of a real person (content policy)"}
+{"take":"g4-muse2#1","state":"done","at":"2026-12-24T22:55:13.370Z","billedUsd":0.32}
+{"take":"g4-h3turbo#1","state":"done","at":"2026-12-24T22:55:13.409Z","billedUsd":0.6675}
+{"take":"g4-kling4#1","state":"done","at":"2026-12-24T22:56:03.390Z","billedUsd":1.256}
+{"take":"g1-muse2#1","clip":"g1-muse2","state":"held","at":"2026-12-24T22:56:05.758Z","endpoint":"meta/muse-video-2/reference-to-video","promptHash":"4f36e4a588c9","seed":"this engine takes no seed","rewriter":"this engine offers no setting","settings":{"aspect_ratio":"16:9","duration":12,"resolution":"720p"},"estimateUsd":0.48,"ceilingUsd":0.53}
+{"take":"g1-h3turbo#1","clip":"g1-h3turbo","state":"held","at":"2026-12-24T22:56:05.811Z","endpoint":"minimax/h3-max-turbo/reference-to-video","promptHash":"02a708077de8","seed":"2235","rewriter":"prompt_expansion_mode = disabled","settings":{"aspect_ratio":"16:9","duration":12,"resolution":"768P","generate_audio":true,"prompt_expansion_mode":"disabled","seed":2235},"estimateUsd":0.96,"ceilingUsd":1.16}
+{"take":"g1-happywan#1","clip":"g1-happywan","state":"held","at":"2026-12-24T22:56:05.862Z","endpoint":"alibaba/happy-wan/reference-to-video","promptHash":"aab0458e373a","seed":"this engine takes no seed","rewriter":"this engine offers no setting","settings":{"aspect_ratio":"16:9","duration":12,"resolution":"720p","audio":true},"estimateUsd":0.6,"ceilingUsd":0.66}
+{"take":"g2-muse2#1","clip":"g2-muse2","state":"held","at":"2026-12-24T22:56:05.911Z","endpoint":"meta/muse-video-2/reference-to-video","promptHash":"25a5beefe813","seed":"this engine takes no seed","rewriter":"this engine offers no setting","settings":{"aspect_ratio":"9:16","duration":8,"resolution":"720p"},"estimateUsd":0.32,"ceilingUsd":0.36}
+{"take":"g2-h3turbo#1","clip":"g2-h3turbo","state":"held","at":"2026-12-24T22:56:05.962Z","endpoint":"minimax/h3-max-turbo/reference-to-video","promptHash":"12d54e8b4375","seed":"2235","rewriter":"prompt_expansion_mode = disabled","settings":{"aspect_ratio":"9:16","duration":8,"resolution":"768P","generate_audio":true,"prompt_expansion_mode":"disabled","seed":2235},"estimateUsd":0.64,"ceilingUsd":0.81}
+{"take":"g2-happywan#1","clip":"g2-happywan","state":"held","at":"2026-12-24T22:56:06.009Z","endpoint":"alibaba/happy-wan/reference-to-video","promptHash":"479f433aa03c","seed":"this engine takes no seed","rewriter":"this engine offers no setting","settings":{"aspect_ratio":"9:16","duration":8,"resolution":"720p","audio":true},"estimateUsd":0.4,"ceilingUsd":0.44}
+{"take":"g3-muse2#1","clip":"g3-muse2","state":"held","at":"2026-12-24T22:56:06.059Z","endpoint":"meta/muse-video-2/reference-to-video","promptHash":"6b46238bfec6","seed":"this engine takes no seed","rewriter":"this engine offers no setting","settings":{"aspect_ratio":"16:9","duration":8,"resolution":"720p"},"estimateUsd":0.32,"ceilingUsd":0.36}
+{"take":"g3-h3turbo#1","clip":"g3-h3turbo","state":"held","at":"2026-12-24T22:56:06.110Z","endpoint":"minimax/h3-max-turbo/reference-to-video","promptHash":"8d1f36fbcfc9","seed":"2235","rewriter":"prompt_expansion_mode = disabled","settings":{"aspect_ratio":"16:9","duration":8,"resolution":"768P","generate_audio":true,"prompt_expansion_mode":"disabled","seed":2235},"estimateUsd":0.64,"ceilingUsd":0.81}
+{"take":"g3-happywan#1","clip":"g3-happywan","state":"held","at":"2026-12-24T22:56:06.158Z","endpoint":"alibaba/happy-wan/reference-to-video","promptHash":"d71926c04677","seed":"this engine takes no seed","rewriter":"this engine offers no setting","settings":{"aspect_ratio":"16:9","duration":8,"resolution":"720p","audio":true},"estimateUsd":0.4,"ceilingUsd":0.44}
+{"take":"g5-muse2#1","clip":"g5-muse2","state":"held","at":"2026-12-24T22:56:06.206Z","endpoint":"meta/muse-video-2/reference-to-video","promptHash":"96f182feca68","seed":"this engine takes no seed","rewriter":"this engine offers no setting","settings":{"aspect_ratio":"16:9","duration":10,"resolution":"720p"},"estimateUsd":0.4,"ceilingUsd":0.44}
+{"take":"g5-h3turbo#1","clip":"g5-h3turbo","state":"held","at":"2026-12-24T22:56:06.257Z","endpoint":"minimax/h3-max-turbo/reference-to-video","promptHash":"bf9be305c6e2","seed":"2235","rewriter":"prompt_expansion_mode = disabled","settings":{"aspect_ratio":"16:9","duration":10,"resolution":"768P","generate_audio":true,"prompt_expansion_mode":"disabled","seed":2235},"estimateUsd":0.8,"ceilingUsd":0.98}
+{"take":"g5-happywan#1","clip":"g5-happywan","state":"held","at":"2026-12-24T22:56:06.307Z","endpoint":"alibaba/happy-wan/reference-to-video","promptHash":"18a29a172c85","seed":"this engine takes no seed","rewriter":"this engine offers no setting","settings":{"aspect_ratio":"16:9","duration":10,"resolution":"720p","audio":true},"estimateUsd":0.5,"ceilingUsd":0.55}
+{"take":"g1-kling4#1","clip":"g1-kling4","state":"held","at":"2026-12-24T22:56:06.358Z","endpoint":"kling/v4/reference-to-video","promptHash":"57605ad6733a","seed":"this engine takes no seed","rewriter":"this engine offers no setting","settings":{"aspect_ratio":"16:9","duration":12,"resolution":"720p"},"estimateUsd":1.89,"ceilingUsd":2.08}
+{"take":"g1-kling45#1","clip":"g1-kling45","state":"held","at":"2026-12-24T22:56:06.405Z","endpoint":"kling/v4.5-preview/reference-to-video","promptHash":"57605ad6733a","seed":"this engine takes no seed","rewriter":"this engine offers no setting","settings":{"aspect_ratio":"16:9","duration":12,"resolution":"1080p"},"estimateUsd":2.96,"ceilingUsd":3.25}
+{"take":"g1-muse2#1","state":"sent","at":"2026-12-24T22:57:04.792Z","requestId":"01a2aa45-910a-7243-8d7e-a1f268c964e6"}
+{"take":"g1-happywan#1","state":"sent","at":"2026-12-24T22:57:04.834Z","requestId":"01a2aa45-9151-74b0-8cd4-bd846ea4bb1e"}
+{"take":"g1-h3turbo#1","state":"sent","at":"2026-12-24T22:57:04.875Z","requestId":"01a2aa45-910c-7081-a46f-2a5dfb12cef7"}
+{"take":"g1-kling4#1","state":"sent","at":"2026-12-24T22:57:04.921Z","requestId":"01a2aa45-914f-7e00-b387-6de7e3a8850b"}
+{"take":"g1-kling45#1","state":"sent","at":"2026-12-24T22:57:04.966Z","requestId":"01a2aa45-9164-7022-aca4-c8fc5a1a2e70"}
+{"take":"g2-muse2#1","state":"sent","at":"2026-12-24T22:57:05.008Z","requestId":"01a2aa45-915d-75e2-87b9-c9b55eea280d"}
+{"take":"g2-happywan#1","state":"sent","at":"2026-12-24T22:57:05.059Z","requestId":"01a2aa45-915a-76f2-86d6-87dae5086233"}
+{"take":"g2-h3turbo#1","state":"sent","at":"2026-12-24T22:57:05.104Z","requestId":"01a2aa45-910e-7451-a9ac-1e20d7d14b85"}
+{"take":"g5-kling4#1","clip":"g5-kling4","state":"held","at":"2026-12-24T22:57:05.160Z","endpoint":"kling/v4/reference-to-video","promptHash":"b3981dda43ad","seed":"this engine takes no seed","rewriter":"this engine offers no setting","settings":{"aspect_ratio":"16:9","duration":10,"resolution":"720p"},"estimateUsd":1.57,"ceilingUsd":1.73}
+{"take":"g3-muse2#1","state":"sent","at":"2026-12-24T22:57:47.495Z","requestId":"01a2aa46-4453-7ee3-b3e2-62707e6df53d"}
+{"take":"g3-happywan#1","state":"sent","at":"2026-12-24T22:57:47.535Z","requestId":"01a2aa46-440f-7523-8387-8c5234b3ad94"}
+{"take":"g3-h3turbo#1","state":"sent","at":"2026-12-24T22:57:47.574Z","requestId":"01a2aa46-4421-7b82-96cc-ff187fd01c2f"}
+{"take":"g5-muse2#1","state":"sent","at":"2026-12-24T22:57:47.613Z","requestId":"01a2aa46-43cd-7b70-b5c6-e1178065425a"}
+{"take":"g5-happywan#1","state":"sent","at":"2026-12-24T22:57:47.654Z","requestId":"01a2aa46-4410-7160-838a-f951f1f355b0"}
+{"take":"g5-h3turbo#1","state":"sent","at":"2026-12-24T22:57:47.693Z","requestId":"01a2aa46-4416-79d2-a8fd-bf836756b48c"}
+{"take":"g5-kling4#1","state":"sent","at":"2026-12-24T22:57:47.734Z","requestId":"01a2aa46-440c-7e83-9a38-4bc4d7175e32"}
+{"take":"g6-muse2#1","clip":"g6-muse2","state":"held","at":"2026-12-24T22:57:47.782Z","endpoint":"meta/muse-video-2/reference-to-video","promptHash":"bcdf2bfd1b53","seed":"this engine takes no seed","rewriter":"this engine offers no setting","settings":{"aspect_ratio":"16:9","duration":10,"resolution":"720p"},"estimateUsd":0.4,"ceilingUsd":0.44}
+{"take":"g6-happywan#1","clip":"g6-happywan","state":"held","at":"2026-12-24T22:57:47.833Z","endpoint":"alibaba/happy-wan/reference-to-video","promptHash":"b78fa8bc4b95","seed":"this engine takes no seed","rewriter":"this engine offers no setting","settings":{"aspect_ratio":"16:9","duration":10,"resolution":"720p","audio":true},"estimateUsd":0.5,"ceilingUsd":0.55}
+{"take":"g6-h3turbo#1","clip":"g6-h3turbo","state":"held","at":"2026-12-24T22:57:47.886Z","endpoint":"minimax/h3-max-turbo/reference-to-video","promptHash":"41a5e790f34e","seed":"2235","rewriter":"prompt_expansion_mode = disabled","settings":{"aspect_ratio":"16:9","duration":10,"resolution":"768P","generate_audio":true,"prompt_expansion_mode":"disabled","seed":2235},"estimateUsd":0.8,"ceilingUsd":0.98}
+{"take":"g7-muse2#1","clip":"g7-muse2","state":"held","at":"2026-12-24T22:57:47.933Z","endpoint":"meta/muse-video-2/reference-to-video","promptHash":"71749a863082","seed":"this engine takes no seed","rewriter":"this engine offers no setting","settings":{"aspect_ratio":"9:16","duration":8,"resolution":"720p"},"estimateUsd":0.32,"ceilingUsd":0.36}
+{"take":"g7-happywan#1","clip":"g7-happywan","state":"held","at":"2026-12-24T22:57:47.980Z","endpoint":"alibaba/happy-wan/reference-to-video","promptHash":"61e8859f1ef4","seed":"this engine takes no seed","rewriter":"this engine offers no setting","settings":{"aspect_ratio":"9:16","duration":8,"resolution":"720p","audio":true},"estimateUsd":0.4,"ceilingUsd":0.44}
+{"take":"g7-h3turbo#1","clip":"g7-h3turbo","state":"held","at":"2026-12-24T22:57:48.026Z","endpoint":"minimax/h3-max-turbo/reference-to-video","promptHash":"c66bf5524292","seed":"2235","rewriter":"prompt_expansion_mode = disabled","settings":{"aspect_ratio":"9:16","duration":8,"resolution":"768P","generate_audio":true,"prompt_expansion_mode":"disabled","seed":2235},"estimateUsd":0.64,"ceilingUsd":0.81}
+{"take":"g8a-muse2#1","clip":"g8a-muse2","state":"held","at":"2026-12-24T22:57:48.075Z","endpoint":"meta/muse-video-2/reference-to-video","promptHash":"70deaf1b044d","seed":"this engine takes no seed","rewriter":"this engine offers no setting","settings":{"aspect_ratio":"16:9","duration":8,"resolution":"720p"},"estimateUsd":0.32,"ceilingUsd":0.36}
+{"take":"g8a-happywan#1","clip":"g8a-happywan","state":"held","at":"2026-12-24T22:57:48.124Z","endpoint":"alibaba/happy-wan/reference-to-video","promptHash":"3b8be8cc33c0","seed":"this engine takes no seed","rewriter":"this engine offers no setting","settings":{"aspect_ratio":"16:9","duration":8,"resolution":"720p","audio":true},"estimateUsd":0.4,"ceilingUsd":0.44}
+{"take":"g8a-h3turbo#1","clip":"g8a-h3turbo","state":"held","at":"2026-12-24T22:57:48.171Z","endpoint":"minimax/h3-max-turbo/reference-to-video","promptHash":"4223e218c516","seed":"2235","rewriter":"prompt_expansion_mode = disabled","settings":{"aspect_ratio":"16:9","duration":8,"resolution":"768P","generate_audio":true,"prompt_expansion_mode":"disabled","seed":2235},"estimateUsd":0.64,"ceilingUsd":0.81}
+{"take":"g8b-muse2#1","clip":"g8b-muse2","state":"held","at":"2026-12-24T22:57:48.221Z","endpoint":"meta/muse-video-2/reference-to-video","promptHash":"34a6cad8d89d","seed":"this engine takes no seed","rewriter":"this engine offers no setting","settings":{"aspect_ratio":"16:9","duration":7,"resolution":"720p"},"estimateUsd":0.28,"ceilingUsd":0.31}
+{"take":"g8b-happywan#1","clip":"g8b-happywan","state":"held","at":"2026-12-24T22:57:48.272Z","endpoint":"alibaba/happy-wan/reference-to-video","promptHash":"c86e5ea39406","seed":"this engine takes no seed","rewriter":"this engine offers no setting","settings":{"aspect_ratio":"16:9","duration":7,"resolution":"720p","audio":true},"estimateUsd":0.35,"ceilingUsd":0.39}
+{"take":"g8b-h3turbo#1","clip":"g8b-h3turbo","state":"held","at":"2026-12-24T22:57:48.321Z","endpoint":"minimax/h3-max-turbo/reference-to-video","promptHash":"39066cb696b6","seed":"2235","rewriter":"prompt_expansion_mode = disabled","settings":{"aspect_ratio":"16:9","duration":7,"resolution":"768P","generate_audio":true,"prompt_expansion_mode":"disabled","seed":2235},"estimateUsd":0.56,"ceilingUsd":0.72}
+{"take":"g6-kling4#1","clip":"g6-kling4","state":"held","at":"2026-12-24T22:57:48.372Z","endpoint":"kling/v4/reference-to-video","promptHash":"a22bf42043cb","seed":"this engine takes no seed","rewriter":"this engine offers no setting","settings":{"aspect_ratio":"16:9","duration":10,"resolution":"720p"},"estimateUsd":1.57,"ceilingUsd":1.73}
+{"take":"g6-muse2#1","state":"sent","at":"2026-12-24T22:59:00.025Z","requestId":"01a2aa47-56aa-7182-91d6-57a7dda0bfe8"}
+{"take":"g6-happywan#1","state":"sent","at":"2026-12-24T22:59:00.068Z","requestId":"01a2aa47-56ad-7770-972d-919ec3070ac3"}
+{"take":"g6-h3turbo#1","state":"sent","at":"2026-12-24T22:59:00.113Z","requestId":"01a2aa47-56a1-7cb1-b0b4-673f599b3a8b"}
+{"take":"g6-kling4#1","state":"sent","at":"2026-12-24T22:59:00.155Z","requestId":"01a2aa47-56a7-7072-828f-22cf40f9c135"}
+{"take":"g7-muse2#1","state":"sent","at":"2026-12-24T22:59:00.198Z","requestId":"01a2aa47-56ab-7530-85bd-e27cb2519437"}
+{"take":"g7-happywan#1","state":"sent","at":"2026-12-24T22:59:00.243Z","requestId":"01a2aa47-56a6-78d3-b8c3-66e625978613"}
+{"take":"g7-h3turbo#1","state":"sent","at":"2026-12-24T22:59:00.287Z","requestId":"01a2aa47-566a-74e0-aab4-ca901670154b"}
+{"take":"g8a-muse2#1","state":"sent","at":"2026-12-24T22:59:00.330Z","requestId":"01a2aa47-56aa-7451-be13-8da1f09222d4"}
+{"take":"g8a-happywan#1","state":"sent","at":"2026-12-24T22:59:00.372Z","requestId":"01a2aa47-5bab-7c62-bf93-9720c21fc9e0"}
+{"take":"g8a-h3turbo#1","state":"sent","at":"2026-12-24T22:59:00.412Z","requestId":"01a2aa47-5bc9-7830-866a-e3eb241e66a5"}
+{"take":"g8b-muse2#1","state":"sent","at":"2026-12-24T22:59:00.464Z","requestId":"01a2aa47-5bc0-7150-bfb2-380246479640"}
+{"take":"g8b-happywan#1","state":"sent","at":"2026-12-24T22:59:00.508Z","requestId":"01a2aa47-5ba0-7563-a765-72bd276221d8"}
+{"take":"g8b-h3turbo#1","state":"sent","at":"2026-12-24T22:59:00.552Z","requestId":"01a2aa47-5bd9-7c71-8220-adfd03923cf2"}
+{"take":"g4-happywan#1","state":"done","at":"2026-12-24T22:59:19.826Z","billedUsd":0.4}
+{"take":"g1-muse2#1","state":"done","at":"2026-12-24T22:59:19.871Z","billedUsd":0.48}
+{"take":"g1-h3turbo#1","state":"done","at":"2026-12-24T22:59:19.912Z","billedUsd":0.9875}
+{"take":"g2-muse2#1","state":"done","at":"2026-12-24T22:59:19.955Z","billedUsd":0.32}
+{"take":"g2-h3turbo#1","state":"done","at":"2026-12-24T22:59:19.997Z","billedUsd":0.6675}
+{"take":"g3-muse2#1","state":"done","at":"2026-12-24T22:59:20.041Z","billedUsd":0.32}
+{"take":"g3-h3turbo#1","state":"done","at":"2026-12-24T22:59:20.085Z","billedUsd":0.6675}
+{"take":"g5-muse2#1","state":"done","at":"2026-12-24T22:59:20.132Z","billedUsd":0.4}
+{"take":"g5-h3turbo#1","state":"done","at":"2026-12-24T22:59:20.173Z","billedUsd":0.8275}
+{"take":"g6-h3turbo#1","state":"done","at":"2026-12-24T22:59:20.214Z","billedUsd":0.8275}
+{"take":"g7-h3turbo#1","state":"done","at":"2026-12-24T22:59:20.255Z","billedUsd":0.6675}
+{"take":"g8a-h3turbo#1","state":"done","at":"2026-12-24T22:59:20.297Z","billedUsd":0.6675}
+{"take":"g8b-h3turbo#1","state":"done","at":"2026-12-24T22:59:20.337Z","billedUsd":0.5875}
+{"take":"g1-kling4#1","state":"done","at":"2026-12-24T23:01:57.759Z","billedUsd":1.884}
+{"take":"g6-muse2#1","state":"done","at":"2026-12-24T23:01:57.808Z","billedUsd":0.4}
+{"take":"g7-muse2#1","state":"done","at":"2026-12-24T23:01:57.855Z","billedUsd":0.32}
+{"take":"g8a-muse2#1","state":"done","at":"2026-12-24T23:01:57.905Z","billedUsd":0.32}
+{"take":"g8b-muse2#1","state":"done","at":"2026-12-24T23:01:57.951Z","billedUsd":0.28}
+{"take":"g1-happywan#1","state":"done","at":"2026-12-24T23:02:50.976Z","billedUsd":0.6}
+{"take":"g2-happywan#1","state":"done","at":"2026-12-24T23:02:51.019Z","billedUsd":0.4}
+{"take":"g3-happywan#1","state":"done","at":"2026-12-24T23:02:51.060Z","billedUsd":0.4}
+{"take":"g5-happywan#1","state":"done","at":"2026-12-24T23:02:51.102Z","billedUsd":0.5}
+{"take":"g1-kling45#1","state":"done","at":"2026-12-24T23:02:51.145Z","billedUsd":2.952}
+{"take":"g5-kling4#1","state":"done","at":"2026-12-24T23:02:51.189Z","billedUsd":1.57}
+{"take":"g6-kling4#1","state":"done","at":"2026-12-24T23:02:51.234Z","billedUsd":1.57}
+{"take":"g6-happywan#1","state":"done","at":"2026-12-24T23:05:18.696Z","billedUsd":0.5}
+{"take":"g7-happywan#1","state":"done","at":"2026-12-24T23:05:18.743Z","billedUsd":0.4}
+{"take":"g8a-happywan#1","state":"done","at":"2026-12-24T23:05:18.788Z","billedUsd":0.4}
+{"take":"g8b-happywan#1","state":"done","at":"2026-12-24T23:05:18.834Z","billedUsd":0.35}

@@ -1,0 +1,143 @@
+{
+ "g4-muse2": {
+  "seconds": 43,
+  "status": 200
+ },
+ "g4-happywan": {
+  "seconds": 221,
+  "status": 200
+ },
+ "g4-h3turbo": {
+  "seconds": 5,
+  "status": 200,
+  "tokens": 1376
+ },
+ "g4-kling4": {
+  "seconds": 96,
+  "status": 200
+ },
+ "g4-seedance26f": {
+  "seconds": 16,
+  "status": 422
+ },
+ "g1-muse2": {
+  "seconds": 59,
+  "status": 200
+ },
+ "g1-h3turbo": {
+  "seconds": 8,
+  "status": 200,
+  "tokens": 1376
+ },
+ "g2-muse2": {
+  "seconds": 48,
+  "status": 200
+ },
+ "g2-h3turbo": {
+  "seconds": 5,
+  "status": 200,
+  "tokens": 1376
+ },
+ "g3-muse2": {
+  "seconds": 42,
+  "status": 200
+ },
+ "g3-h3turbo": {
+  "seconds": 9,
+  "status": 200,
+  "tokens": 1376
+ },
+ "g5-muse2": {
+  "seconds": 48,
+  "status": 200
+ },
+ "g5-h3turbo": {
+  "seconds": 12,
+  "status": 200,
+  "tokens": 1376
+ },
+ "g6-h3turbo": {
+  "seconds": 6,
+  "status": 200,
+  "tokens": 1376
+ },
+ "g7-h3turbo": {
+  "seconds": 6,
+  "status": 200,
+  "tokens": 1376
+ },
+ "g8a-h3turbo": {
+  "seconds": 8,
+  "status": 200,
+  "tokens": 1376
+ },
+ "g8b-h3turbo": {
+  "seconds": 7,
+  "status": 200,
+  "tokens": 1376
+ },
+ "g1-kling4": {
+  "seconds": 159,
+  "status": 200
+ },
+ "g6-muse2": {
+  "seconds": 53,
+  "status": 200
+ },
+ "g7-muse2": {
+  "seconds": 42,
+  "status": 200
+ },
+ "g8a-muse2": {
+  "seconds": 42,
+  "status": 200
+ },
+ "g8b-muse2": {
+  "seconds": 38,
+  "status": 200
+ },
+ "g1-happywan": {
+  "seconds": 325,
+  "status": 200
+ },
+ "g2-happywan": {
+  "seconds": 272,
+  "status": 200
+ },
+ "g3-happywan": {
+  "seconds": 218,
+  "status": 200
+ },
+ "g5-happywan": {
+  "seconds": 261,
+  "status": 200
+ },
+ "g1-kling45": {
+  "seconds": 322,
+  "status": 200
+ },
+ "g5-kling4": {
+  "seconds": 149,
+  "status": 200
+ },
+ "g6-kling4": {
+  "seconds": 131,
+  "status": 200
+ },
+ "g6-happywan": {
+  "seconds": 254,
+  "status": 200
+ },
+ "g7-happywan": {
+  "seconds": 262,
+  "status": 200
+ },
+ "g8a-happywan": {
+  "seconds": 243,
+  "status": 200
+ },
+ "g8b-happywan": {
+  "seconds": 248,
+  "status": 200
+ }
+}
