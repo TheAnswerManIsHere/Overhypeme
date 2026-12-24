@@ -2,6 +2,12 @@ import { useEffect, useState } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { fetchShareCopy, type ShareCopyResponse, type ShareCopyPlatform } from "./shareCopy";
 import { ShareOptions } from "./ShareOptions";
+import { useShareable } from "./useShareable";
+import { useQueryClient } from "@tanstack/react-query";
+import { Button } from "@/components/ui/Button";
+import { useToast } from "@/hooks/use-toast";
+import { relistItem, type PicturedKind } from "@/lib/relistItem";
+import { KIND_NOUN } from "@/lib/deleteConfirm";
 
 /**
  * The share dialog for a meme or an Overhype: the one set of share options
@@ -14,13 +20,16 @@ import { ShareOptions } from "./ShareOptions";
  * The copy (`/api/share-copy`, editable in admin_config) is fetched when the
  * dialog opens, never on the tap (#854); until it arrives, the fallback link
  * and a generic sentence stand in.
+ *
+ * Opening it asks the server whether the item may still be shared, and nothing
+ * leaves before the answer; an item that is private now closes it (`useShareable`).
  */
 
 type LoadedCopy = { [P in ShareCopyPlatform]?: Extract<ShareCopyResponse, { platform: P }> | null };
 const PLATFORMS: ShareCopyPlatform[] = ["web_share", "twitter", "copy_link"];
 
 /** Fetch every platform's copy while the sheet is open; a later slug starts over. */
-function useShareCopy(open: boolean, slug: string, kind: "meme" | "overhype"): LoadedCopy {
+function useShareCopy(open: boolean, slug: string, kind: PicturedKind): LoadedCopy {
   const [loaded, setLoaded] = useState<{ slug: string; copy: LoadedCopy }>({ slug, copy: {} });
   useEffect(() => {
     if (!open) return;
@@ -51,12 +60,27 @@ export interface MemeShareModalProps {
    */
   fallbackPermalink: string;
   /** What is shared: a meme, or an Overhype (its share copy and its words). */
-  kind?: "meme" | "overhype";
+  kind?: PicturedKind;
 }
 
 export function MemeShareModal({ open, onClose, slug, fallbackPermalink, kind = "meme" }: MemeShareModalProps) {
   const copy = useShareCopy(open, slug, kind);
   const loaded = copy.web_share;
+  const { answer, again } = useShareable(open, kind, slug);
+  const { toast } = useToast();
+  const queryClient = useQueryClient();
+  const noun = KIND_NOUN[kind];
+  const refusal = answer.state === "private" || answer.state === "gone" ? answer.state : null;
+  useEffect(() => {
+    if (!refusal) return;
+    toast(refusal === "private"
+      ? { title: `This ${noun} is private`, description: "Make it public to share it." }
+      : { title: `This ${noun} isn't here any more`, variant: "destructive" });
+    void relistItem(queryClient, kind, slug);
+    onClose();
+    // Said once for each answer, not for each render of the page behind.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [refusal]);
   return (
     <Dialog
       open={open}
@@ -67,17 +91,23 @@ export function MemeShareModal({ open, onClose, slug, fallbackPermalink, kind = 
       <DialogContent scrolls className="sm:max-w-md" data-testid="meme-share-modal">
         <DialogHeader className="mb-2">
           <DialogTitle className="font-display text-3xl uppercase tracking-wide text-primary">
-            {kind === "overhype" ? "Share this Overhype" : "Share this meme"}
+            {`Share this ${noun}`}
           </DialogTitle>
         </DialogHeader>
-        <ShareOptions
+        {answer.state === "unknown" ? (
+          <div className="space-y-3" role="alert">
+            <p className="text-sm">{`We couldn't check this ${noun}. Check your connection and try again.`}</p>
+            <Button variant="primary" className="w-full" onClick={again}>Try again</Button>
+          </div>
+        ) : <ShareOptions
           item={{ kind, id: slug }}
           url={copy.copy_link?.url ?? fallbackPermalink}
           title={loaded?.title ?? "overhype.me"}
           text={loaded?.text ?? "Where legends are made up."}
           twitterIntentUrl={copy.twitter?.intentUrl}
+          picture={answer.state === "yes" ? answer.picture : undefined}
           onShared={onClose}
-        />
+        />}
       </DialogContent>
     </Dialog>
   );
