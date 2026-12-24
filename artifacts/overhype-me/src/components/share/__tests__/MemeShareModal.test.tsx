@@ -125,22 +125,23 @@ async function renderOpen(props: Partial<React.ComponentProps<typeof MemeShareMo
 
 // ── Tests ─────────────────────────────────────────────────────────────────
 
-const ALWAYS = ["copy-link", "twitter", "facebook", "whatsapp", "telegram", "linkedin", "email"];
+/** What is offered, in the order it is drawn; the email box counts as one. */
+const offered = () => [...screen.getByTestId("share-options").querySelectorAll("[data-testid^=share-modal-]")].map((el) => el.getAttribute("data-testid")!.replace("share-modal-", ""));
+const COMPUTER = ["copy-link", "twitter", "whatsapp", "facebook", "linkedin", "telegram", "email", "download"];
 
 describe("MemeShareModal — the ways to share", () => {
-  it("offers all eight when the browser has a share sheet", async () => {
+  it("a computer whose browser has a share sheet gets the list, then More options", async () => {
     withWebShare(async () => undefined);
     mockFetch(() => ({}));
     await renderOpen();
-    for (const id of [...ALWAYS, "web-share"]) expect(screen.getByTestId(`share-modal-${id}`)).toBeTruthy();
+    expect(offered()).toEqual([...COMPUTER, "more"]);
   });
 
-  it("offers the other seven when it has none", async () => {
+  it("one whose browser has none gets the list alone", async () => {
     withoutWebShare();
     mockFetch(() => ({}));
     await renderOpen();
-    for (const id of ALWAYS) expect(screen.getByTestId(`share-modal-${id}`)).toBeTruthy();
-    expect(screen.queryByTestId("share-modal-web-share")).toBeNull();
+    expect(offered()).toEqual(COMPUTER);
   });
 });
 
@@ -148,6 +149,7 @@ describe("MemeShareModal — whether it may still be shared", () => {
   it("while that is asked, the window is on its first choice, which does nothing yet; never in the email box, which brings up a phone's keyboard", async () => {
     const shareSpy = vi.fn(async () => undefined);
     withWebShare(shareSpy);
+    vi.spyOn(navigator, "userAgent", "get").mockReturnValue("Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X)");
     mockFetch(() => ({}));
     item = () => new Promise(() => undefined);
     await renderOpen();
@@ -260,7 +262,7 @@ describe("MemeShareModal — Web Share button", () => {
 
     const { onClose } = await renderOpen();
     await act(async () => {
-      fireEvent.click(screen.getByTestId("share-modal-web-share"));
+      fireEvent.click(screen.getByTestId("share-modal-more"));
     });
     await waitFor(() => expect(shareSpy).toHaveBeenCalled());
 
@@ -282,7 +284,7 @@ describe("MemeShareModal — Web Share button", () => {
 
     await renderOpen();
     await act(async () => {
-      fireEvent.click(screen.getByTestId("share-modal-web-share"));
+      fireEvent.click(screen.getByTestId("share-modal-more"));
     });
     await waitFor(() => expect(toastSpy).not.toHaveBeenCalled());
     expect(intentBodies()).toEqual([]);
@@ -294,7 +296,7 @@ describe("MemeShareModal — Web Share button", () => {
 
     await renderOpen();
     await act(async () => {
-      fireEvent.click(screen.getByTestId("share-modal-web-share"));
+      fireEvent.click(screen.getByTestId("share-modal-more"));
     });
     await waitFor(() => expect(toastSpy).toHaveBeenCalled());
     const payload = toastSpy.mock.calls[0]?.[0] as { variant?: string };
@@ -419,7 +421,7 @@ describe("MemeShareModal — fire-and-forget intent logging", () => {
 
     const { onClose } = await renderOpen();
     await act(async () => {
-      fireEvent.click(screen.getByTestId("share-modal-web-share"));
+      fireEvent.click(screen.getByTestId("share-modal-more"));
     });
     // The Web Share invocation must still happen and the modal must still close.
     await waitFor(() => expect(shareSpy).toHaveBeenCalled());
@@ -447,7 +449,7 @@ describe("MemeShareModal — calls the browser API inside the tap (#854)", () =>
     );
     await renderOpen();
     const fetchesBefore = fetchSpy.mock.calls.filter(([u]) => String(u).includes("/api/share-copy/")).length;
-    fireEvent.click(screen.getByTestId("share-modal-web-share"));
+    fireEvent.click(screen.getByTestId("share-modal-more"));
     expect(shareSpy).toHaveBeenCalledWith({ title: "Raena on overhype.me", text: "did a thing", url: SHARED });
     const fetchesAfter = fetchSpy.mock.calls.filter(([u]) => String(u).includes("/api/share-copy/")).length;
     expect(fetchesAfter).toBe(fetchesBefore);
@@ -458,7 +460,7 @@ describe("MemeShareModal — calls the browser API inside the tap (#854)", () =>
     withWebShare(shareSpy);
     neverResolvingCopy();
     await renderOpen();
-    fireEvent.click(screen.getByTestId("share-modal-web-share"));
+    fireEvent.click(screen.getByTestId("share-modal-more"));
     expect(shareSpy).toHaveBeenCalledWith({ title: "overhype.me", text: "Where legends are made up.", url: SHARED });
   });
 

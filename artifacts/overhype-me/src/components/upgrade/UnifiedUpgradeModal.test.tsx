@@ -35,7 +35,8 @@ describe("UnifiedUpgradeModal", () => {
   it("sells only perks Legendary has: no AI-meme promise since PuLID's removal (launch Phase 4, removal 3)", () => {
     render(<UnifiedUpgradeModal open onClose={() => {}} context="private-meme" />);
     const text = screen.getByTestId("unified-upgrade-modal").textContent ?? "";
-    expect(text).not.toMatch(/\bAI memes?\b|stylize|face in the meme|generation budget/i);
+    // No word boundaries: the list's lines run together in the text, "AI memes200 memes a day".
+    expect(text).not.toMatch(/AI meme|stylize|face in the meme|generation budget/i);
   });
 
   it("sells the pricing page's Legendary list in every context, no ads and the meme limit included (#1483; Q46)", () => {
