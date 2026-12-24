@@ -148,13 +148,13 @@ export async function closeCelebrations(page: Page): Promise<void> {
     HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, type: string, ...rest: unknown[]) {
       return /webgl/.test(type) && !("__celebrationKit" in window) ? null : real.call(this, type, ...rest);
     } as typeof HTMLCanvasElement.prototype.getContext;
-    // Every dialog has a number from the moment it is in the page, and a press inside one says whether it closed that one. A
+    // Every dialog has a number, its page's own, from the moment it is in the page, and a press inside one says whether it closed that one. A
     // working Close takes it away during the press. One that ends by itself fades for longer than this waits (a turn of the
     // page, however slow the machine), so its ending is never taken for the press's doing.
     const known = new WeakMap<Element, string>();
     let count = 0;
     new MutationObserver(() => {
-      for (const d of document.querySelectorAll('dialog, [role~="dialog" i]')) if (!known.has(d)) { known.set(d, `${++count}`); d.setAttribute("data-dialog-number", `${count}`); }
+      for (const d of document.querySelectorAll('dialog, [role~="dialog" i]')) if (!known.has(d)) { known.set(d, `${performance.timeOrigin}-${++count}`); d.setAttribute("data-dialog-number", known.get(d)!); }
     }).observe(document, { childList: true, subtree: true, attributes: true, attributeFilter: ["role"] });
     window.addEventListener("click", (e) => {
       // A press, not a click a script makes, as another dialog may to close itself.
@@ -169,13 +169,17 @@ export async function closeCelebrations(page: Page): Promise<void> {
     // What the last press did, and the dialogs up, as of one moment: read one after the other, a celebration could go in between.
     // With each, all that Playwright knows a dialog by: a window beneath can hide one from screen readers, and so from
     // Playwright, that is still on the screen.
-    const look = () => page.evaluate(async () => {
-      const up = [...document.querySelectorAll("[data-dialog-number]")].filter((d) => d.checkVisibility({ visibilityProperty: true })).map((d) => ({
-        number: d.getAttribute("data-dialog-number"),
-        known: [...["role", "aria-label", "aria-labelledby", "title"].map((by) => d.getAttribute(by)), ...(d.getAttribute("aria-labelledby") ?? "").split(/\s+/).map((id) => document.getElementById(id)?.outerHTML), !!d.closest('[aria-hidden="true" i]')].join("|"),
-      }));
+    const lookOnce = () => page.evaluate(async () => {
+      const up = [...document.querySelectorAll("[data-dialog-number]")].filter((d) => d.checkVisibility({ visibilityProperty: true })).map((d) => {
+        const by = (d.getAttribute("aria-labelledby") ?? "").split(/\s+/).flatMap((id) => { const e = document.getElementById(id); return e ? [e.outerHTML, e.textContent] : []; });
+        // All that its name can be made of, in any order: with neither word in it, it is another kind of dialog, and may come and go.
+        const name = [d.getAttribute("aria-label"), d.getAttribute("title"), ...by].join(" ").replace(/[\u00ad\u200b]/g, "");
+        return { number: d.getAttribute("data-dialog-number"), might: /purchase/i.test(name) && /complete/i.test(name), known: [d.getAttribute("role"), name, !!d.closest('[aria-hidden="true" i]')].join("|") };
+      });
       return { up, pressed: await (window as unknown as { __pressed?: Promise<{ number: string; closed: boolean }> }).__pressed };
     });
+    // A page that is left as it is asked says so, and the one after it is asked: what was up on the first is not up on that.
+    const look = () => lookOnce().catch((why: unknown) => { if (/context was destroyed/.test(String(why))) return lookOnce(); throw why; });
     const nothing = () => new Error("The purchase celebration's Close was pressed and did not close it");
     // Playwright finds the celebration and reads its number in one go, so nothing can take its place in between.
     const numberUp = async (): Promise<string | null | undefined> => {
@@ -199,9 +203,9 @@ export async function closeCelebrations(page: Page): Promise<void> {
       if (before.pressed && (landed as string) === "done") return;
       up = await numberUp();
       if (up === null) throw new Error("A purchase celebration is up that has no number");
-      // Whichever it is, every one that was up still is, just as it was, or was closed: or one beneath could stand in for it.
+      // Whichever it is, every celebration that was up still is, just as it was, or was closed: or one beneath could stand in for it.
       const now = await look();
-      if (before.up.some((was) => !now.up.some((d) => d.number === was.number && d.known === was.known) && !(now.pressed?.closed && now.pressed.number === was.number))) throw new Error("A purchase celebration was up and went by itself, or was hidden from Playwright, and its Close was never seen to work");
+      if (before.up.some((was) => was.might && !now.up.some((d) => d.number === was.number && d.known === was.known) && !(now.pressed?.closed && now.pressed.number === was.number))) throw new Error("A purchase celebration was up and went by itself, or was hidden from Playwright, and its Close was never seen to work");
       if (up === undefined) return;
       if (before.up.some((d) => d.number === up)) break;
       // It has come since, and has a turn of its own.
