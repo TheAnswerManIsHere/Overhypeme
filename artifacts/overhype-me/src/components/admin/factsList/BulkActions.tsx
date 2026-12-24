@@ -14,6 +14,7 @@ import { Loader2, Play, X } from "lucide-react";
 import { FACT_BULK_ACTIONS, FACT_BULK_MAX_FACTS, type FactBulkAction, type FactBulkEstimate, type FactBulkItemState, type FactBulkRunStatus, type FactBulkSkipReason } from "@workspace/api-zod";
 import { Button } from "@/components/ui/Button";
 import { BULK_ACTION_WORDS, SKIP_WORDS, estimateBulk, loadBulkRun, loadBulkRuns, runIsBusy, startBulk, usd } from "./factBulkApi";
+import { Scroller } from "@/components/ui/Scroller";
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
@@ -155,14 +156,14 @@ function RunCard({ run, onOpenFact, onDismiss }: { run: FactBulkRunStatus; onOpe
       )}
       {skippedBy.size > 0 && <p className="text-xs text-muted-foreground">Skipped: {[...skippedBy].map(([r, n]) => `${n} ${SKIP_WORDS[r]}`).join(", ")}.</p>}
       {items.length > 0 && (
-        <ul className="text-xs space-y-1 max-h-64 overflow-y-auto" data-testid="bulk-run-items">
+        <Scroller axis="y" as="ul" frame="max-h-64" className="text-xs space-y-1" data-testid="bulk-run-items">
           {listed.map((i) => (
             <li key={i.factId} data-testid={`bulk-run-item-${i.factId}`} data-state={i.state}>
               <button type="button" className="font-mono text-primary hover:underline" onClick={() => onOpenFact(i.factId)}>#{i.factId}</button>
               <span className={i.state === "failed" ? "text-destructive" : "text-muted-foreground"}> — {itemWords(i)}</span>
             </li>
           ))}
-        </ul>
+        </Scroller>
       )}
       {folded > 0 && (
         <button type="button" className="text-xs text-primary hover:underline" onClick={() => setShowAll(true)} data-testid="bulk-run-show-all">

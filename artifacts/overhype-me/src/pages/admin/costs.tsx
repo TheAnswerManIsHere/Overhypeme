@@ -19,6 +19,7 @@ import { usd } from "./costsFormat";
 import { CATEGORY_LABELS, VendorLedger, type EntryView, type LedgerReport, type ShareView } from "./costsVendors";
 import { AiPausePanel } from "./costsPause";
 import { AccountsTodayPanel } from "./costsAccounts";
+import { Scroller } from "@/components/ui/Scroller";
 
 type Period = { from: string; to: string };
 
@@ -338,7 +339,7 @@ export default function AdminCosts() {
           {data.ai.kinds.length === 0 ? (
             <p className="text-xs text-muted-foreground">No AI spending recorded in this period.</p>
           ) : (
-            <div className="overflow-x-auto">
+            <Scroller axis="x">
               <table className="w-full text-sm">
                 <thead>
                   <tr className="text-left text-xs text-muted-foreground border-b border-border">
@@ -363,7 +364,7 @@ export default function AdminCosts() {
                   ))}
                 </tbody>
               </table>
-            </div>
+            </Scroller>
           )}
           <p className="text-xs text-muted-foreground">
             By how the work was funded when it was sent: no purchase funded {usd(data.ai.unpaidUsd)} (free Hypium, checks, Max its, the site's own jobs and admin work);
@@ -436,7 +437,7 @@ export default function AdminCosts() {
               a gap in recording fell in {data.unknownDays === 1 ? "it" : "them"}. Calls cut off then appear only in the providers' bills.
             </p>
           )}
-          <div className="overflow-x-auto">
+          <Scroller axis="x">
             <table className="w-full text-sm">
               <thead>
                 <tr className="text-left text-xs text-muted-foreground border-b border-border">
@@ -461,7 +462,7 @@ export default function AdminCosts() {
                 ))}
               </tbody>
             </table>
-          </div>
+          </Scroller>
         </section>
       </div>
     </AdminLayout>

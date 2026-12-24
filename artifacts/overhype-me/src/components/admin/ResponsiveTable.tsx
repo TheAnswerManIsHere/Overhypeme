@@ -2,6 +2,7 @@ import { useState, type ReactNode } from "react";
 import { ChevronDown, ChevronUp } from "lucide-react";
 import { BusyLabel } from "@/components/ui/BusyLabel";
 import { activateOnKey } from "@/lib/dialogFocus";
+import { Scroller } from "@/components/ui/Scroller";
 
 export interface ResponsiveColumn<T> {
   key: string;
@@ -148,9 +149,9 @@ export function ResponsiveTable<T>({
   const secondaryColumns = visibleOnMobile.filter((c) => !!c.mobileSecondary);
 
   return (
-    <div className="bg-card border border-border rounded-lg overflow-hidden">
+    <div className="bg-card border border-border rounded-lg overflow-clip">
       {/* Desktop table — hidden on small screens */}
-      <div className={`hidden md:block overflow-x-auto ${tableContainerClassName ?? ""}`}>
+      <Scroller axis="x" frame={`hidden md:flex ${tableContainerClassName ?? ""}`}>
         <table className="w-full text-sm">
           <thead className="bg-muted/40">
             <tr className="text-left text-xs font-semibold uppercase tracking-wide text-muted-foreground">
@@ -195,7 +196,7 @@ export function ResponsiveTable<T>({
             )}
           </tbody>
         </table>
-      </div>
+      </Scroller>
 
       {/* Mobile card stack — shown only on small screens */}
       <div className={`md:hidden ${mobileContainerClassName ?? ""}`}>

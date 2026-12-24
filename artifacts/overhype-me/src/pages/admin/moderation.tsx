@@ -48,6 +48,7 @@ import { BusyLabel } from "@/components/ui/BusyLabel";
 import { FocusedDialog } from "@/components/FocusedDialog";
 import { rovingKeys, rovingTabIndex } from "@/lib/rovingFocus";
 import { useFocusWhenLost } from "@/lib/dialogFocus";
+import { Scroller } from "@/components/ui/Scroller";
 
 /** Names the Gags panel's tokenizer recognises as the subject. */
 const SUBJECT_NAMES: string[] = [...DEFAULT_SUBJECT_EXAMPLE_NAMES];
@@ -973,7 +974,7 @@ function ReviewModal({
           </div>
         </div>
 
-        <div ref={modalBodyRef} className="p-6 space-y-6 overflow-y-auto">
+        <Scroller axis="y" frame="min-h-0" className="p-6 space-y-6" ref={modalBodyRef}>
           {/* Step indicator — only for the non-terminal wizard. */}
           {!isResolved && (
             <StepIndicator step={step} onSelect={setStep}
@@ -1225,7 +1226,7 @@ function ReviewModal({
               </div>
             )}
           </div>
-        </div>
+        </Scroller>
       </FocusedDialog>
     </div>
   );

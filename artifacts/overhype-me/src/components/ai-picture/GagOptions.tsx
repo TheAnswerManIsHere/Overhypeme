@@ -65,7 +65,7 @@ export function GagOptions({ step, who, gags, selectedGagId, onSelect, subjectNa
 
       <Dialog open={open !== null} onOpenChange={(o) => { if (!o) setOpenIndex(null); }}>
         {open && (
-          <DialogContent className="max-h-[90vh] max-w-3xl overflow-y-auto" data-testid="ai-picture-gag-dialog">
+          <DialogContent scrolls className="max-w-3xl" data-testid="ai-picture-gag-dialog">
             <DialogTitle>{label(openIndex!)}</DialogTitle>
             <DialogDescription data-testid="ai-picture-gag-description">
               {open.description

@@ -43,7 +43,7 @@ export function CollapsibleSection({
   }, [open, storageKey]);
 
   return (
-    <div className={`bg-card border border-border rounded-lg overflow-hidden ${className}`}>
+    <div className={`bg-card border border-border rounded-lg overflow-clip ${className}`}>
       <button
         type="button"
         onClick={() => setOpen((o) => !o)}

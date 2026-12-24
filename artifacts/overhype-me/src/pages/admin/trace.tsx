@@ -18,6 +18,7 @@ import { takeDownContent } from "@/lib/adminTakedown";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { BusyLabel } from "@/components/ui/BusyLabel";
+import { Scroller } from "@/components/ui/Scroller";
 
 interface ProvenanceRecord {
   id: number;
@@ -315,9 +316,9 @@ function RecordCard({ t }: { t: TracedRecord }) {
           {prompt && <Row label="Prompt"><span className="whitespace-pre-wrap">{prompt}</span></Row>}
           <details>
             <summary className="text-xs text-muted-foreground cursor-pointer">Every setting sent</summary>
-            <pre className="mt-1 text-[11px] font-mono bg-muted/30 border border-border rounded-sm p-2 overflow-x-auto whitespace-pre-wrap break-all">
+            <Scroller axis="y" as="pre" frame="mt-1 bg-muted/30 border border-border rounded-sm" className="text-[11px] font-mono p-2 whitespace-pre-wrap break-all">
               {JSON.stringify(req.request, null, 2)}
-            </pre>
+            </Scroller>
           </details>
         </div>
       )}

@@ -27,6 +27,7 @@ import { isReadOnlyNow, noteReadOnlyRefusal } from "@/lib/readOnlyNotice";
 import { ProfileCard } from "@/components/profile/ProfileGroup";
 import { PHOTO_UPLOAD_FAILED, failureCopy, throwFailure } from "@/lib/failure-copy";
 import { sizedPictureUrl } from "@/lib/pictureSize";
+import { Scroller } from "@/components/ui/Scroller";
 
 const BASE_URL = import.meta.env.BASE_URL ?? "/";
 
@@ -111,7 +112,7 @@ function ProfilePhotoThumbnailPicker({
       <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider mb-2">
         Pick from your uploads
       </p>
-      <div className="flex gap-2 overflow-x-auto pb-1">
+      <Scroller axis="x" className="flex gap-2 pb-1">
         {shown.map((u) => {
           const url = `${BASE_URL}api/storage/objects${u.objectPath.replace(/^\/objects/, "")}`;
           const isCurrent = isCurrentPhoto(u);
@@ -148,7 +149,7 @@ function ProfilePhotoThumbnailPicker({
             {isFetchingNextPage ? <Loader2 aria-label="Loading" className="mx-auto h-4 w-4 animate-spin" /> : isFetchNextPageError ? "Try again" : "More"}
           </button>
         )}
-      </div>
+      </Scroller>
       {needs}
     </div>
   );

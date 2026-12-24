@@ -59,7 +59,8 @@ export function ReportControl(props: Props) {
       {used && (
         <Dialog open={open} onOpenChange={setOpen}>
           <DialogContent
-            className="sm:max-w-md max-h-[90vh] overflow-y-auto"
+            scrolls
+            className="sm:max-w-md"
             data-testid="report-window"
             onCloseAutoFocus={(e) => { e.preventDefault(); buttonRef.current?.focus(); }}
           >

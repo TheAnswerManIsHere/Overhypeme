@@ -19,6 +19,7 @@ import {
 } from "@workspace/api-zod";
 import { renderHistoryApi } from "./gagApi";
 import { BusyLabel } from "@/components/ui/BusyLabel";
+import { Scroller } from "@/components/ui/Scroller";
 
 /** A render still queued or drawing: it shows a spinner, offers no draw, and can't be deleted. */
 export const IN_FLIGHT = new Set(["queued", "rendering"]);
@@ -185,7 +186,7 @@ function HistoryEntry({ entry: e, factLive, canDelete, onDelete }: { entry: Rend
 }
 
 function Json({ value }: { value: unknown }) {
-  return <pre className="text-[10px] bg-muted rounded-sm p-1.5 overflow-x-auto whitespace-pre-wrap break-all max-h-64">{JSON.stringify(value, null, 2)}</pre>;
+  return <Scroller axis="y" as="pre" frame="max-h-64 bg-muted rounded-sm" className="text-[10px] p-1.5 whitespace-pre-wrap break-all">{JSON.stringify(value, null, 2)}</Scroller>;
 }
 
 function EntryRecord({ entry: e, canDelete, onDelete }: { entry: RenderHistoryEntry; canDelete: boolean; onDelete: () => void }) {

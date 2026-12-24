@@ -16,6 +16,7 @@ import { CREDITS_REFRESH_MS, creditStatementQuery } from "@/components/account/c
 import { HYPIUM, hy } from "@/lib/creditWord";
 import { PricingLink } from "@/components/pricing/PricingLink";
 import { ProfileCard } from "@/components/profile/ProfileGroup";
+import { Scroller } from "@/components/ui/Scroller";
 
 const signed = (n: number): string => (n > 0 ? `+${n}` : n === 0 ? "±0" : `−${Math.abs(n)}`);
 
@@ -101,17 +102,10 @@ export function CreditsCard() {
           ) : (
             // A fixed-height box showing about five lines, scrolling inside for
             // more (launch Phase 17, increment 7; David's F56): the same height
-            // however few lines there are. Focusable so a keyboard can scroll
-            // it, and named for a screen reader. A fade sits on the box's bottom
-            // edge while there is more below, so it reads as scrollable on a
-            // phone, which hides scrollbars: it sticks to the bottom, and at
-            // the end of the list it lies under the last line, over nothing.
-            <ol
-              className="mt-4 h-[18.5rem] overflow-y-auto overscroll-contain divide-y divide-border border-y border-border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary after:pointer-events-none after:sticky after:bottom-0 after:block after:h-16 after:bg-gradient-to-t after:from-card after:to-transparent after:content-['']"
-              tabIndex={0}
+            // however few lines there are.
+            <Scroller axis="y" as="ol" frame="mt-4 h-[18.5rem] border-y border-border" className="overscroll-contain divide-y divide-border"
               aria-label="Your Hypium history"
-              data-testid="profile-credits-lines"
-            >
+              data-testid="profile-credits-lines">
               {data.lines.map((line) => {
                 const words = memberCreditLineWords(line);
                 const slug = line.picture?.slug ?? null;
@@ -130,7 +124,7 @@ export function CreditsCard() {
                   </li>
                 );
               })}
-            </ol>
+            </Scroller>
           )}
           {moreFailed ? (
             <div className="mt-3 flex flex-wrap items-center gap-3 text-sm">

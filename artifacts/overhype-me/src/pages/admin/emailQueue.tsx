@@ -16,6 +16,7 @@ import {
   Trash2,
   X,
 } from "lucide-react";
+import { Scroller } from "@/components/ui/Scroller";
 
 interface ErrorBoundaryState { hasError: boolean; message: string }
 
@@ -283,7 +284,7 @@ function EmailDetailModal({ row, onClose, onRetry, retrying, retryError }: Email
           </button>
         </div>
 
-        <div className="overflow-y-auto flex-1 px-5 py-4 space-y-4">
+        <Scroller axis="y" frame="min-h-0 flex-1" className="px-5 py-4 space-y-4">
           <div className="space-y-2">
             <DetailRow label="Recipient" value={<span className="font-mono">{row.to}</span>} />
             <DetailRow label="Subject" value={row.subject} />
@@ -368,9 +369,9 @@ function EmailDetailModal({ row, onClose, onRetry, retrying, retryError }: Email
             </div>
 
             {bodyTab === "text" && (
-              <pre className="text-xs text-foreground font-mono whitespace-pre-wrap break-words bg-muted/40 rounded-lg p-3 max-h-64 overflow-y-auto border border-border">
+              <Scroller axis="y" as="pre" frame="max-h-64 bg-muted/40 rounded-lg border border-border" className="text-xs text-foreground font-mono whitespace-pre-wrap break-words p-3">
                 {row.text || "—"}
-              </pre>
+              </Scroller>
             )}
 
             {bodyTab === "html" && row.html && htmlView === "rendered" && (
@@ -385,12 +386,12 @@ function EmailDetailModal({ row, onClose, onRetry, retrying, retryError }: Email
             )}
 
             {bodyTab === "html" && row.html && htmlView === "source" && (
-              <pre className="text-xs text-foreground font-mono whitespace-pre-wrap break-words bg-muted/40 rounded-lg p-3 max-h-64 overflow-y-auto border border-border">
+              <Scroller axis="y" as="pre" frame="max-h-64 bg-muted/40 rounded-lg border border-border" className="text-xs text-foreground font-mono whitespace-pre-wrap break-words p-3">
                 {row.html}
-              </pre>
+              </Scroller>
             )}
           </div>
-        </div>
+        </Scroller>
 
         {row.status === "failed" && (
           <div className="px-5 py-3 border-t border-border shrink-0 flex items-center gap-3">

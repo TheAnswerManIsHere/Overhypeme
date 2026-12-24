@@ -191,8 +191,8 @@ Both, because CI runs both. `e2e:smoke` is the route-load suite plus the
 page guard (`a11yGuard.spec.ts`: one visit to every page the router serves, by
 construct, holding each to an axe scan against a baseline that only shrinks,
 a Tab and Shift+Tab walk that fails on a hidden or unringed stop, a pointer-only
-control, a tab or radio group without arrow keys or a window that drops focus, and,
-on customer pages, every button's label staying inside it at phone width; Issue
+control, a tab or radio group without arrow keys or a window that drops focus, every
+area that scrolls showing it at computer and phone width, and, on customer pages, every button's label staying inside it at phone width; Issue
 #1596), the keyboard foundation (`a11yFoundation.spec.ts`) and
 the admin keyboard journeys (`a11yAdminJourneys.spec.ts`: every form and
 multi-step flow on the admin screens rebuilt after increment 2a, completed with

@@ -25,6 +25,7 @@ import { Link } from "wouter";
 import { AlertTriangle, Loader2 } from "lucide-react";
 import { AdminLayout } from "@/components/admin/AdminLayout";
 import { COMPARISON_SCORE_MAX, gagName, JUDGING_CATEGORIES, type JudgingCategoryKey } from "@workspace/api-zod";
+import { Scroller } from "@/components/ui/Scroller";
 
 interface JudgedRow {
   family: string;
@@ -182,7 +183,7 @@ function ScoresTable({ title, groups, families, testId }: { title: string; group
   return (
     <div className="space-y-1" data-testid={testId}>
       <h3 className="text-xs font-bold uppercase tracking-wide text-muted-foreground">{title}</h3>
-      <div className="overflow-x-auto">
+      <Scroller axis="x">
         <table className="text-xs border-collapse">
           <thead>
             <tr>
@@ -199,7 +200,7 @@ function ScoresTable({ title, groups, families, testId }: { title: string; group
             ))}
           </tbody>
         </table>
-      </div>
+      </Scroller>
     </div>
   );
 }
@@ -214,7 +215,7 @@ function ScoresTable({ title, groups, families, testId }: { title: string; group
 function JudgedTable({ label, rows, wording, onPromote }: { label: string; rows: JudgedRow[]; wording: boolean; onPromote?: (row: JudgedRow) => void }) {
   const asked = JUDGING_CATEGORIES.filter((c) => rows.some((r) => r.categories[c.key]?.count > 0));
   return (
-    <div className="rounded-sm border border-border bg-background p-3 space-y-1 overflow-x-auto" data-testid={`results-judged-${label}`}>
+    <Scroller axis="x" frame="rounded-sm border border-border bg-background" className="p-3 space-y-1" data-testid={`results-judged-${label}`}>
       <p className="text-xs font-bold uppercase tracking-wide text-muted-foreground">{label}</p>
       <table className="text-xs w-full">
         <thead>
@@ -253,7 +254,7 @@ function JudgedTable({ label, rows, wording, onPromote }: { label: string; rows:
           ))}
         </tbody>
       </table>
-    </div>
+    </Scroller>
   );
 }
 
@@ -365,7 +366,7 @@ function JudgedResultsView({ data }: { data: JudgedResults }) {
                       {p.renderPath ? ` · ${PATH_LABEL[p.renderPath] ?? p.renderPath}` : ""}{gagLabel(p.gagId, data.gagOrdinals)}
                       {p.picked ? " · picked to send" : ""}{p.broken ? " · broken" : ""}{p.lost ? " · could not be drawn" : ""}
                     </p>
-                    {p.promptText && <pre className="whitespace-pre-wrap break-words font-mono text-[11px] text-muted-foreground max-h-40 overflow-auto">{p.promptText}</pre>}
+                    {p.promptText && <Scroller axis="y" as="pre" frame="max-h-40" className="whitespace-pre-wrap break-words font-mono text-[11px] text-muted-foreground">{p.promptText}</Scroller>}
                   </li>
                 ))}
               </ul>

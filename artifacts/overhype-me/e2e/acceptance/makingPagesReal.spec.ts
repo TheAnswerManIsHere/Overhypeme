@@ -172,6 +172,8 @@ test("one press makes one thing: a double press, an Overhype followed slowly, an
       const attempt = sql("SELECT p.id FROM image_prompt_attempts p JOIN users u ON u.id = p.user_id WHERE u.email = :'email' AND member_request_id IS NOT NULL;", { email: twice.email });
       // Its state as it was while drawing: the real one may have finished by now.
       const state = (await (await page.request.get(`/api/member-pictures/${attempt}`)).json()) as { picture: Record<string, unknown> };
+      // The page that made it still asks after it every few seconds: gone before the slow read is set, so that it is the opened page's.
+      await page.goto("about:blank");
       let reads = 0;
       await page.route(new RegExp(`/api/member-pictures/${attempt}$`), async (r) => {
         reads += 1;

@@ -11,6 +11,7 @@ import { MEMBER_HELP_SEARCH_INDEX } from "@/generated/memberHelp/searchIndex";
 import { searchHelp } from "@/components/admin/helpSearch";
 import { Button } from "@/components/ui/Button";
 import { PRICING_PATH, pricingHrefHere } from "@/lib/pricingRoute";
+import { Scroller } from "@/components/ui/Scroller";
 
 /** A help page's title, in its text or pinned above it in the panel. */
 const TITLE = "font-display text-2xl font-bold uppercase tracking-wide text-foreground";
@@ -300,9 +301,9 @@ export function MemberHelpView({ page, section, onHelpNavigate, onLeave, surface
         )}
         {searchBox}
       </div>
-      <div ref={scrollRef} className="min-h-0 flex-1 space-y-5 overflow-y-auto overscroll-contain pt-4 short:pt-2" data-testid="member-help-scroll">
+      <Scroller axis="y" frame="min-h-0 flex-1" className="space-y-5 overscroll-contain pt-4 short:pt-2" ref={scrollRef} data-testid="member-help-scroll">
         {content}
-      </div>
+      </Scroller>
     </div>
   );
 }

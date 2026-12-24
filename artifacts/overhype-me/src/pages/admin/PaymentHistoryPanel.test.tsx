@@ -123,14 +123,12 @@ describe("PaymentHistoryPanel: the newest 5, then Show more, then Show older (Is
     render(<PaymentHistoryPanel />);
     await waitFor(() => expect(screen.getAllByTestId("payment-history-entry")).toHaveLength(5));
     expect(screen.getByTestId("payment-history-list").getAttribute("data-scrolls")).toBe("false");
-    expect(screen.queryByText(/Scroll inside the box/)).toBeNull();
     expect(screen.queryByTestId("payment-history-more")).toBeNull();
 
     fireEvent.click(screen.getByTestId("payment-history-show-more"));
     expect(screen.getAllByTestId("payment-history-entry")).toHaveLength(12);
     expect(fn).toHaveBeenCalledTimes(1);
     expect(screen.getByTestId("payment-history-list").getAttribute("data-scrolls")).toBe("true");
-    expect(screen.getByText(/Scroll inside the box/)).toBeTruthy();
     expect(screen.queryByTestId("payment-history-show-more")).toBeNull();
 
     fireEvent.click(screen.getByTestId("payment-history-more"));

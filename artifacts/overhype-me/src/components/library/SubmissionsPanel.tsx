@@ -21,6 +21,7 @@ import { Button } from "@/components/ui/Button";
 import { PausedWhenReadOnly } from "@/components/PausedWhenReadOnly";
 import { BusyLabel } from "@/components/ui/BusyLabel";
 import { rovingKeys, rovingTabIndex } from "@/lib/rovingFocus";
+import { Scroller } from "@/components/ui/Scroller";
 
 export type SubmissionType = "facts" | "comments";
 export type SubmissionStatus = "review" | "live" | "declined" | "gone";
@@ -163,7 +164,7 @@ export function SubmissionsPanel() {
       </div>
 
       {/* Status tabs */}
-      <div role="tablist" onKeyDown={rovingKeys} aria-label="Status" className="flex overflow-x-auto no-scrollbar gap-1 border-b border-border">
+      <Scroller axis="x" frame="border-b border-border" className="flex gap-1" role="tablist" onKeyDown={rovingKeys} aria-label="Status">
         {visibleStatuses.map((s) => {
           const active = s === status;
           const total = totals?.[s];
@@ -189,7 +190,7 @@ export function SubmissionsPanel() {
             </button>
           );
         })}
-      </div>
+      </Scroller>
 
       {/* Filter and sort */}
       <div className="flex gap-2 items-center">

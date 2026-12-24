@@ -3,6 +3,7 @@
  * @subsystem accounts-auth
  */
 import { useState } from "react";
+import { createPortal } from "react-dom";
 import { AlertCircle, CheckCircle, Loader2, Trash2, XCircle } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { FocusedDialog } from "@/components/FocusedDialog";
@@ -55,7 +56,8 @@ export function MemberDeleteDialog({ member, onCancel, onDeleted }: { member: Ad
     "Removing files, content and the account (facts stay, credited to a former member)",
   ];
 
-  return (
+  // On the page itself: the tab it is opened from scrolls, and a scrolling area's fade cuts off what is drawn inside it (ui/Scroller.tsx).
+  return createPortal(
     <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
       <FocusedDialog
         aria-label="Delete member"
@@ -135,6 +137,7 @@ export function MemberDeleteDialog({ member, onCancel, onDeleted }: { member: Ad
           </>
         )}
       </FocusedDialog>
-    </div>
+    </div>,
+    document.body,
   );
 }
