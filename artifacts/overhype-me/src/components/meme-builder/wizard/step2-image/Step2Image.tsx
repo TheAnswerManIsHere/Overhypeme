@@ -16,6 +16,7 @@ import { AiPictureSelector } from "./AiPictureSelector";
 import { AdjustTextSheet } from "./AdjustTextSheet";
 import { CaptionWhoControl, initialCaptionWho, type CaptionWho } from "./CaptionWhoControl";
 import { FRIEND_PRONOUNS_DEFAULT } from "@/lib/pronouns";
+import { wordsChangeWithPronouns } from "@/lib/render-fact";
 import { useCaptionLayout } from "../../captionLayout";
 import { AdvancedOptionsSheet } from "./AdvancedOptionsSheet";
 import { intelligentSplit } from "./sliders/splitLogic";
@@ -142,6 +143,7 @@ export function Step2Image({
   const { name, pronouns } = !signedIn
     ? opened
     : who === "someone" ? { name: friendName.trim(), pronouns: friendPronouns } : me;
+  const asksPronouns = useMemo(() => wordsChangeWithPronouns(factText), [factText]);
   // Someone Else needs their name before the meme can be made, and says so.
   const captionNameMissing = signedIn && who === "someone" && !name;
   const [textOptions, setTextOptions] = useState<MemeTextOptions>(state.textOptions ?? {});
@@ -359,6 +361,7 @@ export function Step2Image({
           onFriendName={setFriendName}
           friendPronouns={friendPronouns}
           onFriendPronouns={setFriendPronouns}
+          asksPronouns={asksPronouns}
         />
       )}
 

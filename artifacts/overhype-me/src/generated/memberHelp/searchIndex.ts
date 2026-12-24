@@ -194,7 +194,7 @@ export const MEMBER_HELP_SEARCH_INDEX: MemberHelpSearchEntry[] = [
     "doc": "making-memes",
     "section": "whose-name-goes-in-the-caption",
     "sectionTitle": "Whose name goes in the caption?",
-    "text": "Whose name goes in the caption? Choose Me to use your own name and pronouns. Choose Someone Else and type their name and pronouns to make the caption about a friend. The picture stays the one you chose."
+    "text": "Whose name goes in the caption? Choose Me to use your own name and pronouns. Choose Someone Else and type their name to make the caption about a friend. If the fact's words change with their pronouns, you're asked for those too. The picture stays the one you chose."
   },
   {
     "doc": "making-memes",
@@ -254,7 +254,7 @@ export const MEMBER_HELP_SEARCH_INDEX: MemberHelpSearchEntry[] = [
     "doc": "overhypes",
     "section": "what-are-fact-visual-interpretations",
     "sectionTitle": "What are Fact Visual Interpretations?",
-    "text": "What are Fact Visual Interpretations? Each one is a different way of picturing the same fact. The examples show someone else in the scene; yours will show the person or pet you chose. Tap one to see it larger and choose it."
+    "text": "What are Fact Visual Interpretations? Each one is a different way of picturing the same fact, shown side by side. The pictures are marked EXAMPLE because they star someone else; yours will show the person or pet you chose. Tap one to see it larger and choose it."
   },
   {
     "doc": "overhypes",

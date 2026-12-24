@@ -1,0 +1,47 @@
+{
+  "sections": {
+    "help/facts.md#What's the difference between Overhype me and Make a meme?": {
+      "sources": {
+        "artifacts/overhype-me/src/components/meme-builder/wizard/step2-image/Step2Image.tsx#Step2Image": "e6e60ae6b4646b50659be8a411379c0579c38e39bc668f60b90fb78a72f7f673"
+      }
+    },
+    "help/making-memes.md#How do I make a meme?": {
+      "sources": {
+        "artifacts/overhype-me/src/components/meme-builder/wizard/step2-image/Step2Image.tsx": "c8a4b4fffa4a51751dac4e0387289f9cec0ed2a63269415b56be6de8f2e11e96"
+      }
+    },
+    "help/making-memes.md#Whose name goes in the caption?": {
+      "sources": {
+        "artifacts/overhype-me/src/components/meme-builder/wizard/step2-image/CaptionWhoControl.tsx": "cfa8db8c85c8fb1e6ac416fdcf05d986961cb0ef0a5df663ccba4ccf5f568c7b",
+        "artifacts/overhype-me/src/components/meme-builder/wizard/step2-image/Step2Image.tsx": "c8a4b4fffa4a51751dac4e0387289f9cec0ed2a63269415b56be6de8f2e11e96"
+      },
+      "text": "874d9cd95f7d4cd69af5e7f1e1bbccb476334b83e96e71e1dc364fb10ee81bfd"
+    },
+    "help/making-memes.md#_intro": {
+      "sources": {
+        "artifacts/overhype-me/src/components/meme-builder/wizard/step2-image/Step2Image.tsx": "c8a4b4fffa4a51751dac4e0387289f9cec0ed2a63269415b56be6de8f2e11e96"
+      }
+    },
+    "help/overhypes.md#How do I make an Overhype?": {
+      "sources": {
+        "artifacts/overhype-me/src/components/ai-picture/GagOptions.tsx": "ab7a282aa0c831050afe5c775c92d8e5195ea1f2abdf813b77e6d926684fe12f"
+      }
+    },
+    "help/overhypes.md#What are Fact Visual Interpretations?": {
+      "text": "578a2a193a5357139e0d90f990cd55293db50aa0c3c3db7b5830e6dc4f3dc942",
+      "sources": {
+        "artifacts/overhype-me/src/components/ai-picture/GagOptions.tsx": "ab7a282aa0c831050afe5c775c92d8e5195ea1f2abdf813b77e6d926684fe12f"
+      }
+    },
+    "manual/6-meme-and-video-studio.md#Boundaries & known limitations": {
+      "sources": {
+        "artifacts/overhype-me/src/components/meme-builder/wizard/step2-image/Step2Image.tsx": "c8a4b4fffa4a51751dac4e0387289f9cec0ed2a63269415b56be6de8f2e11e96"
+      }
+    },
+    "manual/6-meme-and-video-studio.md#How it works > Building a background": {
+      "sources": {
+        "artifacts/overhype-me/src/components/meme-builder/wizard/step2-image/Step2Image.tsx": "c8a4b4fffa4a51751dac4e0387289f9cec0ed2a63269415b56be6de8f2e11e96"
+      }
+    }
+  }
+}

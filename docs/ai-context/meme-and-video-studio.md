@@ -49,8 +49,11 @@
   `pre-cut/stock-pexels`.
 - **Whose name the caption carries** (Q15): a signed-in builder offers Me,
   the account's own name and pronouns (the default), or Someone Else, with a
-  name and pronouns the member gives (`step2-image/CaptionWhoControl.tsx`),
-  as the Overhype page does, with no photo and no permission tick. It opens
+  name the member gives (`step2-image/CaptionWhoControl.tsx`), and pronouns
+  only when the fact's words change with them (`wordsChangeWithPronouns`).
+  The Overhype page always asks for both. A pronouns choice already made is
+  hidden, not cleared, and is still saved with the meme. No photo and no
+  permission tick. It opens
   as the unfinished meme left it, or on the caption an Overhype handed over, and
   sends it with the save as the meme's `name`
   and `pronouns`; `createMemeRecord` bakes those and falls back to the
