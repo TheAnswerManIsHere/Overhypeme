@@ -245,6 +245,38 @@ with nothing unsaved, and Forward (`fieldDrafts.test.ts`, `unsavedChanges.test.t
 Noticed by nothing, before or after: Save turning on when only spaces around a
 name change. Pressing it then stores the same name.
 
+### Google and Apple sign-in, `oauthJourney` (2026-12-24): 11 tests became 1
+
+45 faults. 11 tests took 69 seconds of test time on one machine; the 1 takes
+11. It runs in two jobs, on the ordinary site and under the enforced policy.
+
+| Kept, because nothing cheaper notices | Faults |
+|---|---|
+| Apple's answer, posted from another site, is let in | refused as coming from elsewhere; Apple asked for the other kind of answer |
+| The sign-in window moves the page on and closes | page not moved; window left open |
+| The page takes up the server's "Last used" mark | mark never read |
+
+The same journey also notices 21 faults a cheaper test notices too, because it
+goes from Profile's Connect Apple, through signing in with Apple, to a new
+Google account connected from the Library.
+
+Moved to unit tests, each seen to notice its fault: where each button of "Already
+have an account?" leads; the refusal of an unconfirmed address; the page a
+sign-in came from; "Last used" marking only the last method; when a password is
+asked for; the step's own sign-in returning to it
+(`SignInConnect.test.tsx`, `Login.test.tsx`, `linkedSignIn.test.ts`,
+`routes.oauth.link.test.ts`). So is **a session cookie Apple's return cannot
+carry**, which the new journey misses: it signs in with a password first, and
+that cookie is set elsewhere.
+
+Held by the locked `acceptance/verifyLinkSignsIn.spec.ts`: a new account made
+with Google and with Apple, which failed on both faults tried on it (Create does
+nothing; the new account not signed in).
+
+Not held any more: finishing set-up in a browser on an account whose address
+Google or Apple confirmed. The server's tests hold that it goes to set-up, which
+is the same screen `authJourney.spec.ts` finishes.
+
 ### Found along the way, not yet settled
 
 - `layoutStep.spec.ts`, 320 px with a public meme, stays green with the
