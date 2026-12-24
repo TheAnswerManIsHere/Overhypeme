@@ -148,24 +148,24 @@ export async function closeCelebrations(page: Page): Promise<void> {
     HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, type: string, ...rest: unknown[]) {
       return /webgl/.test(type) && !("__celebrationKit" in window) ? null : real.call(this, type, ...rest);
     } as typeof HTMLCanvasElement.prototype.getContext;
+    // Whether pressing Close closed it. A working Close takes it away during the press. One that ends by itself fades for longer
+    // than this waits (a turn of the page, however slow the machine), so its ending is never taken for the press's doing.
+    window.addEventListener("click", (e) => {
+      const button = e.target instanceof Element ? e.target.closest("button") : null, up = button?.closest('[role="dialog"][aria-label="Purchase complete"]');
+      if (up && button?.textContent === "Close") (window as { __closeDid?: Promise<boolean> }).__closeDid = new Promise((tell) => { setTimeout(() => tell(!up.isConnected)); });
+    }, true);
   });
   await page.addLocatorHandler(celebration(page), async (dialog) => {
-    // A press ends it at once (PI-7's 0.6 seconds, counted in the page, where a slow machine cannot stretch it): one still up
-    // after that has a Close that did nothing, though it will end by itself.
-    const closed = async (): Promise<void> => {
-      const left = await dialog.evaluateAll((up) => !up.length || new Promise<boolean>((tell) => { setTimeout(() => tell(up.every((d) => !d.isConnected)), 600); }));
-      if (!left) throw new Error("The purchase celebration's Close was pressed and did not close it");
-    };
     const reached = Date.now();
     const pressed = dialog.getByRole("button", { name: "Close" }).click(SOON).then(() => true, () => false);
     const gone = dialog.waitFor({ state: "hidden", ...SOON }).then(() => Date.now() - reached, () => Infinity);
-    if (await Promise.race([pressed, gone.then(() => false)])) return closed();
-    // One that ended by itself as we reached for Close has gone, which is all that was wanted.
-    if (await gone < 3_000) return;
-    // Every celebration ends by itself in time, so one that went later went because Close did not work, unless the press that
-    // closed it is only now being reported.
-    if (await Promise.race([pressed, page.waitForTimeout(3_000).then(() => false)])) return closed();
-    throw new Error("The purchase celebration's Close could not be pressed");
+    const landed = await Promise.race([pressed, gone.then(() => false)]);
+    const did = await page.evaluate(() => { const w = window as { __closeDid?: Promise<boolean> }, it = w.__closeDid; delete w.__closeDid; return it; });
+    if (did) return;
+    if (landed || did === false) throw new Error("The purchase celebration's Close was pressed and did not close it");
+    // One that ended by itself as we reached for Close has gone, which is all that was wanted. Every celebration ends by itself
+    // in time, so one that went later than that, unpressed, had a Close that could not be pressed.
+    if (await gone >= 3_000) throw new Error("The purchase celebration's Close could not be pressed");
   });
 }
 /** For a test about the celebration itself: leave it up. */
