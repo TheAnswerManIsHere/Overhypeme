@@ -314,19 +314,19 @@ Not held in a browser any more: ticking Fact of the Day at sign-up
 ### Coming back from an upgrade, L3 (2026-12-24): 56 locked tests became 54
 
 `acceptance/upgradeReturnRoute`, `upgradeReturnMaking`, `upgradeReturnForms` and
-`makingPagesReal`. 99 faults. On one machine with four workers, one run
+`makingPagesReal`. 104 faults. On one machine with four workers, one run
 of the 56 took 1,369 seconds of test time; two of the 54 took 1,239 and 1,345. The
 same tests vary by about a tenth from run to run there, so the only saving shown
 for certain is the one-minute test's. Every plan item keeps at
 least one test. `purchaseKit.ts` is unchanged.
 
-**Removed, because every step is another test's too.** No fault was noticed by
-either alone:
+**Removed, because every step is another test's too.** Every fault
+either noticed, a kept test notices:
 
 | Removed | Its faults are noticed by |
 |---|---|
 | A membership bought from an offer on the Overhype page (PI-1) | "a checkout that timed out" (PI-1), the same offer, purchase and page; "on return the locked feature works" (PI-2), which also reads what the page says |
-| A friend's Overhype after going Legendary (PI-6) | "a request nobody answered" (PI-6), the same Overhype, purchase and checks; "the permission tick" (PI-7) |
+| A friend's Overhype after going Legendary (PI-6) | "the permission tick" (PI-7), the same Overhype and purchase, which checks the whole restored Overhype now; before, losing its gag, pronouns or shape on an ordinary purchase was noticed only by the test removed |
 
 **Repaired, because a fault got past them:**
 
@@ -337,7 +337,7 @@ either alone:
 | Nothing is made by itself (MNC-3) | a restored Overhype making itself | leaves a choice on the Overhype page; before, there was nothing unfinished to restore |
 | An answer that was lost (MNC-3) | it comes back as a new request | presses Try again and needs it accepted; before, it pressed only if there was something to press |
 | A tick never carries, and its two "not carried back" twins (MNC-4) | the Overhype not coming back at all | needs the Overhype and its box back first; before, with no box it checked nothing |
-| A comment on a card far down (PI-10) | its fact not put first when the list no longer has it | the list never holds it on return; before, the shuffle did about half the time, and the fault was noticed in 1 run of 4 |
+| A comment on a card far down (PI-10) | its fact not put first when the list no longer has it | comes back twice, to a list without the fact and to one with it last; before, the shuffle chose, and the fault was noticed in 1 run of 4 |
 | Two tabs' refused photos (making pages MNC-8) | a photo following to another fact | waits after opening the upload, where the photo would appear; before, it waited first |
 
 Each repaired test passed unbroken and failed with its fault in.
@@ -346,8 +346,9 @@ Each repaired test passed unbroken and failed with its fault in.
 to between 12 and 26. The page's own clock is moved on instead of waiting. The page alone
 decides when to ask again, and the server read it asks has no clock in it
 (`membershipHypium`). The page must ask twice after the minute and still be
-waiting, and must find the Hypium within 45 seconds of its own time, the limit
-it had. It still notices the page giving up after a minute, and taking another
+waiting. From the delivery, the words must be gone within 45 seconds of the
+page's own time, the limit it had. A page that asks only every 57 seconds fails,
+as it did. It still notices the page giving up after a minute, and taking another
 grant for this one.
 
 **Each test closes the browsers it opens.** None did, so every earlier test's pages
