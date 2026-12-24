@@ -175,16 +175,19 @@ export async function closeCelebrations(page: Page): Promise<void> {
     const marked = page.evaluate((mark) => { for (const d of document.querySelectorAll('dialog, [role="dialog"]')) d.setAttribute("data-closing", mark); }, first);
     marked.catch(() => { /* the page has closed: said below, where it is waited for */ });
     const pressing = press(first);
-    // Looked at once, in one go, so what is up and whether it is the same one are the same moment's. Another is marked there too.
-    let looked: Promise<"none" | "same" | "another"> | undefined;
-    const look = () => looked ??= dialog.evaluateAll((found, { first, next }) => {
-      const up = found.filter((d) => { const { width, height } = d.getBoundingClientRect(); return width > 0 && height > 0; });
+    // One task in the page finds what is up, tells whether it is the same one, and marks another. `evaluateAll` would not do: it
+    // finds first and asks after, and a celebration can go in between.
+    const look = () => page.evaluate(({ first, next }) => {
+      const up = [...document.querySelectorAll('dialog, [role="dialog"]')].filter((d) => d.getAttribute("aria-label") === "Purchase complete" && d.checkVisibility({ visibilityProperty: true }));
       if (!up.length) return "none";
       if (up.some((d) => d.getAttribute("data-closing") === first)) return "same";
       for (const d of up) d.setAttribute("data-closing", next);
       return "another";
     }, { first, next });
-    const up = await Promise.race([pressing.then(look), page.waitForTimeout(3_000).then(look)]);
+    await Promise.race([pressing, page.waitForTimeout(3_000)]);
+    let up = await look();
+    // None, unless Playwright sees one: then one has come since, or is named in a way the look does not know, which must not pass.
+    while (up === "none" && await dialog.isVisible()) up = await look();
     await marked;
     if (up === "same") return closedBy(first, pressing);
     const closed = await did(first);

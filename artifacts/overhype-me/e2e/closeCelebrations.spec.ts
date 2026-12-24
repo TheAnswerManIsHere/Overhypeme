@@ -9,8 +9,8 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { celebration, closeCelebrations } from "./acceptance/purchaseKit";
 
-/** ready: when Close can be pressed; works: whether that closes it; ends: when, if ever, it ends by itself, after the press for `afterPress`; twice: two Close buttons; frame: how long each frame takes to draw; next: another celebration follows one that ended by itself, and its Close works, or cannot be pressed. */
-interface StandIn { ready?: number; works?: boolean; ends?: number; afterPress?: boolean; twice?: boolean; frame?: number; next?: "works" | "stuck" }
+/** ready: when Close can be pressed; works: whether that closes it; ends: when, if ever, it ends by itself, after the press for `afterPress`; twice: two Close buttons; frame: how long each frame takes to draw; next: another celebration follows one that ended by itself, and its Close works, or cannot be pressed; swap: it gives way to that one as the helper looks, after three seconds, at what is up. */
+interface StandIn { ready?: number; works?: boolean; ends?: number; afterPress?: boolean; twice?: boolean; frame?: number; next?: "works" | "stuck"; swap?: boolean }
 
 /** The helper, called on a stand-in as Playwright calls it: directly, because a failure inside Playwright's own call ends the test. */
 async function reach(page: Page, o: StandIn): Promise<void> {
@@ -19,7 +19,7 @@ async function reach(page: Page, o: StandIn): Promise<void> {
   await closeCelebrations(page);
   await page.route("http://celebration.test/", (r) => r.fulfill({ contentType: "text/html", body: "<!doctype html><title>Stand-in</title>" }));
   await page.goto("http://celebration.test/");
-  await page.evaluate(({ ready = 0, works = false, ends, afterPress = false, twice = false, frame = 0, next }) => {
+  await page.evaluate(({ ready = 0, works = false, ends, afterPress = false, twice = false, frame = 0, next, swap = false }) => {
     // As the real one does (stage.ts): Close takes it away during the press, and by itself it fades, out of reach, for 320 ms.
     const up = document.createElement("dialog");
     up.setAttribute("role", "dialog");
@@ -44,6 +44,13 @@ async function reach(page: Page, o: StandIn): Promise<void> {
     }
     document.body.append(up);
     up.showModal();
+    // Playwright's own waiting looks from a world of its own, so only the helper's look is seen here.
+    if (swap) setTimeout(() => {
+      document.querySelectorAll = ((what: string) => {
+        if (up.isConnected) queueMicrotask(() => { up.remove(); follow(); });
+        return Document.prototype.querySelectorAll.call(document, what);
+      }) as typeof document.querySelectorAll;
+    }, 2_000);
     if (ends !== undefined) setTimeout(end, ends);
     const draw = () => { for (const from = performance.now(); performance.now() - from < frame;); if (up.isConnected) requestAnimationFrame(draw); };
     if (frame) requestAnimationFrame(draw);
@@ -76,6 +83,7 @@ for (const [broken, o, why] of [
   ["does nothing, though the celebration starts to end by itself at that moment", { afterPress: true }, /was pressed and did not close it/],
   ["cannot be pressed, though the celebration ends by itself later and one that can be closed follows", { ready: NEVER, ends: 5_000, next: "works" }, /Timeout/],
   ["cannot be pressed on the one that takes the first one's place", { ready: NEVER, ends: 1_500, next: "stuck" }, /Timeout/],
+  ["cannot be pressed, though another takes the celebration's place just as it is looked at", { ready: NEVER, next: "works", swap: true }, /Timeout/],
   ["is there twice, though the celebration ends by itself soon", { twice: true, works: true, ends: 1_000 }, /strict mode violation/],
 ] as const) {
   test(`a Close that ${broken} is a failure`, async ({ page }) => {
