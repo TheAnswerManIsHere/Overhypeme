@@ -262,25 +262,6 @@ test.describe("on a phone, by touch", () => {
     expect((await boxOf(cardOf(page, 9102))).y).toBeLessThan(nav - 8);
   });
 
-  for (const when of ["mid-glide", "at rest"] as const) {
-    test(`pictures arriving ${when}, a card above growing, never move the swipe's landing`, async ({ page }) => {
-      let arrive!: () => void;
-      await open(page, PHONE, { shapes: { 9100: "landscape", 9101: "landscape" }, gate: new Promise<void>((r) => { arrive = r; }) });
-      await swipe(page, 700, 560);
-      await rests(page, 9101);
-      await swipe(page, 700, 560);
-      if (when === "at rest") await rests(page, 9102);
-      else expect(await restingCard(page)).not.toBe("9102"); // still gliding
-      arrive();
-      await expect(cardOf(page, 9100)).toHaveAttribute("data-picture-side", "bottom");
-      await rests(page, 9102);
-      await page.waitForTimeout(600); // the spring's tail is under a pixel by now
-      const y = await scrollY(page);
-      await page.waitForTimeout(500);
-      expect(Math.abs((await scrollY(page)) - y)).toBeLessThan(2);
-    });
-  }
-
   test("a fact counts as seen once its words are on screen, not when its card is only mounted, even after a late picture changes the card's layout", async ({ page }) => {
     const seen = () => page.evaluate(() => JSON.parse(localStorage.getItem("overhype_seen_facts") ?? "[]") as number[]);
     let arrive!: () => void;
@@ -343,11 +324,9 @@ test.describe("on a desktop", () => {
 
   // The list settles 140 ms after a scroll, so a reader who pauses longer than that between two Tabs
   // meets it on every one that scrolled the page.
-  for (const { what, height, facts, until } of [
-    { what: "a low laptop screen", height: 620, facts: FACTS, until: "9102" },
-    { what: "a list of two short facts", height: 900, facts: [factDetail({ id: 501, text: "{NAME} counted to infinity.", hashtags: ["math"] }), factDetail({ id: 502, text: "{NAME} can slam a revolving door.", hashtags: ["doors"] })], until: "none" },
-  ]) test(`a control that Tab or Shift+Tab reaches stays on screen after a pause, on ${what} (Issue #2216)`, async ({ page }) => {
-    await open(page, { width: DESKTOP.width, height }, { facts });
+  // Two short facts noticed every fault that a long list did, on a desktop and on a low laptop screen, and one more.
+  test("a control that Tab or Shift+Tab reaches stays on screen after a pause (Issue #2216)", async ({ page }) => {
+    await open(page, DESKTOP, { facts: [factDetail({ id: 501, text: "{NAME} counted to infinity.", hashtags: ["math"] }), factDetail({ id: 502, text: "{NAME} can slam a revolving door.", hashtags: ["doors"] })] });
     await page.getByTestId("hero-fact-card").first().locator("a, button").first().focus();
     /** Presses a key, waits until the page has been still for longer than the list's own wait, and says how the focused control stands. */
     const after = async (key: string) => {
@@ -370,16 +349,16 @@ test.describe("on a desktop", () => {
       }, from);
     };
     const lost: string[] = [];
-    const walk = async (key: string, until: string) => {
+    const walk = async (key: string, until?: string) => {
       for (let i = 0; i < 60; i++) {
         const f = await after(key);
         if (f.card && !f.shown) lost.push(`${key} to "${f.name}" on ${f.card}, at ${f.top}`);
         if (!f.card || f.card === until) return;
       }
-      throw new Error(`${key} never reached ${until}`);
+      throw new Error(`${key} never left the list`);
     };
-    await walk("Tab", until);
-    await walk("Shift+Tab", String(facts[0]!.id));
+    await walk("Tab"); // through both facts and out of the list
+    await walk("Shift+Tab", "501");
     expect(lost).toEqual([]);
   });
 

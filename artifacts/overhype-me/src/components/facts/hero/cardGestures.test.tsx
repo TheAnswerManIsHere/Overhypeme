@@ -48,6 +48,7 @@ beforeEach(() => {
   vi.stubGlobal("innerHeight", SCREEN);
   vi.spyOn(window, "scrollY", "get").mockImplementation(() => y);
   vi.spyOn(window, "scrollTo").mockImplementation(((_x: number, to: number) => put(to)) as never);
+  vi.spyOn(window, "scrollBy").mockImplementation(((_x: number, by: number) => put(y + by)) as never);
   vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockImplementation(function (this: HTMLElement) { return this.dataset.bar ? BAR : 0; });
   vi.spyOn(document.documentElement, "scrollHeight", "get").mockReturnValue(20_000);
   vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (this: Element) {
@@ -55,6 +56,7 @@ beforeEach(() => {
     if ((this as HTMLElement).dataset?.testid === "hero-fact-list" || !card) return new DOMRect(0, first - y, 680, CARD);
     const i = Number((card as HTMLElement).dataset.card) - 1;
     const above = grown.slice(0, i).reduce((a, b) => a + b, 0);
+    if (this.tagName === "BUTTON") return new DOMRect(0, first + i * PITCH + above + 370 - y, 100, 30); // the action row, at the card's foot
     return new DOMRect(0, first + i * PITCH + above - y, 680, CARD + (grown[i] ?? 0));
   });
 });
@@ -226,6 +228,47 @@ describe("with a fact's comments open", () => {
     grown = [120, 300]; // a picture above, though, moves the card and the page with it
     resized();
     expect(y).toBe(rest(1) + 120);
+  });
+});
+
+// A browser that keeps the reader's place by itself (Chromium's scroll anchoring) hides both of these; Safari has none.
+describe("a picture arriving late in a card above, which grows", () => {
+  it("leaves the fact at rest where it was", () => {
+    open(12, 0);
+    clicks(2, 40);
+    expect(resting()).toBe(2);
+    grown = [120, 0];
+    resized();
+    wait(1500);
+    expect(y).toBe(rest(2) + 120);
+  });
+
+  it("mid-glide, the glide still lands on its fact", () => {
+    open(12, 1);
+    clicks(1, 100);
+    grown = [120, 0];
+    resized();
+    // Read as the glide ends, before the list's own settling could put it right.
+    for (let still = 0, last = y; still < 4; last = y) { wait(16); still = y === last ? still + 1 : 0; }
+    expect(y).toBe(rest(2) + 120);
+  });
+});
+
+describe("a control the Tab key reaches (Issue #2216)", () => {
+  /** Tab lands on fact `i`'s Share button; `:focus-visible` is the browser's to say. */
+  function tabTo(i: number) {
+    const button = document.querySelectorAll("button")[i]!;
+    vi.spyOn(button, "matches").mockReturnValue(true);
+    button.dispatchEvent(new FocusEvent("focusin", { bubbles: true }));
+  }
+  it("behind the bars comes out from behind them, and no further, where its card is taller than the screen", () => {
+    vi.stubGlobal("innerHeight", 520); // 320px between the bars and the foot, for a card of 410
+    open(12, 0);
+    put(410); // the first card's Share button, 370px down it, is behind the bars
+    tabTo(0);
+    wait(1500);
+    const top = document.querySelector("button")!.getBoundingClientRect().top;
+    expect(top).toBe(BAR + 12);
   });
 });
 
