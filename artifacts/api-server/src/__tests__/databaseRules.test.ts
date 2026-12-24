@@ -91,6 +91,16 @@ describe("child-safety records", () => {
     await db.refused(/match_source/, "INSERT INTO ncmec_reports (match_source, evidence_uri) VALUES ('rumour', $1)", [EVIDENCE]);
   });
 
+  rule("a report names a preserved picture that exists, each has one report, and both record only a known origin", async (db) => {
+    const picture = await db.id("INSERT INTO quarantined_memes (evidence_object_path, source, content_origin) VALUES ($1, 'arachnid', 'generated')", [EVIDENCE]);
+    const report = "INSERT INTO ncmec_reports (match_source, evidence_uri, quarantine_id, content_origin) VALUES ('arachnid', $1, $2, $3)";
+    await db.run(report, [EVIDENCE, picture, "user_upload"]);
+    await db.refused(/UQ_ncmec_reports_quarantine/, report, [EVIDENCE, picture, null]);
+    await db.refused(/ncmec_reports_quarantine_id_fk/, report, [EVIDENCE, "2147483646", null]);
+    await db.refused(/ncmec_reports_content_origin/, report, [EVIDENCE, null, "guess"]);
+    await db.refused(/quarantined_memes_content_origin/, "UPDATE quarantined_memes SET content_origin = 'guess' WHERE id = $1", [picture]);
+  });
+
   rule("the audit ledger admits every action the code can write, and no other", async (db) => {
     const entry = "INSERT INTO ncmec_safety_audit_log (actor_label, action) VALUES ('t', $1)";
     for (const action of NCMEC_AUDIT_ACTIONS) await db.run(entry, [action]);
