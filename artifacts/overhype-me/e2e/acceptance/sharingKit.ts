@@ -54,7 +54,7 @@ export type Sheet = "files" | "links" | "none";
 /** What becomes of the next hand-off: sent, dismissed, refused by the phone, or never answered. */
 export type Answer = "sent" | "dismissed" | "refused" | "silent";
 
-export interface HandedOver { url: string | null; text: string | null; title: string | null; file: { name: string; type: string; bytes: string } | null }
+export interface HandedOver { url: string | null; text: string | null; title: string | null; files: Array<{ name: string; type: string; bytes: string }> }
 
 /** Everything handed to the sheet so far, in order. */
 export const handedOver = (page: Page): Promise<HandedOver[]> => page.evaluate(() => (window as unknown as { __handedOver?: HandedOver[] }).__handedOver ?? []);
@@ -78,10 +78,9 @@ function installSheet({ sheet, platform, touchPoints }: { sheet: Sheet; platform
     if (!tap?.isTrusted || tap.type !== "click") throw new DOMException("Must be handling a user gesture to perform a share request.", "NotAllowedError");
     if (refusesFiles(d)) throw new TypeError("This browser shares no files.");
     const answer = w.__sheetAnswer;
-    const file = d.files?.[0];
-    const seen = { url: d.url ?? null, text: d.text ?? null, title: d.title ?? null, file: file ? { name: file.name, type: file.type, bytes: "" } : null };
-    if (file) seen.file!.bytes = Array.from(new Uint8Array(await file.arrayBuffer()), (b) => b.toString(16).padStart(2, "0")).join("");
-    w.__handedOver.push(seen);
+    const hex = async (f: File) => Array.from(new Uint8Array(await f.arrayBuffer()), (b) => b.toString(16).padStart(2, "0")).join("");
+    const files = await Promise.all((d.files ?? []).map(async (f) => ({ name: f.name, type: f.type, bytes: await hex(f) })));
+    w.__handedOver.push({ url: d.url ?? null, text: d.text ?? null, title: d.title ?? null, files });
     if (answer === "dismissed") throw new DOMException("Share canceled", "AbortError");
     if (answer === "refused") throw new DOMException("The share could not be started.", "DataError");
     if (answer === "silent") await new Promise(() => undefined);
@@ -91,9 +90,9 @@ function installSheet({ sheet, platform, touchPoints }: { sheet: Sheet; platform
 // ── The pictures' bytes ──────────────────────────────────────────────
 
 const JPEG = fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), "../capture/fixtures/framing-chart.jpg"));
-/** One picture that opens anywhere, its bytes ending in which version it is. */
-const version = (name: string): Buffer => Buffer.concat([JPEG, Buffer.from(`version:${name}`)]);
-export const bytesOf = (name: PictureVersion): string => version(name).toString("hex");
+/** A picture that opens anywhere, its bytes ending in whose it is and which version. */
+const version = (slug: string, name: string): Buffer => Buffer.concat([JPEG, Buffer.from(`${slug}:${name}`)]);
+export const bytesOf = (i: { slug: string }, name: PictureVersion): string => version(i.slug, name).toString("hex");
 export type PictureVersion = "own" | "full" | "small" | "original";
 
 export interface Pictures {
@@ -114,8 +113,9 @@ async function servePictures(context: BrowserContext): Promise<Pictures> {
     const size = url.searchParams.get("size");
     const name: PictureVersion = /\/(ai-user|ai-picture|storage)\/|\/original$/.test(url.pathname) && !size ? "original"
       : url.pathname.endsWith("/full") ? "full" : size && size !== "screen" ? "small" : "own";
+    const slug = url.pathname.match(/^\/api\/(?:memes|overhypes)\/([^/]+)\/(?:image|full|original)$/)?.[1] ?? url.pathname;
     // Closed since: nobody is waiting for it.
-    return r.fulfill({ status: 200, contentType: "image/jpeg", headers: { "cache-control": "no-store" }, body: version(name) }).catch(() => undefined);
+    return r.fulfill({ status: 200, contentType: "image/jpeg", headers: { "cache-control": "no-store" }, body: version(slug, name) }).catch(() => undefined);
   });
   return state;
 }
@@ -222,6 +222,14 @@ export async function copiedLink(page: Page): Promise<string> {
   await choice.copy(page).click();
   await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toMatch(/^http/);
   return page.evaluate(() => navigator.clipboard.readText());
+}
+
+/** The address each network's button opens, with nothing sent to the network. */
+export async function networkOpens(page: Page, name: (typeof NETWORKS)[number]): Promise<string> {
+  await page.evaluate(() => { const w = window as unknown as { __opened: string }; w.__opened = ""; window.open = (url) => { w.__opened = String(url); return null; }; });
+  await choice.network(page, name).click();
+  await expect.poll(() => page.evaluate(() => (window as unknown as { __opened: string }).__opened), `${name} opens its own window`).not.toBe("");
+  return page.evaluate(() => (window as unknown as { __opened: string }).__opened);
 }
 
 /** The choices are in this order, for the eye and for the keyboard. */

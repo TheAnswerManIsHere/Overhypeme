@@ -12,10 +12,10 @@ import fs from "node:fs";
 import type { Browser, Page } from "@playwright/test";
 import { ogShellUrl } from "../../../../cloudflare/og-router/src/ogShellPath";
 import { obligation, test } from "./fixture";
-import { waitForEmailLink } from "../helpers/mailSink";
+import { capturedEmails, waitForEmailLink } from "../helpers/mailSink";
 import {
   KINDS, NETWORKS, bytesOf, choice, copiedLink, expect, fact, forSam, handedOver, inOrder, item, makePrivateElsewhere, nextAnswer,
-  openFactShare, openShare, recorded, shareWindow, sql, visit, type DeviceName, type Item,
+  networkOpens, openFactShare, openShare, recorded, shareWindow, sql, visit, type DeviceName, type Item,
 } from "./sharingKit";
 import { makeAccount } from "./walkRemovalsKit";
 
@@ -26,6 +26,13 @@ const HANDHELD: DeviceName[] = ["iPhone", "iPad", "Android"];
 
 async function noNetworks(page: Page): Promise<void> {
   for (const n of NETWORKS) await expect(choice.network(page, n), `no ${n} button`).toHaveCount(0);
+}
+
+/** The link to `path` within a longer text, an email or a network's address, whole and as it stands there. */
+function linkIn(text: string, path: string): string {
+  const found = text.match(new RegExp(`https?://(?:(?!https?://)[^\\s"'<>])*${path}[^\\s"'<>]*`))?.[0];
+  if (!found) throw new Error(`no link to ${path} in: ${text.slice(0, 300)}`);
+  return found;
 }
 
 /** The item's link as it is handed out: its own address, marked as shared. */
@@ -59,7 +66,7 @@ test("on a phone or tablet, Share on a meme or an Overhype offers the link and t
 });
 
 test("Share the picture hands over the picture its page shows and nothing else; Send the link hands over the item's link", async ({ browser }) => {
-  test.setTimeout(90_000);
+  test.setTimeout(150_000);
   const items = KINDS.map((k) => item(k));
   const { page } = await visit(browser, "iPhone", "files");
   await obligation("PI-2", async () => {
@@ -69,9 +76,11 @@ test("Share the picture hands over the picture its page shows and nothing else; 
       await choice.picture(page).click();
       await expect.poll(async () => (await handedOver(page)).length, `${i.kind}: the sheet opened`).toBe(1);
       const [picture] = await handedOver(page);
-      expect(picture!.file?.bytes === bytesOf("own"), "the picture its page shows: not the larger, a smaller or the unmarked one").toBe(true);
-      expect(picture!.file!.type).toBe("image/jpeg");
-      expect(picture!.file!.name, "a name that says what it is").toMatch(/\.jpe?g$/);
+      expect(picture!.files, "one file").toHaveLength(1);
+      const [file] = picture!.files;
+      expect(file!.bytes === bytesOf(i, "own"), "the picture its page shows: not another item's, the larger, a smaller or the unmarked one").toBe(true);
+      expect(file!.type).toBe("image/jpeg");
+      expect(file!.name, "a name that says what it is").toMatch(/\.jpe?g$/);
       expect([picture!.url, picture!.text, picture!.title].filter(Boolean), "no link and no words").toEqual([]);
 
       await openShare(page, i);
@@ -79,7 +88,24 @@ test("Share the picture hands over the picture its page shows and nothing else; 
       await expect.poll(async () => (await handedOver(page)).length).toBe(1);
       const [link] = await handedOver(page);
       expectItemLink(link!.url, i);
-      expect(link!.file).toBeNull();
+      expect(link!.files).toEqual([]);
+    }
+
+    // A member's, on record only once the phone has taken it.
+    const member = await visit(browser, "iPhone", "files", makeAccount(sql, "free"));
+    for (const i of items) {
+      await openShare(member.page, i);
+      await expect(choice.picture(member.page)).toBeEnabled();
+      for (const [n, answer] of (["dismissed", "refused"] as const).entries()) {
+        await nextAnswer(member.page, answer);
+        await choice.picture(member.page).click();
+        await expect.poll(async () => (await handedOver(member.page)).length).toBe(n + 1);
+      }
+      await member.page.waitForTimeout(1_000);
+      expect(recorded(i), `${i.kind}: dismissed, then refused`).toBe("");
+      await nextAnswer(member.page, "sent");
+      await choice.picture(member.page).click();
+      await expect.poll(() => recorded(i), `${i.kind}: handed off`).toBe("web_share");
     }
   });
 });
@@ -112,7 +138,7 @@ test("while the picture is fetched its button says so and the rest works; a fail
       await expect(page.getByText("The picture couldn't be shared.").first()).toBeVisible();
       await nextAnswer(page, "sent");
       await choice.link(page).click();
-      await expect.poll(async () => (await handedOver(page)).map((h) => (h.file ? "picture" : "link"))).toEqual(["picture", "link"]);
+      await expect.poll(async () => (await handedOver(page)).map((h) => (h.files.length ? "picture" : "link"))).toEqual(["picture", "link"]);
     }
     await context.close();
 
@@ -175,11 +201,20 @@ test("a private meme or Overhype offers no Share on any tile, and a screen from 
         const read = new RegExp(`/api/${kind === "meme" ? "memes" : "overhypes"}/${stale.slug}$`);
         await page.route(read, async (r) => { if (first === "the picture") await held; await r.continue().catch(() => undefined); });
         pictures.fetches = first === "the picture" ? "served" : "held";
+        // The picture, if Share fetches it before it knows; one that waits for the answer never asks.
+        const arrived = page.waitForResponse((r) => r.url().includes(`/${stale.slug}/image`) && r.request().resourceType() !== "image", { timeout: 3_000 })
+          .then((r) => r.finished()).catch(() => undefined);
         await tileOf(page, stale).getByTestId("tile-share").click();
         if (first === "the picture") {
           await expect(shareWindow(page)).toBeVisible();
-          // Whatever it says meanwhile, nothing leaves before the answer.
-          await choice.picture(page).click({ force: true, timeout: 1_000 }).catch(() => undefined);
+          await arrived;
+          await page.waitForTimeout(300);
+          for (const c of [choice.picture(page), choice.link(page)]) {
+            await expect(c, "still there, with the answer outstanding").toBeVisible();
+            await c.dispatchEvent("click");
+            await c.click({ force: true });
+          }
+          await page.waitForTimeout(300);
           expect(await handedOver(page), "nothing leaves before the answer").toEqual([]);
           answer();
         }
@@ -261,6 +296,7 @@ test("every link handed out opens its item, shows its rich preview, and has its 
       await expect(fresh.page.getByRole("button", { name: "Share", exact: true })).toBeVisible();
       expect(fresh.opened(), "counted once a session").toBe(1);
       await fresh.page.context().close();
+      for (const n of NETWORKS) expectItemLink(linkIn(decodeURIComponent(await networkOpens(page, n)), i.link), i);
     }
     const factId = fact();
     await openFactShare(page, factId);
@@ -329,7 +365,8 @@ test("email still goes by our invite, asks someone signed out for the CAPTCHA, a
     await choice.email(member.page).fill(to);
     const send = shareWindow(member.page).getByRole("button", { name: "Send meme" });
     await send.click();
-    expectItemLink(`${await waitForEmailLink({ to, linkPath: i.link, since, tokenless: true })}?s=1`, i);
+    await waitForEmailLink({ to, linkPath: i.link, since, tokenless: true });
+    expectItemLink(linkIn(capturedEmails(to).at(-1)!.text, i.link), i);
     await member.context.close();
 
     const visitor = await visit(browser, "iPhone", "files");
@@ -440,7 +477,9 @@ test("anyone who may share a public meme or Overhype can download it from Share,
         const saved = await saving;
         expect(saved.suggestedFilename(), `${who}, ${i.kind}: named for what it is`).toMatch(/\.jpe?g$/);
         const bytes = fs.readFileSync(await saved.path()).toString("hex");
-        expect([bytesOf("full"), bytesOf("own")].includes(bytes), "the picture, never the unmarked one or a small copy").toBe(true);
+        expect([bytesOf(i, "full"), bytesOf(i, "own")].includes(bytes), "this item's picture, never the unmarked one or a small copy").toBe(true);
+        await page.waitForTimeout(500);
+        expect(recorded(i), "a download is not a share").toBe("");
         await context.close();
       }
     }
