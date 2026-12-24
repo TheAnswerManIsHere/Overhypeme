@@ -13,6 +13,13 @@
 
 ---
 
+### 2026-12-23 · A PR keeps its test results when an unrelated locked test changes (Issue #1971, Q5)
+
+- **Decision:** David, *"q5 1"*: an unrelated new or changed locked test may first run against the combined code right after a merge, not before it. `Lock drift: disjoint` in [`overlay-declarations.md`](overlay-declarations.md) switches it on.
+- **Why:** each change to any feature's locked tests restarted every open PR that owed results, 20 times in 50 merges on 2026-12-23.
+- **Accepted with it:** two unrelated changes that clash through shared code can sit on `main` until its own run finishes. Publishing stays separate.
+- **Where the rule is:** `planning-contract.md` section 9; the reasoning is KITT's `PLAN_LOCK_DRIFT.md`.
+
 ### 2026-12-23 · A page's list of facts moves one fact at a time (Issue #2202)
 
 - **Decision:** Liked Facts and approved Submissions in Library, a creator's Facts tab and facts-only search results move one fact per swipe, wheel click, trackpad flick or key, as the Facts page does. The page scrolls normally until the facts reach the top, a scroll that began above keeps its momentum and settles on the nearest fact, and a gesture outward from the first or last fact is the page's own at once.
