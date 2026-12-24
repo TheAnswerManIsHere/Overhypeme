@@ -20,6 +20,8 @@ test.describe.configure({ mode: "parallel", timeout: 240_000 });
 const FIVE = [0, 1, 2, 3, 4];
 /** Quiet enough to be nothing at all. */
 const SILENT = 0.0002;
+/** Loud enough to be the music, which reaches 0.026 here. A show's own low roar reaches 0.0013 without it, and must not pass for it. */
+const MUSIC = 0.005;
 /** A moment of the wait with no change of phrase due for several seconds. */
 const MID_PHRASE = 22_000;
 /** Two runs with the same input may differ by this share of the frame; a gesture must beat it clearly. */
@@ -192,7 +194,7 @@ for (const ordinal of FIVE) {
     const s = await Screen.prepare(page, [first, untouched, tapped]);
     await s.open();
     await obligation("PI-4", async () => {
-      expect((await s.listen(1200)).rms, "music").toBeGreaterThan(SILENT * 5);
+      expect((await s.listen(1200)).rms, "music").toBeGreaterThan(MUSIC);
       // Without its music, the show's own sound: two taps, far enough apart that the first has died away, each against the same moments of an untouched run.
       s.audioAnswer = "hold";
       const heard = async (d: Drawing, touch: () => Promise<void>) => {
@@ -247,7 +249,7 @@ test("everything falls silent once the picture is ready, and stays silent", asyn
   const s = await Screen.prepare(page, [drawing()]);
   await s.open();
   await obligation("PI-4", async () => {
-    expect((await s.listen(1000)).rms).toBeGreaterThan(SILENT * 5);
+    expect((await s.listen(1000)).rms).toBeGreaterThan(MUSIC);
     await s.finish();
     await s.listen(4000);
     for (let i = 0; i < 2; i++) { expect((await s.listen(800, () => s.tap())).rms).toBeLessThan(SILENT); }
@@ -271,7 +273,7 @@ test("leaving the screen stops all of it", async ({ page }) => {
   const s = await Screen.prepare(page, [drawing()]);
   await s.open();
   await obligation("PI-4", async () => {
-    expect((await s.listen(1000)).rms).toBeGreaterThan(SILENT * 5);
+    expect((await s.listen(1000)).rms).toBeGreaterThan(MUSIC);
     const arrive = await s.leave();
     await s.listen(600);
     expect((await s.listen(800)).rms, "while the next page loads").toBeLessThan(SILENT);
@@ -304,7 +306,7 @@ test("mute silences it, and is remembered for the next picture and after a reloa
   await s.open(one);
   await obligation("PI-5", async () => {
     await expect(s.mute).toBeVisible();
-    expect((await s.listen(1000)).rms).toBeGreaterThan(SILENT * 5);
+    expect((await s.listen(1000)).rms).toBeGreaterThan(MUSIC);
     await expect(s.mute).toHaveAttribute("aria-pressed", "false");
     await s.mute.click();
     await s.listen(500);
@@ -335,7 +337,7 @@ test("a show that starts muted leaves the phone's audio alone, and sounds once u
     await s.mute.click();
     expect(distance(before, await s.shot()), "no restart").toBeLessThan(12);
     expect(await canvas!.evaluate((el) => el.isConnected), "no restart").toBe(true);
-    expect((await s.listen(1500)).rms).toBeGreaterThan(SILENT * 5);
+    expect((await s.listen(1500)).rms).toBeGreaterThan(MUSIC);
   });
 });
 
@@ -362,7 +364,7 @@ for (const [waiting, browser] of [
       await s.invite.click();
       await s.pass(500, 100);
       await expect(s.invite).toHaveCount(0);
-      expect((await s.listen(1500)).rms, "sound").toBeGreaterThan(SILENT * 5);
+      expect((await s.listen(1500)).rms, "sound").toBeGreaterThan(MUSIC);
       if (waiting === "sound") return;
       expect(await s.kit("asked"), "the phone was asked").toBeGreaterThan(0);
       const lean: Gesture = async () => { await s.tilt(20, 0); await s.run(720); };
@@ -619,7 +621,7 @@ test("music that arrives late joins where it would have been", async ({ page }) 
     const waited = (await s.bar()) / 80 * 60;
     // The bar reaches 80% at the typical minute, so it is the wait's own clock.
     expect(Math.abs(music.offset - waited), `music at ${music.offset}s, the wait at ${waited}s`).toBeLessThan(1.5);
-    expect((await s.listen(1200)).rms).toBeGreaterThan(SILENT * 5);
+    expect((await s.listen(1200)).rms).toBeGreaterThan(MUSIC);
   });
 });
 
