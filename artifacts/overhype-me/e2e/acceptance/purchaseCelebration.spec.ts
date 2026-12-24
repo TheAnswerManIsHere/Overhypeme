@@ -13,6 +13,7 @@ import {
 import {
   answerTilt, apart, askedForTilt, buyer, buyFrom, celebrating, contexts, drawingLoud, FIVE, gone, heard, lean, leaveBy, listen, loud, none, onPhone, payUntouched, picture, silent, step,
 } from "./purchaseCelebrationKit";
+import { boxOf } from "../helpers/box";
 import type { Page } from "@playwright/test";
 
 // The stand-in card form lends the page no touch, and the browser keeps its own rule about sound.
@@ -53,7 +54,7 @@ async function stillHalfMadeForSam(page: Page): Promise<void> {
 }
 const names = (page: Page) => expect(celebration(page)).toContainText("Casey Tester");
 async function coversTheScreen(page: Page): Promise<void> {
-  const box = (await celebration(page).boundingBox())!, view = page.viewportSize()!;
+  const box = await boxOf(celebration(page)), view = page.viewportSize()!;
   expect(box.x <= 0 && box.y <= 0 && box.x + box.width >= view.width && box.y + box.height >= view.height, `covers the screen: ${JSON.stringify(box)}`).toBe(true);
 }
 
@@ -499,7 +500,7 @@ test("the return is W17's in full, after it ends and when the page is reloaded d
   await obligation("MNC-1", async () => {
     await buy(page, "monthly");
     await celebrating(page);
-    const kept = id(page, "watermark-checkbox"), where = async () => (await kept.boundingBox())!.y;
+    const kept = id(page, "watermark-checkbox"), where = async () => (await boxOf(kept)).y;
     await onScreen(kept);
     await page.waitForTimeout(500);
     const brought = await where();
