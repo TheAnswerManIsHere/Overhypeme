@@ -1,0 +1,283 @@
+{
+  "feature": "one-builder",
+  "plan": "docs/plans/PLAN_ONE_BUILDER.md",
+  "digests": [
+    "f6a2d6a79b78581f8df7047db59acd7710ae1d8d63c3fe85320ecacb737b88b2"
+  ],
+  "builtThrough": 0,
+  "helpers": [
+    "artifacts/overhype-me/e2e/acceptance/aiSpendKit.ts",
+    "artifacts/overhype-me/e2e/acceptance/oneBuilderKit.ts",
+    "artifacts/overhype-me/e2e/acceptance/purchaseKit.ts"
+  ],
+  "items": {
+    "PI-1": {
+      "increment": 1,
+      "state": "pending",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/oneBuilder.spec.ts",
+          "title": "Continue opens the caption step on the picture just drawn, ready to save and still adjustable"
+        },
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/oneBuilder.spec.ts",
+          "title": "the caption step opens on the drawn picture in a browser that keeps nothing"
+        }
+      ]
+    },
+    "PI-2": {
+      "increment": 1,
+      "state": "pending",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/oneBuilder.spec.ts",
+          "title": "a public Overhype lands on its page with the share window open once, and only if it really is public"
+        }
+      ]
+    },
+    "PI-3": {
+      "increment": 1,
+      "state": "pending",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/oneBuilder.spec.ts",
+          "title": "public or private is asked once, in the caption step"
+        }
+      ]
+    },
+    "PI-4": {
+      "increment": 1,
+      "state": "required",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/oneBuilder.spec.ts",
+          "title": "a picture left after it was drawn waits in the Library, and finishing it later costs nothing more"
+        }
+      ]
+    },
+    "PI-5": {
+      "increment": 2,
+      "state": "pending",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/oneBuilder.spec.ts",
+          "title": "the builder first asks for an AI Image or the member's own photo, and both reach the same caption step"
+        }
+      ]
+    },
+    "PI-6": {
+      "increment": 2,
+      "state": "pending",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/oneBuilder.spec.ts",
+          "title": "a fact offers one button, Overhype me, on its card and on its page"
+        }
+      ]
+    },
+    "PI-7": {
+      "increment": 2,
+      "state": "pending",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/oneBuilder.spec.ts",
+          "title": "the old meme builder's address opens the one builder on the member's own photo"
+        }
+      ]
+    },
+    "PI-8": {
+      "increment": 3,
+      "state": "pending",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/oneBuilder.spec.ts",
+          "title": "the orange button stays in view on the fact, Overhype and AI Image pages, on a phone and a wide screen"
+        }
+      ]
+    },
+    "PI-9": {
+      "increment": 3,
+      "state": "pending",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/oneBuilder.spec.ts",
+          "title": "an AI Image's page leads its maker to an Overhype first, with sharing the quiet step under it"
+        }
+      ]
+    },
+    "PI-10": {
+      "increment": 3,
+      "state": "pending",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/oneBuilder.spec.ts",
+          "title": "an AI Image an Overhype was made from leaves the maker's public page, its counts and search for good, and stays in their Library"
+        }
+      ]
+    },
+    "PI-11": {
+      "increment": 1,
+      "state": "pending",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/oneBuilder.spec.ts",
+          "title": "a new AI Image is its maker's alone until they publish it, from its page or the Library"
+        }
+      ]
+    },
+    "PI-12": {
+      "increment": 1,
+      "state": "pending",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/oneBuilder.spec.ts",
+          "title": "the builder says Overhype and AI Image and never meme, and its help says who sees a new AI Image"
+        }
+      ]
+    },
+    "PI-13": {
+      "increment": 2,
+      "state": "pending",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/oneBuilder.spec.ts",
+          "title": "a fact card and the whole fact page never say meme"
+        }
+      ]
+    },
+    "PI-14": {
+      "increment": 3,
+      "state": "pending",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/oneBuilder.spec.ts",
+          "title": "the Overhype and AI Image pages, their share windows and their help never say meme"
+        }
+      ]
+    },
+    "MNC-1": {
+      "increment": 1,
+      "state": "required",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/oneBuilder.spec.ts",
+          "title": "a new member's first drawing is free, the next takes one Hy, and an Overhype on their own photo takes none"
+        },
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/oneBuilderRefused.spec.ts",
+          "title": "a refused drawing gives its Hy back"
+        }
+      ]
+    },
+    "MNC-2": {
+      "increment": 1,
+      "state": "required",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/oneBuilder.spec.ts",
+          "title": "a friend is drawn only once their permission is ticked, and their Overhype stays out of search engines"
+        }
+      ]
+    },
+    "MNC-3": {
+      "increment": 1,
+      "state": "required",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/oneBuilder.spec.ts",
+          "title": "the watermark comes off for a Legendary member alone"
+        }
+      ]
+    },
+    "MNC-4": {
+      "increment": 1,
+      "state": "required",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/oneBuilderRefused.spec.ts",
+          "title": "a refused drawing never opens the caption step, and is never a background to choose"
+        }
+      ]
+    },
+    "MNC-5": {
+      "increment": 1,
+      "state": "required",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/oneBuilder.spec.ts",
+          "title": "the finished drawing holds with Continue counting down, and moves on by itself when that ends"
+        }
+      ]
+    },
+    "MNC-6": {
+      "increment": 1,
+      "state": "required",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/oneBuilder.spec.ts",
+          "title": "links to an AI Image and to an Overhype open for the same people as ever, one already used included"
+        }
+      ]
+    },
+    "MNC-7": {
+      "increment": 1,
+      "state": "required",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/oneBuilder.spec.ts",
+          "title": "an AI Image's page keeps the Legendary return, Download and Delete"
+        }
+      ]
+    },
+    "MNC-8": {
+      "increment": 2,
+      "state": "required",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/oneBuilder.spec.ts",
+          "title": "nothing to draw, no Hy or a refusal of AI drawing still leaves the member's own photo; an unverified account is held as today"
+        }
+      ]
+    },
+    "MNC-9": {
+      "increment": 2,
+      "state": "required",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/oneBuilder.spec.ts",
+          "title": "every way into the builder still arrives with what it carried"
+        }
+      ]
+    },
+    "MNC-10": {
+      "increment": 3,
+      "state": "required",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/oneBuilder.spec.ts",
+          "title": "a visitor and a signed-out reader are offered Make your own, then Share, and can report; a private item offers its maker alone"
+        }
+      ]
+    },
+    "MNC-11": {
+      "increment": 1,
+      "state": "required",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/oneBuilder.spec.ts",
+          "title": "the builder's button stays in view through every step, saying why while it cannot be pressed"
+        }
+      ]
+    },
+    "MNC-12": {
+      "increment": 1,
+      "state": "required",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/oneBuilder.spec.ts",
+          "title": "a private Overhype lands on its page offering to make it public, with no share window"
+        }
+      ]
+    }
+  }
+}
