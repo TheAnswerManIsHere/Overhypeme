@@ -193,6 +193,32 @@ the exact minimum size (`photo-crop.test.ts`). Also a phone photo stored
 sideways: the browser turns it upright by itself, and did even when asked not
 to, so the test proved the browser.
 
+### Profile, `profileRedesign` (2026-12-24): 38 tests became 5
+
+27 faults. Every test ran twice, at a desktop and a phone width. 38 tests took
+305 seconds of test time on one machine; the 5 take 53.
+
+| Kept, because nothing cheaper notices | Faults |
+|---|---|
+| The credit history is a box of one height, and a long line wraps in it and on Activity | the height a limit, or wrong; either line kept from wrapping |
+| Five groups in order with every control; the password form is locked while it saves and keeps the typing | a group renamed; a field left open; the typing cleared |
+| Names are saved alone, as the server stored them; a refusal keeps the typing; leaving and Sign Out ask first | every field sent; the stored name not taken up; a silent refusal; the typing lost; a Save always on; no question |
+| Back and reload ask, and staying keeps the typing | either question removed |
+| In a browser without the Navigation API, Back asks with the page where it was, and leaves once | the page let go; the address, the place or the history wrong |
+
+- **The phone width noticed everything the desktop did**, and the wrapping, which
+  only it can.
+- **A field put back while its save runs is unsaved** was noticed only here. It is
+  in `putBackWhileSaving.test.tsx` now, for the handle too.
+- **The history box was scrolled after focusing it from code**, which works even
+  when Tab cannot reach it. `Scroller`'s unit test holds that, so it is dropped.
+
+Removed, because unit tests noticed the same faults: typing after Save, leaving
+with nothing unsaved, and Forward (`fieldDrafts.test.ts`, `unsavedChanges.test.tsx`).
+
+Noticed by nothing, before or after: Save turning on when only spaces around a
+name change. Pressing it then stores the same name.
+
 ### Found along the way, not yet settled
 
 - `layoutStep.spec.ts`, 320 px with a public meme, stays green with the
