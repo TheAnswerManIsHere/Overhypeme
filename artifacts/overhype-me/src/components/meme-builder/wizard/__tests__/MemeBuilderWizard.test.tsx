@@ -7,6 +7,8 @@ import type { MemeDraft } from "../state/wizardStorage";
 import type { ViewerContext } from "../../types";
 
 vi.mock("@workspace/replit-auth-web", () => ({ useAuth: () => ({ user: { id: "user-1" }, isLoading: false }) }));
+const track = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/analytics", async (original) => ({ ...(await original<object>()), track }));
 
 // Under CI load the image builder's first render can land past
 // testing-library's 1 s default. 5 s gives plenty of headroom without being
@@ -248,6 +250,7 @@ describe("MemeBuilderWizard", () => {
     beforeEach(() => {
       memeBodies = [];
       uploads = [];
+      track.mockClear();
       window.history.pushState({}, "", "/");
       vi.stubGlobal(
         "fetch",
@@ -337,6 +340,7 @@ describe("MemeBuilderWizard", () => {
       expect(memeBodies[0]!.isPublic).toBe(false);
       await waitFor(() => expect(window.location.pathname).toBe(PERMALINK), S2);
       expect(onComplete).toHaveBeenCalledWith({ kind: "saved", memeId: "", permalinkUrl: PERMALINK });
+      expect(track.mock.calls, "a made meme is counted once, with nothing about it").toEqual([["meme_made"]]);
     });
 
     // #432: a private choice the account can no longer make (the entitlement
