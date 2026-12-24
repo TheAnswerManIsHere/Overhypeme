@@ -277,6 +277,42 @@ Not held any more: finishing set-up in a browser on an account whose address
 Google or Apple confirmed. The server's tests hold that it goes to set-up, which
 is the same screen `authJourney.spec.ts` finishes.
 
+### Locked: making pages, fact list, page changes, Submit preview (2026-12-24)
+
+Every plan item keeps its tests, so nothing here is dropped for being cheap to
+prove elsewhere, and unit tests were not run beside the faults. A fault is put
+in the product and the feature's whole locked spec is run, unless said
+otherwise.
+
+#### Submit preview, `submitPreviewWords`: 27 tests, unchanged
+
+29 faults, all noticed, and every test noticed at least one. 116 seconds of test
+time. The welcome-screen test was run alone against its one fault.
+
+#### Making pages, `makingPages`: 23 tests, two checks repaired
+
+77 faults. The old tests missed eight. Those of MNC-10 are noticed now, those of
+PI-12 wait for the pull request below, and one was harmless (another guard still held Escape; with every guard out, it is noticed).
+Most faults were put in together, each aimed at a different test, and told apart
+by the check that failed. 411 seconds of test time before, 347 after: no set-up
+was removed, so read that as the machine, not a saving.
+
+| Item | Could not fail on | Repair |
+|---|---|---|
+| MNC-10, reading order | the make button or Public/Private before the rest: Tab went round the page and found it anyway | going round the page again is a failure |
+| MNC-10, less motion | the arrow over the button bouncing: the page was only looked at from its foot, where the arrow is gone | looked at from the top as well, with the arrow there, and with no screenshot first, which would end a movement that ends by itself |
+
+PI-12 (each example picture whole) was also found unable to fail on a cropped or
+masked picture. Its repair is PR #2291.
+
+`makingPagesReal` is section L3's.
+
+#### Page changes, `walkPageChanges`: 22 tests
+
+Two hashtag tests never saw a phone held sideways, and miss other breaks. Their
+repair is PR #2291. The other 20 tests: 40 faults, all noticed, and every test
+noticed at least one.
+
 ### Email sign-up, the list email and analytics (2026-12-24): 6 tests became 3
 
 `authJourney`, `authJourneyEmailList` and `analyticsOutbound`. 41 faults. 6 tests
@@ -310,6 +346,54 @@ is the law. It uses a seeded member now, where it signed one up: 9 seconds, was 
 
 Not held in a browser any more: ticking Fact of the Day at sign-up
 (`Onboard.test.tsx` and the server's onboarding tests).
+
+### The locked welcome screen, `acceptance/welcomeScreen` (2026-12-24): 36 tests stay 36, and three that could not fail now can
+
+89 faults, 82 noticed by these tests and 4 more by unit tests beside the code.
+Each fault ran against the tests of the plan items it could break, not the whole
+file. The 36 took 136 seconds of test time on one machine before; the
+repair adds one line to three of them, and has not been timed apart.
+
+**On the tests' phone the welcome screen fits exactly, so scrolling it did
+nothing.** "Opens at its top", for *Hype me* and for *Just look around*, and
+finding the turn-upright message in view, passed whatever the page did. The
+three tests use a phone it does not fit on now, and check it has scrolled. A page
+left part-way down fails all three; it failed none before.
+
+**Two promises were held only in part, and one not at all by this feature's
+tests.** *Just look around* could lose the address's fragment, a turn-upright
+choice could be kept for every tab, and a share link's name and pronouns could
+stay in the address bar. Each is checked now. 23 faults, at least one for every
+clause of MNC-3 and MNC-7: all noticed, where the tests before this missed six.
+
+| Item | What its tests alone notice |
+|---|---|
+| Nothing typed or picked is lost (PI-1) | the form made again by the facts, the picture or a failed picture; a retried sign-in check taking the screen away; another tab overwriting the typing, moving the cursor or losing its own pronoun set; an account's pronouns ignored |
+| Facts that do not load (PI-2) | not said, or said for only one of the two causes, or after a failed refresh; Try again, Hype me, Just look around or Sign in doing nothing |
+| A broken picture (PI-3) | the broken picture left up; another fact in its place |
+| A slow connection (PI-4) | no loading screen, one without the logo, or below the first view; a member shown the welcome screen; the screen waiting for the Facts page's file |
+| Screen readers (PI-5) | the choice not told, two told, a box with no name |
+| Nothing behind it (PI-6) | the Facts page running behind the screen or the wait; the filter or the fragment lost |
+| The accepted look (MNC-1) | any part missing, out of order or outside the column; the picture cropped or on the wrong side; the strip raised or tall |
+| Facts follow the name (MNC-2) | the other two facts standing still; the wrong pronouns, or a pick overridden |
+| What is kept (MNC-3) | typing stored early; skipping that stores a name, is forgotten, or lasts for good; the wrong address; a page not at its top |
+| Who sees it (MNC-4) | each address and page asked, or not asked, wrongly |
+| The ask elsewhere (MNC-5) | not a dialog, no cursor; an account's answer kept in the browser, asked wrongly, or offered Sign in |
+| Make buttons (MNC-6) | no reason given |
+| Sideways (MNC-7) | no message; the choice ignored or forgotten; the typing lost |
+
+Overlapping, and kept because the plan's item names both: each way out when the
+facts failed and when there are none; the pronoun picker here and in the header;
+the look at phone and at desktop width. Together they are about 15 seconds.
+
+Noticed by unit tests only: another tab's pronouns replacing a pick
+(`identityDraft.test.ts`); an account's own name not taken up
+(`IdentityAsk.account.test.tsx`); the ask on a builder's address, at once or
+after its delay (`identity.test.ts`).
+
+Noticed by nothing, before or after: our own code that keeps the name box in
+view, and that puts the page at its top after leaving the screen or turning the
+phone. Chromium does all three by itself.
 
 ### The unsubscribe page, `emailUnsubscribe` (2026-12-24): 9 tests became none
 
