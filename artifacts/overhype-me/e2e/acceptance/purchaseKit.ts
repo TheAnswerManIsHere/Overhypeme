@@ -341,7 +341,9 @@ export async function backAt(page: Page, address: string, what?: Purchase): Prom
 /** Press a locked control: it reads as unavailable, and a tap on it opens its offer. */
 export async function pressLocked(target: Locator): Promise<void> {
   await expect(target).toHaveAttribute("aria-disabled", "true");
-  await target.scrollIntoViewIfNeeded();
+  // Playwright will not click what reads as disabled, and `force` presses whatever is there. Hovering first waits until the control
+  // has stopped moving and is what a press would hit.
+  await target.hover();
   await target.click({ force: true });
 }
 

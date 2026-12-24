@@ -18,6 +18,8 @@ export interface Phone {
   stepped?: boolean;
   /** Milliseconds between frames, on a device that cannot keep up. */
   frameMs?: number;
+  /** On a machine too slow to draw every frame, the ones it missed are run when the next one comes, so a celebration keeps to the clock and is not given the still, which has other sounds. Nothing is painted, so that costs little. For a test of what is heard. */
+  steady?: boolean;
   noWebgl?: boolean;
   /** Hold sound until a touch, whatever came before, as a phone does on a page it has only just loaded. */
   soundNeedsTouch?: boolean;
@@ -48,6 +50,28 @@ function install(o: Phone): void {
   }
 
   const raf = window.requestAnimationFrame.bind(window);
+  if (o.steady) {
+    for (const draw of ["drawArrays", "drawArraysInstanced"]) Object.assign(WebGL2RenderingContext.prototype, { [draw]: () => {} });
+    // 40 ms apart: a celebration draws less when frames come more than 1/24 s apart. Only what one frame asks of the next can have
+    // missed any: something new starts at the frame it is given, as in any browser.
+    const apart = 40;
+    let waiting = new Map<number, { f: FrameRequestCallback; goesOn: boolean }>(), now = waiting, ids = 1e6, last = 0, booked = false, running = false;
+    const run = (at: number, missed: boolean) => {
+      now = waiting; waiting = new Map(); running = true;
+      for (const [id, w] of now) {
+        if (missed && !w.goesOn) waiting.set(id, w);
+        else try { w.f(at); } catch (e) { reportError(e); }
+      }
+      running = false;
+    };
+    const frame = (at: number) => {
+      booked = false;
+      for (let t = last + apart; t < at; t += apart) run(t, true);
+      run(at, false); last = at;
+    };
+    window.requestAnimationFrame = (f) => { if (!booked) { booked = true; raf(frame); } waiting.set(++ids, { f, goesOn: running }); return ids; };
+    window.cancelAnimationFrame = (id) => { waiting.delete(id); now.delete(id); };
+  }
   if (o.frameMs) window.requestAnimationFrame = (f) => window.setTimeout(() => f(performance.now()), o.frameMs) as unknown as number;
   if (o.frameMs) window.cancelAnimationFrame = (id) => { window.clearTimeout(id); };
   if (o.stepped) {
