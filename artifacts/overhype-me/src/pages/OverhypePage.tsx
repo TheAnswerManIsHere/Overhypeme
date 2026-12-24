@@ -26,6 +26,7 @@ import { ReportControl } from "@/components/reports/ReportControl";
 import { ReactionRow } from "@/components/reactions/ReactionRow";
 import { UnifiedUpgradeModal } from "@/components/upgrade/UnifiedUpgradeModal";
 import { useToast } from "@/hooks/use-toast";
+import { relistItem } from "@/lib/relistItem";
 import { CACHED_COPY_NOTICE } from "@/lib/cachedCopyNotice";
 import { loginHrefFrom } from "@/lib/safe-return-to";
 import { makeYourOwnHref } from "@/lib/loop-journey";
@@ -33,7 +34,7 @@ import { useSignedIn } from "@/hooks/use-make";
 import { ItemPageFrame } from "@/components/itemPage/ItemPageFrame";
 import { ItemActionsPanel } from "@/components/itemPage/ItemActionsPanel";
 import { itemActions, makeYourOwnKind, type ItemViewer } from "@/components/itemPage/itemActions";
-import { downloadPicture, DOWNLOAD_FAILED } from "@/lib/download";
+import { useDownloadPicture } from "@/hooks/use-download-picture";
 import { formatShortDate } from "@/lib/formatDate";
 import { useAuth } from "@workspace/replit-auth-web";
 import { writePictureHandoff } from "@/components/meme-builder/wizard/state/wizardStorage";
@@ -94,6 +95,7 @@ function OverhypeView({ overhype: o, signedIn }: { overhype: OverhypeView; signe
   const search = useSearch();
   const queryClient = useQueryClient();
   const { toast } = useToast();
+  const save = useDownloadPicture();
   const [shareOpen, setShareOpen] = useState(false);
   const [upgradeOpen, setUpgradeOpen] = useState(false);
   const [fullOpen, setFullOpen] = useState(false);
@@ -104,7 +106,7 @@ function OverhypeView({ overhype: o, signedIn }: { overhype: OverhypeView; signe
     try {
       await setOverhypeVisibility(o.slug, next);
       toast(next ? { title: pickVoiceLine("madePublic", { noun: "Overhype" }) } : { title: "Your Overhype is private", description: CACHED_COPY_NOTICE });
-      await queryClient.invalidateQueries({ queryKey: pictureKeys.overhype(o.slug) });
+      await relistItem(queryClient, "overhype", o.slug);
     } catch (err) {
       toast({ title: failureCopy(err, { fallback: "We couldn't change who can see this Overhype. Try again." }), variant: "destructive" });
     } finally {
@@ -152,7 +154,7 @@ function OverhypeView({ overhype: o, signedIn }: { overhype: OverhypeView; signe
   // The Library tile's "Return for 1 Hy" lands here with the confirmation open.
   const redoOnLoad = new URLSearchParams(search).get("redo") === "1";
   // The full-screen view and the download take the full representation: the larger one once maxed (M7).
-  const download = () => { void downloadPicture(o.fullImageUrl ?? o.imageUrl, o.maxed ? `overhype-${o.slug}-maxed.jpg` : `overhype-${o.slug}.png`).then((ok) => { if (!ok) toast({ title: DOWNLOAD_FAILED, variant: "destructive" }); }); };
+  const download = () => save(o.fullImageUrl ?? o.imageUrl, `overhype-${o.slug}${o.maxed ? "-maxed" : ""}`);
 
   return (
     <Layout>

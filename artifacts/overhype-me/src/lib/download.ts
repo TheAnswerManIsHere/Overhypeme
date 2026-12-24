@@ -4,6 +4,12 @@
  */
 export const DOWNLOAD_FAILED = "That picture didn't download. Check your connection and try again.";
 
+/** The name with the ending its type calls for: what is served decides. */
+export function fileNameFor(name: string, type: string): string {
+  const ending = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp" }[type.split(";")[0]!.trim()];
+  return ending ? `${name}.${ending}` : name;
+}
+
 /** Fetches the picture and saves it; resolves false (and saves nothing) when it could not be fetched. */
 export async function downloadPicture(url: string, filename: string): Promise<boolean> {
   try {
@@ -12,7 +18,7 @@ export async function downloadPicture(url: string, filename: string): Promise<bo
     const blob = await r.blob();
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
-    a.download = filename;
+    a.download = fileNameFor(filename, blob.type);
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href));
     return true;
