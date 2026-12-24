@@ -262,6 +262,8 @@ test.describe("accessibility guard: pages", () => {
       test(`${entry.url} — default`, async ({ page }) => {
         await openEntry(page, entry);
         await checkPage(page, entry, "default");
+        // Still the page it opened: one that changed by itself meanwhile was not what was checked.
+        await entry.ready(page);
       });
 
       for (const state of entry.states ?? []) {
