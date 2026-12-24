@@ -69,6 +69,8 @@ async function cleanup(): Promise<void> {
   await db.delete(usersTable).where(like(usersTable.id, `${PREFIX}%`));
 }
 
+// One process runs a whole shard, so a hook at file level would reach every file in it.
+describe("phase16.support", () => {
 before(cleanup);
 beforeEach(async () => {
   await db.delete(rateLimitCountersTable).where(like(rateLimitCountersTable.keyRaw, "%support.contact%"));
@@ -191,4 +193,5 @@ describe("a contact request", () => {
     assert.ok(out.html!.includes("&lt;script&gt;"));
     assert.ok(!/[\r\n]/.test(out.subject));
   });
+});
 });

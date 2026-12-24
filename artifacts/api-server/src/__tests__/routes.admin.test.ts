@@ -166,6 +166,8 @@ let adminSid: string;
 let userSid: string;
 let adminUserId: string;
 
+// One process runs a whole shard, so a hook at file level would reach every file in it.
+describe("routes.admin", () => {
 before(async () => {
   await cleanup();
   const adminId = await createTestUser({ isAdmin: true });
@@ -926,4 +928,5 @@ describe("PATCH /admin/config/:key — NCMEC key values", () => {
       }
     }
   });
+});
 });

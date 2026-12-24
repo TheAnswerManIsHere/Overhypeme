@@ -70,6 +70,8 @@ async function withRealQueue<T>(producer: () => Promise<T>): Promise<T> {
   }
 }
 
+// One process runs a whole shard, so a hook at file level would reach every file in it.
+describe("invites.noSecretsInLogs", () => {
 before(async () => {
   admin = `${PREFIX}${randomUUID()}`;
   await db.insert(usersTable).values({ id: admin, email: `${admin}@test.local`, isAdmin: true, isActive: true });
@@ -162,4 +164,5 @@ describe("a Seed invite's link and names stay out of logs and stored errors", ()
     assert.ok(!dump(invite).includes("Bartholomew") && !dump(invite).includes("#t=abc"));
     assert.equal((wouldHaveSentLogFields({ to: "a@b.c", kind: "support_ack", subject: "s", text: "hello" }, "f", null) as { body: string }).body, "hello");
   });
+});
 });

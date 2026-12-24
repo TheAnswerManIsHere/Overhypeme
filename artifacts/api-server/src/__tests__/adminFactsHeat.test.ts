@@ -65,6 +65,8 @@ async function cleanup() {
 // newest first nor oldest first, so each order is told apart.
 let cold: number, hot: number, warm: number;
 
+// One process runs a whole shard, so a hook at file level would reach every file in it.
+describe("adminFactsHeat", () => {
 before(async () => {
   await cleanup();
   const adminId = `${PREFIX}${randomUUID()}`;
@@ -153,4 +155,5 @@ describe("admin Facts list: heat and the credited events behind it", () => {
     assert.equal((await list("sort=wilson")).status, 400);
     assert.equal((await ids("sort=wilson")).status, 400);
   });
+});
 });

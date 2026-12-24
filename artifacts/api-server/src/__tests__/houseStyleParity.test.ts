@@ -44,6 +44,8 @@ function corpus(): string[] {
 
 let client: PoolClient;
 
+// One process runs a whole shard, so a hook at file level would reach every file in it.
+describe("houseStyleParity", () => {
 before(async () => {
   client = await pool.connect();
   for (const statement of FUNCTIONS) await client.query(statement);
@@ -223,4 +225,5 @@ describe("migration 0165's pass", () => {
     );
     assert.equal(trigger!.tgenabled, "O", "the lock trigger is enabled");
   });
+});
 });

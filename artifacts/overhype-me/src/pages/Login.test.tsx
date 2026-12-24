@@ -1,7 +1,7 @@
 /**
  * The sign-in page's word to a suspended account (#1099; launch Phase 16 plan, design E).
  *
- * @purpose Proves a suspended member who tries to sign in, by password or by Google or Apple, is told the account is suspended with a link to the contact page, and that no other sign-in error carries that link; and that the page's two sides follow its address, /login on Sign in and /signup on Create account, with the Sign in | Create account switch always in view (Issue #1541); that a new email account goes straight to the one "Check your email" screen, carrying where it was headed, with no check-your-email panel of the sign-up page's own shown first; and that the Create account side shows no form and no Google or Apple button until the server confirms a followed invite, the invite panel, a checking line or a retry standing in for them (#1816); and that a followed invite fills in First Name, Last Name and Email, all editable, with Display Name following First and Last until edited, cut at the name limit, and shown to be public (#1600).
+ * @purpose Proves a suspended member who tries to sign in, by password or by Google or Apple, is told the account is suspended with a link to the contact page, and that no other sign-in error carries that link; and that the page's two sides follow its address, /login on Sign in and /signup on Create account, with the Sign in | Create account switch always in view (Issue #1541); that a new email account goes straight to the one "Check your email" screen, carrying where it was headed, with no check-your-email panel of the sign-up page's own shown first; and that the Create account side shows no form and no Google or Apple button until the server confirms a followed invite, the invite panel, a checking line or a retry standing in for them (#1816); and that a followed invite fills in First Name, Last Name and Email, all editable, with Display Name following First and Last until edited, cut at the name limit, and shown to be public (#1600); and that Google and Apple open carrying the page the person came from, a refused one names the way back in, and only the method last signed in with is marked "Last used".
  * @subsystem accounts-auth
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
@@ -147,6 +147,37 @@ describe("Login — a new email account goes straight to Check your email (one s
     await register("");
     await waitFor(() => expect(location.href).toBe("/check-email?returnTo=%2F"));
     expect(route.navigate).not.toHaveBeenCalled();
+  });
+});
+
+describe("Login — Google and Apple", () => {
+  afterEach(() => { window.localStorage.clear(); });
+
+  it("a sign-in whose address was not confirmed, and is an account's already, says so and names the way back in", () => {
+    window.history.replaceState(null, "", "/login?error=unverified_provider_email");
+    render(<Login />);
+    expect(screen.getByText(/didn't confirm your email address, and an account already uses it\. Sign in with your password, or reset it/)).toBeTruthy();
+  });
+
+  it("opens the pressed provider, carrying the page the person came from", () => {
+    const open = vi.fn();
+    vi.stubGlobal("open", open);
+    window.history.replaceState(null, "", "/login?from=%2Flibrary");
+    render(<Login />);
+    fireEvent.click(screen.getByRole("button", { name: /continue with apple/i }));
+    expect(open.mock.calls.map(([url]) => url)).toEqual(["/api/login/apple?returnTo=%2Flibrary&popup=1"]);
+  });
+
+  it("marks only the method last signed in with, and starting another changes nothing", () => {
+    vi.stubGlobal("open", vi.fn());
+    window.localStorage.setItem("overhype.lastSignInMethod", "google");
+    const badges = () => ["password", "google", "apple"].filter((m) => screen.queryByTestId(`last-used-${m}`));
+    const { unmount } = render(<Login />);
+    expect(badges()).toEqual(["google"]);
+    fireEvent.click(screen.getByRole("button", { name: /continue with apple/i }));
+    unmount();
+    render(<Login />);
+    expect(badges()).toEqual(["google"]);
   });
 });
 

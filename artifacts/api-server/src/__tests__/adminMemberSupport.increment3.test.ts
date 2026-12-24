@@ -75,6 +75,8 @@ let admin: string;
 let adminSid: string;
 const asAdmin = (req: request.Test) => req.set("authorization", `Bearer ${adminSid}`);
 
+// One process runs a whole shard, so a hook at file level would reach every file in it.
+describe("adminMemberSupport.increment3", () => {
 before(async () => {
   app = makeApp();
   admin = await member({ isAdmin: true, displayName: `Admin ${RUN}` });
@@ -338,4 +340,5 @@ describe("authority", () => {
     for (const r of routes) assert.equal((await r).status, 403);
     assert.equal((await db.select().from(passwordResetTokensTable).where(inArray(passwordResetTokensTable.userId, [id]))).length, 0);
   });
+});
 });

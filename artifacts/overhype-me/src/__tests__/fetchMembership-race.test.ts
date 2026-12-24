@@ -84,7 +84,8 @@ describe("makeAbortController (race-safe fetch helper)", () => {
 
     runFetch();
     runFetch(slotB);
-
+    // The first fetch has been abandoned and has finished; the second is still going.
+    await new Promise((r) => setTimeout(r, 0));
     expect(loading).toBe(true);
     slotB.resolve!();
     await new Promise((r) => setTimeout(r, 0));

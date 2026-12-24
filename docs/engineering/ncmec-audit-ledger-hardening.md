@@ -153,9 +153,8 @@ the 5c release is published and healthy and Replit shows the previous release st
 what is being retired, refuses while any session is still connected as `overhype_app` or while
 the role has anything outside this database, gives up after a 5-second lock wait or a 60-second
 statement (it rolls back and is simply run again), then runs `REASSIGN OWNED`, `DROP OWNED` and
-`DROP ROLE` and reads back the ledger's owner and triggers. The test
-`artifacts/api-server/src/__tests__/phase15.appRoleRetire.test.ts` rehearses it on a database
-laid out as production was after 5b.
+`DROP ROLE` and reads back the ledger's owner and triggers. It ran on production on 2026-11-27
+(#1306); its rehearsal test went on 2026-12-24, since the step cannot run again (Issue #1971).
 
 ## Correcting the ledger (break-glass)
 

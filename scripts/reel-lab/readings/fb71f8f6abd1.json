@@ -1,0 +1,34 @@
+{
+  "gag": "g1",
+  "account": "One uncut, fixed, ground-level wide shot shows Alex in profile, grey T-shirt and dark shorts, holding a low pushup on a sunny park lawn. A jogger in yellow ties a shoe propped on a wooden bench beside a paper cup. A small brown dog lies nearby.\n\nAlex straightens his arms without rising. Lawn, bench and skyline instantly drop three feet. His hands and toes hang clear. Jogger, cup and dog hover briefly, then fall and land. Alex bends his arms, the grass rises to meet him and the jogger’s knees buckle.\n\nOn the second drop the wide-eyed jogger hangs clutching the shoe. Coffee floats in a ball beside the cup. They land. The ground rises.\n\nThe jogger hugs the bench and drops with it, legs trailing up. The dog hops just beforehand and lands squarely. The ground rises. Alex stays level, silently mouthing numbers.\n\nBirdsong, three deep thuds, each followed by cup and shoe impacts. No voices, music or text.\n\nUnclear: Alex’s reference photo isn’t shown.",
+  "marks": [
+    {
+      "statement": "Alex's body stays at the same height in the frame through all three pushes",
+      "mark": "yes"
+    },
+    {
+      "statement": "The ground, bench and skyline visibly drop when Alex's arms straighten",
+      "mark": "yes"
+    },
+    {
+      "statement": "The jogger, the cup and the dog hang in the air with a visible gap beneath them on the first push",
+      "mark": "yes"
+    },
+    {
+      "statement": "There are three separate pushes",
+      "mark": "yes"
+    },
+    {
+      "statement": "On the third push the jogger holds the bench and goes down with it",
+      "mark": "yes"
+    },
+    {
+      "statement": "The camera does not move and there is no cut",
+      "mark": "yes"
+    },
+    {
+      "statement": "Nobody speaks",
+      "mark": "yes"
+    }
+  ]
+}

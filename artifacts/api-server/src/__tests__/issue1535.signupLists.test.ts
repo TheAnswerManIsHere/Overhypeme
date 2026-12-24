@@ -89,6 +89,8 @@ const migrationRepair = (() => {
 async function cleanup(): Promise<void> {
   await db.delete(usersTable).where(like(usersTable.id, `${P}%`));
 }
+// One process runs a whole shard, so a hook at file level would reach every file in it.
+describe("issue1535.signupLists", () => {
 before(cleanup);
 after(cleanup);
 
@@ -287,4 +289,5 @@ describe("the per-list sign-up counts", () => {
     assert.equal(now.signupAnswers.product_news.declined - was.signupAnswers.product_news.declined, 1);
     assert.equal(now.signupAnswers.product_news.ticked - was.signupAnswers.product_news.ticked, 0);
   });
+});
 });

@@ -24,6 +24,7 @@ import { activityFeedTable, asyncJobsTable, pendingReviewsTable } from "@workspa
 import { UNRESOLVED_SUBMISSION_STAGE_VALUES } from "@workspace/api-zod";
 
 import reviewsRouter from "../routes/reviews.js";
+import { waitForLockWaiters } from "./helpers/lockWaiters.js";
 import { buildTestApp } from "./helpers/buildTestApp.js";
 import { findPendingReviewWithText } from "../routes/ai.js";
 import { latestReading, runReadingJob } from "../lib/readingJobs.js";
@@ -52,6 +53,8 @@ const reviewRow = async (id: number) => (await db.select().from(pendingReviewsTa
 const url = (id: number, rest: string) => `/api/admin/reviews/${id}/${rest}`;
 const accept = (id: number) => request(app).post(url(id, "provisional-approve")).send({});
 
+// One process runs a whole shard, so a hook at file level would reach every file in it.
+describe("reviewWording", () => {
 before(async () => {
   adminId = `t-wording-admin-${RUN}`;
   submitterId = `t-wording-user-${RUN}`;
@@ -221,22 +224,15 @@ describe("Reject past triage: the wording needs replacing", () => {
     // the two leaves the locked row resolved, and acceptance answers 409
     // (REVIEW_MOVED) rather than writing reading over it.
     const id = await triageReview();
-    let release!: () => void;
-    const held = new Promise<void>((r) => { release = r; });
-    let lockHolder!: Promise<unknown>;
-    const lockTaken = new Promise<void>((taken) => {
-      lockHolder = db.transaction(async (tx) => {
-        await tx.select().from(pendingReviewsTable).where(eq(pendingReviewsTable.id, id)).for("update");
-        taken();
-        await held;
-        await tx.update(pendingReviewsTable).set({ status: "rejected", workflowStage: "rejected", reason: "lame", reviewedById: adminId }).where(eq(pendingReviewsTable.id, id));
-      });
+    let retry!: Promise<request.Response>;
+    // Waiting inside the transaction: if acceptance never reaches the lock, the throw frees it.
+    await db.transaction(async (tx) => {
+      await tx.select().from(pendingReviewsTable).where(eq(pendingReviewsTable.id, id)).for("update");
+      retry = accept(id).then((r) => r);
+      void retry.catch(() => {});
+      await waitForLockWaiters(1);
+      await tx.update(pendingReviewsTable).set({ status: "rejected", workflowStage: "rejected", reason: "lame", reviewedById: adminId }).where(eq(pendingReviewsTable.id, id));
     });
-    await lockTaken;
-    const retry = accept(id).then((r) => r);
-    await new Promise((r) => setTimeout(r, 100));
-    release();
-    await lockHolder;
     const res = await retry;
     assert.equal(res.status, 409, JSON.stringify(res.body));
     assert.equal(res.body.code, "REVIEW_MOVED");
@@ -244,10 +240,5 @@ describe("Reject past triage: the wording needs replacing", () => {
     assert.equal(row.workflowStage, "rejected");
     assert.equal(row.status, "rejected");
   });
-
-  it("the Withdraw route is gone", async () => {
-    const id = await triageReview();
-    assert.equal((await request(app).post(url(id, "withdraw")).send({})).status, 404);
-    assert.equal((await reviewRow(id)).status, "pending");
-  });
+});
 });

@@ -32,6 +32,8 @@ let adminId = "";
 let userId = "";
 let factId = 0;
 
+// One process runs a whole shard, so a hook at file level would reach every file in it.
+describe("adminComparison.routes", () => {
 before(async () => {
   for (const family of FAMILIES) {
     for (const src of SOURCES[family]!) {
@@ -141,4 +143,5 @@ describe("admin comparison routes", () => {
     assert.equal(badFact.status, 400);
     assert.ok(badFact.body.reasons.some((r: string) => /unknown fact/.test(r)));
   });
+});
 });

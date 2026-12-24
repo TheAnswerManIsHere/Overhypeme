@@ -83,6 +83,7 @@ describe("autoConjugatePersonSubjectVerbs — idempotent", () => {
   it("running twice equals running once", () => {
     const input = "{Subj} keeps it and {NAME} has a {POSS} plan";
     const once = conj(input);
+    assert.notEqual(once, input, "the first run must change something");
     assert.equal(conj(once), once);
   });
 });

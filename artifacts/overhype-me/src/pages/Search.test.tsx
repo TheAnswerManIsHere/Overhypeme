@@ -166,6 +166,8 @@ describe("the search box", () => {
     return screen.getByTestId("global-search-input") as HTMLInputElement;
   }
   const settle = () => act(async () => { await new Promise((r) => setTimeout(r, 250)); });
+  /** A search is recorded a moment after the press, so "nothing recorded" waits for one that should not come. */
+  const nothingRecorded = async () => { await act(async () => { await new Promise((r) => setTimeout(r, 50)); }); expect(posts).toEqual([]); };
 
   it("shows a member's recent searches in the empty box; choosing one records it", async () => {
     const input = renderBox({}, ["roundhouse"]);
@@ -208,7 +210,7 @@ describe("the search box", () => {
     await settle();
     fireEvent.click(await screen.findByTestId("suggestion-creators"));
     expect(window.location.pathname).toBe("/@maker1");
-    expect(posts).toEqual([]);
+    await nothingRecorded();
   });
 
   it("Enter records the search once for a member and opens the results", async () => {
@@ -225,8 +227,7 @@ describe("the search box", () => {
     fireEvent.change(input, { target: { value: "roundhouse" } });
     fireEvent.keyDown(input, { key: "Enter" });
     expect(window.location.search).toBe("?q=roundhouse");
-    await new Promise((r) => setTimeout(r, 50));
-    expect(posts).toEqual([]);
+    await nothingRecorded();
   });
 
   // PR #1665 round 2: a keystroke an input method uses to compose text is never a shortcut.
@@ -241,7 +242,7 @@ describe("the search box", () => {
     fireEvent.keyDown(input, { key: "Enter", isComposing: true });
     fireEvent.keyDown(input, { key: "Enter", keyCode: 229 });
     expect(window.location.search).toBe("");
-    expect(posts).toEqual([]);
+    await nothingRecorded();
     fireEvent.keyDown(input, { key: "Enter" });
     expect(window.location.search).toBe("?q=tag");
     await waitFor(() => expect(posts).toEqual([{ query: "tag" }]));
@@ -257,7 +258,7 @@ describe("the search box", () => {
     fireEvent.keyDown(input, { key: "ArrowDown" });
     fireEvent.keyDown(input, { key: "Enter" });
     expect(window.location.search).toBe("?tags=tag2");
-    expect(posts).toEqual([]);
+    await nothingRecorded();
   });
 });
 

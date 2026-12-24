@@ -1,0 +1,30 @@
+{
+  "gag": "g6",
+  "account": "Three shots at a sunny outdoor pool with pale blue tiles. A wide poolside view: Alex, a man in blue swim shorts, jumps feet first into the deep end with a splash, the lifeguard in red shorts on a high white chair with a whistle in the mouth. Cut to an underwater side view: Alex strolls left to right along the tiled floor, wrapped in a skin-tight layer of air that follows his outline, the water held an inch off him with a shiny mirror-like surface; he is completely dry. The sound is a muffled hush. Cut at 6.5 seconds to the ladder: he climbs out, hair, skin and shorts bone dry, and walks off across the wet deck. The lifeguard gapes and the whistle falls, clicking on the poolside. No speech, music or text; the camera is still in each shot.",
+  "marks": [
+    {
+      "statement": "Alex jumps into the pool",
+      "mark": "yes"
+    },
+    {
+      "statement": "Underwater, Alex walks along the pool floor",
+      "mark": "yes"
+    },
+    {
+      "statement": "A thin layer of air is visible between the water and Alex's body all the way round",
+      "mark": "yes"
+    },
+    {
+      "statement": "The layer of air holds for the whole walk",
+      "mark": "yes"
+    },
+    {
+      "statement": "Alex climbs out completely dry",
+      "mark": "yes"
+    },
+    {
+      "statement": "The whistle falls out of the lifeguard's mouth",
+      "mark": "yes"
+    }
+  ]
+}

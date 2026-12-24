@@ -35,7 +35,7 @@ describe("AdminAiSettings", () => {
     vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify(VIEW), { status: 200 })));
     render(<AdminAiSettings />);
     expect(await screen.findByText("Gag writer (visual gags and joke read)")).toBeTruthy();
-    expect(screen.getByText("gpt-6-astra")).toBeTruthy();
+    expect(screen.getByRole("table").textContent).toContain("gpt-6-astra");
     expect(screen.getByText("medium")).toBeTruthy();
     expect(screen.getByText("not sent")).toBeTruthy();
     expect(screen.getAllByText("Visual Concepts — System Prompt").length).toBeGreaterThan(0);

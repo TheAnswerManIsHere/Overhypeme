@@ -75,6 +75,8 @@ async function overhype(userId: string, opts: { isPublic: boolean; drawnAs?: { n
 const as = (userId: string | null) => (router: Parameters<typeof buildTestApp>[1]) =>
   buildTestApp(userId ? { kind: "authenticated", userId } : { kind: "unauthenticated" }, router);
 
+// One process runs a whole shard, so a hook at file level would reach every file in it.
+describe("phase7.overhypes.links", () => {
 before(async () => {
   photos.setUp();
   const f = await insertLiveFact(
@@ -228,4 +230,5 @@ describe("an Overhype's page, image, share copy and preview card follow the meme
     assert.match(page.body.factText, /^Jordan out-lifted/);
     assert.deepEqual(page.body.factReading, { template: `{NAME} out-lifted the forklift ${RUN}.`, name: "Jordan", pronouns: "they/them" });
   });
+});
 });
