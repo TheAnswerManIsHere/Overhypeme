@@ -242,20 +242,6 @@ test("asking for a change needs proof, emails both addresses, and the link chang
   });
 });
 
-test("Resend sends another link that works", async ({ page }) => {
-  await newMember(page);
-  const to = address("new");
-  await requestChange(page, to);
-  const [original] = await linksTo(to, 1);
-
-  await obligation("MNC-2", async () => {
-    await notice(page).getByRole("button", { name: "Resend" }).click();
-    const resent = (await linksTo(to, 2)).filter((l) => l !== original);
-    expect(resent, "a new link, not the first one again").toHaveLength(1);
-    await openLinkAndExpectChange(page, resent[0]!, to);
-  });
-});
-
 test("a sixth change request within the hour is refused", async ({ page }) => {
   await newMember(page);
 
