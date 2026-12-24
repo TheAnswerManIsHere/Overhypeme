@@ -11,7 +11,7 @@
 import { rovingKeys, rovingTabIndex } from "@/lib/rovingFocus";
 import { PHOTO_TOO_SMALL_MESSAGE, isAiAccountRefusal } from "@workspace/api-zod";
 import { isPhotoSizeRefusal } from "@/lib/photo-size";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { MY_CREDITS_QUERY_KEY } from "@/components/account/creditsQuery";
 import type { AspectRatio, MyImageSource } from "@/components/meme-builder/types";
@@ -19,7 +19,7 @@ import { MyImagePicker } from "@/components/meme-builder/parts/MyImagePicker";
 import { VisibilityToggle } from "@/components/meme-builder/parts/VisibilityToggle";
 import { WatermarkCheckbox } from "@/components/meme-builder/parts/WatermarkCheckbox";
 import { AspectRatioToggle, layoutExamples } from "@/components/meme-builder/wizard/step2-image/AspectRatioToggle";
-import { GuestPhotoSignupPanel } from "@/components/meme-builder/wizard/step2-image/GuestPhotoSignupPanel";
+import { MakeBar, MakingShell, useShownWhenSaid } from "@/components/making/MakingShell";
 import { lookOfferHeadline, UnifiedUpgradeModal, type UpgradeModalContext } from "@/components/upgrade/UnifiedUpgradeModal";
 import { ON_ITS_WAY, useHypiumArriving } from "@/lib/hypiumArrival";
 import { OutOfCreditsOffer } from "@/components/upgrade/OutOfCreditsOffer";
@@ -58,10 +58,8 @@ import {
 } from "./pictureApi";
 import { BusyLabel } from "@/components/ui/BusyLabel";
 import { HelpTip } from "@/components/help/HelpTip";
-import { ReportBugButton } from "@/components/feedback/ReportBugButton";
-import { FocusedDialog } from "@/components/FocusedDialog";
 import { failureCopy, failureOf, readFailure } from "@/lib/failure-copy";
-import { Scroller } from "@/components/ui/Scroller";
+import { friendPhotoFor, letUploadGo } from "@/lib/uploadsUnderWay";
 
 /** The Layout step's three fixed examples (plan PLAN_LAYOUT_STEP.md). */
 const OVERHYPE_LAYOUT_EXAMPLES = layoutExamples("overhype");
@@ -112,44 +110,36 @@ function newRequestId(): string {
 }
 
 export function AiPictureFlow(props: AiPictureFlowProps) {
-  const { signedIn, verified, drawable, onMakeMeme, onBack } = props;
+  const { signedIn, verified, drawable, onMakeMeme } = props;
+  // Signed out, only a fact with nothing to draw comes this far: it says so, and offers a meme instead (Q26: 1).
+  if (!drawable || !signedIn) return <OverhypeShell {...props}><NotReadyPanel onMakeMeme={onMakeMeme} /></OverhypeShell>;
+  if (!verified) {
+    return (
+      <OverhypeShell {...props}>
+        <p className="rounded-md border border-white/10 bg-white/5 p-4 text-sm">
+          Verify your email to make Overhypes. <a href="/check-email" className="underline">Resend the email</a>
+        </p>
+      </OverhypeShell>
+    );
+  }
+  return <FlowForm {...props} />;
+}
+
+/** The page itself (`MakingShell`), whatever is on it. */
+function OverhypeShell({ onBack, signedIn, foot, children }: Pick<AiPictureFlowProps, "onBack" | "signedIn"> & { foot?: ReactNode; children: ReactNode }) {
   return (
-    <FocusedDialog
-      className="fixed inset-x-0 bottom-0 top-[var(--read-only-notice-h,0px)] z-50 flex flex-col bg-[#111] text-white"
-      initialFocus="panel"
-      aria-label="Overhype Me"
-      data-testid="ai-picture-flow"
+    <MakingShell
+      title="Overhype Me"
+      closeLabel="Close Overhype page"
+      onClose={onBack}
+      signedIn={signedIn}
+      testId="ai-picture-flow"
+      closeTestId="ai-picture-back"
+      reportTestId="ai-picture-report-bug"
+      foot={foot}
     >
-      <div className="z-10 flex shrink-0 items-center justify-between border-b border-white/10 bg-[#111] px-4 py-3">
-        <button type="button" onClick={onBack} className="text-sm underline" data-testid="ai-picture-back">Back</button>
-        <h1 className="font-display text-lg tracking-wide">Overhype Me</h1>
-        {/* "Report a Bug" lives up here while this page is open, so Sentry's
-            floating button never sits over "Make it" (launch Phase 17,
-            increment 7; David's F49). Its 3rem slot keeps the title centred
-            whether or not monitoring is on. */}
-        <span className="flex w-12 justify-end">
-          <ReportBugButton
-            className="flex h-9 w-9 items-center justify-center rounded-full text-white/80 hover:bg-white/10 hover:text-white"
-            testId="ai-picture-report-bug"
-          />
-        </span>
-      </div>
-      <Scroller axis="y" frame="min-h-0 flex-1" className="px-4 py-6">
-        <div className="mx-auto max-w-2xl space-y-6">
-          {!drawable ? (
-            <NotReadyPanel onMakeMeme={onMakeMeme} />
-          ) : !signedIn ? (
-            <GuestPhotoSignupPanel making="overhype" />
-          ) : !verified ? (
-            <p className="rounded-md border border-white/10 bg-white/5 p-4 text-sm">
-              Verify your email to make Overhypes. <a href="/check-email" className="underline">Resend the email</a>
-            </p>
-          ) : (
-            <FlowForm {...props} />
-          )}
-        </div>
-      </Scroller>
-    </FocusedDialog>
+      {children}
+    </MakingShell>
   );
 }
 
@@ -172,7 +162,7 @@ function NotReadyPanel({ onMakeMeme }: { onMakeMeme: () => void }) {
   );
 }
 
-function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, initialWho = "me", initialAttemptId = null, canSetPrivate, canRemoveWatermark = false, onMakeMeme, onFinished }: AiPictureFlowProps) {
+function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, initialWho = "me", initialAttemptId = null, canSetPrivate, canRemoveWatermark = false, signedIn, onBack, onMakeMeme, onFinished }: AiPictureFlowProps) {
   const queryClient = useQueryClient();
   const userId = useWriter();
 
@@ -209,7 +199,15 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
   // The photo, and whether the member chose it or the picker did: only a choice makes the form unfinished work.
   const [photo, setPhotoShown] = useState<MyImageSource | null>(start.photo);
   const [photoChosen, setPhotoChosen] = useState(start.photoPicked);
-  const setPhoto = (next: MyImageSource | null, chosen = true) => { setPhotoShown(next); setPhotoChosen(chosen && next !== null); };
+  const mounted = useRef(true);
+  useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
+  // A photo that was still uploading as the member left has arrived: kept with the rest of the work.
+  const keepLate = useRef<(late: Partial<OverhypeDraft>) => void>(() => {});
+  const setPhoto = (next: MyImageSource | null, chosen = true) => {
+    if (!mounted.current) { if (next) keepLate.current({ photo: next, photoPicked: true }); return; }
+    setPhotoShown(next);
+    setPhotoChosen(chosen && next !== null);
+  };
   // The photo they chose has gone: the page asks, and picks none for them, until they choose or change who.
   const photoGone = photoChosen && photo === null;
   const letPhotoGo = () => { if (!photoGone) setPhoto(null); };
@@ -348,6 +346,9 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
   useEffect(() => { if (consentFor && consentFor.photo === uploadKey && subject && consentFor.kind !== subject) setConsentFor(null); }, [consentFor, uploadKey, subject]);
   // The tick is a change to another tab's work too, unless that is waiting on a request, which is only ever sent again as it is.
   const partFromBorrowed = useRef(() => {});
+  // What a failed press says is brought into view, wherever the member had scrolled to.
+  const shownError = useShownWhenSaid(submitError);
+  const shownSize = useShownWhenSaid(sizeRefusal);
   const consent = consentFor !== null && who === "someone" && consentFor.photo === uploadKey && consentFor.name === friendName && consentFor.kind === subject && consentFor.version === tick?.version;
   const setConsent = (ticked: boolean) => {
     partFromBorrowed.current();
@@ -410,9 +411,11 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
     queryFn: () => fetchMemberPicture(activeId!),
     enabled: activeId !== null,
     staleTime: POLL_MS,
-    refetchInterval: (q) => (q.state.data && !isInFlight(q.state.data.picture) ? false : POLL_MS),
+    // One that is not there is not asked after again; a read that failed any other way is.
+    refetchInterval: (q) => (readFailure(q.state.error).status === 404 || (q.state.data && !isInFlight(q.state.data.picture)) ? false : POLL_MS),
   });
   const picture = active.data?.picture ?? null;
+  const notThere = !picture && readFailure(active.error).status === 404;
   const finishedStatus = picture && !isInFlight(picture) ? picture.status : null;
   useEffect(() => {
     // A finished Overhype changes the balance and the "next one is free" line.
@@ -450,6 +453,8 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
   };
   const latest = useRef(work);
   latest.current = work;
+  // The one answer to whether there is something to make: while an Overhype is followed, its state still on its way
+  // included, neither the form nor its button is here, and the work is not kept over.
   const showingForm = activeId === null;
   // Brought back and not yet changed: left as it is, since another tab may be on it too.
   const untouched = useRef(begun.asKept);
@@ -472,6 +477,7 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
     draftId.current = id;
     return true;
   }, [userId, factId, showingForm]);
+  keepLate.current = (late) => { latest.current = { ...latest.current, ...late }; untouched.current = false; keep(); };
   partFromBorrowed.current = () => {
     if (!borrowed.current || pending.current) return;
     borrowed.current = false;
@@ -507,6 +513,8 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
       return;
     }
     pending.current = null;
+    // Its drawing takes the form's place, from the top of the page.
+    window.scrollTo({ top: 0, behavior: "instant" as ScrollBehavior });
     // Changed while it was being sent: the changes are kept, for an Overhype of their own. Another tab's stay with it.
     if (borrowed.current || !userId || !draftId.current || !readDraft("overhype", userId, factId, draftId.current)) draftId.current = null;
     borrowed.current = false;
@@ -596,6 +604,7 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
     if (!pending.current && (blocker || !uploadKey || !subject)) return;
     setSubmitting(true);
     setSubmitError(null);
+    setSizeRefusal(null);
     // Whether it was sent before, so that a refusal now says nothing about the first time.
     const again = pending.current !== null;
     // Sent from another tab's work: it is this tab's own from here, and finishes the one it was made from.
@@ -708,11 +717,24 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
   // moment older): the same not-ready answer, unless an Overhype is already
   // under way here, whose progress stays.
   if (options.data && options.data.gags.length === 0 && activeId === null && otherRows.length === 0) {
-    return <NotReadyPanel onMakeMeme={onMakeMeme} />;
+    return <OverhypeShell onBack={onBack} signedIn={signedIn}><NotReadyPanel onMakeMeme={onMakeMeme} /></OverhypeShell>;
   }
 
+  // Its cost, once it is known; one whose answer was lost was paid for when it was first sent, if it was.
+  const price = options.data && !options.isError ? (options.data.nextIsFree ? "Free" : "1 Hy") : null;
+  const makeButton = (
+    <MakeBar
+      label={unconfirmed ? "Try again" : price ? `Make it · ${price}` : "Make it"}
+      onPress={() => void makeIt()}
+      reason={unconfirmed ? null : blocker?.endsWith("…") ? <BusyLabel>{blocker}</BusyLabel> : blocker}
+      busy={submitting && <BusyLabel>Starting…</BusyLabel>}
+      testId="ai-picture-confirm"
+      reasonTestId="ai-picture-blocker"
+    />
+  );
+
   return (
-    <>
+    <OverhypeShell onBack={onBack} signedIn={signedIn} foot={showingForm && makeButton}>
       <p className="font-display text-xl leading-snug" data-testid="ai-picture-fact">
         <HighlightedFactText template={factText} name={shownName} pronouns={drawn.pronouns} nameIsFallback={fallbackName} />
       </p>
@@ -746,7 +768,15 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
         </section>
       )}
 
-      {!picture && (
+      {!showingForm && !picture && (
+        <p role={notThere ? "alert" : "status"} className="rounded-md border border-white/10 bg-white/5 p-4 text-sm" data-testid="ai-picture-following">
+          {notThere
+            ? "We can't find this Overhype. It may have been deleted."
+            : <BusyLabel>{active.failureCount > 0 ? "We couldn't check on this Overhype. Trying again…" : "Checking on this Overhype…"}</BusyLabel>}
+        </p>
+      )}
+
+      {showingForm && (
         <>
           <section className="space-y-2 rounded-md border border-white/10 bg-white/5 p-4" aria-labelledby="ai-picture-how-label" data-testid="ai-picture-how">
             <h2 id="ai-picture-how-label" className="font-display text-lg uppercase tracking-wide">How it works</h2>
@@ -819,7 +849,7 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
                   initialTab={photoTab}
                   onTabChange={setPhotoTab}
                   selected={someoneStored}
-                  onSelect={(p) => { setSomeoneStored(p); setFriendPhoto(null); }}
+                  onSelect={(p) => { letUploadGo(friendPhotoFor(factId)); setSomeoneStored(p); setFriendPhoto(null); }}
                   // Opening Upload new drops a stored photo and its check; their uploaded photo stays, shown in that tab (#1428).
                   onUploadTabOpen={() => setSomeoneStored(null)}
                   forSomeoneElse={{
@@ -829,7 +859,11 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
                         photo={friendPhoto}
                         // A new upload drops the photo it replaces, and with it that photo's check (#1393).
                         onUploadStart={() => { setFriendPhoto(null); setSomeoneStored(null); }}
-                        onUploaded={(p) => { setFriendPhoto(p); if (p) setSomeoneStored(null); }}
+                        onUploaded={(p) => {
+                          if (!mounted.current) { if (p) keepLate.current({ friendPhoto: p, someoneStored: null }); return; }
+                          setFriendPhoto(p);
+                          if (p) setSomeoneStored(null);
+                        }}
                       />
                     ),
                   }}
@@ -853,7 +887,7 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
                 onLibraryTabOpen={() => { if (photoUnusable) setPhoto(null); }}
               />
             )}
-            <div aria-live="polite" data-testid="ai-picture-photo-check">
+            <div ref={shownSize} aria-live="polite" data-testid="ai-picture-photo-check">
               {uploadKey && waitingForTomorrow && <p className="text-sm text-muted-foreground" data-testid="ai-picture-photo-waiting">{PHOTO_WAITS}</p>}
               {uploadKey && !waitingForTomorrow && (photoCheck.isPending || check?.state === "pending") && <p className="text-sm text-muted-foreground"><BusyLabel>Checking your photo shows a person or a pet we can draw…</BusyLabel></p>}
               {isPet && <p className="text-sm" data-testid="ai-picture-pet-detected">{PET_LINE}</p>}
@@ -941,7 +975,7 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
           </section>
 
           <section className="space-y-2" data-spot="make">
-            <StepHeading step={step("make")} line="Check the cost, then tap Make it. Drawing starts straight away.">Make it</StepHeading>
+            <StepHeading step={step("make")} line="Check the cost, then tap Make it below. Drawing starts straight away.">Make it</StepHeading>
             <p className="text-sm" data-testid="ai-picture-cost">
               {options.data ? (
                 <>Costs {cost}. {canAfford ? `${credits - 1} Hy left after.` : ""}</>
@@ -954,20 +988,8 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
                 <HelpTip passage="overhypes#why-do-i-have-to-tick-a-permission-box" label="the permission box" className="mt-0.5" />
               </label>
             )}
-            {submitError && <p role="alert" className="text-sm text-destructive">{submitError}</p>}
-            <PausedWhenReadOnly className="w-full">
-              <button
-                type="button"
-                onClick={() => void makeIt()}
-                disabled={(!!blocker && !unconfirmed) || submitting}
-                className="w-full rounded-md bg-primary px-4 py-3 text-sm font-bold uppercase tracking-wider text-primary-foreground disabled:opacity-50"
-                data-testid="ai-picture-confirm"
-              >
-                {submitting ? <BusyLabel>Starting…</BusyLabel> : unconfirmed ? "Try again" : "Make it"}
-              </button>
-            </PausedWhenReadOnly>
+            {submitError && <p ref={shownError} role="alert" className="text-sm text-destructive">{submitError}</p>}
             {arriving && <p role="status" className="rounded-md border border-primary/40 bg-primary/5 p-3 text-sm" data-testid="hypium-arriving">{ON_ITS_WAY}</p>}
-            {blocker && !unconfirmed && <p className="text-xs text-muted-foreground" data-testid="ai-picture-blocker">{blocker.endsWith("…") ? <BusyLabel>{blocker}</BusyLabel> : blocker}</p>}
             {/* Out of credits: buy more, or Legendary which includes them (launch Phase 7, increment 4; Phase 17, increment 5). */}
             {options.data && !options.isError && options.data.gags.length > 0 && !canAfford && !arriving && (
               <OutOfCreditsOffer />
@@ -976,6 +998,6 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
         </>
       )}
       {upgrade && <UnifiedUpgradeModal open onClose={() => setUpgrade(null)} context={upgrade.context} headline={upgrade.headline} />}
-    </>
+    </OverhypeShell>
   );
 }

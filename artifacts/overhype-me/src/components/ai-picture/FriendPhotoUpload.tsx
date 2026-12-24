@@ -11,6 +11,7 @@ import { failureCopy } from "@/lib/failure-copy";
 import { LimitOffer } from "@/components/upgrade/LimitOffer";
 import { RefusedPhotoRetry } from "@/components/upgrade/RefusedPhotoRetry";
 import { useRefusedPhoto } from "@/hooks/use-refused-photo";
+import { friendPhotoFor, useUploadUnderWay } from "@/lib/uploadsUnderWay";
 
 export interface FriendPhoto {
   objectPath: string;
@@ -26,13 +27,36 @@ interface Props {
   onUploadStart?: () => void;
 }
 
+type Ended = { file: File; objectPath: string; failed?: undefined } | { file: File; objectPath?: undefined; failed: unknown };
+
 export function FriendPhotoUpload({ factId, photo, onUploaded, onUploadStart }: Props) {
-  const held = useRefusedPhoto(`friend.${factId}`);
+  const photoFor = friendPhotoFor(factId);
+  const held = useRefusedPhoto(photoFor);
   const input = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   // The refused upload, for the daily limit's Legendary offer (Phase 17, increment 5).
   const [failure, setFailure] = useState<unknown>(null);
+
+  const follow = useUploadUnderWay<Ended>(photoFor, {
+    onEnd: (answer) => {
+      if (answer.objectPath !== undefined) {
+        // The thumbnail shows what was stored, never the original file: a transparent
+        // PNG is stored with black where it was clear, and the member sees that black
+        // here before the picture is made (Issue #717). A HEIC shows this way too.
+        held.forget();
+        onUploaded({ objectPath: answer.objectPath, previewUrl: toStorageUrl(answer.objectPath) });
+      } else {
+        onUploaded(null);
+        setError(failureCopy(answer.failed, { fallback: "That photo didn't upload. Try another." }));
+        setFailure(answer.failed);
+        held.refused(answer.failed, answer.file);
+      }
+      setBusy(false);
+      if (input.current) input.current.value = "";
+    },
+    onTakenOver: () => setBusy(true),
+  });
 
   const choose = async (file: File | undefined) => {
     if (!file) return;
@@ -41,27 +65,13 @@ export function FriendPhotoUpload({ factId, photo, onUploaded, onUploadStart }: 
     setFailure(null);
     if (file !== held.waiting?.file) held.forget();
     onUploadStart?.();
-    try {
-      const res = await uploadUserImage(file, { kind: "meme", purpose: "friend" });
-      // The thumbnail shows what was stored, never the original file: a transparent
-      // PNG is stored with black where it was clear, and the member sees that black
-      // here before the picture is made (Issue #717). A HEIC shows this way too.
-      const previewUrl = toStorageUrl(res.objectPath);
-      held.forget();
-      onUploaded({ objectPath: res.objectPath, previewUrl });
-    } catch (err) {
-      onUploaded(null);
-      setError(failureCopy(err, { fallback: "That photo didn't upload. Try another." }));
-      setFailure(err);
-      held.refused(err, file);
-    } finally {
-      setBusy(false);
-      if (input.current) input.current.value = "";
-    }
+    await follow(uploadUserImage(file, { kind: "meme", purpose: "friend" }).then(
+      ({ objectPath }): Ended => ({ file, objectPath }),
+      (failed: unknown): Ended => ({ file, failed }),
+    ));
   };
-
   return (
-    <div className="space-y-2" data-testid="ai-picture-friend-photo">
+    <div className="space-y-2" data-spot="photo" data-testid="ai-picture-friend-photo">
       {photo && <img src={photo.previewUrl} alt="Their photo" className="max-h-48 rounded object-contain" data-testid="ai-picture-friend-preview" />}
       <input
         ref={input}

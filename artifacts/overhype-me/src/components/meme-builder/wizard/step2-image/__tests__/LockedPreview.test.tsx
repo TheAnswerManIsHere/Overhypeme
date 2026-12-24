@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach } from "vitest";
 import { render, screen } from "@testing-library/react";
-import { LockedPreview, fitCanvas } from "../LockedPreview";
+import { LockedPreview, fitCanvas, photoMoves } from "../LockedPreview";
 
 const baseProps = {
   factText: "FIREARMS CARRY {NAME} FOR PROTECTION.",
@@ -36,11 +36,9 @@ describe("LockedPreview", () => {
   // #881: the preview must show the meme exactly as saved (#870), and the
   // saved meme's watermark can sit in any corner of it. So nothing may be
   // drawn over the preview: the only thing inside its frame is the canvas.
-  it("draws nothing over the preview — the drag hint sits outside its frame", () => {
+  it("draws nothing over the preview", () => {
     render(<LockedPreview {...baseProps} backgroundUrl="https://example.com/x.jpg" />);
     const frame = screen.getByTestId("locked-preview");
-    const hint = screen.getByText(/drag the photo to reposition/i);
-    expect(frame.contains(hint)).toBe(false);
     const drawn = Array.from(frame.querySelectorAll("*")).filter(
       (el) => el.tagName !== "CANVAS" && (el.textContent ?? "").trim() !== "",
     );
@@ -52,6 +50,22 @@ describe("LockedPreview", () => {
     expect(screen.queryByText(/drag the photo to reposition/i)).toBeNull();
   });
 
+});
+
+// PI-9: the drag line, and the drag itself, follow the geometry that draws the photo.
+describe("photoMoves", () => {
+  const landscape = { w: 1280, h: 720 };
+  it("is the way the photo overhangs the layout, and none when it fits", () => {
+    expect(photoMoves({ w: 1280, h: 720 }, landscape, 0.3)).toEqual({ x: false, y: false });
+    expect(photoMoves({ w: 1000, h: 1000 }, landscape, 0.3)).toEqual({ x: false, y: true });
+    expect(photoMoves({ w: 1280, h: 720 }, { w: 1080, h: 1080 }, 0.3)).toEqual({ x: true, y: false });
+    expect(photoMoves(null, landscape, 0.3)).toEqual({ x: false, y: false });
+  });
+  it("an overhang of less than a pixel on screen is none, however many it is on the canvas", () => {
+    // 1280 × 722: two canvas pixels over.
+    expect(photoMoves({ w: 1280, h: 722 }, landscape, 0.3).y).toBe(false);
+    expect(photoMoves({ w: 1280, h: 722 }, landscape, 1).y).toBe(true);
+  });
 });
 
 describe("fitCanvas (Issue #850: the wide layout's preview fills its area)", () => {

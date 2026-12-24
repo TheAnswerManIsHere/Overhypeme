@@ -4,6 +4,7 @@
  */
 import { useState } from "react";
 import { Link } from "wouter";
+import { useHeightVar } from "@/hooks/use-height-var";
 
 /** Bump the suffix when the notice's wording changes in substance, so every browser sees it again. */
 export const ANALYTICS_NOTICE_KEY = "overhype.analyticsNotice.v2";
@@ -26,6 +27,8 @@ function alreadySeen(): boolean {
 export function AnalyticsNotice({ bare = false }: { bare?: boolean } = {}) {
   const [open, setOpen] = useState(() => !alreadySeen());
   const [expanded, setExpanded] = useState(false);
+  // A making page keeps its controls clear of it (index.css, "The making pages").
+  const height = useHeightVar("--analytics-notice-h");
   if (!open) return null;
   const dismiss = () => {
     try {
@@ -37,6 +40,7 @@ export function AnalyticsNotice({ bare = false }: { bare?: boolean } = {}) {
   };
   return (
     <div
+      ref={height}
       role="region"
       aria-label="How this site measures visits"
       data-testid="analytics-notice"

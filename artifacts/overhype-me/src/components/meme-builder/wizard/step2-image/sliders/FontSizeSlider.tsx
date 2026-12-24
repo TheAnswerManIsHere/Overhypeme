@@ -30,6 +30,7 @@ export function FontSizeSlider({ value, max = CAPTION_FONT_SIZE_MAX, onChange }:
         <span className="text-xs tabular-nums text-muted-foreground">{value}px</span>
       </div>
       <Slider
+        aria-label="Font size"
         value={[value]}
         min={CAPTION_FONT_SIZE_SLIDER_MIN}
         max={stuck ? CAPTION_FONT_SIZE_MAX : top}

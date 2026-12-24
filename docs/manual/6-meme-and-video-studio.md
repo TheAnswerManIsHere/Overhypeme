@@ -48,8 +48,8 @@ models
 Overhypes: the builder also offers your own finished Overhypes of the fact as
 backgrounds, and a meme made from one is labelled as made with AI.
 
-You build memes in one of two places. On a fact's page, the builder opens
-straight onto the image you'll make. On a shared meme's page, the "Make your own" button
+You build memes in one of two places. From a fact, the builder opens
+as a page of its own, straight onto the image you'll make. On a shared meme's page, the "Make your own" button
 opens that same builder on the meme's fact; a visitor who isn't signed in is sent to sign up
 first, which brings them to the builder rather than back to the meme. An older studio that used to
 sit behind the fact page was deleted before launch

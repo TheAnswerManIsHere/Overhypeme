@@ -1,3 +1,4 @@
+import { makingPath } from "@/lib/makingAddress";
 import type { ReactNode } from "react";
 import { Link } from "wouter";
 import { AlertTriangle } from "lucide-react";
@@ -6,7 +7,7 @@ import { BusyLabel } from "@/components/ui/BusyLabel";
 
 /** An Overhype's progress page: the fact's Overhype page, following this one (Phase 17, increment 4). */
 export function progressHref(p: Pick<MemberPictureState, "factId" | "attemptId">): string {
-  return `/facts/${p.factId}/overhype?attempt=${p.attemptId}`;
+  return `${makingPath("overhype", p.factId)}?attempt=${p.attemptId}`;
 }
 
 /**

@@ -6,6 +6,7 @@
  * keys the Overhype page, its own page, the builder's picker and My content
  * share, so an Overhype that finishes in one place is re-read in the others.
  */
+import { makingPath } from "@/lib/makingAddress";
 import type { AspectRatio } from "@/components/meme-builder/types";
 import type { AiAccountRefusalCode } from "@workspace/api-zod";
 import type { ReactionCounts, ViewerReactions } from "@workspace/api-client-react";
@@ -200,7 +201,7 @@ export function overhypePagePath(factId: string | number, opts: { gagId?: number
   if (opts.gagId) q.set("gag", String(opts.gagId));
   if (opts.who) q.set("who", opts.who);
   const qs = q.toString();
-  return `/facts/${factId}/overhype${qs ? `?${qs}` : ""}`;
+  return `${makingPath("overhype", factId)}${qs ? `?${qs}` : ""}`;
 }
 
 /** An Overhype's own page, as `GET /api/overhypes/:slug` answers it. The owner's fields are present only for the owner. */

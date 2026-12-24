@@ -188,7 +188,7 @@ export const MEMBER_HELP_SEARCH_INDEX: MemberHelpSearchEntry[] = [
     "doc": "making-memes",
     "section": "how-do-i-make-a-meme",
     "sectionTitle": "How do I make a meme?",
-    "text": "How do I make a meme? Open a fact and tap Make a meme . Pick a picture, check the preview, and choose Make my meme . Your meme opens on its own page, ready to share. For the picture, the Photos tab uses one of your photos or uploads a new one. The Overhypes tab uses an Overhype you made of this fact. You need to be signed in to use your own photo."
+    "text": "How do I make a meme? Open a fact and tap Make a meme . The preview and the make button stay in view while the choices scroll between them, and when the button can't be pressed, the line above it says why. Pick a picture, check the preview, and choose Make my meme . Your meme opens on its own page, ready to share. For the picture, the Photos tab uses one of your photos or uploads a new one. The Overhypes tab uses an Overhype you made of this fact. You need to be signed in to use your own photo."
   },
   {
     "doc": "making-memes",
@@ -200,13 +200,13 @@ export const MEMBER_HELP_SEARCH_INDEX: MemberHelpSearchEntry[] = [
     "doc": "making-memes",
     "section": "how-do-i-change-how-the-text-looks",
     "sectionTitle": "How do I change how the text looks?",
-    "text": "How do I change how the text looks? Open Adjust the text to choose where the fact splits between the top and bottom captions, change the text size, and move each caption up or down. Advanced options changes the text color, outline, effect and capitals. Layout sets the meme's shape: Horizontal , Square or Vertical , with an example of each. Your picture fills the shape you choose. If any edges are cropped, drag the picture in the preview to choose what shows."
+    "text": "How do I change how the text looks? Open Adjust the text to choose where the fact splits between the top and bottom captions, change the text size, and move each caption up or down. Advanced options changes the text color, outline, effect and capitals. Layout sets the meme's shape: Horizontal , Square or Vertical , with an example of each. Your picture fills the shape you choose. If any edges are cropped, drag the picture in the preview to choose what shows. The line under the preview is there only when there is something to move."
   },
   {
     "doc": "making-memes",
     "section": "what-if-i-leave-before-i-save-it",
     "sectionTitle": "What if I leave before I save it?",
-    "text": "What if I leave before I save it? Your choices are kept for a day, in this browser. Come back to the same fact and your meme is as you left it. Signing out removes it."
+    "text": "What if I leave before I save it? The X at the top takes you back to the fact. Your choices are kept for a day, in this browser. Come back to the same fact and your meme is as you left it. Signing out removes it."
   },
   {
     "doc": "making-memes",
@@ -236,7 +236,7 @@ export const MEMBER_HELP_SEARCH_INDEX: MemberHelpSearchEntry[] = [
     "doc": "overhypes",
     "section": "how-do-i-make-an-overhype",
     "sectionTitle": "How do I make an Overhype?",
-    "text": "How do I make an Overhype? Open a fact and tap Overhype me . Choose who's in it and a photo, pick how the fact is pictured, then tap Make it . You need to be signed in with a verified email. The steps, in order: Who are we Overhyping? : Me or Someone Else , and a clear photo of their face, at least 512 pixels on its shorter side. My photos shows only photos we can use: one clear face or pet, at least that size. The rest stay in your library, and you can still use them for a meme. Fact Visual Interpretations : how the fact is pictured. Stylize it : a realistic photo look or a drawn style. The drawn styles come with Legendary. Your free Overhype, the one your free Hy pays for, can use any of them. Layout : Horizontal , Square or Vertical . The AI draws your Overhype in that shape, and an example of each is shown. Sharing : who can see it and the watermark. Make it : check the cost and start. If a fact can't be Overhyped yet, the page says so and offers a meme instead."
+    "text": "How do I make an Overhype? Open a fact and tap Overhype me . Choose who's in it and a photo, pick how the fact is pictured, then tap Make it . You need to be signed in with a verified email. The steps, in order: Who are we Overhyping? : Me or Someone Else , and a clear photo of their face, at least 512 pixels on its shorter side. My photos shows only photos we can use: one clear face or pet, at least that size. The rest stay in your library, and you can still use them for a meme. Fact Visual Interpretations : how the fact is pictured. Stylize it : a realistic photo look or a drawn style. The drawn styles come with Legendary. Your free Overhype, the one your free Hy pays for, can use any of them. Layout : Horizontal , Square or Vertical . The AI draws your Overhype in that shape, and an example of each is shown. Sharing : who can see it and the watermark. Make it : check the cost and start. The button stays at the bottom of the screen and shows the cost. When it can't be pressed, the line above it says why. If a fact can't be Overhyped yet, the page says so and offers a meme instead."
   },
   {
     "doc": "overhypes",
@@ -266,7 +266,7 @@ export const MEMBER_HELP_SEARCH_INDEX: MemberHelpSearchEntry[] = [
     "doc": "overhypes",
     "section": "what-if-i-leave-before-i-make-it",
     "sectionTitle": "What if I leave before I make it?",
-    "text": "What if I leave before I make it? Your choices are kept for a day, in this browser. Come back to the same fact and everything is as you left it, the permission tick included. Signing out removes them."
+    "text": "What if I leave before I make it? The X at the top takes you back to the fact. Your choices are kept for a day, in this browser. Come back to the same fact and everything is as you left it, the permission tick included. Signing out removes them."
   },
   {
     "doc": "overhypes",

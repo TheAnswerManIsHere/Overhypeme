@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type MouseEvent as ReactMouseEvent, type TouchEvent as ReactTouchEvent } from "react";
-import { MEME_CANVAS_DIMS } from "@workspace/api-zod";
+import { MEME_CANVAS_DIMS, coverPlacement } from "@workspace/api-zod";
 import { STACKED_HEIGHT_SHARE } from "../../hooks/useWideBuilderLayout";
 import { LivePreview } from "../../parts/LivePreview";
 import type { AspectRatio, MemeTextOptions } from "../../types";
@@ -47,17 +47,32 @@ export function fitCanvas(area: { w: number; h: number }, ratio: number): { w: n
  */
 const RETIRED_HEIGHT_KEY = "mbfo_locked_preview_max_h";
 
+/** How far a finger goes before a sideways drag is told from the page being scrolled. */
+const DRAG_PX = 8;
+
 /**
- * The locked top section of Step 2. Hosts the LivePreview canvas and owns:
- *   - drag-to-reposition gesture (mouse + touch), lifted from `MemeBuilder.tsx`,
- *     with its hint below the canvas, never over it (#881);
+ * The ways the photo can move in this layout: those it overhangs the canvas
+ * by, in the geometry that draws it. `shown` is displayed pixels per canvas
+ * pixel; an overhang of less than one that is seen is none.
+ */
+export function photoMoves(photo: { w: number; h: number } | null, canvas: { w: number; h: number }, shown: number): { x: boolean; y: boolean } {
+  if (!photo || !photo.w || !photo.h) return { x: false, y: false };
+  const p = coverPlacement(photo.w, photo.h, canvas.w, canvas.h);
+  return { x: (p.w - canvas.w) * shown >= 1, y: (p.h - canvas.h) * shown >= 1 };
+}
+
+/**
+ * The preview, locked in view on the meme builder's page. Hosts the LivePreview
+ * canvas and owns:
+ *   - drag-to-reposition (mouse + touch), only along a way the photo can move
+ *     (walk item W10), with its hint below the canvas, never over it (#881);
  *   - its size: stacked, at most STACKED_HEIGHT_SHARE of the screen's height
  *     (the layout choice compares against the same cap); side by side, fitted
  *     to the area beside the controls. There is no resize handle (Issue #850,
  *     amendment 2: a remembered height kept a sideways phone stacked).
  *
- * `touch-action: none` on the preview wrapper suppresses native scroll inside
- * the preview rect so vertical drags reposition rather than scroll the page.
+ * `touch-action` leaves the browser every way the photo cannot move, so a
+ * swipe up or down here scrolls the page unless it moves the photo.
  */
 export function LockedPreview({
   factText,
@@ -78,6 +93,8 @@ export function LockedPreview({
     startY: number;
     startOX: number;
     startOY: number;
+    /** Moving the photo; until then it may still be the page being scrolled. */
+    moving: boolean;
   } | null>(null);
   const [grabbing, setGrabbing] = useState(false);
 
@@ -105,13 +122,30 @@ export function LockedPreview({
     };
   }, []);
 
+  const dims = MEME_CANVAS_DIMS[aspectRatio];
+  const [photo, setPhoto] = useState<{ w: number; h: number } | null>(null);
+  // Displayed pixels per canvas pixel, as it stands.
+  const [shown, setShown] = useState(1);
+  useEffect(() => {
+    const c = canvasRef.current;
+    if (!c || typeof ResizeObserver === "undefined") return;
+    const measure = () => { if (c.offsetWidth) setShown(c.offsetWidth / dims.w); };
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(c);
+    return () => ro.disconnect();
+  }, [dims.w]);
+  const moves = photoMoves(backgroundUrl ? photo : null, dims, shown);
+  const canMove = moves.x || moves.y;
+
   const begin = useCallback(
-    (clientX: number, clientY: number) => {
+    (clientX: number, clientY: number, moving: boolean) => {
       dragStateRef.current = {
         startX: clientX,
         startY: clientY,
         startOX: framingOffset.x,
         startOY: framingOffset.y,
+        moving,
       };
       setGrabbing(true);
     },
@@ -122,13 +156,18 @@ export function LockedPreview({
     (clientX: number, clientY: number) => {
       const drag = dragStateRef.current;
       if (!drag) return;
+      const [dx, dy] = [clientX - drag.startX, clientY - drag.startY];
+      if (!drag.moving) {
+        if (Math.abs(dx) < DRAG_PX || Math.abs(dx) <= Math.abs(dy)) return;
+        drag.moving = true;
+      }
       const { sx, sy } = scaleFromEvent();
       onFramingChange({
-        x: drag.startOX + (clientX - drag.startX) * sx,
-        y: drag.startOY + (clientY - drag.startY) * sy,
+        x: moves.x ? drag.startOX + dx * sx : drag.startOX,
+        y: moves.y ? drag.startOY + dy * sy : drag.startOY,
       });
     },
-    [onFramingChange, scaleFromEvent],
+    [onFramingChange, scaleFromEvent, moves.x, moves.y],
   );
 
   const end = useCallback(() => {
@@ -153,22 +192,22 @@ export function LockedPreview({
     return () => ro.disconnect();
   }, [fill]);
 
-  const dims = MEME_CANVAS_DIMS[aspectRatio];
   const fitted = fill && area ? fitCanvas(area, dims.w / dims.h) : null;
 
   const dragHandlers = {
     onMouseDown: (e: ReactMouseEvent) => {
-      if (!backgroundUrl) return;
-      begin(e.clientX, e.clientY);
+      if (!canMove) return;
+      begin(e.clientX, e.clientY, true);
     },
     onMouseMove: (e: ReactMouseEvent) => move(e.clientX, e.clientY),
     onMouseUp: end,
     onMouseLeave: end,
     onTouchStart: (e: ReactTouchEvent) => {
-      if (!backgroundUrl) return;
+      if (!canMove) return;
       const t = e.touches[0];
       if (!t) return;
-      begin(t.clientX, t.clientY);
+      // Only a photo that moves up and down takes a swipe that way from the page.
+      begin(t.clientX, t.clientY, moves.y);
     },
     onTouchMove: (e: ReactTouchEvent) => {
       const t = e.touches[0];
@@ -178,7 +217,10 @@ export function LockedPreview({
     onTouchEnd: end,
     onTouchCancel: end,
   };
-  const dragStyle = { touchAction: "none" as const, cursor: backgroundUrl ? (grabbing ? "grabbing" : "grab") : "default" };
+  const touchAction = moves.x && moves.y ? "none" : moves.y ? "pan-x" : moves.x ? "pan-y" : "auto";
+  const dragStyle = { touchAction, cursor: canMove ? (grabbing ? "grabbing" : "grab") : "default" } as const;
+  // Its row is always there, so nothing under the preview moves when it comes and goes.
+  const hint = <p className="mx-auto mt-2 h-4 max-w-md select-none text-center text-[10px] text-white/60">{canMove ? "Drag the photo to reposition" : ""}</p>;
 
   const livePreview = (
     <LivePreview
@@ -192,6 +234,7 @@ export function LockedPreview({
       includeWatermark={includeWatermark}
       madeWithAi={madeWithAi}
       canvasRef={canvasRef}
+      onPicture={setPhoto}
       canvasStyle={
         !fill
           ? { maxWidth: "100%", maxHeight: `${STACKED_HEIGHT_SHARE * 100}vh`, width: "auto", height: "auto" }
@@ -210,11 +253,7 @@ export function LockedPreview({
             {livePreview}
           </div>
         </div>
-        {/* The hint always takes its row, so the area above never changes size
-            when a photo is chosen. */}
-        <p className="mt-2 h-4 select-none text-center text-[10px] text-white/40">
-          {backgroundUrl ? "Drag the photo to reposition" : ""}
-        </p>
+        {hint}
       </div>
     );
   }
@@ -234,11 +273,7 @@ export function LockedPreview({
             row below (#881). */}
       </div>
 
-      {backgroundUrl && (
-        <p className="mx-auto mt-1 max-w-md select-none text-center text-[10px] text-white/40">
-          Drag the photo to reposition
-        </p>
-      )}
+      {hint}
     </div>
   );
 }

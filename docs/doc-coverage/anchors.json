@@ -887,7 +887,7 @@
       "render": "artifacts/overhype-me/src/components/meme-builder/wizard/step2-image/Step2Image.tsx",
       "channel": "prop",
       "prop": {
-        "component": "WizardPrimaryAction",
+        "component": "MakeBar",
         "name": "label"
       },
       "count": 1
@@ -1120,7 +1120,7 @@
       "screen": "/facts/:id/overhype",
       "render": "artifacts/overhype-me/src/components/ai-picture/AiPictureFlow.tsx",
       "channel": "text",
-      "count": 2
+      "count": 1
     },
     {
       "doc": "help/overhypes.md",
@@ -1231,7 +1231,7 @@
       "screen": "/facts/:id/overhype",
       "render": "artifacts/overhype-me/src/components/ai-picture/AiPictureFlow.tsx",
       "channel": "text",
-      "count": 2
+      "count": 1
     },
     {
       "doc": "help/overhypes.md",
@@ -1271,7 +1271,7 @@
       "screen": "/facts/:id/overhype",
       "render": "artifacts/overhype-me/src/components/ai-picture/AiPictureFlow.tsx",
       "channel": "text",
-      "count": 2
+      "count": 1
     },
     {
       "doc": "help/overhypes.md",
@@ -1281,7 +1281,7 @@
       "screen": "/facts/:id/overhype",
       "render": "artifacts/overhype-me/src/components/ai-picture/AiPictureFlow.tsx",
       "channel": "text",
-      "count": 2
+      "count": 1
     },
     {
       "doc": "help/overhypes.md",

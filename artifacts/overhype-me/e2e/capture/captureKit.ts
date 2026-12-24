@@ -169,7 +169,7 @@ export async function factIdByText(request: APIRequestContext, text: string): Pr
  * release, so a click lands on the intended index where a key press would not.
  */
 export async function setSlider(slider: Locator, value: number, min: number, max: number): Promise<void> {
-  const track = slider.locator("xpath=ancestor::span[contains(@class,'touch-none')][1]");
+  const track = slider.locator("xpath=ancestor::*[@data-orientation][last()]");
   // Centre the track in its scroll area first, so a control added above it
   // can never leave it under the builder's fixed action bar, where the click
   // would land on the bar instead.
