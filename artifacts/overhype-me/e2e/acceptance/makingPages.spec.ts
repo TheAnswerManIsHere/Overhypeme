@@ -749,8 +749,12 @@ test("both making pages work by keyboard alone, in reading order, and nothing mo
   const still = async (where: string) => expect(await page.evaluate(() => document.getAnimations()
     .filter((a) => a.playState === "running" && Number(a.effect?.getComputedTiming().endTime ?? 0) > 20 && !(a.effect as KeyframeEffect | null)?.target?.closest?.(".animate-spin"))
     .map((a) => (a.effect as KeyframeEffect | null)?.target?.outerHTML.slice(0, 120))), `${where}: nothing is moving`).toEqual([]);
+  // The arrow over the button shows only while there is more below: looked at from the top, where it is.
+  const moreBelow = (make: ReturnType<Page["locator"]>) => expect.poll(async () => (await footCue(page, make)).arrow, "the arrow is there to look at").toBe(true);
   await obligation("MNC-10", async () => {
     await open(page, memePage);
+    await moreBelow(makeMeme(page));
+    await still("the meme builder, with more below");
     const layouts = page.getByRole("radiogroup", { name: "Layout" });
     await reach(layouts, "the layouts");
     await page.keyboard.press("ArrowRight");
@@ -765,6 +769,8 @@ test("both making pages work by keyboard alone, in reading order, and nothing mo
     await expect.poll(() => stubs.memes.length, "Enter makes it").toBe(1);
     await open(page, overhypePage);
     begun = false;
+    await moreBelow(makeIt(page));
+    await still("the Overhype page, with more below");
     await reach(page.getByRole("radiogroup", { name: "Layout" }), "the layouts");
     await reach(id(page, "meme-visibility-public"), "Public or Private, after the layouts");
     await reach(makeIt(page), "Make it");
