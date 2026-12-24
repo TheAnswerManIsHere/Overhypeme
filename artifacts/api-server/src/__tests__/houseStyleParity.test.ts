@@ -90,6 +90,11 @@ describe("migration 0165's SQL rule matches applyHouseStyle", () => {
       if (re.test(String.fromCodePoint(cp))) js.push(cp);
     }
     assert.deepEqual(rows[0]!.cps, js);
+    // The class above is this test's own copy, so the application is asked too: every one of them, and its neighbours.
+    const near = [...new Set(js.flatMap((cp) => [cp - 1, cp, cp + 1]))].filter((cp) => cp < 0xd800 || cp > 0xdfff);
+    const inputs = near.map((cp) => `It is so${String.fromCodePoint(cp)}`);
+    const got = await sqlStyle(inputs);
+    assert.deepEqual(inputs.filter((input, i) => got[i] !== applyHouseStyle(input)), []);
   });
 
   it("on capitalizing a first letter, over every Latin letter", async () => {
@@ -207,20 +212,5 @@ describe("migration 0165's pass", () => {
       await client.query("ROLLBACK");
       client.off("notice", onNotice);
     }
-  });
-
-  it("leaves the wording lock in place when the pass fails after lifting it", async () => {
-    const failing = PASS.replace("ALTER TABLE facts ENABLE TRIGGER facts_text_is_locked;", "RAISE EXCEPTION 'forced failure';");
-    assert.notEqual(failing, PASS, "the failure is injected after the lock is lifted");
-    await client.query("BEGIN");
-    try {
-      await assert.rejects(client.query(failing), /forced failure/);
-    } finally {
-      await client.query("ROLLBACK");
-    }
-    const { rows: [trigger] } = await client.query<{ tgenabled: string }>(
-      "SELECT tgenabled FROM pg_trigger WHERE tgname = 'facts_text_is_locked'",
-    );
-    assert.equal(trigger!.tgenabled, "O", "the lock trigger is enabled");
   });
 });

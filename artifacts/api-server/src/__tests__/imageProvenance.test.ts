@@ -249,9 +249,9 @@ describe("the trace", () => {
     const anon = buildTestApp({ kind: "unauthenticated" }, adminProvenanceRouter);
     const member = buildTestApp({ kind: "authenticated", userId: memberId }, adminProvenanceRouter);
     const admin = buildTestApp({ kind: "authenticated", userId: adminId }, adminProvenanceRouter);
-    assert.notEqual((await request(anon).get("/api/admin/provenance/trace?q=1")).status, 200);
+    assert.equal((await request(anon).get("/api/admin/provenance/trace?q=1")).status, 401);
     assert.equal((await request(member).get("/api/admin/provenance/trace?q=1")).status, 403);
-    assert.notEqual((await request(member).get("/api/admin/provenance/images/1")).status, 200);
+    assert.equal((await request(member).get("/api/admin/provenance/images/1")).status, 403, "refused as a member, not answered 404 as an unknown picture");
     const ok = await request(admin).get("/api/admin/provenance/trace?q=1");
     assert.equal(ok.status, 200);
     assert.ok(Array.isArray(ok.body.tried));
