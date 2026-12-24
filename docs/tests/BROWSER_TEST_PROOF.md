@@ -280,7 +280,7 @@ is the same screen `authJourney.spec.ts` finishes.
 ### Email sign-up, the list email and analytics (2026-12-24): 6 tests became 3
 
 `authJourney`, `authJourneyEmailList` and `analyticsOutbound`. 41 faults. 6 tests
-took 143 seconds of test time on one machine; the 3 take 67. Each runs in two
+took 143 seconds of test time on one machine; the 3 take 68. Each runs in two
 jobs, on the ordinary site and under the enforced policy.
 
 | Kept, because nothing cheaper notices | Faults |
@@ -292,7 +292,7 @@ jobs, on the ordinary site and under the enforced policy.
 **The list-email journey is kept although cheaper tests notice both its faults**
 (the emailed link unreadable; everyone mailed whatever they chose). It is the
 only place the real send, link, page and next send meet, and ending those emails
-is the law. It uses a seeded member now, where it signed one up: 8 seconds, was 17.
+is the law. It uses a seeded member now, where it signed one up: 9 seconds, was 17.
 
 - **"No session replay request is made to Sentry" could not fail**: no job gives
   the app a Sentry address, so nothing is ever sent. `sentry.test.ts` notices
