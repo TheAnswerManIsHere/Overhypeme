@@ -1142,6 +1142,10 @@ jobs:
 
       # This shard's part of the evidence, for reading when the run is red.
       # The `E2E Smoke` job joins the parts into the one artifact the gate reads.
+      # `overwrite` removes an earlier attempt's part first. Without it a re-run
+      # leaves two of one name, and the join takes the one with the higher id,
+      # which is not always the newer (PR #2260: the gate was handed the failed
+      # attempt's report after the re-run had passed).
       - name: Upload the acceptance results
         if: ${{ !cancelled() && startsWith(matrix.shard, 'acceptance') }}
         uses: actions/upload-artifact@v6
@@ -1149,6 +1153,7 @@ jobs:
           name: acceptance-results-${{ matrix.shard }}
           path: ${{ runner.temp }}/acceptance-results/
           retention-days: 30
+          overwrite: true
           if-no-files-found: error
 
       - name: Run test-account suite
