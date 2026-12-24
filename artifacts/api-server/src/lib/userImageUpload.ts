@@ -14,7 +14,7 @@ import { uploadKey } from "./storageKeys";
 import { ObjectStorageService } from "./objectStorage";
 import { isArachnidFailOpen, scanFaceSource } from "./moderation/arachnid";
 import { quarantineImage } from "./moderation/quarantine";
-import { checkUploadRateLimit } from "./moderation/uploadRateLimit";
+import { checkHeicPrepareLimit, checkUploadRateLimit, type UploadRateLimitResult } from "./moderation/uploadRateLimit";
 import { classifyAndDecide, isNsfwClassifierFailOpen, uploadForClassifier } from "./moderation/nsfwClassifier";
 import { aiPauseReasonOf, memberRefusalFor, type AiRefusalReason } from "./costLedger/pause";
 import { aiRefusal } from "./costLedger/accountStop";
@@ -261,6 +261,22 @@ async function convertToJpeg(
   }
 }
 
+/** A daily count is used up: say when it starts again, and which one it was. */
+function refuseOverLimit(res: Response, rl: UploadRateLimitResult, error: string, code: string): void {
+  const retryAfterSeconds = Math.max(1, Math.ceil((rl.resetAt - Date.now()) / 1000));
+  res.setHeader("Retry-After", String(retryAfterSeconds));
+  res.status(429).json({ error, code, limit: rl.limit, retryAfterSeconds });
+}
+
+/** One of the converter's slots, or null with the busy answer written. */
+function reserveOrRefuse(res: Response): HeicSlot | null {
+  const slot = reserveHeicSlot();
+  if (slot) return slot;
+  res.setHeader("Retry-After", "5");
+  res.status(503).json({ error: "Photo conversion is busy. Try again in a moment.", code: "conversion_busy" });
+  return null;
+}
+
 /**
  * Re-encode a screened profile photo in its own format (#1716). `sharp` keeps
  * no metadata unless asked, so the stored file carries none of the upload's
@@ -343,15 +359,8 @@ async function admitByDailyAllowance(req: Request, res: Response): Promise<boole
     isAdmin: !!user.isRealAdmin,
   });
   if (rl.allowed) return true;
-  const retryAfter = Math.max(1, Math.ceil((rl.resetAt - Date.now()) / 1000));
-  res.setHeader("Retry-After", String(retryAfter));
-  res.status(429).json({
-    error: "Daily upload limit reached. Try again later.",
-    // The limit as a code and data; the client words it (Phase 17, increment 1; its offer is increment 5).
-    code: "upload_limit_reached",
-    limit: rl.limit,
-    retryAfterSeconds: retryAfter,
-  });
+  // The limit as a code and data; the client words it (Phase 17, increment 1; its offer is increment 5).
+  refuseOverLimit(res, rl, "Daily upload limit reached. Try again later.", "upload_limit_reached");
   return false;
 }
 
@@ -638,15 +647,8 @@ export async function processAndStoreUserUpload(
   // nothing waits for a slot, so no upload sits in memory queueing for one.
   let heicSlot: HeicSlot | null = null;
   if (claimed?.format === "heif") {
-    heicSlot = reserveHeicSlot();
-    if (!heicSlot) {
-      res.setHeader("Retry-After", "5");
-      res.status(503).json({
-        error: "Photo conversion is busy. Try again in a moment.",
-        code: "conversion_busy",
-      });
-      return null;
-    }
+    heicSlot = reserveOrRefuse(res);
+    if (!heicSlot) return null;
   }
 
   let storedBytes: Buffer;
@@ -769,5 +771,63 @@ export async function processAndStoreUserUpload(
     req.log.error({ err }, `[user-upload] storage write failed (${options.variant})`);
     res.status(500).json({ error: "Upload failed" });
     return null;
+  }
+}
+
+/**
+ * A HEIC as a JPEG, handed straight back to the member who sent it, so a
+ * browser that cannot open one can show it in the framing window (plan
+ * PLAN_HEIC_FRAMING.md, Issue #2189). It is not an upload: nothing of the
+ * photo is stored, logged or sent to any outside service, no upload is
+ * counted, and the framed picture still goes through
+ * `processAndStoreUserUpload` with every check it makes. The member's photo
+ * confirmation is required first, since the whole photo is sent. Returns null
+ * with the refusal written.
+ */
+export async function heicForFraming(
+  req: Request,
+  res: Response,
+  body: unknown,
+  contentType: unknown,
+  confirmation: string | undefined,
+): Promise<Buffer | null> {
+  if (!req.isAuthenticated() || !req.user) {
+    res.status(401).json({ error: "Authentication required" });
+    return null;
+  }
+  const refusal = checkConfirmationVersion(confirmation);
+  if (refusal) {
+    sendRefusal(res, refusal);
+    return null;
+  }
+  if (typeof body === "string" || Array.isArray(body) || !(body instanceof Buffer) || body.length === 0) {
+    res.status(400).json({ error: "No file data received" });
+    return null;
+  }
+  const claimedType = (typeof contentType === "string" ? contentType : "").split(";")[0]!.trim().toLowerCase();
+  if (MEME_ACCEPTED_TYPES.get(claimedType)?.format !== "heif") {
+    res.status(415).json(memberRefusal("Only HEIC photos are accepted."));
+    return null;
+  }
+  // The same type, size, pixel and minimum-size checks as an upload.
+  const screened = await screenUpload(req, res, body, claimedType, "meme");
+  if (!screened || screened.variant !== "meme" || screened.claimed.format === "jpeg") return null;
+
+  // The slot before the count, so a member told "busy" loses nothing.
+  const slot = reserveOrRefuse(res);
+  if (!slot) return null;
+  try {
+    const rl = await checkHeicPrepareLimit({ userId: req.user.id, membershipTier: req.user.membershipTier ?? null, isAdmin: !!req.user.isRealAdmin });
+    if (!rl.allowed) {
+      // Its own code: the upload limit's brings an upgrade offer and keeps the photo waiting.
+      refuseOverLimit(res, rl, "Daily HEIC limit reached. Try again later.", "heic_prepare_limit_reached");
+      return null;
+    }
+    const converted = await convertToJpeg(req, res, body, screened.claimed, slot);
+    if (!converted) return null;
+    const jpeg = stripEmbeddedData(req, res, converted);
+    return jpeg && (await probeStoredJpeg(req, res, jpeg)) ? jpeg : null;
+  } finally {
+    slot.release();
   }
 }

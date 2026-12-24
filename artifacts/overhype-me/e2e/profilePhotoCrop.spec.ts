@@ -574,18 +574,19 @@ test.describe("Profile photo zoom and crop (#1215)", () => {
     await expect(page.locator('img[src*="e2e-crop-test"]')).toHaveCount(0);
   });
 
-  // W3 (Issue #1566): an iPhone saves HEIC. Chromium can't open one to frame it, so it goes up whole, by the
-  // same route and with the same type as a meme photo, and the server converts it.
+  // An iPhone saves HEIC. Chromium can't open one, so the server hands it back as a JPEG, and it is framed and
+  // saved like any other photo, with one photo question (Issue #2189). The real server is acceptance/heicFraming.spec.ts.
   const HEIC = fs.readFileSync(new URL("../../api-server/src/__tests__/fixtures/phone-photo.heic", import.meta.url));
   for (const [label, name, mimeType] of [["", "IMG_0001.HEIC", "image/heic"], [" that comes with no type (Windows)", "IMG_0002.heic", ""]] as const) {
-    test(`Profile and onboarding: an iPhone's HEIC${label} becomes the profile photo`, async ({ page }) => {
+    test(`Profile and onboarding: an iPhone's HEIC${label} is framed and becomes the profile photo`, async ({ page }) => {
       const sent: { type: string; bytes: number }[] = [];
-      await page.route("**/api/storage/upload-meme", async (route) => {
+      await openProfile(page);
+      const jpeg = await gradientFixture(page, "image/jpeg");
+      await page.route("**/api/storage/prepare-heic", async (route) => {
         const req = route.request();
         sent.push({ type: req.headers()["content-type"] ?? "", bytes: req.postDataBuffer()?.length ?? 0 });
-        await route.fulfill({ json: { objectPath: "/objects/uploads/e2e-heic", width: 1200, height: 900, isLowRes: false, fileSizeBytes: 1 } });
+        await route.fulfill({ contentType: "image/jpeg", body: jpeg });
       });
-      await openProfile(page);
       const captured = await stubPhotoSave(page);
       // Set from the page, so a file with no type keeps none (Playwright fills one in).
       const pick = (selector: string) => page.evaluate(({ selector, b64, name, mimeType }) => {
@@ -598,6 +599,7 @@ test.describe("Profile photo zoom and crop (#1215)", () => {
       }, { selector, b64: HEIC.toString("base64"), name, mimeType });
       await pick('[data-testid="profile-photo-input"]');
       await confirmPhoto(page);
+      await page.getByTestId("photo-crop-confirm").click();
       await expect.poll(() => captured.profileSets).toBe(1);
       await expect(page.getByTestId("profile-photo-crop-dialog")).toHaveCount(0);
       await expect(page.getByTestId("profile-photo-error")).toHaveCount(0);
@@ -605,10 +607,11 @@ test.describe("Profile photo zoom and crop (#1215)", () => {
       await openOnboardingPhotoStep(page);
       await pick('input[type="file"]:not([capture])');
       await confirmPhoto(page);
+      await page.getByTestId("photo-crop-confirm").click();
       await expect.poll(() => captured.profileSets).toBe(2);
       await expect(page).toHaveURL((u) => u.pathname !== "/onboard");
       expect(sent).toEqual([1, 2].map(() => ({ type: "image/heic", bytes: HEIC.length })));
-      expect(captured.uploads, "nothing went up as a framed square").toHaveLength(0);
+      expect(captured.uploads, "each went up once, as a framed square").toHaveLength(2);
     });
   }
 
