@@ -190,13 +190,15 @@ it says it protects. The screen and how to run it are in the comment of
   ten changes that reached it, nor the column read as another type. Nothing is
   given up.
 
-## Server tests, second third, A2 (in progress) (2026-12-24)
+## Server tests, second third, A2 (2026-12-24): 1,752 tests in 160 files become 1,488 in 115
 
 Evidence for Issue #1971. The section is lines 161 to 320 of the server's test
 files on 2026-12-24. Each test was run with the code it protects broken on
 purpose. A unit test is cheap, so it stays if it notices any break that matters.
 
-Counts are given when the section is finished.
+Test time falls from 533 seconds to 365, each file alone on its own database, four
+at a time on one quiet machine, one run each. Most of the tests gone are the
+migration replays; most of the time saved is the watermark.
 
 ### How each test was tried
 
@@ -224,6 +226,8 @@ missing `catch`) was broken by hand.
 | **Four admin tests could not see an admin page left open to every member**: the Stripe check, its repair, the price list's apply, and a child-safety hold. Their ordinary member had no invite, so the invite check gave the same refusal first | The member is invited. With the admin check taken off each route, its test fails |
 | **Five "two at once" tests passed with the protection removed**, since the two requests rarely met: a password reset, a Google picture answer, an account let in, a safety case recovered, the health record | The row is held until both wait for it. Each fails with its protection removed. Six more were tried the same way and already noticed |
 | **"The Safety summary reads the last successful run"** never had a failed run to tell it from | A later failed run is added. Showing the last run instead fails it |
+| **"Signed-out visitors are not refused"** asked to sign out, which the gate lets everyone do | It asks to make a meme. With every signed-out write refused, it fails |
+| **Four tests in `phase3.lineage.integration`** read the schema, or their own rows back, with none of our code between | Removed. With either column dropped the tests beside them fail; the index they named serves the retired PuLID picture |
 | **Five tests rehearsed the retirement of the old database login**, done on production on 2026-11-27 (Issue #1306) | One test stays, in `ownerLogin.test.ts`: the server starts and works as the database's owner, not a superuser. Three faults are noticed there and nowhere else |
 
 ### Seen to notice only by hand
@@ -248,6 +252,14 @@ missing `catch`) was broken by hand.
 | Untagged and archived products are left alone in Stripe | an archived product counted as on sale; an untagged one counted as ours |
 | The health record's 30 days match the retention schedule | the schedule changed |
 | An invited account may contribute, and an admin needs no invite | invites not read; the admin not exempt |
+| Every sign-up path admits by invite; every reader uses the one rule for deleted content; no code reads the adult-content opt-in | a path without it; a reader with its own; the opt-in read |
+| The unsubscribe page and its links | cookies sent; an address changed since still accepted |
+| The welcome email waits while an account is suspended | put on the list that is sent anyway |
+| The two lists of tables agree | a table left off; child safety, jobs and credits called something else; a setting withheld |
+| Start-up changes no structure | a column widened; a column added |
+| The retired settings' archive | an updater who is gone kept; a row that exists again overwritten; a deleted account not forgotten; everyone forgotten |
+| The checks of production's structure and reset clean up after themselves | the scratch database left behind, in each |
+| Production's adoption tool (all but one of its 19 tests; the screen's changes missed them) | nine faults: each refusal removed, the rollback, the trigger modes, the sequences |
 
 ### Removed files, and why
 
@@ -291,7 +303,16 @@ and what deleting an account does to it.
 - That an old migration's one-time step did the right thing to old rows, and that
   the two reverse scripts in `lib/db/reverse/` work. Neither can run on today's
   schema.
+- That the starting settings, look flags and feature labels old migrations wrote
+  are the right ones. A new test database holds none of those rows.
 - Nothing in CI stops someone editing a merged migration, before or after this.
+
+### Not tried
+
+- Nothing was left untried. A test that failed under a fault only by an error,
+  not by its own check, is counted as noticing: it fails either way.
+- "Two at once" was tried by removing one protection each. Where a second
+  protection stands behind it, that one was not removed too.
 
 ## The small suites, and the server's last third, A3 (in progress) (2026-12-24)
 
