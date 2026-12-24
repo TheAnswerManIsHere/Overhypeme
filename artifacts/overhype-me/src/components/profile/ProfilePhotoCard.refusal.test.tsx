@@ -105,4 +105,16 @@ describe("Profile's crop dialog after a refusal (#1836)", () => {
     expect(screen.getByTestId("photo-crop-confirm")).toBeTruthy();
     expect(screen.queryByTestId("photo-crop-choose-another")).toBeNull();
   });
+
+  it("refuses a file that is not a photo, and frames one over 5 MB like any other", async () => {
+    serve(() => new Response("{}", { status: 200 }));
+    const { container } = renderCard();
+    const pick = (file: File) => fireEvent.change(container.ownerDocument.querySelector('input[type="file"]')!, { target: { files: [file] } });
+    pick(new File(["%PDF"], "notes.pdf", { type: "application/pdf" }));
+    expect((await screen.findByTestId("profile-photo-error")).textContent).toBe("Use a JPEG, PNG, WebP, HEIC or GIF image.");
+    expect(screen.queryByTestId("stub-editor")).toBeNull();
+    pick(new File([new Uint8Array(6 * 1024 * 1024)], "large.jpg", { type: "image/jpeg" }));
+    expect(await screen.findByTestId("stub-editor")).toBeTruthy();
+    expect(screen.queryByTestId("profile-photo-error")).toBeNull();
+  });
 });
