@@ -1,0 +1,20 @@
+{
+  "sections": {
+    "manual/3-moderation.md#The other moderation system: legal and safety > What happens to refused content": {
+      "sources": {
+        "artifacts/api-server/src/lib/moderation/safetyCases.ts": "00abb385cfc97daa336cac9c3854719440c2e2e90c07d0868b17798cd159d04a"
+      }
+    },
+    "manual/3-moderation.md#The other moderation system: legal and safety > What's built, and what honestly isn't": {
+      "sources": {
+        "artifacts/api-server/src/lib/moderation/safetyCases.ts": "00abb385cfc97daa336cac9c3854719440c2e2e90c07d0868b17798cd159d04a",
+        "artifacts/api-server/src/lib/moderation/safetyFiling.ts": "9d8375f81543016ffe7582c71f23d5cb93bd88f15c8e2cfb5ed2c45f253fee57"
+      }
+    },
+    "manual/3-moderation.md#The other moderation system: legal and safety > Why the evidence is kept, and kept away from deletion": {
+      "sources": {
+        "artifacts/api-server/src/lib/moderation/safetyCases.ts": "00abb385cfc97daa336cac9c3854719440c2e2e90c07d0868b17798cd159d04a"
+      }
+    }
+  }
+}
