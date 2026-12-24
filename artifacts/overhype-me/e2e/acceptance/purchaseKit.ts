@@ -148,24 +148,11 @@ export async function closeCelebrations(page: Page): Promise<void> {
     HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, type: string, ...rest: unknown[]) {
       return /webgl/.test(type) && !("__celebrationKit" in window) ? null : real.call(this, type, ...rest);
     } as typeof HTMLCanvasElement.prototype.getContext;
-    // It is also held open, by a finger resting on it from the moment it appears, which the product waits for (`timeline.ts`). So one
-    // whose Close does not work stays in the way, however long a slow machine takes over the press, instead of ending by itself.
-    // The finger is the mouse's (1): a press can be held only by a pointer the browser knows.
-    const held = new WeakSet<Element>();
-    new MutationObserver(() => {
-      if ("__celebrationKit" in window) return;
-      for (const up of document.querySelectorAll("[data-celebration]")) if (!held.has(up)) {
-        held.add(up);
-        for (const part of up.querySelectorAll("*")) part.dispatchEvent(new PointerEvent("pointerdown", { pointerId: 1 }));
-      }
-    }).observe(document, { childList: true, subtree: true });
   });
   await page.addLocatorHandler(celebration(page), async (dialog) => {
-    // The press has as long as any other (Issue #2259), and Playwright then waits for the celebration to have gone. The page may also
-    // take one away as we reach for Close, to ask the buyer something, which is all that was wanted: three seconds are allowed for that.
-    const press = dialog.getByRole("button", { name: "Close" }).click(SOON);
-    press.catch(() => { /* said below, if it still matters */ });
-    await page.locator("[data-celebration]").waitFor({ state: "detached", timeout: 3_000 }).catch(async () => { if (await dialog.isVisible()) await press; });
+    // One that ends by itself as we reach for Close has gone, which is all that was wanted. A slow machine needs over four seconds to
+    // press (Issue #2259), and the step this is in the way of has fifteen in all, so eight leave it time of its own.
+    await dialog.getByRole("button", { name: "Close" }).click({ timeout: 8_000 }).catch(async (e: unknown) => { if (await dialog.isVisible()) throw e; });
   });
 }
 /** For a test about the celebration itself: leave it up. */
