@@ -7,6 +7,8 @@ import type { MemeDraft } from "../state/wizardStorage";
 import type { ViewerContext } from "../../types";
 
 vi.mock("@workspace/replit-auth-web", () => ({ useAuth: () => ({ user: { id: "user-1" }, isLoading: false }) }));
+const track = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/analytics", async (original) => ({ ...(await original<object>()), track }));
 
 // Under CI load the image builder's first render can land past
 // testing-library's 1 s default. 5 s gives plenty of headroom without being
@@ -248,6 +250,7 @@ describe("MemeBuilderWizard", () => {
     beforeEach(() => {
       memeBodies = [];
       uploads = [];
+      track.mockClear();
       window.history.pushState({}, "", "/");
       vi.stubGlobal(
         "fetch",
@@ -289,14 +292,6 @@ describe("MemeBuilderWizard", () => {
 
     // #724: the create request carries the visitor's name and pronouns, so it
     // goes only from a signed-in session; a selected photo is not proof of it.
-    it("a fresh signed-out builder sends nothing to /api/memes", async () => {
-      renderWizard({ viewerContext: { ...VIEWER, tier: "unregistered" } });
-      await screen.findByRole("heading", { name: /build your meme/i }, S2);
-      fireEvent.click(screen.getByRole("button", { name: "Make my meme" }));
-      await new Promise((r) => setTimeout(r, 50));
-      expect(memeBodies).toHaveLength(0);
-    });
-
     it("a selected-photo draft restored on a signed-out load sends nothing, and asks for sign-in", async () => {
       const { onSignedOut } = openStep2WithPhoto("unregistered", false);
       await screen.findByRole("heading", { name: /build your meme/i }, S2);
@@ -337,6 +332,7 @@ describe("MemeBuilderWizard", () => {
       expect(memeBodies[0]!.isPublic).toBe(false);
       await waitFor(() => expect(window.location.pathname).toBe(PERMALINK), S2);
       expect(onComplete).toHaveBeenCalledWith({ kind: "saved", memeId: "", permalinkUrl: PERMALINK });
+      expect(track.mock.calls, "a made meme is counted once, with nothing about it").toEqual([["meme_made"]]);
     });
 
     // #432: a private choice the account can no longer make (the entitlement

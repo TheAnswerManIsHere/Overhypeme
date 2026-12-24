@@ -1,0 +1,30 @@
+{
+  "gag": "g6",
+  "account": "Locked wide poolside shot: a man in blue swim shorts jumps feet first into the deep end, a lifeguard in red shorts on a high white chair with a whistle between his lips. Splash. Hard cut underwater, side view: he strolls left to right along the tiled pool floor, completely dry, wrapped in a thin skin of air shaped exactly to his body, the water shimmering an inch away all round. Muffled hush. Hard cut to the ladder with the lifeguard behind: he climbs out with dry hair, skin and shorts, not a drip, and walks off across the wet deck. The lifeguard's mouth falls open and the whistle drops, clicking on the ground. No speech, music or text.\nUnclear: whether he breathes and walks normally with only an inch of air, and how his feet meet the tiles if the air surrounds him on every side.",
+  "marks": [
+    {
+      "statement": "Alex jumps into the pool",
+      "mark": "yes"
+    },
+    {
+      "statement": "Underwater, Alex walks along the pool floor",
+      "mark": "yes"
+    },
+    {
+      "statement": "A thin layer of air is visible between the water and Alex's body all the way round",
+      "mark": "yes"
+    },
+    {
+      "statement": "The layer of air holds for the whole walk",
+      "mark": "yes"
+    },
+    {
+      "statement": "Alex climbs out completely dry",
+      "mark": "yes"
+    },
+    {
+      "statement": "The whistle falls out of the lifeguard's mouth",
+      "mark": "yes"
+    }
+  ]
+}

@@ -121,6 +121,12 @@ describe("Send invites (#1600)", () => {
     expect((screen.getByTestId("invites-people") as HTMLTextAreaElement).value).toBe("just@test.local\nKim\t9\tkim@test.local");
   });
 
+  it("offers three fields for one person, a list for many, and every invite below", async () => {
+    render(<AdminInvites />);
+    expect(await screen.findByRole("heading", { name: "Every invite" })).toBeTruthy();
+    for (const name of ["First name", "Last name", "Email", /^Or a list of up to \d+ people/]) expect(screen.getByRole("textbox", { name })).toBeTruthy();
+  });
+
   it("shows each invite's name in the list", async () => {
     rows = [sent, { ...joined, firstName: null, lastName: null }];
     render(<AdminInvites />);
