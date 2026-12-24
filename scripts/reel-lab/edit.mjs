@@ -2,8 +2,9 @@
  * The edit: one clip plus the narrator, cut around the proof beat that was
  * found in the picture. Setup is trimmed and the payoff never is; a frozen end
  * is trimmed to a short hold; the engine's own sound sits under the narrator;
- * and every clip leaves at the same size, rate and loudness with its metadata
- * stripped, so nothing but the picture says which engine made it.
+ * and every clip leaves at the same size, rate and loudness, filled to the frame
+ * (a thin black bar would name an engine) and with its metadata stripped, so
+ * nothing but the picture says which engine made it.
  */
 import { HANDOVER, NARRATION_LEAD, placeNarration } from "./checks.mjs";
 import { run } from "./arrive.mjs";
@@ -55,7 +56,7 @@ export function renderEdit({ clip, narration, plan, shape, hasSound, out }) {
   const len = plan.to - plan.from;
   const bed = hasSound ? `[0:a]atrim=${plan.from}:${plan.to},asetpts=PTS-STARTPTS,aresample=48000,aformat=channel_layouts=stereo,apad=whole_dur=${plan.seconds}[bed]` : `anullsrc=r=48000:cl=stereo,atrim=0:${plan.seconds}[bed]`;
   const graph = [
-    `[0:v]trim=${plan.from}:${plan.to},setpts=PTS-STARTPTS,fps=${FPS},scale=${w}:${h}:force_original_aspect_ratio=decrease,pad=${w}:${h}:(ow-iw)/2:(oh-ih)/2,setsar=1,tpad=stop_mode=clone:stop_duration=${plan.hold}[v]`,
+    `[0:v]trim=${plan.from}:${plan.to},setpts=PTS-STARTPTS,fps=${FPS},scale=${w}:${h}:force_original_aspect_ratio=increase,crop=${w}:${h},setsar=1,tpad=stop_mode=clone:stop_duration=${plan.hold}[v]`,
     bed,
     `[1:a]aresample=48000,aformat=channel_layouts=stereo,adelay=${Math.round(plan.voiceAt * 1000)}:all=1,apad=whole_dur=${plan.seconds},asplit=2[voice][key]`,
     "[bed][key]sidechaincompress=threshold=0.02:ratio=8:attack=20:release=300[ducked]",

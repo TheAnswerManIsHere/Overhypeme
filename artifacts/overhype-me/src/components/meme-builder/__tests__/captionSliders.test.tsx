@@ -96,6 +96,17 @@ describe("AdjustTextSheet position sliders", () => {
     expect(layout.blocks[1]!.yPct).toBeGreaterThan(72);
   });
 
+  it("a step on either slider moves that block by one and leaves the other where it is drawn", () => {
+    const layout = layoutAt(51, 72);
+    const [t, b] = [sliderRange(layout.blocks[0])!, sliderRange(layout.blocks[1])!];
+    const onTextOptionsChange = vi.fn();
+    const [, , top, bottom] = open(layout, onTextOptionsChange);
+    fireEvent.keyDown(top!, { key: "ArrowLeft" });
+    expect(onTextOptionsChange).toHaveBeenLastCalledWith(expect.objectContaining({ topY: t.value - 1, bottomY: layout.blocks[1]!.yPct }));
+    fireEvent.keyDown(bottom!, { key: "ArrowRight" });
+    expect(onTextOptionsChange).toHaveBeenLastCalledWith(expect.objectContaining({ bottomY: b.value + 1, topY: layout.blocks[0]!.yPct }));
+  });
+
   it("falls back to the whole track before the caption face has loaded", () => {
     const [, , top, bottom] = open(null);
     expect(top!.getAttribute("aria-valuemin")).toBe("0");

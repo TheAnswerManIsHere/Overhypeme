@@ -32,7 +32,7 @@ describe("Your picture card's copy (#2002)", () => {
     expect(screen.getByText("This photo is your picture and your face in Overhypes and memes.")).toBeTruthy();
     fireEvent.click(screen.getByTestId("remove-picture"));
     expect(screen.getByTestId("remove-picture-confirm").textContent).toContain(
-      "Overhypes and memes still need a photo — pick a saved one or upload one when you make one.",
+      "Your picture becomes your initial. Your photos stay in your library. Overhypes and memes still need a photo — pick a saved one or upload one when you make one.",
     );
   });
 });
