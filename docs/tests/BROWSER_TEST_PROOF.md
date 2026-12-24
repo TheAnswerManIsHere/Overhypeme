@@ -168,6 +168,31 @@ no code of ours treats differently.
 Noticed by nothing, before or after: the help page not following Back to a
 section. The browser puts the reader back by itself.
 
+### Framing the profile photo, `profilePhotoCrop` (2026-12-24): 20 tests became 6
+
+23 faults. 20 tests took 144 seconds of test time on one machine; the 6 take 41.
+
+| Kept, because nothing cheaper notices | Faults |
+|---|---|
+| Pinch, wheel, slider, drag and arrow keys each move the photo, and the file saved is what the frame shows | each of the five doing nothing; the frame or the file showing another square |
+| A transparent photo is framed on black; a very wide one saves no smaller than the minimum | white behind it; saved from the reduced working copy |
+| Set-up refuses a photo too small, and a photo swapped mid-save is not sent | the size not checked; the late one published |
+| A pause that begins while framing refuses the upload | the pause ignored |
+| The confirmation's code failing to load leaves a way out by pointer and keyboard | its window not modal, or deaf to the pointer |
+| Set-up offers a different photo after a refusal | the same one offered again |
+
+**Wheel, arrow keys and the very wide photo were noticed by nothing before.** And
+the main test dragged the photo into its corner, the one place where a file
+saved from the wrong square looks right.
+
+Removed: an iPhone's HEIC, a GIF and Cancel (the locked
+`acceptance/heicFraming.spec.ts`, against the real server, and unit tests); a
+file that is not a photo and one over 5 MB (now `ProfilePhotoCard.refusal.test.tsx`);
+a failed save and a refusal on Profile (the same file); the untouched square and
+the exact minimum size (`photo-crop.test.ts`). Also a phone photo stored
+sideways: the browser turns it upright by itself, and did even when asked not
+to, so the test proved the browser.
+
 ### Found along the way, not yet settled
 
 - `layoutStep.spec.ts`, 320 px with a public meme, stays green with the
