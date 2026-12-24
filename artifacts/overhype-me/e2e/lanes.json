@@ -103,13 +103,6 @@
         "surfaces"
       ]
     },
-    "a11yKeyboard.spec.ts": {
-      "lane": "parallel",
-      "reason": "Walks each surface as a visitor, its worker's own accounts or the dev admin, and writes nothing. The walks are independent and run across workers.",
-      "jobs": [
-        "smoke"
-      ]
-    },
     "acceptance/aiSpendAlert.spec.ts": {
       "lane": "serial",
       "reason": "Pauses AI for the whole site, switches read-only mode and moves the stack's day; each test starts on a new one, so it runs alone and in order.",
@@ -567,9 +560,9 @@
         "csp-auth"
       ]
     },
-    "oneFactAtATime.spec.ts": {
+    "factListEdges.spec.ts": {
       "lane": "serial",
-      "reason": "Prototype checks (Issue #2202) of real wheel and touch timing, like factsPhone.spec.ts: other work on the CPU fails them.",
+      "reason": "Real touch timing on the one-fact-at-a-time lists (Issue #2202), like factsPhone.spec.ts: other work on the CPU fails it.",
       "jobs": [
         "facts-phone"
       ]

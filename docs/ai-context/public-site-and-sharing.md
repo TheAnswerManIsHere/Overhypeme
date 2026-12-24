@@ -95,7 +95,9 @@ at its own address, all reading `GET /facts` with a different `sort`:
   link is a Tab stop (PR #1791). Comment panels and drafts live in
   `FactExpansionProvider`, above the page. The compact expand-in-place card
   and desktop's two columns of full cards are gone.
-- **The list moves one card per gesture** (`HeroFactList`). A gesture, not
+- **The list moves one card per gesture** (`HeroFactList`; the movement
+  itself is `oneCardPerGesture.ts`, shared with the four lists named under
+  *One fact card everywhere* below). A gesture, not
   a scroll delta, is the unit: a swipe, a trackpad gesture with its inertia
   tail swallowed, an arrow, Page key or space, and each click of a notched
   mouse wheel (Q5: 1, PR #1759; told apart by `wheelDeltaY`, and on Windows
@@ -284,11 +286,22 @@ balance after it and the account balance never moves). Per list:
 
 **One fact card everywhere** (David, 2026-12-22; W25). Any screen that lists
 facts shows the Facts page's card, `HeroFactCard`: the Facts page through
-`HeroFactList` (its swipe movement and rank numbers), and the Library's Liked
+`HeroFactList` (with its rank numbers), and the Library's Liked
 Facts and approved Submissions, search results, a creator's page and "More
 facts you'll like" through `components/facts/hero/FactCardList.tsx`: the same
-card and picture in one centred column, the page's ordinary scrolling, no rank.
+card and picture in one centred column, no rank.
 A new list of facts uses `FactCardList`; there is no second card to reach for.
+
+**Four of those lists also move one fact per gesture** (David, 2026-12-23;
+Issue #2202): Liked Facts, approved Submissions, a creator's Facts tab and
+facts-only search results, each asking for it with `oneAtATime`. Mixed search
+results and "More facts you'll like" scroll as their page does. The movement is
+the Facts page's own; what differs is what the page declares (`CardPage` in
+`oneCardPerGesture.ts`). These lists have **open ends**: a gesture that begins
+above the first fact, or outward from the first or last, is the browser's from
+start to finish, momentum included; where the page ends before the last fact can
+reach the top, the foot of the page is its resting place; and their bars never
+slide away. A list mixed with other things never asks for it.
 
 **A tag is a filter on the Facts list, not a search.** A hashtag pill on any
 fact card links to the Facts page filtered to that tag (`/?tags={tag}`,

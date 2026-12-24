@@ -1,0 +1,14 @@
+{
+  "sections": {
+    "manual/10-payments-and-membership.md#How it works > For the admin": {
+      "sources": {
+        "artifacts/overhype-me/src/pages/admin/billing.tsx": "da9ecd626881b5393266d22d1455effbce7de3c6229c7b0b1f13b6d29391379b"
+      }
+    },
+    "manual/11-admin-console.md#How it works > Money": {
+      "sources": {
+        "artifacts/overhype-me/src/pages/admin/billing.tsx": "da9ecd626881b5393266d22d1455effbce7de3c6229c7b0b1f13b6d29391379b"
+      }
+    }
+  }
+}

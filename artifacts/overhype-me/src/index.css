@@ -228,7 +228,7 @@
    floating help button step aside (Sentry's button is moved into the row in
    JavaScript, FactsSlimRow.tsx). While the list moves down a card the row and
    the bottom tab bar slide away (data-chrome="hidden" on the root, set by
-   HeroFactList); moving up brings them back. Under reduced motion they are
+   oneCardPerGesture.ts); moving up brings them back. Under reduced motion they are
    placed, not slid (the reduced-motion block below finishes transitions). */
 @media (max-height: 500px) {
   body:has([data-facts-bar]) [data-phone-header],

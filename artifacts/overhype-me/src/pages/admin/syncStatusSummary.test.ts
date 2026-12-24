@@ -1,7 +1,7 @@
 /** deriveSyncSummary — the sync panel's aggregate state table, as a pure unit test. */
 
 import { describe, it, expect } from "vitest";
-import { deriveSyncSummary } from "./syncStatusSummary";
+import { catalogSettled, deriveSyncSummary } from "./syncStatusSummary";
 
 type Row = Parameters<typeof deriveSyncSummary>[0][number];
 
@@ -154,5 +154,23 @@ describe("deriveSyncSummary — aggregate state table", () => {
     );
     expect(summary.tone).toBe("ok");
     expect(summary.message).toMatch(/1 of 3 resources/);
+  });
+});
+
+describe("catalogSettled (#2194)", () => {
+  const rows = (products: string, prices: string) =>
+    [["products", products], ["prices", prices], ["customers", "running"]].map(([resource, status]) => ({ resource, status, lastSyncedAt: null, errorMessage: null }) as Parameters<typeof catalogSettled>[0][number]);
+
+  it("waits for both products and prices, whatever else is still syncing", () => {
+    expect(catalogSettled(rows("running", "idle"))).toBe(false);
+    expect(catalogSettled(rows("complete", "idle"))).toBe(false);
+    expect(catalogSettled(rows("complete", "running"))).toBe(false);
+    expect(catalogSettled(rows("complete", "complete"))).toBe(true);
+  });
+
+  it("counts a failed sync as over, and one never started as not", () => {
+    expect(catalogSettled(rows("complete", "error"))).toBe(true);
+    expect(catalogSettled(rows("idle", "idle"))).toBe(false);
+    expect(catalogSettled([])).toBe(false);
   });
 });

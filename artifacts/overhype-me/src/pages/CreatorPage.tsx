@@ -17,7 +17,6 @@ import { useDeadEndScreen } from "@/hooks/use-identity-gate";
 import { Layout } from "@/components/layout/Layout";
 import { UserAvatar } from "@/components/UserAvatar";
 import { LegendaryMark } from "@/components/creators/LegendaryMark";
-import { useOneFactTrial } from "@/components/facts/one-at-a-time/trial";
 import { FactCardList } from "@/components/facts/hero/FactCardList";
 import { LoadMore } from "@/components/ui/LoadMore";
 import { useFirstPageOnFilterChange } from "@/hooks/use-fact-pages";
@@ -98,8 +97,7 @@ export default function CreatorPage() {
 
 function CreatorView({ creator: c }: { creator: Creator }) {
   const firstWithItems = TABS.find((t) => c.counts[t.kind] > 0)?.kind ?? "memes";
-  const trial = useOneFactTrial(); // the prototype's link opens the facts (Issue #2202)
-  const [tab, setTab] = useState<CreatorListKind>(trial && c.counts.facts > 0 ? "facts" : firstWithItems);
+  const [tab, setTab] = useState<CreatorListKind>(firstWithItems);
   // The filter (plan PLAN_SEARCH_AND_FILTER.md §2) lives in the address and narrows whichever
   // list is open by the words of its facts.
   const [filter, setFilter] = useUrlFilter();
@@ -211,7 +209,7 @@ function CreatorList({ handle, kind, filter, setFilter }: {
     <>{filterControl}
     <div className="mt-6" data-testid={`creator-list-${kind}`}>
       {kind === "facts" ? (
-        <FactCardList facts={items as FactSummary[]} trialList />
+        <FactCardList facts={items as FactSummary[]} oneAtATime />
       ) : (
         <div className="grid grid-cols-2 gap-3 md:grid-cols-3">
           {kind === "memes"
