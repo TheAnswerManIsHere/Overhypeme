@@ -276,13 +276,6 @@
     {
       "entry": "meme-builder",
       "state": "default",
-      "rule": "color-contrast",
-      "element": "span \"OVERHYPE ME\"",
-      "deadline": "full-us"
-    },
-    {
-      "entry": "meme-builder",
-      "state": "default",
       "rule": "meta-viewport",
       "element": "meta[name=\"viewport\"]",
       "deadline": "full-us"
@@ -327,13 +320,6 @@
       "state": "default",
       "rule": "color-contrast",
       "element": "button[data-testid=\"ai-picture-who-me\"]",
-      "deadline": "full-us"
-    },
-    {
-      "entry": "overhype-builder",
-      "state": "default",
-      "rule": "color-contrast",
-      "element": "span \"OVERHYPE ME\"",
       "deadline": "full-us"
     },
     {
