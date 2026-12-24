@@ -10,7 +10,11 @@
  *   settle <take> <state> [--id …] [--billed …] [--note "…"]   (same state again adds a late bill)
  *   arrive <clip> <file>          measure a clip and make its contact sheet
  *   edit <clip> <file> <voice.wav> <beats.json>
+ *   page <clips dir> <new dir>    the blind viewing page from real clips (below)
  *   dry-run <dir>                 the whole path on stand-in clips; nothing is paid
+ *
+ * `page` reads, from one folder, `<clip>.mp4` as it arrived, `voice-<gag>.mp3`,
+ * and `beats.json`: { "<clip>": { "by": "eye", "proof": 2.4, "reaction": 6.1 } }.
  */
 import { execFile } from "node:child_process";
 import { randomBytes } from "node:crypto";
@@ -78,6 +82,53 @@ function editClip(clip, file, voiceFile, voiceSeconds, beats, out, found = arriv
   return plan;
 }
 
+/** One real clip, edited for the viewing page. Runs in its own process. */
+function viewClip(jobFile) {
+  const { id, file, voice, beats, out, stillBase, secret } = readJson(jobFile);
+  const plan = editClip(clipById(id), file, voice, soundSeconds(voice), beats, out);
+  stills({ video: out, plan, outFor: (beat) => `${stillBase}-${beat}.jpg` });
+  writeJson(`${jobFile}.done`, { id: clipId(secret, readFileSync(file)), beats: plan.beats });
+}
+
+/** The blind page from clips that were paid for. The key goes beside the page's folder, never in it. */
+async function buildPage(from, dir) {
+  if (existsSync(dir)) throw new Error(`${dir} already exists; give a new folder`);
+  const beats = readJson(join(from, "beats.json"));
+  const here = planned().filter((c) => existsSync(join(from, `${c.clip}.mp4`)));
+  const unmarked = here.filter((c) => !beats[c.clip]).map((c) => c.clip);
+  if (unmarked.length) throw new Error(`no beats marked for ${unmarked.join(", ")}`);
+  const view = join(dir, "viewing");
+  const work = join(dir, "work");
+  for (const d of [join(view, "clips"), work]) mkdirSync(d, { recursive: true });
+  const secret = randomBytes(8).toString("hex");
+  const key = {};
+  const jobs = [];
+  const gags = [...new Set(here.map((c) => c.gag))].map((gag) => {
+    const mine = here.filter((c) => c.gag === gag);
+    const label = letters(gag.id, mine.map((c) => c.engine.id), secret);
+    const clips = mine.map((c) => {
+      const name = `${gag.id}-${label[c.engine.id]}`;
+      key[name] = c.engine.name;
+      const job = join(work, `${c.clip}.json`);
+      writeJson(job, { id: c.clip, file: join(from, `${c.clip}.mp4`), voice: join(from, `voice-${gag.id.replace(/[ab]$/, "")}.mp3`), beats: beats[c.clip], out: join(view, "clips", `${name}.mp4`), stillBase: join(view, "clips", name), secret });
+      jobs.push(job);
+      return { job, letter: label[c.engine.id], src: `clips/${name}.mp4`, stills: Object.fromEntries(["setup", "proof", "reaction"].map((b) => [b, `clips/${name}-${b}.jpg`])) };
+    });
+    const words = mine[0].timing.voice.words;
+    return {
+      id: gag.id, title: gag.card.title, shape: gag.brief.shape, proof: gag.card.proof,
+      fact: gag.brief.speech.length ? `${words} “${gag.brief.speech[0].line}”` : words,
+      clips: clips.sort((a, b) => a.letter.localeCompare(b.letter)),
+    };
+  });
+  await inParallel("view-clip", jobs);
+  for (const gag of gags) gag.clips = gag.clips.map(({ job, ...clip }) => ({ ...clip, ...readJson(`${job}.done`) }));
+  writeFileSync(join(view, "index.html"), viewingPage(gags, { standIns: false }));
+  writeJson(join(dir, "key.json"), { secret, key });
+  rmSync(work, { recursive: true });
+  console.log(`${jobs.length} clips on ${join(view, "index.html")}; the key is ${join(dir, "key.json")}`);
+}
+
 /** One stand-in clip, start to finish: made, measured against its known fault, edited. Runs in its own process. */
 function standInClip(jobFile) {
   const { item, label, voice, file, out, stillBase, sheet, secret } = readJson(jobFile);
@@ -94,11 +145,11 @@ function standInClip(jobFile) {
 }
 
 /** Several clips at once, one process each; the first failure stops the run. */
-async function inParallel(jobFiles) {
+async function inParallel(command, jobFiles) {
   const queue = [...jobFiles];
   const lane = async () => {
     for (let job = queue.shift(); job; job = queue.shift()) {
-      await promisify(execFile)(process.execPath, [fileURLToPath(import.meta.url), "stand-in", job])
+      await promisify(execFile)(process.execPath, [fileURLToPath(import.meta.url), command, job])
         .catch((err) => { queue.length = 0; throw new Error(err.stderr.trim() || err.message); });
     }
   };
@@ -149,7 +200,7 @@ async function dryRun(dir) {
     jobs.push(job);
     page.clips.push({ letter: label, job, src: `clips/${name}.mp4`, stills: Object.fromEntries(["setup", "proof", "reaction"].map((b) => [b, `clips/${name}-${b}.jpg`])) });
   }
-  await inParallel(jobs);
+  await inParallel("stand-in", jobs);
   for (const page of pages.values()) page.clips = page.clips.map(({ job, ...clip }) => ({ ...clip, ...readJson(`${job}.done`) }));
   const measured = jobs.length;
   const withoutGo = refusal(() => hold({ file: ledger, clip: "test", request: clips[0].request, price: clips[0].price, budgetUsd: BUDGET_USD, checks: [], go: null, now: now() }), /has not said go/);
@@ -235,6 +286,8 @@ const COMMANDS = {
   },
   "dry-run"(dir) { return dryRun(resolve(dir)); },
   "stand-in"(job) { standInClip(job); },
+  page(from, dir) { return buildPage(resolve(from), resolve(dir)); },
+  "view-clip"(job) { viewClip(job); },
 };
 
 try {

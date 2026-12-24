@@ -744,13 +744,20 @@ test("all three facts rewrite as the visitor types, and pronouns follow the name
 
 // ── MNC-3 · what is kept, and where the visitor goes ─────────────────────────
 
+/** Part-way down the welcome screen: a phone it does not fit on, since on PHONE it fits exactly and cannot be scrolled. */
+async function partWayDown(page: Page): Promise<void> {
+  await page.setViewportSize({ width: PHONE.width, height: 560 });
+  await page.evaluate(() => scrollTo(0, 200));
+  expect(await page.evaluate(() => scrollY), "the visitor has scrolled").toBeGreaterThan(100);
+}
+
 test("nothing typed is stored before Hype me, which saves it and opens the address asked for at its top", async ({ page }) => {
   await answer(page);
   await page.goto("/fresh?q=shadow#kept");
   await nameBox(page).fill("Quillon");
   await chip(page, "they/them").click();
   expect(await everythingStored(page)).not.toMatch(/Quillon|they\/them/);
-  await page.evaluate(() => scrollTo(0, 400));
+  await partWayDown(page);
   await hypeMe(page).click();
   await expect(factsPage(page)).toBeVisible();
   const at = new URL(page.url());
@@ -764,13 +771,13 @@ test("nothing typed is stored before Hype me, which saves it and opens the addre
 
 test("Just look around stores no name, opens the address asked for at its top, and lasts the tab", async ({ context, page }) => {
   await answer(page);
-  await page.goto("/fresh?q=shadow");
+  await page.goto("/fresh?q=shadow#kept");
   await nameBox(page).fill("Quillon");
-  await page.evaluate(() => scrollTo(0, 400));
+  await partWayDown(page);
   await lookAround(page).click();
   await expect(factsPage(page)).toBeVisible();
   const at = new URL(page.url());
-  expect(at.pathname + at.search).toBe("/fresh?q=shadow");
+  expect(at.pathname + at.search + at.hash).toBe("/fresh?q=shadow#kept");
   expect(await page.evaluate(() => scrollY)).toBe(0);
   expect(await everythingStored(page)).not.toContain("Quillon");
   await page.reload();
@@ -781,6 +788,14 @@ test("Just look around stores no name, opens the address asked for at its top, a
   await answer(fresh);
   await fresh.goto("/goat");
   await expectWelcome(fresh);
+  // A share link's name and pronouns are taken up, and leave the address with the rest of it kept.
+  const linked = await context.newPage();
+  await answer(linked);
+  await linked.goto("/fresh?displayName=Amanda&pronouns=they%2Fthem&q=shadow#kept");
+  await expect(factsPage(linked)).toBeVisible();
+  await expect.poll(() => stored(linked)).toEqual({ name: "Amanda", pronouns: "they/them" });
+  const left = new URL(linked.url());
+  expect(left.pathname + left.search + left.hash).toBe("/fresh?q=shadow#kept");
 });
 
 // ── MNC-4 · who sees it ──────────────────────────────────────────────────────
@@ -916,13 +931,14 @@ test("signed out with no name, every make button ends at Create account, which s
 
 // ── MNC-7 · a phone held sideways ────────────────────────────────────────────
 
-test("a phone held sideways is asked to turn upright, can go on anyway, and keeps that choice for the tab", async ({ page }) => {
+test("a phone held sideways is asked to turn upright, can go on anyway, and keeps that choice for the tab", async ({ context, page }) => {
   await answer(page);
   await page.goto("/goat");
   await nameBox(page).fill("Quillon");
-  await page.evaluate(() => scrollTo(0, 300));
+  await partWayDown(page);
   await page.setViewportSize({ width: PHONE.height, height: PHONE.width });
-  const message = page.getByText("Hold your phone vertically for the best Overhype.me viewing experience");
+  const turnUpright = (p: Page) => p.getByText("Hold your phone vertically for the best Overhype.me viewing experience");
+  const message = turnUpright(page);
   const anyway = page.getByRole("button", { name: "I'm stubborn. I want to view it horizontally!" });
   await expect(message).toBeInViewport({ ratio: 1 });
   await expect(anyway).toBeInViewport({ ratio: 1 });
@@ -936,4 +952,11 @@ test("a phone held sideways is asked to turn upright, can go on anyway, and keep
   await page.reload();
   await expect(nameBox(page)).toBeVisible();
   await expect(message).toHaveCount(0);
+  // Only that tab's: a fresh one, held sideways, is asked again.
+  const fresh = await context.newPage();
+  await answer(fresh);
+  await fresh.setViewportSize({ width: PHONE.height, height: PHONE.width });
+  await fresh.goto("/goat");
+  await expect(turnUpright(fresh)).toBeInViewport({ ratio: 1 });
+  await expect(nameBox(fresh)).toHaveCount(0);
 });
