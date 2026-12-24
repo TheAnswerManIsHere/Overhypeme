@@ -4,7 +4,7 @@
   "digests": [
     "2d2e2d0a60780770faddc57f746adb5a5285a7ebb8a8e33ca6a08eb8e5c9da9d"
   ],
-  "builtThrough": 1,
+  "builtThrough": 2,
   "helpers": [
     "artifacts/overhype-me/e2e/acceptance/purchaseCelebrationKit.ts"
   ],
