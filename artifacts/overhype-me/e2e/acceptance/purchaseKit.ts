@@ -150,8 +150,9 @@ export async function closeCelebrations(page: Page): Promise<void> {
     } as typeof HTMLCanvasElement.prototype.getContext;
   });
   await page.addLocatorHandler(celebration(page), async (dialog) => {
-    // One that ends by itself as we reach for Close has gone, which is all that was wanted; one still up has a Close that does not work.
-    await dialog.getByRole("button", { name: "Close" }).click({ timeout: 3_000 }).catch(async (e: unknown) => { if (await dialog.isVisible()) throw e; });
+    // One that ends by itself as we reach for Close has gone, which is all that was wanted. A slow machine needs over four seconds to
+    // press (Issue #2259), and the step this is in the way of has fifteen in all, so eight leave it time of its own.
+    await dialog.getByRole("button", { name: "Close" }).click({ timeout: 8_000 }).catch(async (e: unknown) => { if (await dialog.isVisible()) throw e; });
   });
 }
 /** For a test about the celebration itself: leave it up. */
