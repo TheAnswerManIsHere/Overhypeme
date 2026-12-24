@@ -71,70 +71,73 @@ async function cleanup() {
   await db.delete(usersTable).where(like(usersTable.id, `${USER_PREFIX}%`));
 }
 
-// One process runs a whole shard, so a hook at file level would reach every file in it.
-describe("phase17.legendaryMark", () => {
-after(cleanup);
+// One suite, so the hooks below apply to this file alone: a shard runs many files in one process.
+describe("the Legendary mark", () => {
+  // One process runs a whole shard, so a hook at file level would reach every file in it.
+  describe("phase17.legendaryMark", () => {
+  after(cleanup);
 
-describe("The Legendary mark follows membership, never the admin role (Phase 17, increment 5)", () => {
-  it("on the creator page, search, a comment, and a meme's, an Overhype's and a fact's byline", async () => {
-    const app = makeApp();
-    const legend = await member("l", "legendary");
-    const admin = await member("a", "registered", true);
-    const plain = await member("p", "registered");
-    const expected = new Map([[legend.handle, true], [admin.handle, false], [plain.handle, false]]);
+  describe("The Legendary mark follows membership, never the admin role (Phase 17, increment 5)", () => {
+    it("on the creator page, search, a comment, and a meme's, an Overhype's and a fact's byline", async () => {
+      const app = makeApp();
+      const legend = await member("l", "legendary");
+      const admin = await member("a", "registered", true);
+      const plain = await member("p", "registered");
+      const expected = new Map([[legend.handle, true], [admin.handle, false], [plain.handle, false]]);
 
-    for (const who of [legend, admin, plain]) {
-      const factId = (await insertLiveFact({ text: `mark fact ${RUN} ${who.handle}`, enrichment: buildPlaceholderFactEnrichment(), submittedById: who.id }, buildPlaceholderGag())).id;
-      factIds.push(factId);
-      const want = expected.get(who.handle)!;
+      for (const who of [legend, admin, plain]) {
+        const factId = (await insertLiveFact({ text: `mark fact ${RUN} ${who.handle}`, enrichment: buildPlaceholderFactEnrichment(), submittedById: who.id }, buildPlaceholderGag())).id;
+        factIds.push(factId);
+        const want = expected.get(who.handle)!;
 
-      // The creator page's header.
-      const { creator } = await get(app, `/creators/${who.handle}`);
-      assert.equal(creator.legendary, want, `creator page: ${who.handle}`);
-      // Its facts list, as every fact list sends them: the submitter's byline.
-      const facts = await get(app, `/creators/${who.handle}/facts`);
-      assert.equal(facts.items[0].submittedByLegendary, want, `fact byline: ${who.handle}`);
+        // The creator page's header.
+        const { creator } = await get(app, `/creators/${who.handle}`);
+        assert.equal(creator.legendary, want, `creator page: ${who.handle}`);
+        // Its facts list, as every fact list sends them: the submitter's byline.
+        const facts = await get(app, `/creators/${who.handle}/facts`);
+        assert.equal(facts.items[0].submittedByLegendary, want, `fact byline: ${who.handle}`);
 
-      // A comment's author.
-      await db.insert(commentsTable).values({ factId, authorId: who.id, text: `a comment ${RUN}`, status: "approved" });
-      const { comments } = await get(app, `/facts/${factId}/comments`);
-      assert.equal(comments[0].authorLegendary, want, `comment: ${who.handle}`);
+        // A comment's author.
+        await db.insert(commentsTable).values({ factId, authorId: who.id, text: `a comment ${RUN}`, status: "approved" });
+        const { comments } = await get(app, `/facts/${factId}/comments`);
+        assert.equal(comments[0].authorLegendary, want, `comment: ${who.handle}`);
 
-      // A meme's maker.
-      const slug = generatePermalinkSlug();
-      await db.insert(memesTable).values({
-        factId, createdById: who.id, templateId: "legacy", renderedFactText: "caption", imageUrl: `/api/memes/${slug}/image`, permalinkSlug: slug, isPublic: true,
-      } as never);
-      const meme = await get(app, `/memes/${slug}`);
-      assert.equal(meme.createdByLegendary, want, `meme byline: ${who.handle}`);
+        // A meme's maker.
+        const slug = generatePermalinkSlug();
+        await db.insert(memesTable).values({
+          factId, createdById: who.id, templateId: "legacy", renderedFactText: "caption", imageUrl: `/api/memes/${slug}/image`, permalinkSlug: slug, isPublic: true,
+        } as never);
+        const meme = await get(app, `/memes/${slug}`);
+        assert.equal(meme.createdByLegendary, want, `meme byline: ${who.handle}`);
 
-      // An Overhype's owner.
-      const oSlug = generatePermalinkSlug();
-      await db.insert(userAiImagesTable).values({
-        userId: who.id, factId, gender: "neutral", storagePath: `ai-images/${USER_PREFIX}${randomUUID()}.jpg`, imageType: "member_picture", permalinkSlug: oSlug, isPublic: true,
-      });
-      assert.equal((await loadOverhype(oSlug))?.ownerLegendary, want, `Overhype byline: ${who.handle}`);
-    }
+        // An Overhype's owner.
+        const oSlug = generatePermalinkSlug();
+        await db.insert(userAiImagesTable).values({
+          userId: who.id, factId, gender: "neutral", storagePath: `ai-images/${USER_PREFIX}${randomUUID()}.jpg`, imageType: "member_picture", permalinkSlug: oSlug, isPublic: true,
+        });
+        assert.equal((await loadOverhype(oSlug))?.ownerLegendary, want, `Overhype byline: ${who.handle}`);
+      }
 
-    // Search's creators.
-    const search = await get(app, "/search", { q: `pmk${RUN}`, type: "creators" });
-    const found = (search.groups.creators.items as { handle: string; legendary: boolean }[]).filter((c) => expected.has(c.handle));
-    assert.equal(found.length, 3);
-    for (const c of found) assert.equal(c.legendary, expected.get(c.handle), `search: ${c.handle}`);
+      // Search's creators.
+      const search = await get(app, "/search", { q: `pmk${RUN}`, type: "creators" });
+      const found = (search.groups.creators.items as { handle: string; legendary: boolean }[]).filter((c) => expected.has(c.handle));
+      assert.equal(found.length, 3);
+      for (const c of found) assert.equal(c.legendary, expected.get(c.handle), `search: ${c.handle}`);
+    });
+
+    it("a membership past its end shows no mark, as it grants nothing else (effectiveTierExpr)", async () => {
+      const app = makeApp();
+      const lapsed = await member("z", "legendary", false, new Date(Date.now() - 60_000));
+      const { creator } = await get(app, `/creators/${lapsed.handle}`);
+      assert.equal(creator.legendary, false);
+    });
+
+    it("says nothing else about a member's billing on the creator page", async () => {
+      const app = makeApp();
+      const legend = await member("x", "legendary");
+      const { creator } = await get(app, `/creators/${legend.handle}`);
+      for (const key of Object.keys(creator)) assert.doesNotMatch(key, /tier|membership|subscription|credit|stripe|plan/i, key);
+    });
   });
-
-  it("a membership past its end shows no mark, as it grants nothing else (effectiveTierExpr)", async () => {
-    const app = makeApp();
-    const lapsed = await member("z", "legendary", false, new Date(Date.now() - 60_000));
-    const { creator } = await get(app, `/creators/${lapsed.handle}`);
-    assert.equal(creator.legendary, false);
   });
-
-  it("says nothing else about a member's billing on the creator page", async () => {
-    const app = makeApp();
-    const legend = await member("x", "legendary");
-    const { creator } = await get(app, `/creators/${legend.handle}`);
-    for (const key of Object.keys(creator)) assert.doesNotMatch(key, /tier|membership|subscription|credit|stripe|plan/i, key);
-  });
-});
 });

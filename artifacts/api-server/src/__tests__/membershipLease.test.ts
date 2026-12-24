@@ -41,175 +41,178 @@ async function cleanup() {
   await db.delete(membershipLeasesTable).where(like(membershipLeasesTable.scope, `${SCOPE_PREFIX}%`));
 }
 
-// One process runs a whole shard, so a hook at file level would reach every file in it.
-describe("membershipLease", () => {
-beforeEach(cleanup);
-after(cleanup);
+// One suite, so the hooks below apply to this file alone: a shard runs many files in one process.
+describe("the membership lease", () => {
+  // One process runs a whole shard, so a hook at file level would reach every file in it.
+  describe("membershipLease", () => {
+  beforeEach(cleanup);
+  after(cleanup);
 
-describe("sourceLeaseScope", () => {
-  it("separates sources by type as well as reference", () => {
-    assert.notEqual(
-      sourceLeaseScope("stripe_subscription", "x_1"),
-      sourceLeaseScope("stripe_lifetime_payment", "x_1"),
-    );
-  });
-});
-
-describe("acquireLease", () => {
-  it("grants an unheld scope and refuses a live one", async () => {
-    const s = scope();
-    const first = await acquireLease(s, 60, "holder-a");
-    assert.ok(first);
-    assert.equal(await acquireLease(s, 60, "holder-b"), null);
+  describe("sourceLeaseScope", () => {
+    it("separates sources by type as well as reference", () => {
+      assert.notEqual(
+        sourceLeaseScope("stripe_subscription", "x_1"),
+        sourceLeaseScope("stripe_lifetime_payment", "x_1"),
+      );
+    });
   });
 
-  it("steals an expired lease and takes a FRESH fence", async () => {
-    const s = scope();
-    const stale = await acquireLease(s, 0, "holder-a");
-    assert.ok(stale);
-
-    const stolen = await acquireLease(s, 60, "holder-b");
-    assert.ok(stolen, "an expired lease must be stealable — a crashed holder cannot wedge a source");
-    assert.equal(stolen.holder, "holder-b");
-    assert.ok(
-      stolen.fence > stale.fence,
-      "a fresh fence on every acquisition is what lets the apply tell a live holder from a revenant",
-    );
-  });
-
-  it("allocates strictly increasing, distinct fences even when requested at once", async () => {
-    // Not clock_timestamp(): two concurrent calls can return the SAME timestamp,
-    // and a strictly-newer guard would then reject a genuinely newer snapshot.
-    const scopes = Array.from({ length: 20 }, scope);
-    const handles = await Promise.all(scopes.map((s) => acquireLease(s, 60)));
-    const fences = handles.map((h) => h!.fence);
-    assert.equal(new Set(fences).size, fences.length, "fences must be unique");
-  });
-});
-
-describe("acquireLeaseWithWait", () => {
-  it("returns null when the scope stays busy, so the caller abandons its write", async () => {
-    const s = scope();
-    assert.ok(await acquireLease(s, 60, "holder-a"));
-
-    let slept = 0;
-    const waited = await acquireLeaseWithWait(s, 60, 1, "holder-b", {
-      pollIntervalMs: 10,
-      sleep: async (ms) => {
-        slept += ms;
-      },
-      now: () => slept, // advance the fake clock only by what was "slept"
+  describe("acquireLease", () => {
+    it("grants an unheld scope and refuses a live one", async () => {
+      const s = scope();
+      const first = await acquireLease(s, 60, "holder-a");
+      assert.ok(first);
+      assert.equal(await acquireLease(s, 60, "holder-b"), null);
     });
 
-    assert.equal(waited, null);
-    assert.ok(slept >= 1000, "it actually waited out the timeout");
-  });
+    it("steals an expired lease and takes a FRESH fence", async () => {
+      const s = scope();
+      const stale = await acquireLease(s, 0, "holder-a");
+      assert.ok(stale);
 
-  it("acquires as soon as the incumbent releases", async () => {
-    const s = scope();
-    const incumbent = await acquireLease(s, 60, "holder-a");
-    assert.ok(incumbent);
-
-    let elapsed = 0;
-    const waited = await acquireLeaseWithWait(s, 60, 5, "holder-b", {
-      pollIntervalMs: 10,
-      now: () => elapsed,
-      sleep: async (ms) => {
-        elapsed += ms;
-        if (elapsed >= 30) await releaseLease(incumbent);
-      },
+      const stolen = await acquireLease(s, 60, "holder-b");
+      assert.ok(stolen, "an expired lease must be stealable — a crashed holder cannot wedge a source");
+      assert.equal(stolen.holder, "holder-b");
+      assert.ok(
+        stolen.fence > stale.fence,
+        "a fresh fence on every acquisition is what lets the apply tell a live holder from a revenant",
+      );
     });
 
-    assert.ok(waited);
-    assert.equal(waited.holder, "holder-b");
-  });
-});
-
-describe("withLeaseFence", () => {
-  it("runs the apply for a live holder", async () => {
-    const s = scope();
-    const handle = await acquireLease(s, 60, "holder-a");
-    assert.ok(handle);
-
-    const result = await withLeaseFence(handle, LOCK_TIMEOUT_MS, async () => "applied");
-    assert.equal(result, "applied");
+    it("allocates strictly increasing, distinct fences even when requested at once", async () => {
+      // Not clock_timestamp(): two concurrent calls can return the SAME timestamp,
+      // and a strictly-newer guard would then reject a genuinely newer snapshot.
+      const scopes = Array.from({ length: 20 }, scope);
+      const handles = await Promise.all(scopes.map((s) => acquireLease(s, 60)));
+      const fences = handles.map((h) => h!.fence);
+      assert.equal(new Set(fences).size, fences.length, "fences must be unique");
+    });
   });
 
-  it("ABORTS an expired holder whose successor has written nothing yet", async () => {
-    // The exact interleaving the version guard cannot cover: A stalls past
-    // expiry; B acquires and is still retrieving, so the stored version token is
-    // untouched and A's late write would pass the guard unchanged.
-    const s = scope();
-    const stalled = await acquireLease(s, 0, "holder-a");
-    assert.ok(stalled);
+  describe("acquireLeaseWithWait", () => {
+    it("returns null when the scope stays busy, so the caller abandons its write", async () => {
+      const s = scope();
+      assert.ok(await acquireLease(s, 60, "holder-a"));
 
-    const successor = await acquireLease(s, 60, "holder-b");
-    assert.ok(successor, "B has the lease but has written nothing");
+      let slept = 0;
+      const waited = await acquireLeaseWithWait(s, 60, 1, "holder-b", {
+        pollIntervalMs: 10,
+        sleep: async (ms) => {
+          slept += ms;
+        },
+        now: () => slept, // advance the fake clock only by what was "slept"
+      });
 
-    let applied = false;
-    await assert.rejects(
-      () => withLeaseFence(stalled, LOCK_TIMEOUT_MS, async () => {
-        applied = true;
-      }),
-      LeaseFenceError,
-    );
-    assert.equal(applied, false, "the apply body must not run at all");
+      assert.equal(waited, null);
+      assert.ok(slept >= 1000, "it actually waited out the timeout");
+    });
+
+    it("acquires as soon as the incumbent releases", async () => {
+      const s = scope();
+      const incumbent = await acquireLease(s, 60, "holder-a");
+      assert.ok(incumbent);
+
+      let elapsed = 0;
+      const waited = await acquireLeaseWithWait(s, 60, 5, "holder-b", {
+        pollIntervalMs: 10,
+        now: () => elapsed,
+        sleep: async (ms) => {
+          elapsed += ms;
+          if (elapsed >= 30) await releaseLease(incumbent);
+        },
+      });
+
+      assert.ok(waited);
+      assert.equal(waited.holder, "holder-b");
+    });
   });
 
-  it("ABORTS a holder whose own lease expired with no successor at all", async () => {
-    const s = scope();
-    const expired = await acquireLease(s, 0, "holder-a");
-    assert.ok(expired);
+  describe("withLeaseFence", () => {
+    it("runs the apply for a live holder", async () => {
+      const s = scope();
+      const handle = await acquireLease(s, 60, "holder-a");
+      assert.ok(handle);
 
-    await assert.rejects(
-      () => withLeaseFence(expired, LOCK_TIMEOUT_MS, async () => "should not run"),
-      (error: Error) => error instanceof LeaseFenceError && /expired/.test(error.message),
-    );
+      const result = await withLeaseFence(handle, LOCK_TIMEOUT_MS, async () => "applied");
+      assert.equal(result, "applied");
+    });
+
+    it("ABORTS an expired holder whose successor has written nothing yet", async () => {
+      // The exact interleaving the version guard cannot cover: A stalls past
+      // expiry; B acquires and is still retrieving, so the stored version token is
+      // untouched and A's late write would pass the guard unchanged.
+      const s = scope();
+      const stalled = await acquireLease(s, 0, "holder-a");
+      assert.ok(stalled);
+
+      const successor = await acquireLease(s, 60, "holder-b");
+      assert.ok(successor, "B has the lease but has written nothing");
+
+      let applied = false;
+      await assert.rejects(
+        () => withLeaseFence(stalled, LOCK_TIMEOUT_MS, async () => {
+          applied = true;
+        }),
+        LeaseFenceError,
+      );
+      assert.equal(applied, false, "the apply body must not run at all");
+    });
+
+    it("ABORTS a holder whose own lease expired with no successor at all", async () => {
+      const s = scope();
+      const expired = await acquireLease(s, 0, "holder-a");
+      assert.ok(expired);
+
+      await assert.rejects(
+        () => withLeaseFence(expired, LOCK_TIMEOUT_MS, async () => "should not run"),
+        (error: Error) => error instanceof LeaseFenceError && /expired/.test(error.message),
+      );
+    });
+
+    it("ABORTS when the lease row is gone", async () => {
+      const s = scope();
+      const handle = await acquireLease(s, 60, "holder-a");
+      assert.ok(handle);
+      await releaseLease(handle);
+
+      await assert.rejects(
+        () => withLeaseFence(handle, LOCK_TIMEOUT_MS, async () => "should not run"),
+        (error: Error) => error instanceof LeaseFenceError && /gone/.test(error.message),
+      );
+    });
+
+    it("rolls the apply back when the body throws, leaving no partial write", async () => {
+      const s = scope();
+      const handle = await acquireLease(s, 60, "holder-a");
+      assert.ok(handle);
+
+      await assert.rejects(() =>
+        withLeaseFence(handle, LOCK_TIMEOUT_MS, async (tx) => {
+          await tx.execute(sql`SELECT 1`);
+          throw new Error("domain failure");
+        }),
+      );
+
+      // The lease itself survives — a failed apply is not a lost lease.
+      const still = await acquireLease(s, 60, "holder-b");
+      assert.equal(still, null, "holder-a still owns it");
+    });
   });
 
-  it("ABORTS when the lease row is gone", async () => {
-    const s = scope();
-    const handle = await acquireLease(s, 60, "holder-a");
-    assert.ok(handle);
-    await releaseLease(handle);
+  describe("releaseLease — compare and release", () => {
+    it("does NOT release a lease that now belongs to a successor", async () => {
+      const s = scope();
+      const stalled = await acquireLease(s, 0, "holder-a");
+      assert.ok(stalled);
+      const successor = await acquireLease(s, 60, "holder-b");
+      assert.ok(successor);
 
-    await assert.rejects(
-      () => withLeaseFence(handle, LOCK_TIMEOUT_MS, async () => "should not run"),
-      (error: Error) => error instanceof LeaseFenceError && /gone/.test(error.message),
-    );
+      assert.equal(await releaseLease(stalled), false, "the late holder's fence no longer matches");
+
+      // The successor's lease is intact — a third party still cannot take it.
+      assert.equal(await acquireLease(s, 60, "holder-c"), null);
+      assert.equal(await releaseLease(successor), true);
+    });
   });
-
-  it("rolls the apply back when the body throws, leaving no partial write", async () => {
-    const s = scope();
-    const handle = await acquireLease(s, 60, "holder-a");
-    assert.ok(handle);
-
-    await assert.rejects(() =>
-      withLeaseFence(handle, LOCK_TIMEOUT_MS, async (tx) => {
-        await tx.execute(sql`SELECT 1`);
-        throw new Error("domain failure");
-      }),
-    );
-
-    // The lease itself survives — a failed apply is not a lost lease.
-    const still = await acquireLease(s, 60, "holder-b");
-    assert.equal(still, null, "holder-a still owns it");
   });
-});
-
-describe("releaseLease — compare and release", () => {
-  it("does NOT release a lease that now belongs to a successor", async () => {
-    const s = scope();
-    const stalled = await acquireLease(s, 0, "holder-a");
-    assert.ok(stalled);
-    const successor = await acquireLease(s, 60, "holder-b");
-    assert.ok(successor);
-
-    assert.equal(await releaseLease(stalled), false, "the late holder's fence no longer matches");
-
-    // The successor's lease is intact — a third party still cannot take it.
-    assert.equal(await acquireLease(s, 60, "holder-c"), null);
-    assert.equal(await releaseLease(successor), true);
-  });
-});
 });

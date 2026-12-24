@@ -41,23 +41,26 @@ async function source(userId: string, ref: string, livemode: boolean | null): Pr
   });
 }
 
-// One process runs a whole shard, so a hook at file level would reach every file in it.
-describe("membershipLivemode", () => {
-beforeEach(cleanup);
-after(cleanup);
+// One suite, so the hooks below apply to this file alone: a shard runs many files in one process.
+describe("membership by Stripe mode", () => {
+  // One process runs a whole shard, so a hook at file level would reach every file in it.
+  describe("membershipLivemode", () => {
+  beforeEach(cleanup);
+  after(cleanup);
 
-describe("entitlement sources and the Stripe mode (#454)", () => {
-  it("a source recorded under the other Stripe mode is not part of the user's source set", async () => {
-    const userId = `${PREFIX}${randomUUID()}`;
-    await db.insert(usersTable).values({ id: userId, email: `${userId}@test.local` });
-    const active = await isLiveMode();
+  describe("entitlement sources and the Stripe mode (#454)", () => {
+    it("a source recorded under the other Stripe mode is not part of the user's source set", async () => {
+      const userId = `${PREFIX}${randomUUID()}`;
+      await db.insert(usersTable).values({ id: userId, email: `${userId}@test.local` });
+      const active = await isLiveMode();
 
-    await source(userId, "same", active);
-    await source(userId, "other", !active);
-    await source(userId, "unmarked", null);
+      await source(userId, "same", active);
+      await source(userId, "other", !active);
+      await source(userId, "unmarked", null);
 
-    const refs = (await loadSourceSnapshots(db, userId)).map((s) => s.providerRef).sort();
-    assert.deepEqual(refs, [`pi_${PREFIX}same`, `pi_${PREFIX}unmarked`]);
+      const refs = (await loadSourceSnapshots(db, userId)).map((s) => s.providerRef).sort();
+      assert.deepEqual(refs, [`pi_${PREFIX}same`, `pi_${PREFIX}unmarked`]);
+    });
   });
-});
+  });
 });

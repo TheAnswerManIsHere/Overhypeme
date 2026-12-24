@@ -116,72 +116,75 @@ async function cleanup() {
   await db.delete(usersTable).where(like(usersTable.id, `${USER_PREFIX}%`));
 }
 
-// One process runs a whole shard, so a hook at file level would reach every file in it.
-describe("phase17.imageTiles", () => {
-before(cleanup);
-after(cleanup);
+// One suite, so the hooks below apply to this file alone: a shard runs many files in one process.
+describe("image tiles", () => {
+  // One process runs a whole shard, so a hook at file level would reach every file in it.
+  describe("phase17.imageTiles", () => {
+  before(cleanup);
+  after(cleanup);
 
-describe("memeMadeWithAi", () => {
-  it("is true only for a recipe built on an Overhype", () => {
-    assert.equal(memeMadeWithAi({ type: "ai_picture", aiImageId: 1 }), true);
-    for (const other of [{ type: "upload", uploadKey: "x" }, { type: "identity" }, null, undefined, "ai_picture", {}]) {
-      assert.equal(memeMadeWithAi(other), false, JSON.stringify(other));
-    }
+  describe("memeMadeWithAi", () => {
+    it("is true only for a recipe built on an Overhype", () => {
+      assert.equal(memeMadeWithAi({ type: "ai_picture", aiImageId: 1 }), true);
+      for (const other of [{ type: "upload", uploadKey: "x" }, { type: "identity" }, null, undefined, "ai_picture", {}]) {
+        assert.equal(memeMadeWithAi(other), false, JSON.stringify(other));
+      }
+    });
   });
-});
 
-describe("Every meme list says whether its picture was made with AI (Phase 17, increment 4)", () => {
-  it("the member's own, a fact's, a creator page's and search", async () => {
-    const app = makeApp();
-    const handle = `ptile${RUN}`.slice(0, 20);
-    const me = await createUser("Tile Maker", handle);
-    const f = await fact(`{NAME} juggles ${K} comets`, me.id);
-    const ohId = await overhype(me.id, f, `Rex${RUN}`);
-    const [onAi, onPhoto] = await memes(me.id, [
-      { factId: f, caption: `ai ${K}`, imageSource: { type: "ai_picture", aiImageId: ohId } },
-      { factId: f, caption: `photo ${K}`, imageSource: { type: "upload", uploadKey: "/objects/x" } },
-    ]);
-    const expect = (rows: { id: number; madeWithAi: boolean }[], where: string) => {
-      const by = new Map(rows.map((r) => [r.id, r.madeWithAi]));
-      assert.equal(by.get(onAi!.id), true, `${where}: the meme on an Overhype`);
-      assert.equal(by.get(onPhoto!.id), false, `${where}: the meme on a photo`);
-    };
-    expect((await get(app, me.bearer, "/users/me/memes")).memes, "Library");
-    expect((await get(app, me.bearer, `/facts/${f}/memes`, { visibility: "mine" })).memes, "fact page, Mine");
-    expect((await get(app, null, `/facts/${f}/memes`, { visibility: "community" })).memes, "fact page, Community");
-    expect((await get(app, null, `/creators/${handle}/memes`)).items, "creator page");
-    expect((await get(app, null, "/search", { q: `comets ${K}`, type: "memes" })).groups.memes.items, "search");
+  describe("Every meme list says whether its picture was made with AI (Phase 17, increment 4)", () => {
+    it("the member's own, a fact's, a creator page's and search", async () => {
+      const app = makeApp();
+      const handle = `ptile${RUN}`.slice(0, 20);
+      const me = await createUser("Tile Maker", handle);
+      const f = await fact(`{NAME} juggles ${K} comets`, me.id);
+      const ohId = await overhype(me.id, f, `Rex${RUN}`);
+      const [onAi, onPhoto] = await memes(me.id, [
+        { factId: f, caption: `ai ${K}`, imageSource: { type: "ai_picture", aiImageId: ohId } },
+        { factId: f, caption: `photo ${K}`, imageSource: { type: "upload", uploadKey: "/objects/x" } },
+      ]);
+      const expect = (rows: { id: number; madeWithAi: boolean }[], where: string) => {
+        const by = new Map(rows.map((r) => [r.id, r.madeWithAi]));
+        assert.equal(by.get(onAi!.id), true, `${where}: the meme on an Overhype`);
+        assert.equal(by.get(onPhoto!.id), false, `${where}: the meme on a photo`);
+      };
+      expect((await get(app, me.bearer, "/users/me/memes")).memes, "Library");
+      expect((await get(app, me.bearer, `/facts/${f}/memes`, { visibility: "mine" })).memes, "fact page, Mine");
+      expect((await get(app, null, `/facts/${f}/memes`, { visibility: "community" })).memes, "fact page, Community");
+      expect((await get(app, null, `/creators/${handle}/memes`)).items, "creator page");
+      expect((await get(app, null, "/search", { q: `comets ${K}`, type: "memes" })).groups.memes.items, "search");
 
-    // Deleted, each still says so in Recently deleted.
-    await db.update(memesTable).set(await deletionStamp()).where(inArray(memesTable.id, [onAi!.id, onPhoto!.id]));
-    const deleted = (await get(app, me.bearer, "/users/me/recently-deleted")).items as { kind: string; slug?: string; madeWithAi?: boolean }[];
-    const bySlug = new Map(deleted.filter((d) => d.kind === "meme").map((d) => [d.slug, d.madeWithAi]));
-    assert.equal(bySlug.get(onAi!.slug), true, "Recently deleted: the meme on an Overhype");
-    assert.equal(bySlug.get(onPhoto!.slug), false, "Recently deleted: the meme on a photo");
+      // Deleted, each still says so in Recently deleted.
+      await db.update(memesTable).set(await deletionStamp()).where(inArray(memesTable.id, [onAi!.id, onPhoto!.id]));
+      const deleted = (await get(app, me.bearer, "/users/me/recently-deleted")).items as { kind: string; slug?: string; madeWithAi?: boolean }[];
+      const bySlug = new Map(deleted.filter((d) => d.kind === "meme").map((d) => [d.slug, d.madeWithAi]));
+      assert.equal(bySlug.get(onAi!.slug), true, "Recently deleted: the meme on an Overhype");
+      assert.equal(bySlug.get(onPhoto!.slug), false, "Recently deleted: the meme on a photo");
+    });
   });
-});
 
-describe("The member's own Overhypes carry their lock and their counts (Phase 17, increment 4)", () => {
-  it("isPublic per Overhype, the counts, and viewerOwns true", async () => {
-    const app = makeApp();
-    const me = await createUser("Owner");
-    const f = await fact(`{NAME} out-stares ${K} owls`);
-    const pub = await overhype(me.id, f, `Max${RUN}`);
-    const priv = await overhype(me.id, f, `Max${RUN}`, { isPublic: false });
-    await db.update(userAiImagesTable).set({ reactionCounts: { fire: 2, laugh: 1 }, reactionTotal: 3 }).where(inArray(userAiImagesTable.id, [pub]));
-    const images = (await get(app, me.bearer, "/users/me/ai-images", { imageType: "member_picture" })).images as {
-      id: number; isPublic: boolean; reactionTotal: number; reactionCounts: Record<string, number>; viewerOwns: boolean; viewerReactions: string[];
-    }[];
-    const byId = new Map(images.map((i) => [i.id, i]));
-    assert.equal(byId.get(pub)!.isPublic, true);
-    assert.equal(byId.get(priv)!.isPublic, false);
-    assert.equal(byId.get(pub)!.reactionTotal, 3);
-    assert.equal(byId.get(pub)!.reactionCounts.fire, 2);
-    assert.equal(byId.get(priv)!.reactionTotal, 0);
-    for (const i of images) {
-      assert.equal(i.viewerOwns, true, "the owner's tile shows counts only");
-      assert.deepEqual(i.viewerReactions, []);
-    }
+  describe("The member's own Overhypes carry their lock and their counts (Phase 17, increment 4)", () => {
+    it("isPublic per Overhype, the counts, and viewerOwns true", async () => {
+      const app = makeApp();
+      const me = await createUser("Owner");
+      const f = await fact(`{NAME} out-stares ${K} owls`);
+      const pub = await overhype(me.id, f, `Max${RUN}`);
+      const priv = await overhype(me.id, f, `Max${RUN}`, { isPublic: false });
+      await db.update(userAiImagesTable).set({ reactionCounts: { fire: 2, laugh: 1 }, reactionTotal: 3 }).where(inArray(userAiImagesTable.id, [pub]));
+      const images = (await get(app, me.bearer, "/users/me/ai-images", { imageType: "member_picture" })).images as {
+        id: number; isPublic: boolean; reactionTotal: number; reactionCounts: Record<string, number>; viewerOwns: boolean; viewerReactions: string[];
+      }[];
+      const byId = new Map(images.map((i) => [i.id, i]));
+      assert.equal(byId.get(pub)!.isPublic, true);
+      assert.equal(byId.get(priv)!.isPublic, false);
+      assert.equal(byId.get(pub)!.reactionTotal, 3);
+      assert.equal(byId.get(pub)!.reactionCounts.fire, 2);
+      assert.equal(byId.get(priv)!.reactionTotal, 0);
+      for (const i of images) {
+        assert.equal(i.viewerOwns, true, "the owner's tile shows counts only");
+        assert.deepEqual(i.viewerReactions, []);
+      }
+    });
   });
-});
+  });
 });

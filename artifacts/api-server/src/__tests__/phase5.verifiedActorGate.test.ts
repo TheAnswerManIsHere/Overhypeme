@@ -150,188 +150,191 @@ async function cleanup(): Promise<void> {
   await db.delete(usersTable).where(like(usersTable.id, `${USER_PREFIX}%`));
 }
 
-// One process runs a whole shard, so a hook at file level would reach every file in it.
-describe("phase5.verifiedActorGate", () => {
-before(cleanup);
-after(cleanup);
+// One suite, so the hooks below apply to this file alone: a shard runs many files in one process.
+describe("the verified-actor gate", () => {
+  // One process runs a whole shard, so a hook at file level would reach every file in it.
+  describe("phase5.verifiedActorGate", () => {
+  before(cleanup);
+  after(cleanup);
 
-describe("the gate's exception table is the plan's", () => {
-  it("matches the copy written from the plan", () => {
-    assert.deepEqual(
-      Object.fromEntries(Object.entries(GATE_EXCEPTIONS).map(([k, v]) => [k, [...v].sort()])),
-      Object.fromEntries(Object.entries(PLAN_EXCEPTIONS).map(([k, v]) => [k, [...v].sort()])),
-    );
-    assert.deepEqual([...MUTATING_GETS], ["GET /link/:provider"]);
-    assert.deepEqual([...ADULT_ONLY].sort(), ["POST /storage/prepare-heic", "POST /storage/upload-avatar", "POST /storage/upload-meme"]);
-  });
-
-  it("every exception names a route some router declares", () => {
-    const declared = new Set(declaredUnsafeRoutes().map((r) => r.key));
-    for (const key of new Set(Object.values(GATE_EXCEPTIONS).flat())) {
-      assert.ok(declared.has(key), `${key} is in the exception table but no router declares it`);
-    }
-  });
-});
-
-for (const state of ["unverified", "unonboarded", "underage", "terms_unaccepted", "uninvited"] as const) {
-  describe(`a signed-in ${state} account`, () => {
-    let userId = "";
-    let sid = "";
-    before(async () => {
-      userId = await userIn(state);
-      sid = await bearer(userId);
+  describe("the gate's exception table is the plan's", () => {
+    it("matches the copy written from the plan", () => {
+      assert.deepEqual(
+        Object.fromEntries(Object.entries(GATE_EXCEPTIONS).map(([k, v]) => [k, [...v].sort()])),
+        Object.fromEntries(Object.entries(PLAN_EXCEPTIONS).map(([k, v]) => [k, [...v].sort()])),
+      );
+      assert.deepEqual([...MUTATING_GETS], ["GET /link/:provider"]);
+      assert.deepEqual([...ADULT_ONLY].sort(), ["POST /storage/prepare-heic", "POST /storage/upload-avatar", "POST /storage/upload-meme"]);
     });
 
-    it("is refused every unsafe route outside its exceptions, with its state's code", async () => {
-      const app = createApp();
-      const allowed = new Set<string>(GATE_EXCEPTIONS[state]);
-      const routes = declaredUnsafeRoutes().filter((r) => !allowed.has(r.key));
-      assert.ok(routes.length > 100, `expected the full inventory, found ${routes.length}`);
-      const files = new Set<string>();
-      for (const r of routes) {
-        const res = await request(app)[r.method.toLowerCase() as "post"](`/api${r.path}`)
-          .set("authorization", `Bearer ${sid}`)
-          .send({});
-        assert.equal(res.status, 403, `${r.key} (${r.file}) answered ${res.status}`);
-        assert.equal(res.body.code, REFUSAL_CODE[state], `${r.key} (${r.file})`);
-        files.add(r.file);
-      }
-      assert.ok(files.size >= 20, `one route per router file at least; covered ${files.size}`);
-    });
-
-    it("reaches the handler of every exception route", async () => {
-      const app = createApp();
-      for (const key of GATE_EXCEPTIONS[state]) {
-        const [method, path] = key.split(" ") as [string, string];
-        // A fresh account each time: some exceptions act on it for real —
-        // logout ends the session, a deletion request schedules the account.
-        const own = await bearer(await userIn(state));
-        const res = await request(app)[method.toLowerCase() as "post"](`/api${path}`)
-          .set("authorization", `Bearer ${own}`)
-          .send({});
-        assert.notEqual(res.body?.code, REFUSAL_CODE[state], `${key} was refused by the gate`);
+    it("every exception names a route some router declares", () => {
+      const declared = new Set(declaredUnsafeRoutes().map((r) => r.key));
+      for (const key of new Set(Object.values(GATE_EXCEPTIONS).flat())) {
+        assert.ok(declared.has(key), `${key} is in the exception table but no router declares it`);
       }
     });
-
-    it("is refused through a mixed-case path, which Express routes the same", async () => {
-      const own = await bearer(userId);
-      const res = await request(createApp()).patch("/API/Users/Me").set("authorization", `Bearer ${own}`).send({ pronouns: "she/her" });
-      assert.equal(res.status, 403);
-      assert.equal(res.body.code, REFUSAL_CODE[state]);
-    });
-
-    it("is refused the inventoried mutating GET sent as HEAD, which Express runs as the GET", async () => {
-      const own = await bearer(userId);
-      const res = await request(createApp()).head("/api/link/google").set("authorization", `Bearer ${own}`);
-      assert.equal(res.status, 403);
-    });
-
-    it("is refused the inventoried mutating GET", async () => {
-      const own = await bearer(userId);
-      const res = await request(createApp()).get("/api/link/google").set("authorization", `Bearer ${own}`);
-      assert.equal(res.status, 403);
-      assert.equal(res.body.code, REFUSAL_CODE[state]);
-    });
   });
-}
 
-describe("an account that has not agreed to the current Terms can still stop paying (Q25: 1)", () => {
-  it("reaches both membership-cancelling handlers, while every other billing write stays refused", async () => {
-    const app = createApp();
-    for (const path of ["/stripe/portal", "/stripe/subscription/cancel"]) {
+  for (const state of ["unverified", "unonboarded", "underage", "terms_unaccepted", "uninvited"] as const) {
+    describe(`a signed-in ${state} account`, () => {
+      let userId = "";
+      let sid = "";
+      before(async () => {
+        userId = await userIn(state);
+        sid = await bearer(userId);
+      });
+
+      it("is refused every unsafe route outside its exceptions, with its state's code", async () => {
+        const app = createApp();
+        const allowed = new Set<string>(GATE_EXCEPTIONS[state]);
+        const routes = declaredUnsafeRoutes().filter((r) => !allowed.has(r.key));
+        assert.ok(routes.length > 100, `expected the full inventory, found ${routes.length}`);
+        const files = new Set<string>();
+        for (const r of routes) {
+          const res = await request(app)[r.method.toLowerCase() as "post"](`/api${r.path}`)
+            .set("authorization", `Bearer ${sid}`)
+            .send({});
+          assert.equal(res.status, 403, `${r.key} (${r.file}) answered ${res.status}`);
+          assert.equal(res.body.code, REFUSAL_CODE[state], `${r.key} (${r.file})`);
+          files.add(r.file);
+        }
+        assert.ok(files.size >= 20, `one route per router file at least; covered ${files.size}`);
+      });
+
+      it("reaches the handler of every exception route", async () => {
+        const app = createApp();
+        for (const key of GATE_EXCEPTIONS[state]) {
+          const [method, path] = key.split(" ") as [string, string];
+          // A fresh account each time: some exceptions act on it for real —
+          // logout ends the session, a deletion request schedules the account.
+          const own = await bearer(await userIn(state));
+          const res = await request(app)[method.toLowerCase() as "post"](`/api${path}`)
+            .set("authorization", `Bearer ${own}`)
+            .send({});
+          assert.notEqual(res.body?.code, REFUSAL_CODE[state], `${key} was refused by the gate`);
+        }
+      });
+
+      it("is refused through a mixed-case path, which Express routes the same", async () => {
+        const own = await bearer(userId);
+        const res = await request(createApp()).patch("/API/Users/Me").set("authorization", `Bearer ${own}`).send({ pronouns: "she/her" });
+        assert.equal(res.status, 403);
+        assert.equal(res.body.code, REFUSAL_CODE[state]);
+      });
+
+      it("is refused the inventoried mutating GET sent as HEAD, which Express runs as the GET", async () => {
+        const own = await bearer(userId);
+        const res = await request(createApp()).head("/api/link/google").set("authorization", `Bearer ${own}`);
+        assert.equal(res.status, 403);
+      });
+
+      it("is refused the inventoried mutating GET", async () => {
+        const own = await bearer(userId);
+        const res = await request(createApp()).get("/api/link/google").set("authorization", `Bearer ${own}`);
+        assert.equal(res.status, 403);
+        assert.equal(res.body.code, REFUSAL_CODE[state]);
+      });
+    });
+  }
+
+  describe("an account that has not agreed to the current Terms can still stop paying (Q25: 1)", () => {
+    it("reaches both membership-cancelling handlers, while every other billing write stays refused", async () => {
+      const app = createApp();
+      for (const path of ["/stripe/portal", "/stripe/subscription/cancel"]) {
+        const sid = await bearer(await userIn("terms_unaccepted"));
+        const res = await request(app).post(`/api${path}`).set("authorization", `Bearer ${sid}`).send({});
+        assert.notEqual(res.body?.code, REFUSAL_CODE.terms_unaccepted, `${path} was refused by the gate`);
+      }
       const sid = await bearer(await userIn("terms_unaccepted"));
-      const res = await request(app).post(`/api${path}`).set("authorization", `Bearer ${sid}`).send({});
-      assert.notEqual(res.body?.code, REFUSAL_CODE.terms_unaccepted, `${path} was refused by the gate`);
-    }
-    const sid = await bearer(await userIn("terms_unaccepted"));
-    const res = await request(app).post("/api/stripe/checkout").set("authorization", `Bearer ${sid}`).send({});
-    assert.equal(res.status, 403);
-    assert.equal(res.body.code, REFUSAL_CODE.terms_unaccepted);
-  });
-});
-
-describe("anonymous requests are untouched", () => {
-  it("an unsafe route reaches its handler with no gate code", async () => {
-    const res = await request(createApp()).post("/api/auth/logout").send({});
-    assert.notEqual(res.body?.code, "EMAIL_VERIFICATION_REQUIRED");
-    assert.notEqual(res.body?.code, "ONBOARDING_REQUIRED");
-  });
-});
-
-describe("photo uploads need an adult date of birth (plan S12, T7)", () => {
-  function isoYearsAgo(years: number, dayOffset: number): string {
-    const d = new Date();
-    d.setUTCFullYear(d.getUTCFullYear() - years);
-    d.setUTCDate(d.getUTCDate() + dayOffset);
-    return d.toISOString().slice(0, 10);
-  }
-
-  for (const path of ["/api/storage/upload-avatar", "/api/storage/upload-meme", "/api/storage/prepare-heic"]) {
-    it(`${path}: refused the day before the 18th birthday, admitted on it`, async () => {
-      const app = createApp();
-      // Under 18 by a day is now the under-age state (launch Phase 14), refused
-      // before the upload's own adult check is reached.
-      const minor = await bearer(await userIn("eligible", isoYearsAgo(18, 1)));
-      const refused = await request(app).post(path).set("authorization", `Bearer ${minor}`).set("content-type", "image/jpeg").send(Buffer.from([0xff]));
-      assert.equal(refused.status, 403);
-      assert.equal(refused.body.code, "UNDER_AGE");
-
-      const adult = await bearer(await userIn("eligible", isoYearsAgo(18, 0)));
-      const admitted = await request(app).post(path).set("authorization", `Bearer ${adult}`).set("content-type", "image/jpeg").send(Buffer.from([0xff]));
-      assert.notEqual(admitted.body?.code, "ADULT_REQUIRED");
+      const res = await request(app).post("/api/stripe/checkout").set("authorization", `Bearer ${sid}`).send({});
+      assert.equal(res.status, 403);
+      assert.equal(res.body.code, REFUSAL_CODE.terms_unaccepted);
     });
-  }
-
-  it("an eligible account with no date of birth is refused (asked at onboarding, never assumed adult)", async () => {
-    const sid = await bearer(await userIn("eligible", null));
-    const res = await request(createApp()).post("/api/storage/upload-avatar").set("authorization", `Bearer ${sid}`).set("content-type", "image/jpeg").send(Buffer.from([0xff]));
-    assert.equal(res.body.code, "ADULT_REQUIRED");
   });
-});
 
-describe("an under-age account reads nothing as itself (launch Phase 14, increment 4)", () => {
-  it("every GET route outside its few answers it exactly as it answers a signed-out visitor", async () => {
-    const app = createApp();
-    const sid = await bearer(await userIn("underage"));
-    const own = new Set<string>(UNDER_AGE_READS);
-    const routes = declaredGetRoutes().filter((r) => !own.has(r.key) && !MUTATING_GETS.includes(r.key as never));
-    assert.ok(routes.length > 80, `expected the full GET inventory, found ${routes.length}`);
-    for (const r of routes) {
-      const signedOut = await request(app).get(`/api${r.path}`);
-      const underAge = await request(app).get(`/api${r.path}`).set("authorization", `Bearer ${sid}`);
-      assert.equal(underAge.status, signedOut.status, `${r.key} (${r.file}): ${underAge.status} as the account, ${signedOut.status} signed out`);
+  describe("anonymous requests are untouched", () => {
+    it("an unsafe route reaches its handler with no gate code", async () => {
+      const res = await request(createApp()).post("/api/auth/logout").send({});
+      assert.notEqual(res.body?.code, "EMAIL_VERIFICATION_REQUIRED");
+      assert.notEqual(res.body?.code, "ONBOARDING_REQUIRED");
+    });
+  });
+
+  describe("photo uploads need an adult date of birth (plan S12, T7)", () => {
+    function isoYearsAgo(years: number, dayOffset: number): string {
+      const d = new Date();
+      d.setUTCFullYear(d.getUTCFullYear() - years);
+      d.setUTCDate(d.getUTCDate() + dayOffset);
+      return d.toISOString().slice(0, 10);
     }
-  });
 
-  it("its own account read is refused as signed out, and who it is still answers", async () => {
-    const app = createApp();
-    const sid = await bearer(await userIn("underage"));
-    const me = await request(app).get("/api/auth/user").set("authorization", `Bearer ${sid}`);
-    assert.equal(me.body?.user?.eligibility ?? me.body?.eligibility, "underage");
-    const deletion = await request(app).get("/api/users/me/deletion").set("authorization", `Bearer ${sid}`);
-    assert.equal(deletion.status, 200);
-    // Cancelling a deletion and resubmitting set-up are refused: the account can only leave.
-    for (const [method, path] of [["post", "/api/users/me/deletion/cancel"], ["post", "/api/users/me/onboarding"]] as const) {
-      const res = await request(app)[method](path).set("authorization", `Bearer ${sid}`).send({});
-      assert.equal(res.body.code, "UNDER_AGE", path);
+    for (const path of ["/api/storage/upload-avatar", "/api/storage/upload-meme", "/api/storage/prepare-heic"]) {
+      it(`${path}: refused the day before the 18th birthday, admitted on it`, async () => {
+        const app = createApp();
+        // Under 18 by a day is now the under-age state (launch Phase 14), refused
+        // before the upload's own adult check is reached.
+        const minor = await bearer(await userIn("eligible", isoYearsAgo(18, 1)));
+        const refused = await request(app).post(path).set("authorization", `Bearer ${minor}`).set("content-type", "image/jpeg").send(Buffer.from([0xff]));
+        assert.equal(refused.status, 403);
+        assert.equal(refused.body.code, "UNDER_AGE");
+
+        const adult = await bearer(await userIn("eligible", isoYearsAgo(18, 0)));
+        const admitted = await request(app).post(path).set("authorization", `Bearer ${adult}`).set("content-type", "image/jpeg").send(Buffer.from([0xff]));
+        assert.notEqual(admitted.body?.code, "ADULT_REQUIRED");
+      });
     }
+
+    it("an eligible account with no date of birth is refused (asked at onboarding, never assumed adult)", async () => {
+      const sid = await bearer(await userIn("eligible", null));
+      const res = await request(createApp()).post("/api/storage/upload-avatar").set("authorization", `Bearer ${sid}`).set("content-type", "image/jpeg").send(Buffer.from([0xff]));
+      assert.equal(res.body.code, "ADULT_REQUIRED");
+    });
   });
 
-  it("an onboarded account whose stored date is under 18 is in the same state, and leaves it on the 18th birthday", async () => {
-    const app = createApp();
-    const d = new Date();
-    const dayBefore = new Date(Date.UTC(d.getUTCFullYear() - 18, d.getUTCMonth(), d.getUTCDate() + 1)).toISOString().slice(0, 10);
-    const onTheDay = new Date(Date.UTC(d.getUTCFullYear() - 18, d.getUTCMonth(), d.getUTCDate())).toISOString().slice(0, 10);
-    const minor = await bearer(await userIn("eligible", dayBefore));
-    const adult = await bearer(await userIn("eligible", onTheDay));
-    const a = await request(app).get("/api/auth/user").set("authorization", `Bearer ${minor}`);
-    const b = await request(app).get("/api/auth/user").set("authorization", `Bearer ${adult}`);
-    assert.equal(a.body?.user?.eligibility ?? a.body?.eligibility, "underage");
-    assert.equal(b.body?.user?.eligibility ?? b.body?.eligibility, "eligible");
-    // Its deletion journey stays open: the Apple re-sign-in's callback reaches
-    // its handler rather than the gate's refusal (PR #1178 round 1).
-    const apple = await request(app).post("/api/callback/apple").set("authorization", `Bearer ${minor}`).send({});
-    assert.notEqual(apple.body?.code, "UNDER_AGE");
+  describe("an under-age account reads nothing as itself (launch Phase 14, increment 4)", () => {
+    it("every GET route outside its few answers it exactly as it answers a signed-out visitor", async () => {
+      const app = createApp();
+      const sid = await bearer(await userIn("underage"));
+      const own = new Set<string>(UNDER_AGE_READS);
+      const routes = declaredGetRoutes().filter((r) => !own.has(r.key) && !MUTATING_GETS.includes(r.key as never));
+      assert.ok(routes.length > 80, `expected the full GET inventory, found ${routes.length}`);
+      for (const r of routes) {
+        const signedOut = await request(app).get(`/api${r.path}`);
+        const underAge = await request(app).get(`/api${r.path}`).set("authorization", `Bearer ${sid}`);
+        assert.equal(underAge.status, signedOut.status, `${r.key} (${r.file}): ${underAge.status} as the account, ${signedOut.status} signed out`);
+      }
+    });
+
+    it("its own account read is refused as signed out, and who it is still answers", async () => {
+      const app = createApp();
+      const sid = await bearer(await userIn("underage"));
+      const me = await request(app).get("/api/auth/user").set("authorization", `Bearer ${sid}`);
+      assert.equal(me.body?.user?.eligibility ?? me.body?.eligibility, "underage");
+      const deletion = await request(app).get("/api/users/me/deletion").set("authorization", `Bearer ${sid}`);
+      assert.equal(deletion.status, 200);
+      // Cancelling a deletion and resubmitting set-up are refused: the account can only leave.
+      for (const [method, path] of [["post", "/api/users/me/deletion/cancel"], ["post", "/api/users/me/onboarding"]] as const) {
+        const res = await request(app)[method](path).set("authorization", `Bearer ${sid}`).send({});
+        assert.equal(res.body.code, "UNDER_AGE", path);
+      }
+    });
+
+    it("an onboarded account whose stored date is under 18 is in the same state, and leaves it on the 18th birthday", async () => {
+      const app = createApp();
+      const d = new Date();
+      const dayBefore = new Date(Date.UTC(d.getUTCFullYear() - 18, d.getUTCMonth(), d.getUTCDate() + 1)).toISOString().slice(0, 10);
+      const onTheDay = new Date(Date.UTC(d.getUTCFullYear() - 18, d.getUTCMonth(), d.getUTCDate())).toISOString().slice(0, 10);
+      const minor = await bearer(await userIn("eligible", dayBefore));
+      const adult = await bearer(await userIn("eligible", onTheDay));
+      const a = await request(app).get("/api/auth/user").set("authorization", `Bearer ${minor}`);
+      const b = await request(app).get("/api/auth/user").set("authorization", `Bearer ${adult}`);
+      assert.equal(a.body?.user?.eligibility ?? a.body?.eligibility, "underage");
+      assert.equal(b.body?.user?.eligibility ?? b.body?.eligibility, "eligible");
+      // Its deletion journey stays open: the Apple re-sign-in's callback reaches
+      // its handler rather than the gate's refusal (PR #1178 round 1).
+      const apple = await request(app).post("/api/callback/apple").set("authorization", `Bearer ${minor}`).send({});
+      assert.notEqual(apple.body?.code, "UNDER_AGE");
+    });
   });
-});
+  });
 });

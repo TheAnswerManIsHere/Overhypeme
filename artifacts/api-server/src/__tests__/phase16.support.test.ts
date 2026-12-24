@@ -69,129 +69,132 @@ async function cleanup(): Promise<void> {
   await db.delete(usersTable).where(like(usersTable.id, `${PREFIX}%`));
 }
 
-// One process runs a whole shard, so a hook at file level would reach every file in it.
-describe("phase16.support", () => {
-before(cleanup);
-beforeEach(async () => {
-  await db.delete(rateLimitCountersTable).where(like(rateLimitCountersTable.keyRaw, "%support.contact%"));
-  __resetReadOnlyForTests();
-});
-after(async () => {
-  await cleanup();
-  __resetReadOnlyForTests();
-});
-
-describe("a contact request", () => {
-  it("from a signed-out visitor: queued to the inbox with the sender as reply-to, acknowledged, and kept", async () => {
-    const email = `${PREFIX}${randomUUID()}@example.com`;
-    const res = await request(app).post("/api/support/contact").send(body(email));
-    assert.equal(res.status, 200, JSON.stringify(res.body));
-    assert.deepEqual(res.body, { ok: true, acknowledged: true });
-
-    const [row] = await rowsFor(email);
-    assert.ok(row, "a row is kept");
-    assert.equal(row.category, "account");
-    assert.equal(row.userId, null);
-    assert.equal(row.accountState, null);
-    assert.equal(row.inboxDelivery, "queued");
-
-    const jobs = await inboxJobsFor(email);
-    assert.ok(jobs.some((p) => p.to === SUPPORT_ADDRESS && p.replyTo === email && p.kind === "support_request"), "the inbox copy answers the sender");
-    assert.ok(jobs.some((p) => p.to === email && p.kind === "support_ack"), "the sender is acknowledged");
+// One suite, so the hooks below apply to this file alone: a shard runs many files in one process.
+describe("Support", () => {
+  // One process runs a whole shard, so a hook at file level would reach every file in it.
+  describe("phase16.support", () => {
+  before(cleanup);
+  beforeEach(async () => {
+    await db.delete(rateLimitCountersTable).where(like(rateLimitCountersTable.keyRaw, "%support.contact%"));
+    __resetReadOnlyForTests();
+  });
+  after(async () => {
+    await cleanup();
+    __resetReadOnlyForTests();
   });
 
-  for (const state of ["suspended", "unverified", "unonboarded"] as const) {
-    it(`from a signed-in ${state} member: accepted, with the account and its state on the row`, async () => {
-      const { id, token } = await member(state);
-      const email = `${PREFIX}${randomUUID()}@example.com`;
-      const res = await request(app).post("/api/support/contact").set("Authorization", `Bearer ${token}`).send(body(email));
-      assert.equal(res.status, 200, JSON.stringify(res.body));
-      const [row] = await rowsFor(email);
-      assert.equal(row?.userId, id);
-      assert.equal(row?.accountState, state);
-    });
-  }
-
-  // Walk item W32 (Issue #1566): nobody signed in meets the challenge; an account part-way through sign-up has not passed it.
-  it("without a challenge: accepted from a member, a suspended one included; refused from a visitor or an unfinished account", async () => {
-    const send = async (token: string | null) => {
-      const email = `${PREFIX}${randomUUID()}@example.com`;
-      const req = request(app).post("/api/support/contact");
-      if (token) req.set("Authorization", `Bearer ${token}`);
-      const res = await req.send(body(email, { captchaToken: undefined }));
-      return { status: res.status, code: res.body.code, kept: (await rowsFor(email)).length };
-    };
-    for (const state of ["eligible", "suspended"] as const) {
-      assert.deepEqual(await send((await member(state)).token), { status: 200, code: undefined, kept: 1 }, state);
-    }
-    assert.deepEqual(await send(null), { status: 400, code: "CAPTCHA_FAILED", kept: 0 }, "signed out");
-    assert.deepEqual(await send((await member("unonboarded")).token), { status: 400, code: "CAPTCHA_FAILED", kept: 0 }, "part-way through sign-up");
-  });
-
-  it("while read-only mode is on: accepted (Q7: 1)", async () => {
-    __acceptForTests({ on: true, updatedAt: Date.now(), confirmedAt: Date.now() });
-    const email = `${PREFIX}${randomUUID()}@example.com`;
-    const res = await request(app).post("/api/support/contact").send(body(email));
-    assert.equal(res.status, 200, JSON.stringify(res.body));
-    assert.equal((await rowsFor(email)).length, 1);
-  });
-
-  it("refuses a filled honeypot, an unknown category, a too-short message and a malformed address, keeping nothing", async () => {
-    const email = `${PREFIX}${randomUUID()}@example.com`;
-    for (const bad of [
-      body(email, { hpField: "bot" }),
-      body(email, { category: "spam" }),
-      body(email, { message: "hi" }),
-      body("not-an-address"),
-    ]) {
-      const res = await request(app).post("/api/support/contact").send(bad);
-      assert.equal(res.status, 400, JSON.stringify(res.body));
-    }
-    assert.equal((await rowsFor(email)).length, 0);
-  });
-
-  it("limits one address to three requests an hour", async () => {
-    const email = `${PREFIX}${randomUUID()}@example.com`;
-    for (let i = 0; i < 3; i++) {
-      assert.equal((await request(app).post("/api/support/contact").send(body(email))).status, 200);
-    }
-    const res = await request(app).post("/api/support/contact").send(body(email));
-    assert.equal(res.status, 429);
-    assert.equal((await rowsFor(email)).length, 3);
-  });
-
-  it("with no email transport: says it couldn't send, shows the address, keeps the request as failed, queues nothing (Codex, round 2)", async () => {
-    __setSupportDeliveryCheckForTests(() => false);
-    try {
+  describe("a contact request", () => {
+    it("from a signed-out visitor: queued to the inbox with the sender as reply-to, acknowledged, and kept", async () => {
       const email = `${PREFIX}${randomUUID()}@example.com`;
       const res = await request(app).post("/api/support/contact").send(body(email));
-      assert.equal(res.status, 503, JSON.stringify(res.body));
-      assert.equal(res.body.code, "SUPPORT_UNAVAILABLE");
-      assert.equal(res.body.address, SUPPORT_ADDRESS);
+      assert.equal(res.status, 200, JSON.stringify(res.body));
+      assert.deepEqual(res.body, { ok: true, acknowledged: true });
+
       const [row] = await rowsFor(email);
-      assert.equal(row?.inboxDelivery, "failed", "the request is kept, marked as never reaching the inbox");
-      assert.equal((await inboxJobsFor(email)).length, 0, "no inbox copy and no acknowledgement are queued");
-    } finally {
-      __setSupportDeliveryCheckForTests(null);
+      assert.ok(row, "a row is kept");
+      assert.equal(row.category, "account");
+      assert.equal(row.userId, null);
+      assert.equal(row.accountState, null);
+      assert.equal(row.inboxDelivery, "queued");
+
+      const jobs = await inboxJobsFor(email);
+      assert.ok(jobs.some((p) => p.to === SUPPORT_ADDRESS && p.replyTo === email && p.kind === "support_request"), "the inbox copy answers the sender");
+      assert.ok(jobs.some((p) => p.to === email && p.kind === "support_ack"), "the sender is acknowledged");
+    });
+
+    for (const state of ["suspended", "unverified", "unonboarded"] as const) {
+      it(`from a signed-in ${state} member: accepted, with the account and its state on the row`, async () => {
+        const { id, token } = await member(state);
+        const email = `${PREFIX}${randomUUID()}@example.com`;
+        const res = await request(app).post("/api/support/contact").set("Authorization", `Bearer ${token}`).send(body(email));
+        assert.equal(res.status, 200, JSON.stringify(res.body));
+        const [row] = await rowsFor(email);
+        assert.equal(row?.userId, id);
+        assert.equal(row?.accountState, state);
+      });
     }
-  });
 
-  it("judges an address's shape in linear time, and as before", async () => {
-    const { isEmailShape } = await import("../routes/support.js");
-    for (const ok of ["a@b.co", "first.last@sub.example.com"]) assert.equal(isEmailShape(ok), true, ok);
-    for (const bad of ["", "a", "@b.co", "a@b", "a@.co", "a@b.", "a b@c.co", "a@b@c.co"]) assert.equal(isEmailShape(bad), false, bad);
-    const hostile = "!@!." + "!.".repeat(100_000);
-    const started = Date.now();
-    isEmailShape(hostile);
-    assert.ok(Date.now() - started < 50, "the CodeQL attack string is answered at once");
-  });
+    // Walk item W32 (Issue #1566): nobody signed in meets the challenge; an account part-way through sign-up has not passed it.
+    it("without a challenge: accepted from a member, a suspended one included; refused from a visitor or an unfinished account", async () => {
+      const send = async (token: string | null) => {
+        const email = `${PREFIX}${randomUUID()}@example.com`;
+        const req = request(app).post("/api/support/contact");
+        if (token) req.set("Authorization", `Bearer ${token}`);
+        const res = await req.send(body(email, { captchaToken: undefined }));
+        return { status: res.status, code: res.body.code, kept: (await rowsFor(email)).length };
+      };
+      for (const state of ["eligible", "suspended"] as const) {
+        assert.deepEqual(await send((await member(state)).token), { status: 200, code: undefined, kept: 1 }, state);
+      }
+      assert.deepEqual(await send(null), { status: 400, code: "CAPTCHA_FAILED", kept: 0 }, "signed out");
+      assert.deepEqual(await send((await member("unonboarded")).token), { status: 400, code: "CAPTCHA_FAILED", kept: 0 }, "part-way through sign-up");
+    });
 
-  it("escapes the visitor's text in the inbox copy's HTML", async () => {
-    const { buildSupportRequestEmail } = await import("../lib/email.js");
-    const out = buildSupportRequestEmail({ email: "a@b.co", category: "bug", message: "<script>x</script>\nmore", userId: null, accountState: null });
-    assert.ok(!out.html!.includes("<script>"));
-    assert.ok(out.html!.includes("&lt;script&gt;"));
-    assert.ok(!/[\r\n]/.test(out.subject));
+    it("while read-only mode is on: accepted (Q7: 1)", async () => {
+      __acceptForTests({ on: true, updatedAt: Date.now(), confirmedAt: Date.now() });
+      const email = `${PREFIX}${randomUUID()}@example.com`;
+      const res = await request(app).post("/api/support/contact").send(body(email));
+      assert.equal(res.status, 200, JSON.stringify(res.body));
+      assert.equal((await rowsFor(email)).length, 1);
+    });
+
+    it("refuses a filled honeypot, an unknown category, a too-short message and a malformed address, keeping nothing", async () => {
+      const email = `${PREFIX}${randomUUID()}@example.com`;
+      for (const bad of [
+        body(email, { hpField: "bot" }),
+        body(email, { category: "spam" }),
+        body(email, { message: "hi" }),
+        body("not-an-address"),
+      ]) {
+        const res = await request(app).post("/api/support/contact").send(bad);
+        assert.equal(res.status, 400, JSON.stringify(res.body));
+      }
+      assert.equal((await rowsFor(email)).length, 0);
+    });
+
+    it("limits one address to three requests an hour", async () => {
+      const email = `${PREFIX}${randomUUID()}@example.com`;
+      for (let i = 0; i < 3; i++) {
+        assert.equal((await request(app).post("/api/support/contact").send(body(email))).status, 200);
+      }
+      const res = await request(app).post("/api/support/contact").send(body(email));
+      assert.equal(res.status, 429);
+      assert.equal((await rowsFor(email)).length, 3);
+    });
+
+    it("with no email transport: says it couldn't send, shows the address, keeps the request as failed, queues nothing (Codex, round 2)", async () => {
+      __setSupportDeliveryCheckForTests(() => false);
+      try {
+        const email = `${PREFIX}${randomUUID()}@example.com`;
+        const res = await request(app).post("/api/support/contact").send(body(email));
+        assert.equal(res.status, 503, JSON.stringify(res.body));
+        assert.equal(res.body.code, "SUPPORT_UNAVAILABLE");
+        assert.equal(res.body.address, SUPPORT_ADDRESS);
+        const [row] = await rowsFor(email);
+        assert.equal(row?.inboxDelivery, "failed", "the request is kept, marked as never reaching the inbox");
+        assert.equal((await inboxJobsFor(email)).length, 0, "no inbox copy and no acknowledgement are queued");
+      } finally {
+        __setSupportDeliveryCheckForTests(null);
+      }
+    });
+
+    it("judges an address's shape in linear time, and as before", async () => {
+      const { isEmailShape } = await import("../routes/support.js");
+      for (const ok of ["a@b.co", "first.last@sub.example.com"]) assert.equal(isEmailShape(ok), true, ok);
+      for (const bad of ["", "a", "@b.co", "a@b", "a@.co", "a@b.", "a b@c.co", "a@b@c.co"]) assert.equal(isEmailShape(bad), false, bad);
+      const hostile = "!@!." + "!.".repeat(100_000);
+      const started = Date.now();
+      isEmailShape(hostile);
+      assert.ok(Date.now() - started < 50, "the CodeQL attack string is answered at once");
+    });
+
+    it("escapes the visitor's text in the inbox copy's HTML", async () => {
+      const { buildSupportRequestEmail } = await import("../lib/email.js");
+      const out = buildSupportRequestEmail({ email: "a@b.co", category: "bug", message: "<script>x</script>\nmore", userId: null, accountState: null });
+      assert.ok(!out.html!.includes("<script>"));
+      assert.ok(out.html!.includes("&lt;script&gt;"));
+      assert.ok(!/[\r\n]/.test(out.subject));
+    });
   });
-});
+  });
 });
