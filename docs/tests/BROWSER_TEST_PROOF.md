@@ -352,9 +352,8 @@ Not held in a browser any more: ticking Fact of the Day at sign-up
 `acceptance/upgradeReturnRoute`, `upgradeReturnMaking`, `upgradeReturnForms` and
 `makingPagesReal`. 104 faults. On one machine with four workers, one run
 of the 56 took 1,369 seconds of test time; two of the 54 took 1,239 and 1,345. The
-same tests vary by about a tenth from run to run there, so the only saving shown
-for certain is the one-minute test's. Every plan item keeps at
-least one test. `purchaseKit.ts` is unchanged.
+same tests vary by about a tenth from run to run there, so no saving is
+shown for certain. Every plan item keeps at least one test. `purchaseKit.ts` is unchanged.
 
 **Removed, because every step is another test's too.** Every fault
 either noticed, a kept test notices:
@@ -378,14 +377,11 @@ either noticed, a kept test notices:
 
 Each repaired test passed unbroken and failed with its fault in.
 
-**Made quicker:** Hypium that takes more than a minute (PI-3), from 107 seconds
-to between 12 and 26. The page's own clock is moved on instead of waiting. The page alone
-decides when to ask again, and the server read it asks has no clock in it
-(`membershipHypium`). The page must ask twice after the minute and still be
-waiting. From the delivery, the words must be gone within 45 seconds of the
-page's own time, the limit it had. A page that asks only every 57 seconds fails,
-as it did. It still notices the page giving up after a minute, and taking another
-grant for this one.
+**Tried and taken back:** moving the page's clock on in "Hypium that takes more
+than a minute" (PI-3), which cut 107 seconds to between 12 and 26. The page then
+asked twice before the delivery, where a real minute makes it ask about 20 times,
+so a page that gave up after ten tries passed. The test waits its real minute, as
+it did.
 
 **Each test closes the browsers it opens.** None did, so every earlier test's pages
 stayed open in the worker. When one failed, its report held nine pictures, all of
