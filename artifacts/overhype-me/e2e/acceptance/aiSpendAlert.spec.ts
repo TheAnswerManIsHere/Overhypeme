@@ -192,8 +192,12 @@ test("stopping and resuming AI by hand controls it, and a resumed day pauses onl
   await obligation("MNC-1", async () => {
     await stopAi(david);
     expect((await uploadPhoto(page)).status, "a photo needing a safety check is refused while stopped").toBe(503);
-    // An admin is never held by the maintenance that comes with a stop, so this refusal is the stop's own.
-    expect((await uploadPhoto(david)).body["code"], "and so is an admin's").toBe("AI_PAUSED");
+    // Maintenance refuses that photo too. The admin's writing helper stays open in it, so only the stop itself can refuse this.
+    const helper = await david.request.post("/api/ai/tokenize-enrichment", {
+      headers: { "X-CSRF-Token": await csrfToken(david) },
+      data: { entries: [{ path: "coreSceneOverride", kind: "prose", value: "David lifts his truck with one hand." }], subjectContext: { names: ["David"] } },
+    });
+    expect({ status: helper.status(), body: await helper.json() }, "the stop itself refuses AI work").toMatchObject({ status: 503, body: { code: "AI_PAUSED" } });
     await resumeAi(david);
     await spendOnAPhotoCheck(page, 0.002);
 
@@ -439,13 +443,13 @@ test("a safety check that cannot run lets nothing through", async ({ browser }) 
   });
 });
 
-/** Leaves this member `left` of the 20 Max its their last one counts among: finished ones whose pictures have gone, which still count. */
+/** Leaves this member `left` of the 20 Max its their first one counts among. The rest are finished ones that outlived their pictures, which still count. */
 async function maxesLeft(page: Page, email: string, left: number): Promise<void> {
-  sql(`UPDATE picture_enlargements SET image_id = NULL WHERE user_id = :'id';
-       INSERT INTO picture_enlargements (user_id, request_id, state, period_ref, factor, enlarged_path, enlarged_marked_path, finished_at)
-       SELECT user_id, gen_random_uuid(), 'done', period_ref, factor, enlarged_path, enlarged_marked_path, now()
+  sql(`INSERT INTO picture_enlargements (image_id, user_id, request_id, state, period_ref, factor, enlarged_path, enlarged_marked_path, finished_at)
+       SELECT (SELECT max(id) FROM user_ai_images WHERE user_id = :'id'), user_id, gen_random_uuid(), 'failed', period_ref, factor, enlarged_path, enlarged_marked_path, now()
          FROM (SELECT * FROM picture_enlargements WHERE user_id = :'id' ORDER BY id LIMIT 1) one,
-              generate_series(1, 20 - :left - (SELECT count(*)::int FROM picture_enlargements WHERE user_id = :'id'));`, { id: userId(email), left: String(left) });
+              generate_series(1, 20 - :left - (SELECT count(*)::int FROM picture_enlargements WHERE user_id = :'id'));
+       UPDATE picture_enlargements SET state = 'done', image_id = NULL WHERE user_id = :'id';`, { id: userId(email), left: String(left) });
   await page.reload();
 }
 
