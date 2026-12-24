@@ -150,8 +150,16 @@ export async function closeCelebrations(page: Page): Promise<void> {
     } as typeof HTMLCanvasElement.prototype.getContext;
   });
   await page.addLocatorHandler(celebration(page), async (dialog) => {
-    // One that ends by itself as we reach for Close has gone, which is all that was wanted; one still up has a Close that does not work.
-    await dialog.getByRole("button", { name: "Close" }).click(SOON).catch(async (e: unknown) => { if (await dialog.isVisible()) throw e; });
+    const reached = Date.now();
+    const pressed = dialog.getByRole("button", { name: "Close" }).click(SOON).then(() => true, () => false);
+    const gone = dialog.waitFor({ state: "hidden", ...SOON }).then(() => Date.now() - reached, () => Infinity);
+    if (await Promise.race([pressed, gone.then(() => false)])) return;
+    // One that ended by itself as we reached for Close has gone, which is all that was wanted.
+    if (await gone < 3_000) return;
+    // Every celebration ends by itself in time, so one that went later went because Close did not work, unless the press that
+    // closed it is only now being reported.
+    if (await Promise.race([pressed, page.waitForTimeout(3_000).then(() => false)])) return;
+    throw new Error("The purchase celebration's Close could not be pressed");
   });
 }
 /** For a test about the celebration itself: leave it up. */
