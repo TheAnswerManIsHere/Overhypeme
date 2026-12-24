@@ -264,6 +264,7 @@ noticed none was then given a fault by hand, where such changes cannot reach
 | **Whether the child-safety audit ledger is really protected** (`ncmecAuditBoundaryStatus`): the answer is false on every test database, so no test in the file noticed when the owner of the table, of the guard function or of either schema was left out of it, nor a trigger or guard that no longer protects anything | One new test builds a protected ledger in a schema of its own, sees *true*, then undoes each part and sees *false*. It notices 10 faults nothing in the file did |
 | "An unguarded pool hands out a client with no error listener" ran none of our code: it checked the `pg-pool` library | Removed. With our guard taken out, the tests beside it fail |
 | "DISCLOSED names each provider once" noticed only a repeated entry, which changes nothing the check does | Removed. With the entry repeated, the other 13 tests pass, and the first entry still answers |
+| "A subagent's Stop is never checked" (`turn-end-check`) passed with that rule removed, because the alert's own rule stopped the check later | It also asserts that nothing is recorded, and fails |
 
 Seen to notice only by hand:
 
@@ -294,12 +295,15 @@ change SQL, lists or text a test reads, so it names many sound tests.
 | Nothing imports the test harness | `import "./testing/…"` for its effect, the form that would run it in production | every form of import is seen |
 | The boot check is imported for its effect alone | it did notice, but printed the whole syntax tree, took 11 GB and was killed before saying so | it compares the text, and fails with its message |
 | A review rejected while it is being accepted | waited a tenth of a second and hoped | waits until the acceptance is at the lock |
+| What the server logs for a request | it tested a copy of the log code, so the real server could have written tokens in an address unfiltered | it reads the lines `createApp()` writes. A request's body turned out never to be logged at all, and that is held too |
+| A share with nothing said about what was shared | refused earlier, for another reason | each refusal is told apart by what it says is missing |
 
 #### One file's hooks reached another's tests
 
 A shard runs its files in one process, so a hook written at file level ran for
 every test in it. `phase7.aiPictureFlow` with `phase17.maxIt` failed five
-tests. 21 files here now wrap their tests in one `describe`.
+tests. 21 files here now wrap their tests in one `describe`, as do the rest of
+the server's, and `hooksInsideDescribe.test.ts` fails on any that does not.
 
 #### Removed
 
@@ -310,7 +314,8 @@ tests. 21 files here now wrap their tests in one `describe`.
 | Of `taxonomyRegressionFixtures.test.ts`: words checked against themselves, a count of the fixtures, and a subtype check | the first two cannot fail; the validator, still run on all twelve, notices the third |
 | Of `redundantMechanism.test.ts`: three classifications built and read back | the same |
 | Two runs of the rate-limit cleanup whose totals add up | silent with either lock fault; the test that holds rows locked notices |
-| The unguarded Stripe library falling back to a stored secret | ran none of our code; the refusal beside it fails when our guard is taken out |
+| The unguarded Stripe library falling back to a stored secret, and three more of what it does without our changes | ran none of our code; with ours taken out, the tests beside them fail |
+| "Task rows do not change any lane's verdict" | compared a fixed list of names; the pruning test notices the filter removed |
 | Checks that something removed on purpose is still gone: the triage suggestion (four), the Withdraw route, a classifier sentence and retired modifiers | only a decision to bring it back could fail them |
 | Three "the email is not empty", two restated constants, one hash compared with itself, one budget sum | a neighbour notices every fault they did |
 
