@@ -192,20 +192,20 @@ export function photo(): Picture {
 // ── Reporting and deciding ───────────────────────────────────────────
 
 /** The reporter's signed-in browser, as their one real sign-in left it: a report about a minor is counted by address, never by who sends it. */
-let reporter: Awaited<ReturnType<BrowserContext["storageState"]>> | null = null;
+let reporter: { site: string; storageState: Awaited<ReturnType<BrowserContext["storageState"]>> } | null = null;
 
 /** Someone reports the picture as involving a minor, on the site's own form, from an address of their own. Returns the report's id. */
 export async function reportMinor(browser: Browser, picture: Picture): Promise<string> {
   const before = sql("SELECT COALESCE(max(id), 0) FROM content_reports;");
   const address = `91.${randomInt(1, 255)}.${randomInt(1, 255)}.${randomInt(1, 255)}`;
-  const context = await browser.newContext({ ...(reporter ? { storageState: reporter } : {}), extraHTTPHeaders: { "x-forwarded-for": address } });
+  const context = await browser.newContext({ ...(reporter ? { storageState: reporter.storageState } : {}), extraHTTPHeaders: { "x-forwarded-for": address } });
   const page = await context.newPage();
   if (!reporter) {
     // Finished signing up, so the form asks for no CAPTCHA.
     await signInThroughForm(page, makeAccount(sql, "free").email, TEST_ACCOUNT_PASSWORD);
-    reporter = await context.storageState();
+    reporter = { site: page.url(), storageState: await context.storageState() };
   }
-  await page.goto(`/report?category=minor&link=${encodeURIComponent(new URL(picture.link, page.url()).href)}`);
+  await page.goto(`/report?category=minor&link=${encodeURIComponent(new URL(picture.link, reporter.site).href)}`);
   await page.getByRole("checkbox").check();
   await page.getByTestId("report-submit").click();
   await baseExpect(page.getByTestId("report-done"), "the report arrived").toBeVisible({ timeout: 15_000 });
