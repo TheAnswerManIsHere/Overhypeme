@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach } from "vitest";
 import { render, screen } from "@testing-library/react";
-import { LockedPreview, fitCanvas, photoMoves } from "../LockedPreview";
+import { LockedPreview, fitCanvas, nudgedFraming, photoMoves } from "../LockedPreview";
 
 const baseProps = {
   factText: "FIREARMS CARRY {NAME} FOR PROTECTION.",
@@ -65,6 +65,49 @@ describe("photoMoves", () => {
     // 1280 × 722: two canvas pixels over.
     expect(photoMoves({ w: 1280, h: 722 }, landscape, 0.3).y).toBe(false);
     expect(photoMoves({ w: 1280, h: 722 }, landscape, 1).y).toBe(true);
+  });
+});
+
+// #2247: the photo moves without dragging, along the way it can, as far as a drag shows it.
+describe("nudgedFraming", () => {
+  const square = { w: 1080, h: 1080 };
+  const sideways = { w: 1280, h: 720 }; // on a square, 1920 x 1080: 420 to spare each side
+  it("goes from the centre to the edge in ten presses, and no further", () => {
+    let at: { x: number; y: number } | null = { x: 0, y: 0 };
+    let presses = 0;
+    for (;;) {
+      const next = nudgedFraming(sideways, square, at!, "x", 1);
+      if (!next) break;
+      at = next;
+      presses++;
+    }
+    expect(presses).toBe(10);
+    expect(at).toEqual({ x: 420, y: 0 });
+  });
+  // Each has little to spare, so a press is under a canvas pixel: 0.5, 0.5 and 0.3.
+  it.each([
+    [{ w: 1090, h: 1080 }, "x", 5],
+    [{ w: 1080, h: 1090 }, "y", 5],
+    [{ w: 1086, h: 1080 }, "x", 3],
+  ] as const)("a photo with little to spare (%o) still takes ten presses, and presses back", (photo, axis, edge) => {
+    for (const direction of [1, -1] as const) {
+      let at = { x: 0, y: 0 };
+      for (let i = 0; i < 10; i++) at = nudgedFraming(photo, square, at, axis, direction)!;
+      expect(at[axis]).toBeCloseTo(direction * edge, 6);
+      expect(nudgedFraming(photo, square, at, axis, direction), "an eleventh press").toBeNull();
+      expect(nudgedFraming(photo, square, at, axis, -direction as 1 | -1)![axis]).toBeCloseTo(direction * edge * 0.9, 6);
+    }
+  });
+  it("finishes a drag that stopped just short of the edge", () => {
+    expect(nudgedFraming(sideways, square, { x: 419.5, y: 0 }, "x", 1)).toEqual({ x: 420, y: 0 });
+  });
+  it("starts from what is seen when a drag went past the edge", () => {
+    expect(nudgedFraming(sideways, square, { x: 5000, y: 0 }, "x", 1)).toBeNull();
+    expect(nudgedFraming(sideways, square, { x: 5000, y: 0 }, "x", -1)).toEqual({ x: 378, y: 0 });
+  });
+  it("moves up and down when that is the way the photo overhangs", () => {
+    expect(nudgedFraming({ w: 1080, h: 1920 }, square, { x: 0, y: 0 }, "y", -1)).toEqual({ x: 0, y: -42 });
+    expect(nudgedFraming({ w: 1080, h: 1920 }, square, { x: 0, y: 0 }, "x", -1)).toBeNull();
   });
 });
 

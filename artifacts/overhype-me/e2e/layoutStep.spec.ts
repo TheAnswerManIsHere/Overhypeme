@@ -4,6 +4,7 @@
  *
  * T-6: with a background that has room to crop, dragging moves the preview
  * and the saved framing, and the chosen layout is kept.
+ * #2247: the same framing is reached with the keyboard alone.
  * T-8: on both screens, the three examples have equal areas and true
  * proportions, the radios share one baseline, no label is clipped and the row
  * never overflows; on a 320 × 568 phone the meme builder's tiles, chosen state
@@ -232,5 +233,29 @@ test.describe("The Layout choice (plan PLAN_LAYOUT_STEP.md)", () => {
     await expect.poll(() => canvas.evaluate((c: HTMLCanvasElement) => c.toDataURL())).not.toBe(pixelsBefore);
     await expect(page.getByTestId("aspect-square")).toHaveAttribute("aria-checked", "true");
     expect((await draft())["aspectRatio"]).toBe("square");
+  });
+
+  test("the photo moves by keyboard alone, to its edge and back, and the framing is saved (#2247)", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto(`/facts/${FACT_ID}/meme`);
+    await page.locator(`button:has(img[src*="layout.jpg"])`).first().click();
+    const right = page.getByRole("button", { name: "Move the photo right" });
+    await expect(page.getByTestId("aspect-landscape")).toHaveAttribute("aria-checked", "true");
+    await page.getByTestId("aspect-square").click();
+    await expect(right).toBeVisible();
+    const size = await box(right);
+    expect(Math.min(size.width, size.height), "a target of at least 24 px").toBeGreaterThanOrEqual(24);
+
+    const x = async () => (((await keptMeme(page, FACT_ID))["framingOffset"] ?? { x: 0 }) as { x: number }).x;
+    await right.focus();
+    for (let i = 0; i < 12; i++) await page.keyboard.press("Enter");
+    await expect(right).toHaveAttribute("aria-disabled", "true");
+    await expect(right, "focus stays at the edge").toBeFocused();
+    await expect.poll(x, "half of what a 2:1 photo overhangs a 1080 px square").toBeCloseTo(540, 0);
+    await page.keyboard.press("Shift+Tab");
+    await expect(page.getByRole("button", { name: "Move the photo left" })).toBeFocused();
+    await page.keyboard.press("Space");
+    await expect.poll(x).toBeCloseTo(486, 0);
+    await expect(right).toHaveAttribute("aria-disabled", "false");
   });
 });

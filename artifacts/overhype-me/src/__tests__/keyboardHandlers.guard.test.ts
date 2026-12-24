@@ -26,7 +26,7 @@ const PRESSES: Record<string, string> = {
   "src/components/PausedWhenReadOnly.tsx": "stops a press on a paused control",
   "src/components/search/GlobalSearchBox.tsx": "keeps focus in the box while a suggestion is clicked",
   "src/components/PhotoCropEditor.tsx": "drags the photo; the arrow keys move it",
-  "src/components/meme-builder/wizard/step2-image/LockedPreview.tsx": "drags the photo behind the caption, which has no keyboard way yet (Issue #2247)",
+  "src/components/meme-builder/wizard/step2-image/LockedPreview.tsx": "drags the photo behind the caption; the buttons under it move it",
   "src/components/ui/slider.tsx": "holds a touch back until it is a drag or a tap, not a scroll; the arrow keys, Home and End move it",
   "src/pages/admin/moderation.tsx": "notes what was touched last",
 };
