@@ -214,7 +214,7 @@ describe("link previews", () => {
 
       const res = await request(makeApp()).get(`/og/m/${slug}`);
       assert.equal(res.status, 200);
-      assert.match(res.text, new RegExp(`og:image" content="${absolute.replace(/\./g, "\\.")}"`));
+      assert.ok(res.text.includes(`og:image" content="${absolute}"`), res.text);
       // No double-prefix.
       assert.doesNotMatch(res.text, /https:\/\/overhype\.mehttps:/);
     });
