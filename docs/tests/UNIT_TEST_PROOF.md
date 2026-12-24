@@ -308,6 +308,7 @@ change SQL, lists or text a test reads, so it names many sound tests.
 | An urgent report is alerted again at 24 and 40 hours, once each | being alerted on every run | a second run alerts nothing |
 | A Google popup's destination carrying markup | the sign-in was a new account's, so the destination never reached the page | an existing account's, and the destination must be on the page |
 | A sign-up whose account a reset clears midway | the server failing with an error passed as "not signed in" | an error fails it |
+| Callers that arrive while the Stripe account is being checked | failed now and then under load, "5 of 6 callers read the stored mode": a client's finished read served the sync boundary too | no read finishes until all six have begun |
 | A name of only spaces is stored as none | the account had no name to begin with, and the answer was not read | it has one, and the save must succeed |
 | The classifier's prompt carries the grenade example | the example could go: another line of the prompt mentions the grenade | the example's own line is read, with the class it points at |
 
