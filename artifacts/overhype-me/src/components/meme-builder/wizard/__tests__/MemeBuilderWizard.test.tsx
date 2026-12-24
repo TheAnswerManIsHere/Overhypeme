@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
-import { act, render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { act, render, screen, fireEvent, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemeBuilderWizard } from "../MemeBuilderWizard";
 import { finishDraft, openDraft, saveDraft } from "@/lib/makingDrafts";
@@ -15,6 +15,8 @@ const S2 = { timeout: 5000 };
 
 // jsdom decodes no image: every photo here reads as one that meets the minimum size.
 vi.mock("@/lib/photo-size", async (orig) => ({ ...(await orig<typeof import("@/lib/photo-size")>()), readPhotoSize: async () => ({ width: 900, height: 900 }) }));
+// Radix's sliders measure their thumbs, which jsdom cannot.
+globalThis.ResizeObserver ??= class { observe() {} unobserve() {} disconnect() {} } as unknown as typeof ResizeObserver;
 if (!URL.createObjectURL) URL.createObjectURL = () => "blob:photo";
 if (!URL.revokeObjectURL) URL.revokeObjectURL = () => undefined;
 
@@ -378,6 +380,36 @@ describe("MemeBuilderWizard", () => {
       expect(memeBodies[0]!.isPublic).toBe(true);
       await waitFor(() => expect(window.location.pathname).toBe(PERMALINK), S2);
       expect(onComplete).toHaveBeenCalledWith({ kind: "saved", memeId: "", permalinkUrl: PERMALINK });
+    });
+
+    it("saves the shape and the split on screen", async () => {
+      openStep2WithPhoto("registered", false, "Firearms carry {NAME} for protection.");
+      await screen.findByRole("heading", { name: /build your meme/i }, S2);
+      fireEvent.click(screen.getByTestId("aspect-square"));
+      fireEvent.click(screen.getByTestId("adjust-text-trigger"));
+      const split = screen.getByRole("slider", { name: "Split position" });
+      fireEvent.keyDown(split, { key: "Home" });
+      fireEvent.keyDown(split, { key: "ArrowRight" });
+      fireEvent.click(screen.getByRole("button", { name: "Make my meme" }));
+      await waitFor(() => expect(memeBodies).toHaveLength(1), S2);
+      expect(memeBodies[0]).toMatchObject({ aspectRatio: "square", textOptions: { topText: "Firearms carry", bottomText: "{NAME} for protection." } });
+    });
+
+    // Phase 17, increment 5: each offer is named for what is being made, and for the limit met.
+    it("the watermark's lock offers memes without it, and a save refused at the daily limit offers more memes today", async () => {
+      openStep2WithPhoto("registered", false);
+      await screen.findByRole("heading", { name: /build your meme/i }, S2);
+      fireEvent.click(screen.getByTestId("watermark-upgrade"));
+      expect(within(await screen.findByTestId("unified-upgrade-modal")).getByRole("heading").textContent).toMatch(/memes without the watermark/);
+      fireEvent.click(screen.getByRole("button", { name: "Not now" }));
+      await waitFor(() => expect(screen.queryByTestId("unified-upgrade-modal")).toBeNull(), S2);
+
+      vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ error: "daily_cap_reached", code: "daily_cap_reached", limit: 30 }), { status: 429 })));
+      fireEvent.click(screen.getByRole("button", { name: "Make my meme" }));
+      const offer = await screen.findByTestId("limit-offer-meme-limit", {}, S2);
+      expect(offer.textContent).toContain("200 memes a day");
+      fireEvent.click(within(offer).getByTestId("limit-offer-cta"));
+      expect(within(await screen.findByTestId("unified-upgrade-modal")).getByRole("heading").textContent).toMatch(/save more memes today/);
     });
 
     // Launch Phase 6, increment 3 (Q15: "just like with the Overhype"): the

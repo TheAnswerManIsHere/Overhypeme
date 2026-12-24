@@ -535,13 +535,6 @@
         "screens-member"
       ]
     },
-    "librarySubmissions.spec.ts": {
-      "lane": "parallel",
-      "reason": "Writes nothing the server keeps: its data is stubbed in the browser or only read, as a visitor or the dev admin.",
-      "jobs": [
-        "screens-member"
-      ]
-    },
     "loopJourney.spec.ts": {
       "lane": "parallel",
       "reason": "Signs up its own new accounts with unique addresses from its worker's part of the invite pool; its tests run in order on one worker (serial describe).",
@@ -683,20 +676,6 @@
       "jobs": [
         "csp",
         "smoke"
-      ]
-    },
-    "submitDuplicate.spec.ts": {
-      "lane": "parallel",
-      "reason": "Writes nothing the server keeps: its data is stubbed in the browser or only read, as a visitor or the dev admin.",
-      "jobs": [
-        "surfaces"
-      ]
-    },
-    "submitHouseStyle.spec.ts": {
-      "lane": "parallel",
-      "reason": "Writes nothing the server keeps: its data is stubbed in the browser or only read, as a visitor or the dev admin.",
-      "jobs": [
-        "surfaces"
       ]
     },
     "supportAccessPage.spec.ts": {

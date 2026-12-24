@@ -5,7 +5,7 @@
  * @subsystem public-site
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { cleanup, render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { cleanup, render, screen, fireEvent, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Router } from "wouter";
 import { memoryLocation } from "wouter/memory-location";
@@ -24,8 +24,10 @@ vi.mock("@workspace/api-client-react", () => ({
 vi.mock("@/components/layout/Layout", () => ({
   Layout: ({ children }: { children: React.ReactNode }) => <>{children}</>,
 }));
-vi.mock("@/components/reactions/ReactionRow", () => ({ ReactionRow: () => null }));
-vi.mock("@/components/share/MemeShareModal", () => ({ MemeShareModal: () => null }));
+vi.mock("@/components/reactions/ReactionRow", () => ({ ReactionRow: ({ ownContent }: { ownContent?: boolean }) => <div data-testid="reaction-row" data-own={String(!!ownContent)} /> }));
+const { downloadSpy } = vi.hoisted(() => ({ downloadSpy: vi.fn(async () => true) }));
+vi.mock("@/lib/download", async (orig) => ({ ...(await orig<object>()), downloadPicture: downloadSpy }));
+vi.mock("@/components/share/MemeShareModal", () => ({ MemeShareModal: ({ open, slug, fallbackPermalink }: { open: boolean; slug: string; fallbackPermalink: string }) => (open ? <div data-testid="share" data-slug={slug} data-link={fallbackPermalink} /> : null) }));
 vi.mock("@/components/upgrade/UnifiedUpgradeModal", () => ({
   UnifiedUpgradeModal: ({ open }: { open: boolean }) => (open ? <div data-testid="unified-upgrade-modal" /> : null),
 }));
@@ -120,6 +122,34 @@ describe("MemePage — when it was made, and its fact (#875 R8)", () => {
     renderAt("/m/abc");
     expect((await screen.findByTestId("meme-byline")).textContent).toMatch(/Made by Raena · .*2026/);
     expect(screen.getByRole("link", { name: /see the fact/i }).getAttribute("href")).toBe("/facts/42");
+  });
+
+  it("a Legendary maker carries the mark beside their name, and no one else does (Phase 17, increment 5)", async () => {
+    renderAt("/m/abc");
+    expect(within(await screen.findByTestId("meme-byline")).queryByTestId("legendary-mark")).toBeNull();
+    cleanup();
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ ...meme, createdByLegendary: true }))));
+    renderAt("/m/abc");
+    expect(within(await screen.findByTestId("meme-byline")).getByTestId("legendary-mark")).toBeTruthy();
+  });
+
+  it("its maker sees the counts others gave with nothing to press, and downloads the meme's own picture; a visitor may react", async () => {
+    renderAt("/m/abc");
+    expect((await screen.findByTestId("reaction-row")).dataset["own"]).toBe("false");
+    cleanup();
+    user = { id: "creator-9" };
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ ...meme, viewerOwns: true }))));
+    renderAt("/m/abc");
+    expect((await screen.findByTestId("reaction-row")).dataset["own"]).toBe("true");
+    fireEvent.click(screen.getByRole("button", { name: /download/i }));
+    await waitFor(() => expect(downloadSpy).toHaveBeenCalledWith(meme.imageUrl, "overhype-abc.jpg"));
+    user = { id: "viewer-1" };
+  });
+
+  it("Share hands over the meme's own page", async () => {
+    renderAt("/m/abc");
+    fireEvent.click(await screen.findByTestId("meme-share"));
+    expect(screen.getByTestId("share").dataset).toMatchObject({ slug: "abc", link: `${window.location.origin}/m/abc` });
   });
 
   it("does not repeat the fact beside the meme, whose picture carries it; the picture's description does (#1552 UAT, Q6: 1)", async () => {
