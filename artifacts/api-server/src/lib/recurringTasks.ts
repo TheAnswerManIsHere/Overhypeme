@@ -386,7 +386,7 @@ export const RECURRING_TASKS = [
   {
     id: "oauth_state_sweep",
     label: "Expired sign-in state sweep",
-    site: "routes/auth.ts",
+    site: "index.ts",
     cadenceMs: () => 5 * MINUTE,
     firstRunMs: 5 * MINUTE,
     graceMs: 10 * MINUTE,
@@ -472,7 +472,6 @@ export const TIMER_SITES: readonly TimerSite[] = [
     note:
       "The shared scheduler: one timer per scheduled task, armed by a scheduleRecurringTask call in the task's own site (index.ts, lib/membershipSchedules.ts).",
   },
-  { file: "routes/auth.ts", calls: 1, kind: "tasks", note: "Expired sign-in states, every 5 minutes." },
   {
     file: "lib/asyncJobs.ts",
     calls: 2,

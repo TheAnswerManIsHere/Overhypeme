@@ -581,6 +581,24 @@ function scheduleSessionAndRetentionWindowJobs() {
   });
 }
 
+// Every five minutes: expired sign-in states and unproven sign-ins (routes/auth.ts).
+// Safe on several instances at once: each run only deletes rows already expired.
+function scheduleSignInStateSweep() {
+  scheduleRecurringTask({
+    cadenceMs: 5 * 60_000,
+    steps: [
+      {
+        id: "oauth_state_sweep",
+        run: async () => {
+          const { runSignInStateSweep } = await import("./routes/auth");
+          await runSignInStateSweep();
+        },
+        failureMessage: "expired sign-in state sweep failed",
+      },
+    ],
+  });
+}
+
 // Daily: the automatic check against Stripe (launch Phase 10, increment 4;
 // lib/stripeCheck/run.ts). The step queues one run as a job on the bulk lane,
 // unless a run happened inside the cadence: every server arms this timer, and
@@ -911,6 +929,7 @@ scheduleCopyrightRestoration();
 scheduleRenderBillingFill();
 scheduleGagDescriptionSweep();
 scheduleAccountDeletionWorker();
+scheduleSignInStateSweep();
 scheduleSessionAndRetentionWindowJobs();
 scheduleMediaBackup();
 scheduleStripeCheck();
