@@ -20,7 +20,7 @@ vi.mock("@/hooks/use-identity-gate", () => ({ useRenderIdentity: () => ({ name, 
 vi.mock("@workspace/api-client-react", () => ({ useGetMyProfile: () => ({ data: profile }), getGetMyProfileQueryKey: () => ["me"] }));
 vi.mock("@/components/NameTag", () => ({ NameTag: ({ compact }: { compact?: boolean }) => <span data-testid={compact ? "name-tag-compact" : "name-tag"} /> }));
 vi.mock("@/components/layout/AccountMenu", () => ({ AccountMenuAvatarTrigger: ({ avatarUrl, onClick }: { avatarUrl: string | null; onClick: () => void }) => <button data-testid="avatar" data-photo={avatarUrl ?? ""} onClick={onClick} /> }));
-vi.mock("@/components/layout/CreditsChip", () => ({ CreditsChip: () => null }));
+vi.mock("@/components/layout/CreditsChip", () => ({ CreditsChip: () => <span data-testid="credits-chip" /> }));
 vi.mock("@/components/search/GlobalSearchBox", () => ({ GlobalSearchBox: () => <input aria-label="Search Overhype.me" /> }));
 vi.mock("wouter", () => ({ useLocation: () => ["/goat", (to: string) => go(to)], Link: ({ children, href: _href, ...rest }: { children: React.ReactNode; href: string }) => <a {...rest}>{children}</a> }));
 
@@ -88,5 +88,19 @@ describe("the phone top bar", () => {
   it("desktop keeps its inline name tag", () => {
     render(<Navbar />);
     expect(screen.getByTestId("name-tag")).toBeTruthy();
+  });
+
+  it("the credits chip is in both bars signed in, and in neither signed out or while sign-in is unknown (#1502)", () => {
+    const { unmount } = render(<Navbar />);
+    expect(screen.queryByTestId("credits-chip")).toBeNull();
+    unmount();
+    auth = { user: { id: "u1" }, isAuthenticated: true, isLoading: true, role: "registered" };
+    const loading = render(<Navbar />);
+    expect(screen.queryByTestId("credits-chip")).toBeNull();
+    loading.unmount();
+    auth = { user: { id: "u1" }, isAuthenticated: true, isLoading: false, role: "registered" };
+    render(<Navbar />);
+    expect(within(phoneBar()).getByTestId("credits-chip")).toBeTruthy();
+    expect(within(document.querySelector("nav") as HTMLElement).getByTestId("credits-chip")).toBeTruthy();
   });
 });

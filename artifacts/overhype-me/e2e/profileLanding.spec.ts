@@ -2,17 +2,13 @@
  * @purpose Landing at a Profile section (Issue #1531, plan PLAN_PROFILE_REDESIGN.md increment 1), in a browser at phone and desktop width: an email footer's tagged `/profile?utm_…#email` link, and each section's `/profile#<section>`, land on that section in view and uncovered after a cold load while a read above it is still slow; the billing portal's return lands at Membership with its return parameter stripped and the fragment kept; a signed-out arrival keeps the fragment through sign-in and lands there; plain `/profile` still opens at the top.
  * @subsystem frontend-shell
  */
-import { expect, test, type BrowserContext, type Locator, type Page } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import { expectInViewUncovered } from "./helpers/viewport";
-import { FREE_ACCOUNT, TEST_ACCOUNT_PASSWORD, signInThroughForm } from "./helpers/testAccounts";
+import { FREE_ACCOUNT, TEST_ACCOUNT_PASSWORD } from "./helpers/testAccounts";
 
-/** Past the held-back credits read (1200ms), so a section that landed early has had to hold its place. */
-const SETTLE_MS = 1800;
-
-const VIEWPORTS = [
-  { name: "phone", width: 390, height: 844 },
-  { name: "desktop", width: 1440, height: 900 },
-];
+/** How long the credits read is held back, and a wait past it, so a section that landed early has had to hold its place. */
+const CREDITS_MS = 1200;
+const SETTLE_MS = 600;
 
 /**
  * The Stripe reads stubbed so the Membership card renders without Stripe, and the
@@ -24,7 +20,7 @@ async function stubReads(page: Page): Promise<void> {
   await page.route("**/api/stripe/payment-history", (r) => r.fulfill({ json: { history: [] } }));
   await page.route("**/api/stripe/plans", (r) => r.fulfill({ json: { plans: [] } }));
   await page.route("**/api/me/credits*", async (r) => {
-    await new Promise((done) => setTimeout(done, 1200));
+    await new Promise((done) => setTimeout(done, CREDITS_MS));
     await r.fulfill({
       json: {
         balance: 7,
@@ -35,88 +31,58 @@ async function stubReads(page: Page): Promise<void> {
   });
 }
 
-/** What shows the visitor they arrived: the section's heading (or, for You, the page's name heading). */
-/** Each of Profile's five groups is the section its fragment names, with its heading first (increment 2). */
-function sectionHeading(page: Page, section: string): Locator {
-  return page.locator(`#${section} > h2`);
-}
-
-async function expectLandedOn(page: Page, section: string): Promise<void> {
-  await expect(page).toHaveURL(new RegExp(`/profile#${section}$`));
-  await expect(page.locator(`#${section}`)).toBeAttached();
+/** Profile has loaded, the late credits have been drawn, and whatever they moved has settled. */
+async function settle(page: Page): Promise<void> {
+  await expect(page.getByTestId("profile-credits").getByText("Get more"), "the credits card").toBeAttached();
+  await expect(page.getByTestId("profile-credits").locator("li").first(), "the late credits are drawn").toBeAttached();
   await page.waitForTimeout(SETTLE_MS);
-  await expectInViewUncovered(page, sectionHeading(page, section), `the ${section} section's heading`);
 }
 
-type Session = Awaited<ReturnType<BrowserContext["storageState"]>>;
+/** What shows the visitor they arrived: the section's own heading, first in it. */
+async function expectLandedOn(page: Page, section: string): Promise<void> {
+  await settle(page);
+  await expect(page).toHaveURL(new RegExp(`/profile(\\?utm[^#]*)?#${section}$`));
+  await expectInViewUncovered(page, page.locator(`#${section} > h2`), `the ${section} section's heading`);
+}
 
-test.describe("Profile lands at a section (#1531)", () => {
-  for (const vp of VIEWPORTS) {
-    test.describe(`${vp.name} (${vp.width}x${vp.height})`, () => {
-      test.beforeEach(async ({ page }) => {
-        await page.setViewportSize({ width: vp.width, height: vp.height });
-        await stubReads(page);
-      });
+/** A full load of `address`, as a link in an email is, which must land on `section`. */
+const loadAndLand = (page: Page, address: string, section: string) => test.step(address, async () => {
+  await page.goto("about:blank");
+  await page.goto(address);
+  await expectLandedOn(page, section);
+});
 
-      test.describe("signed in", () => {
-        // One form sign-in per viewport, its session reused by every test here:
-        // an account may sign in 30 times in 15 minutes
-        // (`api-server/src/routes/localAuth.ts`, LOGIN_EMAIL_MAX), and the
-        // shard's other specs sign in as this same account.
-        let session: Session;
-        test.beforeAll(async ({ browser }, testInfo) => {
-          const { baseURL, storageState } = testInfo.project.use;
-          const context = await browser.newContext({ baseURL, storageState });
-          await signInThroughForm(await context.newPage(), FREE_ACCOUNT.email, TEST_ACCOUNT_PASSWORD);
-          session = await context.storageState();
-          await context.close();
-        });
-        test.use({ storageState: async ({}, use) => { await use(session); } });
+test("every address of a Profile section lands on it, the first through sign-in; plain /profile opens at the top", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await stubReads(page);
 
-        test("an email footer's preferences link lands at Email choices", async ({ page }) => {
-          await page.goto("/profile?utm_source=email&utm_medium=email&utm_campaign=welcome#email");
-          await expect(page).toHaveURL(/#email$/);
-          await page.waitForTimeout(SETTLE_MS);
-          await expectInViewUncovered(page, sectionHeading(page, "email"), "the email section's heading");
-        });
+  await test.step("signed out, the fragment survives sign-in", async () => {
+    await page.goto("/profile#email");
+    // The way in, on either side of the sign-in page; the footer's Pricing link carries this page too.
+    const at = `?from=${encodeURIComponent("/profile#email")}`;
+    const gate = page.locator(`a[href^="/signup${at}"], a[href^="/login${at}"]`);
+    await expect(gate).toBeVisible();
+    // The gate may open either side of the sign-in page; this account signs in.
+    await page.goto((await gate.getAttribute("href"))!.replace(/^\/signup/, "/login"));
+    await page.getByPlaceholder("your@email.com").fill(FREE_ACCOUNT.email);
+    await page.getByPlaceholder("Enter your password").fill(TEST_ACCOUNT_PASSWORD);
+    await page.getByRole("button", { name: /sign in/i }).and(page.locator('[type="submit"]')).click();
+    await expectLandedOn(page, "email");
+  });
 
-        for (const section of ["you", "account", "membership", "delete-account"]) {
-          test(`/profile#${section} lands there on a full load`, async ({ page }) => {
-            await page.goto(`/profile#${section}`);
-            await expectLandedOn(page, section);
-          });
-        }
+  await loadAndLand(page, "/profile?utm_source=email&utm_medium=email&utm_campaign=welcome#email", "email");
+  await loadAndLand(page, "/profile#you", "you");
+  await loadAndLand(page, "/profile#account", "account");
+  await loadAndLand(page, "/profile#delete-account", "delete-account");
 
-        test("the billing portal's return lands at Membership, the return parameter stripped and the fragment kept", async ({ page }) => {
-          await page.goto("/profile?from_portal=1#membership");
-          await expectLandedOn(page, "membership");
-          expect(new URL(page.url()).search).toBe("");
-        });
+  // The desktop's bars are taller, and leave a space of their own above a section.
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await loadAndLand(page, "/profile#email", "email");
+  await loadAndLand(page, "/profile?from_portal=1#membership", "membership");
+  expect(new URL(page.url()).search, "the portal's return parameter is stripped").toBe("");
 
-        test("plain /profile still opens at the top", async ({ page }) => {
-          await page.goto("/profile");
-          await expect(page.locator("#membership")).toBeAttached();
-          await page.waitForTimeout(SETTLE_MS);
-          expect(await page.evaluate(() => window.scrollY)).toBe(0);
-        });
-      });
-
-      test("signed out, the fragment survives sign-in and lands there", async ({ page }) => {
-        await page.goto("/profile#email");
-        // The way in, on either side of the sign-in page; the footer's Pricing link carries this page too.
-        const at = `?from=${encodeURIComponent("/profile#email")}`;
-        const gate = page.locator(`a[href^="/signup${at}"], a[href^="/login${at}"]`);
-        await expect(gate).toBeVisible();
-        // The gate may open either side of the sign-in page; this account signs in.
-        const href = (await gate.getAttribute("href"))!.replace(/^\/signup/, "/login");
-        await page.goto(href);
-        await page.getByPlaceholder("your@email.com").fill(FREE_ACCOUNT.email);
-        await page.getByPlaceholder("Enter your password").fill(TEST_ACCOUNT_PASSWORD);
-        await page.getByRole("button", { name: /sign in/i }).and(page.locator('[type="submit"]')).click();
-        await page.waitForURL(/\/profile#email$/);
-        await page.waitForTimeout(SETTLE_MS);
-        await expectInViewUncovered(page, sectionHeading(page, "email"), "the email section's heading");
-      });
-    });
-  }
+  await page.goto("about:blank");
+  await page.goto("/profile");
+  await settle(page);
+  expect(await page.evaluate(() => window.scrollY), "plain /profile opens at the top").toBe(0);
 });

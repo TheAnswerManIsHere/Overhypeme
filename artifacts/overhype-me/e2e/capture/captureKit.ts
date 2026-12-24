@@ -18,16 +18,14 @@
  * with no vendor key, so a capture can reach neither a paid vendor nor a
  * deployed environment.
  */
-import { confirmPhoto } from "../helpers/photoConfirmation";
 import { dismissedNoticesState } from "../helpers/dismissedNotices";
 import { createHash } from "node:crypto";
 import { execSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { expect, type APIRequestContext, type Browser, type BrowserContext, type Locator, type Page } from "@playwright/test";
+import { expect, type Browser, type BrowserContext } from "@playwright/test";
 import { FREE_ACCOUNT, TEST_ACCOUNT_PASSWORD, workerCopyIndex } from "../helpers/testAccounts";
-import { boxOf } from "../helpers/box";
 
 export const CAPTURE_DIR = path.resolve(process.env["UAT_CAPTURE_DIR"] ?? "test-results/uat-captures");
 /**
@@ -152,82 +150,3 @@ export async function signInAs(context: BrowserContext, account: { email: string
 
 /** Sign the context in as the seeded free (plain registered) test account. */
 export const signInFree = (context: BrowserContext): Promise<void> => signInAs(context, FREE_ACCOUNT);
-
-/** The id of the active fact whose template text is exactly `text`. */
-export async function factIdByText(request: APIRequestContext, text: string): Promise<number> {
-  const res = await request.get(`/api/facts?limit=100&search=${encodeURIComponent(text.replace(/\{[^}]*\}/g, " ").trim().split(/\s+/)[0] ?? "")}`);
-  expect(res.ok()).toBe(true);
-  const { facts } = (await res.json()) as { facts: Array<{ id: number; text: string }> };
-  const hit = facts.find((f) => f.text === text);
-  if (!hit) throw new Error(`no active fact with text ${JSON.stringify(text)}; the capture set needs the legacy fixture (--variant fixture)`);
-  return hit.id;
-}
-
-/**
- * Set a builder slider by clicking its track at the value's fraction. The
- * split slider moves in 0.001 steps and commits the rounded word index on
- * release, so a click lands on the intended index where a key press would not.
- */
-export async function setSlider(slider: Locator, value: number, min: number, max: number): Promise<void> {
-  const track = slider.locator("xpath=ancestor::*[@data-orientation][last()]");
-  // Centre the track in its scroll area first, so a control added above it
-  // can never leave it under the builder's fixed action bar, where the click
-  // would land on the bar instead.
-  await track.evaluate((el) => el.scrollIntoView({ block: "center" }));
-  const box = await boxOf(track, "the slider track");
-  const frac = (value - min) / (max - min);
-  await slider.page().mouse.click(box.x + box.width * frac, box.y + box.height / 2);
-}
-
-/** Open the image-meme builder on a fact and load a fixture photo into it. */
-export async function openBuilderWithPhoto(page: Page, factId: number, photo = "framing-chart.jpg"): Promise<void> {
-  await page.goto(`/facts/${factId}/meme`, { waitUntil: "networkidle" });
-  await page.getByText("UPLOAD NEW").click();
-  await page.locator('input[type="file"]').first().setInputFiles(path.join(FIXTURES, photo));
-  await confirmPhoto(page);
-  await expect(page.getByText(/\d+ × \d+/)).toBeVisible({ timeout: 30_000 });
-  await page.getByText("ADJUST THE TEXT").click();
-}
-
-/** The live preview canvas as drawn now. */
-export async function previewShot(page: Page): Promise<Buffer> {
-  const canvas = page.getByLabel("Meme preview");
-  await expect(canvas).toBeVisible();
-  await page.waitForTimeout(500); // the canvas redraws on the next frame after a control change
-  return canvas.screenshot();
-}
-
-/** Save the meme and return its slug and the served picture's bytes. */
-export async function saveMeme(page: Page): Promise<{ slug: string; picture: Buffer; contentType: string }> {
-  await page.getByRole("button", { name: "Make my meme" }).click();
-  await page.waitForURL(/\/m\/[A-Za-z0-9_-]+$/, { timeout: 60_000 });
-  const slug = new URL(page.url()).pathname.split("/").pop()!;
-  const res = await page.request.get(`/api/memes/${slug}/image`);
-  expect(res.ok(), `the saved meme's image: ${res.status()}`).toBe(true);
-  return { slug, picture: await res.body(), contentType: res.headers()["content-type"] ?? "" };
-}
-
-export function extOf(contentType: string): string {
-  return contentType.includes("png") ? "png" : contentType.includes("webp") ? "webp" : "jpg";
-}
-
-/** Width and height read from a JPEG or PNG header; no image library needed. */
-export function imageSize(bytes: Buffer): { width: number; height: number } {
-  if (bytes.subarray(1, 4).toString("ascii") === "PNG") {
-    return { width: bytes.readUInt32BE(16), height: bytes.readUInt32BE(20) };
-  }
-  if (bytes[0] === 0xff && bytes[1] === 0xd8) {
-    let i = 2;
-    while (i < bytes.length) {
-      if (bytes[i] !== 0xff) throw new Error(`malformed JPEG at byte ${i}`);
-      const marker = bytes[i + 1]!;
-      const len = bytes.readUInt16BE(i + 2);
-      // SOF0..SOF15 except DHT (C4), JPG (C8) and DAC (CC) carry the frame size.
-      if (marker >= 0xc0 && marker <= 0xcf && ![0xc4, 0xc8, 0xcc].includes(marker)) {
-        return { height: bytes.readUInt16BE(i + 5), width: bytes.readUInt16BE(i + 7) };
-      }
-      i += 2 + len;
-    }
-  }
-  throw new Error("not a JPEG or PNG");
-}
