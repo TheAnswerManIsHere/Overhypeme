@@ -244,7 +244,7 @@
     },
     "manual/README.md#This manual is also a shipped surface — editing it can fail CI": {
       "sources": {
-        ".github/workflows/build.yml": "b6ff5cf531b10526b150873f3cf5a2b32a31c7ff93f8a81c88060f3d91052f98",
+        ".github/workflows/build.yml": "be43610f31fd6a414171fefce88dab09d31fb4ce50b1d608a3549cbbb3ccc894",
         "artifacts/overhype-me/src/pages/admin/help.tsx": "41682feaee5ac7ff9e4a1872c6b33923af4a93a84bf7e073c533a9cf86a951a1"
       }
     }
