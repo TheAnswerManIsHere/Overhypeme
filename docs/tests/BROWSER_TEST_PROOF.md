@@ -358,6 +358,12 @@ finding the turn-upright message in view, passed whatever the page did. The
 three tests use a phone it does not fit on now, and check it has scrolled. A page
 left part-way down fails all three; it failed none before.
 
+**Two promises were held only in part, and one not at all by this feature's
+tests.** *Just look around* could lose the address's fragment, a turn-upright
+choice could be kept for every tab, and a share link's name and pronouns could
+stay in the address bar. Each is checked now. 23 faults, at least one for every
+clause of MNC-3 and MNC-7: all noticed, where the tests before this missed six.
+
 | Item | What its tests alone notice |
 |---|---|
 | Nothing typed or picked is lost (PI-1) | the form made again by the facts, the picture or a failed picture; a retried sign-in check taking the screen away; another tab overwriting the typing, moving the cursor or losing its own pronoun set; an account's pronouns ignored |
