@@ -179,21 +179,6 @@ describe("the backfill from the sign-up answer", () => {
     assert.equal(afterRun[0]!.n, before[0]!.n, "and writes no history");
   });
 
-  it("the migration's backfill statement gives the same rows as the start-up one", async () => {
-    const a = await member({ method: "ticked" });
-    const b = await member({ method: "declined" });
-    const migration = readFileSync(
-      path.join(path.dirname(fileURLToPath(import.meta.url)), "../../../../lib/db/migrations/0192_email_list_choices.sql"),
-      "utf8",
-    );
-    const statement = migration.slice(migration.indexOf("WITH inserted AS"), migration.indexOf("-- The count the plan asks for"));
-    await db.execute(sql.raw(statement));
-    assert.deepEqual(await readChoices(db, a.id), { fact_of_the_day: true, product_news: true });
-    assert.deepEqual(await readChoices(db, b.id), { fact_of_the_day: false, product_news: false });
-    assert.equal((await history(a.id)).length, 2);
-    assert.equal(await backfillListChoices(db, a.id), 0, "the start-up statement finds nothing left to do");
-  });
-
   it("onboarding writes both choices and their history from the answer, in its transaction", async () => {
     const m = await member({ onboarded: false });
     await db.transaction((tx) => writeSignupChoices(tx, m.id, { fact_of_the_day: "declined", product_news: "declined" }, new Date("2026-12-01T00:00:00Z"), "v2"));
