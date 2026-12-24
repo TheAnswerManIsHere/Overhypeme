@@ -43,7 +43,7 @@
         },
         {
           "file": "artifacts/overhype-me/e2e/acceptance/purchaseCelebration.spec.ts",
-          "title": "going Legendary five times shows five different celebrations, and another account in the same browser has turns of its own"
+          "title": "any five Legendary celebrations in a row are five different ones, and two accounts taking turns in one browser each have turns of their own"
         }
       ]
     },
@@ -147,6 +147,10 @@
         },
         {
           "file": "artifacts/overhype-me/e2e/acceptance/purchaseCelebration.spec.ts",
+          "title": "a tap in the invited moment brings Legendary's finale, and so its end, forward"
+        },
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/purchaseCelebration.spec.ts",
           "title": "Legendary asks about motion on the first touch and stops its story while the phone asks; a pack never asks"
         }
       ]
@@ -190,6 +194,10 @@
         {
           "file": "artifacts/overhype-me/e2e/acceptance/purchaseCelebration.spec.ts",
           "title": "nothing celebrates a payment that is abandoned, expired or not yet settled, and exactly one does once it is"
+        },
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/purchaseCelebration.spec.ts",
+          "title": "a membership that is over before the buyer is back celebrates nothing, though the account is Legendary another way"
         }
       ]
     },
@@ -259,7 +267,7 @@
       "tests": [
         {
           "file": "artifacts/overhype-me/e2e/acceptance/purchaseCelebration.spec.ts",
-          "title": "a picture still being drawn beneath it is silent, keeps its progress, and moves on only after it has gone"
+          "title": "a picture still being drawn beneath it is silent, keeps its progress and a change of mute, and moves on only after it has gone"
         }
       ]
     }

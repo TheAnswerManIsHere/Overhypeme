@@ -19,6 +19,7 @@
  *  - `POST /quantity {sessionId, quantity}`: the buyer chooses how many packs.
  *  - `POST /processing {sessionId}`: the buyer submitted a payment the bank has not settled.
  *  - `POST /cancel {sessionId}`: the membership this session bought ends now, and the webhook hears of it.
+ *  - `GET /charges?id=`: what Stripe has charged this session's customer, in all.
  *  - `GET /session?id=`: what the session was created with (its return address).
  * The fake Google and Apple (`../fakeOAuthIssuer.ts`) answer at PORT + 2000.
  * Mail is captured to `<dir>/mail`, one file a message, as the production-mode
@@ -99,6 +100,10 @@ export function installPurchaseControls(dir: string, apiPort: number): void {
     }
     if (method === "POST" && url.pathname === "/deliver") return { delivered: await deliver(sessionId) };
     if (method === "POST" && url.pathname === "/expire") return { status: account.expireSession(sessionId).status };
+    if (method === "GET" && url.pathname === "/charges") {
+      const customer = account.sessions.get(sessionId)?.customer;
+      return { amounts: customer ? account.listCharges({ customer: typeof customer === "string" ? customer : customer.id }).map((c) => c.amount) : [] };
+    }
     if (method === "GET" && url.pathname === "/session") return { params: account.sessionParams.get(sessionId) ?? null };
     return undefined;
   }

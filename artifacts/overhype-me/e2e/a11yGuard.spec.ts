@@ -177,8 +177,8 @@ async function elementKeys(page: Page, targets: string[][]): Promise<string[]> {
   return named.map((n, i) => n ?? targets[i]!.join(" >> "));
 }
 
-async function scan(page: Page, entry: ScanEntry): Promise<Finding[]> {
-  const builder = new AxeBuilder({ page })
+async function scan(page: Page, entry: ScanEntry, within?: string): Promise<Finding[]> {
+  const builder = (within ? new AxeBuilder({ page }).include(within) : new AxeBuilder({ page }))
     .withTags(entry.audience === "admin" ? ADMIN_TAGS : CUSTOMER_TAGS)
     // Other companies' steps are held to their own statements (Q5: 1); our side of each step is in scope.
     .exclude('iframe[src*="challenges.cloudflare.com"]');
@@ -231,7 +231,7 @@ test.describe("accessibility guard: scans", () => {
           await openEntry(page, entry);
           await state.open(page);
           await settle(page);
-          assertAgainstBaseline(entry, state.name, await scan(page, entry));
+          assertAgainstBaseline(entry, state.name, await scan(page, entry, state.within));
         });
       }
     });

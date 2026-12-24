@@ -6,6 +6,8 @@ import "./celebration.css";
 import { createHaptics } from "@/components/ai-picture/show/haptics";
 import { createInputHub, motionAccess, requestMotion } from "@/components/ai-picture/show/input";
 import { readMuted, rememberMuted } from "@/components/ai-picture/show/sound";
+import { focusReadingPosition } from "@/lib/dialogFocus";
+import { mainHeading } from "@/lib/routeFocus";
 import { takeArmedSound } from "./armedSound";
 import { createSound } from "./audio";
 import { crowd } from "./crowd";
@@ -43,7 +45,8 @@ export function celebrate({ direction, purchase, name, turn, device, onClosed }:
   const L = purchase.legendary, pace = L ? PACE : 1;
   const root = el("dialog", "celebration"), stage = el("div", "stage"), flashEl = el("div", "flash"), titleEl = el("div", "title"), said = el("p", "said"), invite = el("p", "invite");
   const close = el("button", "close", "Close"), mute = el("button", "mute");
-  root.setAttribute("aria-label", "Purchase complete"); root.dataset["testid"] = "purchase-celebration"; root.dataset["celebration"] = direction;
+  // Said outright, because what waits for a window to close looks for these.
+  root.setAttribute("role", "dialog"); root.setAttribute("aria-modal", "true"); root.setAttribute("aria-label", "Purchase complete"); root.dataset["testid"] = "purchase-celebration"; root.dataset["celebration"] = direction;
   for (const e of [stage, titleEl, flashEl, invite]) e.setAttribute("aria-hidden", "true");
   said.setAttribute("role", "status"); close.type = mute.type = "button";
   root.append(stage, titleEl, flashEl, said, invite, mute, close);
@@ -122,7 +125,11 @@ export function celebrate({ direction, purchase, name, turn, device, onClosed }:
       window.addEventListener("popstate", swallow, true);
       history.back();
     } else window.removeEventListener("popstate", back, true);
-    const finish = () => { drop(); gl?.getExtension("WEBGL_lose_context")?.loseContext(); if (root.open) root.close(); root.remove(); };
+    const finish = () => { drop(); gl?.getExtension("WEBGL_lose_context")?.loseContext(); if (root.open) root.close(); root.remove();
+      // What had focus went with checkout: the reader starts at this page's heading, as after any change of page.
+      const h = document.activeElement === document.body ? mainHeading() : null;
+      if (h) focusReadingPosition(h);
+    };
     if (how === "ended") { root.classList.add("leaving"); setTimeout(finish, FADE_MS); } else finish();
     onClosed(how);
   };

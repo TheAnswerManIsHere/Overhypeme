@@ -14,23 +14,23 @@ import { cardForm, celebration, choose, hypiumOf, keepCelebrations, member, SOON
 export const FIVE = ["crowd", "entrance", "forge", "reaction", "sky"];
 
 export interface Phone {
-  /** The page draws a celebration's frames only when the test asks, 40 ms apart, with the same chance every time. */
+  /** The page draws a celebration's frames only when the test asks, 41 ms apart (an odd length, so no cue falls exactly between two frames), with the same chance every time. */
   stepped?: boolean;
   /** Milliseconds between frames, on a device that cannot keep up. */
   frameMs?: number;
   noWebgl?: boolean;
   /** Hold sound until a touch, whatever came before, as a phone does on a page it has only just loaded. */
   soundNeedsTouch?: boolean;
-  /** Ask before tilt, as an iPhone does, and answer yes. */
+  /** Ask before tilt, as an iPhone does. The question stays up until `answerTilt`. */
   tiltPrompt?: boolean;
   reducedMotion?: boolean;
 }
 
-interface Kit { step: (frames: number) => void; contexts: number; loud: () => number; asked: number; allowed: boolean }
+interface Kit { step: (frames: number) => void; contexts: number; loud: (recordings?: boolean) => number; asked: number; answer: () => void; allowed: boolean }
 type KitWindow = Window & { __celebrationKit: Kit };
 
 function install(o: Phone): void {
-  const kit: Kit = { step: () => {}, contexts: 0, loud: () => 0, asked: 0, allowed: !o.soundNeedsTouch };
+  const kit: Kit = { step: () => {}, contexts: 0, loud: () => 0, asked: 0, answer: () => {}, allowed: !o.soundNeedsTouch };
   (window as unknown as KitWindow).__celebrationKit = kit;
 
   if (o.noWebgl) {
@@ -42,13 +42,15 @@ function install(o: Phone): void {
   if (o.frameMs) window.requestAnimationFrame = (f) => window.setTimeout(() => f(performance.now()), o.frameMs) as unknown as number;
   if (o.frameMs) window.cancelAnimationFrame = (id) => { window.clearTimeout(id); };
   if (o.stepped) {
-    let waiting = new Map<number, FrameRequestCallback>(), ids = 1e6, now = 0, seed = 1, on = false;
+    // Muted, as a member may have left it: a sound is timed by the sound card, not by the frames, and would take chance at its own moments.
+    localStorage.setItem("overhype.drawingShow.muted", "1");
+    let waiting = new Map<number, FrameRequestCallback>(), ids = 1e6, now = 0, seed = 1, frame = 0, on = false;
     const cancel = window.cancelAnimationFrame.bind(window);
     const open = HTMLDialogElement.prototype.showModal;
     const append = Element.prototype.append;
     // From the moment a modal is put on the page, chance and frames are the test's.
     Element.prototype.append = function (this: Element, ...n: (Node | string)[]) {
-      if (n.some((x) => x instanceof HTMLDialogElement)) { on = true; seed = 1; now = performance.now(); }
+      if (n.some((x) => x instanceof HTMLDialogElement)) { on = true; seed = 1; frame = 0; now = performance.now(); }
       append.apply(this, n);
     };
     HTMLDialogElement.prototype.showModal = function () { open.call(this); };
@@ -69,7 +71,9 @@ function install(o: Phone): void {
     window.cancelAnimationFrame = (id) => { if (!waiting.delete(id)) cancel(id); };
     kit.step = (frames) => {
       for (let i = 0; i < frames; i++) {
-        const run = waiting; waiting = new Map(); now += 40;
+        const run = waiting; waiting = new Map(); now += 41;
+        // Afresh each frame, so whatever else on the page asks for chance between two frames changes neither.
+        seed = (++frame * 7919) >>> 0;
         for (const f of run.values()) f(now);
       }
       if (!document.querySelector("dialog[open]")) on = false;
@@ -77,10 +81,12 @@ function install(o: Phone): void {
   }
 
   // Everything that reaches the speakers, whichever context it came from.
-  const Real = window.AudioContext, ears: AnalyserNode[] = [];
+  const Real = window.AudioContext, ears: AnalyserNode[] = [], recorded = new WeakSet<BaseAudioContext>();
   class Counted extends Real {
     constructor(opts?: AudioContextOptions) { super(opts); kit.contexts++; if (!kit.allowed) void super.suspend(); }
     override get state() { return kit.allowed ? super.state : "suspended"; }
+    /** The drawing screen plays recordings; a celebration's sounds are made in code. That tells whose sound it is. */
+    override decodeAudioData(...a: Parameters<AudioContext["decodeAudioData"]>) { recorded.add(this); return super.decodeAudioData(...a); }
     override resume() { return kit.allowed ? super.resume() : new Promise<void>(() => { /* held until a touch */ }); }
   }
   Object.assign(window, { AudioContext: Counted, webkitAudioContext: Counted });
@@ -89,10 +95,10 @@ function install(o: Phone): void {
     if (a[0] instanceof AudioDestinationNode) { const e = new AnalyserNode(this.context, { fftSize: 32768 }); connect.call(this, e); ears.push(e); }
     return connect.apply(this, a);
   } as typeof AudioNode.prototype.connect;
-  kit.loud = () => {
+  kit.loud = (recordings = false) => {
     let sum = 0;
     for (const e of ears) {
-      if (e.context.state !== "running") continue;
+      if (e.context.state !== "running" || (recordings && !recorded.has(e.context))) continue;
       const d = new Float32Array(e.fftSize); e.getFloatTimeDomainData(d);
       for (const x of d) sum += (x * x) / d.length;
     }
@@ -101,7 +107,7 @@ function install(o: Phone): void {
   for (const t of ["pointerup", "click", "keydown"]) window.addEventListener(t, () => { kit.allowed = true; }, true);
 
   for (const E of [window.DeviceOrientationEvent, window.DeviceMotionEvent] as unknown as Array<{ requestPermission?: () => Promise<string> }>) {
-    if (o.tiltPrompt) E.requestPermission = () => { kit.asked++; return Promise.resolve("granted"); };
+    if (o.tiltPrompt) E.requestPermission = () => { kit.asked++; return new Promise((yes) => { const was = kit.answer; kit.answer = () => { was(); yes("granted"); }; }); };
     else delete E.requestPermission;
   }
 }
@@ -149,7 +155,10 @@ export const leaveBy = (page: Page) => celebration(page).getByRole("button", { n
 export const loud = (page: Page): Promise<number> => page.evaluate(() => (window as unknown as KitWindow).__celebrationKit.loud());
 export const contexts = (page: Page): Promise<number> => page.evaluate(() => (window as unknown as KitWindow).__celebrationKit.contexts);
 export const askedForTilt = (page: Page): Promise<number> => page.evaluate(() => (window as unknown as KitWindow).__celebrationKit.asked);
-export const heard = (page: Page): Promise<void> => expect.poll(() => loud(page), { message: "something reaches the speakers", ...SOON }).toBeGreaterThan(0.002);
+export const answerTilt = (page: Page): Promise<void> => page.evaluate(() => { (window as unknown as KitWindow).__celebrationKit.answer(); });
+export const heard = (page: Page, within = SOON.timeout): Promise<void> => expect.poll(() => loud(page), { message: "something reaches the speakers", timeout: within }).toBeGreaterThan(0.002);
+/** How loud the drawing screen's recordings are at the speakers, whatever else is playing. */
+export const drawingLoud = (page: Page): Promise<number> => page.evaluate(() => (window as unknown as KitWindow).__celebrationKit.loud(true));
 export async function silent(page: Page): Promise<void> {
   await page.waitForTimeout(900);
   expect(await loud(page), "nothing reaches the speakers").toBeLessThan(0.0005);
