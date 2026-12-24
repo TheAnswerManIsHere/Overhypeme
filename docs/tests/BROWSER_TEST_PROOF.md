@@ -517,13 +517,24 @@ Given up:
   count. The unit test shows the number the server sends.
 - That the editor retired in the Facts rebuild is still gone.
 
-Not tried:
+**The server too: 33 faults** in what those screens read from it. The old
+browser tests noticed 27, and every one is still noticed: by the 9, by the
+server's own suites, or by a case added for it. `evalPage` read only made-up
+answers, so it had nothing to lose.
 
-- **No fault was put in the server.** The server's part of the removed tests is
-  held on reading by its own suites: a write to the Features grid refused
-  (`routes.adminConfig.levers`), the cookie given back beside a token
-  (`devAdminCookie.security`), a wrong password (`routes.localAuth`), the alert
-  setting stored (`routes.users`).
+| Added to | Because nothing else noticed |
+|---|---|
+| `adminEmailQueue.delete.test.ts` | the queue's total or its purge period gone; and, noticed by nothing before either, a status showing every email |
+| `aiSettingsView.test.ts` | the AI Settings answer in another shape |
+| `routes.adminOperations.test.ts` | the read-only state gone from Operations (noticed by nothing before either) |
+| `routes.reviews.test.ts` | the count of pending reviews counting every review: its test took any number from one up |
+
+Two are held only by the browser tests kept here: the Features grid's answer
+renamed (viewing as a user), and the dashboard's status strip renamed (the
+dashboard tile, viewing as a user and the wordmark).
+
+How it was run:
+
 - The faults ran on built copies of the site, one per fault, because the dev
   server was too slow to judge fairly with several tests at once. The 9 also
   pass on the dev server, and the three `adminScreens` tests under the published
