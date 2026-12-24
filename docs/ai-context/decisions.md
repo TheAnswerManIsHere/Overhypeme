@@ -13,6 +13,16 @@
 
 ---
 
+### 2026-12-24 · Sharing uses the phone's own sheet, and anyone may download a public picture from Share (W21, Issue #1566)
+
+- **Decision:** on a phone or tablet, Share on a meme or an Overhype offers two plain choices, Send the link and Share the picture, each opening the phone's own sheet, then Copy link and email, and no network buttons. A computer gets Copy link first, then the networks, email and Download. A private item is never shared, from a tile or anywhere else. **Anyone who may share a public picture may download it from Share, signed out included.**
+- **Why:** David, on the ten-journey walk: *"it's not a pass because it's unclear. We need to make it clear to the users how to share properly."* On Download (Q2: 1): *"Approved, let anyone download public pictures from Share."* The phone's sheet hands the picture over anyway.
+- **Supersedes,** for Share alone: Phase 6's Q13 (downloading needs an account) and `PLAN_ITEM_PAGES.md` (Download is the maker's). The item pages' own Download button stays the maker's.
+- **On Claude's recommendation:** the picture goes out alone, at the size its page shows, and is recorded as a share through the sheet.
+- **Built in two increments:** the phone's list for memes and Overhypes first, then David's trial of sending a picture to Instagram, then the rest. `.agents/acceptance/sharing.json` says which are built.
+- **Reference:** [`PLAN_SHARING.md`](../plans/PLAN_SHARING.md); `artifacts/overhype-me/src/components/share/shareChoices.ts`.
+- **Revisit if:** Instagram gains an address that starts a post from a link.
+
 ### 2026-12-23 · The meme builder and the Overhype page are pages, with only three things locked in view (W11, Issue #1566)
 
 - **Decision:** each is a page of its own with one scroll, the document's. Locked in view are the top row (the Hypium balance, Help, Report a Bug and X), the meme's preview, and the make button with its one line saying why it can't be pressed. Everything else scrolls. X goes to the fact, with the work kept. The site's header, tab bar and footer are not there, and nothing of the fact page runs behind. Signed out, a make button goes straight to Create account.

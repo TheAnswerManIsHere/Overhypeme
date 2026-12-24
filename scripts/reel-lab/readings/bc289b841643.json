@@ -1,0 +1,34 @@
+{
+  "gag": "g2",
+  "account": "One locked-off wide take in a marble lobby by day. Alex, in a dark green coat over office clothes, turns from the reception desk, where a receptionist in a white shirt holds a pen over a form, and strides to a big revolving door in a glass drum. She slaps one glass wing with her palm. It breaks off the central post, stays upright and skids round the curved wall into the next wing, which breaks off and hits the third, which hits the fourth: three evenly spaced bangs, nothing shatters. All four panes end up stacked flat together on one side, leaving the bare steel post and an open way through. Alex walks out. The receptionist is frozen, pen still hovering, in the final image. You hear three glass-and-metal bangs, heels or shoes on marble, then silence. No speech, music or text. The camera never moves or cuts.",
+  "marks": [
+    {
+      "statement": "The revolving door has exactly four glass wings at the start",
+      "mark": "yes"
+    },
+    {
+      "statement": "Alex pushes one wing with an open hand",
+      "mark": "yes"
+    },
+    {
+      "statement": "The wings come off the post one after another, each set off by the one before",
+      "mark": "yes"
+    },
+    {
+      "statement": "Three separate bangs are heard",
+      "mark": "yes"
+    },
+    {
+      "statement": "At the end the wings are stacked flat together and the post is bare",
+      "mark": "yes"
+    },
+    {
+      "statement": "The glass does not shatter",
+      "mark": "yes"
+    },
+    {
+      "statement": "Alex walks out through the open doorway and the receptionist stays frozen",
+      "mark": "yes"
+    }
+  ]
+}

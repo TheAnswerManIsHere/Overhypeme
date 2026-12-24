@@ -26,6 +26,7 @@ vi.mock("@workspace/replit-auth-web", () => ({
   useAuth: () => ({ isAuthenticated: signedIn }),
 }));
 
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemeShareModal } from "@/components/share/MemeShareModal";
 
 // ── Test fixtures ─────────────────────────────────────────────────────────
@@ -66,9 +67,13 @@ function restoreClipboard() {
 
 // ── fetch mock ────────────────────────────────────────────────────────────
 let fetchSpy: ReturnType<typeof vi.fn>;
+const PUBLIC_ITEM = { isPublic: true, imageUrl: `/api/memes/${SLUG}/image` };
+let item: () => unknown = () => PUBLIC_ITEM;
 function mockFetch(handler: (url: string, init?: RequestInit) => unknown) {
   fetchSpy = vi.fn(async (url: string, init?: RequestInit) => {
-    const result = await handler(url, init);
+    // The item itself, read afresh each time the window opens.
+    const asked = /^\/api\/(memes|overhypes)\/[^/]+$/.test(url);
+    const result = asked ? item() : await handler(url, init);
     if (result instanceof Response) return result;
     return new Response(JSON.stringify(result ?? {}), {
       status: 200,
@@ -82,6 +87,7 @@ beforeEach(() => {
   toastSpy.mockReset();
   trackSpy.mockReset();
   signedIn = true;
+  item = () => PUBLIC_ITEM;
 });
 
 const POPUP = "width=600,height=480,noopener,noreferrer";
@@ -109,6 +115,7 @@ async function renderOpen(props: Partial<React.ComponentProps<typeof MemeShareMo
       fallbackPermalink={FALLBACK}
       {...props}
     />,
+    { wrapper: ({ children }) => <QueryClientProvider client={new QueryClient()}>{children}</QueryClientProvider> },
   );
   // The Web-Share-support probe and the open-time share-copy fetch run in
   // effects — let both settle before assertions.
@@ -134,6 +141,39 @@ describe("MemeShareModal — the ways to share", () => {
     await renderOpen();
     for (const id of ALWAYS) expect(screen.getByTestId(`share-modal-${id}`)).toBeTruthy();
     expect(screen.queryByTestId("share-modal-web-share")).toBeNull();
+  });
+});
+
+describe("MemeShareModal — whether it may still be shared", () => {
+  it("while that is asked, the window is on its first choice, which does nothing yet; never in the email box, which brings up a phone's keyboard", async () => {
+    const shareSpy = vi.fn(async () => undefined);
+    withWebShare(shareSpy);
+    mockFetch(() => ({}));
+    item = () => new Promise(() => undefined);
+    await renderOpen();
+    const first = screen.getByTestId("share-modal-web-share");
+    expect(document.activeElement).toBe(first);
+    fireEvent.click(first);
+    expect(shareSpy).not.toHaveBeenCalled();
+  });
+
+  it("an item that has gone says so and closes", async () => {
+    mockFetch(() => ({}));
+    item = () => new Response("{}", { status: 410 });
+    const { onClose } = await renderOpen();
+    await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
+    expect((toastSpy.mock.calls[0]?.[0] as { title?: string }).title).toBe("This meme isn't here any more");
+  });
+
+  it("a check that fails offers nothing to share until it is tried again", async () => {
+    mockFetch(() => ({}));
+    item = () => new Response("", { status: 503 });
+    const { onClose } = await renderOpen();
+    expect(screen.queryByTestId("share-options")).toBeNull();
+    item = () => PUBLIC_ITEM;
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    await waitFor(() => expect(screen.getByTestId("share-modal-copy-link").getAttribute("aria-disabled")).toBe("false"));
+    expect(onClose).not.toHaveBeenCalled();
   });
 });
 
@@ -235,8 +275,8 @@ describe("MemeShareModal — Web Share button", () => {
     expect(intentBodies()).toEqual([{ kind: "meme", id: SLUG, platform: "web_share" }]);
   });
 
-  it("is silent when the user dismisses the share sheet (AbortError)", async () => {
-    const abort = Object.assign(new Error("dismissed"), { name: "AbortError" });
+  it.each([["dismisses the share sheet", "AbortError"], ["taps again while a sheet is still open", "InvalidStateError"]])("is silent when the user %s", async (_what, name) => {
+    const abort = Object.assign(new Error("not shared"), { name });
     withWebShare(async () => { throw abort; });
     mockFetch(() => ({}));
 

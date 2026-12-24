@@ -12,7 +12,9 @@ import { MemeShareModal } from "@/components/share/MemeShareModal";
 import { UnifiedUpgradeModal } from "@/components/upgrade/UnifiedUpgradeModal";
 import { useToast } from "@/hooks/use-toast";
 import type { AskBefore } from "@/hooks/use-identity-gate";
-import { downloadPicture, DOWNLOAD_FAILED } from "@/lib/download";
+import { useQueryClient } from "@tanstack/react-query";
+import { useDownloadPicture } from "@/hooks/use-download-picture";
+import { relistItem, type PicturedKind } from "@/lib/relistItem";
 import { failureCopy, failureFromResponse } from "@/lib/failure-copy";
 import { pickVoiceLine, RETAINED_LINE } from "@/lib/voiceLines";
 import type { FactOff } from "@/components/ai-picture/pictureApi";
@@ -20,26 +22,20 @@ import { CACHED_COPY_NOTICE } from "@/lib/cachedCopyNotice";
 import { formatShortDate } from "@/lib/formatDate";
 import { KIND_NOUN } from "@/lib/deleteConfirm";
 
-export type OwnedKind = "meme" | "overhype";
-
 /** Everything that differs between the two kinds, in one place. */
-const KIND: Record<OwnedKind, {
+const KIND: Record<PicturedKind, {
   alt: string;
   /** The item's own page and its API, by slug. */
   page: string;
   api: string;
-  /** Download: the picture as its page serves it (each kind's full representation, the larger one once maxed: an Overhype's, Phase 17 plan 3, M7; a meme's, PLAN_PHASE17_MEME_MAXIT.md D9), and its file type. */
-  download: (slug: string, imageUrl: string) => string;
-  ext: string;
   upgrade: "private-meme" | "private-overhype";
 }> = {
-  // A meme's full representation (PLAN_PHASE17_MEME_MAXIT.md D9): the larger file once published, else its own.
-  meme: { alt: "Meme", page: "/m/", api: "/api/memes/", download: (slug) => `/api/memes/${slug}/full`, ext: "jpg", upgrade: "private-meme" },
-  overhype: { alt: "Your Overhype", page: "/o/", api: "/api/overhypes/", download: (slug) => `/api/overhypes/${slug}/full`, ext: "png", upgrade: "private-overhype" },
+  meme: { alt: "Meme", page: "/m/", api: "/api/memes/", upgrade: "private-meme" },
+  overhype: { alt: "Your Overhype", page: "/o/", api: "/api/overhypes/", upgrade: "private-overhype" },
 };
 
 export interface OwnerItemTileProps {
-  kind: OwnedKind;
+  kind: PicturedKind;
   slug: string;
   /** The picture the tile draws. */
   imageUrl: string;
@@ -61,17 +57,17 @@ export interface OwnerItemTileProps {
   /** An Overhype "Max it" made a larger version of (Phase 17 plan 3, M7): the tile shows "Maxed". */
   maxed?: boolean;
   onDelete: () => Promise<void> | void;
-  /** Called after its visibility changed, to refresh the lists that show it. */
-  onChanged: () => void;
   askBefore?: AskBefore;
   /** Under the tile: the reaction counts, the admin's details. */
   footer?: ReactNode;
 }
 
 export function OwnerItemTile({
-  kind, slug, imageUrl, isAuthProtected, isPublic, factId, factOff = null, createdAt, madeWithAi, aiLabel = true, redoable = false, maxed = false, onDelete, onChanged, askBefore, footer,
+  kind, slug, imageUrl, isAuthProtected, isPublic, factId, factOff = null, createdAt, madeWithAi, aiLabel = true, redoable = false, maxed = false, onDelete, askBefore, footer,
 }: OwnerItemTileProps) {
   const [, setLocation] = useLocation();
+  const queryClient = useQueryClient();
+  const save = useDownloadPicture();
   const { entitlements } = useAuth();
   const { toast } = useToast();
   const [shareOpen, setShareOpen] = useState(false);
@@ -100,7 +96,7 @@ export function OwnerItemTile({
         return;
       }
       toast(next ? { title: pickVoiceLine("madePublic", { noun }) } : { title: `Your ${noun} is private`, description: CACHED_COPY_NOTICE });
-      onChanged();
+      void relistItem(queryClient, kind, slug);
     } catch {
       toast({ title: "That didn't work. Check your connection and try again.", variant: "destructive" });
     } finally {
@@ -109,9 +105,8 @@ export function OwnerItemTile({
   };
 
   const download = () => {
-    void downloadPicture(k.download(slug, imageUrl), `overhype-${slug}${maxed ? "-maxed.jpg" : `.${k.ext}`}`).then((ok) => {
-      if (!ok) toast({ title: DOWNLOAD_FAILED, variant: "destructive" });
-    });
+    // The picture's full representation, the larger file once maxed (PLAN_PHASE17_MEME_MAXIT.md D9).
+    save(`${k.api}${slug}/full`, `overhype-${slug}${maxed ? "-maxed" : ""}`);
   };
 
   return (
@@ -125,7 +120,8 @@ export function OwnerItemTile({
         madeWithAi={madeWithAi && aiLabel}
         badges={maxed ? <MaxedLabel size="sm" /> : undefined}
         isPrivate={!isPublic || retained}
-        onShare={retained ? undefined : () => setShareOpen(true)}
+        // A private item's link opens for nobody else, and its picture must not leave (PLAN_SHARING.md, PI-4).
+        onShare={retained || !isPublic ? undefined : () => setShareOpen(true)}
         onDownload={download}
         visibility={retained ? undefined : { isPublic, canMakePrivate, onChange: (next) => void setPublic(next), onUpgrade: () => setUpgradeOpen(true) }}
         // The monthly redo opens on the Overhype's own page, which holds its confirmation and its answer.
