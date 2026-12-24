@@ -13,7 +13,7 @@
       "tests": [
         {
           "file": "artifacts/overhype-me/e2e/acceptance/verifyLinkSignsIn.spec.ts",
-          "title": "the emailed link opens set-up signed in, in a browser that has never been here"
+          "title": "the emailed link opens set-up signed in, in a browser that has never been here, and the password chosen at sign-up still signs in to the same account"
         }
       ]
     },
@@ -23,7 +23,7 @@
       "tests": [
         {
           "file": "artifacts/overhype-me/e2e/acceptance/verifyLinkSignsIn.spec.ts",
-          "title": "after the link, the password chosen at sign-up still signs in to the same account"
+          "title": "the emailed link opens set-up signed in, in a browser that has never been here, and the password chosen at sign-up still signs in to the same account"
         }
       ]
     },

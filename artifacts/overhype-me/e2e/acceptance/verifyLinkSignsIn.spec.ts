@@ -180,26 +180,18 @@ function givePassword(email: string): void {
 
 // ── PI-1, PI-2: the link signs you in, and the password stays ─────────────
 
-test("the emailed link opens set-up signed in, in a browser that has never been here", async ({ page, browser }) => {
+test("the emailed link opens set-up signed in, in a browser that has never been here, and the password chosen at sign-up still signs in to the same account", async ({ page, browser }) => {
   const email = signedUpAccount("fresh");
-  const link = await openCheckYourEmail(page, email);
-  const elsewhere = await anotherBrowser(browser);
-
-  await obligation("PI-1", async () => {
-    await openLinkAndExpectSetUp(elsewhere, link, email);
-    await expect(elsewhere.locator('input[type="password"]'), "no password is asked for").toHaveCount(0);
-  });
-});
-
-test("after the link, the password chosen at sign-up still signs in to the same account", async ({ page, browser }) => {
-  const email = signedUpAccount("password");
   const link = await openCheckYourEmail(page, email);
   const id = await accountId(page);
   const elsewhere = await anotherBrowser(browser);
   const later = await anotherBrowser(browser);
 
-  await obligation("PI-2", async () => {
+  await obligation("PI-1", async () => {
     await openLinkAndExpectSetUp(elsewhere, link, email);
+    await expect(elsewhere.locator('input[type="password"]'), "no password is asked for").toHaveCount(0);
+  });
+  await obligation("PI-2", async () => {
     await signInThroughForm(later, email, TEST_ACCOUNT_PASSWORD);
     await expect(setUp(later)).toBeVisible(SOON);
     expect(await accountId(later)).toBe(id);
