@@ -178,17 +178,23 @@ export async function closeCelebrations(page: Page): Promise<void> {
     // One task in the page finds what is up, tells whether it is the same one, and marks another. `evaluateAll` would not do: it
     // finds first and asks after, and a celebration can go in between.
     const look = () => page.evaluate(({ first, next }) => {
-      const up = [...document.querySelectorAll('dialog, [role="dialog"]')].filter((d) => /purchase\s+complete/i.test(d.getAttribute("aria-label") ?? "") && d.checkVisibility({ visibilityProperty: true }));
-      if (!up.length) return "none";
+      const named = (d: Element) => (d.getAttribute("aria-labelledby") ?? "").split(/\s+/).map((id) => document.getElementById(id)?.textContent ?? "").join(" ").trim() || (d.getAttribute("aria-label") ?? "");
+      const open = [...document.querySelectorAll('dialog, [role="dialog"]')].filter((d) => d.checkVisibility({ visibilityProperty: true }));
+      const up = open.filter((d) => /purchase\s+complete/i.test(named(d)));
+      if (!up.length) return open.length ? "unsure" : "none";
       if (up.some((d) => d.getAttribute("data-closing") === first)) return "same";
+      if (open.some((d) => !named(d))) return "unsure";
       for (const d of up) d.setAttribute("data-closing", next);
       return "another";
     }, { first, next });
     await Promise.race([pressing, page.waitForTimeout(3_000)]);
     let up = await look();
-    // Playwright may still see one: it has come since, and the second look finds it, or it takes its name from somewhere this
-    // does not look, and must not pass for none.
-    if (up === "none" && await dialog.isVisible() && (up = await look()) === "none") throw new Error("A purchase celebration is up that closeCelebrations does not recognise");
+    // Playwright may see one all the same. If no dialog was open at the look, it has come since, and is looked at in its turn. If
+    // one was, it may be a celebration named in a way this does not know, and nothing that follows could show its Close works.
+    if ((up === "none" || up === "unsure") && await dialog.isVisible()) {
+      if (up === "none") up = await look();
+      if (up === "none" || up === "unsure") throw new Error("A purchase celebration is up that closeCelebrations does not recognise");
+    }
     await marked;
     if (up === "same") return closedBy(first, pressing);
     const closed = await did(first);

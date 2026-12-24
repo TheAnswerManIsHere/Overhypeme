@@ -9,8 +9,8 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { celebration, closeCelebrations } from "./acceptance/purchaseKit";
 
-/** ready: when Close can be pressed; works: whether that closes it; ends: when, if ever, it ends by itself, after the press for `afterPress`; twice: two Close buttons; frame: how long each frame takes to draw; next: another celebration follows one that ended by itself, and its Close works, or cannot be pressed; swap: it gives way to that one as the helper looks, after three seconds, at what is up; named: what gives the celebration its name, when it is not the label the product gives it. */
-interface StandIn { ready?: number; works?: boolean; ends?: number; afterPress?: boolean; twice?: boolean; frame?: number; next?: "works" | "stuck"; swap?: boolean; named?: "spaced" | "heading" }
+/** ready: when Close can be pressed; works: whether that closes it; ends: when, if ever, it ends by itself, after the press for `afterPress`; twice: two Close buttons; frame: how long each frame takes to draw; next: another celebration follows one that ended by itself, and its Close works, or cannot be pressed; swap: it gives way to that one, or is joined by it, as the helper looks, after three seconds, at what is up; named: what gives the celebration its name, when it is not the label the product gives it. */
+interface StandIn { ready?: number; works?: boolean; ends?: number; afterPress?: boolean; twice?: boolean; frame?: number; next?: "works" | "stuck"; swap?: boolean | "beside"; named?: "spaced" | "heading" | "title" }
 
 /** The helper, called on a stand-in as Playwright calls it: directly, because a failure inside Playwright's own call ends the test. */
 async function reach(page: Page, o: StandIn): Promise<void> {
@@ -26,10 +26,12 @@ async function reach(page: Page, o: StandIn): Promise<void> {
     if (named === "heading") {
       up.setAttribute("aria-labelledby", "its-name");
       Object.assign(up.appendChild(document.createElement("h2")), { id: "its-name", textContent: "Purchase complete" });
-    } else up.setAttribute("aria-label", named === "spaced" ? " Purchase  complete " : "Purchase complete");
+    } else if (named === "title") up.title = "Purchase complete";
+    else up.setAttribute("aria-label", named === "spaced" ? " Purchase  complete " : "Purchase complete");
     const follow = () => {
       const another = up.cloneNode() as HTMLDialogElement, button = another.appendChild(document.createElement("button"));
-      another.removeAttribute("data-closing");
+      for (const not of ["open", "data-closing", "aria-labelledby", "title"]) another.removeAttribute(not);
+      another.setAttribute("aria-label", "Purchase complete");
       button.textContent = "Close";
       button.disabled = next === "stuck";
       button.addEventListener("click", () => another.remove());
@@ -50,7 +52,8 @@ async function reach(page: Page, o: StandIn): Promise<void> {
     // Playwright's own waiting looks from a world of its own, so only the helper's look is seen here.
     if (swap) setTimeout(() => {
       document.querySelectorAll = ((what: string) => {
-        if (up.isConnected) queueMicrotask(() => { up.remove(); follow(); });
+        if (swap === "beside" && document.querySelector("[title]") === up && !up.nextSibling) follow();
+        else if (up.isConnected && swap !== "beside") queueMicrotask(() => { up.remove(); follow(); });
         return Document.prototype.querySelectorAll.call(document, what);
       }) as typeof document.querySelectorAll;
     }, 2_000);
@@ -88,7 +91,9 @@ for (const [broken, o, why] of [
   ["cannot be pressed on the one that takes the first one's place", { ready: NEVER, ends: 1_500, next: "stuck" }, /Timeout/],
   ["cannot be pressed, though another takes the celebration's place just as it is looked at", { ready: NEVER, next: "works", swap: true }, /Timeout/],
   ["cannot be pressed, on a celebration whose label has other spaces in it,", { ready: NEVER, ends: 5_000, named: "spaced" }, /Timeout/],
-  ["cannot be pressed, on a celebration named by its heading,", { ready: NEVER, ends: 5_000, named: "heading" }, /does not recognise|Timeout/],
+  ["cannot be pressed, on a celebration named by its heading, though another takes its place as it is looked at,", { ready: NEVER, next: "works", swap: true, named: "heading" }, /Timeout/],
+  ["cannot be pressed, on a celebration named in a way the helper does not know, though another takes its place as it is looked at,", { ready: NEVER, next: "works", swap: true, named: "title" }, /does not recognise|Timeout/],
+  ["cannot be pressed, on a celebration named in a way the helper does not know, though another opens beside it,", { ready: NEVER, next: "works", swap: "beside", named: "title" }, /strict mode violation|does not recognise|Timeout/],
   ["is there twice, though the celebration ends by itself soon", { twice: true, works: true, ends: 1_000 }, /strict mode violation/],
 ] as const) {
   test(`a Close that ${broken} is a failure`, async ({ page }) => {
