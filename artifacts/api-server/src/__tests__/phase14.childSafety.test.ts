@@ -310,20 +310,20 @@ describe("the Safety routes", () => {
 });
 
 describe("the daily run", () => {
-  it("records itself, and the Safety summary reads the last successful run", async () => {
-    const runners = Object.fromEntries(MAINTENANCE_JOB_NAMES.map((n) => [n, async () => {
-      if (n === "child-safety-recovery") return { recovered: 0, unfiled: 0, alerted: 0 };
-      if (n === "child-safety-evidence-purge") return { selected: 0, deleted: 0, skipped: 0, failed: 0 };
-      return null;
-    }]));
-    const run = await runDailyMaintenance(runners);
+  it("records itself, and the Safety summary tells a failed last run from the last one that succeeded", async () => {
+    // Later than any run another suite recorded.
+    const [good] = await db.insert(maintenanceRunsTable).values({
+      startedAt: new Date(), finishedAt: new Date(), ok: true, jobs: [],
+    }).returning();
+    const failed = await runDailyMaintenance(Object.fromEntries(MAINTENANCE_JOB_NAMES.map((n) => [n, async () => { throw new Error("x"); }])));
+    assert.equal(failed.ok, false);
     const [rec] = await db.select().from(maintenanceRunsTable).orderBy(desc(maintenanceRunsTable.id)).limit(1);
-    assert.equal(rec!.finishedAt.toISOString(), run.finishedAt);
-    assert.equal(rec!.ok, run.ok);
-    const okRun = await runDailyMaintenance(Object.fromEntries(MAINTENANCE_JOB_NAMES.map((n) => [n, async () => { throw new Error("x"); }])));
-    assert.equal(okRun.ok, false);
+    assert.deepEqual([rec!.finishedAt.toISOString(), rec!.ok], [failed.finishedAt, false]);
+
     const summary = await safetySummary();
     assert.equal(summary.lastRunOk, false);
+    assert.equal(summary.lastRunAt, failed.finishedAt);
+    assert.equal(summary.lastSuccessfulRunAt, good!.finishedAt.toISOString(), "the run that worked, not the one that failed after it");
   });
 });
 
