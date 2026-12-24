@@ -114,6 +114,8 @@ async function cleanup() {
   }
 }
 
+// One process runs a whole shard, so a hook at file level would reach every file in it.
+describe("imagePromptJobs", () => {
 before(async () => {
   userId = `${USER_PREFIX}${randomUUID()}`;
   await db.insert(usersTable).values({
@@ -1469,4 +1471,5 @@ describe("image_generation — the final store and a rejection's purge never lea
     assert.ok(done!.doneAt, "the sweep removed it");
     assert.equal(await exists(path), false);
   });
+});
 });

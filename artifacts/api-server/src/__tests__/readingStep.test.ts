@@ -56,6 +56,8 @@ const ideaJobs = (reviewId: number, status?: "pending" | "processing" | "done") 
     ...(status ? [eq(asyncJobsTable.status, status)] : []),
   ))
   .orderBy(asyncJobsTable.id);
+// One process runs a whole shard, so a hook at file level would reach every file in it.
+describe("readingStep", () => {
 /** Run a queued ideas job as the worker would: from its own payload, which carries its generation. */
 const runIdeasJob = (job: { payload: unknown }, generate = stubIdeas) =>
   runVisualConceptsJob(job.payload as Parameters<typeof runVisualConceptsJob>[0], { generate });
@@ -448,3 +450,4 @@ const stubIdeas: typeof generateVisualConcepts = async () => ({
   candidates: [0, 1, 2].map((i) => ({ title: `Idea ${i}`, whyItWorks: "Because.", sceneDescription: `{NAME} does thing ${i}.`, bubbles: [] })),
   provenance: { engineId: "stub", model: "stub", reasoningEffort: null, timeoutMs: 1, promptVersion: "stub", fallbackReason: null },
 }) as never;
+});

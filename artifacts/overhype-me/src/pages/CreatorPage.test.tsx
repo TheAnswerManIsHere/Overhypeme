@@ -5,6 +5,9 @@
  * list is exhausted — plus an old handle moving to the current one, and the
  * route's pattern matching a handle and nothing else.
  */
+import { readFileSync } from "node:fs";
+import { dirname, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 import { describe, it, expect, vi, afterEach } from "vitest";
 import { cleanup, render, screen, fireEvent, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -25,7 +28,9 @@ vi.mock("@/hooks/use-identity-gate", async (original) => {
   };
 });
 
-const PATTERN = /^\/@(?<handle>[A-Za-z0-9_.]{1,20})\/?$/;
+// The app's own route, read from its source: a copy here would only test itself.
+const APP = readFileSync(resolve(dirname(fileURLToPath(import.meta.url)), "..", "App.tsx"), "utf8");
+const PATTERN = new RegExp(/<Route path=\{\/(\S+)\/\} component=\{CreatorPage\} \/>/.exec(APP)![1]!);
 
 const creator = (over: Record<string, unknown> = {}) => ({
   handle: "chuck", displayName: "Chuck Norris", avatarUrl: null, pronouns: "he/him", memberSince: "2026-01-15T00:00:00Z",

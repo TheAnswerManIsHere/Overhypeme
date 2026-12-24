@@ -81,6 +81,8 @@ async function cleanup() {
 }
 
 let midHigh: number, startLow: number, startHigh: number, pct: number, hidden: number, owner: string;
+// One process runs a whole shard, so a hook at file level would reach every file in it.
+describe("searchGlobal", () => {
 before(async () => {
   await cleanup();
   // "lift" mid-word in "uplifts" with the best Wilson; at a word start in the other two.
@@ -191,4 +193,5 @@ describe("global search", () => {
     assert.equal(new Set(seen).size, seen.length, "no fact twice");
     assert.deepEqual(seen.slice(0, 2), facts.items.map((f: { id: number }) => f.id), "the suggestion rows are the results' first rows");
   });
+});
 });

@@ -40,6 +40,8 @@ let factId = 0;
 
 const written: Array<{ subPath: string; buffer: Buffer; contentType: string; aclPolicy?: unknown }> = [];
 let PNG: Buffer = Buffer.alloc(0);
+// One process runs a whole shard, so a hook at file level would reach every file in it.
+describe("phase7.lookSamples", () => {
 before(async () => {
   PNG = await sharp({ create: { width: 6, height: 4, channels: 3, background: { r: 200, g: 40, b: 40 } } }).png().toBuffer();
   adminId = `${P}-admin`;
@@ -208,4 +210,5 @@ describe("a look's sample comes from an evaluation picture drawn in that look on
     assert.equal((await request(admin()).post(path(999999999)).send({ token: tokens["nano-banana-2-1-edit"] })).status, 404);
     assert.equal(await previewOf(LOOK), null);
   });
+});
 });

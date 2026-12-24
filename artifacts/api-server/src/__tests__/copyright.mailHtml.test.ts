@@ -35,6 +35,8 @@ function assertLiteral(html: string): void {
   assert.match(html, /white-space:pre-wrap/, "paragraph breaks are kept and long lines wrap");
 }
 
+// One process runs a whole shard, so a hook at file level would reach every file in it.
+describe("copyright.mailHtml", () => {
 after(async () => {
   await db.delete(asyncJobsTable).where(and(eq(asyncJobsTable.queue, "email"), like(sql`${asyncJobsTable.payload}->>'to'`, `%@${DOMAIN}`)));
 });
@@ -71,4 +73,5 @@ describe("copyright mail bodies (Codex 4792920744)", () => {
     await sendEmail({ to, kind: "report_outcome", subject: "s", text: "Hello there", html: own }, db);
     assert.equal((await queued(to)).delivery!.message!.html, own);
   });
+});
 });

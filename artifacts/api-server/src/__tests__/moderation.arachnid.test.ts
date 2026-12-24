@@ -91,11 +91,19 @@ describe("moderation/arachnid", () => {
   });
 
   describe("scanFaceSource (high-level)", () => {
-    it("returns disabled when arachnid_shield_enabled is false", async () => {
-      // We can't safely flip admin_config in a unit test; rely on the route-level
-      // integration test for the disabled branch. Here, just exercise that the
-      // module exports the helper.
-      assert.equal(typeof scanFaceSource, "function");
+    it("hands the route a match as a match and a clean picture as clean, each with what the scan said", async () => {
+      const answer = (is_match: boolean) => makeFakeFetch(() => new Response(JSON.stringify({
+        classification: is_match ? "csam" : "no-known-match", match_type: is_match ? "exact" : null, sha256_hex: "ab", sha1_base32: "cd", size_bytes: 1,
+      }), { status: 200, headers: { "content-type": "application/json" } }));
+      const scan = (is_match: boolean) => scanFaceSource({
+        bytes: Buffer.from([1]), mimeType: "image/jpeg", scannerOverrides: { credentials: FAKE_CREDS, fetchImpl: answer(is_match) },
+      });
+      const match = await scan(true);
+      assert.equal(match.outcome, "match");
+      assert.equal(match.outcome === "match" && match.evidence.classification, "csam");
+      const clean = await scan(false);
+      assert.equal(clean.outcome, "clean");
+      assert.equal(clean.outcome === "clean" && clean.evidence.is_match, false);
     });
 
     // Production refuses what it cannot scan; elsewhere the scan is skipped.

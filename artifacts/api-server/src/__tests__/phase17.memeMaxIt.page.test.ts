@@ -29,6 +29,7 @@ import { upscalerReturns } from "./helpers/upscalerDouble.js";
 import { finishAndStore } from "../lib/provenance/records.js";
 import { buildTestApp } from "./helpers/buildTestApp.js";
 import { photoBackgrounds } from "./helpers/photoBackground.js";
+import { unmarkedPictures } from "./helpers/unmarkedPictures.js";
 
 const photos = photoBackgrounds();
 const PREFIX = `t-mmaxpage-${randomUUID().slice(0, 6)}-`;
@@ -125,6 +126,7 @@ const runsOf = (photoPath: string) => db.select().from(pictureEnlargementsTable)
 const runsOfOverhype = (imageId: number) => db.select().from(pictureEnlargementsTable).where(eq(pictureEnlargementsTable.imageId, imageId));
 
 describe('"Max it" for memes, step 3: the meme page and the press', () => {
+  unmarkedPictures();
   before(async () => {
     photos.setUp();
     const f = await insertLiveFact({ text: `${PREFIX} {NAME} {outruns|outrun} the sunrise.`, enrichment: buildPlaceholderFactEnrichment(), canonicalText: `${PREFIX} They outrun the sunrise.` }, buildPlaceholderGag());

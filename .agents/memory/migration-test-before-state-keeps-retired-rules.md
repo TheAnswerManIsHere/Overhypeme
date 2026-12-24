@@ -25,4 +25,5 @@ back, so it ran the move against a shape no real database has.
   Drop it in cleanup, so a failing run can't leave it installed for later
   suites.
 
-Example: `artifacts/api-server/src/__tests__/migration0139.factGags.test.ts`.
+A migration's test goes once it is merged and nothing can run it again (Issue
+#1971); the rules it leaves standing are in `databaseRules.test.ts`.

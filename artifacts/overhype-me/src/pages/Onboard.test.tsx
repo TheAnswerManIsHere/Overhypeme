@@ -232,7 +232,11 @@ describe("Onboard screen", () => {
   it("states no age, and a young date shows nothing and blocks nothing before it is submitted", async () => {
     const { container } = render(<Onboard />);
     const year = await screen.findByLabelText("Year");
-    expect(container.textContent).not.toMatch(/\b(13|18)\b|adult|over\b/i);
+    // Each piece of text by itself: `textContent` runs them together ("Date of birth18 and up"), where a whole word is never found.
+    const said: string[] = [];
+    const texts = document.createTreeWalker(container, NodeFilter.SHOW_TEXT);
+    while (texts.nextNode()) said.push(texts.currentNode.textContent ?? "");
+    expect(said.join(" | ")).not.toMatch(/\b(13|18)\b|adult|over\b/i);
     fireEvent.change(year, { target: { value: String(new Date().getUTCFullYear() - 15) } });
     fireEvent.click(screen.getByTestId("turnstile-pass"));
     fireEvent.click(screen.getByTestId("onboard-legal-agree"));

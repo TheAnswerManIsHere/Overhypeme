@@ -65,6 +65,8 @@ async function cleanup() {
   if (factIds.length) await db.delete(factsTable).where(inArray(factsTable.id, factIds));
   await db.delete(hashtagsTable).where(like(hashtagsTable.name, `tpg%${RUN}`));
 }
+// One process runs a whole shard, so a hook at file level would reach every file in it.
+describe("phase6.feedPaging", () => {
 before(cleanup);
 after(async () => { await cleanup(); });
 
@@ -105,4 +107,5 @@ describe("Home's tag filter, on the server", () => {
     assert.equal(unknown.status, 200);
     assert.deepEqual([unknown.body.facts.length, unknown.body.total], [0, 0]);
   });
+});
 });

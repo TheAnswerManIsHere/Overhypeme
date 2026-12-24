@@ -2,8 +2,7 @@
  * A gag's male, female and pet examples (plan docs/plans/PLAN_GAG_EXAMPLES.md,
  * Testing Plan items 2, 3, 5, 7a and 7b; the per-kind refusals of item 1 and
  * the refresh picks of item 4 are in routes.gags.test.ts, the gate of item 6
- * in routes.reviews.test.ts, the migration of item 7 in
- * migration0143.gagExampleSets.test.ts):
+ * in routes.reviews.test.ts):
  *
  *   - a pick is a draft pick and never publishes: two concurrent picks of
  *     one kind leave one pick, and what users are offered does not change

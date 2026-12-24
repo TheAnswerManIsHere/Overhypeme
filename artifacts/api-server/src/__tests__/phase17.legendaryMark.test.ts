@@ -71,6 +71,8 @@ async function cleanup() {
   await db.delete(usersTable).where(like(usersTable.id, `${USER_PREFIX}%`));
 }
 
+// One process runs a whole shard, so a hook at file level would reach every file in it.
+describe("phase17.legendaryMark", () => {
 after(cleanup);
 
 describe("The Legendary mark follows membership, never the admin role (Phase 17, increment 5)", () => {
@@ -134,4 +136,5 @@ describe("The Legendary mark follows membership, never the admin role (Phase 17,
     const { creator } = await get(app, `/creators/${legend.handle}`);
     for (const key of Object.keys(creator)) assert.doesNotMatch(key, /tier|membership|subscription|credit|stripe|plan/i, key);
   });
+});
 });

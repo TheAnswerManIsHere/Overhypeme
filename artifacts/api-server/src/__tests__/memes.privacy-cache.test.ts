@@ -40,6 +40,8 @@ function reqAs(userId?: string, admin = false): Request {
   return { user: userId ? { id: userId, isRealAdmin: admin } : undefined } as unknown as Request;
 }
 
+// One process runs a whole shard, so a hook at file level would reach every file in it.
+describe("memes.privacy-cache", () => {
 describe("canViewMeme (visibility decision)", () => {
   it("public meme: viewable by anyone, incl. unauthenticated", () => {
     assert.equal(canViewMeme({ isPublic: true, createdById: "owner" }, reqAs(undefined)), true);
@@ -337,4 +339,4 @@ describe("public intent is declared only for public responses (edge cache)", () 
     assert.match(String(res.headers[INTENT]), /^public\b/);
   });
 });
-
+});
