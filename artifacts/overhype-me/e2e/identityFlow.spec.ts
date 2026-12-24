@@ -6,6 +6,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { factDetail, memeDetail, stubPublicFacts } from "./helpers/apiStubs";
 import { FREE_ACCOUNT, TEST_ACCOUNT_PASSWORD, signInThroughForm } from "./helpers/testAccounts";
 import { stubInviteHeld } from "./helpers/seedInvite";
+import { wheelDownTo } from "./helpers/wheel";
 
 const DESKTOP = { width: 1280, height: 900 };
 const SHORT_PHONE = { width: 375, height: 667 };
@@ -146,8 +147,7 @@ test("on a short phone with custom pronouns open, the ask scrolls by hand from i
   const headline = s.getByRole("heading", { level: 1 });
   // A wheel turn over it, as a hand would: scrolling from code also moves a panel that a hand cannot.
   await page.mouse.move(SHORT_PHONE.width / 2, SHORT_PHONE.height / 2);
-  await page.mouse.wheel(0, 3000);
-  await expect(save).toBeInViewport({ ratio: 1 });
+  await wheelDownTo(page, save);
   await expect(headline).not.toBeInViewport();
   await page.mouse.wheel(0, -3000);
   await expect(headline).toBeInViewport({ ratio: 1 });

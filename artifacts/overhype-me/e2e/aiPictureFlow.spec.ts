@@ -23,6 +23,7 @@ import { expectPictureFillsItsSpace } from "./helpers/itemPage";
 import { anyLineOf } from "./helpers/voiceLines";
 import { boxOf } from "./helpers/box";
 import { keptMeme } from "./helpers/memeDraft";
+import { wheelDownTo } from "./helpers/wheel";
 
 // Square throughout (plan PLAN_LAYOUT_STEP.md, T-5): it differs from both screens' defaults, so a silent fallback fails.
 test("fact page → Overhype me → its own page → Turn this into a meme: the builder opens with the Overhype, its shape and the pet's name", async ({ page }) => {
@@ -334,9 +335,8 @@ test("on a phone, a long fact shows in full in the share dialog and the name fie
   await expect(next).not.toBeInViewport();
   // A wheel turn over it, as a hand would: scrolling from code also moves a window that a hand cannot.
   await page.mouse.move(195, 332);
-  await page.mouse.wheel(0, 3000);
+  await wheelDownTo(page, next);
   await expect(name).toBeInViewport({ ratio: 1 });
-  await expect(next).toBeInViewport({ ratio: 1 });
   await name.fill("Raena");
   await expect(fact).toContainText("Raena once out-lifted forklift number 12");
   await next.click();
