@@ -77,7 +77,7 @@
         },
         {
           "file": "artifacts/overhype-me/e2e/acceptance/newestEmailChangeLink.spec.ts",
-          "title": "Resend sends another link and the one before it still works"
+          "title": "signing in with an email and password opens that account"
         }
       ]
     }

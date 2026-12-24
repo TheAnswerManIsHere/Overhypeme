@@ -7,9 +7,9 @@
  *
  * They run against the production-mode stack (the `acceptance-auth` job),
  * because its captured mail holds the real links. That stack allows ten
- * sign-ups an hour, so each test signs in as its own seeded account instead. A test that opens a working link changes that
- * account's address for good, so no two tests share one and a second run needs
- * a freshly seeded database.
+ * sign-ups an hour, so each test signs in as its own seeded account instead. A
+ * test that opens a working link changes that account's address for good, so no
+ * two tests share one and a second run needs a freshly seeded database.
  */
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
@@ -29,6 +29,7 @@ const SOON = { timeout: 10_000 };
 test.describe.configure({ mode: "parallel" });
 
 const free = (copy: number): string => accountCopy(definitions.free, copy).email;
+const paid = (copy: number): string => accountCopy(definitions.paid, copy).email;
 
 let sequence = 0;
 function address(label: string): string {
@@ -143,10 +144,6 @@ test("asking again for the same address ends the earlier link, and the newest on
 });
 
 test("Resend sends another link and the one before it still works", async ({ page }) => {
-  // Signed out, Profile shows no address; signing in with this account's email and password shows its own.
-  await page.goto("/profile");
-  await expect(page.getByText("Sign up or sign in").filter({ visible: true }).first()).toBeVisible();
-  await expect(currentAddress(page)).toHaveCount(0);
   await signInAs(page, free(2));
   const to = address("resend");
   await requestChange(page, to);
@@ -174,5 +171,16 @@ test("a change link works for 24 hours and not after", async ({ page }) => {
     await page.goto(tooOld);
     await expect(page.getByText(/link has expired/i)).toBeVisible(SOON);
     await openLinkAndExpectChange(page, inTime, to);
+  });
+});
+
+test("signing in with an email and password opens that account", async ({ page }) => {
+  await obligation("MNC-5", async () => {
+    const email = paid(0);
+    await page.goto("/profile");
+    // The signed-out page is up before it is said to show no address.
+    await expect(page.getByText("Sign up or sign in").filter({ visible: true }).first()).toBeVisible();
+    await expect(currentAddress(page)).toHaveCount(0);
+    await signInAs(page, email);
   });
 });

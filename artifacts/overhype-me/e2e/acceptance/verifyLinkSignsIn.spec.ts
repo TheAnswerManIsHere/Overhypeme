@@ -8,9 +8,9 @@
  * and Apple. That stack allows ten sign-ups an hour, so an email account here is
  * prepared in the stack's own database, exactly as sign-up leaves one: a
  * password, no verified address, a joined invite and the page it signed up
- * from. Its link is never prepared: the
- * product sends it when the account first signs in. A Google or Apple account
- * is made through the product. Each test has its own accounts.
+ * from. Its link is never prepared: the product sends it when the account first
+ * signs in. A Google or Apple account is made through the product. Each test
+ * has its own accounts.
  */
 import { createHash, randomUUID } from "node:crypto";
 import { execFileSync } from "node:child_process";
