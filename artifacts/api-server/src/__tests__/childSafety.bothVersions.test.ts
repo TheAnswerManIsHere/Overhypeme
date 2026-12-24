@@ -344,13 +344,17 @@ describe("deletion", () => {
     await confirmChildSafety(await report(pic), admin, null);
     const id = await due(pic);
     const { versions } = await caseOf(pic);
-    let holding: Promise<void> | null = null;
+    let holding: Promise<void> | null = null, waitingOn: string[] = [];
     await purgeChildSafetyEvidence(async (p) => {
       if (p !== versions[0]!.path) return;
       holding = setHold(id, true, "asked to", { userId: admin, label: "t" });
       await waitForLockWaiters(1);
+      // In a queue granted in the order asked. A row lock is not one: the deletion's next turn could be granted first (Issue #2266).
+      const { rows } = await db.execute<{ kind: string }>(sql`SELECT l.locktype AS kind FROM pg_locks l JOIN pg_stat_activity a USING (pid) WHERE NOT l.granted AND a.datname = current_database()`);
+      waitingOn = rows.map((r) => r.kind);
     });
     await holding;
+    assert.deepEqual(waitingOn, ["advisory"]);
     const c = await caseOf(pic);
     // The hold was first in line for the case, so it is placed before the second file's turn.
     assert.deepEqual(c.versions.map((v) => Boolean(v.deletedAt)), [true, false]);

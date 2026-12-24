@@ -286,6 +286,10 @@ it. A file's number is its place in the list and never changes.
   `human_report` alone, which that worker never takes.
 - **Anything that changes the list holds the lock on the case's
   `ncmec_reports` row**, and reads the list after taking it.
+- **Before that row lock it joins the case's queue** (`queueForCase`,
+  `safetyCases.ts`), and so does everything else that decides on a case. A
+  Postgres row lock is not granted in the order asked, so without the queue a
+  hold already waiting could lose the case's next file (Issue #2266).
 
 ## Evidence retention
 

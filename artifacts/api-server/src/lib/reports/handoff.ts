@@ -20,7 +20,7 @@ import {
 import { logger } from "../logger";
 import { insertNcmecReport } from "../moderation/ncmec";
 import { captureReporterSnapshot, quarantineSubPath } from "../moderation/quarantine";
-import { audit, readCaseEvidence, recoverMissingCaseRows, type SafetyActor } from "../moderation/safetyCases";
+import { audit, queueForCase, readCaseEvidence, recoverMissingCaseRows, type SafetyActor } from "../moderation/safetyCases";
 import { VERSION_LABEL } from "../moderation/caseFiles";
 import { isFiled } from "../moderation/ncmecJobs";
 import { ObjectStorageService } from "../objectStorage";
@@ -198,7 +198,7 @@ export async function existingCase(tx: Tx, kind: ReportTargetKind, key: string):
  * version with no entry, or one that was gone and can now be read. Nothing for
  * the report that made the case (a retry only links), for a report with no
  * recorded versions, or once the case's evidence was deleted. The case's row
- * is locked first, as the daily deletion locks it, so each waits for the other.
+ * is locked first, as the daily deletion locks it, so each waits its turn.
  */
 export async function addToCase(tx: Tx, quarantineId: number, report: ContentReport, actor: SafetyActor, files: HandoffFiles): Promise<void> {
   const recorded = recordedVersions(report);
@@ -209,6 +209,8 @@ export async function addToCase(tx: Tx, quarantineId: number, report: ContentRep
 
   // A row to lock and to audit against, if recovery has not made it yet.
   await recoverMissingCaseRows(tx, quarantineId);
+  const [held] = await tx.select({ id: ncmecReportsTable.id }).from(ncmecReportsTable).where(eq(ncmecReportsTable.quarantineId, quarantineId));
+  if (held) await queueForCase(tx, held.id);
   const [row] = await tx.select().from(ncmecReportsTable).where(eq(ncmecReportsTable.quarantineId, quarantineId)).for("update");
   if (!row) throw new Error("the item's case has no report row");
   if (row.evidenceDeletedAt) return;
