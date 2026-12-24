@@ -58,7 +58,7 @@ Two senses, told apart by context:
    in two types, an [Overhype Photo](#overhype-photo) and an
    [Overhype Reel](#overhype-reel). It is what the site called a meme until
    then. **Until Issue #2297's rename lands it is still stored in the `memes`
-   table with its page at `/m/:slug`**; the rename moves it to `overhypes` and
+   table with its page at `/m/:slug`**; the rename moves its page to
    `/o/:slug`, and [Meme](#meme) is the name being retired. Copy a person reads
    says "Overhype" and never "meme"
    ([decision](./decisions.md#2026-12-24--the-word-meme-leaves-the-site-the-finished-thing-is-an-overhype-the-bare-ai-picture-is-an-ai-image-issues-2295-2297)).
@@ -92,7 +92,7 @@ an ingredient, not the finished product; captioned, it becomes an
 [Overhype](#overhype). It is stored as a
 `user_ai_images` row of `image_type = 'member_picture'`, with the generation
 attempt as its record of how it was made. Its page is at `/o/:slug` until
-Issue #2297's rename moves it to `/i/:slug`. Called an Overhype from 2026-11-28
+Issue #2297's rename moves it to an address of its own. Called an Overhype from 2026-11-28
 to 2026-12-24, so internal names still say `overhype` for it until that rename
 (see [Overhype](#overhype)). The name reverses the 2026-11-28 rule that
 member-facing copy never says "AI picture"
@@ -882,7 +882,8 @@ field of the engine's code definition. The read-only `/admin/ai` page shows them
 **The retired name for an [Overhype](#overhype)**, since 2026-12-24. The
 `memes` table, the `/m/:slug` address, the `/api/memes` routes and the
 identifiers built on them still carry the word until Issue #2297 renames them
-(to `overhypes`, `/o/:slug`, `/api/overhypes`). Copy a person reads never says "meme";
+(the page to `/o/:slug`; the other new names are proposed in the
+[decision](./decisions.md#2026-12-24--the-rename-reaches-the-addresses-and-the-systems-own-names-issue-2297), not yet approved). Copy a person reads never says "meme";
 it says "Overhype" (an [Overhype Photo](#overhype-photo) or an
 [Overhype Reel](#overhype-reel) where the type matters). The rendered
 artifact itself: a fact rendered to an image. Every tier makes them from their own
