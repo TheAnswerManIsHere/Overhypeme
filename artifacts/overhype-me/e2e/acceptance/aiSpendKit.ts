@@ -168,6 +168,8 @@ export async function setReadOnlySwitch(page: Page, on: boolean): Promise<void> 
   const state = page.getByTestId("read-only-state");
   await expect(state).toHaveText(/^(On|Off)/);
   if (new RegExp(on ? "^Off" : "^On").test((await state.textContent())!)) await page.getByTestId("read-only-toggle").click();
+  // Saved, not just pressed: another page reads the switch as it loads, and then only once a minute.
+  await expect(state).toHaveText(on ? /^On/ : /^Off/, SOON);
 }
 
 /**
