@@ -296,8 +296,52 @@ notices all 14. The three nobody noticed before: the reader's cookies sent
 along; a press that failed saying nothing; focus not going to what the button
 did. `a11yGuard` still opens both pages.
 
+### Queue Health, `adminQueueHealth` (2026-12-24): 9 tests became 1
+
+38 faults in the page and 3 in the server.
+
+**Why it failed on nine branches in a month: it held a hand-typed list of the
+job queues, checked by two tests**, so every branch that added a queue failed
+until someone added the name in a file the branch had no other reason to open.
+On the two failed runs whose logs still name the test, that is the failure: 18
+rows expected and 19 found, 17 expected and 18 found. The list is gone. What it
+stood for is that a queue the code defines is registered when the server starts;
+`jobHandlersRegistered.guard.test.ts` reads that from the source, so a new
+queue needs no line in any test.
+
+| Kept, because nothing cheaper notices | Faults |
+|---|---|
+| The real server's lanes are all being scheduled, and each of its queues has a row that opens | one lane's worker never started; a field renamed on the server alone |
+
+Moved to `queueHealth.page.test.tsx`, which noticed every one of the 38 page
+faults: each lane's verdict in words and colour, the counts, the job states, a
+failed first load that must not read as healthy, the 5-second poll, and stale
+numbers said to be stale. No unit test noticed any before.
+
+- **Noticed by nothing before, noticed now**: a stalled lane never named, and a
+  queue's done count showing another number.
+- **Removed as repeats**: the console around the page and its Help link
+  (`adminHelp.spec.ts`, `helpMap.test.ts`); the menu's order (`adminHelp.spec.ts`,
+  `adminScreens.spec.ts`), which this file held as a third copy.
+
+It timed the page's real poll, so it ran alone. It times nothing now, and runs
+beside the others.
+
+### Child-safety filing, `adminSafetyFiling` (2026-12-24): 11 tests became none
+
+39 faults. Every test ran against a stubbed API, and none looked at layout.
+`safety.test.tsx` (6 tests) notices every fault they did but one.
+
+- **Noticed by nothing before, noticed now**: a reason typed but not sent to the
+  server; a case marked not reportable without asking, or after the answer was
+  no; real filing switched on without asking; a case in manual handling worded
+  as an ordinary one.
+- **Given up**: that no credential or evidence path is written on the page. The
+  stubbed answer held neither, so the test could only notice one typed into the
+  page's own source. The server's half, where a leak would start, is
+  `phase14.childSafety.test.ts`.
+
 ### Found along the way, not yet settled
 
 - `layoutStep.spec.ts`, 320 px with a public meme, stays green with the
   scroll it protects removed; its private twin does not.
-- `adminQueueHealth.spec.ts` failed on nine branches in a month. It holds the list of queues.
