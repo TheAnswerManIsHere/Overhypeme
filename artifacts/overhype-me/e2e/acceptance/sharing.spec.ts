@@ -471,9 +471,8 @@ test("anyone who may share a public meme or Overhype can download it from Share,
       for (const i of items) {
         const { page, context } = await visit(browser, "computer", "none", who === "signed out" ? undefined : who === "its maker" ? i.owner : makeAccount(sql, "free"));
         await openShare(page, i);
-        const saving = page.waitForEvent("download", { timeout: 10_000 });
-        await choice.download(page).click({ timeout: 10_000 });
-        const saved = await saving;
+        // Waited for together, so a missing button fails this step and nothing outside it.
+        const [saved] = await Promise.all([page.waitForEvent("download", { timeout: 10_000 }), choice.download(page).click({ timeout: 10_000 })]);
         expect(saved.suggestedFilename(), `${who}, ${i.kind}: named for what it is`).toMatch(/\.jpe?g$/);
         const bytes = fs.readFileSync(await saved.path()).toString("hex");
         expect([bytesOf(i, "full"), bytesOf(i, "own")].includes(bytes), "this item's picture, never the unmarked one or a small copy").toBe(true);
