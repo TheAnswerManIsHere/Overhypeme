@@ -148,24 +148,30 @@ export async function closeCelebrations(page: Page): Promise<void> {
     HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, type: string, ...rest: unknown[]) {
       return /webgl/.test(type) && !("__celebrationKit" in window) ? null : real.call(this, type, ...rest);
     } as typeof HTMLCanvasElement.prototype.getContext;
-    // Whether pressing Close closed it. A working Close takes it away during the press. One that ends by itself fades for longer
-    // than this waits (a turn of the page, however slow the machine), so its ending is never taken for the press's doing.
+    // Whether pressing Close closed the celebration so marked. A working Close takes it away during the press. One that ends by
+    // itself fades for longer than this waits (a turn of the page, however slow the machine), so its ending is never taken for
+    // the press's doing.
     window.addEventListener("click", (e) => {
-      const button = e.target instanceof Element ? e.target.closest("button") : null, up = button?.closest('[role="dialog"][aria-label="Purchase complete"]');
-      if (up && button?.textContent === "Close") (window as { __closeDid?: Promise<boolean> }).__closeDid = new Promise((tell) => { setTimeout(() => tell(!up.isConnected)); });
+      const button = e.target instanceof Element ? e.target.closest("button") : null, up = button?.closest("[data-closing]");
+      if (up && button?.textContent === "Close") Object.assign(window, { [`__closed${up.getAttribute("data-closing")}`]: new Promise((tell) => { setTimeout(() => tell(!up.isConnected)); }) });
     }, true);
   });
-  await page.addLocatorHandler(celebration(page), async (dialog) => {
-    // One press, with as long as any other to get ready (Issue #2259). It is never started again, and nothing but one look is
-    // asked of the page beside it: on a slow machine each costs a frame. Should it outlive a celebration that ended by itself,
-    // all it can press is a later one's Close, as this would.
-    const press = dialog.getByRole("button", { name: "Close" }).click(SOON).then(() => null, (why: unknown) => ({ why }));
-    const look = () => dialog.isVisible();
+  let nth = 0;
+  await page.addLocatorHandler(celebration(page), async () => {
+    // Marked, so neither the press nor what it did can be another celebration's. Asked for and not waited for: the page answers
+    // in order, so it is there when the press looks, and on a slow machine each answer waited for costs a frame.
+    const mark = `${++nth}`, mine = page.locator(`[data-closing="${mark}"]`);
+    const marked = page.evaluate((mark) => { for (const d of document.querySelectorAll('[role="dialog"][aria-label="Purchase complete"]')) d.setAttribute("data-closing", mark); }, mark);
+    marked.catch(() => { /* the page has closed: said below, where it is waited for */ });
+    // One press, with as long as any other to get ready (Issue #2259), never started again.
+    const press = mine.getByRole("button", { name: "Close" }).click(SOON).then(() => null, (why: unknown) => ({ why }));
+    const look = () => mine.first().isVisible();
     // One that ends by itself as we reach for Close has gone, which is all that was wanted. One still up, or that goes only
     // later, must have been closed by the press.
     const stillUp = await Promise.race([press.then(look), page.waitForTimeout(3_000).then(look)]);
     const refused = stillUp ? await press : null;
-    const did = await page.evaluate(() => { const w = window as { __closeDid?: Promise<boolean> }, it = w.__closeDid; delete w.__closeDid; return it; });
+    await marked;
+    const did = await page.evaluate((mark) => (window as unknown as Record<string, Promise<boolean> | undefined>)[`__closed${mark}`], mark);
     if (refused && !did) throw refused.why;
     if (did === false || (stillUp && !did)) throw new Error("The purchase celebration's Close was pressed and did not close it");
   });
