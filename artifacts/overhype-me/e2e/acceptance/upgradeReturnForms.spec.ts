@@ -15,6 +15,8 @@ import {
 
 // Every test has members of its own, so they may run side by side.
 test.describe.configure({ mode: "parallel" });
+// Each person's browser goes with its test. Left open, its pages keep asking and drawing beside every test after it.
+test.afterEach(async ({ browser }) => { await Promise.all(browser.contexts().map((c) => c.close())); });
 
 const id = (page: Page, testId: string) => page.getByTestId(testId);
 const back = async (page: Page, at: string) => { await expect.poll(() => new URL(page.url()).pathname, SOON).toBe(at); };

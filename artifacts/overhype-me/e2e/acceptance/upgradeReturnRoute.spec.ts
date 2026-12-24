@@ -15,6 +15,8 @@ import {
 
 // Every test has members of its own, so they may run side by side.
 test.describe.configure({ mode: "parallel" });
+// Each person's browser goes with its test. Left open, its pages keep asking and drawing beside every test after it.
+test.afterEach(async ({ browser }) => { await Promise.all(browser.contexts().map((c) => c.close())); });
 
 const overhypePage = `/facts/${FACT}/overhype`;
 const lockedPrivate = (page: Page) => page.getByTestId("meme-visibility-private");
