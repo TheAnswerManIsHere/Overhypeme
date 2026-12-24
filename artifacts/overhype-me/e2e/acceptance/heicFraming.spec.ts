@@ -17,6 +17,8 @@ import {
 } from "./purchaseKit";
 
 // In order, on one worker: the server makes two HEICs ready at a time and tells a third to try again, as it should.
+// Each person's browser goes with its test. Left open, its pages keep asking and drawing beside every test after it.
+test.afterEach(async ({ browser }) => { await Promise.all(browser.contexts().map((c) => c.close())); });
 
 /** A real iPhone-style HEIC, 600 by 800 once upright. */
 const HEIC = fs.readFileSync(new URL("../../../api-server/src/__tests__/fixtures/phone-photo.heic", import.meta.url));

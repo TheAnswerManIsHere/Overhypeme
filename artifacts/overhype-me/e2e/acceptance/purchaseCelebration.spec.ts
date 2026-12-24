@@ -23,6 +23,8 @@ test.use({ launchOptions: { args: ["--autoplay-policy=document-user-activation-r
 test.describe.configure({ mode: "parallel" });
 
 test.beforeAll(() => offerSomeoneElse());
+// Each person's browser goes with its test. Left open, its pages keep asking and drawing beside every test after it.
+test.afterEach(async ({ browser }) => { await Promise.all(browser.contexts().map((c) => c.close())); });
 
 const id = (page: Page, testId: string) => page.getByTestId(testId);
 const at = async (page: Page, path: string): Promise<void> => { await expect.poll(() => { const u = new URL(page.url()); return u.pathname + u.search; }, SOON).toBe(path); };

@@ -78,7 +78,7 @@ export function celebrate({ direction, purchase, name, turn, reduced, onClosed }
   const drop = () => { try { scene?.dispose(); } catch { /* it has gone with its context */ } scene = null; };
   const still = () => {
     gl = null; drop(); canvas.remove(); titleEl.textContent = ""; stage.style.transform = ""; flashEl.style.opacity = "0";
-    const s = el("div", "still"), lines = L ? [...breakName(name), "LEGENDARY"] : [`+${purchase.hy}`, "HYPIUM"];
+    const s = el("div", "still"), lines = L ? [...breakName(name), "LEGENDARY"] : ["HYPIUM"];
     lines.forEach((l, i) => { const p = el("div", i === lines.length - 1 || !L ? "hot" : "", l); p.style.fontSize = `min(${Math.min(150 / l.length, 34)}vw, ${Math.min(90 / l.length, 21)}svh)`; s.append(p); });
     stage.append(s);
   };
