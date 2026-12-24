@@ -206,6 +206,16 @@ test("each making page has one scroll, the page's own, with none of the fact pag
   });
 });
 
+/** The page has stopped: a swipe leaves it coasting, which bringing something into view does not end, so what is aimed at next would slide from under the finger. */
+const atRest = (page: Page) => page.evaluate(() => new Promise<void>((done) => {
+  let [y, still] = [window.scrollY, 0];
+  const look = () => {
+    if (window.scrollY === y) still += 1; else [y, still] = [window.scrollY, 0];
+    if (still >= 10) done(); else requestAnimationFrame(look);
+  };
+  requestAnimationFrame(look);
+}));
+
 test("in the meme builder a swipe up or down moves the page even when it starts on a slider or on a preview that cannot move that way", async ({ page }) => {
   await signIn(page);
   await serveMaking(page, { photos: [[1280, 720]] });
@@ -225,12 +235,14 @@ test("in the meme builder a swipe up or down moves the page even when it starts 
     await expect.poll(() => pageY(page), "a swipe on the slider scrolls the page").toBeLessThan(from - 100);
     await expect(slider, "and leaves the slider alone").toHaveAttribute("aria-valuenow", was!);
     // And the other way.
+    await atRest(page);
     await slider.evaluate((el) => el.scrollIntoView({ block: "center", behavior: "instant" as ScrollBehavior }));
     const higher = await pageY(page);
     await swipe(page, track, 160, { x: at });
     await expect.poll(() => pageY(page), "up as well as down").toBeGreaterThan(higher + 60);
     await expect(slider).toHaveAttribute("aria-valuenow", was!);
     // It is still a slider: a tap on its track moves it.
+    await atRest(page);
     await slider.evaluate((el) => el.scrollIntoView({ block: "center", behavior: "instant" as ScrollBehavior }));
     const t = await boxOf(track);
     await page.touchscreen.tap(t.x + t.width * at, t.y + t.height / 2);
