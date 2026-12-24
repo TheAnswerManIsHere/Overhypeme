@@ -857,6 +857,74 @@ test.describe("The Facts page on a desktop or tablet: one column of hero cards, 
     expect(Math.abs((await page.evaluate(() => scrollY)) - y1)).toBeLessThan(2);
   });
 
+  // The list settles 140 ms after a scroll, so a reader who pauses longer than that between two Tabs
+  // meets it on every one that scrolled the page.
+  for (const { what, height, facts } of [
+    { what: "a desktop", height: 900, facts: FACTS },
+    { what: "a list of two short facts", height: 900, facts: [factDetail({ id: 501, text: "{NAME} counted to infinity.", hashtags: ["math"] }), factDetail({ id: 502, text: "{NAME} can slam a revolving door.", hashtags: ["doors"] })] },
+    { what: "a low laptop screen", height: 620, facts: FACTS },
+  ]) test(`a control that Tab or Shift+Tab reaches stays on screen after a pause, on ${what} (Issue #2216)`, async ({ page }) => {
+    await page.setViewportSize({ width: DESKTOP.width, height });
+    await stubPublicFacts(page, { facts });
+    await page.goto("/goat");
+    const first = page.getByTestId("hero-fact-card").first();
+    await expect(page.getByTestId("hero-fact-card")).toHaveCount(facts.length);
+    await first.locator("a, button").first().focus();
+    /** Presses a key, waits until the page has been still for longer than the list's own wait, and says how the focused control stands. */
+    const after = async (key: string) => {
+      const from = await page.evaluate(() => window.scrollY);
+      await page.keyboard.press(key);
+      await page.evaluate(() => new Promise<void>((done) => {
+        let y = window.scrollY, since = performance.now();
+        const tick = (now: number) => {
+          if (window.scrollY !== y) { y = window.scrollY; since = now; }
+          if (now - since > 250) done(); else requestAnimationFrame(tick);
+        };
+        requestAnimationFrame(tick);
+      }));
+      return page.evaluate((was) => {
+        const el = document.activeElement!, r = el.getBoundingClientRect();
+        const bar = document.querySelector('[data-testid="fact-tabs"]')!.closest(".sticky")!.getBoundingClientRect().bottom;
+        const whole = r.top >= bar - 1 && r.bottom <= window.innerHeight + 1, part = r.bottom > bar + 1 && r.top < window.innerHeight - 1;
+        // Where the page did not move, the reader sees what the browser judged enough.
+        return { card: el.closest('[data-testid="hero-fact-card"]')?.getAttribute("data-fact-id"), name: (el.getAttribute("aria-label") ?? el.textContent ?? "").slice(0, 30), top: Math.round(r.top), shown: window.scrollY === was ? part : whole };
+      }, from);
+    };
+    const lost: string[] = [];
+    const walk = async (key: string, until: string) => {
+      for (let i = 0; i < 60; i++) {
+        const f = await after(key);
+        if (f.card && !f.shown) lost.push(`${key} to "${f.name}" on ${f.card}, at ${f.top}`);
+        if (!f.card || f.card === until) return;
+      }
+      throw new Error(`${key} never reached ${until}`);
+    };
+    await walk("Tab", facts.length > 2 ? "9103" : "none");
+    await walk("Shift+Tab", String(facts[0]!.id));
+    expect(lost).toEqual([]);
+  });
+
+  test("after Tab, the wheel still moves the list on, away from the focused control (Issue #2216)", async ({ page }) => {
+    await page.getByTestId("hero-fact-card").first().locator("a, button").first().focus();
+    await page.keyboard.press("Tab");
+    for (const next of ["9101", "9102"]) {
+      await page.mouse.wheel(0, 100);
+      await expect.poll(() => restingCard(page), { timeout: 3000 }).toBe(next);
+      await page.waitForTimeout(600);
+      expect(await restingCard(page)).toBe(next);
+    }
+  });
+
+  // A scroll with no press, wheel or key: how Firefox and Safari report a drag of the scroll bar.
+  test("a reader who scrolls far from a focused control is not pulled back to it (Issue #2216)", async ({ page }) => {
+    await page.getByTestId("hero-fact-card").first().locator("a, button").first().focus();
+    await page.keyboard.press("Tab");
+    await page.evaluate(() => window.scrollTo(0, document.querySelectorAll('[data-testid="hero-fact-card"]')[4]!.getBoundingClientRect().top + window.scrollY - 150));
+    await expect.poll(() => restingCard(page), { timeout: 3000 }).toBe("9104");
+    await page.waitForTimeout(600);
+    expect(await restingCard(page)).toBe("9104");
+  });
+
   test("Space on a focused action button is the button's, never the list's", async ({ page }) => {
     const share = page.getByTestId("hero-fact-card").first().getByTitle("Share");
     await share.focus();
