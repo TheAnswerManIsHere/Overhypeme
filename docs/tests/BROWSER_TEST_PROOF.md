@@ -837,6 +837,95 @@ site serves it.
   because every other check in that lane rests on reports arriving: with none
   recorded, the lane's own check still passed.
 
+### Locked: AI spend, `acceptance/aiSpendAlert` (2026-12-24): 21 tests, all kept
+
+55 faults, one at a time, each against the tests that could notice it. In CI
+the file takes 641 seconds of test time before this change.
+
+**Promises that could not fail, and can now:**
+
+| Item | What passed | Now |
+|---|---|---|
+| MNC-5, 20 Max its a month | a limit of 200; a daily limit; a limit never enforced. The test looked for the digits "20" | one left is said, none left is said, and a 21st is refused |
+| MNC-5, 20 photos a day | a limit of 5 | the limit met must be 20 |
+| MNC-1, stopping AI by hand | a stop that let AI run: maintenance refused the photo | the admin's writing helper, open during maintenance, must be refused by the stop |
+| PI-6, a stopped account's new work | a new picture from a photo already checked was never tried | tried, and refused in the agreed words |
+| MNC-5, no place on the list; MNC-7, each in its own words | neither was read | both are |
+
+| Test | Faults it notices |
+|---|---|
+| $25 warning | a figure far higher; ringing at every check; pausing at $25 |
+| $100 pause | never pausing; no ring; pausing at $25; the Costs page's figure ignored |
+| Failed picture; delivered picture | returned spending not counted, or twice; every bought picture counted |
+| Maintenance while paused | none; none for the $100 pause; none for a stop by hand |
+| Stop and resume | trips again at once; never trips again; AI runs on |
+| Read-only switch | a resume that turns it off |
+| Cost and records | two Hypium; costs not recorded; kept 11 months, or for good |
+| $5 ring | not at exactly $5; not with an override; one incident for all; a person named |
+| $10 stop | absent; for everyone; for good; no ring; ringing again |
+| Costs page list | accounts under $5; "stopped" wrong; the link without its member |
+| Member sheet | the figure ignored; 0 as the usual; blank as 0 |
+| Spending unreadable | refuses the member |
+| Refused picture | no stop; the Hypium not returned |
+| Safety check cannot run | lets the upload through |
+| Limits; admin; own words; resent commands; no maintenance | each limit; an admin stopped or listed; codes or words swapped; either replay lost; one stop closing the site |
+
+"Old spending refuses nothing" (PI-1) was given no fault of its own: the block
+it guards against has been removed from the code. **Not tried.**
+
+**The failure of #2289 was the test's proxy.** The server refuses a suspended
+account before reading its photo. Vite's proxy was still sending it, met the
+closed connection and answered an empty 500 of its own. Another refusal of that
+kind came back so in 132 of 400 tries on a loaded machine. Only that answer is
+asked again.
+
+**Cheaper set-up.** Each seeded member signs in once, not about 40 times a run,
+and one wait for a second $5 ring replaces three in a row.
+
+A resume that turned the read-only switch off in the database alone would show
+only after the server's 30-second copy expires, which no test waits for.
+
+### Locked: child safety and old pictures (2026-12-24): 15 and 4 tests, all kept
+
+49 faults, one at a time, each against the tests that could notice it. Every
+plan item keeps its tests. In CI the two files take 201 and 34 seconds of test
+time.
+
+**One promise could not fail.** MNC-4 says the one view to assess is spent
+once. With the server allowing a second view, the test passed: it looked only
+at the button. It now asks the server again too, as a page opened earlier
+would, and must be refused.
+
+| Test | Faults it notices |
+|---|---|
+| A maxed Overhype; a meme with a larger version | either version dropped. Each alone notices its own kind losing the larger one |
+| The Safety screen names versions in words | the names swapped; the larger one missing; a storage address sent |
+| Each file handed over on its own | sent without naming a file; one address for two files; always the first file; a refusal recorded as delivered |
+| Deleted only when every file is | marked deleted too soon; a hold ignored; never deleted |
+| A missing report row recovered | no recovery; recovered for automatic filing; the failure stopping the hand-off |
+| A version unreadable just now | treated as gone; a file left behind |
+| A version gone for good | stopping the hand-off; not named |
+| A later report joins the case | a second case; nothing added; "after filing" unsaid |
+| A later report, on a case from before | nothing added; a second copy kept |
+| Never maxed, plain meme, photo | a file kept twice; the unmarked original kept; a file number demanded |
+| A case from before the change | its file unreadable; a hold ignored; never deleted |
+| Two reports at once | the item's lock removed |
+| Evidence cannot be opened; viewed once | a storage address serving it; one version shown; a second view (new) |
+| Filed by hand only | not put in manual handling; allowed back to automatic; a known match not filed |
+| Old pictures: My Photos | the old section shown again |
+| Old pictures: gone for good | either kind left; the files left; kept because the member has some meme |
+| Old pictures: kept for a meme | taken anyway; taken because the meme is deleted |
+| Old pictures: photos and Overhypes stay | either taken with them |
+
+**Cheaper set-up.** Every report about a minor signed in a new member first,
+about 18 times a run. One reporter signs in once now. These reports are counted
+by address, and each still comes from an address of its own.
+
+Noticed by nothing, and not visible to a member: the retired styling's upload
+record left behind when its picture goes. Taking away the check that keeps the
+filing worker off a member's case is not noticed alone either, because manual
+handling stops the same case.
+
 ### Found along the way, not yet settled
 
 - `layoutStep.spec.ts`, 320 px with a public meme, stays green with the
