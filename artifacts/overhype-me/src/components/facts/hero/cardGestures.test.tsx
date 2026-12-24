@@ -1,5 +1,5 @@
 /**
- * @purpose The one-card-per-gesture list driven by a wheel, a touchpad, keys and a held mouse button, on a page whose clock and layout the test owns (Issue #1971): recorded wheel events replayed at their own pace against the real hook, without a browser. What only a browser shows (its own scrolling, touch, zoom, focus) is e2e/factsPhone.spec.ts.
+ * @purpose The one-card-per-gesture list driven by a wheel, a touchpad, keys, a held mouse button and, on the lists outside the Facts page, a finger at its edges, on a page whose clock and layout the test owns (Issue #1971): recorded wheel events replayed at their own pace against the real hook, without a browser. What only a browser shows (its own scrolling and momentum, zoom, focus) is e2e/factsPhone.spec.ts and e2e/acceptance/factListOneAtATime.spec.ts.
  * @subsystem public-site
  */
 import fs from "node:fs";
@@ -285,6 +285,17 @@ describe("the lists on other pages, whose ends are the page's own (Issue #2202),
     expect(resting()).toBe(0);
     expect(swipe(700, 560)).toBeGreaterThan(0);
     expect(resting()).toBe(1);
+  });
+
+  it("a swipe back from the foot of the page is the page's own, settles on a fact, and the next moves one", () => {
+    openShortOf(0);
+    put(rest(6) + 300);
+    wait(1500);
+    expect(y, "nothing pulls the reader off the foot").toBe(rest(6) + 300);
+    expect(swipe(300, 700)).toBe(0);
+    expect(resting()).toBe(6);
+    expect(swipe(400, 540)).toBeGreaterThan(0);
+    expect(resting()).toBe(5);
   });
 
   it("nothing settles under a finger resting on the glass; once it lifts, a fact does", () => {
