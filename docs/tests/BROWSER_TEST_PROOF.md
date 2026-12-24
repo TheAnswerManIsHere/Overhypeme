@@ -403,8 +403,7 @@ took 33 seconds of test time; the 6 unit tests in their place take about one.
 
 ### Page loads and the support desk, `routeLoadSmoke` (2026-12-24): 19 tests became 3
 
-64 faults. 19 tests took 103 seconds of test time on one machine; the 3 take 45,
-measured while other work ran on it.
+64 faults. 19 tests took 103 seconds of test time on one machine; the 3 take 42.
 
 | Kept, because nothing cheaper notices | Faults |
 |---|---|
@@ -420,9 +419,9 @@ still opens pages the page guard (`a11yGuard`) also opens.
 What the other tests stood for, cheaper:
 
 - **Eight tests each watched one page for four seconds**, for a page that keeps
-  reloading. The new test does not see that. The page guard noticed that fault too, and every page whose code
-  could not load. How often a failed load may reload the page is
-  `lazyWithRetry.test.ts`.
+  reloading. The new test does not see that fault. The page guard does, and
+  every page whose code could not load. How often a failed load may reload the
+  page is `lazyWithRetry.test.ts`.
 - **The fact sheet** (ten faults, two tests): `FactSheet.test.tsx` and
   `FactTaxonomyPanel.test.tsx` noticed eight already and notice all ten now.
 - **The membership sweep's strip** (ten faults): noticed by nothing else before;
@@ -616,6 +615,120 @@ The locked specs named here were read, not tried.
 
 Given up: one walk through all of it in a row. Each joint between the parts is
 an address, and each side of every joint is asserted.
+
+### Ways into Pricing, `pricingEntryPoints` (2026-12-24): 12 tests became 2
+
+21 faults. 12 tests took 242 seconds of test time on one machine; the 2 take 69.
+
+| Kept, because nothing cheaper notices | Faults |
+|---|---|
+| The credits chip lands on the Hypium pack, in view and uncovered: with a slow page, scrolled away, and on a full load at four sizes | no landing; the pack under the top bar; pushed off the smallest phone; a second press doing nothing |
+| The header holds the chip beside its neighbours at 320, 768 and 1024 wide, with a below-zero and a six-figure balance | the wordmark or the chip too wide; the row wrapped; the search box too wide; the chip over it |
+| The footer's Pricing link | gone |
+
+- **"A route with no credits fragment opens at the top" could not fail.** With the
+  scroll reset taken out, and the focus hand-over with it, the next page still
+  opened at the top: it is empty while it loads. Removed.
+- Every size signed in again; both tests sign in once and change the window.
+
+Held elsewhere: who sees the chip (`Navbar.phone.test.tsx`), where it leads
+(`CreditsChip.test.tsx`), the Hypium card's button (`CreditsCard.test.tsx`), and
+Go Legendary on a free member's Profile (`profileRedesign`). That a Legendary
+member is not offered it is on the next test's visit.
+
+### Pricing's first screen, `pricingFirstScreen` (2026-12-24): 6 tests became 2
+
+9 faults. 6 tests took 75 seconds; the 2 take 44. Each audience opens Pricing
+once and changes the window, where every size used to be a sign-in of its own.
+
+| Kept, because nothing cheaper notices | Faults |
+|---|---|
+| Everything on the first screen of a phone, an iPad and a desktop, uncovered, signed out and as a Legendary member | a taller heading; taller cards, on a phone or on a desktop; the three offers in one column |
+| No Go Legendary on a Legendary member's Profile | offered |
+
+The other five faults (a mark, the terms, the note, the account strip, or a
+member still being sold to) are noticed by `Pricing.test.tsx` and
+`Pricing.creditsNote.test.tsx` too. The member's page is the tighter one: a
+taller heading pushed its last line under the bar when the visitor's still fitted.
+
+### A second membership, `pricingAlreadyMember` (2026-12-24): 2 tests became none
+
+Three faults. `Checkout.test.tsx` noticed the message missing; Manage billing
+asking the wrong address, or not opening what it was given, were noticed only
+here. `AlreadyMember.test.tsx` holds both now.
+
+Given up: that Manage billing is on that page's first screen, and that the
+checkout page and that button work together in a real browser. No fault tried
+either alone.
+
+### Several packs in one payment, `checkoutPackQuantity` (2026-12-24): 2 tests became 1
+
+9 faults. 2 tests took 37 seconds; the 1 takes 17. The desktop noticed
+nothing the phone did not.
+
+| Kept, because nothing cheaper notices | Faults |
+|---|---|
+| Our own link to Stripe's form carries the quantity, the total and the payment | any of the three not passed on; the wrong line asked for |
+| The quantity control is on a phone's first screen | pushed below it |
+
+`Checkout.test.tsx` puts a stand-in where that link is, and noticed the other four.
+
+### Landing at a Profile section, `profileLanding` (2026-12-24): 16 tests became 1
+
+13 faults. 16 tests took 176 seconds; the 1 takes 57. It signs in once and makes the desktop's visits after the phone's.
+
+| Kept, because nothing cheaper notices | Faults |
+|---|---|
+| Every section lands in view and clear of the bars, on a phone and a desktop | no landing; no space left for the bars, at either width or both |
+| `/profile#you` | its section renamed |
+| The billing portal's return lands at Membership, its parameter stripped | the fragment lost; the return not recognised |
+| The fragment survives sign-in; plain /profile opens at the top | (unit tests notice these too) |
+
+- **"Holds its place while the page fills in above it" is not what this shows.**
+  With the holding taken out, both the old tests and the new one still passed:
+  this browser keeps the reader's place by itself. `profileLanding.test.ts` holds it.
+- Noticed by nothing, before or after: the scroll reset running on a section's
+  address. The landing comes after it and wins.
+
+### The face cut-out, `exampleMask` (2026-12-24): 4 tests became 1
+
+11 faults. 4 tests took 33 seconds; the 1 takes 17.
+
+| Kept, because nothing cheaper notices | Faults |
+|---|---|
+| The cut-out over an example's face is really there | **hidden, or drawn at no size, once painted**; its lettering's font never loading |
+| The large view keeps the cut-out, opens on a tap, and closes by Close | the bare picture; the tap or Close doing nothing |
+
+**All four old tests passed with the cut-out invisible.** They counted the
+painted pixels, which are there whether or not anyone can see them. The new one
+asks whether it is shown.
+
+`MaskedExample.test.tsx` noticed the other five, among them the member's own
+picture being covered and each layout's drawing.
+
+### The production build under the site's security policy (2026-12-24): 5 tests, all kept
+
+`enforcedWebCsp` (1), `drawingShowPolicy` (3) and `purchaseCelebrationPolicy` (1)
+take 64 seconds. 12 faults, each on a production build served as the published
+site serves it.
+
+| Kept, because nothing cheaper notices | Faults |
+|---|---|
+| Each drawing animation moves, is heard, and has small music files | its code using what the policy forbids; its music folded into the code, which the policy then blocks; one recording too large |
+| A first page load carries none of the animations | one loaded with the front page |
+| The sound meter the locked drawing tests use hears a tap on a stalled machine | its long memory cut to one piece |
+| A purchase is celebrated, in its own lettering | its code using what the policy forbids; the lettering's font not shipped |
+| A script the policy does not admit is blocked and reported | the test server recording no reports |
+
+- **Folding the music into the code, or the policy blocking the code, breaks only
+  the published site.** The locked tests run on the dev server, which sends no policy.
+- **The font check could not fail**: any weight of the font passed, and the site's
+  headings load two others. It asks for the bold one now.
+- **`enforcedWebCsp`'s other four faults** (any script admitted, reports sent to
+  the wrong address, a policy that only reports, inline scripts not named) were
+  all noticed by `server/serve.headers.test.mjs` or `serve.test.mjs`. It stays
+  because every other check in that lane rests on reports arriving: with none
+  recorded, the lane's own check still passed.
 
 ### Found along the way, not yet settled
 
