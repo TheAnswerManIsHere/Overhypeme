@@ -24,7 +24,8 @@ import { PAID_ACCOUNT, TEST_ACCOUNT_PASSWORD, currentUser, signInThroughForm } f
 import { POOL_INVITEE, followSeededInvite } from "./helpers/seedInvite";
 
 const FACT_ID = 6301;
-const FACT_TEXT = "{NAME} taught a shark to apologise.";
+// Its words change with the pronouns, so the meme builder asks for a friend's.
+const FACT_TEXT = "{NAME} taught a shark to apologise to {OBJ}.";
 const MEME_SLUG = "loopmeme01";
 const OVERHYPE_SLUG = "loopohyp01";
 const PASSWORD = "loop-journey-password-1";
@@ -38,14 +39,14 @@ const fact = factDetail({ id: FACT_ID, text: FACT_TEXT, canOverhype: true });
 /** The saved meme, as GET /api/memes/:slug returns it, captioned for Sam. */
 function savedMeme(createdById: string) {
   return memeDetail({
-    id: 901, factId: FACT_ID, permalinkSlug: MEME_SLUG, factText: "Sam taught a shark to apologise.",
+    id: 901, factId: FACT_ID, permalinkSlug: MEME_SLUG, factText: "Sam taught a shark to apologise to her.",
     createdById, createdByName: PAID_ACCOUNT.displayName, isPublic: true,
   });
 }
 
 /** Someone else's public Overhype of the fact, as a visitor reads it. */
 const overhype = {
-  slug: OVERHYPE_SLUG, factId: FACT_ID, factText: "Rex taught a shark to apologise.", imageUrl: `/api/overhypes/${OVERHYPE_SLUG}/image`,
+  slug: OVERHYPE_SLUG, factId: FACT_ID, factText: "Rex taught a shark to apologise to them.", imageUrl: `/api/overhypes/${OVERHYPE_SLUG}/image`,
   aspectRatio: "landscape", isPublic: true, ownerName: "Pat", createdAt: "2026-12-01T00:00:00Z", isOwner: false, marked: true,
   id: 9301, ...NO_REACTIONS,
 };
