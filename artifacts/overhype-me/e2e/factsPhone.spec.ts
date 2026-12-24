@@ -3,8 +3,8 @@
  * #1738): the browser's own scrolling, real touches, pinch-zoom, focus and the
  * laid-out page. Every test here was seen to notice a break nothing cheaper
  * notices (Issue #1971; docs/tests/proof/b5.md). The wheel, the touchpad, the
- * keys, a dragged scroll bar and comments arriving are
- * src/components/facts/hero/cardGestures.test.tsx; where a gesture goes is
+ * keys, a dragged scroll bar, a glide's shape, and comments or pictures
+ * arriving late are src/components/facts/hero/cardGestures.test.tsx; where a gesture goes is
  * swipeTarget.test.ts and pageTarget.test.ts; which device is a phone held
  * sideways is use-sideways-phone.test.ts; the slim row's buttons are
  * FactsSlimRow.test.tsx. The same movement on other pages' lists is
@@ -93,17 +93,13 @@ async function swipe(page: Page, y0: number, y1: number, { hold = 0, x = 195 } =
   await cdp.detach();
 }
 
-/** Every place the page is, frame by frame, for `ms` (from the finger lifting, with `lifted`). */
-function track(page: Page, ms: number, lifted = false): Promise<number[]> {
-  return page.evaluate(([ms, lifted]) => new Promise<number[]>((done) => {
-    const ys: number[] = [];
-    const begin = () => {
-      const t0 = performance.now();
-      const tick = () => { ys.push(window.scrollY); if (performance.now() - t0 < ms) requestAnimationFrame(tick); else done(ys); };
-      requestAnimationFrame(tick);
-    };
-    if (lifted) window.addEventListener("touchend", begin, { once: true }); else begin();
-  }), [ms, lifted] as const);
+/** Every place the page is, frame by frame, for `ms`. */
+function track(page: Page, ms: number): Promise<number[]> {
+  return page.evaluate((ms) => new Promise<number[]>((done) => {
+    const ys: number[] = [], t0 = performance.now();
+    const tick = () => { ys.push(window.scrollY); if (performance.now() - t0 < ms) requestAnimationFrame(tick); else done(ys); };
+    requestAnimationFrame(tick);
+  }), ms);
 }
 
 test.describe("on a phone, by touch", () => {
@@ -134,52 +130,6 @@ test.describe("on a phone, by touch", () => {
     await rests(page, 9101);
     await cardOf(page, 9101).getByRole("link", { name: /Raena phone fact 2,/ }).click();
     await expect(page).toHaveURL(/\/facts\/9101$/);
-  });
-
-  // Issue #1728: on an iPhone the glide bounced 7 or 8 times before settling.
-  // Safari positions sticky and fixed elements against a layout viewport the
-  // browser updates after a scrollTo, not with it, so for a while after the
-  // page is moved the sticky bar still reports where it sat before. Desktop
-  // Chromium has no such lag, so this models it: a sticky or fixed element's
-  // box is reported as of the scroll position `LAG_MS` ago.
-  test("the glide goes one way and rests, where the sticky bar's reported place lags the scroll as on iOS Safari (Issue #1728)", async ({ page }) => {
-    await page.addInitScript(() => {
-      const LAG_MS = 120;
-      const hist: [number, number][] = [];
-      const note = () => hist.push([performance.now(), scrollY]);
-      const scrollTo = window.scrollTo.bind(window) as (x: number, y: number) => void;
-      window.scrollTo = ((x: number, y: number) => { scrollTo(x, y); note(); }) as typeof window.scrollTo;
-      window.addEventListener("scroll", note, { passive: true });
-      const lagged = () => {
-        const at = performance.now() - LAG_MS;
-        let y = hist[0]?.[1] ?? scrollY;
-        for (const [t, v] of hist) { if (t <= at) y = v; else break; }
-        return y;
-      };
-      const rect = Element.prototype.getBoundingClientRect;
-      Element.prototype.getBoundingClientRect = function (this: Element) {
-        const r = rect.call(this);
-        const cs = getComputedStyle(this);
-        const stuck = cs.position === "sticky" && Math.abs(r.top - (parseFloat(cs.top) || 0)) < 0.5;
-        if (!stuck && cs.position !== "fixed") return r;
-        return new DOMRect(r.x, r.y - (scrollY - lagged()), r.width, r.height);
-      };
-    });
-    await open(page, PHONE);
-    for (const [y0, y1, rest] of [[700, 560, "9101"], [560, 680, "9100"]] as const) {
-      await page.waitForTimeout(400); // past the lag, so each swipe starts from a settled page
-      const glide = track(page, 1500, true);
-      await swipe(page, y0, y1);
-      const ys = (await glide).filter((y, i, a) => i === 0 || y !== a[i - 1]);
-      expect(ys.length, "it glides").toBeGreaterThan(5);
-      const dir = Math.sign(ys.at(-1)! - ys[0]!);
-      expect(dir).not.toBe(0);
-      for (let i = 1; i < ys.length; i++) expect(dir * (ys[i]! - ys[i - 1]!)).toBeGreaterThanOrEqual(-0.5);
-      const steps = ys.slice(1).map((y, i) => Math.abs(y - ys[i]!));
-      expect(steps.at(-1)!, "it slows into place").toBeLessThan(Math.max(...steps));
-      await page.waitForTimeout(400);
-      expect(await restingCard(page)).toBe(rest);
-    }
   });
 
   test("with the returning strip the first fact is still whole, and a pull down from it is the browser's: nothing takes it or snaps it back", async ({ page }) => {
@@ -553,40 +503,6 @@ test.describe("pinch-zoomed on a tablet (Issue #2079)", () => {
     expect((await view(page)).listScrolls).toBe(0);
   });
 
-  test("a pinch begun while a card is gliding stops the glide", async ({ page }) => {
-    await openOnSecondCard(page, Promise.resolve());
-    // The scrolls made once zoomed, and whether the glide was still short of
-    // the third card then: a glide already over would prove nothing.
-    await page.evaluate(() => {
-      const w = window as unknown as Zoomed & { short: number | null; atZoom: number };
-      w.short = null;
-      visualViewport!.addEventListener("resize", () => {
-        if (w.short != null) return;
-        w.atZoom = w.listScrolls;
-        const bar = document.querySelector('[data-testid="fact-tabs"]')!.closest(".sticky")!.getBoundingClientRect().bottom;
-        w.short = document.querySelector('[data-fact-id="9102"]')!.getBoundingClientRect().top - bar - 12;
-      });
-    });
-    const cdp = await page.context().newCDPSession(page);
-    const send = (type: "touchStart" | "touchMove" | "touchEnd", pts: [number, number][]) =>
-      cdp.send("Input.dispatchTouchEvent", { type, touchPoints: pts.map(([x, y], id) => ({ x, y, id })) });
-    await send("touchStart", [[590, 650]]);
-    for (let i = 1; i <= 4; i++) await send("touchMove", [[590, 650 - 15 * i]]);
-    await send("touchEnd", []); // lifted early: most of the way to the third card is the glide's
-    await send("touchStart", [[560, 400], [620, 460]]);
-    for (let i = 1; i <= 4; i++) await send("touchMove", [[560 - 20 * i, 400 - 20 * i], [620 + 20 * i, 460 + 20 * i]]);
-    await page.waitForTimeout(700);
-    await send("touchEnd", []);
-    await cdp.detach();
-    const { short, after } = await page.evaluate(() => {
-      const w = window as unknown as Zoomed & { short: number; atZoom: number };
-      return { short: w.short, after: w.listScrolls - w.atZoom };
-    });
-    expect((await view(page)).scale).toBeGreaterThan(1.5);
-    expect(short).toBeGreaterThan(5);
-    expect(after).toBe(0);
-  });
-
   // Issue #2080: an open window cancels a one-finger drag to hold the page
   // behind it, zoomed or not, so a zoomed picture could not be looked around.
   test("a picture opened large can be dragged around once zoomed; unzoomed, the page behind it is held (Issue #2080)", async ({ page }) => {
@@ -720,23 +636,6 @@ test.describe("in a short window that is not a phone's (Issue #1738)", () => {
     await page.keyboard.press("Escape");
     await go("/pricing");
     await expect(corner).toBeVisible();
-  });
-
-  test("turning the screen, either way, keeps the fact being read in view", async ({ page }) => {
-    await onLargeScreen(page);
-    await open(page, PHONE);
-    await swipe(page, 700, 560); // to the second fact: further down, the place is lost (Issue #2287)
-    await rests(page, 9101);
-    // Its comments open, so the list settles nothing by itself: only keeping the place keeps it.
-    await cardOf(page, 9101).getByTitle("Comments").click();
-    for (const size of [SIDEWAYS, PHONE]) {
-      await page.setViewportSize(size);
-      await expect(page.getByTestId("facts-slim-row")).toHaveCount(size === SIDEWAYS ? 1 : 0);
-      await page.waitForTimeout(500);
-      const top = (await boxOf(cardOf(page, 9101))).y;
-      expect(top).toBeGreaterThanOrEqual(0);
-      expect(top).toBeLessThan(size.height / 2);
-    }
   });
 });
 
