@@ -51,7 +51,6 @@ async function stubPricingReads(page: Page): Promise<void> {
 
 
 async function checkFirstScreen(page: Page, signedIn: boolean): Promise<void> {
-  await page.goto("/pricing");
   await expect(page.getByTestId("pricing-offer-pack-price")).toHaveText("$2.99");
   if (signedIn) await expect(page.getByTestId("pricing-account-membership")).toHaveText("Membership: Legendary · Annual");
   // Scrolling is never the way to reach these.
@@ -86,20 +85,31 @@ async function checkFirstScreen(page: Page, signedIn: boolean): Promise<void> {
   }
 }
 
-test.describe("Pricing page first screen (Issue #1447)", () => {
+/** The page is drawn once and read at each size: what is on the first screen depends on the size alone. */
+async function checkEverySize(page: Page, signedIn: boolean): Promise<void> {
   for (const vp of VIEWPORTS) {
-    test(`${vp.name} (${vp.width}x${vp.height}), signed out: everything on the first screen`, async ({ page }) => {
-      await page.setViewportSize({ width: vp.width, height: vp.height });
-      await seedIdentity(page);
-      await stubPricingReads(page);
-      await checkFirstScreen(page, false);
-    });
-
-    test(`${vp.name} (${vp.width}x${vp.height}), signed in as Legendary Annual: everything on the first screen`, async ({ page }) => {
-      await page.setViewportSize({ width: vp.width, height: vp.height });
-      await stubPricingReads(page);
-      await signInThroughForm(page, PAID_ACCOUNT.email, TEST_ACCOUNT_PASSWORD);
-      await checkFirstScreen(page, true);
-    });
+    await page.setViewportSize({ width: vp.width, height: vp.height });
+    await test.step(`${vp.name} (${vp.width}x${vp.height})`, () => checkFirstScreen(page, signedIn));
   }
+}
+
+test.describe("Pricing page first screen (Issue #1447)", () => {
+  test("signed out: everything on the first screen of a phone, an iPad and a desktop", async ({ page }) => {
+    await seedIdentity(page);
+    await stubPricingReads(page);
+    await page.goto("/pricing");
+    await checkEverySize(page, false);
+  });
+
+  test("signed in as Legendary Annual: everything on the first screen of a phone, an iPad and a desktop, and Profile offers no Go Legendary", async ({ page }) => {
+    await stubPricingReads(page);
+    await signInThroughForm(page, PAID_ACCOUNT.email, TEST_ACCOUNT_PASSWORD);
+    await page.goto("/pricing");
+    await checkEverySize(page, true);
+
+    // Already theirs on Profile too (#1502); that a free member is offered it is profileRedesign.spec.ts's.
+    await page.goto("/profile");
+    await expect(page.getByTestId("profile-credits-get-more")).toBeVisible();
+    await expect(page.getByTestId("profile-go-legendary")).toHaveCount(0);
+  });
 });
