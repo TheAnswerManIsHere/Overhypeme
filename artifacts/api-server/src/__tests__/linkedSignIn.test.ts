@@ -452,13 +452,15 @@ describe("\"Last used\" and proof", () => {
     assert.equal((session?.sess as unknown as SessionData).signInMethod, "password");
   });
 
-  it("a provider sign-in marks the device's last method, and one that reaches no account marks nothing", async () => {
+  it("a provider sign-in keeps its session across sites and marks the device's last method; one that reaches no account marks nothing", async () => {
     fakeGoogle();
     const user = await createUser();
     const sub = `${PREFIX}${randomUUID()}`;
     await db.transaction((tx) => connectIdentity(tx, user.id, "google", sub, user.email));
     const marks = (res: request.Response) => cookiesOf(res).filter((c) => c.startsWith("oh_last_sign_in="));
-    const signedIn = marks(await googleCallback(tokens(sub, user.email)));
+    const res = await googleCallback(tokens(sub, user.email));
+    assert.match(cookiesOf(res).find((c) => c.startsWith("sid=")) ?? "", /SameSite=None/i, "Apple's cross-site return, when connecting it later, carries the session");
+    const signedIn = marks(res);
     assert.equal(signedIn.length, 1);
     assert.match(signedIn[0]!, /^oh_last_sign_in=google;(?!.*HttpOnly)/i, "readable by the web app");
     assert.deepEqual(marks(await googleCallback(tokens(`${PREFIX}${randomUUID()}`, email()))), []);
