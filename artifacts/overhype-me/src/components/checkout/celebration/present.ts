@@ -47,7 +47,8 @@ let leave: (() => void) | null = null;
 export function endCelebration(): void { leave?.(); }
 
 export async function present(v: Verified, around: Around): Promise<void> {
-  if (!v.purchase) { around.say(false); return; }
+  // Answered now, so an old checkout address opened later has nothing left to celebrate.
+  if (!v.purchase) { void retirePurchase(v.attemptId); around.say(false); return; }
   setCelebrating(true);
   try {
     await seen();

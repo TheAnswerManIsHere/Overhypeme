@@ -8,6 +8,7 @@ import { useAuth } from "@workspace/replit-auth-web";
 import { toast } from "@/hooks/use-toast";
 import { CHECKOUT_PATH, PRICING_PATH } from "@/lib/pricingRoute";
 import { disarmSound } from "./armedSound";
+import { retirePurchase } from "./earned";
 import { endCelebration, present, type Verified } from "./present";
 import { isCelebrating } from "./showing";
 
@@ -63,7 +64,9 @@ export function PurchaseCelebration() {
     if (isLoading || taken.current) return;
     taken.current = true;
     const offer = takeHandover();
-    if (offer && account.current?.id === offer.userId) show(offer);
+    if (!offer) return;
+    // Another account's page, or nobody's: nothing is said here, and it is not kept for a surprise later.
+    if (account.current?.id === offer.userId) show(offer); else void retirePurchase(offer.attemptId);
   }, [isLoading, show]);
 
   const at = useRef(location);
