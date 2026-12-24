@@ -27,6 +27,7 @@ describe("an area scrolls only through the one component", () => {
   it("catches a stylesheet's rule and a page's own markup", () => {
     assert.ok(caught("  overflow-y: auto;", "artifacts/overhype-me/src/index.css"));
     assert.ok(caught("  overflow: hidden auto;", "artifacts/overhype-me/src/index.css"));
+    assert.ok(caught("  overflow-x: hidden;", "artifacts/overhype-me/src/index.css"));
     assert.ok(caught(`<pre style="overflow:auto">`, "artifacts/overhype-me/public/x.html"));
   });
 

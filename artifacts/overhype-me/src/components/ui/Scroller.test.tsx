@@ -58,11 +58,13 @@ describe("Scroller", () => {
     const far = screen.getByAltText("far");
     far.getBoundingClientRect = () => ({ top: 9000, bottom: 9100, left: 0, right: 100 }) as DOMRect;
     fireEvent.scroll(area);
-    expect(screen.getByAltText("near").getAttribute("loading"), "everything fits: the browser does it").toBe("lazy");
+    // jsdom keeps the property and the attribute apart, and the component sets the property.
+    const asked = (alt: string) => (screen.getByAltText(alt) as HTMLImageElement).loading === "eager";
+    expect(asked("near"), "everything fits: the browser does it").toBe(false);
     sized(area, { scrollHeight: 9100, clientHeight: 100, clientWidth: 100, scrollWidth: 100 });
     fireEvent.scroll(area);
-    expect((screen.getByAltText("near") as HTMLImageElement).loading).toBe("eager");
-    expect(far.getAttribute("loading")).toBe("lazy");
+    expect(asked("near")).toBe(true);
+    expect(asked("far")).toBe(false);
   });
 
   it("can be reached by keyboard while it scrolls, unless something inside it already can", () => {
