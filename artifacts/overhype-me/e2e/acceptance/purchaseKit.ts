@@ -157,7 +157,8 @@ export async function closeCelebrations(page: Page): Promise<void> {
       for (const d of document.querySelectorAll('dialog, [role~="dialog" i]')) if (!known.has(d)) { known.set(d, `${++count}`); d.setAttribute("data-dialog-number", `${count}`); }
     }).observe(document, { childList: true, subtree: true, attributes: true, attributeFilter: ["role"] });
     window.addEventListener("click", (e) => {
-      const up = e.target instanceof Element ? e.target.closest("[data-dialog-number]") : null;
+      // A press, not a click a script makes, as another dialog may to close itself.
+      const up = e.isTrusted && e.target instanceof Element ? e.target.closest("[data-dialog-number]") : null;
       if (up) Object.assign(window, { __pressed: new Promise((tell) => { setTimeout(() => tell({ number: known.get(up), closed: !up.isConnected })); }) });
     }, true);
   });
@@ -187,14 +188,15 @@ export async function closeCelebrations(page: Page): Promise<void> {
     const forgotten = page.evaluate(() => { delete (window as unknown as { __pressed?: unknown }).__pressed; });
     forgotten.catch(() => { /* the page has closed, which the next step says */ });
     // One press at a time, with as long as any other to get ready (Issue #2259), and not started again while it may yet land.
-    let landed = false, pressing = press();
-    const again = () => { landed = false; pressing = press(); };
+    let landed: "no" | "done" | "refused" = "no", pressing = press();
+    const again = () => { landed = "no"; pressing = press(); };
     let up: string | null | undefined;
     for (;;) {
-      await Promise.race([pressing.then(() => { landed = true; }), page.waitForTimeout(3_000)]);
+      await Promise.race([pressing.then((why) => { landed = why ? "refused" : "done"; }), page.waitForTimeout(3_000)]);
       const before = await look();
-      if (before.pressed?.closed) return;
-      if (before.pressed) throw nothing();
+      if (before.pressed && !before.pressed.closed) throw nothing();
+      // Only this press, which is on a celebration's Close, shows that one closed: what else was pressed may have been another dialog's.
+      if (before.pressed && (landed as string) === "done") return;
       up = await numberUp();
       if (up === null) throw new Error("A purchase celebration is up that has no number");
       // Whichever it is, every one that was up still is, just as it was, or was closed: or one beneath could stand in for it.
@@ -203,7 +205,7 @@ export async function closeCelebrations(page: Page): Promise<void> {
       if (up === undefined) return;
       if (before.up.some((d) => d.number === up)) break;
       // It has come since, and has a turn of its own.
-      if (landed) again();
+      if ((landed as string) !== "no") again();
     }
     for (;; again()) {
       const refused = await pressing, it = (await look()).pressed;

@@ -9,8 +9,8 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { celebration, closeCelebrations } from "./acceptance/purchaseKit";
 
-/** ready: when Close can be pressed; works: whether that closes it; ends: when, if ever, it ends by itself, after the press for `afterPress`; twice: two Close buttons; frame: how long each frame takes to draw; next: another celebration follows one that ended by itself, and its Close works, or cannot be pressed, or cannot and it ends by itself at 1.5 s; after: how long after; swap: it gives way to that one, or is joined by it, just after the helper reads which is up, or, as soon as the helper has first asked the page anything after three seconds, is gone, or is hidden from screen readers and still on the screen, or is gone and shows another that was hidden from them all along; named: its name is a heading with a mark in it that is not read out, and not the product's label. */
-interface StandIn { ready?: number; works?: boolean; ends?: number; afterPress?: boolean; twice?: boolean; frame?: number; next?: "works" | "stuck" | "brief"; after?: number; swap?: boolean | "beside" | "gone" | "hidden" | "beneath"; named?: true }
+/** ready: when Close can be pressed; works: whether that closes it; ends: when, if ever, it ends by itself, after the press for `afterPress`; twice: two Close buttons; frame: how long each frame takes to draw; next: another celebration follows one that ended by itself, and its Close works, or cannot be pressed, or cannot and it ends by itself at 1.5 s; after: how long after; swap: it gives way to that one, or is joined by it, just after the helper reads which is up, or, as soon as the helper has first asked the page anything after three seconds, is gone, or is hidden from screen readers and still on the screen, or is gone and shows another that was hidden from them all along; named: its name is a heading with a mark in it that is not read out, and not the product's label; other: another dialog, open beside it, closes itself after half a second by a click of its own. */
+interface StandIn { ready?: number; works?: boolean; ends?: number; afterPress?: boolean; twice?: boolean; frame?: number; next?: "works" | "stuck" | "brief"; after?: number; swap?: boolean | "beside" | "gone" | "hidden" | "beneath"; named?: true; other?: boolean }
 
 /** The helper, called on a stand-in as Playwright calls it: directly, because a failure inside Playwright's own call ends the test. */
 async function reach(page: Page, o: StandIn): Promise<void> {
@@ -19,7 +19,7 @@ async function reach(page: Page, o: StandIn): Promise<void> {
   await closeCelebrations(page);
   await page.route("http://celebration.test/", (r) => r.fulfill({ contentType: "text/html", body: "<!doctype html><title>Stand-in</title>" }));
   await page.goto("http://celebration.test/");
-  await page.evaluate(({ ready = 0, works = false, ends, afterPress = false, twice = false, frame = 0, next, after = 0, swap = false, named }) => {
+  await page.evaluate(({ ready = 0, works = false, ends, afterPress = false, twice = false, frame = 0, next, after = 0, swap = false, named, other = false }) => {
     // As the real one does (stage.ts): Close takes it away during the press, and by itself it fades, out of reach, for 320 ms.
     const up = document.createElement("dialog");
     up.setAttribute("role", "dialog");
@@ -57,6 +57,13 @@ async function reach(page: Page, o: StandIn): Promise<void> {
       Object.assign(window, { __asked: () => { up.remove(); beneath.removeAttribute("aria-hidden"); } });
     } else if (swap === "hidden") Object.assign(window, { __asked: () => up.setAttribute("aria-hidden", "true") });
     else if (swap) Object.assign(window, { __looked: () => { if (!up.isConnected || up.nextSibling) return; if (swap !== "beside") up.remove(); follow(); } });
+    if (other) {
+      const beside = document.body.appendChild(document.createElement("div")), button = beside.appendChild(document.createElement("button"));
+      beside.setAttribute("role", "dialog");
+      beside.setAttribute("aria-label", "Another");
+      button.addEventListener("click", () => beside.remove());
+      setTimeout(() => button.click(), 500);
+    }
     if (ends !== undefined) setTimeout(end, ends);
     const draw = () => { for (const from = performance.now(); performance.now() - from < frame;); if (up.isConnected) requestAnimationFrame(draw); };
     if (frame) requestAnimationFrame(draw);
@@ -99,6 +106,7 @@ test("one that comes up just after three seconds has a turn of its own, and may 
 for (const [broken, o, why] of [
   ["does nothing, though the celebration starts to end by itself at that moment", { afterPress: true }, /was pressed and did not close it/],
   ["cannot be pressed, though the celebration ends by itself later and one that can be closed follows", { ready: NEVER, ends: 5_000, next: "works" }, /Timeout/],
+  ["cannot be pressed, though another dialog closes itself meanwhile,", { ready: NEVER, ends: 5_000, other: true }, /Timeout/],
   ["cannot be pressed on the one that takes the first one's place", { ready: NEVER, ends: 1_500, next: "stuck" }, /Timeout/],
   ["cannot be pressed on one that comes up just after three seconds", { ready: NEVER, ends: 1_500, next: "stuck", after: 1_700 }, /Timeout/],
   ["cannot be pressed, though the celebration goes between one question to the page after three seconds and the next,", { ready: NEVER, swap: "gone" }, /never seen to work|Timeout/],
