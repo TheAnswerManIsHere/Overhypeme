@@ -9,8 +9,8 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { celebration, closeCelebrations } from "./acceptance/purchaseKit";
 
-/** ready: when Close can be pressed; works: whether that closes it; ends: when, if ever, it ends by itself, after the press for `afterPress`; twice: two Close buttons; frame: how long each frame takes to draw; next: another celebration follows one that ended by itself, and its Close works, or cannot be pressed, or cannot and it ends by itself at 1.5 s; after: how long after; swap: it gives way to that one, or is joined by it, just after the helper reads which is up, or, as soon as the helper has first asked the page anything after three seconds, is gone, or is hidden from screen readers and still on the screen; named: its name is a heading with a mark in it that is not read out, and not the product's label. */
-interface StandIn { ready?: number; works?: boolean; ends?: number; afterPress?: boolean; twice?: boolean; frame?: number; next?: "works" | "stuck" | "brief"; after?: number; swap?: boolean | "beside" | "gone" | "hidden"; named?: true }
+/** ready: when Close can be pressed; works: whether that closes it; ends: when, if ever, it ends by itself, after the press for `afterPress`; twice: two Close buttons; frame: how long each frame takes to draw; next: another celebration follows one that ended by itself, and its Close works, or cannot be pressed, or cannot and it ends by itself at 1.5 s; after: how long after; swap: it gives way to that one, or is joined by it, just after the helper reads which is up, or, as soon as the helper has first asked the page anything after three seconds, is gone, or is hidden from screen readers and still on the screen, or is gone and shows another that was hidden from them all along; named: its name is a heading with a mark in it that is not read out, and not the product's label. */
+interface StandIn { ready?: number; works?: boolean; ends?: number; afterPress?: boolean; twice?: boolean; frame?: number; next?: "works" | "stuck" | "brief"; after?: number; swap?: boolean | "beside" | "gone" | "hidden" | "beneath"; named?: true }
 
 /** The helper, called on a stand-in as Playwright calls it: directly, because a failure inside Playwright's own call ends the test. */
 async function reach(page: Page, o: StandIn): Promise<void> {
@@ -50,7 +50,12 @@ async function reach(page: Page, o: StandIn): Promise<void> {
     document.body.append(up);
     up.showModal();
     if (swap === "gone") Object.assign(window, { __asked: () => up.remove() });
-    else if (swap === "hidden") Object.assign(window, { __asked: () => up.setAttribute("aria-hidden", "true") });
+    else if (swap === "beneath") {
+      follow();
+      const beneath = up.nextElementSibling!;
+      beneath.setAttribute("aria-hidden", "true");
+      Object.assign(window, { __asked: () => { up.remove(); beneath.removeAttribute("aria-hidden"); } });
+    } else if (swap === "hidden") Object.assign(window, { __asked: () => up.setAttribute("aria-hidden", "true") });
     else if (swap) Object.assign(window, { __looked: () => { if (!up.isConnected || up.nextSibling) return; if (swap !== "beside") up.remove(); follow(); } });
     if (ends !== undefined) setTimeout(end, ends);
     const draw = () => { for (const from = performance.now(); performance.now() - from < frame;); if (up.isConnected) requestAnimationFrame(draw); };
@@ -98,9 +103,10 @@ for (const [broken, o, why] of [
   ["cannot be pressed on one that comes up just after three seconds", { ready: NEVER, ends: 1_500, next: "stuck", after: 1_700 }, /Timeout/],
   ["cannot be pressed, though the celebration goes between one question to the page after three seconds and the next,", { ready: NEVER, swap: "gone" }, /never seen to work|Timeout/],
   ["cannot be pressed, though a window beneath hides the celebration from screen readers between the two,", { ready: NEVER, swap: "hidden" }, /never seen to work|Timeout/],
-  ["cannot be pressed, though another takes the celebration's place just after it is looked at,", { ready: NEVER, next: "works", swap: true }, /Timeout/],
+  ["cannot be pressed, though the celebration goes between the two and shows another that was beneath it all along,", { ready: NEVER, next: "works", swap: "beneath" }, /never seen to work|Timeout/],
+  ["cannot be pressed, though another takes the celebration's place just after it is looked at,", { ready: NEVER, next: "works", swap: true }, /never seen to work|Timeout/],
   ["cannot be pressed, though another opens beside it just after it is looked at,", { ready: NEVER, next: "works", swap: "beside" }, /Timeout/],
-  ["cannot be pressed, though another takes the celebration's place just after it is looked at, and its name is not written as Playwright reads it,", { ready: NEVER, next: "works", swap: true, named: true }, /Timeout/],
+  ["cannot be pressed, though another takes the celebration's place just after it is looked at, and its name is not written as Playwright reads it,", { ready: NEVER, next: "works", swap: true, named: true }, /never seen to work|Timeout/],
   ["is there twice, though the celebration ends by itself soon", { twice: true, works: true, ends: 1_000 }, /strict mode violation/],
 ] as const) {
   test(`a Close that ${broken} is a failure`, async ({ page }) => {
