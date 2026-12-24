@@ -13,6 +13,13 @@
 
 ---
 
+### 2026-12-23 · A PR keeps its test results when an unrelated locked test changes (Issue #1971, Q5)
+
+- **Decision:** David, *"q5 1"*: an unrelated new or changed locked test may first run against the combined code right after a merge, not before it. `Lock drift: disjoint` in [`overlay-declarations.md`](overlay-declarations.md) switches it on.
+- **Why:** each change to any feature's locked tests restarted every open PR that owed results, 20 times in 50 merges on 2026-12-23.
+- **Accepted with it:** two unrelated changes that clash through shared code can sit on `main` until its own run finishes. Publishing stays separate.
+- **Where the rule is:** `planning-contract.md` section 9; the reasoning is KITT's `PLAN_LOCK_DRIFT.md`.
+
 ### 2026-12-23 · A page's list of facts moves one fact at a time (Issue #2202)
 
 - **Decision:** Liked Facts and approved Submissions in Library, a creator's Facts tab and facts-only search results move one fact per swipe, wheel click, trackpad flick or key, as the Facts page does. The page scrolls normally until the facts reach the top, a scroll that began above keeps its momentum and settles on the nearest fact, and a gesture outward from the first or last fact is the page's own at once.
@@ -54,6 +61,11 @@
 - **Not settled by any page read:** none addresses customers who reach these models through fal by name, or files standing in a public repository. The terms of fal's Lyria page were not found. The risk is accepted on Claude's recommendation, because the terms read allow the use and none forbids it.
 - **Reference:** `docs/plans/PLAN_DRAWING_SHOW_LIVE.md`; `artifacts/overhype-me/src/components/ai-picture/show/`.
 - **Revisit if:** any of these terms changes, a rights holder objects, or a track is replaced (David hears the new one first).
+
+### 2026-12-23 · A HEIC is framed like any other photo, and getting one ready has a small daily limit (Issue #2189, Q2)
+- **Decision:** a HEIC the browser cannot open is made ready by the server and opens in the framing window, on Profile and in sign-up; only the framed picture is ever stored. Getting one ready is limited to 5 a day for a free member and 10 for a Legendary, counted apart from uploads.
+- **Why:** David, on the 40 and 400 drafted: "How many profile HEIC photos is anyone ever going to upload?" Uploading the whole photo first would have kept two photos and used two of the day's uploads for one picture.
+- **Reference:** [`PLAN_HEIC_FRAMING.md`](../plans/PLAN_HEIC_FRAMING.md).
 
 ### 2026-12-22 · Nobody signed in meets a CAPTCHA (Issue #1566, walk item W32)
 

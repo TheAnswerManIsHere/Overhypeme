@@ -24,6 +24,21 @@ describe("leaving", () => {
     expect(s.save).toHaveBeenCalledExactlyOnceWith("typed");
   });
 
+  it("saves words typed and left before the page has drawn again, when nothing was kept before (Issue #2224)", () => {
+    const s = store(); const h = open(s, { value: "" });
+    h.rerender({ value: "typed" });
+    h.unmount();
+    expect(s.save).toHaveBeenCalledExactlyOnceWith("typed");
+  });
+
+  it("leaves what was kept before as it is when the form is left before showing it", () => {
+    const s = store(); s.load.mockReturnValue({ value: "kept", savedAt: 1 });
+    const h = open(s, { value: "" });
+    h.unmount();
+    expect(s.save).not.toHaveBeenCalled();
+    expect(s.clear).not.toHaveBeenCalled();
+  });
+
   it("asks before Pricing when the store refuses", async () => {
     const s = store(); s.save.mockImplementation(() => { throw new Error("full"); });
     const h = open(s, { value: "" }); const ask = vi.fn(); const go = vi.fn(); const quiet = onCantSave(ask);

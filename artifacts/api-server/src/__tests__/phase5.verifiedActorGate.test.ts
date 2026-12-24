@@ -160,7 +160,7 @@ describe("the gate's exception table is the plan's", () => {
       Object.fromEntries(Object.entries(PLAN_EXCEPTIONS).map(([k, v]) => [k, [...v].sort()])),
     );
     assert.deepEqual([...MUTATING_GETS], ["GET /link/:provider"]);
-    assert.deepEqual([...ADULT_ONLY].sort(), ["POST /storage/upload-avatar", "POST /storage/upload-meme"]);
+    assert.deepEqual([...ADULT_ONLY].sort(), ["POST /storage/prepare-heic", "POST /storage/upload-avatar", "POST /storage/upload-meme"]);
   });
 
   it("every exception names a route some router declares", () => {
@@ -264,7 +264,7 @@ describe("photo uploads need an adult date of birth (plan S12, T7)", () => {
     return d.toISOString().slice(0, 10);
   }
 
-  for (const path of ["/api/storage/upload-avatar", "/api/storage/upload-meme"]) {
+  for (const path of ["/api/storage/upload-avatar", "/api/storage/upload-meme", "/api/storage/prepare-heic"]) {
     it(`${path}: refused the day before the 18th birthday, admitted on it`, async () => {
       const app = createApp();
       // Under 18 by a day is now the under-age state (launch Phase 14), refused

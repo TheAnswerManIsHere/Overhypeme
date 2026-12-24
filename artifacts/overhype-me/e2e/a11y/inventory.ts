@@ -202,6 +202,9 @@ const customer: ScanEntry[] = [
     id: "check-email", declaration: "/check-email", audience: "customer", url: "/check-email", account: "free",
     prepare: async (page) => {
       await patchUser(page, { eligibility: "unverified" });
+      // The page asks every three seconds whether the address was verified elsewhere. The real account's is, and
+      // that answer swaps the page for "You're verified" under a slow walk. A read that fails changes nothing.
+      await page.route(/\/api\/auth\/email-status$/, (r) => r.fulfill({ status: 503 }));
       await page.route(/\/api\/auth\/resend-verification$/, (r) => json(r, { success: true }));
     },
     ready: h1(/check your email/i),

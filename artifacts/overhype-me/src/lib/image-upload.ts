@@ -4,6 +4,7 @@
  */
 import { convertOrSendAsIs } from "./image-types";
 import { throwFailure } from "@/lib/failure-copy";
+import { confirmationHeaders } from "@/lib/prepareHeic";
 import { MIN_PHOTO_SHORT_SIDE_PX } from "@workspace/api-zod";
 import { assertPhotoMeetsMinimum } from "./photo-size";
 
@@ -176,7 +177,8 @@ export async function uploadUserImage(
   const res = await fetch(url, {
     method: "POST",
     credentials: "include",
-    headers: { "Content-Type": contentType },
+    // A photo confirmed when it was made ready to frame carries that answer; any other is asked about on the way out.
+    headers: { "Content-Type": contentType, ...confirmationHeaders(file) },
     body,
   });
   // A refusal is recognised by its code and status and worded by the caller through

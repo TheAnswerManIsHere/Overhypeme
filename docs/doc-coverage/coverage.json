@@ -3487,6 +3487,10 @@
       "engineering/doc-currency.md": {
         "kind": "process",
         "reason": "the weekly doc-currency procedure: a process contract"
+      },
+      "engineering/test-worth.md": {
+        "kind": "kitt",
+        "reason": "synced from KITT, which keeps it current"
       }
     }
   }

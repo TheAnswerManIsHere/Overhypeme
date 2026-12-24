@@ -108,6 +108,9 @@ at its own address, all reading `GET /facts` with a different `sort`:
   desktop a vertical touch beside the column or on the top navigation is
   the list's swipe too (PRs #1757 and #1776). A held mouse or pen button
   holds the idle snap, so dragging the scroll bar is not fought (PR #1756).
+  A control Tab or Shift+Tab reaches stays on screen (Issue #2216): the list
+  settles on that control's own card, then on the nearest, and only where the
+  control shows whole there, until the reader moves the page another way.
   While any fact's comments are open the list hands the page back to the
   wheel, keys and idle snap; a touch swipe is still the list's. Safari's
   wheel reports accelerated travel, so there a spin moves one card. Reduced

@@ -22,7 +22,7 @@ import { useRefusedPhoto } from "@/hooks/use-refused-photo";
 import { takeSpot } from "@/lib/leavingWork";
 import type { CropView } from "@/lib/photo-crop";
 import type { RefusedPhoto } from "@/lib/refusedPhotos";
-import { CHECKING_PHOTO_LABEL, ProfilePhotoRefusedError, canSendUnframed, chooseProfilePhoto, uploadUnframed } from "@/lib/profilePhotoChoice";
+import { CHECKING_PHOTO_LABEL, ProfilePhotoRefusedError, chooseProfilePhoto } from "@/lib/profilePhotoChoice";
 import { isReadOnlyNow, noteReadOnlyRefusal } from "@/lib/readOnlyNotice";
 import { ProfileCard } from "@/components/profile/ProfileGroup";
 import { PHOTO_UPLOAD_FAILED, failureCopy, throwFailure } from "@/lib/failure-copy";
@@ -257,10 +257,10 @@ export function useProfilePhoto(): ProfilePhoto {
    * Upload a ready file (the crop editor's square JPEG, or a GIF verbatim) as the
    * member's profile photo. Throws on failure, leaving the current photo in place.
    */
-  async function uploadAndSetPhoto(file: File, upload: (f: File) => Promise<string> = uploadReady): Promise<void> {
+  async function uploadAndSetPhoto(file: File): Promise<void> {
     setUploading(true);
     try {
-      const objectPath = await upload(file);
+      const objectPath = await uploadReady(file);
       // It is in their photos now, whatever the check says of it.
       held.forget();
       try {
@@ -343,24 +343,12 @@ export function useProfilePhoto(): ProfilePhoto {
     }
   }
 
-  /** The crop editor could not open the photo. A HEIC is sent whole for the server to convert (W3, Issue #1566); anything else is refused. */
-  async function handleUndecodable(file: File) {
-    if (byItself.current === file) { byItself.current = null; setCropFile(null); return; }
-    if (!canSendUnframed(file)) {
-      setCropFile(null);
-      setError("Could not process that image. Try another one.");
-      return;
-    }
-    if (isReadOnlyNow()) { setCropFile(null); noteReadOnlyRefusal(); return; }
-    try {
-      await uploadAndSetPhoto(file, uploadUnframed);
-    } catch (err: unknown) {
-      setError(messageOf(err, PHOTO_UPLOAD_FAILED));
-      setUploadFailure(err);
-      held.refused(err, file);
-    } finally {
-      setCropFile(null);
-    }
+  /** The crop editor could not open the photo, and it is not one the editor makes ready itself. */
+  function handleUndecodable(file: File) {
+    setCropFile(null);
+    // Opened by the page, not by them: it waits for them again.
+    if (byItself.current === file) { byItself.current = null; return; }
+    setError("Could not process that image. Try another one.");
   }
 
   /**
@@ -438,7 +426,9 @@ export function useProfilePhoto(): ProfilePhoto {
               startAt={framing}
               onFramed={(v) => { framed.current = v; }}
               onCancel={() => setCropFile(null)}
-              onDecodeError={() => void handleUndecodable(cropFile)}
+              onDecodeError={() => handleUndecodable(cropFile)}
+              onPrepared={setCropFile}
+              mayPrepare={byItself.current !== cropFile}
               busy={uploading}
               busyLabel={checking ? CHECKING_PHOTO_LABEL : undefined}
               error={cropError}

@@ -215,6 +215,7 @@ section from the base branch.
 - Acceptance fixture: `artifacts/overhype-me/e2e/acceptance/fixture.ts`
 - Evidence workflow: `Build`
 - Evidence artifact: `acceptance-results`
+- Lock drift: disjoint
 - Execution paths: `.github/workflows/build.yml`, `scripts/classify-ci-paths.mjs`, `scripts/acceptance-lock.mjs`, `artifacts/overhype-me/e2e/lanes.json`, `artifacts/overhype-me/e2e/lanes.mjs`, `artifacts/overhype-me/e2e/run-job.mjs`, `artifacts/overhype-me/playwright.config.ts`
 
 How it runs here:
@@ -260,6 +261,14 @@ How it runs here:
   every execution path and `.agents/acceptance/**` is heavy in
   `scripts/classify-ci-paths.mjs`. A PR the classifier calls docs-only
   touches none of them, so the gate asks it for no evidence.
+- **`Lock drift: disjoint` is safe here because every push to `main` runs every
+  locked test**, unless the merged PR's own full run already tested that exact
+  tree (`scripts/ci-reuse.mjs`); a docs-only PR never counts as one. So an
+  unrelated changed locked test that a PR did not run is run right after the
+  merge (David, Q5, 2026-12-23), and an unmet one opens the issue labelled
+  `acceptance-lock: default branch`. That issue is separate from `main is red`,
+  which closes on green jobs. A change that lets a push to `main` skip the
+  acceptance jobs for any other reason must take this line out first.
 
 ## Adding a further declaration
 
