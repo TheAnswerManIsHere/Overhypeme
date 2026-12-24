@@ -73,6 +73,8 @@ export const choosePacks = async (sessionId: string, quantity: number): Promise<
 export const leaveUnsettled = (sessionId: string) => control("POST", "/processing", sessionId);
 /** The membership this checkout bought ends now, and the server hears of it. */
 export const endMembership = (sessionId: string) => control("POST", "/cancel", sessionId);
+/** Every amount Stripe has charged the buyer of this checkout, in cents. */
+export const chargesOf = async (sessionId: string): Promise<number[]> => ((await control("GET", "/charges", sessionId)) as { amounts: number[] }).amounts;
 /** The buyer pays, without this browser's checkout page hearing of it (a bank's own page took over). */
 export const payAtTheBank = async (sessionId: string): Promise<void> => {
   await control("POST", "/pay", sessionId);

@@ -7,16 +7,19 @@
  */
 import { test, expect, obligation } from "./fixture";
 import {
-  account, BOUGHT, buy, cardForm, celebration, choose, choosePacks, deliver, endMembership, expire, FACT, footer, hypiumOf, leaveUnsettled,
-  newBrowser, newPhoto, confirmPhoto, offerSomeoneElse, OTHER_FACT, payAtTheBank, returnUrlOf, signInHere, SOON, takeOffer, tells, useUpUploads, type Person, type Purchase,
+  account, BOUGHT, buy, cardForm, celebration, chargesOf, choose, choosePacks, deliver, endMembership, expire, FACT, footer, hypiumOf, leaveUnsettled,
+  newBrowser, newPhoto, confirmPhoto, offerSomeoneElse, onScreen, OTHER_FACT, payAtTheBank, returnUrlOf, signInHere, SOON, sql, takeOffer, tells, useUpUploads, type Person, type Purchase,
 } from "./purchaseKit";
 import {
-  apart, askedForTilt, buyer, buyFrom, celebrating, contexts, FIVE, gone, heard, lean, leaveBy, listen, loud, none, onPhone, payUntouched, picture, silent, step,
+  answerTilt, apart, askedForTilt, buyer, buyFrom, celebrating, contexts, drawingLoud, FIVE, gone, heard, lean, leaveBy, listen, loud, none, onPhone, payUntouched, picture, silent, step,
 } from "./purchaseCelebrationKit";
 import type { Page } from "@playwright/test";
 
 // The stand-in card form lends the page no touch, and the browser keeps its own rule about sound.
 test.use({ launchOptions: { args: ["--autoplay-policy=document-user-activation-required"], executablePath: process.env["E2E_CHROMIUM_PATH"] || undefined } });
+
+// Every test has accounts and checkouts of its own.
+test.describe.configure({ mode: "parallel" });
 
 test.beforeAll(() => offerSomeoneElse());
 
@@ -24,6 +27,8 @@ const id = (page: Page, testId: string) => page.getByTestId(testId);
 const at = async (page: Page, path: string): Promise<void> => { await expect.poll(() => { const u = new URL(page.url()); return u.pathname + u.search; }, SOON).toBe(path); };
 const overhypePage = `/facts/${FACT}/overhype`;
 const searched = "/search?q=forklift";
+/** A pack and a month of Legendary, as sold today. */
+const CENTS = [299, 499];
 /** Monthly, then it ends, so the same member can go Legendary again. */
 async function goLegendaryAgain(person: Person, what: Purchase = "monthly"): Promise<string> {
   await buyFrom(person.page, searched, what);
@@ -142,21 +147,27 @@ test("any five packs' celebrations in a row are five different ones, whatever el
   });
 });
 
-test("going Legendary five times shows five different celebrations, and another account in the same browser has turns of its own", async ({ browser }) => {
+test("any five Legendary celebrations in a row are five different ones, and two accounts taking turns in one browser each have turns of their own", async ({ browser }) => {
   test.setTimeout(240_000);
   const person = await buyer(browser, "cel-turns-l");
   await person.page.goto(searched);
   await obligation("PI-3", async () => {
     const seen: string[] = [];
-    for (let i = 0; i < 5; i++) seen.push(await goLegendaryAgain(person, i % 2 ? "annual" : "monthly"));
-    expect([...seen].sort()).toEqual(FIVE);
-    const second = account("cel-turns-2");
-    await person.context.clearCookies();
-    await person.page.goto("/login");
-    await signInHere(person.page, second);
-    const theirs: string[] = [];
-    for (let i = 0; i < 5; i++) { await buyFrom(person.page, searched, "pack"); theirs.push(await celebrating(person.page)); await leaveBy(person.page).click(); }
-    expect([...theirs].sort()).toEqual(FIVE);
+    for (let i = 0; i < 6; i++) seen.push(await goLegendaryAgain(person, i % 2 ? "annual" : "monthly"));
+    for (let i = 0; i + 5 <= seen.length; i++) expect([...seen.slice(i, i + 5)].sort(), `five in a row from ${i}: ${seen.join(", ")}`).toEqual(FIVE);
+    const packs = async (n: number) => {
+      const shown: string[] = [];
+      for (let i = 0; i < n; i++) { await buyFrom(person.page, searched, "pack"); shown.push(await celebrating(person.page)); await leaveBy(person.page).click(); }
+      return shown;
+    };
+    const signInAs = async (email: string) => { await person.context.clearCookies(); await person.page.goto("/login"); await signInHere(person.page, email); };
+    // The other account's one pack, of the same kind, takes none of the first's turns.
+    const mine = await packs(2);
+    await signInAs(account("cel-turns-2"));
+    await packs(1);
+    await signInAs(person.email);
+    mine.push(...await packs(3));
+    expect([...mine].sort(), mine.join(", ")).toEqual(FIVE);
   });
 });
 
@@ -208,7 +219,8 @@ test("it is heard from the start with no touch inside it, and silent the moment 
   await obligation("PI-5", async () => {
     await buyFrom(page, null, "monthly");
     await celebrating(page);
-    await heard(page);
+    // The finale is seconds away, so this is the opening's own sound.
+    await heard(page, 3_000);
     await expect(celebration(page)).not.toContainText(/tap for sound/i);
     await leaveBy(page).click();
     await silent(page);
@@ -314,14 +326,21 @@ for (const [who, phone] of [["with reduced motion", { reducedMotion: true }], ["
   test(`${who}, a still says the same, with the same sound, mute and ways to leave`, async ({ browser }) => {
     const { page } = await buyer(browser, "cel-still", phone);
     await page.goto(searched);
+    const said = await listen(page);
     await obligation("PI-8", async () => {
       await buyFrom(page, null, "monthly");
       await celebrating(page);
       await expect(celebration(page).locator("canvas")).toHaveCount(0);
       for (const word of [/you're legendary/i, /casey tester/i, /20 Hy every month/i]) await expect(celebration(page)).toContainText(word);
       await expect(celebration(page).getByText("LEGENDARY", { exact: true })).toBeVisible();
-      await expect(celebration(page).getByRole("button", { name: "Mute" })).toBeVisible();
+      const mute = celebration(page).getByRole("button", { name: "Mute" });
       await heard(page);
+      await mute.click();
+      await expect(mute).toHaveAttribute("aria-pressed", "true");
+      await silent(page);
+      await mute.click();
+      await expect(mute).toHaveAttribute("aria-pressed", "false");
+      expect((await said()).filter((s) => /you're legendary/i.test(s)), "a screen reader is told once").toHaveLength(1);
       await leaveBy(page).click();
       await gone(page, 600);
       await tells(page, BOUGHT.monthly);
@@ -368,7 +387,8 @@ test("a screen reader is told once what was bought, played out or left early, an
     const legendary = await told(/you're legendary/i);
     expect(legendary, "played out").toHaveLength(1);
     expect(legendary[0]).toMatch(/20 Hy every month/);
-    expect(await page.evaluate(() => !!document.activeElement?.closest("dialog"))).toBe(false);
+    const focused = () => page.evaluate(() => { const e = document.activeElement; return !!e && e !== document.body && !e.closest("dialog"); });
+    await expect.poll(focused, { message: "focus is on the page again, not nowhere", ...SOON }).toBe(true);
     await footer(page);
     await buyPackHere(page);
     await celebrating(page);
@@ -377,6 +397,7 @@ test("a screen reader is told once what was bought, played out or left early, an
     await tells(page, /10 Hy added/);
     await page.waitForTimeout(1_500);
     expect(await told(/10 Hy added/), "left early").toHaveLength(1);
+    expect(await focused(), "and after leaving early").toBe(true);
   });
 });
 /** On Pricing already, without leaving this document. */
@@ -407,10 +428,10 @@ test("each of the five answers a touch and a lean, and a tap in the invited mome
       const after = await picture(page);
       await page.mouse.up();
       // Into the invited moment, and one tap there.
-      for (let n = 0; n < 60 && !(await celebration(page).getByText("Now!").isVisible()); n++) await step(page, 1);
-      const invited = await celebration(page).getByText("Now!").isVisible();
+      for (let n = 0; n < 60 && !(await celebration(page).getByText(/now!/i).isVisible()); n++) await step(page, 1);
+      const invited = await celebration(page).getByText(/now!/i).isVisible();
       if (label === "touching") { await tap(page, 160, 320); await step(page, 3); await page.waitForTimeout(260); await step(page, 3); }
-      out[which] = { calm, after, finale: invited && !(await celebration(page).getByText("Now!").isVisible()) && before === 1 };
+      out[which] = { calm, after, finale: invited && !(await celebration(page).getByText(/now!/i).isVisible()) && before === 1 };
       await leaveBy(page).click();
     }
     return out;
@@ -423,8 +444,20 @@ test("each of the five answers a touch and a lean, and a tap in the invited mome
         const calm = apart(still[which]!.calm, other.calm), moved = apart(still[which]!.after, other.after);
         expect(moved, `${which} answers a ${hand}: ${moved.toFixed(2)}, against ${calm.toFixed(2)} before it`).toBeGreaterThan(Math.max(0.6, calm * 2.5));
       }
-      expect(touching[which]!.finale, `${which}: a tap at "Now!" sets off the finale`).toBe(true);
+      expect(touching[which]!.finale, `${which}: a tap when invited sets off the finale`).toBe(true);
     }
+  });
+});
+
+test("a tap in the invited moment brings Legendary's finale, and so its end, forward", async ({ browser }) => {
+  const { page } = await buyer(browser, "cel-finale");
+  await page.goto(searched);
+  await obligation("PI-11", async () => {
+    await buyFrom(page, null, "monthly");
+    const invited = celebration(page).getByText(/now!/i);
+    const length = await lasted(page, async () => { await expect(invited).toBeVisible(SOON); await tap(page); await expect(invited).toBeHidden(); });
+    // Untouched it is about 12.5 seconds: the cue comes near 6, and a finale tapped for then ends near 10.6.
+    expect(length).toBeGreaterThan(9); expect(length).toBeLessThan(11.7);
   });
 });
 
@@ -442,8 +475,15 @@ test("Legendary asks about motion on the first touch and stops its story while t
     await payUntouched(page);
     await celebrating(page);
     await expect(celebration(page)).toContainText(/motion/i);
+    const from = Date.now();
     await tap(page);
     await expect.poll(() => askedForTilt(page)).toBeGreaterThan(0);
+    // The question stays up for longer than what is left of the story, and none of it is missed behind it.
+    await page.waitForTimeout(12_000);
+    await expect(celebration(page).getByText(/now!/i)).toBeHidden();
+    await answerTilt(page);
+    await gone(page);
+    expect((Date.now() - from) / 1000).toBeGreaterThan(21);
   });
 });
 
@@ -459,9 +499,15 @@ test("the return is W17's in full, after it ends and when the page is reloaded d
   await obligation("MNC-1", async () => {
     await buy(page, "monthly");
     await celebrating(page);
+    const kept = id(page, "watermark-checkbox"), where = async () => (await kept.boundingBox())!.y;
+    await onScreen(kept);
+    await page.waitForTimeout(500);
+    const brought = await where();
     await page.mouse.move(160, 300); await page.mouse.wheel(0, 900); await tap(page);
     await gone(page);
     await stillHalfMadeForSam(page);
+    expect(Math.abs(await where() - brought), "the page beneath was not moved").toBeLessThan(5);
+    await onScreen(kept);
     await expect(id(page, "ai-picture-style"), "nothing chosen for them").toHaveValue("");
     await buyFrom(page, null, "pack");
     await celebrating(page);
@@ -601,6 +647,25 @@ test("nothing celebrates a payment that is abandoned, expired or not yet settled
     await none(page, 4_000);
   });
 });
+
+test("a membership that is over before the buyer is back celebrates nothing, though the account is Legendary another way", async ({ browser }) => {
+  const person = await buyer(browser, "cel-otherwise");
+  const { page } = person;
+  await page.goto(searched);
+  await obligation("MNC-3", async () => {
+    await goLegendaryAgain(person);
+    await page.goto(searched); await footer(page); await choose(page, "monthly"); await cardForm(page);
+    await payAtTheBank(person.session);
+    await endMembership(person.session);
+    sql(`INSERT INTO membership_entitlements (user_id, source_type, lifecycle_status, granted_by_admin_label, grant_reason, source_state_as_of)
+           SELECT id, 'admin_grant', 'active', 'acceptance', 'acceptance', 1 FROM users WHERE email = :'email';
+         UPDATE users SET membership_tier = 'legendary', legendary_since = now() WHERE email = :'email';`, { email: person.email });
+    await page.reload();
+    await at(page, searched);
+    await none(page, 4_000);
+  });
+});
+
 async function buyUnsettled(person: Person): Promise<void> {
   await person.page.goto(searched); await footer(person.page); await choose(person.page, "pack"); await cardForm(person.page);
   await leaveUnsettled(person.session);
@@ -663,6 +728,15 @@ test("Profile's typed edits are neither asked about nor lost by leaving the cele
     await expect(asks).toHaveCount(0);
     expect(new URL(page.url()).pathname).toBe("/profile");
     await expect(page.locator("#profile-first-name")).toHaveValue("Cassandra");
+    // Back before any touch: some browsers let it leave the page (Q9), and then Profile asks as it always does.
+    await buyFrom(page, null, "pack");
+    await celebrating(page);
+    await page.evaluate(() => { history.back(); });
+    await gone(page, 3_000);
+    await page.waitForTimeout(500);
+    if (await asks.isVisible()) await asks.click();
+    expect(new URL(page.url()).pathname).toBe("/profile");
+    await expect(page.locator("#profile-first-name")).toHaveValue("Cassandra");
     // The guard itself is as it was: a Back that would leave the page still asks.
     await page.evaluate(() => { history.back(); });
     await expect(asks).toBeVisible();
@@ -707,6 +781,19 @@ test("the photo crop W17 reopens is there, framed and usable, after the celebrat
   useUpUploads(person.email);
   await page.goto("/profile");
   await page.locator('input[type="file"]').first().setInputFiles(newPhoto());
+  // Framed their own way, not as it opens.
+  const framing = () => id(page, "photo-crop-preview").evaluate((el) => {
+    const small = document.createElement("canvas"), g = small.getContext("2d")!;
+    small.width = small.height = 24;
+    g.drawImage(el as HTMLCanvasElement, 0, 0, 24, 24);
+    return [...g.getImageData(0, 0, 24, 24).data];
+  });
+  await expect.poll(async () => (await framing()).some((v) => v > 0)).toBe(true);
+  const opened = await framing();
+  for (let i = 0; i < 4; i++) await page.getByRole("button", { name: "Zoom in" }).click();
+  await page.waitForTimeout(300);
+  const framed = await framing();
+  expect(apart(opened, framed), "zooming changed the framing").toBeGreaterThan(3);
   await id(page, "photo-crop-confirm").click();
   await confirmPhoto(page);
   await id(page, "limit-offer-cta").click();
@@ -721,6 +808,7 @@ test("the photo crop W17 reopens is there, framed and usable, after the celebrat
     await page.keyboard.press("Escape");
     await gone(page, 600);
     await expect(crop).toBeVisible(SOON);
+    await expect.poll(async () => apart(await framing(), framed), { message: "framed as they left it", ...SOON }).toBeLessThan(1);
     await id(page, "photo-crop-confirm").click();
     await confirmPhoto(page);
     await expect(crop).toHaveCount(0, SOON);
@@ -747,28 +835,40 @@ test("one charge and one grant for each purchase, and a membership's late Hypium
     await celebrating(page);
     expect(hypiumOf(person.email)).toBe(30);
     expect(person.sessions).toHaveLength(2);
+    expect((await chargesOf(person.session)).sort((a, b) => a - b), "Stripe charged for the month and the pack, once each").toEqual(CENTS);
   });
 });
 
-test("a picture still being drawn beneath it is silent, keeps its progress, and moves on only after it has gone", async ({ browser }) => {
+test("a picture still being drawn beneath it is silent, keeps its progress and a change of mute, and moves on only after it has gone", async ({ browser }) => {
+  test.setTimeout(150_000);
   const { page } = await buyer(browser, "cel-drawing", {}, { hypium: 5 });
-  const music: string[] = [];
-  page.on("request", (r) => { if (/\/show\/audio\/.*\.mp3/.test(r.url()) && r.resourceType() !== "script") music.push(r.url()); });
   const drawing = await drawOne(page);
-  const progress = id(page, "ai-picture-drawing-progress"), goOn = id(page, "ai-picture-continue");
+  const progress = id(page, "ai-picture-drawing-progress"), goOn = id(page, "ai-picture-continue"), drawingMute = id(page, "ai-picture-show-mute");
+  const bar = () => id(page, "ai-picture-bar").evaluate((el) => parseFloat((el as HTMLElement).style.width));
+  // Its music really is playing, and really is heard by this test, before anything is bought.
+  await page.locator("canvas").first().click();
+  await expect.poll(() => drawingLoud(page), { message: "the drawing screen's own music", ...SOON }).toBeGreaterThan(0.001);
+  const drawnSoFar = await bar();
   await obligation("MNC-10", async () => {
-    await buyFrom(page, null, "pack");
+    await buyFrom(page, null, "monthly");
     await celebrating(page);
-    const during = music.length;
+    // What was heard before it began leaves the listener's memory first.
+    await page.waitForTimeout(900);
+    for (let i = 0; i < 12; i++) {
+      expect(await drawingLoud(page), `silent beneath the celebration, listen ${i}`).toBeLessThan(0.0003);
+      await page.waitForTimeout(250);
+    }
+    expect(await bar(), "it went on being drawn").toBeGreaterThan(drawnSoFar);
+    await celebration(page).getByRole("button", { name: "Mute" }).click();
     drawing.finish();
     // Held open well past the moment the drawing screen would have moved on.
     await page.mouse.move(160, 300); await page.mouse.down();
     await page.waitForTimeout(16_000);
     await at(page, drawing.address);
     await expect(progress).toBeVisible();
-    expect(music.length, "no music of its own under the celebration").toBe(during);
     await page.mouse.up();
     await gone(page);
+    await expect(drawingMute).toHaveAttribute("aria-pressed", "true");
     await expect(id(page, "ai-picture-stage-done")).toHaveAttribute("aria-current", "step");
     await expect(goOn).toContainText(/Continue \((10|9|8)\)/, SOON);
   });
