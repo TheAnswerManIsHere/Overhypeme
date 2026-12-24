@@ -23,6 +23,8 @@ export interface Phone {
   noWebgl?: boolean;
   /** Hold sound until a touch, whatever came before, as a phone does on a page it has only just loaded. */
   soundNeedsTouch?: boolean;
+  /** Only an audio session started inside a press is ever heard, as on an iPhone: the page having been touched is not enough. */
+  soundNeedsPress?: boolean;
   /** Ask before tilt, as an iPhone does. The question stays up until `answerTilt`. */
   tiltPrompt?: boolean;
   reducedMotion?: boolean;
@@ -114,13 +116,15 @@ function install(o: Phone): void {
   }
 
   // Everything that reaches the speakers, whichever context it came from.
-  const Real = window.AudioContext, ears: AnalyserNode[] = [], recorded = new WeakSet<BaseAudioContext>();
+  const Real = window.AudioContext, ears: AnalyserNode[] = [], pressed = new WeakSet<BaseAudioContext>(), recorded = new WeakSet<BaseAudioContext>();
+  let pressing = false;
+  const may = (a: BaseAudioContext) => kit.allowed && (!o.soundNeedsPress || pressed.has(a));
   class Counted extends Real {
-    constructor(opts?: AudioContextOptions) { super(opts); kit.contexts++; if (!kit.allowed) void super.suspend(); }
-    override get state() { return kit.allowed ? super.state : "suspended"; }
+    constructor(opts?: AudioContextOptions) { super(opts); kit.contexts++; if (!may(this)) void super.suspend(); }
+    override get state() { return may(this) ? super.state : "suspended"; }
     /** The drawing screen plays recordings; a celebration's sounds are made in code. That tells whose sound it is. */
     override decodeAudioData(...a: Parameters<AudioContext["decodeAudioData"]>) { recorded.add(this); return super.decodeAudioData(...a); }
-    override resume() { return kit.allowed ? super.resume() : new Promise<void>(() => { /* held until a touch */ }); }
+    override resume() { if (pressing) pressed.add(this); return may(this) ? super.resume() : new Promise<void>(() => { /* held until a touch */ }); }
   }
   Object.assign(window, { AudioContext: Counted, webkitAudioContext: Counted });
   const connect = AudioNode.prototype.connect as (this: AudioNode, ...a: unknown[]) => unknown;
@@ -139,7 +143,7 @@ function install(o: Phone): void {
   };
   // How long after it appeared a celebration was first heard, however late the test asks.
   window.setInterval(() => { if (kit.shown && kit.heardAfter === null && kit.loud() > 0.002) kit.heardAfter = performance.now() - kit.shown; }, 50);
-  for (const t of ["pointerup", "click", "keydown"]) window.addEventListener(t, () => { kit.allowed = true; }, true);
+  for (const t of ["pointerup", "click", "keydown"]) window.addEventListener(t, () => { kit.allowed = pressing = true; setTimeout(() => { pressing = false; }); }, true);
 
   for (const E of [window.DeviceOrientationEvent, window.DeviceMotionEvent] as unknown as Array<{ requestPermission?: () => Promise<string> }>) {
     if (o.tiltPrompt) E.requestPermission = () => { kit.asked++; return new Promise((yes) => { const was = kit.answer; kit.answer = () => { was(); yes("granted"); }; }); };

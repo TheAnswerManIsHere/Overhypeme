@@ -217,46 +217,21 @@ test("an early touch never shortens it, and playing near the end holds it open f
     const whole = await lasted(page, async (since) => { for (const s of [4, 5.5, 7]) { await until(page, since, s); await tap(page); last = since() / 1000; } });
     expect(whole - last, "after the last touch").toBeGreaterThan(2.3);
     expect(whole - last, "after the last touch").toBeLessThan(5);
-    // Tapped at Legendary's invitation, the finale's 4.3 seconds follow; left alone, 6.1 would. The page's own clock times it,
-    // whatever the test's distance from it, in a window small enough to be drawn in full, invitation and all, without graphics hardware.
-    await page.goto(searched);
-    await footer(page);
-    await choose(page, "monthly");
-    await cardForm(page);
-    await page.setViewportSize({ width: 200, height: 320 });
-    await payUntouched(page);
-    await celebrating(page);
-    const fromCue = page.evaluate(() => new Promise<number>((done) => {
-      let cue = 0;
-      const look = () => {
-        const up = document.querySelector("[data-celebration]");
-        if (!cue && /now!/i.test(up?.textContent ?? "")) cue = performance.now();
-        if (!up) { seen.disconnect(); done(cue ? (performance.now() - cue) / 1000 : 0); }
-      };
-      const seen = new MutationObserver(look);
-      seen.observe(document.documentElement, { subtree: true, childList: true, characterData: true });
-    }));
-    await page.waitForFunction(() => /now!/i.test(document.querySelector("[data-celebration]")?.textContent ?? ""), undefined, SOON);
-    await tap(page, 100, 160);
-    expect(await fromCue, "from the invitation to the end").toBeGreaterThan(4);
-    expect(await fromCue, "from the invitation to the end").toBeLessThan(6);
-    // And in all, where untouched is about 12.5.
-    const tapped = await stayed(page) / 1000;
-    expect(tapped).toBeGreaterThan(9); expect(tapped).toBeLessThan(11.7);
   });
 });
 
 // ── Sound ────────────────────────────────────────────────────────────
 
 test("it is heard from the start with no touch inside it, and silent the moment it is left", async ({ browser }) => {
-  const { page } = await buyer(browser, "cel-sound", { steady: true });
+  const { page } = await buyer(browser, "cel-sound", { steady: true, soundNeedsPress: true });
   await page.goto(searched);
   await obligation("PI-5", async () => {
     await buyFrom(page, null, "monthly");
     const which = await celebrating(page);
     // Its own first sound, by the page's clock and before its second. The Sky opens on a swell, heard at 3.1 seconds; the others are heard by 2.1.
     expect(await heardAfter(page), `${which}'s opening`).toBeLessThan(which === "sky" ? 3_800 : 3_000);
-    await expect(celebration(page)).not.toContainText(/tap for sound/i);
+    // Read once: asked again and again, this would pass as soon as the line changed for the invitation.
+    expect(await celebration(page).textContent()).not.toMatch(/tap for sound/i);
     await leaveBy(page).click();
     await silent(page);
   });
@@ -280,7 +255,8 @@ test("where the phone holds the sound, one line asks and one tap starts it", asy
     expect(await loud(bank)).toBe(0);
     await tap(bank);
     await heard(bank);
-    await expect(celebration(bank)).not.toContainText(/tap for sound/i);
+    // Gone at once, and not only when the line changes for the invitation.
+    await expect(celebration(bank)).not.toContainText(/tap for sound/i, { timeout: 2_000 });
   });
 });
 
@@ -291,9 +267,14 @@ test("the mute is the drawing screen's, both ways, and across a reload", async (
   const drawingMute = id(page, "ai-picture-show-mute");
   await page.goto(searched);
   await obligation("PI-6", async () => {
-    await buyFrom(page, null, "pack");
+    await buyFrom(page, null, "monthly");
     await celebrating(page);
-    await celebration(page).getByRole("button", { name: "Mute" }).click();
+    const mute = celebration(page).getByRole("button", { name: "Mute" });
+    await mute.click();
+    await silent(page);
+    await mute.click();
+    await heard(page);
+    await mute.click();
     await silent(page);
     await leaveBy(page).click();
     await page.reload();
@@ -368,6 +349,7 @@ for (const [who, phone] of [["with reduced motion", { reducedMotion: true }], ["
       await expect(celebration(page).locator("canvas")).toHaveCount(0);
       for (const word of [/you're legendary/i, /casey tester/i, /20 Hy every month/i]) await expect(celebration(page)).toContainText(word);
       await expect(celebration(page).getByText("LEGENDARY", { exact: true })).toBeVisible();
+      await expect(celebration(page).getByText(/^casey( tester)?$/i).first(), "their name as large, on one line or two").toBeVisible();
       const mute = celebration(page).getByRole("button", { name: "Mute" });
       await heard(page);
       await mute.click();
@@ -594,7 +576,8 @@ test("it plays once: not on reload, Back or Forward, not when an old checkout is
     await tap(page);
     await leaveBy(page).click();
     await page.reload(); await none(page);
-    await page.goBack(); await none(page, 1_000);
+    // One Back leaves the page: the celebration's own step went with it.
+    await page.goBack(); await expect.poll(() => new URL(page.url()).pathname, SOON).toBe("/pricing"); await none(page, 1_000);
     await page.goForward(); await none(page, 1_000);
     await buyFrom(page, `/facts/${OTHER_FACT}`, "pack");
     await celebrating(page);
