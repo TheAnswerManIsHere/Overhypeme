@@ -37,6 +37,6 @@ The **Include Overhype.me watermark** box adds a small overhype.me mark to your 
 
 If it's your meme, you'll see **Share** (or **Make it public to share** while it's private), **Download**, the public or private switch, **Max it** (Legendary; see *What is "Max it"?* in the Overhypes help) and **Delete**. A meme made on your photo also offers **Overhype it**. Tap the meme to see it full screen; once it's maxed, the full-screen view and the download are the larger version, with a **Maxed** label.
 
-On a phone or tablet you can choose **Send the link** and **Share the picture**. Each opens your phone's own list of apps. A picture goes out without its link.
+On a phone or tablet, sharing starts with **Send the link** and **Share the picture**. Each opens your phone's own list of apps. A picture goes out without its link. On a computer you get **Copy link**, a button for each network, and a download. Anyone can share a public one or download it there, signed in or not.
 
 On someone else's meme, **Make your own** starts one of your own from the same fact. Deleted memes go to **Recently Deleted** in your [Library](https://overhype.me/library), where you can restore them.
