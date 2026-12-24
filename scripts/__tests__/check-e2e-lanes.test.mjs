@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 
 import { problems, specFilter, specPattern } from "../../artifacts/overhype-me/e2e/lanes.mjs";
-import { check } from "../check-e2e-lanes.mjs";
+import { check, staleEvidence } from "../check-e2e-lanes.mjs";
 
 const lanes = () => ({
   jobs: {
@@ -72,6 +72,33 @@ test("a spec's pattern and filter match it and not a longer name beside it", () 
   const odd = new RegExp(specFilter("a+b(1)\\[x].spec.ts"));
   assert.ok(odd.test("/w/e2e/a+b(1)\\[x].spec.ts"));
   assert.ok(!odd.test("/w/e2e/aab1x.spec.ts"));
+});
+
+test("a part of the acceptance evidence that a re-run would leave beside the old one is refused", () => {
+  const workflow = (overwrite) => `
+      - name: Upload the acceptance results
+        uses: actions/upload-artifact@v6
+        with:
+          name: acceptance-results-\${{ matrix.shard }}
+          # overwrite: true
+          path: out/
+${overwrite}      - name: Upload traces
+        uses: actions/upload-artifact@v6
+        with:
+          name: traces
+      - name: Join
+        uses: actions/upload-artifact/merge@v6
+        with:
+          name: acceptance-results
+          pattern: acceptance-results-*
+`;
+  assert.deepEqual(staleEvidence(workflow("          overwrite: true\n")), []);
+  for (const bad of ["", "          overwrite: false\n"]) {
+    const found = staleEvidence(workflow(bad));
+    assert.equal(found.length, 1);
+    assert.match(found[0], /acceptance-results-.*needs `overwrite: true`/);
+  }
+  assert.match(staleEvidence("      - run: echo\n")[0], /no upload found/);
 });
 
 test("the repository's own classification is sound", () => {
