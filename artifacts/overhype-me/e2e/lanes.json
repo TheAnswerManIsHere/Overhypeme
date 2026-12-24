@@ -33,10 +33,6 @@
       "runs": "build.yml, E2E Smoke (billing-auth-capture): the production-mode stack (5174/8081), mail captured to a directory",
       "ci": true
     },
-    "loop": {
-      "runs": "build.yml, E2E Smoke (billing-auth-capture): the production-mode stack (5174/8081)",
-      "ci": true
-    },
     "capture": {
       "runs": "build.yml, E2E Smoke (billing-auth-capture): the acceptance launcher's serve mode (5180/8090)",
       "ci": true
@@ -491,13 +487,6 @@
       "reason": "Signs in as its worker's own copy of the ordinary accounts and writes nothing the server keeps: the rest of its data is stubbed in the browser.",
       "jobs": [
         "screens-member"
-      ]
-    },
-    "loopJourney.spec.ts": {
-      "lane": "parallel",
-      "reason": "Signs up its own new accounts with unique addresses from its worker's part of the invite pool; its tests run in order on one worker (serial describe).",
-      "jobs": [
-        "loop"
       ]
     },
     "memberHelp.spec.ts": {
