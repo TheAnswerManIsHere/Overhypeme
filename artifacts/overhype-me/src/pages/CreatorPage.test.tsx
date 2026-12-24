@@ -77,6 +77,14 @@ describe("the creator page", () => {
     expect(screen.queryByTestId("load-more")).toBeNull();
   });
 
+  it("carries the Legendary mark beside the name only when the server says so (Phase 17, increment 5)", async () => {
+    for (const legendary of [true, false]) {
+      renderAt("/@chuck", (url) => (url === "/api/creators/chuck" ? ok({ creator: creator({ legendary }) }) : ok({ kind: "memes", items: [], next: null })));
+      expect(within(await screen.findByTestId("creator-name")).queryAllByTestId("legendary-mark")).toHaveLength(legendary ? 1 : 0);
+      cleanup();
+    }
+  });
+
   it("says nothing public yet when there is nothing, and lists nothing", async () => {
     renderAt("/@chuck", () => ok({ creator: creator({ counts: { memes: 0, overhypes: 0, facts: 0 }, reactionsReceived: 0, pronouns: null }) }));
     expect((await screen.findByTestId("creator-empty")).textContent).toMatch(/^Nothing (public here|to see) yet\./);

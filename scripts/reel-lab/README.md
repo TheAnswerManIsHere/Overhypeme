@@ -30,6 +30,7 @@ while they are empty, `send` refuses.
    engine's own sound under the voice.
 7. **View** (`page.mjs`). A blind page, clips lettered in a new order per gag
    and lined up by beat. The key is written outside the page's folder.
+   `page <clips folder> <new folder>` builds it from real clips.
 
 ## Running it
 
@@ -57,3 +58,10 @@ check, by David's decision of 2026-12-24.
 The beats file for `edit` is
 `{ "by": "eye", "proof": 2.4, "reaction": 6.1, "speech": 4.6 }`, in seconds in the
 clip as it arrived, `speech` only where the star has a line.
+
+## Round one
+
+`round-one/` holds what the clips themselves cannot say: the beats marked by eye,
+how long each clip took to come back, and the key to the letters. **Do not open or
+quote `key.json` to David before he has scored the page.** The money is in
+`ledger.jsonl`.
