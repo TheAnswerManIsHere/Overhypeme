@@ -193,6 +193,32 @@ the exact minimum size (`photo-crop.test.ts`). Also a phone photo stored
 sideways: the browser turns it upright by itself, and did even when asked not
 to, so the test proved the browser.
 
+### Public screens, `publicScreens` (2026-12-24): 19 tests became 6
+
+29 faults. 19 tests took 210 seconds of test time on one machine; the 6 take 55.
+
+| Kept, because nothing cheaper notices | Faults |
+|---|---|
+| The Facts tabs stay pinned and uncovered down a long list, desktop and phone | not pinned; pinned under the top bar, at each width |
+| A fact whose only meme is yours says so | the page always saying it has none |
+| Signed out, a fact's page has its memes, no Mine tab, and more facts | the Mine tab shown; more facts missing |
+| A meme's picture is whole and as large as the space allows, its details beside it | cropped; taller than the window; in one column |
+| A maxed meme says so, and opens the larger file | no label; the page's own file opened |
+| The four legal links are on a page, the welcome screen and the not-found page, on a phone | the shared footer's gone; the welcome screen's gone |
+
+**The Facts tabs test could not notice them scrolling away**: Playwright
+scrolled each tab back into view before it was checked. It reads where they are
+now.
+
+Held elsewhere, and removed: each tab's order and address, a picked hashtag
+(`Home.*.test.tsx`); the name's colour (`HighlightedFactText.test.tsx`); the
+meme picture's description (`MemePage.test.tsx`); Max it's offer
+(`MemeMaxIt.test.tsx`); the Private button (`VisibilityToggle.test.tsx`); the
+visit-counting notice (`AnalyticsNotice.test.tsx`); the old Top Facts address,
+and each legal page opening (`a11yGuard`); a builder's address signed out being
+Create account (`aiPictureFlow`, which notices both its faults). That
+`/hashtags` is not a page is held by nothing, and needs nothing.
+
 ### Profile, `profileRedesign` (2026-12-24): 38 tests became 5
 
 27 faults. Every test ran twice, at a desktop and a phone width. 38 tests took

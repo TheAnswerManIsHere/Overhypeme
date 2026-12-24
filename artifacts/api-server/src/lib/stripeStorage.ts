@@ -3,6 +3,7 @@ import { usersTable, membershipHistoryTable } from "@workspace/db/schema";
 import { eq, desc, sql, and, gte, isNull } from "drizzle-orm";
 import { effectiveTierForRow, effectiveTierPredicate } from "./membershipState";
 import { expectedAccountIdFor } from "./stripeAccountGuard.js";
+import { stripeMigrationsSettled } from "./stripeInit.js";
 import { classifyPrice, type ClassifiablePrice, type ClassifiableProduct } from "./stripeCatalogue/definition.js";
 
 // Membership history events that indicate the user lost Legendary access
@@ -78,6 +79,7 @@ export class StripeStorage {
     const user = await this.getUserById(userId);
     if (!user?.stripeCustomerId) return null;
 
+    await stripeMigrationsSettled();
     const result = subscriptionId
       ? await db.execute(
           sql`SELECT s.* FROM stripe.subscriptions s
@@ -207,6 +209,9 @@ export class StripeStorage {
   async listProductsWithPrices(liveMode: boolean = false) {
     const accountId = expectedAccountIdFor(liveMode);
     if (!accountId) return [];
+    // A read that meets the migrations on a new database deadlocks with them,
+    // and Postgres may undo the migration (Issue #2263).
+    await stripeMigrationsSettled();
     const result = await db.execute(
       sql`SELECT
             p.id as product_id,
