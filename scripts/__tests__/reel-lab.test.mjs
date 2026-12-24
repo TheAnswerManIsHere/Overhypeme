@@ -11,7 +11,7 @@ import { committedUsd, hold, readLedger, settle } from "../reel-lab/ledger.mjs";
 import { checkReading } from "../reel-lab/coldread.mjs";
 import { analyse, compareCuts } from "../reel-lab/arrive.mjs";
 import { planEdit } from "../reel-lab/edit.mjs";
-import { letters, viewingPage } from "../reel-lab/page.mjs";
+import { clipId, letters, viewingPage } from "../reel-lab/page.mjs";
 
 // Money: the ledger is the only way to a send.
 
@@ -59,6 +59,23 @@ test("the budget counts a clip at its ceiling until the bill is known, and a fai
   assert.equal(committedUsd(readLedger(a.file)), 2);
   hold({ ...a, clip: "g1-magi2" });
   assert.throws(() => hold({ ...a, clip: "g1-kling4" }), /budget/);
+});
+
+test("a bill learned after a take closed is counted once, and reopens nothing", () => {
+  for (const [state, bill] of [["done", 0.5], ["failed", 0]]) {
+    const a = ask();
+    const { take } = hold(a);
+    settle({ file: a.file, take, state: "sent", requestId: "r", now: "t" });
+    settle({ file: a.file, take, state, now: "t" });
+    assert.equal(committedUsd(readLedger(a.file)), 2);
+    assert.throws(() => settle({ file: a.file, take, state, now: "t" }), /cannot become/);
+    assert.throws(() => settle({ file: a.file, take, state: state === "done" ? "failed" : "done", billedUsd: bill, now: "t" }), /cannot become/);
+    const closed = settle({ file: a.file, take, state, billedUsd: bill, now: "t" });
+    assert.equal(closed.requestId, "r");
+    assert.equal(committedUsd(readLedger(a.file)), bill);
+    assert.throws(() => settle({ file: a.file, take, state, billedUsd: 9, now: "t" }), /cannot become/);
+    assert.throws(() => hold(a), /needs a reason/);
+  }
 });
 
 // The brief reaches each engine whole.
@@ -183,8 +200,14 @@ test("letters are shuffled per gag and the viewing page names no engine", () => 
   const ids = Object.keys(ENGINES);
   const orders = new Set(GAGS.map((g) => JSON.stringify(letters(g.id, ids, "s"))));
   assert.ok(orders.size > 1);
-  const html = viewingPage([{ id: "g1", title: "T", shape: "16:9", proof: "p", fact: "f", clips: [{ letter: "A", src: "clips/g1-A.mp4", beats: { setup: 0, proof: 1, reaction: 2 }, stills: {} }] }], { standIns: false });
+  const html = viewingPage([{ id: "g1", title: "T", shape: "16:9", proof: "p", fact: "f", clips: [{ id: "x", letter: "A", src: "clips/g1-A.mp4", beats: { setup: 0, proof: 1, reaction: 2 }, stills: {} }] }], { standIns: false });
   for (const e of Object.values(ENGINES)) assert.ok(!html.includes(e.name) && !html.includes(e.id));
+});
+
+test("a score belongs to the clip: same on a re-render, new for a new run or a replaced clip", () => {
+  assert.equal(clipId("s", Buffer.from("clip")), clipId("s", Buffer.from("clip")));
+  assert.notEqual(clipId("s", Buffer.from("clip")), clipId("s2", Buffer.from("clip")));
+  assert.notEqual(clipId("s", Buffer.from("clip")), clipId("s", Buffer.from("retake")));
 });
 
 test("an unread prompt and a contradicted statement both stop a send; an unmentioned one warns", () => {

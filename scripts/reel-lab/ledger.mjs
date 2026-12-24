@@ -12,6 +12,9 @@
  *   done     it came back (with what it cost, when known)
  *   failed   it came back as an error or a refusal, or fal has no such request
  *
+ * A bill learned after a take closed is added by settling the same state again
+ * with the amount, once. It reopens nothing.
+ *
  * fal is reached through the session's connector, which this code cannot call.
  * So `hold` writes the line and returns the exact request, and the session
  * records what fal answered with `settle`.
@@ -82,7 +85,8 @@ export function hold({ file, clip, request, price, budgetUsd, checks, go, reason
 export function settle({ file, take, state, now, requestId, billedUsd, note }) {
   const current = takesOf(readLedger(file)).find((t) => t.take === take);
   if (!current) throw new Error(`the ledger has no take "${take}"`);
-  if (!NEXT[current.state].includes(state)) throw new Error(`${take} is "${current.state}" and cannot become "${state}"`);
+  const lateBill = state === current.state && NEXT[state].length === 0 && billedUsd !== undefined && current.billedUsd === undefined;
+  if (!lateBill && !NEXT[current.state].includes(state)) throw new Error(`${take} is "${current.state}" and cannot become "${state}"`);
   if (state === "sent" && !requestId) throw new Error("a sent take needs fal's request id");
   const entry = { take, state, at: now, ...(requestId ? { requestId } : {}), ...(billedUsd === undefined ? {} : { billedUsd }), ...(note ? { note } : {}) };
   append(file, entry);

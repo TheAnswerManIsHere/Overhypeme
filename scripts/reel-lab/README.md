@@ -42,7 +42,9 @@ fal is reached through the session's connector, which this code cannot call. So 
 real send is: `send <clip>` (holds the money, prints the request), upload the
 star's photo and put its address in place of `photo:…`, submit once through the
 connector, then `settle <take> sent --id <request id>`. When it returns,
-`settle <take> done --billed <dollars>`. If anything is unclear, read the status
+`settle <take> done --billed <dollars>`. If the bill is not known yet, leave
+`--billed` out and give the same command again with it later; until then the
+clip counts at its ceiling. If anything is unclear, read the status
 at fal first; never submit again to find out. `ledger.jsonl` is committed with
 the results, because the container it was written in does not last.
 

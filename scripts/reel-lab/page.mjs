@@ -18,6 +18,15 @@ export function letters(gagId, engineIds, secret) {
   return Object.fromEntries(order.map((e, i) => [e, String.fromCharCode(65 + i)]));
 }
 
+/**
+ * What a score is saved under: the clip itself, as it arrived. A letter is not
+ * enough, since letters move with every new secret and every added engine. The
+ * secret keeps the id from being matched to a file by anyone holding the page.
+ */
+export function clipId(secret, bytes) {
+  return createHash("sha256").update(`${secret}|`).update(bytes).digest("hex").slice(0, 16);
+}
+
 const HEAD = (title, about, css) => `<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><title>${esc(title)}</title>
 <meta name="claude:search" content="${esc(about)}">
@@ -55,7 +64,7 @@ const KEY='reel-scores';let S={};try{S=JSON.parse(localStorage.getItem(KEY))||{}
 S=window.claude?.hot?.data?.S??S;window.claude?.hot?.snapshot?.(()=>({S}));
 const el=(t,p={},...k)=>{const e=Object.assign(document.createElement(t),p);e.append(...k);return e};
 const out=document.getElementById('out');
-const text=()=>G.map(g=>{const r=g.clips.map(c=>[c.letter,S[g.id+c.letter]]).filter(([,s])=>s&&(s.n||s.t));return r.length?g.title+': '+r.map(([l,s])=>l+' '+(s.n||'-')+(s.t?' ('+s.t+')':'')).join(', '):''}).filter(Boolean).join('\\n')||'Nothing scored yet.';
+const text=()=>G.map(g=>{const r=g.clips.map(c=>[c.letter,S[c.id]]).filter(([,s])=>s&&(s.n||s.t));return r.length?g.title+': '+r.map(([l,s])=>l+' '+(s.n||'-')+(s.t?' ('+s.t+')':'')).join(', '):''}).filter(Boolean).join('\\n')||'Nothing scored yet.';
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch{}out.textContent=text()};
 for(const g of G){
   document.getElementById('nav').append(el('a',{href:'#'+g.id,textContent:g.title}));
@@ -68,7 +77,7 @@ for(const g of G){
   g.clips.forEach((c,i)=>{
     const v=el('video',{src:c.src,muted:true,playsInline:true,controls:true,preload:'metadata'});v._b=c.beats;vids.push(v);
     snd.append(el('button',{textContent:'Hear '+c.letter,onclick:()=>hear(i)}));
-    const id=g.id+c.letter,s=()=>S[id]??={},pts=el('div',{className:'bar'});
+    const id=c.id,s=()=>S[id]??={},pts=el('div',{className:'bar'});
     const mark=()=>[...pts.children].forEach((b,n)=>b.setAttribute('aria-pressed',S[id]?.n===n+1));
     for(let n=1;n<6;n++){const b=el('button',{textContent:n,onclick:()=>{s().n=n;mark();save()}});b.setAttribute('aria-label',g.title+' '+c.letter+': '+n+' of 5');pts.append(b)}mark();
     const t=el('textarea',{id:'n-'+id,placeholder:'What is wrong or right with it',value:S[id]?.t||'',oninput:e=>{s().t=e.target.value;save()}});t.setAttribute('aria-label','Note on '+g.title+' '+c.letter);

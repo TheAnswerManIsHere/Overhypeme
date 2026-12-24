@@ -7,14 +7,14 @@
  *   marker <accounts.json> <out>  the package for the marker
  *   readings <accounts> <marks>   keep the readings
  *   send <clip> [--reason "…"]    hold the money and print the request (needs go.json)
- *   settle <take> <state> [--id …] [--billed …] [--note "…"]
+ *   settle <take> <state> [--id …] [--billed …] [--note "…"]   (same state again adds a late bill)
  *   arrive <clip> <file>          measure a clip and make its contact sheet
  *   edit <clip> <file> <voice.wav> <beats.json>
  *   dry-run <dir>                 the whole path on stand-in clips; nothing is paid
  */
 import { execFile } from "node:child_process";
 import { randomBytes } from "node:crypto";
-import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { availableParallelism } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -25,7 +25,7 @@ import { committedUsd, hold, readLedger, settle } from "./ledger.mjs";
 import { markerPackage, readerPackage, saveReadings } from "./coldread.mjs";
 import { arrive, contactSheet, readJson, soundSeconds } from "./arrive.mjs";
 import { planEdit, renderEdit, stills } from "./edit.mjs";
-import { letters, reportPage, viewingPage } from "./page.mjs";
+import { clipId, letters, reportPage, viewingPage } from "./page.mjs";
 import { FAULTS, checkMeasured, makeStandIn, standInVoice } from "./standin.mjs";
 import { narration } from "./gags.mjs";
 
@@ -80,7 +80,7 @@ function editClip(clip, file, voiceFile, voiceSeconds, beats, out, found = arriv
 
 /** One stand-in clip, start to finish: made, measured against its known fault, edited. Runs in its own process. */
 function standInClip(jobFile) {
-  const { item, label, voice, file, out, stillBase, sheet } = readJson(jobFile);
+  const { item, label, voice, file, out, stillBase, sheet, secret } = readJson(jobFile);
   const c = prepare(item, { readingsDir: READINGS });
   const truth = makeStandIn({ gag: c.gag, engineId: c.engine.id, label, out: file });
   const found = arrive(file, c.gag);
@@ -90,7 +90,7 @@ function standInClip(jobFile) {
   const plan = editClip(c, file, voice.file, voice.seconds, beats, out, found);
   stills({ video: out, plan, outFor: (beat) => `${stillBase}-${beat}.jpg` });
   if (sheet) contactSheet(file, sheet, found.seconds);
-  writeJson(`${jobFile}.done`, plan.beats);
+  writeJson(`${jobFile}.done`, { id: clipId(secret, readFileSync(file)), beats: plan.beats });
 }
 
 /** Several clips at once, one process each; the first failure stops the run. */
@@ -145,12 +145,12 @@ async function dryRun(dir) {
     const name = `${c.gag.id}-${label}`;
     key[name] = c.engine.name;
     const job = join(work, `${c.clip}.json`);
-    writeJson(job, { item: ROUND_ONE[i], label, voice: voices[c.gag.id], file: join(work, `${c.clip}.mp4`), out: join(view, "clips", `${name}.mp4`), stillBase: join(view, "clips", name), sheet: jobs.length === 0 ? join(dir, "contact-sheet.png") : null });
+    writeJson(job, { item: ROUND_ONE[i], label, voice: voices[c.gag.id], file: join(work, `${c.clip}.mp4`), out: join(view, "clips", `${name}.mp4`), stillBase: join(view, "clips", name), sheet: jobs.length === 0 ? join(dir, "contact-sheet.png") : null, secret });
     jobs.push(job);
     page.clips.push({ letter: label, job, src: `clips/${name}.mp4`, stills: Object.fromEntries(["setup", "proof", "reaction"].map((b) => [b, `clips/${name}-${b}.jpg`])) });
   }
   await inParallel(jobs);
-  for (const page of pages.values()) page.clips = page.clips.map(({ job, ...clip }) => ({ ...clip, beats: readJson(`${job}.done`) }));
+  for (const page of pages.values()) page.clips = page.clips.map(({ job, ...clip }) => ({ ...clip, ...readJson(`${job}.done`) }));
   const measured = jobs.length;
   const withoutGo = refusal(() => hold({ file: ledger, clip: "test", request: clips[0].request, price: clips[0].price, budgetUsd: BUDGET_USD, checks: [], go: null, now: now() }), /has not said go/);
 
@@ -218,7 +218,7 @@ const COMMANDS = {
   },
   settle(take, state) {
     const billedUsd = opts.billed === undefined ? undefined : Number(opts.billed);
-    if (Number.isNaN(billedUsd)) throw new Error("--billed must be a number of dollars");
+    if (billedUsd !== undefined && !(billedUsd >= 0)) throw new Error("--billed must be a number of dollars");
     console.log(JSON.stringify(settle({ file: LEDGER, take, state, now: now(), requestId: opts.id, billedUsd, note: opts.note })));
   },
   arrive(id, file) {
