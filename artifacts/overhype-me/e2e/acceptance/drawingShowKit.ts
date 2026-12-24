@@ -447,7 +447,10 @@ export class Screen {
   async tap(x = 0.5, y = 0.5): Promise<void> { await this.down(x, y); await this.run(66); await this.up(); }
   /** Leans the phone from however it is being held (45 degrees back), in degrees: right edge down, and top tipped away. */
   async tilt(rollDeg: number, tipDeg: number): Promise<void> {
-    await this.page.evaluate(({ beta, gamma }) => { window.dispatchEvent(new DeviceOrientationEvent("deviceorientation", { alpha: 0, beta, gamma })); }, { beta: 45 + tipDeg, gamma: rollDeg });
+    // A phone held back reports a lean to the side alone in both its angles. Turning `gamma` by itself tips it as well, and a show deaf to the side would answer that.
+    const deg = Math.PI / 180, roll = rollDeg * deg, tip = (45 + tipDeg) * deg;
+    const beta = Math.asin(Math.cos(roll) * Math.sin(tip)) / deg, gamma = Math.atan2(Math.sin(roll), Math.cos(roll) * Math.cos(tip)) / deg;
+    await this.page.evaluate((lean) => { window.dispatchEvent(new DeviceOrientationEvent("deviceorientation", { alpha: 0, ...lean })); }, { beta, gamma });
   }
   async shake(): Promise<void> {
     for (let i = 0; i < 8; i++) {
