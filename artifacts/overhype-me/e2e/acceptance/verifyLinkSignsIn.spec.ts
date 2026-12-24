@@ -319,7 +319,8 @@ test("once a link has verified the address, no sign-up link signs anybody in, an
   });
 
   await obligation("PI-6", async () => {
-    await openLinkAndExpectSetUp(page, first, email);
+    // The one sent again is the one that works here; the first one's working is every other test's.
+    await openLinkAndExpectSetUp(page, second, email);
     await expectAlreadyVerified(await anotherBrowser(browser), first);
     await expectAlreadyVerified(await anotherBrowser(browser), second);
     // Signed in to that account, and part-way through set-up, either carries on.
