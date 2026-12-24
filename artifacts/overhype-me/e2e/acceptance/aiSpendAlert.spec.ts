@@ -506,10 +506,10 @@ test("a suspended account and an uninvited one are still refused, each in its ow
   const id = userId(uninvited);
   await obligation("MNC-7", async () => {
     sql("UPDATE users SET suspended_at = now() WHERE email = :'email';", { email: suspended });
-    expect((await uploadPhoto(a)).body["code"]).toBe("ACCOUNT_SUSPENDED");
+    expect(await uploadPhoto(a)).toMatchObject({ status: 403, body: { code: "ACCOUNT_SUSPENDED" } });
     sql(`UPDATE seed_invites SET joined_user_id = NULL WHERE id::text = ANY (string_to_array(:'kept', ','));`, { kept });
     try {
-      expect((await uploadPhoto(b)).body["code"]).toBe("INVITE_REQUIRED");
+      expect(await uploadPhoto(b)).toMatchObject({ status: 403, body: { code: "INVITE_REQUIRED" } });
     } finally {
       sql(`UPDATE seed_invites SET joined_user_id = :'id' WHERE id::text = ANY (string_to_array(:'kept', ','));`, { kept, id });
     }
