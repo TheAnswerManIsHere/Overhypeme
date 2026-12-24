@@ -472,8 +472,10 @@ test("Send the link again sends another link, and Sign out signs out", async ({ 
   await obligation("MNC-6", async () => {
     await page.getByRole("button", { name: "Send the link again" }).click();
     await expect(page.getByText(/sent\. check your inbox/i)).toBeVisible();
-    await newLinkTo(email, [first]);
+    const again = await newLinkTo(email, [first]);
     await page.getByRole("button", { name: "Sign out" }).click();
     await expect.poll(() => currentUser(page)).toBeNull();
+    // The link sent again is a working one: it signs this signed-out browser back in.
+    await openLinkAndExpectSetUp(page, again, email);
   });
 });
