@@ -340,7 +340,7 @@ until someone added the name in a file the branch had no other reason to open.
 On the two failed runs whose logs still name the test, that is the failure: 18
 rows expected and 19 found, 17 expected and 18 found. The list is gone. What it
 stood for is that a queue the code defines is registered when the server starts;
-`jobHandlersRegistered.guard.test.ts` reads that from the source, so a new
+`jobQueuesResume.test.ts` reads that from the source, so a new
 queue needs no line in any test.
 
 | Kept, because nothing cheaper notices | Faults |

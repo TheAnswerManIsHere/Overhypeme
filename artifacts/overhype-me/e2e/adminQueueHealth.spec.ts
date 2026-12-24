@@ -3,7 +3,7 @@
  * and each queue it has registered is on the page. What the page says for each
  * state, its polling and its failures are src/pages/admin/queueHealth.page.test.tsx;
  * that every queue the code defines is registered at startup is the API's
- * jobHandlersRegistered.guard.test.ts. So nothing here names a queue: adding
+ * jobQueuesResume.test.ts. So nothing here names a queue: adding
  * one changes neither this test nor that one.
  */
 import { expect, test } from "@playwright/test";

@@ -15,7 +15,7 @@ notes on #1295, #849, #1331, #1346, #887, #1244, #850, #1018).
 | a state-changing route | `middlewares/readOnlyGate.ts` (`phase16.readOnlyMode.test.ts`) |
 | an `/admin/*` route | the table in `routes.admin.auth.test.ts` |
 | an admin nav item | `helpMap.ts` and the two e2e sidebar lists |
-| a job queue | `RESUMES_FROM_CHECKPOINTS` (`jobQueuesResume.test.ts`) and its `register…` call in `src/index.ts` above `runAsyncJobsWorker()` (`jobHandlersRegistered.guard.test.ts`) |
+| a job queue | `RESUMES_FROM_CHECKPOINTS` and its `register…` call in `src/index.ts` above `runAsyncJobsWorker()` (both in `jobQueuesResume.test.ts`) |
 | a kind of AI call | `aiDouble/recorder.ts`, then a top-up acceptance recording in the same PR. A call kind the recorder does not know stalls the recording run: the journey times out after 900 s with no error. |
 | an e2e spec under `e2e:screens` | the suite list of one of its two halves, `e2e:screens:pages` or `e2e:screens:member` (each a CI shard; add to the shorter), which names its suites one by one |
 | a Manual edit | `generate:help` ([`manual-edits-need-help-regeneration.md`](manual-edits-need-help-regeneration.md)) |
