@@ -30,6 +30,13 @@ describe("migration 0191: the not-reportable audit action", () => {
       // fails on any audit row a later release wrote. 0191 must recreate the
       // constraint from nothing, so the test starts without one.
       await client.query(`ALTER TABLE ncmec_safety_audit_log DROP CONSTRAINT IF EXISTS ncmec_safety_audit_log_action_check`);
+      // 0191's own CHECK is as narrow for the actions added after it (0249's
+      // 'evidence_added'), and a suite sharing this database may have written
+      // one. The ledger is append-only, so its trigger is off for the delete;
+      // the rollback restores both.
+      await client.query(`ALTER TABLE ncmec_safety_audit_log DISABLE TRIGGER USER`);
+      await client.query(`DELETE FROM ncmec_safety_audit_log WHERE action = 'evidence_added'`);
+      await client.query(`ALTER TABLE ncmec_safety_audit_log ENABLE TRIGGER USER`);
 
       const cases: number[] = [];
       for (const status of ["pending", "failed", "not_reportable"]) {
