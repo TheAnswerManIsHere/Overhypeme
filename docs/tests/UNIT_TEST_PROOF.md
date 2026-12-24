@@ -284,6 +284,7 @@ missing `catch`) was broken by hand.
 | **Four admin tests could not see an admin page left open to every member**: the Stripe check, its repair, the price list's apply, and a child-safety hold. Their ordinary member had no invite, so the invite check gave the same refusal first | The member is invited. With the admin check taken off each route, its test fails |
 | **Five "two at once" tests passed with the protection removed**, since the two requests rarely met: a password reset, a Google picture answer, an account let in, a safety case recovered, the health record | The row is held until both wait for it. Each fails with its protection removed. Six more were tried the same way and already noticed |
 | **"The Safety summary reads the last successful run"** never had a failed run to tell it from | A later failed run is added. Showing the last run instead fails it |
+| **"Adopts as a non-superuser owner"** skipped itself when an earlier run had left its login behind | Each run has its own login, and only a missing permission skips it |
 | **"Signed-out visitors are not refused"** asked to sign out, which the gate lets everyone do | It asks to make a meme. With every signed-out write refused, it fails |
 | **Four tests in `phase3.lineage.integration`** read the schema, or their own rows back, with none of our code between | Removed. With either column dropped the tests beside them fail; the index they named serves the retired PuLID picture |
 | **Five tests rehearsed the retirement of the old database login**, done on production on 2026-11-27 (Issue #1306) | One test stays, in `ownerLogin.test.ts`: the server starts and works as the database's owner, not a superuser. Three faults are noticed there and nowhere else |
@@ -317,7 +318,7 @@ missing `catch`) was broken by hand.
 | Start-up changes no structure | a column widened; a column added |
 | The retired settings' archive | an updater who is gone kept; a row that exists again overwritten; a deleted account not forgotten; everyone forgotten |
 | The checks of production's structure and reset clean up after themselves | the scratch database left behind, in each |
-| Production's adoption tool (all but one of its 19 tests; the screen's changes missed them) | nine faults: each refusal removed, the rollback, the trigger modes, the sequences |
+| Production's adoption tool, 19 tests | ten faults: each refusal removed, the rollback, the trigger modes, the sequences, a step only a superuser may do |
 
 ### Removed files, and why
 
