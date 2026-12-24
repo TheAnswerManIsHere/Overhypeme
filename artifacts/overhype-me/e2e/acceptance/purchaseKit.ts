@@ -148,79 +148,25 @@ export async function closeCelebrations(page: Page): Promise<void> {
     HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, type: string, ...rest: unknown[]) {
       return /webgl/.test(type) && !("__celebrationKit" in window) ? null : real.call(this, type, ...rest);
     } as typeof HTMLCanvasElement.prototype.getContext;
-    // Every dialog has a number, its page's own, from the moment it is in the page, and a press inside one says whether it closed that one. A
-    // working Close takes it away during the press. One that ends by itself fades for longer than this waits (a turn of the
-    // page, however slow the machine), so its ending is never taken for the press's doing.
-    const known = new WeakMap<Element, string>();
-    let count = 0;
+    // It is also held open, by a finger resting on it from the moment it appears, which the product waits for (`timeline.ts`). So one
+    // whose Close does not work stays in the way, however long a slow machine takes over the press, instead of ending by itself.
+    // The finger is the mouse's (1): a press can be held only by a pointer the browser knows.
+    const held = new WeakSet<Element>();
     new MutationObserver(() => {
-      for (const d of document.querySelectorAll('dialog, [role~="dialog" i]')) if (!known.has(d)) { known.set(d, `${performance.timeOrigin}-${++count}`); d.setAttribute("data-dialog-number", known.get(d)!); }
-    }).observe(document, { childList: true, subtree: true, attributes: true, attributeFilter: ["role"] });
-    window.addEventListener("click", (e) => {
-      // A press, not a click a script makes, as another dialog may to close itself.
-      const up = e.isTrusted && e.target instanceof Element ? e.target.closest("[data-dialog-number]") : null;
-      if (up) Object.assign(window, { __pressed: new Promise((tell) => { setTimeout(() => tell({ number: known.get(up), closed: !up.isConnected })); }) });
-    }, true);
-  });
-  // This is done in two ways only: a press closed the celebration, or Playwright sees none three seconds after one was reached
-  // for, as when it ends by itself just then. If it sees one then, only a press that closes that very one will do.
-  const close = async (dialog: Locator): Promise<void> => {
-    const press = () => dialog.getByRole("button", { name: "Close" }).or(page.locator("[data-let-go]")).click(SOON).then(() => null, (why: unknown) => ({ why }));
-    // What the last press did, and every dialog on the screen with all that Playwright knows it by, as of one moment. A page
-    // that is being left has none.
-    const look = () => page.evaluate(async () => ({
-      up: [...document.querySelectorAll("[data-dialog-number]")].filter((d) => d.checkVisibility({ visibilityProperty: true })).map((d) => ({
-        number: d.getAttribute("data-dialog-number"),
-        as: [...["role", "aria-label", "aria-labelledby", "title"].map((by) => d.getAttribute(by)), ...(d.getAttribute("aria-labelledby") ?? "").split(/\s+/).map((id) => document.getElementById(id)?.outerHTML), !!d.closest('[aria-hidden="true" i]')].join("|"),
-      })),
-      pressed: await (window as unknown as { __pressed?: Promise<{ number: string; closed: boolean }> }).__pressed,
-    })).catch((why: unknown) => { if (/context was destroyed/.test(String(why))) return { up: [], pressed: undefined }; throw why; });
-    const nothing = () => new Error("The purchase celebration's Close was pressed and did not close it");
-    // Asked for and not waited for: the page answers in order, and on a slow machine each answer waited for costs a frame.
-    const forgotten = page.evaluate(() => { delete (window as unknown as { __pressed?: unknown }).__pressed; });
-    forgotten.catch(() => { /* the page has closed, which the next step says */ });
-    // One press, with as long as any other to get ready (Issue #2259), and not started again while it may yet land.
-    let pressing = press();
-    // Playwright cannot be told to stop a press, but stops one that could be of two things. A press left over would reach for the
-    // next celebration in place of the test's own step, which would then not wait for it to be closed.
-    const letGo = async () => {
-      for (let gone = false; !gone;) {
-        await page.evaluate(() => { for (let i = 0; i < 2; i++) document.documentElement.append(Object.assign(document.createElement("i"), { hidden: true })), document.documentElement.lastElementChild!.setAttribute("data-let-go", ""); }).catch(() => { /* the page is being left: asked again */ });
-        gone = await Promise.race([pressing.then(() => true), page.waitForTimeout(700).then(() => false)]);
+      if ("__celebrationKit" in window) return;
+      for (const up of document.querySelectorAll("[data-celebration]")) if (!held.has(up)) {
+        held.add(up);
+        for (const part of up.querySelectorAll("*")) part.dispatchEvent(new PointerEvent("pointerdown", { pointerId: 1 }));
       }
-      await page.evaluate(() => { for (const i of document.querySelectorAll("[data-let-go]")) i.remove(); }).catch(() => { /* gone with its page */ });
-    };
-    let landed: boolean | void, asked: ReturnType<typeof look>, up: boolean;
-    for (;; pressing = press()) {
-      landed = await Promise.race([pressing.then((refused) => !refused), page.waitForTimeout(3_000)]);
-      // Asked together, and answered in this order.
-      asked = look();
-      asked.catch(() => { /* the page has closed, which the next step says */ });
-      up = await dialog.isVisible();
-      if (up || landed) break;
-      await letGo();
-      // Asked last, as one that came up meanwhile would not be reached for: it has a turn of its own.
-      if (!(await dialog.isVisible())) return;
-    }
-    const then = await asked;
-    if (then.pressed && !then.pressed.closed) throw nothing();
-    if (!up || (landed && then.pressed)) return;
-    // One is up, and this is which: read in one go with finding it, and with every dialog still as it was, or closed by the press.
-    const number = await dialog.getAttribute("data-dialog-number", { timeout: 1_000 }).catch(() => undefined), now = await look();
-    const closed = now.pressed?.closed ? now.pressed.number : undefined;
-    const same = then.up.every((was) => was.number === closed || now.up.some((d) => d.number === was.number && d.as === was.as));
-    if (same && then.up.some((d) => d.number === closed)) return;
-    if (!same || !then.up.some((d) => d.number === number)) throw new Error("A purchase celebration was up and went, or was hidden from Playwright, and its Close was never seen to work");
-    for (;; pressing = press()) {
-      const refused = await pressing, it = (await look()).pressed;
-      if (it?.closed && it.number === number) return;
-      if (refused) throw refused.why;
-      if (!it?.closed) throw nothing();
-      // It closed one that was up before this one, which has yet to be closed.
-    }
-  };
-  // Not waiting for none to be up afterwards: one that comes up just then is reached for in its turn.
-  await page.addLocatorHandler(celebration(page), close, { noWaitAfter: true });
+    }).observe(document, { childList: true, subtree: true });
+  });
+  await page.addLocatorHandler(celebration(page), async (dialog) => {
+    // The press has as long as any other (Issue #2259), and Playwright then waits for the celebration to have gone. The page may also
+    // take one away as we reach for Close, to ask the buyer something, which is all that was wanted: three seconds are allowed for that.
+    const press = dialog.getByRole("button", { name: "Close" }).click(SOON);
+    press.catch(() => { /* said below, if it still matters */ });
+    await page.locator("[data-celebration]").waitFor({ state: "detached", timeout: 3_000 }).catch(async () => { if (await dialog.isVisible()) await press; });
+  });
 }
 /** For a test about the celebration itself: leave it up. */
 export const keepCelebrations = (page: Page): Promise<void> => page.removeLocatorHandler(celebration(page));
