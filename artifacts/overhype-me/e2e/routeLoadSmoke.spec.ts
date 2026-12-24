@@ -636,8 +636,23 @@ test.describe("7b — admin screens in regular use (PR287, PR288, PR293, PR308, 
       await sheet.getByTestId("member-delete").click();
       const confirm = page.locator("div.max-w-sm").filter({ hasText: "Confirm Hard Delete" });
       await expect(confirm.getByText(/this overrides that request/), "6a: the delete confirmation says it overrides a member's own request").toBeVisible();
+      // The tab scrolls under it, and the tab's fade cuts off whatever is drawn inside: the window covers the screen, whole.
+      const size = page.viewportSize()!;
+      await page.setViewportSize({ width: 844, height: 420 });
+      expect(await confirm.evaluate((el) => {
+        const { left, top, right, bottom } = el.getBoundingClientRect();
+        const over = (x: number, y: number) => el.parentElement!.contains(document.elementFromPoint(x, y));
+        return { backdrop: over(4, 4) && over(innerWidth - 4, innerHeight - 4), window: over(left + 8, top + 8) && over(right - 8, bottom - 8), faded: Boolean(el.closest("[data-scroller]")) };
+      }), "the delete confirmation is over the whole screen").toEqual({ backdrop: true, window: true, faded: false });
+      await page.setViewportSize(size);
+      await page.keyboard.press("Escape");
+      await expect(confirm, "Escape closes the confirmation").toHaveCount(0);
+      await expect(sheet, "and leaves the member open").toBeVisible();
+      await expect(sheet.getByTestId("member-delete"), "with focus back on the button").toBeFocused();
+      await sheet.getByTestId("member-delete").click();
       await confirm.getByRole("button", { name: "Cancel" }).click();
       await expect(confirm).toHaveCount(0);
+      await expect(sheet.getByTestId("member-delete"), "Cancel gives focus back too").toBeFocused();
     } finally {
       if (createdId) {
         const del = await context.request.delete(`/api/admin/users/${createdId}?hard=true`, {
