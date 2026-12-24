@@ -632,37 +632,79 @@ test("the Overhype page asks for a friend's name and pronouns whatever the fact'
   });
 });
 
-/** An example whose four edges are each a colour of their own, so that one cut off, however it is cut, is missed on screen. */
-const EDGES = { top: "#ff0000", right: "#00ff00", bottom: "#0000ff", left: "#ffff00" } as const;
+/** An example whose four edges are each a colour of their own, no two of which blend to a grey, so that any part of one cut off, however it is cut, is missed on screen. */
+const EDGE = 0.06;
 const edged = (w: number, h: number) => {
-  const t = Math.min(w, h) * 0.06;
+  const t = Math.min(w, h) * EDGE;
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}"><rect width="${w}" height="${h}" fill="#888"/>` +
-    `<rect width="${w}" height="${t}" fill="${EDGES.top}"/><rect y="${h - t}" width="${w}" height="${t}" fill="${EDGES.bottom}"/>` +
-    `<rect y="${t}" width="${t}" height="${h - 2 * t}" fill="${EDGES.left}"/><rect x="${w - t}" y="${t}" width="${t}" height="${h - 2 * t}" fill="${EDGES.right}"/></svg>`;
+    `<rect width="${w}" height="${t}" fill="#f00"/><rect y="${h - t}" width="${w}" height="${t}" fill="#0ff"/>` +
+    `<rect y="${t}" width="${t}" height="${h - 2 * t}" fill="#ff0"/><rect x="${w - t}" y="${t}" width="${t}" height="${h - 2 * t}" fill="#0f0"/></svg>`;
 };
-/** Which of the four edges can be seen in this part of the screen, told by colour: the band over the foot only darkens the one under it. */
-async function edgesSeen(page: Page, clip: { x: number; y: number; width: number; height: number }): Promise<string[]> {
-  const shot = await page.screenshot({ clip, scale: "css" });
-  return page.evaluate(async (data) => {
-    const img = new Image();
-    img.src = `data:image/png;base64,${data}`;
-    await img.decode();
+/** How far the corners of an example are rounded today (Tailwind's `rounded`): the only part of an edge that may be missing. */
+const CORNER_PX = 4;
+/**
+ * What is missing of the four edges of an example `w` by `h`, read off the screen place by place: along the top and the
+ * foot every column, down the sides every row, each within two pixels of where that edge ends. The band over the foot is
+ * taken away for the look, so that the foot may be hidden by the band and by nothing else.
+ */
+async function missingOf(page: Page, img: ReturnType<Page["locator"]>, [w, h]: [number, number]): Promise<string[]> {
+  const band = await img.evaluateHandle((el) => {
+    let holder = el.parentElement;
+    const word = () => [...holder!.querySelectorAll<HTMLElement>("*")].find((n) => n.textContent?.trim() === "EXAMPLE" && !n.contains(el));
+    while (holder && holder !== document.body && !word()) holder = holder.parentElement;
+    return holder && holder !== document.body ? word()! : null; // the first found is the outermost: the band itself, not only its word
+  });
+  const b = await boxOf(img);
+  const at = { x: Math.floor(b.x), y: Math.floor(b.y) };
+  const clip = { ...at, width: Math.ceil(b.x + b.width) - at.x, height: Math.ceil(b.y + b.height) - at.y };
+  await band.evaluate((el) => { if (el) (el as HTMLElement).style.visibility = "hidden"; });
+  let shot: Buffer;
+  try { shot = await page.screenshot({ clip, scale: "css" }); } finally { await band.evaluate((el) => { if (el) (el as HTMLElement).style.visibility = ""; }); }
+  return page.evaluate(async ({ data, box, w, h, EDGE, CORNER_PX }) => {
+    const shown = new Image();
+    shown.src = `data:image/png;base64,${data}`;
+    await shown.decode();
     const c = document.createElement("canvas");
-    c.width = img.width; c.height = img.height;
+    c.width = shown.width; c.height = shown.height;
     const ctx = c.getContext("2d")!;
-    ctx.drawImage(img, 0, 0);
+    ctx.drawImage(shown, 0, 0);
     const px = ctx.getImageData(0, 0, c.width, c.height).data;
-    const seen: Record<string, number> = { bottom: 0, left: 0, right: 0, top: 0 };
-    for (let i = 0; i < px.length; i += 4) {
-      const [r, g, b] = [px[i]!, px[i + 1]!, px[i + 2]!];
-      if (r > 180 && g < 90 && b < 90) seen["top"]! += 1;
-      else if (g > 180 && r < 90 && b < 90) seen["right"]! += 1;
-      else if (r > 180 && g > 180 && b < 90) seen["left"]! += 1;
-      else if (b > 40 && b > 3 * r && b > 3 * g) seen["bottom"]! += 1;
-    }
-    // Most of an edge's length, not a corner of it.
-    return Object.keys(seen).filter((k) => seen[k]! > 0.6 * (k === "top" || k === "bottom" ? c.width : c.height));
-  }, shot.toString("base64"));
+    type Colour = "red" | "cyan" | "yellow" | "green" | "blend";
+    const colour = (x: number, y: number): Colour | null => {
+      if (x < 0 || y < 0 || x >= c.width || y >= c.height) return null;
+      const [r, g, b] = [px[(y * c.width + x) * 4]!, px[(y * c.width + x) * 4 + 1]!, px[(y * c.width + x) * 4 + 2]!];
+      if (r > 110 && g > 110 && b < 0.6 * r && Math.abs(r - g) < 60) return "yellow";
+      if (r > 110 && g < 0.6 * r && b < 0.6 * r) return "red";
+      if (g > 110 && r < 0.6 * g && b < 0.6 * g) return "green";
+      if (g > 110 && b > 110 && r < 0.6 * g && Math.abs(g - b) < 60) return "cyan";
+      return Math.max(r, g, b) - Math.min(r, g, b) > 90 ? "blend" : null;
+    };
+    // Its whole size in the room it has. With room to spare one way, it may sit anywhere along that way.
+    const k = Math.min(box.width / w, box.height / h);
+    const [W, H] = [w * k, h * k];
+    const first = (is: Colour, across: boolean) => {
+      for (let i = 0; i < (across ? c.width : c.height); i += 1) for (let j = 0; j < (across ? c.height : c.width); j += 1) if (colour(across ? i : j, across ? j : i) === is) return i;
+      return 0;
+    };
+    const left = box.width - W > 1 ? first("yellow", true) : box.x;
+    const top = box.height - H > 1 ? first("red", false) : box.y;
+    const t = Math.min(W, H) * EDGE;
+    const missing: string[] = [];
+    /** Along one edge, `long` places of it: `from` its outer line inwards, one of `is`. */
+    const walk = (name: string, long: number, is: (i: number) => Colour[], from: (i: number, deep: number) => [number, number]) => {
+      const gone: number[] = [];
+      for (let i = CORNER_PX; i < Math.floor(long) - CORNER_PX; i += 1) if (![0, 1, 2].some((deep) => { const seen = colour(...from(i, deep)); return seen !== null && is(i).includes(seen); })) gone.push(i);
+      if (gone.length) missing.push(`${name}: ${gone.length} of ${Math.floor(long)}, from ${gone[0]} to ${gone.at(-1)}`);
+    };
+    const [l, tp, r, f] = [Math.floor(left), Math.floor(top), Math.ceil(left + W) - 1, Math.ceil(top + H) - 1];
+    // Down a side, the top's and the foot's own colours come first and last, and blend into its own where they meet: there, any colour of an edge will do.
+    const side = (own: Colour) => (i: number): Colour[] => (i < t + 2 || i > H - t - 3 ? ["red", "cyan", "yellow", "green", "blend"] : [own]);
+    walk("top", W, () => ["red"], (i, deep) => [l + i, tp + deep]);
+    walk("foot", W, () => ["cyan"], (i, deep) => [l + i, f - deep]);
+    walk("left", H, side("yellow"), (i, deep) => [l + deep, tp + i]);
+    walk("right", H, side("green"), (i, deep) => [r - deep, tp + i]);
+    return missing;
+  }, { data: shot.toString("base64"), box: { x: b.x - at.x, y: b.y - at.y, width: b.width, height: b.height }, w, h, EDGE, CORNER_PX });
 }
 
 test("interpretations are side by side on a phone, each whole with an EXAMPLE band, and a tap still opens the larger view", async ({ page }) => {
@@ -675,10 +717,10 @@ test("interpretations are side by side on a phone, each whole with an EXAMPLE ba
     return r.fulfill({ status: 200, contentType: "image/svg+xml", body: edged(Number(w), Number(h)) });
   });
   /** Nothing of it is cropped, by its own box or by anything else. Brought into view first, so done before places are compared. */
-  const drawnWhole = async (inside: ReturnType<Page["locator"]>, what: string) => {
+  const drawnWhole = async (inside: ReturnType<Page["locator"]>, size: [number, number], what: string) => {
     const img = inside.locator("img").first();
     await img.evaluate((el) => el.scrollIntoView({ block: "center", behavior: "instant" as ScrollBehavior }));
-    await expect.poll(async () => edgesSeen(page, await boxOf(img)), `${what} is drawn whole, to its four edges`).toEqual(["bottom", "left", "right", "top"]);
+    await expect.poll(() => missingOf(page, img, size), `${what} is drawn whole, along its four edges`).toEqual([]);
   };
   /** In `inside`, over the foot of its picture: a small band reading EXAMPLE; the picture whole. */
   const banded = async (inside: ReturnType<Page["locator"]>, [w, h]: [number, number], what: string) => {
@@ -713,7 +755,7 @@ test("interpretations are side by side on a phone, each whole with an EXAMPLE ba
         await page.goto(overhypePage);
         const cards = id(page, "ai-picture-gag");
         await expect(cards).toHaveCount(many);
-        for (let i = 0; i < many; i += 1) await drawnWhole(cards.nth(i), `card ${i + 1} of ${many}`);
+        for (let i = 0; i < many; i += 1) await drawnWhole(cards.nth(i), shapes[i]!, `card ${i + 1} of ${many}`);
         const boxes = [];
         for (let i = 0; i < many; i += 1) {
           await banded(cards.nth(i), shapes[i]!, `card ${i + 1} of ${many}`);
@@ -738,7 +780,7 @@ test("interpretations are side by side on a phone, each whole with an EXAMPLE ba
     await id(page, "ai-picture-gag").nth(1).tap();
     const large = id(page, "ai-picture-gag-dialog");
     await expect(large).toBeVisible();
-    await drawnWhole(large, "the larger view");
+    await drawnWhole(large, shapes[1]!, "the larger view");
     await banded(large, shapes[1]!, "the larger view");
     expect((await boxOf(large.locator("img").first())).width, "and is larger").toBeGreaterThan(card.width * 1.2);
     await large.getByTestId("ai-picture-gag-select").tap();

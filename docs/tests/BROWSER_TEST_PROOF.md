@@ -301,11 +301,14 @@ was removed, so read that as the machine, not a saving.
 |---|---|---|
 | MNC-10, reading order | the make button or Public/Private before the rest: Tab went round the page and found it anyway | going round the page again is a failure |
 | MNC-10, less motion | the arrow over the button bouncing: the page was only looked at from its foot, where the arrow is gone | looked at from the top as well, with the arrow there, and with no screenshot first, which would end a movement that ends by itself |
-| PI-12, each picture whole | a picture squashed, or cropped by its own box, by one around it or by a mask; the same in the larger view | read off the screen: all four edges of each picture are drawn, and its proportions are its own |
+| PI-12, each picture whole | a picture squashed, or cropped by its own box, by one around it or by a mask; the same in the larger view | read off the screen, place by place along all four edges, with the EXAMPLE band taken away for the look; only today's 4 px rounded corners may be missing |
 | PI-12, the rest | a band nobody can see, or only a word in the corner; the words under the pictures instead of over them; a "larger" view that is not | each is measured, and the card and Select are tapped, not clicked |
 
-PI-12 was then read clause by clause: 11 faults, all noticed. The version before
-missed eight of them.
+PI-12 was then read clause by clause: 27 faults, all noticed, most of them on the
+card and in the larger view apart. Three things that crop nothing pass: a solid
+band, square corners, and a picture with room to spare around it. An earlier
+version counted coloured pixels, so a picture with its corners cut away passed.
+Not noticed: a cut within 4 px of a corner, or 2 px of an edge.
 
 `makingPagesReal` is section L3's.
 
@@ -315,12 +318,18 @@ missed eight of them.
 a small computer window, so the page never asked to be turned upright, and their
 step past that message never ran. They use a touch phone now, tapped, not clicked.
 
-Both items were then read clause by clause: 21 faults, all noticed. The version
-that had only gained the touch phone missed 16 of them.
+Both items were then read clause by clause: 34 faults, all noticed. The version
+that had only gained the touch phone missed 16 of the first 21.
+
+Words that only mention hashtags pass, as they should: eight cases on the real
+page, such as the hint "Filter these facts by words or hashtags" and "Press Space
+to continue". An earlier version refused six of them, which was more than PI-2
+asks. Not noticed: hashtags written as one run of plain text, and a list that
+takes more than a second to come once the filter box is used.
 
 | Item | Could not fail on | Repair |
 |---|---|---|
-| PI-2, no list of hashtags | a list made of links, plain words or a drop-down; one that arrives after the facts; one only on a phone held sideways, on its turn-upright message, on a computer, or in the opened filter panel | nothing outside the facts' cards may name or offer a hashtag, looked at once the page has finished reading, and again with the filter box in use |
+| PI-2, no list of hashtags | a list made of links, plain words or a drop-down; one that arrives after the facts; one only on a phone held sideways, on its turn-upright message, on a computer, or in the opened filter panel | nothing outside the facts' cards may offer a hashtag: a control or link named by one or by "# Tags", an address that filters by one, or two or more side by side. Looked at for a second each time: on the message, on the list, with the filter box chosen, and once it has found something |
 | PI-3, tapped on a card | the card's own link lost while another on the page still worked; a finger's tap ignored | the link is the one in its card, tapped on the phones |
 | PI-3, shown under the filter and cleared there | the chosen hashtags above the filter box or down in the list, without their name, or invisible; a × that ignores a finger | each is read, seen, and measured right under the filter box, with its panel open on a sideways phone |
 

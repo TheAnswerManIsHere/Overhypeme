@@ -93,20 +93,48 @@ async function onEachScreen(browser: Browser, look: (page: Page, screen: Screen)
   }
 }
 
-/** Whatever names a hashtag, or offers hashtags, outside the facts' own cards: words, labels and links, in any kind of control. No fact's words hold a hashtag's name. */
+/**
+ * What offers a hashtag to pick, outside the facts' own cards: a control or link whose own name is a hashtag or "# Tags",
+ * or whose address filters by hashtag; or two or more things side by side that each say only a hashtag. Words that only
+ * mention hashtags, in a sentence or a text box's hint, offer nothing and are not counted.
+ */
 const hashtagsOffered = (page: Page) => page.evaluate(() => {
-  const found: string[] = [];
-  const names = (words: string | null | undefined) => !!words && /\b(fire|water|space)\b|#\s*tags?\b|\bhashtags?\b/i.test(words);
-  for (const el of document.body.querySelectorAll<HTMLElement>("*")) {
-    if (el.closest('[data-testid="hero-fact-card"], script, style, noscript')) continue;
-    // A closed list's choices, and a text box's, are drawn by the browser: they count without being seen.
-    if (!el.matches("option") && !el.checkVisibility({ visibilityProperty: true })) continue;
-    const own = [...el.childNodes].filter((n) => n.nodeType === Node.TEXT_NODE).map((n) => n.textContent).join(" ");
-    const link = el.getAttribute("href") ?? "";
-    if ([own, el.getAttribute("aria-label"), el.title, el.getAttribute("value"), el.getAttribute("placeholder")].some(names) || /[?&](tags|hashtag)=/.test(link)) found.push(el.outerHTML.slice(0, 120));
+  const outside = [...document.body.querySelectorAll<HTMLElement>("*")].filter((el) => !el.closest('[data-testid="hero-fact-card"], script, style, noscript')
+    // A closed drop-down's choices are drawn by the browser: they count without being seen.
+    && (el.matches("option") || el.checkVisibility({ visibilityProperty: true })));
+  // One of the facts' hashtags, with its # or not, or any other with it; a count may follow. A number is a rank, not a hashtag.
+  const isHashtag = (name: string) => /^(#?\s*(fire|water|space)|#\s*(?=\S*\p{L})[\p{L}\d_-]+)(\s*\(?\d+\)?(\s*facts?)?)?$/iu.test(name);
+  // The # may be drawn as an icon.
+  const isTagsButton = (name: string) => /^(#\s*|hash)?tags$/i.test(name);
+  const nameOf = (el: HTMLElement) => (el.getAttribute("aria-label") || el.textContent || el.getAttribute("value") || el.getAttribute("title") || "").replace(/\s+/g, " ").trim();
+  const CONTROL = 'a, button, summary, option, input[type="button"], input[type="submit"], input[type="checkbox"], input[type="radio"], label, ' +
+    ["button", "link", "option", "checkbox", "radio", "switch", "tab", "menuitem", "menuitemcheckbox", "menuitemradio"].map((role) => `[role="${role}"]`).join(", ");
+  const found = new Set<string>();
+  const report = (el: HTMLElement) => found.add(el.outerHTML.slice(0, 120));
+  for (const el of outside) {
+    const control = el.matches(CONTROL) || getComputedStyle(el).cursor === "pointer";
+    if (control && (isHashtag(nameOf(el)) || isTagsButton(nameOf(el)))) report(el);
+    if (el instanceof HTMLAnchorElement && new URLSearchParams(el.search).has("tags")) report(el);
   }
-  return found;
+  // Side by side: nothing but spaces, marks and counts between one and the next.
+  const alone = outside.filter((el) => !el.matches("option") && isHashtag(nameOf(el)) && ![...el.children].some((child) => isHashtag(nameOf(child as HTMLElement))));
+  for (const [i, el] of alone.entries()) {
+    const next = alone[i + 1];
+    if (!next) break;
+    const between = document.createRange();
+    between.setStartAfter(el);
+    between.setEndBefore(next);
+    if (/^[\s,.·•|/()×:;&+–—\d-]*$/.test(between.toString())) { report(el); report(next); }
+  }
+  return [...found];
 });
+/** Nothing is offered now, nor in the second after: a list may be on its way. */
+async function offersNoHashtags(page: Page, when: string): Promise<void> {
+  for (let look = 0; look < 10; look += 1) {
+    expect(await hashtagsOffered(page), `${when}: nothing outside the cards offers a hashtag`).toEqual([]);
+    await page.waitForTimeout(100);
+  }
+}
 
 // ── The photos' answers ──────────────────────────────────────────────
 
@@ -199,19 +227,24 @@ test("the Mine tab with no memes of yours offers its own Make a meme of this", a
 // ── W8: no list of hashtags on the Facts page ────────────────────────
 
 test("the Facts page has no # Tags button and no list of hashtags, on a phone, a phone held sideways and a computer", async ({ browser }) => {
-  const none = (page: Page) => obligation("PI-2", async () => {
-    await page.waitForLoadState("networkidle"); // a list of hashtags would be read from the server, after the facts
+  const none = (page: Page, when: string) => obligation("PI-2", async () => {
     await expect(page.getByRole("button", { name: /# ?tags/i })).toHaveCount(0);
     // A hashtag is offered only on a fact's own card, where it is a link.
     await expect(page.getByRole("button", { name: /#(fire|water|space)/i })).toHaveCount(0);
-    expect(await hashtagsOffered(page), "nothing outside the cards names or offers a hashtag").toEqual([]);
+    await offersNoHashtags(page, when);
   });
   await onEachScreen(browser, async (page, { press, filterBox }) => {
-    await none(page);
-    // Nor once the filter box is there to type in.
-    await press(await filterBox());
-    await none(page);
-  }, none);
+    await page.waitForLoadState("networkidle"); // a list of hashtags would be read from the server, after the facts
+    await none(page, "the list");
+    // Nor in the filter box's use: as it is chosen, and once it has found something.
+    const box = await filterBox();
+    await press(box);
+    await none(page, "the filter box chosen");
+    await box.fill("fi");
+    await expect(sea(page)).toHaveCount(0);
+    await expect(sun(page)).toHaveCount(1);
+    await none(page, "the filter box used");
+  }, (page) => none(page, "the message to turn upright"));
 });
 
 test("a hashtag tapped on a card or named in a link filters the facts, shows under the filter and clears there", async ({ browser }) => {
