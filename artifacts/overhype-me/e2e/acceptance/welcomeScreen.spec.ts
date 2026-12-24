@@ -744,13 +744,20 @@ test("all three facts rewrite as the visitor types, and pronouns follow the name
 
 // ── MNC-3 · what is kept, and where the visitor goes ─────────────────────────
 
+/** Part-way down the welcome screen: a phone it does not fit on, since on PHONE it fits exactly and cannot be scrolled. */
+async function partWayDown(page: Page): Promise<void> {
+  await page.setViewportSize({ width: PHONE.width, height: 560 });
+  await page.evaluate(() => scrollTo(0, 200));
+  expect(await page.evaluate(() => scrollY), "the visitor has scrolled").toBeGreaterThan(100);
+}
+
 test("nothing typed is stored before Hype me, which saves it and opens the address asked for at its top", async ({ page }) => {
   await answer(page);
   await page.goto("/fresh?q=shadow#kept");
   await nameBox(page).fill("Quillon");
   await chip(page, "they/them").click();
   expect(await everythingStored(page)).not.toMatch(/Quillon|they\/them/);
-  await page.evaluate(() => scrollTo(0, 400));
+  await partWayDown(page);
   await hypeMe(page).click();
   await expect(factsPage(page)).toBeVisible();
   const at = new URL(page.url());
@@ -766,7 +773,7 @@ test("Just look around stores no name, opens the address asked for at its top, a
   await answer(page);
   await page.goto("/fresh?q=shadow");
   await nameBox(page).fill("Quillon");
-  await page.evaluate(() => scrollTo(0, 400));
+  await partWayDown(page);
   await lookAround(page).click();
   await expect(factsPage(page)).toBeVisible();
   const at = new URL(page.url());
@@ -920,7 +927,7 @@ test("a phone held sideways is asked to turn upright, can go on anyway, and keep
   await answer(page);
   await page.goto("/goat");
   await nameBox(page).fill("Quillon");
-  await page.evaluate(() => scrollTo(0, 300));
+  await partWayDown(page);
   await page.setViewportSize({ width: PHONE.height, height: PHONE.width });
   const message = page.getByText("Hold your phone vertically for the best Overhype.me viewing experience");
   const anyway = page.getByRole("button", { name: "I'm stubborn. I want to view it horizontally!" });
