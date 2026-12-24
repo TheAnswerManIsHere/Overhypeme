@@ -2,7 +2,7 @@
  * @purpose Someone Else's new photo (plan docs/plans/PLAN_OVERHYPE_WHO.md): the picker's upload tab under Someone Else, sent as a friend's photo so the server keeps it out of the member's photos and deletes it once its Overhype is made. A stored photo chosen from the library instead stays the member's (PLAN_OVERHYPE_WHO_2.md, Q37).
  * @subsystem visual-pipeline
  */
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { uploadUserImage } from "@/lib/image-upload";
 import { MEME_PICKER_ACCEPT } from "@/lib/image-types";
 import { toStorageUrl } from "@/components/meme-builder/integration/sourceKinds";
@@ -11,7 +11,7 @@ import { failureCopy } from "@/lib/failure-copy";
 import { LimitOffer } from "@/components/upgrade/LimitOffer";
 import { RefusedPhotoRetry } from "@/components/upgrade/RefusedPhotoRetry";
 import { useRefusedPhoto } from "@/hooks/use-refused-photo";
-import { followUpload, takeOverUpload } from "@/lib/uploadsUnderWay";
+import { useUploadUnderWay } from "@/lib/uploadsUnderWay";
 
 export interface FriendPhoto {
   objectPath: string;
@@ -32,12 +32,31 @@ type Ended = { file: File; objectPath: string; failed?: undefined } | { file: Fi
 export function FriendPhotoUpload({ factId, photo, onUploaded, onUploadStart }: Props) {
   const photoFor = `friend.${factId}`;
   const held = useRefusedPhoto(photoFor);
-  const box = useRef(Symbol(photoFor));
   const input = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   // The refused upload, for the daily limit's Legendary offer (Phase 17, increment 5).
   const [failure, setFailure] = useState<unknown>(null);
+
+  const follow = useUploadUnderWay<Ended>(photoFor, {
+    onEnd: (answer) => {
+      if (answer.objectPath !== undefined) {
+        // The thumbnail shows what was stored, never the original file: a transparent
+        // PNG is stored with black where it was clear, and the member sees that black
+        // here before the picture is made (Issue #717). A HEIC shows this way too.
+        held.forget();
+        onUploaded({ objectPath: answer.objectPath, previewUrl: toStorageUrl(answer.objectPath) });
+      } else {
+        onUploaded(null);
+        setError(failureCopy(answer.failed, { fallback: "That photo didn't upload. Try another." }));
+        setFailure(answer.failed);
+        held.refused(answer.failed, answer.file);
+      }
+      setBusy(false);
+      if (input.current) input.current.value = "";
+    },
+    onTakenOver: () => setBusy(true),
+  });
 
   const choose = async (file: File | undefined) => {
     if (!file) return;
@@ -46,39 +65,11 @@ export function FriendPhotoUpload({ factId, photo, onUploaded, onUploadStart }: 
     setFailure(null);
     if (file !== held.waiting?.file) held.forget();
     onUploadStart?.();
-    const run = uploadUserImage(file, { kind: "meme", purpose: "friend" }).then(
+    await follow(uploadUserImage(file, { kind: "meme", purpose: "friend" }).then(
       ({ objectPath }): Ended => ({ file, objectPath }),
       (failed: unknown): Ended => ({ file, failed }),
-    );
-    finish.current(await followUpload(photoFor, box.current, run));
+    ));
   };
-  // The upload's answer, whether this box began it or took it over, and even once its page has gone.
-  const finish = useRef<(end: { answer: Ended; mine: boolean }) => void>(() => {});
-  finish.current = ({ answer, mine }) => {
-    if (!mine) return;
-    if (answer.objectPath !== undefined) {
-      // The thumbnail shows what was stored, never the original file: a transparent
-      // PNG is stored with black where it was clear, and the member sees that black
-      // here before the picture is made (Issue #717). A HEIC shows this way too.
-      held.forget();
-      onUploaded({ objectPath: answer.objectPath, previewUrl: toStorageUrl(answer.objectPath) });
-    } else {
-      onUploaded(null);
-      setError(failureCopy(answer.failed, { fallback: "That photo didn't upload. Try another." }));
-      setFailure(answer.failed);
-      held.refused(answer.failed, answer.file);
-    }
-    setBusy(false);
-    if (input.current) input.current.value = "";
-  };
-  // One still under way when the member left, and came back.
-  useEffect(() => {
-    const run = takeOverUpload<Ended>(photoFor, box.current);
-    if (!run) return;
-    setBusy(true);
-    void run.then((end) => finish.current(end));
-  }, [photoFor]);
-
   return (
     <div className="space-y-2" data-spot="photo" data-testid="ai-picture-friend-photo">
       {photo && <img src={photo.previewUrl} alt="Their photo" className="max-h-48 rounded object-contain" data-testid="ai-picture-friend-preview" />}

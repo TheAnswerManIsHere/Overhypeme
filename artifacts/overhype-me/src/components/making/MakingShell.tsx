@@ -77,7 +77,7 @@ export function MakingShell({ title, closeLabel, onClose, signedIn, testId, clos
 
       <div
         // A notice over the button takes room at the page's end too.
-        className={cn("flex-1 px-4 pb-[calc(1.5rem+var(--analytics-notice-h,0px)+var(--auth-failed-h,0px))] pt-4", column)}
+        className={cn("flex-1 px-4 pb-[calc(1.5rem+var(--floor-notices-h,0px))] pt-4", column)}
         role={wide ? "complementary" : undefined}
         aria-label={wide ? "Meme options" : undefined}
         data-testid={wide ? "builder-controls-column" : undefined}
@@ -113,7 +113,7 @@ function MoreBelow() {
       aria-hidden="true"
       data-scroll-cue="bottom"
       // Above a notice too, where one sits over the button.
-      className="pointer-events-none absolute inset-x-0 bottom-[calc(100%+var(--analytics-notice-h,0px)+var(--auth-failed-h,0px))] flex h-12 items-end justify-center bg-gradient-to-t from-[#111] to-transparent"
+      className="pointer-events-none absolute inset-x-0 bottom-[calc(100%+var(--floor-notices-h,0px))] flex h-12 items-end justify-center bg-gradient-to-t from-[#111] to-transparent"
     >
       <ChevronDown className="h-6 w-6 drop-shadow-[0_0_3px_#111]" strokeWidth={2.5} />
     </span>
@@ -125,7 +125,6 @@ interface BarProps {
   onPress: () => void;
   /** Why it cannot be pressed; null when it can. */
   reason: ReactNode;
-  disabled?: boolean;
   /** Said in place of the label while the press is being answered. */
   busy?: ReactNode;
   testId?: string;
@@ -133,7 +132,7 @@ interface BarProps {
 }
 
 /** The make button and its one line. The form that owns the request draws it: there is no second button with an idea of its own. */
-export function MakeBar({ label, onPress, reason, disabled = !!reason, busy = null, testId, reasonTestId }: BarProps) {
+export function MakeBar({ label, onPress, reason, busy = null, testId, reasonTestId }: BarProps) {
   const reasonId = useId();
   return (
     <div className="space-y-1.5">
@@ -147,7 +146,7 @@ export function MakeBar({ label, onPress, reason, disabled = !!reason, busy = nu
         <button
           type="button"
           onClick={onPress}
-          disabled={disabled || !!busy}
+          disabled={!!reason || !!busy}
           aria-describedby={reason ? reasonId : undefined}
           className="h-12 w-full rounded-full bg-[#ff6b35] text-base font-bold tracking-wide text-white transition-opacity disabled:cursor-not-allowed disabled:opacity-50"
           data-testid={testId}

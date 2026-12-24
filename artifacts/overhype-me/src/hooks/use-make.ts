@@ -28,18 +28,18 @@ export function useMake(factId: number, drawable: boolean | null): { make: (kind
 
   const make = (kind: MakingKind) => {
     const mine = ++press.current;
-    const href = makingHref({ kind, factId, signedIn, drawable });
-    if (href) { setLocation(href); return; }
+    // Only a signed-out visitor's Overhype turns on whether the fact can be drawn.
+    if (drawable !== null || signedIn !== false || kind === "meme") { setLocation(makingHref({ kind, factId, signedIn, drawable: drawable ?? undefined })); return; }
     const from = window.location.pathname;
     setAsking(true);
-    queryClient.fetchQuery(getGetFactQueryOptions(factId)).then(
+    queryClient.fetchQuery({ ...getGetFactQueryOptions(factId), staleTime: 60_000 }).then(
       (fact) => makingHref({ kind, factId, signedIn, drawable: fact.canOverhype !== false }),
       // Not told: the page asked for decides for itself.
-      () => null,
+      () => makingPath(kind, factId),
     ).then((to) => {
       if (!here.current || press.current !== mine) return;
       setAsking(false);
-      if (window.location.pathname === from) setLocation(to ?? makingPath(kind, factId));
+      if (window.location.pathname === from) setLocation(to);
     });
   };
   return { make, asking };

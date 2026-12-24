@@ -18,12 +18,10 @@ import { makingHref, makingPath } from "@/lib/makingAddress";
 import { lazyWithRetry } from "@/lib/lazy-retry";
 import { signupHrefFrom } from "@/lib/safe-return-to";
 
-const AiPictureFlow = lazyWithRetry(() =>
-  import("@/components/ai-picture/AiPictureFlow").then(m => ({ default: m.AiPictureFlow })),
-);
-const MemeBuilderWizard = lazyWithRetry(() =>
-  import("@/components/meme-builder/wizard").then(m => ({ default: m.MemeBuilderWizard })),
-);
+const loadOverhype = () => import("@/components/ai-picture/AiPictureFlow");
+const loadMeme = () => import("@/components/meme-builder/wizard");
+const AiPictureFlow = lazyWithRetry(() => loadOverhype().then(m => ({ default: m.AiPictureFlow })));
+const MemeBuilderWizard = lazyWithRetry(() => loadMeme().then(m => ({ default: m.MemeBuilderWizard })));
 
 export default function MakingPage() {
   const { sub, addressOk, factId, fact, factLoading, factError, refetchFact } = useFactAddress();
@@ -41,6 +39,11 @@ export default function MakingPage() {
   const making = sub === "meme" ? "meme" : "overhype";
   // The Overhype page's old address.
   const old = sub === "picture";
+
+  // The form's file comes beside the fact, not after it; one that fails is asked for again as the form opens.
+  useEffect(() => {
+    if (signedIn) (making === "meme" ? loadMeme() : loadOverhype()).catch(() => undefined);
+  }, [signedIn, making]);
 
   useEffect(() => {
     if (old) setLocation(overhypePagePath(factId, { gagId: gagId ?? undefined }), { replace: true });
@@ -82,7 +85,7 @@ export default function MakingPage() {
           canSetPrivate={entitlements?.["meme_private_visibility"]?.allowed === true}
           canRemoveWatermark={entitlements?.["remove_watermark"]?.allowed === true}
           drawable={fact.canOverhype !== false}
-          onMakeMeme={() => setLocation(makingHref({ kind: "meme", factId, signedIn, drawable: null }) ?? makingPath("meme", factId))}
+          onMakeMeme={() => setLocation(makingHref({ kind: "meme", factId, signedIn }))}
           onBack={toFact}
           onFinished={(slug) => setLocation(`/o/${slug}`)}
         />
@@ -100,9 +103,7 @@ export default function MakingPage() {
         userId: writer ?? undefined,
         name: account?.displayName ?? undefined,
         pronouns: account?.pronouns ?? pronouns ?? undefined,
-        hasLibraryImages: role !== "anonymous" && role !== "unregistered",
       }}
-      entryFlow="fact-detail"
       initialName={builderSeed.name || undefined}
       initialPronouns={builderSeed.pronouns || undefined}
       onComplete={(result) => {

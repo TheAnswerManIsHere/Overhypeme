@@ -6,9 +6,10 @@
  */
 
 import { useEffect, useRef } from "react";
-import type { BuilderResult, EntryFlow, ViewerContext } from "../types";
+import type { BuilderResult, ViewerContext } from "../types";
 import { Step2Image } from "./step2-image/Step2Image";
 import { useWizardState } from "./state/useWizardState";
+import { OPEN_LAYERS } from "@/lib/dialogFocus";
 import { dialogOpen } from "@/lib/routeFocus";
 
 export interface MemeBuilderWizardProps {
@@ -16,7 +17,6 @@ export interface MemeBuilderWizardProps {
   /** Token-laden fact text — passed through to the image builder. */
   factText: string;
   viewerContext: ViewerContext;
-  entryFlow: EntryFlow;
   initialName?: string;
   initialPronouns?: string;
   onComplete: (result: BuilderResult) => void;
@@ -32,7 +32,7 @@ function useEscape(leave: () => void): void {
   go.current = leave;
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key !== "Escape" || e.defaultPrevented || dialogOpen() || document.querySelector('[role="menu"], [role="listbox"], [data-radix-popper-content-wrapper]')) return;
+      if (e.key !== "Escape" || e.defaultPrevented || dialogOpen() || document.querySelector(OPEN_LAYERS)) return;
       e.preventDefault();
       go.current();
     };

@@ -2,7 +2,7 @@
  * @purpose Where the loop's one button, "Make your own" (launch Phase 6, increment 3; Q3: 3, Q4: 1), takes someone who is not the item's owner: the builder that makes what was shared, on that fact — straight there when signed in, and through sign-up with that destination as the return-to when signed out, so set-up ends ready to make one rather than back on the shared page.
  * @subsystem public-site
  */
-import { makingHref, makingPath, type MakingKind } from "@/lib/makingAddress";
+import { makingHref, type MakingKind } from "@/lib/makingAddress";
 
 /** What was shared: a meme leads to the meme builder, an Overhype to the fact's Overhype page. */
 export type SharedKind = MakingKind;
@@ -15,8 +15,7 @@ export type SharedKind = MakingKind;
  * it was tapped on.
  */
 export function makeYourOwnHref(kind: SharedKind, factId: number | string, signedIn: boolean | null): string {
-  // Something was made from this fact, so there is something to draw.
-  return makingHref({ kind, factId, signedIn, drawable: true }) ?? makingPath(kind, factId);
+  return makingHref({ kind, factId, signedIn });
 }
 
 /** The button's words (Q4: 1). */

@@ -1,8 +1,8 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { cn } from "@/lib/utils";
 import { useUploadModeration, type UploadState } from "../hooks/useUploadModeration";
-import { followUpload, takeOverUpload } from "@/lib/uploadsUnderWay";
+import { useUploadUnderWay } from "@/lib/uploadsUnderWay";
 import { UPLOAD_ERROR_COPY } from "../copy";
 import { LimitOffer } from "@/components/upgrade/LimitOffer";
 import { RefusedPhotoRetry } from "@/components/upgrade/RefusedPhotoRetry";
@@ -32,32 +32,22 @@ export function SelfUploadZone({ photoFor, onUploaded, onUploadStart, allowRepla
   const inputRef = useRef<HTMLInputElement>(null);
   const [isDragging, setIsDragging] = useState(false);
   const { status, error, image, upload, reset, failure, adopt, howItEnded } = useUploadModeration();
-  const box = useRef(Symbol(photoFor));
+  const follow = useUploadUnderWay<Ended>(photoFor, {
+    onEnd: ({ file, sent, state }) => {
+      if (sent && state.image) { forget(); onUploaded(state.image.objectPath); }
+      else if (state.failure) refused(state.failure, file);
+    },
+    onTakenOver: (run) => void adopt(run.then((end) => end.state)),
+  });
 
   const handleFile = useCallback(
     async (file: File) => {
       onUploadStart?.();
       if (file !== waiting?.file) forget();
-      const run = upload(file).then((sent): Ended => ({ file, sent: sent !== null, state: howItEnded() }));
-      finish.current(await followUpload(photoFor, box.current, run));
+      await follow(upload(file).then((sent): Ended => ({ file, sent: sent !== null, state: howItEnded() })));
     },
-    [upload, howItEnded, photoFor, onUploadStart, waiting, forget],
+    [upload, howItEnded, follow, onUploadStart, waiting, forget],
   );
-  // The upload's answer, whether this box began it or took it over, and even once its page has gone.
-  const finish = useRef<(end: { answer: Ended; mine: boolean }) => void>(() => {});
-  finish.current = ({ answer: { file, sent, state }, mine }) => {
-    if (!mine) return;
-    if (sent && state.image) { forget(); onUploaded(state.image.objectPath); }
-    else if (state.failure) refused(state.failure, file);
-  };
-  // One still under way when the member left, and came back.
-  useEffect(() => {
-    const run = takeOverUpload<Ended>(photoFor, box.current);
-    if (!run) return;
-    void adopt(run.then((end) => end.answer.state));
-    void run.then((end) => finish.current(end));
-  }, [photoFor, adopt]);
-
   const onChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     // A picker opened before the pause would otherwise upload once a file is chosen (#1109).

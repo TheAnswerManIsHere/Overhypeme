@@ -16,18 +16,15 @@ export interface MakingVisit {
   factId: number | string;
   /** Null: not known, because the sign-in check is running or failed. That is not "signed out". */
   signedIn: boolean | null;
-  /** Whether the fact has anything to draw; null when the sender has not been told. */
-  drawable: boolean | null;
+  /** Whether the fact has anything to draw; where a sender has not been told, `useMake` asks first. */
+  drawable?: boolean;
 }
 
 /**
- * The address, or null when it turns on whether the fact can be drawn and
- * nobody has said: a fact with nothing to draw offers a meme on its own page
+ * The address. A fact with nothing to draw offers a meme on its own page
  * (Q26: 1), rather than a sign-up for something that cannot be made.
  */
-export function makingHref({ kind, factId, signedIn, drawable }: MakingVisit): string | null {
+export function makingHref({ kind, factId, signedIn, drawable = true }: MakingVisit): string {
   const path = makingPath(kind, factId);
-  if (signedIn !== false) return path;
-  if (kind === "overhype" && drawable === null) return null;
-  return kind === "overhype" && drawable === false ? path : signupHrefFrom(path);
+  return signedIn !== false || (kind === "overhype" && !drawable) ? path : signupHrefFrom(path);
 }

@@ -520,7 +520,7 @@ export function FactComments({
 
           <PausedWhenReadOnly className="w-full">
           <button
-            onClick={() => setLocation(makingHref({ kind: "meme", factId: fact.id, signedIn, drawable: null })!)}
+            onClick={() => setLocation(makingHref({ kind: "meme", factId: fact.id, signedIn }))}
             className="w-full h-11 bg-primary text-white rounded-xl font-display font-bold text-sm tracking-widest uppercase flex items-center justify-center gap-2 hover:opacity-90 transition-opacity shadow-[0_4px_16px_rgba(255,101,0,0.25)]"
           >
             <Flame className="w-4 h-4" /> Make a meme of this

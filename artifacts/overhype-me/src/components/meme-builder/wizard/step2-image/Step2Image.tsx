@@ -92,7 +92,11 @@ export function Step2Image({
   onClose,
 }: Props) {
   const [, navigate] = useLocation();
-  const tier = viewerContext.tier;
+  // The tier comes from the live auth state on every render (the builder's
+  // host passes `roleToIdentity(role)`), and the builder mounts only once auth
+  // has resolved, so "unregistered" here means signed out now, including a
+  // session that ended while the builder was open.
+  const signedIn = viewerContext.tier !== "unregistered";
   // Told, not derived — the same answer createMemeRecord will apply.
   const canSetPrivate = viewerContext.entitlements?.["meme_private_visibility"]?.allowed === true;
   const canRemoveWatermark = viewerContext.entitlements?.["remove_watermark"]?.allowed === true;
@@ -125,21 +129,20 @@ export function Step2Image({
   // the draft left it, or on the caption it opened with; an edit is kept in the draft and sent with the
   // save, and changes neither the member's profile nor a picture's recorded
   // subject. Signed out, the caption stays the one it opened with.
-  const offersWho = tier !== "unregistered";
   const accountName = viewerContext.name?.trim() ?? "";
   const accountPronouns = viewerContext.pronouns ?? opened.pronouns;
   const me = useMemo(
     () => (accountName ? { name: accountName, pronouns: accountPronouns } : opened),
     [accountName, accountPronouns, opened],
   );
-  const [who, setWho] = useState<CaptionWho>(() => (offersWho ? state.captionWho ?? initialCaptionWho(opened, me) : "me"));
+  const [who, setWho] = useState<CaptionWho>(() => (signedIn ? state.captionWho ?? initialCaptionWho(opened, me) : "me"));
   const [friendName, setFriendName] = useState(state.friendName ?? (who === "someone" ? opened.name : ""));
   const [friendPronouns, setFriendPronouns] = useState(state.friendPronouns ?? (who === "someone" ? opened.pronouns : FRIEND_PRONOUNS_DEFAULT));
-  const { name, pronouns } = !offersWho
+  const { name, pronouns } = !signedIn
     ? opened
     : who === "someone" ? { name: friendName.trim(), pronouns: friendPronouns } : me;
   // Someone Else needs their name before the meme can be made, and says so.
-  const captionNameMissing = offersWho && who === "someone" && !name;
+  const captionNameMissing = signedIn && who === "someone" && !name;
   const [textOptions, setTextOptions] = useState<MemeTextOptions>(state.textOptions ?? {});
   const [selfUploadImage, setSelfUploadImage] = useState<MyImageSource | null>(
     state.source?.kind === "self-upload" ? state.source.image : null,
@@ -179,12 +182,12 @@ export function Step2Image({
     dispatch({ type: "set", choices: {
       aspectRatio, framingOffset, name, pronouns, textOptions, isPublic, includeWatermark, pickerTab, photoTab,
       splitIndex: chosenSplit,
-      ...(offersWho ? { captionWho: who, friendName, friendPronouns } : {}),
+      ...(signedIn ? { captionWho: who, friendName, friendPronouns } : {}),
       source,
       sourceIsDefault: !aiPicture && photoIsDefault,
       sourceGone,
     } });
-  }, [aspectRatio, framingOffset, name, pronouns, textOptions, isPublic, includeWatermark, pickerTab, photoTab, chosenSplit, offersWho, who, friendName, friendPronouns, source, sourceGone, aiPicture, photoIsDefault, dispatch]);
+  }, [aspectRatio, framingOffset, name, pronouns, textOptions, isPublic, includeWatermark, pickerTab, photoTab, chosenSplit, signedIn, who, friendName, friendPronouns, source, sourceGone, aiPicture, photoIsDefault, dispatch]);
 
   // Task #507: previously this auto-picked `kind:"primary"` as the implicit
   // default. The profile photo is now just a tagged library entry, so the
@@ -221,11 +224,6 @@ export function Step2Image({
   const sourceSelected = !!selfUploadImage || !!aiPicture;
   const mounted = useRef(true);
   useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
-  // The tier comes from the live auth state on every render (the builder's
-  // host passes `roleToIdentity(role)`), and the builder mounts only once auth
-  // has resolved, so "unregistered" here means signed out now, including a
-  // session that ended while the builder was open.
-  const signedIn = tier !== "unregistered";
   // The meme is saved in the face the preview shows, so saving waits until
   // that face has loaded (names-and-fonts plan).
   const captionFontId = captionFontOf(textOptions);
@@ -352,7 +350,7 @@ export function Step2Image({
 
   const controls = (
     <>
-      {offersWho && (
+      {signedIn && (
         <CaptionWhoControl
           who={who}
           onWho={setWho}

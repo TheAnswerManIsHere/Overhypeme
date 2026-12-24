@@ -1,4 +1,5 @@
-import { useState, useEffect, useRef, Suspense } from "react";
+import { useState, useEffect, useRef } from "react";
+import MakingPage from "@/pages/MakingPage";
 import { MissingItem, missingOf } from "@/components/MissingItem";
 import { VoiceLine } from "@/components/VoiceLine";
 import { scrollBehavior } from "@/lib/motion";
@@ -16,7 +17,6 @@ import { useHeroPictures } from "@/components/facts/hero/heroPictures";
 import { useAuth } from "@workspace/replit-auth-web";
 import { useFactAddress } from "@/hooks/use-fact-address";
 import { useMake } from "@/hooks/use-make";
-import { MakingLoading } from "@/components/making/MakingShell";
 import { useFactExpansion } from "@/contexts/fact-expansion-context";
 import { Layout } from "@/components/layout/Layout";
 import { Button } from "@/components/ui/Button";
@@ -31,14 +31,11 @@ import { cn } from "@/components/ui/Button";
 import { useAskBefore, useIdentityGate } from "@/hooks/use-identity-gate";
 import { FREE_SIGN_UP_LINE } from "@/lib/makeSignup";
 
-import { lazyWithRetry } from "@/lib/lazy-retry";
 import { AdminMediaInfo, getFileNameFromUrl, getMimeTypeFromUrl } from "@/components/ui/AdminMediaInfo";
 import { ShareModal } from "@/components/ShareModal";
 import { ReportControl } from "@/components/reports/ReportControl";
 import { PausedWhenReadOnly } from "@/components/PausedWhenReadOnly";
 import { throwFailure } from "@/lib/failure-copy";
-
-const MakingPage = lazyWithRetry(() => import("@/pages/MakingPage"));
 
 type MemeItem = {
   id: number;
@@ -76,7 +73,7 @@ const MAKING = new Set(["meme", "overhype", "picture"]);
 /** Each fact opens afresh: going straight from one to another never carries a comment, a half-made picture or a photo across. */
 export default function FactDetail() {
   const [, params] = useRoute("/facts/:id/:sub?");
-  if (MAKING.has(params?.sub ?? "")) return <Suspense fallback={<MakingLoading />}><MakingPage key={`${params?.id}/${params?.sub}`} /></Suspense>;
+  if (MAKING.has(params?.sub ?? "")) return <MakingPage key={`${params?.id}/${params?.sub}`} />;
   return <FactPage key={params?.id} />;
 }
 

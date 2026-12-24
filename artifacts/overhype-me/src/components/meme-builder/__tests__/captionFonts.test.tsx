@@ -109,7 +109,7 @@ describe("caption fonts in the browser", () => {
   // failed face must be explained, with its retry, outside it.
   it("in the wizard, a failed face is explained with a retry without opening Advanced options", async () => {
     render(
-      <MemeBuilderWizard factId="fact-fonts" factText="{NAME} counted to infinity." entryFlow="fact-detail"
+      <MemeBuilderWizard factId="fact-fonts" factText="{NAME} counted to infinity."
         viewerContext={{ tier: "registered", userId: "u1", name: "Zoë", pronouns: "she/her" }}
         onComplete={() => {}} onCancel={() => {}} onSignedOut={() => {}} />,
       { wrapper: ({ children }) => <QueryClientProvider client={new QueryClient()}>{children}</QueryClientProvider> },
