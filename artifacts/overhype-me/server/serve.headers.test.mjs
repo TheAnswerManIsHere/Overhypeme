@@ -7,12 +7,12 @@
  * the build shipped and reporting to the API's collector.
  */
 import { describe, it, expect, beforeAll, afterAll } from "vitest";
-import { createServer } from "node:http";
+import { Agent, createServer, get } from "node:http";
 import { createHash } from "node:crypto";
 import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { createHandler, inlineScriptHashes, buildWebCsp, WEB_REPORT_URL } from "./serve.mjs";
+import { createHandler, createSiteServer, inlineScriptHashes, buildWebCsp, WEB_REPORT_URL } from "./serve.mjs";
 
 const HISTORY = "(function(){ window.a = 1; })();";
 const ADSENSE = "\n      (function(){ var x = \"%VITE_ADSENSE_PUBLISHER_ID%\"; })();\n    ";
@@ -147,5 +147,21 @@ describe("outside the published deployment", () => {
     expect(res.headers.get("x-frame-options")).toBeNull();
     expect(directives(res.headers.get("content-security-policy"))["frame-ancestors"]).toBeUndefined();
     expect(res.headers.get("x-content-type-options")).toBe("nosniff");
+  });
+});
+
+describe("idle connections (#2200)", () => {
+  it("stay open longer than the ten minutes the load balancer in front keeps one", async () => {
+    const server = createSiteServer(createHandler(root));
+    await new Promise((r) => server.listen(0, "127.0.0.1", r));
+    servers.push(server);
+    const headers = await new Promise((resolve, reject) => {
+      get({ port: server.address().port, path: "/", agent: new Agent({ keepAlive: true, maxSockets: 1 }) }, (res) => {
+        const { socket } = res;
+        res.resume();
+        res.on("end", () => { socket.destroy(); resolve(res.headers); });
+      }).on("error", reject);
+    });
+    expect(headers["keep-alive"]).toBe("timeout=620");
   });
 });
