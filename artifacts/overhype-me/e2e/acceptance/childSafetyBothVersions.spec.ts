@@ -11,6 +11,7 @@
  */
 import { freshStart, giveHypium, makeOverhype, maxIt, member } from "./aiSpendKit";
 import { obligation, test } from "./fixture";
+import { csrfToken } from "../helpers/testAccounts";
 import {
   admin, breakReads, caseOf, casesAbout, confirmMinor, dailyDeletion, dailyRecovery, earlierCase, evidenceFiles, expect, fileAutomatically,
   fileByHand, fileLines, fingerprint, handOver, hold, keptCopies, keptUntilPassed, lose, max, meme, openCase, openReport, overhype, photo,
@@ -343,6 +344,10 @@ test("evidence cannot be opened in the app, and the one view to assess is spent 
     const again = await openReport(david, reportId);
     await expect(again.getByText("Already viewed once.")).toBeVisible();
     await expect(again.getByTestId("assess-open")).toHaveCount(0);
+    // Nor from a page opened before it was spent.
+    const second = await david.request.post(`/api/admin/reports/${reportId}/assess`, { headers: { "X-CSRF-Token": await csrfToken(david) } });
+    expect(second.status(), "a second view is refused").toBe(409);
+    expect(await second.text(), "and shows nothing").not.toContain("data:image");
 
     const caseId = await confirmMinor(david, reportId);
     const kept = sql("SELECT q.evidence_object_path FROM quarantined_memes q JOIN ncmec_reports n ON n.quarantine_id = q.id WHERE n.id = :'c'::bigint;", { c: caseId });
