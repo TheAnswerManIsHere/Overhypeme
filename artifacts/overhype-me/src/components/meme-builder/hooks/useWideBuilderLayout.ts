@@ -22,7 +22,7 @@ export type BuilderLayout = "wide" | "stacked";
 export const CONTROLS_COLUMN_PX = 420;
 /** Wide preview area: px-6 each side. */
 const WIDE_PAD_X = 48;
-/** Wide preview area: top bar 48 + pt-4 16 + pb-3 12 + hint row 8 + 16. */
+/** Wide preview area: top bar 48 + pt-4 16 + pb-3 12 + hint row 24. */
 const WIDE_PAD_Y = 100;
 /** Stacked preview: px-4 each side. */
 const STACKED_PAD_X = 32;

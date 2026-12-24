@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type MouseEvent as ReactMouseEvent, type TouchEvent as ReactTouchEvent } from "react";
+import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp } from "lucide-react";
 import { MEME_CANVAS_DIMS, coverPlacement } from "@workspace/api-zod";
 import { STACKED_HEIGHT_SHARE } from "../../hooks/useWideBuilderLayout";
 import { LivePreview } from "../../parts/LivePreview";
@@ -61,11 +62,36 @@ export function photoMoves(photo: { w: number; h: number } | null, canvas: { w: 
   return { x: (p.w - canvas.w) * shown >= 1, y: (p.h - canvas.h) * shown >= 1 };
 }
 
+/** Presses of a move button from the photo's centre to its edge. */
+const NUDGES_TO_EDGE = 10;
+
+/**
+ * The framing after one press of a move button (Issue #2247), or null at the
+ * edge. It starts from what is drawn: a drag past the edge leaves a framing
+ * the drawing clamps, and pressing back must be seen to move at once.
+ */
+export function nudgedFraming(
+  photo: { w: number; h: number }, canvas: { w: number; h: number }, framing: { x: number; y: number }, axis: "x" | "y", direction: 1 | -1,
+): { x: number; y: number } | null {
+  const p = coverPlacement(photo.w, photo.h, canvas.w, canvas.h);
+  const edge = (axis === "x" ? p.w - canvas.w : p.h - canvas.h) / 2;
+  const at = Math.min(edge, Math.max(-edge, framing[axis]));
+  const next = Math.min(edge, Math.max(-edge, at + (direction * edge) / NUDGES_TO_EDGE));
+  // Under a canvas pixel is the edge, however the tenths added up.
+  return Math.abs(next - at) < 1 ? null : { ...framing, [axis]: next };
+}
+
+const MOVE_BUTTONS = {
+  x: [{ direction: -1, way: "left", Icon: ChevronLeft }, { direction: 1, way: "right", Icon: ChevronRight }],
+  y: [{ direction: -1, way: "up", Icon: ChevronUp }, { direction: 1, way: "down", Icon: ChevronDown }],
+} as const;
+
 /**
  * The preview, locked in view on the meme builder's page. Hosts the LivePreview
  * canvas and owns:
  *   - drag-to-reposition (mouse + touch), only along a way the photo can move
- *     (walk item W10), with its hint below the canvas, never over it (#881);
+ *     (walk item W10), with its hint below the canvas, never over it (#881),
+ *     between two buttons that move it the same way without a drag (#2247);
  *   - its size: stacked, at most STACKED_HEIGHT_SHARE of the screen's height
  *     (the layout choice compares against the same cap); side by side, fitted
  *     to the area beside the controls. There is no resize handle (Issue #850,
@@ -219,8 +245,36 @@ export function LockedPreview({
   };
   const touchAction = moves.x && moves.y ? "none" : moves.y ? "pan-x" : moves.x ? "pan-y" : "auto";
   const dragStyle = { touchAction, cursor: canMove ? (grabbing ? "grabbing" : "grab") : "default" } as const;
+  // A photo that fills the canvas overhangs it one way at most.
+  const axis = moves.x ? "x" : "y";
+  const moveButton = ({ direction, way, Icon }: (typeof MOVE_BUTTONS)["x" | "y"][number]) => {
+    const next = photo && nudgedFraming(photo, dims, framingOffset, axis, direction);
+    // Kept focusable at the edge, so a keyboard user's place is not lost there.
+    return (
+      <button
+        type="button"
+        aria-label={`Move the photo ${way}`}
+        aria-disabled={!next}
+        onClick={() => { if (next) onFramingChange(next); }}
+        className="flex h-6 w-10 items-center justify-center rounded-md text-white/80 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary aria-disabled:cursor-default aria-disabled:opacity-40"
+      >
+        <Icon className="h-4 w-4" aria-hidden="true" />
+      </button>
+    );
+  };
   // Its row is always there, so nothing under the preview moves when it comes and goes.
-  const hint = <p className="mx-auto mt-2 h-4 max-w-md select-none text-center text-[10px] text-white/60">{canMove ? "Drag the photo to reposition" : ""}</p>;
+  // Its 24 px are counted in useWideBuilderLayout's WIDE_PAD_Y.
+  const hint = (
+    <div className="mx-auto flex h-6 max-w-md select-none items-center justify-center gap-1">
+      {canMove && (
+        <>
+          {moveButton(MOVE_BUTTONS[axis][0])}
+          <p className="text-center text-[10px] text-white/60">Drag the photo to reposition</p>
+          {moveButton(MOVE_BUTTONS[axis][1])}
+        </>
+      )}
+    </div>
+  );
 
   const livePreview = (
     <LivePreview
