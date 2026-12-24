@@ -267,9 +267,10 @@ The routes are in `retiredRoutes.test.ts`:
   `phase4.routeStatsRemoval`, `phase4.videoRemoval`. The table keeps the last
   one's looks list and the second's links on a fact
 - `phase4.stockRemoval`, `phase4.templateRemoval`: that a meme cannot be made from
-  either picture is in `retiredImageSources.test.ts`
+  either picture is in `retiredImageSources.test.ts`, and the first one's staged
+  job in `firstTimeStagingPrep.test.ts`
 - `phase4.debugModeRemoval`: how a setting is read is in `adminConfig.getters.test.ts`
-- `phase4.legacyStudioRemoval`: the staged fact's job is in `firstTimeStagingPrep.test.ts`
+- `phase4.legacyStudioRemoval`
 
 **They tested a merged migration's one-time step**, which never runs again:
 
