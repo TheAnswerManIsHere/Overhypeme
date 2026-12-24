@@ -81,6 +81,8 @@ async function restorePostState() {
   await db.execute(sql`ALTER TABLE facts DROP COLUMN IF EXISTS use_case`);
   await db.execute(sql`DROP INDEX IF EXISTS idx_pending_reviews_parent_fact`);
   await db.execute(sql`ALTER TABLE pending_reviews DROP COLUMN IF EXISTS parent_fact_id`);
+  await db.execute(sql`ALTER TABLE fact_gags DROP COLUMN IF EXISTS pending_remove`);
+  await db.execute(sql`ALTER TABLE fact_gags DROP COLUMN IF EXISTS pending_review_id`);
 }
 
 async function cleanup() {
@@ -107,6 +109,9 @@ describe("migration 0142: variants are retired", () => {
     await db.execute(sql`CREATE INDEX IF NOT EXISTS facts_parent_id_idx ON facts (parent_id)`);
     await db.execute(sql`ALTER TABLE pending_reviews ADD COLUMN IF NOT EXISTS parent_fact_id integer REFERENCES facts(id) ON DELETE SET NULL`);
     await db.execute(sql`CREATE INDEX IF NOT EXISTS idx_pending_reviews_parent_fact ON pending_reviews (parent_fact_id)`);
+    // The gag columns 0153 dropped: a variant mid-refresh is seeded with them.
+    await db.execute(sql`ALTER TABLE fact_gags ADD COLUMN IF NOT EXISTS pending_review_id integer REFERENCES pending_reviews(id) ON DELETE SET NULL`);
+    await db.execute(sql`ALTER TABLE fact_gags ADD COLUMN IF NOT EXISTS pending_remove boolean NOT NULL DEFAULT false`);
 
     userId = `${P}user`;
     await db.execute(sql`INSERT INTO users (id, email) VALUES (${userId}, ${userId + "@example.test"})`);
