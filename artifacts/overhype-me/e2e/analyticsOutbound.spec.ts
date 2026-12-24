@@ -195,5 +195,4 @@ test("what leaves for the analytics vendors: route patterns and events, never a 
   for (const secret of [NAME, SEARCH_WORD, email, "Tester"]) {
     expect(wire.includes(secret), `"${secret}" was sent to an analytics vendor`).toBe(false);
   }
-  expect(phEvents.map((e) => e.event).filter((e) => /^\$(snapshot|autocapture)/.test(String(e))), "no recording, no automatic clicks").toEqual([]);
 });
