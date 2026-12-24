@@ -6,14 +6,13 @@ import {
   type UpgradeModalContext,
 } from "../../../upgrade/UnifiedUpgradeModal";
 import { VisibilityToggle } from "../../parts/VisibilityToggle";
-import { WizardPrimaryAction } from "../WizardPrimaryAction";
-import type { MemeSource } from "../state/wizardStorage";
+import { MakeBar, MakingShell, useShownWhenSaid } from "@/components/making/MakingShell";
+import type { MemeDraft, MemeSource } from "../state/wizardStorage";
 import type { WizardAction, WizardRuntimeState } from "../state/useWizardState";
 import { LockedPreview } from "./LockedPreview";
 import { AspectRatioToggle, layoutExamples } from "./AspectRatioToggle";
 import { SelfUploadSourcePanel } from "./SelfUploadSourcePanel";
 import { AiPictureSelector } from "./AiPictureSelector";
-import { GuestPhotoSignupPanel } from "./GuestPhotoSignupPanel";
 import { AdjustTextSheet } from "./AdjustTextSheet";
 import { CaptionWhoControl, initialCaptionWho, type CaptionWho } from "./CaptionWhoControl";
 import { FRIEND_PRONOUNS_DEFAULT } from "@/lib/pronouns";
@@ -27,27 +26,16 @@ import { buildSaveMemePayload } from "../util/saveMemePayload";
 import { captionFontOf } from "../../captionFont";
 import { CaptionFontStatus } from "../../parts/CaptionFontPicker";
 import { useCaptionFont } from "@/lib/captionFontLoader";
+import { BusyLabel } from "@/components/ui/BusyLabel";
 import { useReturnSpot } from "@/hooks/use-return-spot";
 import { useStillThere } from "@/hooks/use-still-there";
 import { track } from "@/lib/analytics";
 import { useBuilderLayout } from "../../hooks/useWideBuilderLayout";
 import { WatermarkCheckbox } from "../../parts/WatermarkCheckbox";
 import { rovingKeys, rovingTabIndex } from "@/lib/rovingFocus";
-import { Scroller } from "@/components/ui/Scroller";
 
 /** The Layout step's three fixed examples (plan PLAN_LAYOUT_STEP.md). */
 const MEME_LAYOUT_EXAMPLES = layoutExamples("meme");
-
-/**
- * Stacked: how far the controls must stay clear of the fixed action bar, one
- * row per bar height (it gains the visibility row for a registered member).
- * The bottom padding and the scroll padding come from the same row so they
- * cannot drift apart.
- */
-const BAR_CLEARANCE = {
-  short: { padding: "pb-24", scroll: "scroll-pb-24" },
-  tall: { padding: "pb-56", scroll: "scroll-pb-56" },
-} as const;
 
 interface Props {
   factId: string;
@@ -61,10 +49,14 @@ interface Props {
   restored?: boolean;
   /** The meme is being sent; what it answers is called once it is made, even if the member has left. */
   onSending: () => () => void;
+  /** A photo that was still uploading as the member left has arrived. */
+  onLate: (choices: Partial<MemeDraft>) => void;
   /** Notify parent (wizard) when the save succeeds. */
   onSaved: (result: { memeId: string; permalinkUrl: string }) => void;
-  /** Notify parent when the user requests signup (anonymous taps "Your photo"). */
+  /** The session has ended: saving asks for sign-in. */
   onRequestSignup: () => void;
+  /** X, or Escape: back to the fact. */
+  onClose: () => void;
 }
 
 interface SaveMemeResponse {
@@ -74,11 +66,11 @@ interface SaveMemeResponse {
 }
 
 /**
- * Step 2 — image flow. Owns:
+ * The meme builder's form, on its own page (`MakingShell`). Owns:
  *   - photo selection (the user's own photo is the only source)
  *   - aspect ratio, framing drag
  *   - name/pronouns inline fields
- *   - bottom-sheet drawers (adjust text, advanced)
+ *   - the collapsible panels (adjust text, advanced)
  *   - "Make my meme" save flow (saved directly)
  *
  * Live re-renders flow directly into `LockedPreview` — `LivePreview` coalesces
@@ -94,8 +86,10 @@ export function Step2Image({
   dispatch,
   restored = false,
   onSending,
+  onLate,
   onSaved,
   onRequestSignup,
+  onClose,
 }: Props) {
   const [, navigate] = useLocation();
   const tier = viewerContext.tier;
@@ -165,6 +159,7 @@ export function Step2Image({
   // The failed save itself, for the Legendary offer beside a daily limit (Phase 17, increment 5).
   const [saveFailure, setSaveFailure] = useState<unknown>(null);
   const [saving, setSaving] = useState(false);
+  const shownWhenSaid = useShownWhenSaid(saveError);
 
   const defaultSplitIndex = useMemo(
     () => factSplitTokenIndex ?? intelligentSplit(factText),
@@ -224,6 +219,8 @@ export function Step2Image({
   const captionLayout = useCaptionLayout({ factText, name, pronouns, textOptions: memeTextOptions, aspectRatio, madeWithAi: !!aiPicture });
 
   const sourceSelected = !!selfUploadImage || !!aiPicture;
+  const mounted = useRef(true);
+  useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
   // The tier comes from the live auth state on every render (the builder's
   // host passes `roleToIdentity(role)`), and the builder mounts only once auth
   // has resolved, so "unregistered" here means signed out now, including a
@@ -232,10 +229,12 @@ export function Step2Image({
   // The meme is saved in the face the preview shows, so saving waits until
   // that face has loaded (names-and-fonts plan).
   const captionFontId = captionFontOf(textOptions);
-  const captionFontReady = useCaptionFont(captionFontId).status === "ready";
+  const captionFontStatus = useCaptionFont(captionFontId).status;
+  const captionFontReady = captionFontStatus === "ready";
 
   // Choosing a photo makes it the background again.
   const handleSelfUploadImageSelect = (next: MyImageSource) => {
+    if (!mounted.current) { onLate({ source: { kind: "self-upload", image: next }, sourceIsDefault: false, sourceGone: false }); return; }
     setAiPicture(null);
     setSelfUploadImage(next);
     setPhotoIsDefault(false);
@@ -257,8 +256,6 @@ export function Step2Image({
   // Back at the control they left by.
   useReturnSpot(true);
 
-  const mounted = useRef(true);
-  useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
   const save = async () => {
     // The create request carries the visitor's name and pronouns, so it goes
     // only from a resolved, signed-in session (#724). A selected photo is not
@@ -333,7 +330,7 @@ export function Step2Image({
     await save();
   };
 
-  // The controls and the commit action are the same in both layouts; only
+  // The controls and the make button are the same in both layouts; only
   // where they sit changes (Issue #850). Step2Image stays mounted across a
   // layout switch, so every choice held here carries over.
 
@@ -374,48 +371,42 @@ export function Step2Image({
         <AspectRatioToggle value={aspectRatio} onChange={setAspectRatio} examples={MEME_LAYOUT_EXAMPLES} descriptionId="layout-meme-line" />
       </section>
 
-      {tier === "unregistered" ? (
-        <GuestPhotoSignupPanel />
-      ) : (
-        <>
-          {/* The picker's two tabs (plan PLAN_PHASE7_OVERHYPES.md §8): your
-              photos, or the Overhypes you made of this fact. */}
-          <div role="tablist" onKeyDown={rovingKeys} aria-label="Background" className="flex gap-1 rounded-xl border border-border/60 bg-secondary p-1">
-            {(["photos", "overhypes"] as const).map((t) => (
-              <button
-                key={t}
-                type="button"
-                role="tab"
-                aria-selected={pickerTab === t}
-                tabIndex={rovingTabIndex(pickerTab === t)}
-                onClick={() => setPickerTab(t)}
-                className={`h-9 flex-1 rounded-[10px] font-display text-xs font-bold uppercase tracking-widest ${pickerTab === t ? "border border-border/40 bg-card text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"}`}
-                data-testid={`picker-tab-${t}`}
-              >
-                {t === "photos" ? "Photos" : "Overhypes"}
-              </button>
-            ))}
-          </div>
-          <div hidden={pickerTab !== "photos"} role="tabpanel" data-spot="photo">
-            <SelfUploadSourcePanel
-              factId={factId}
-              selected={selfUploadImage}
-              onSelect={handleSelfUploadImageSelect}
-              onAutoSelect={sourceGone ? null : handleSelfUploadImageAutoSelect}
-              initialTab={photoTab}
-              onTabChange={setPhotoTab}
-            />
-          </div>
-          {pickerTab === "overhypes" && (
-            <div role="tabpanel">
-              <AiPictureSelector
-                factId={factId}
-                selectedAiImageId={aiPicture?.aiImageId ?? null}
-                onPicture={(p) => { setAiPicture(p); setChosenGone(false); }}
-              />
-            </div>
-          )}
-        </>
+      {/* The picker's two tabs (plan PLAN_PHASE7_OVERHYPES.md §8): your
+          photos, or the Overhypes you made of this fact. */}
+      <div role="tablist" onKeyDown={rovingKeys} aria-label="Background" className="flex gap-1 rounded-xl border border-border/60 bg-secondary p-1">
+        {(["photos", "overhypes"] as const).map((t) => (
+          <button
+            key={t}
+            type="button"
+            role="tab"
+            aria-selected={pickerTab === t}
+            tabIndex={rovingTabIndex(pickerTab === t)}
+            onClick={() => setPickerTab(t)}
+            className={`h-9 flex-1 rounded-[10px] font-display text-xs font-bold uppercase tracking-widest ${pickerTab === t ? "border border-border/40 bg-card text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"}`}
+            data-testid={`picker-tab-${t}`}
+          >
+            {t === "photos" ? "Photos" : "Overhypes"}
+          </button>
+        ))}
+      </div>
+      <div hidden={pickerTab !== "photos"} role="tabpanel">
+        <SelfUploadSourcePanel
+          factId={factId}
+          selected={selfUploadImage}
+          onSelect={handleSelfUploadImageSelect}
+          onAutoSelect={sourceGone ? null : handleSelfUploadImageAutoSelect}
+          initialTab={photoTab}
+          onTabChange={setPhotoTab}
+        />
+      </div>
+      {pickerTab === "overhypes" && (
+        <div role="tabpanel">
+          <AiPictureSelector
+            factId={factId}
+            selectedAiImageId={aiPicture?.aiImageId ?? null}
+            onPicture={(p) => { setAiPicture(p); setChosenGone(false); }}
+          />
+        </div>
       )}
 
       <AdjustTextSheet
@@ -435,110 +426,73 @@ export function Step2Image({
           so here, outside the collapsed Advanced options (Codex, PR #844). */}
       <CaptionFontStatus id={captionFontId} otherStylesHint="under Advanced options" />
 
-      {saveError && (
-        <p
-          role="alert"
-          className="rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive"
-        >
-          {saveError}
-        </p>
-      )}
-      {saveError && <div data-spot="make"><LimitOffer failure={saveFailure} /></div>}
+      <section className="space-y-2" aria-label="Sharing">
+        <div data-spot="visibility"><VisibilityToggle
+          isPublic={isPublic}
+          onChange={setIsPublic}
+          canSetPrivate={canSetPrivate}
+          onRequestUpgrade={() => {
+            setUpgradeContext("private-meme");
+            setUpgradeOpen(true);
+          }}
+        /></div>
+        <div data-spot="watermark"><WatermarkCheckbox
+          checked={includeWatermark}
+          onChange={setIncludeWatermark}
+          canRemove={canRemoveWatermark}
+          onRequestUpgrade={() => {
+            setUpgradeContext("watermark-meme");
+            setUpgradeOpen(true);
+          }}
+        /></div>
+      </section>
+
+      {/* Always here, so a member who left by the daily limit's offer comes back to it even once buying has removed it. */}
+      <div ref={shownWhenSaid} data-spot="make" className="space-y-2">
+        {saveError && (
+          <p
+            role="alert"
+            className="rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive"
+          >
+            {saveError}
+          </p>
+        )}
+        {saveError && <LimitOffer failure={saveFailure} />}
+      </div>
     </>
   );
 
-  const action = (
-    <WizardPrimaryAction
-      writes
-      label="Make my meme"
-      onClick={handleMakeMyMeme}
-      disabled={!sourceSelected || !captionFontReady || captionNameMissing}
-      loading={saving}
-      placement={wide ? "inline" : "fixed"}
-      aboveAction={
-        // Unregistered viewers can't save at all (the CTA routes them to
-        // signup), so the visibility choice would be premature noise.
-        tier === "unregistered" ? undefined : (
-          <div className="space-y-2">
-            <div data-spot="visibility"><VisibilityToggle
-              isPublic={isPublic}
-              onChange={setIsPublic}
-              canSetPrivate={canSetPrivate}
-              onRequestUpgrade={() => {
-                setUpgradeContext("private-meme");
-                setUpgradeOpen(true);
-              }}
-            /></div>
-            <div data-spot="watermark"><WatermarkCheckbox
-              checked={includeWatermark}
-              onChange={setIncludeWatermark}
-              canRemove={canRemoveWatermark}
-              onRequestUpgrade={() => {
-                setUpgradeContext("watermark-meme");
-                setUpgradeOpen(true);
-              }}
-            /></div>
-          </div>
-        )
-      }
-    />
-  );
+  // Why Make my meme cannot be pressed, in one line beside it (walk item W5).
+  const reason = !sourceSelected ? "Choose a photo to make your meme."
+    : captionNameMissing ? "Give their name to make the meme."
+    : captionFontStatus === "loading" ? "Loading this caption style…"
+    : captionFontStatus === "failed" ? "This caption style didn't load. Try again, or pick another under Advanced options."
+    : null;
 
   // One tree for both layouts: every element keeps its type and position, and
   // only classes change, so turning the screen rebuilds nothing — not the
   // photo panel mid-upload, not an open options panel (PR #1252's build report).
   return (
-    <div className={wide ? "flex h-full flex-row" : "flex h-full flex-col"} data-layout={wide ? "wide" : "stacked"}>
-      <h1 className="sr-only">Build your meme</h1>
-
-      {/* Wide: the preview fills everything left of the controls column.
-          Stacked: the preview is locked above the controls and never scrolls. */}
-      <div
-        className={wide ? "min-w-0 flex-1" : "shrink-0"}
-        data-testid={wide ? "builder-preview-column" : undefined}
+    <>
+      <MakingShell
+        title="Build your meme"
+        closeLabel="Close meme builder"
+        onClose={onClose}
+        signedIn={signedIn}
+        testId="meme-builder-wizard"
+        closeTestId="wizard-close"
+        reportTestId="wizard-report-bug"
+        preview={preview}
+        wide={wide}
+        foot={<MakeBar label="Make my meme" onPress={() => void handleMakeMyMeme()} reason={reason} busy={saving && <BusyLabel>Working…</BusyLabel>} />}
       >
-        {preview}
-      </div>
-
-      {/* Wide: the controls scroll in their own column with the action in flow
-          at its foot. Stacked: the controls scroll under the preview and the
-          action bar is fixed to the bottom of the screen. */}
-      <div
-        className={wide ? "flex w-[420px] shrink-0 flex-col border-l border-white/10" : "flex min-h-0 flex-1 flex-col"}
-        role={wide ? "complementary" : undefined}
-        aria-label={wide ? "Meme options" : undefined}
-        data-testid={wide ? "builder-controls-column" : undefined}
-      >
-        {/* Stacked: scroll padding matching the bottom padding below, so a
-            control scrolled to by focus or by a choice (the Layout tiles, plan
-            PLAN_LAYOUT_STEP.md) stops clear of the fixed action bar. */}
-        <Scroller axis="y" frame="min-h-0 flex-1" className={`overscroll-y-none ${wide ? "" : BAR_CLEARANCE[tier === "unregistered" ? "short" : "tall"].scroll}`}
-          data-testid="builder-controls-scroll">
-          {/* Stacked: bottom padding must clear the fixed action bar, which grows by a
-              row when the visibility control is present — otherwise the last
-              control sits under it and can't be reached. Sized for the bar's
-              TALLEST state (Private selected, whose helper line can wrap to
-              two lines) rather than tracking each state separately — a control
-              switching between Public/Private must never change whether the
-              scroll area's last item is reachable. */}
-          <div
-            className={
-              wide
-                ? "space-y-4 px-4 pt-4 pb-6"
-                : `mx-auto max-w-md space-y-4 px-4 pt-4 ${BAR_CLEARANCE[tier === "unregistered" ? "short" : "tall"].padding}`
-            }
-          >
-            {controls}
-          </div>
-        </Scroller>
-        {action}
-      </div>
-
+        {controls}
+      </MakingShell>
       <UnifiedUpgradeModal
         open={upgradeOpen}
         onClose={() => setUpgradeOpen(false)}
         context={upgradeContext}
       />
-    </div>
+    </>
   );
 }

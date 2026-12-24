@@ -13,6 +13,11 @@ vi.mock("@workspace/replit-auth-web", () => ({ useAuth: () => ({ user: { id: "us
 // a real blocker if something is genuinely broken.
 const S2 = { timeout: 5000 };
 
+// jsdom decodes no image: every photo here reads as one that meets the minimum size.
+vi.mock("@/lib/photo-size", async (orig) => ({ ...(await orig<typeof import("@/lib/photo-size")>()), readPhotoSize: async () => ({ width: 900, height: 900 }) }));
+if (!URL.createObjectURL) URL.createObjectURL = () => "blob:photo";
+if (!URL.revokeObjectURL) URL.revokeObjectURL = () => undefined;
+
 const VIEWER: ViewerContext = {
   tier: "registered",
   userId: "user-1",
@@ -30,6 +35,7 @@ function renderWizard(
 ) {
   const onComplete = vi.fn();
   const onCancel = vi.fn();
+  const onSignedOut = vi.fn();
   const utils = render(
     <MemeBuilderWizard
       factId="fact-42"
@@ -38,11 +44,12 @@ function renderWizard(
       entryFlow="fact-detail"
       onComplete={onComplete}
       onCancel={onCancel}
+      onSignedOut={onSignedOut}
       {...overrides}
     />,
     { wrapper: withQueryClient },
   );
-  return { ...utils, onComplete, onCancel };
+  return { ...utils, onComplete, onCancel, onSignedOut };
 }
 
 const PHOTO: MemeDraft["source"] = { kind: "self-upload", image: { kind: "library", objectPath: "/objects/uploads/777.jpg" } };
@@ -62,7 +69,7 @@ describe("MemeBuilderWizard", () => {
   it("opens directly on the image builder, with no artifact-type step", async () => {
     renderWizard();
     expect(await screen.findByRole("heading", { name: /build your meme/i }, S2)).toBeTruthy();
-    expect(screen.getByTestId("wizard-primary-action")).toBeTruthy();
+    expect(screen.getByTestId("making-foot")).toBeTruthy();
     expect(screen.queryByRole("heading", { name: /what kind of meme/i })).toBeNull();
     expect(screen.queryByRole("button", { name: /^video$/i })).toBeNull();
     expect(screen.queryByLabelText("Back")).toBeNull();
@@ -107,6 +114,40 @@ describe("MemeBuilderWizard", () => {
     renderWizard();
     expect((await screen.findByTestId("upload-zone-photo", {}, S2)).getAttribute("src")).toContain("new.jpg");
     expect(screen.getByRole("button", { name: "Replace" })).toBeTruthy();
+  });
+
+  // PI-4, MNC-1: leaving while a photo is still uploading.
+  describe("a photo still uploading when the page is left", () => {
+    let answer: () => void;
+    const leaveMidUpload = async () => {
+      vi.stubGlobal("fetch", vi.fn((url: string) => (String(url).includes("/upload-meme")
+        ? new Promise((ok) => { answer = () => ok(new Response(JSON.stringify({ objectPath: "/objects/uploads/late.jpg", width: 900, height: 900, isLowRes: false, fileSizeBytes: 1 }))); })
+        : Promise.resolve(new Response(JSON.stringify({ uploads: [], pictures: [], images: [], nextCursor: null }))))));
+      const { unmount, container } = renderWizard();
+      fireEvent.click(await screen.findByTestId("aspect-square", {}, S2));
+      fireEvent.click(screen.getByRole("button", { name: "Upload new" }));
+      fireEvent.change(container.querySelector('input[type="file"]')!, { target: { files: [new File(["x"], "f.jpg", { type: "image/jpeg" })] } });
+      await waitFor(() => expect(answer).toBeTypeOf("function"), S2);
+      unmount();
+    };
+    const late = { kind: "self-upload", image: { kind: "fresh", objectPath: "/objects/uploads/late.jpg" } };
+    beforeEach(() => { answer = undefined as never; });
+    afterEach(() => vi.unstubAllGlobals());
+
+    it("is in the meme when it arrives while they are away", async () => {
+      await leaveMidUpload();
+      answer();
+      await waitFor(() => expect(storedDraft()).toMatchObject({ source: late, aspectRatio: "square" }), S2);
+    });
+
+    it("shows as uploading to one who comes back first, and becomes the photo", async () => {
+      await leaveMidUpload();
+      renderWizard();
+      expect(await screen.findByText("Uploading…", {}, S2)).toBeTruthy();
+      answer();
+      await waitFor(() => expect(storedDraft().source).toEqual(late), S2);
+      expect(screen.getByRole("button", { name: "Replace" })).toBeTruthy();
+    });
   });
 
   it("comes back with every choice: shape, a friend not yet named, no watermark, Private and the open picker tab", async () => {
@@ -164,10 +205,6 @@ describe("MemeBuilderWizard", () => {
       expect(await screen.findByText(/go legendary to keep memes private/i)).toBeTruthy();
     });
 
-    it("omits the control for a viewer who cannot save yet", async () => {
-      await openImageStep("unregistered");
-      expect(screen.queryByTestId("meme-visibility")).toBeNull();
-    });
   });
 
   // The save leg of the visibility control: what the builder POSTs to
@@ -229,17 +266,17 @@ describe("MemeBuilderWizard", () => {
     });
 
     it("a selected-photo draft restored on a signed-out load sends nothing, and asks for sign-in", async () => {
-      const { onCancel } = openStep2WithPhoto("unregistered", false);
+      const { onSignedOut } = openStep2WithPhoto("unregistered", false);
       await screen.findByRole("heading", { name: /build your meme/i }, S2);
       const make = screen.getByRole("button", { name: "Make my meme" }) as HTMLButtonElement;
       expect(make.disabled).toBe(false);
       fireEvent.click(make);
-      await waitFor(() => expect(onCancel).toHaveBeenCalled(), S2);
+      await waitFor(() => expect(onSignedOut).toHaveBeenCalled(), S2);
       expect(memeBodies).toHaveLength(0);
     });
 
     it("a builder whose session ends while it is open sends nothing on save", async () => {
-      const { onCancel, rerender } = openStep2WithPhoto("registered", false);
+      const { onSignedOut, rerender } = openStep2WithPhoto("registered", false);
       await screen.findByRole("heading", { name: /build your meme/i }, S2);
       rerender(
         <MemeBuilderWizard
@@ -248,11 +285,12 @@ describe("MemeBuilderWizard", () => {
           viewerContext={{ ...VIEWER, tier: "unregistered" }}
           entryFlow="fact-detail"
           onComplete={vi.fn()}
-          onCancel={onCancel}
+          onCancel={vi.fn()}
+          onSignedOut={onSignedOut}
         />,
       );
       fireEvent.click(screen.getByRole("button", { name: "Make my meme" }));
-      await waitFor(() => expect(onCancel).toHaveBeenCalled(), S2);
+      await waitFor(() => expect(onSignedOut).toHaveBeenCalled(), S2);
       expect(memeBodies).toHaveLength(0);
     });
 
@@ -287,6 +325,7 @@ describe("MemeBuilderWizard", () => {
           entryFlow="fact-detail"
           onComplete={onComplete}
           onCancel={vi.fn()}
+          onSignedOut={vi.fn()}
         />,
       );
       expect(screen.getByTestId("meme-visibility-private").getAttribute("aria-pressed")).toBe("false");

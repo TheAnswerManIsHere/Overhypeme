@@ -25,7 +25,7 @@ export interface UploadedImage {
   previewBlobUrl: string;
 }
 
-interface State {
+export interface UploadState {
   status: UploadStatus;
   error: UploadError | null;
   image: UploadedImage | null;
@@ -34,7 +34,7 @@ interface State {
   failure: Failure | null;
 }
 
-const INITIAL: State = { status: "idle", error: null, image: null, progress: 0, failure: null };
+const INITIAL: UploadState = { status: "idle", error: null, image: null, progress: 0, failure: null };
 
 const MAX_BYTES = 15 * 1024 * 1024;
 
@@ -48,13 +48,15 @@ const MAX_BYTES = 15 * 1024 * 1024;
  * phase from the user's POV — moderation is server-side and synchronous.
  */
 export function useUploadModeration() {
-  const [state, setState] = useState<State>(INITIAL);
+  const [state, setState] = useState<UploadState>(INITIAL);
   // Which call owns the state (#718). Every upload and reset takes a new
   // generation; an upload that has been superseded by the time one of its
   // awaits returns writes nothing, revokes its own preview and resolves null,
   // so two photos dropped in quick succession can never end on the older one.
   // The same idea as the `cancelled` flag in useMyImages and LivePreview.
   const generationRef = useRef(0);
+  // How the newest upload ended, readable after its page has gone.
+  const ended = useRef<UploadState>(INITIAL);
 
   const reset = useCallback(() => {
     generationRef.current += 1;
@@ -66,12 +68,13 @@ export function useUploadModeration() {
     const superseded = () => generationRef.current !== generation;
     let previewBlobUrl: string | null = null;
     /** Write `next` only while this upload is still the newest; otherwise drop its preview. */
-    const settle = (next: State, image: UploadedImage | null): UploadedImage | null => {
+    const settle = (next: UploadState, image: UploadedImage | null): UploadedImage | null => {
       if (superseded()) {
         if (previewBlobUrl) URL.revokeObjectURL(previewBlobUrl);
         return null;
       }
       if (!image && previewBlobUrl) URL.revokeObjectURL(previewBlobUrl);
+      ended.current = next;
       setState(next);
       return image;
     };
@@ -169,5 +172,14 @@ export function useUploadModeration() {
     }
   }, []);
 
-  return { ...state, upload, reset };
+  /** Shows an upload another box began, whose page was left, as this one's (`lib/uploadsUnderWay.ts`). */
+  const adopt = useCallback(async (run: Promise<UploadState>) => {
+    const generation = ++generationRef.current;
+    setState({ ...INITIAL, status: "uploading" });
+    const end = await run;
+    if (generationRef.current === generation) setState(end);
+  }, []);
+  const howItEnded = useCallback(() => ended.current, []);
+
+  return { ...state, upload, reset, adopt, howItEnded };
 }

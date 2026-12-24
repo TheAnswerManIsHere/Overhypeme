@@ -5,6 +5,8 @@
 import { CreatorName } from "@/components/creators/CreatorName";
 import { useState, useRef, useEffect } from "react";
 import { Link, useLocation } from "wouter";
+import { useSignedIn } from "@/hooks/use-make";
+import { makingHref } from "@/lib/makingAddress";
 import { motion } from "framer-motion";
 import { format } from "date-fns";
 import { Flame, Loader2, CheckCircle2, Trash2, Clock } from "lucide-react";
@@ -104,6 +106,7 @@ export function FactComments({
   onCommentError,
 }: Props) {
   const [, setLocation] = useLocation();
+  const signedIn = useSignedIn();
   const { isAuthenticated, user } = useAuth();
   const askBefore = useAskBefore();
   const askBeforeSignedIn = useAskBeforeSignedIn();
@@ -517,7 +520,7 @@ export function FactComments({
 
           <PausedWhenReadOnly className="w-full">
           <button
-            onClick={() => setLocation(`/facts/${fact.id}/meme`)}
+            onClick={() => setLocation(makingHref({ kind: "meme", factId: fact.id, signedIn, drawable: null })!)}
             className="w-full h-11 bg-primary text-white rounded-xl font-display font-bold text-sm tracking-widest uppercase flex items-center justify-center gap-2 hover:opacity-90 transition-opacity shadow-[0_4px_16px_rgba(255,101,0,0.25)]"
           >
             <Flame className="w-4 h-4" /> Make a meme of this

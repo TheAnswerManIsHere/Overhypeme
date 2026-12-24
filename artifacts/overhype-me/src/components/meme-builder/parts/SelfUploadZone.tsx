@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { cn } from "@/lib/utils";
-import { useUploadModeration } from "../hooks/useUploadModeration";
+import { useUploadModeration, type UploadState } from "../hooks/useUploadModeration";
+import { followUpload, takeOverUpload } from "@/lib/uploadsUnderWay";
 import { UPLOAD_ERROR_COPY } from "../copy";
 import { LimitOffer } from "@/components/upgrade/LimitOffer";
 import { RefusedPhotoRetry } from "@/components/upgrade/RefusedPhotoRetry";
@@ -24,26 +25,38 @@ interface Props {
   storedUrl?: string | null;
 }
 
+interface Ended { file: File; sent: boolean; state: UploadState }
+
 export function SelfUploadZone({ photoFor, onUploaded, onUploadStart, allowReplace = true, storedUrl = null }: Props) {
   const { waiting, refused, forget } = useRefusedPhoto(photoFor);
-  const sent = useRef<File | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const [isDragging, setIsDragging] = useState(false);
-  const { status, error, image, upload, reset, failure } = useUploadModeration();
+  const { status, error, image, upload, reset, failure, adopt, howItEnded } = useUploadModeration();
+  const box = useRef(Symbol(photoFor));
 
   const handleFile = useCallback(
     async (file: File) => {
       onUploadStart?.();
       if (file !== waiting?.file) forget();
-      sent.current = file;
-      const result = await upload(file);
-      if (!result) return;
-      forget();
-      onUploaded(result.objectPath);
+      const run = upload(file).then((sent): Ended => ({ file, sent: sent !== null, state: howItEnded() }));
+      finish.current(await followUpload(photoFor, box.current, run));
     },
-    [upload, onUploaded, onUploadStart, waiting, forget],
+    [upload, howItEnded, photoFor, onUploadStart, waiting, forget],
   );
-  useEffect(() => { if (failure && sent.current) refused(failure, sent.current); }, [failure, refused]);
+  // The upload's answer, whether this box began it or took it over, and even once its page has gone.
+  const finish = useRef<(end: { answer: Ended; mine: boolean }) => void>(() => {});
+  finish.current = ({ answer: { file, sent, state }, mine }) => {
+    if (!mine) return;
+    if (sent && state.image) { forget(); onUploaded(state.image.objectPath); }
+    else if (state.failure) refused(state.failure, file);
+  };
+  // One still under way when the member left, and came back.
+  useEffect(() => {
+    const run = takeOverUpload<Ended>(photoFor, box.current);
+    if (!run) return;
+    void adopt(run.then((end) => end.answer.state));
+    void run.then((end) => finish.current(end));
+  }, [photoFor, adopt]);
 
   const onChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -64,6 +77,7 @@ export function SelfUploadZone({ photoFor, onUploaded, onUploadStart, allowRepla
 
   return (
     <div
+      data-spot="photo"
       onDragOver={(e) => {
         e.preventDefault();
         setIsDragging(true);

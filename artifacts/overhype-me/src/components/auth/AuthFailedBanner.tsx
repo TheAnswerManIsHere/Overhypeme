@@ -9,13 +9,17 @@
 import { useState } from "react";
 import { useAuth } from "@workspace/replit-auth-web";
 import { BusyLabel } from "@/components/ui/BusyLabel";
+import { useHeightVar } from "@/hooks/use-height-var";
 
 export function AuthFailedBanner() {
   const { status, retry } = useAuth();
   const [retrying, setRetrying] = useState(false);
+  // A making page keeps its controls clear of it (index.css, "The making pages").
+  const height = useHeightVar("--auth-failed-h");
   if (status !== "failed") return null;
   return (
     <div
+      ref={height}
       role="alert"
       data-testid="auth-failed-banner"
       className="fixed bottom-4 left-1/2 -translate-x-1/2 z-50 flex items-center gap-3 bg-card border border-border rounded-sm shadow-lg px-4 py-2 text-sm"
