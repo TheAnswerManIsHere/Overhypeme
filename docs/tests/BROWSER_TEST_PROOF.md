@@ -404,6 +404,8 @@ took 33 seconds of test time; the 6 unit tests in their place take about one.
 ### Page loads and the support desk, `routeLoadSmoke` (2026-12-24): 19 tests became 3
 
 64 faults. 19 tests took 103 seconds of test time on one machine; the 3 take 42.
+64 faults. 19 tests took 103 seconds of test time on one machine; the 3 take 45,
+measured while other work ran on it.
 
 | Kept, because nothing cheaper notices | Faults |
 |---|---|
@@ -422,6 +424,9 @@ What the other tests stood for, cheaper:
   reloading. The new test does not see that fault. The page guard does, and
   every page whose code could not load. How often a failed load may reload the
   page is `lazyWithRetry.test.ts`.
+  reloading. The new test does not see that. The page guard noticed that fault too, and every page whose code
+  could not load. How often a failed load may reload the page is
+  `lazyWithRetry.test.ts`.
 - **The fact sheet** (ten faults, two tests): `FactSheet.test.tsx` and
   `FactTaxonomyPanel.test.tsx` noticed eight already and notice all ten now.
 - **The membership sweep's strip** (ten faults): noticed by nothing else before;
@@ -534,6 +539,13 @@ dashboard tile, viewing as a user and the wordmark).
 
 How it was run:
 
+Not tried:
+
+- **No fault was put in the server.** The server's part of the removed tests is
+  held on reading by its own suites: a write to the Features grid refused
+  (`routes.adminConfig.levers`), the cookie given back beside a token
+  (`devAdminCookie.security`), a wrong password (`routes.localAuth`), the alert
+  setting stored (`routes.users`).
 - The faults ran on built copies of the site, one per fault, because the dev
   server was too slow to judge fairly with several tests at once. The 9 also
   pass on the dev server, and the three `adminScreens` tests under the published
