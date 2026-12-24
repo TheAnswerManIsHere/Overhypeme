@@ -62,8 +62,10 @@ describe("recordActivity", () => {
 
 describe("recordActivityAfterCommit", () => {
   it("swallows a failing write rather than throwing", async () => {
-    await assert.doesNotReject(() =>
-      recordActivityAfterCommit({ userId: "nonexistent_user_that_violates_fk", kind: "review_approved", key: "t:4", data: {} }));
+    // A kind the database's enum refuses. An unknown member would not do: that writes nothing, without an error.
+    const o = { userId: TEST_USER_ID, kind: "not_a_kind" as "review_approved", key: "t:4", data: {} };
+    await assert.rejects(() => recordActivity(db, o), "the write must really fail");
+    await assert.doesNotReject(() => recordActivityAfterCommit(o));
   });
 });
 
