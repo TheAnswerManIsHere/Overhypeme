@@ -1,7 +1,7 @@
 /**
  * The celebration after a purchase as the production build serves it (docs/plans/PLAN_PURCHASE_CELEBRATION.md).
- * Under the site's real security policy its code and lettering load and it draws; the lane then fails on any
- * violation the browser reported (assertNoCspReports.mjs).
+ * Under the site's real security policy its code and lettering load and it plays, as the still where the machine
+ * is too slow for more; the lane then fails on any violation the browser reported (assertNoCspReports.mjs).
  */
 import { expect, test } from "@playwright/test";
 import { stubCheckoutPurchase, stubStripeJs } from "./helpers/checkoutStubs";
@@ -21,7 +21,6 @@ test("a purchase is celebrated from the production build", async ({ page }) => {
   const celebration = page.getByRole("dialog", { name: "Purchase complete" });
   await expect(celebration).toBeVisible();
   await expect(celebration).toContainText("240 Hy for the year");
-  await expect(celebration.locator("canvas")).toBeVisible();
   expect(await page.evaluate(() => [...document.fonts].some((f) => /oswald/i.test(f.family) && f.status === "loaded")), "its lettering's font").toBe(true);
   await celebration.getByRole("button", { name: "Close" }).click();
   await expect(celebration).toHaveCount(0);

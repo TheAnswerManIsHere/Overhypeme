@@ -450,41 +450,60 @@ test("each of the five answers a touch and a lean, and a tap in the invited mome
   });
 });
 
+/** Frames in so many seconds of the story, at the kit's 41 ms each. */
+const frames = (seconds: number) => Math.round(seconds / 0.041);
+/** Still playing: every frame asked for has been drawn (reading one back waits for them), and the page has had time to take it down. */
+const playing = async (page: Page): Promise<void> => { await picture(page); await page.waitForTimeout(700); await expect(celebration(page)).toBeVisible(); };
+
+// These two count frames instead of seconds, so a machine too slow to draw the full thing, which rightly gets the still, tests the same story.
 test("a tap in the invited moment brings Legendary's finale, and so its end, forward", async ({ browser }) => {
-  const { page } = await buyer(browser, "cel-finale");
+  test.setTimeout(150_000);
+  const { page } = await buyer(browser, "cel-finale", { stepped: true });
   await page.goto(searched);
   await obligation("PI-11", async () => {
     await buyFrom(page, null, "monthly");
+    await celebrating(page);
     const invited = celebration(page).getByText(/now!/i);
-    const length = await lasted(page, async () => { await expect(invited).toBeVisible(SOON); await tap(page); await expect(invited).toBeHidden(); });
-    // Untouched it is about 12.5 seconds: the cue comes near 6, and a finale tapped for then ends near 10.6.
-    expect(length).toBeGreaterThan(9); expect(length).toBeLessThan(11.7);
+    await step(page, frames(5.8));
+    await expect(invited).toBeHidden();
+    await step(page, frames(0.8));
+    await expect(invited).toBeVisible();
+    await tap(page);
+    await step(page, 2);
+    await expect(invited).toBeHidden();
+    // The finale is 4.3 seconds long. Untouched, it would only begin in another second and a half.
+    await step(page, frames(3.8));
+    await playing(page);
+    await step(page, frames(0.8));
+    await gone(page);
   });
 });
 
 test("Legendary asks about motion on the first touch and stops its story while the phone asks; a pack never asks", async ({ browser }) => {
-  const { page } = await buyer(browser, "cel-motion", { tiltPrompt: true });
+  test.setTimeout(150_000);
+  const { page } = await buyer(browser, "cel-motion", { tiltPrompt: true, stepped: true });
   await page.goto(searched);
   await obligation("PI-11", async () => {
     await buyFrom(page, null, "pack");
     await celebrating(page);
-    await tap(page);
+    await step(page, 3); await tap(page); await step(page, 3);
     expect(await askedForTilt(page)).toBe(0);
-    await leaveBy(page).click();
-    await footer(page);
-    await choose(page, "monthly");
-    await payUntouched(page);
+    await buyFrom(page, searched, "monthly");
     await celebrating(page);
+    await step(page, 3);
     await expect(celebration(page)).toContainText(/motion/i);
-    const from = Date.now();
-    await tap(page);
-    await expect.poll(() => askedForTilt(page)).toBeGreaterThan(0);
-    // The question stays up for longer than what is left of the story, and none of it is missed behind it.
-    await page.waitForTimeout(12_000);
-    await expect(celebration(page).getByText(/now!/i)).toBeHidden();
+    await tap(page); await step(page, 2);
+    expect(await askedForTilt(page)).toBeGreaterThan(0);
+    // The question stays up for longer than the whole story, and none of it is missed behind it.
+    const invited = celebration(page).getByText(/now!/i);
+    await step(page, frames(13));
+    await expect(invited).toBeHidden();
+    await playing(page);
     await answerTilt(page);
-    await gone(page);
-    expect((Date.now() - from) / 1000).toBeGreaterThan(21);
+    await step(page, frames(5.5));
+    await expect(invited).toBeHidden();
+    await step(page, frames(1.2));
+    await expect(invited).toBeVisible();
   });
 });
 
@@ -732,10 +751,11 @@ test("Profile's typed edits are neither asked about nor lost by leaving the cele
     // Back before any touch: some browsers let it leave the page (Q9), and then Profile asks as it always does.
     await buyFrom(page, null, "pack");
     await celebrating(page);
+    // Once the typing is on the page beneath: before that there is nothing on it to ask about, and the draft is still kept.
+    await expect(page.locator("#profile-first-name")).toHaveValue("Cassandra", SOON);
     await page.evaluate(() => { history.back(); });
     await gone(page, 3_000);
-    await page.waitForTimeout(500);
-    if (await asks.isVisible()) await asks.click();
+    await asks.click();
     expect(new URL(page.url()).pathname).toBe("/profile");
     await expect(page.locator("#profile-first-name")).toHaveValue("Cassandra");
     // The guard itself is as it was: a Back that would leave the page still asks.
