@@ -264,21 +264,21 @@
     },
     "adminEntryGesture.spec.ts": {
       "lane": "parallel",
-      "reason": "Writes nothing the server keeps: its data is stubbed in the browser or only read, as a visitor or the dev admin.",
+      "reason": "Signs in as the dev admin and only reads.",
       "jobs": [
         "surfaces"
       ]
     },
     "adminHelp.spec.ts": {
-      "lane": "serial",
-      "reason": "Asserts the Moderation badge equals the live count of pending reviews and held comments, and adds and rejects a real review of its own: another spec's review in between changes the count.",
+      "lane": "parallel",
+      "reason": "Reads the Manual as the dev admin and writes nothing.",
       "jobs": [
         "surfaces"
       ]
     },
     "adminPermissions.spec.ts": {
-      "lane": "serial",
-      "reason": "Changes the one dev admin's own notification preference (restored at the end), and submits and rejects a real fact review, which moves the moderation count adminHelp asserts.",
+      "lane": "parallel",
+      "reason": "Views as a user in a session of its own (each sign-in makes a new one) and writes nothing else; its fact is stubbed in the browser.",
       "jobs": [
         "surfaces"
       ]
@@ -299,7 +299,7 @@
     },
     "adminScreens.spec.ts": {
       "lane": "parallel",
-      "reason": "Writes nothing the server keeps: its data is stubbed in the browser or only read, as a visitor or the dev admin.",
+      "reason": "Writes nothing the server keeps: its data is stubbed in the browser, and the one save it sends is refused.",
       "jobs": [
         "csp",
         "screens-pages"
@@ -483,13 +483,6 @@
       "reason": "Writes nothing the server keeps: its data is stubbed in the browser or only read, as a visitor or the dev admin.",
       "jobs": [
         "csp"
-      ]
-    },
-    "evalPage.spec.ts": {
-      "lane": "parallel",
-      "reason": "Writes nothing the server keeps: its data is stubbed in the browser or only read, as a visitor or the dev admin.",
-      "jobs": [
-        "surfaces"
       ]
     },
     "exampleMask.spec.ts": {
@@ -715,7 +708,7 @@
     },
     "testAccounts.spec.ts": {
       "lane": "parallel",
-      "reason": "Signs in as its worker's own copies of the accounts and asserts their seeded names and tiers; the specs that leave a changed name behind are in the serial lane of another job.",
+      "reason": "Signs in as its worker's own copy of the paid account and changes nothing.",
       "jobs": [
         "accounts"
       ]
