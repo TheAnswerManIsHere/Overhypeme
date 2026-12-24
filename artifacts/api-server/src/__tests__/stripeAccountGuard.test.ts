@@ -23,6 +23,7 @@ import { eq } from "drizzle-orm";
 import {
   VERIFY_THROTTLE_MS,
   __resetVerificationStateForTests,
+  __setStrictModeReaderForTests,
   __strictModeReadsForTests,
   getVerificationStatus,
   isAccountVerified,
@@ -50,7 +51,7 @@ import {
   runStripeVerificationRetryOnce,
 } from "../lib/stripeInit.js";
 import type { WebhookEndpointCheck } from "../lib/stripeWebhookEndpoint.js";
-import { getStripeSync, getUncachableStripeClient, getVerifiedStripeClient, __endCachedSyncForTests } from "../lib/stripeClient.js";
+import { getStripeSync, getUncachableStripeClient, getVerifiedStripeClient, __endCachedSyncForTests, __expireModeRecheckForTests } from "../lib/stripeClient.js";
 
 const restores: Array<() => void> = [];
 let restoreEnv: (() => void) | null = null;
@@ -384,6 +385,28 @@ describe("a caller that arrives while the first verification is still running (#
     return { calls: () => calls, started: startedP, release };
   }
 
+  /**
+   * Resolves once `n` stored-mode reads have come back and their callers have
+   * gone as far as they can. The read is a caller's last wait on anything
+   * outside the process before it joins the attempt, so each is then parked in
+   * the join. A fixed delay instead released the attempt ahead of a slow
+   * caller, which then made an attempt of its own (#2243).
+   */
+  function modeReads(): { returned: (n: number) => Promise<void> } {
+    let done = 0;
+    restores.push(__setStrictModeReaderForTests(async () => { done++; return false; }));
+    return {
+      returned: async (n) => {
+        const deadline = performance.now() + 10_000;
+        while (done < n) {
+          assert.ok(performance.now() < deadline, `${done} of ${n} callers read the stored mode`);
+          await new Promise((r) => setTimeout(r, 1));
+        }
+        await new Promise((r) => setImmediate(r));
+      },
+    };
+  }
+
   it("joins it and is handed a client once it succeeds, never refused as if it had failed", async () => {
     // The daily check starts its catalogue read, which begins the first
     // verification, and then asks for its payments client. Refusing that
@@ -393,12 +416,13 @@ describe("a caller that arrives while the first verification is still running (#
     process.env.STRIPE_PUBLISHABLE_KEY_TEST = "pk_test_x";
     process.env.STRIPE_ACCOUNT_ID_TEST = "acct_expected";
     const stripe = gatedRetriever(() => "acct_expected");
+    const reads = modeReads();
 
     const first = verifyStripeAccount({ liveMode: false, secretKey: "sk_test_correct" });
     await stripe.started;
     const second = getVerifiedStripeClient();
     // Let the second caller reach the boundary while the first is still out at Stripe.
-    await new Promise((r) => setTimeout(r, 20));
+    await reads.returned(1);
     stripe.release();
 
     await first;
@@ -423,13 +447,17 @@ describe("a caller that arrives while the first verification is still running (#
       return "acct_expected";
     });
 
+    const modes = modeReads();
+    __expireModeRecheckForTests(); // the sync boundary reads the mode too, whatever ran before
+
     const first = verifyStripeAccount({ liveMode: false, secretKey: "sk_test_correct" });
     await stripe.started;
     const readsBefore = __strictModeReadsForTests();
     const settle = (p: Promise<unknown>) => p.then(() => null, (err: unknown) => err);
-    const clients = Array.from({ length: 5 }, () => settle(getVerifiedStripeClient()));
+    // The syncs first: they share one read, and take the clients' path as far as it.
     const syncs = Array.from({ length: 5 }, () => settle(getStripeSync()));
-    await new Promise((r) => setTimeout(r, 20)); // every caller is parked in the join
+    const clients = Array.from({ length: 5 }, () => settle(getVerifiedStripeClient()));
+    await modes.returned(6); // every caller is parked in the join
 
     const realNow = Date.now;
     Date.now = () => realNow() + VERIFY_THROTTLE_MS + 1_000; // the attempt outlasts the window...
@@ -443,9 +471,8 @@ describe("a caller that arrives while the first verification is still running (#
     }
     assert.equal(stripe.calls(), 1, "no caller makes a retrieval of its own");
     // One strict read per client-boundary caller (its construction read, as on
-    // every call), and the sync boundary's burst shares at most one.
-    const reads = __strictModeReadsForTests() - readsBefore;
-    assert.ok(reads >= 5 && reads <= 6, `five client reads and at most one shared sync read, got ${reads}`);
+    // every call), and the sync boundary's burst shares one.
+    assert.equal(__strictModeReadsForTests() - readsBefore, 6, "five client reads and one shared sync read");
   });
 });
 
