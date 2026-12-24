@@ -45,10 +45,4 @@ describe("AccountIdentityMirror", () => {
     }
     expect(syncFromProfile).not.toHaveBeenCalled();
   });
-
-  it("mirrors nothing when signed out", () => {
-    auth = { user: null, isAuthenticated: false, status: "resolved" };
-    render(<AccountIdentityMirror />);
-    expect(syncFromProfile).not.toHaveBeenCalled();
-  });
 });

@@ -1,5 +1,5 @@
 import { describe, it, expect, afterEach, vi } from "vitest";
-import { render, screen, fireEvent, cleanup } from "@testing-library/react";
+import { act, render, screen, fireEvent, cleanup } from "@testing-library/react";
 import { FieldInfo, FieldLabel, guardModalOverlayDismiss } from "./FieldInfo";
 import { SUPPORTING_TEXT_MODE_VALUES } from "@workspace/api-zod";
 import { fieldLabel } from "./fieldDocs";
@@ -45,12 +45,6 @@ describe("FieldInfo", () => {
     fireEvent.keyDown(document, { key: "Escape" });
     expect(content()).toBeNull();
   });
-
-  // NOTE: Radix's outside-*pointerdown* dismissal doesn't fire under jsdom's
-  // synthetic events, so we verify dismissal via Escape (above) — which proves
-  // the dismissable layer is wired — and cover the real outside-tap gesture in
-  // the UAT (manual iPad check). The modal-backdrop guard itself is unit-tested
-  // below via guardModalOverlayDismiss, which is the actual regression risk.
 });
 
 describe("guardModalOverlayDismiss (modal-backdrop close guard)", () => {
@@ -112,13 +106,19 @@ describe("FieldInfo inside the review-modal backdrop stack", () => {
     );
   }
 
-  it("Escape closes the popover and leaves the modal open", () => {
+  it("a tap on the modal's backdrop closes the popover and leaves the modal open", async () => {
     const onClose = vi.fn();
     render(<ModalStack onClose={onClose} />);
     open();
-    fireEvent.keyDown(document, { key: "Escape" });
+    // Radix starts listening for outside taps a moment after opening.
+    await act(() => new Promise((done) => setTimeout(done, 0)));
+    const overlay = screen.getByTestId("overlay");
+    fireEvent.pointerDown(overlay);
+    fireEvent.click(overlay);
     expect(content()).toBeNull();
     expect(onClose).not.toHaveBeenCalled();
+    fireEvent.click(overlay);
+    expect(onClose).toHaveBeenCalledTimes(1); // the next tap is the modal's own
   });
 });
 
