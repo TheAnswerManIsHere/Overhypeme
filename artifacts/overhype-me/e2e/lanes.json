@@ -284,15 +284,8 @@
       ]
     },
     "adminQueueHealth.spec.ts": {
-      "lane": "serial",
-      "reason": "Asserts every queue lane is being scheduled by a live worker and the page polls every four to seven seconds: CPU contention from other workers can fail it, so it has the stack to itself.",
-      "jobs": [
-        "surfaces"
-      ]
-    },
-    "adminSafetyFiling.spec.ts": {
       "lane": "parallel",
-      "reason": "Writes nothing the server keeps: its data is stubbed in the browser or only read, as a visitor or the dev admin.",
+      "reason": "Writes nothing the server keeps, and times nothing: a lane counts as stalled only after 60 seconds unscheduled, and the page's own polling catches up with a slow start.",
       "jobs": [
         "surfaces"
       ]
