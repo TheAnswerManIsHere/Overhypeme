@@ -289,7 +289,7 @@ otherwise.
 29 faults, all noticed, and every test noticed at least one. 116 seconds of test
 time. The welcome-screen test was run alone against its one fault.
 
-#### Making pages, `makingPages`: 23 tests, three checks repaired
+#### Making pages, `makingPages`: 23 tests, four checks repaired
 
 77 faults. The old tests missed eight; seven are noticed now, and the eighth was
 harmless (another guard still held Escape; with every guard out, it is noticed).
@@ -301,16 +301,32 @@ was removed, so read that as the machine, not a saving.
 |---|---|---|
 | MNC-10, reading order | the make button or Public/Private before the rest: Tab went round the page and found it anyway | going round the page again is a failure |
 | MNC-10, less motion | the arrow over the button bouncing: the page was only looked at from its foot, where the arrow is gone | looked at from the top as well, with the arrow there, and with no screenshot first, which would end a movement that ends by itself |
-| PI-12, each picture whole | a picture squashed, or cut by the box around it | its proportions are measured however it is fitted, and nothing around it may cut it |
+| PI-12, each picture whole | a picture squashed, or cropped by its own box, by one around it or by a mask; the same in the larger view | read off the screen: all four edges of each picture are drawn, and its proportions are its own |
+| PI-12, the rest | a band nobody can see, or only a word in the corner; the words under the pictures instead of over them; a "larger" view that is not | each is measured, and the card and Select are tapped, not clicked |
+
+PI-12 was then read clause by clause: 11 faults, all noticed. The version before
+missed eight of them.
 
 `makingPagesReal` is section L3's.
 
-#### Page changes, `walkPageChanges`: 22 tests, one repair
+#### Page changes, `walkPageChanges`: 22 tests, two repaired
 
 **The Facts page's two hashtag tests never saw a phone held sideways.** They used
 a small computer window, so the page never asked to be turned upright, and their
-step past that message never ran. A `# Tags` button, or a missing filter
-hashtag, on a real sideways phone went unnoticed. They use a touch phone now.
+step past that message never ran. They use a touch phone now, tapped, not clicked.
+
+Both items were then read clause by clause: 21 faults, all noticed. The version
+that had only gained the touch phone missed 16 of them.
+
+| Item | Could not fail on | Repair |
+|---|---|---|
+| PI-2, no list of hashtags | a list made of links, plain words or a drop-down; one that arrives after the facts; one only on a phone held sideways, on its turn-upright message, on a computer, or in the opened filter panel | nothing outside the facts' cards may name or offer a hashtag, looked at once the page has finished reading, and again with the filter box in use |
+| PI-3, tapped on a card | the card's own link lost while another on the page still worked; a finger's tap ignored | the link is the one in its card, tapped on the phones |
+| PI-3, shown under the filter and cleared there | the chosen hashtags above the filter box or down in the list, without their name, or invisible; a × that ignores a finger | each is read, seen, and measured right under the filter box, with its panel open on a sideways phone |
+
+The other 20 tests: 40 faults, all noticed, and every test noticed at least one.
+Most were put in two or three at a time.
+
 ### Email sign-up, the list email and analytics (2026-12-24): 6 tests became 3
 
 `authJourney`, `authJourneyEmailList` and `analyticsOutbound`. 41 faults. 6 tests
