@@ -941,6 +941,8 @@ decoration on a finished purchase: it grants nothing, and nothing about the retu
   message instead (David, Q10: 1).
 - **The short message** ("You're Legendary.", "10 Hy added...") is also what a buyer sees after leaving a celebration
   early, or when its code does not arrive within a second.
+- **A question for the buyer comes first.** A celebration covers the page and any window on it, so whatever has to ask
+  something while one is up, or on its way, calls `giveWay()` (`present.ts`), as Profile's unsaved-changes guard does.
 
 ### What was being done comes back too
 

@@ -4,6 +4,7 @@
  */
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { joinWithAnd } from "@workspace/api-zod";
+import { giveWay } from "@/components/checkout/celebration/present";
 import { Button } from "@/components/ui/Button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { isLeavingWithWork } from "@/lib/leavingWork";
@@ -83,7 +84,8 @@ export function UnsavedChangesGuard({ children }: { children: ReactNode }) {
   /** What leaving now would lose: on the way to Pricing, only what is not kept. */
   const atRisk = () => [...dirtyUnits.current].filter(([, { kept }]) => !(kept && isLeavingWithWork())).map(([what]) => what);
   const asks = () => atRisk().length > 0 && !allowed.current;
-  const ask = (leave: () => void) => setPending({ leave, what: atRisk() });
+  // A purchase's celebration covers the page, and the question with it, so it ends first.
+  const ask = (leave: () => void) => { giveWay(); setPending({ leave, what: atRisk() }); };
 
   // A leave that was allowed but did not happen (the billing portal refused,
   // a sign-out failed) leaves the person on the page with their drafts: their

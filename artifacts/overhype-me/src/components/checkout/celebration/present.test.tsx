@@ -15,7 +15,7 @@ vi.mock("@workspace/replit-auth-web", () => ({ useAuth: () => auth.value }));
 const toast = vi.hoisted(() => vi.fn());
 vi.mock("@/hooks/use-toast", () => ({ toast }));
 
-import { present, type Verified } from "./present";
+import { giveWay, present, type Verified } from "./present";
 import { handOver, PurchaseCelebration } from "./PurchaseCelebration";
 
 const bought: Verified = { attemptId: "a1", userId: "u1", sessionId: "cs_1", purchase: { legendary: false, hy: 10, period: null, words: "10 Hy added." } };
@@ -70,6 +70,22 @@ for (const [why, change] of [["another account", () => { who = "u2"; }], ["signe
     expect([played(), say.mock.calls.length, retired(), earned.spendPurchase.mock.calls.length]).toEqual([0, 0, ["a1"], 0]);
   });
 }
+
+it("the page asks the buyer something while it is getting ready: the short message, never over the question", async () => {
+  stage.lettersReady.mockImplementation(async () => { giveWay(); });
+  await present(bought, around);
+  expect(say).toHaveBeenCalledExactlyOnceWith(false);
+  expect([played(), retired()]).toEqual([0, ["a1"]]);
+});
+
+it("the page asks the buyer something while its turn is being stored: the short message, and the next purchase is celebrated", async () => {
+  earned.spendPurchase.mockImplementationOnce(async () => { giveWay(); return { seed: 1, ordinal: 0 }; });
+  await present(bought, around);
+  expect(say).toHaveBeenCalledExactlyOnceWith(false);
+  expect(played()).toBe(0);
+  await present({ ...bought, attemptId: "a2" }, around);
+  expect(played()).toBe(1);
+});
 
 it("another tab was first, or this browser does not remember it: the short message", async () => {
   earned.spendPurchase.mockResolvedValue(null);

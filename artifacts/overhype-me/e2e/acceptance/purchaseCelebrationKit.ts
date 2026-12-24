@@ -26,12 +26,20 @@ export interface Phone {
   reducedMotion?: boolean;
 }
 
-interface Kit { step: (frames: number) => void; contexts: number; loud: (recordings?: boolean) => number; asked: number; answer: () => void; allowed: boolean }
+interface Kit { step: (frames: number) => void; contexts: number; loud: (recordings?: boolean) => number; asked: number; answer: () => void; allowed: boolean; shown: number; stayed: number }
 type KitWindow = Window & { __celebrationKit: Kit };
 
 function install(o: Phone): void {
-  const kit: Kit = { step: () => {}, contexts: 0, loud: () => 0, asked: 0, answer: () => {}, allowed: !o.soundNeedsTouch };
+  const kit: Kit = { step: () => {}, contexts: 0, loud: () => 0, asked: 0, answer: () => {}, allowed: !o.soundNeedsTouch, shown: 0, stayed: 0 };
   (window as unknown as KitWindow).__celebrationKit = kit;
+
+  // When the celebration now up appeared, and how long the last one stayed, by the page's own clock.
+  new MutationObserver(() => {
+    const up = document.querySelector("[data-celebration]") !== null;
+    if (up === kit.shown > 0) return;
+    if (!up) kit.stayed = performance.now() - kit.shown;
+    kit.shown = up ? performance.now() : 0;
+  }).observe(document, { subtree: true, childList: true });
 
   if (o.noWebgl) {
     const real = HTMLCanvasElement.prototype.getContext as (this: HTMLCanvasElement, type: string, ...rest: unknown[]) => unknown;
@@ -145,11 +153,16 @@ export async function celebrating(page: Page): Promise<string> {
   await expect(celebration(page)).toBeVisible(SOON);
   return (await celebration(page).getAttribute("data-celebration"))!;
 }
+/** How long the celebration has been up, in milliseconds, however late the test noticed it. */
+export const upFor = (page: Page): Promise<number> => page.evaluate(() => performance.now() - (window as unknown as KitWindow).__celebrationKit.shown);
+/** How long the one that has just gone was up, in milliseconds. */
+export const stayed = (page: Page): Promise<number> => page.evaluate(() => (window as unknown as KitWindow).__celebrationKit.stayed);
 export async function none(page: Page, forMs = 2_500): Promise<void> {
   await page.waitForTimeout(forMs);
   await expect(celebration(page)).toHaveCount(0);
 }
-export async function gone(page: Page, within = 20_000): Promise<void> { await expect(celebration(page)).toHaveCount(0, { timeout: within }); }
+/** Off the page: one a window beneath has hidden from screen readers is still on the screen, so it is not looked for by its role. */
+export async function gone(page: Page, within = 20_000): Promise<void> { await expect(page.locator("[data-celebration]")).toHaveCount(0, { timeout: within }); }
 export const leaveBy = (page: Page) => celebration(page).getByRole("button", { name: "Close" });
 
 export const loud = (page: Page): Promise<number> => page.evaluate(() => (window as unknown as KitWindow).__celebrationKit.loud());

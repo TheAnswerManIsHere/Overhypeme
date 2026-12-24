@@ -46,10 +46,15 @@ let leave: (() => void) | null = null;
 /** The buyer has moved on: end whatever is playing. */
 export function endCelebration(): void { leave?.(); }
 
+let givenWay = false;
+/** The page has a question to put to the buyer now: whatever is playing ends, and one still getting ready is the short message, so the question is never behind it. */
+export function giveWay(): void { givenWay = true; endCelebration(); }
+
 export async function present(v: Verified, around: Around): Promise<void> {
   // Answered now, so an old checkout address opened later has nothing left to celebrate.
   if (!v.purchase) { void retirePurchase(v.attemptId); around.say(false); return; }
   setCelebrating(true);
+  givenWay = false;
   try {
     await seen();
     const readying = (async () => {
@@ -68,10 +73,11 @@ export async function present(v: Verified, around: Around): Promise<void> {
     const { stage, db } = ready;
     try {
       if (!mine()) { await retirePurchase(v.attemptId); return; }
+      if (givenWay) { await retirePurchase(v.attemptId); around.say(false); return; }
       // No clock runs against this: once it commits, a turn is spent and must be shown.
       const turn = await spendPurchase(db, { ...v, kind: v.purchase.legendary ? "membership" : "pack" }).catch(() => null);
       if (!mine()) return;
-      if (!turn) { around.say(false); return; }
+      if (!turn || givenWay) { around.say(false); return; }
       const name = around.account()!.name, purchase = v.purchase;
       const how = await new Promise<"ended" | "left">((done) => {
         leave = stage.celebrate({ direction: DIRECTIONS[dealShow(turn.seed, DIRECTIONS.length, turn.ordinal)]!, purchase, name, turn: turn.ordinal, device: matchMedia("(prefers-reduced-motion: reduce)").matches ? "reduced" : "full", onClosed: done });

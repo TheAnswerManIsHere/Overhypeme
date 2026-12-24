@@ -137,8 +137,18 @@ export class Person {
 
 /** The celebration a purchase may end in, over the page the buyer returned to (docs/plans/PLAN_PURCHASE_CELEBRATION.md). */
 export const celebration = (page: Page): Locator => page.getByRole("dialog", { name: "Purchase complete" });
-/** As a person would, close a celebration that is in the way of what they do next. With none up, this does nothing. */
+/**
+ * As a person would, close a celebration that is in the way of what they do next. With none up, this does nothing.
+ * It is the still one, as on a device without WebGL: with no graphics hardware, a full one takes the processor from every page
+ * beside it. The celebration's own tests see it in full: their page carries their kit (`purchaseCelebrationKit.ts`).
+ */
 export async function closeCelebrations(page: Page): Promise<void> {
+  await page.addInitScript(() => {
+    const real = HTMLCanvasElement.prototype.getContext as (this: HTMLCanvasElement, type: string, ...rest: unknown[]) => unknown;
+    HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, type: string, ...rest: unknown[]) {
+      return /webgl/.test(type) && !("__celebrationKit" in window) ? null : real.call(this, type, ...rest);
+    } as typeof HTMLCanvasElement.prototype.getContext;
+  });
   await page.addLocatorHandler(celebration(page), async (dialog) => {
     // One that ends by itself as we reach for Close has gone, which is all that was wanted; one still up has a Close that does not work.
     await dialog.getByRole("button", { name: "Close" }).click({ timeout: 3_000 }).catch(async (e: unknown) => { if (await dialog.isVisible()) throw e; });
