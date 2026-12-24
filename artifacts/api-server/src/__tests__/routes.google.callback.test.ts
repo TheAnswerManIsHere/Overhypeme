@@ -143,6 +143,8 @@ function makeFakeDiscovery(): typeof import("openid-client").discovery {
   return async () => ({} as Configuration);
 }
 
+// One process runs a whole shard, so a hook at file level would reach every file in it.
+describe("routes.google.callback", () => {
 // ── Lifecycle ─────────────────────────────────────────────────────────────────
 
 before(cleanup);
@@ -634,4 +636,5 @@ describe("GET /api/callback/google — the provider's verified-email claim", () 
       }
     });
   });
+});
 });

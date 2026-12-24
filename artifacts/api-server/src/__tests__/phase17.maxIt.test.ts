@@ -42,6 +42,7 @@ import { buildTestApp } from "./helpers/buildTestApp.js";
 import { withCast } from "./helpers/gagCast.js";
 import { photoBackgrounds } from "./helpers/photoBackground.js";
 import { upscalerReturns } from "./helpers/upscalerDouble.js";
+import { unmarkedPictures } from "./helpers/unmarkedPictures.js";
 
 const photos = photoBackgrounds();
 
@@ -140,6 +141,7 @@ async function bytesAt(objectPath: string): Promise<Buffer> {
 }
 
 describe('"Max it" (Phase 17 plan 3, increment 3)', () => {
+  unmarkedPictures();
   before(async () => {
     photos.setUp();
     process.env["FAL_AI_API_KEY"] ??= "test-fal-key";

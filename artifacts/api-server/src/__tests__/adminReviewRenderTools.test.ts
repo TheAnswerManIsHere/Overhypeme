@@ -140,6 +140,8 @@ async function cleanup() {
   insertedFactIds.length = 0;
 }
 
+// One process runs a whole shard, so a hook at file level would reach every file in it.
+describe("adminReviewRenderTools", () => {
 before(async () => {
   await cleanup();
   adminId = await createUser({ isAdmin: true });
@@ -413,4 +415,5 @@ describe("public /memes/ai/renders/:renderJobId is gone (review attempts stay ad
     const asAdmin = await request(memesApp()).get(`/memes/ai/renders/${renderJobId}`).set("Authorization", `Bearer ${adminSid}`);
     assert.equal(asAdmin.status, 404);
   });
+});
 });

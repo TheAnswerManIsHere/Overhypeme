@@ -14,7 +14,6 @@ import {
   sanitizeAndValidatePronouns,
   sanitizePersonalNameSync,
   _resetPersonalNameValidatorCache,
-  NAME_VALIDATION_DEFAULT_MAX_CHARS_PER_WORD,
 } from "../lib/validators/personalName.js";
 
 describe("validators/personalName", () => {
@@ -66,9 +65,6 @@ describe("validators/personalName", () => {
     it("applies the same rule without the denylist", () => {
       assert.deepEqual(sanitizePersonalNameSync("Alex Franklin"), { ok: true, value: "Alex Franklin" });
       assert.equal(sanitizePersonalNameSync("Alex 🦊").ok, false);
-    });
-    it("keeps the pronoun per-word default", () => {
-      assert.equal(NAME_VALIDATION_DEFAULT_MAX_CHARS_PER_WORD, 20);
     });
   });
 

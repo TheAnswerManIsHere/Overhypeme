@@ -49,12 +49,14 @@ const HISTORY = Array.from({ length: 30 }, (_, i) => event(100 - i));
 let checkStates: Array<MemberStripeCheckStatus | "fail">;
 let posts: Array<{ url: string; body: unknown }>;
 let billingReads: number;
+let shown: MemberBilling;
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
 
 beforeEach(() => {
   posts = [];
   billingReads = 0;
+  shown = billing;
   checkStates = [{ state: "none" }];
   vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
     if (init?.method === "POST") {
@@ -62,7 +64,7 @@ beforeEach(() => {
       if (url.endsWith("/stripe-recheck")) return json({ jobId: 1, alreadyRunning: false, status: { state: "queued", jobId: 1, startedAt: "2026-12-05T00:00:00Z" } }, 202);
       if (url.endsWith("/grant-lifetime")) return json({ success: true, user: member });
     }
-    if (url === "/api/admin/users/u-1/billing") { billingReads++; return json(billing); }
+    if (url === "/api/admin/users/u-1/billing") { billingReads++; return json(shown); }
     if (url.startsWith("/api/admin/users/u-1/billing/history")) {
       const offset = Number(new URL(url, "http://x").searchParams.get("offset"));
       return json({ rows: HISTORY.slice(offset, offset + 25), total: HISTORY.length, offset, limit: 25 });
@@ -90,6 +92,20 @@ describe("BillingTab", () => {
     expect(within(purchase).getByText(/Refunded \$1\.00\. A dispute is open\./)).toBeTruthy();
     expect(within(purchase).getByText(/would be \$2\.33/)).toBeTruthy();
     expect(screen.getByText(/we have no record of it/)).toBeTruthy();
+  });
+
+  it("a grant says who gave it and why, with no amount and no payment, and once revoked who took it back and why", async () => {
+    const grant = {
+      ...billing.sources[0]!, id: 8, sourceType: "admin_grant", providerRef: null, plan: "lifetime", amount: 9800, currency: "usd", disputes: [],
+      grantedByAdminLabel: "Raena Admin", grantReason: "Launch tester", givesAccess: true, notGivingReason: null,
+    };
+    shown = { ...billing, isLifetime: true, hasActiveAdminGrant: true, sources: [grant, { ...grant, id: 9, givesAccess: false, notGivingReason: "lifecycle", revokedAt: "2026-12-05T12:00:00Z", revokedByAdminLabel: "Sam Admin", revokedReason: "Test over" }] };
+    renderTab();
+    const live = await screen.findByTestId("member-billing-source-8");
+    expect(live.textContent).toContain("Granted by Raena Admin: “Launch tester”");
+    expect(live.textContent).not.toMatch(/Revoked|\$|USD/);
+    expect(live.querySelector("a")).toBeNull();
+    expect(screen.getByTestId("member-billing-source-9").textContent).toMatch(/Revoked .+ by Sam Admin: “Test over”/);
   });
 
   it("pages the payment history with Show more, each event once", async () => {

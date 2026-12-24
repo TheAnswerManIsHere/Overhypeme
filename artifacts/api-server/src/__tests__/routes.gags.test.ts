@@ -139,6 +139,8 @@ const attemptsFor = async (factId: number) => (await db.select({ id: imagePrompt
 const jobsForGag = async (gagId: number) => (await db.select({ payload: asyncJobsTable.payload }).from(asyncJobsTable).where(gte(asyncJobsTable.createdAt, START)))
   .filter((j) => (j.payload as { gagId?: number } | null)?.gagId === gagId).length;
 
+// One process runs a whole shard, so a hook at file level would reach every file in it.
+describe("routes.gags", () => {
 before(async () => {
   adminId = `t-gags-${RUN}`;
   await db.insert(usersTable).values({ id: adminId, email: `${adminId}@test.local`, isAdmin: true, membershipTier: "legendary" });
@@ -699,4 +701,5 @@ describe("a gag content write drafts its description straight away", () => {
       __setDescriptionDrafterForTest(null);
     }
   });
+});
 });

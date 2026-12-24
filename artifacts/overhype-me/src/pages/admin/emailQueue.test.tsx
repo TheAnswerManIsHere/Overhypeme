@@ -65,4 +65,30 @@ describe("AdminEmailQueue", () => {
     fireEvent.click(screen.getByRole("button", { name: "Finished", exact: true } as never));
     await waitFor(() => expect(calls.some((c) => c.url.includes("status=done"))).toBe(true));
   });
+
+  it("opened from the dashboard's failed-email link, starts on Abandoned", async () => {
+    window.history.replaceState(null, "", "/admin/email-queue?status=failed");
+    try {
+      const calls = stubApi([]);
+      render(<AdminEmailQueue />);
+      expect(screen.getByRole("button", { name: "Abandoned" }).getAttribute("aria-pressed")).toBe("true");
+      expect(screen.getByRole("button", { name: "All" }).getAttribute("aria-pressed")).toBe("false");
+      await waitFor(() => expect(calls[0]?.url).toContain("status=failed"));
+    } finally {
+      window.history.replaceState(null, "", "/");
+    }
+  });
+
+  it("shows how many emails, when old ones are purged, its actions and every column", async () => {
+    stubApi([HELD_BACK]);
+    render(<AdminEmailQueue />);
+    expect(await screen.findByText("1 record")).toBeTruthy();
+    expect(screen.getByText("Auto-purge: 30d")).toBeTruthy();
+    for (const name of [/clear pending/i, /clear finished/i, /clear abandoned/i, /refresh/i]) {
+      expect(screen.getByRole("button", { name })).toBeTruthy();
+    }
+    expect(screen.getAllByRole("columnheader").map((h) => h.textContent?.trim()).filter(Boolean)).toEqual(
+      ["Recipient", "Subject", "Kind", "Status", "Attempts", "Last Error", "Next Attempt", "Created"],
+    );
+  });
 });

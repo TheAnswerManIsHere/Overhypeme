@@ -152,6 +152,8 @@ function harness(opts: { env?: "production" | "development"; startedAt?: Date } 
   return { h, s, at, run, arrive };
 }
 
+// One process runs a whole shard, so a hook at file level would reach every file in it.
+describe("deliveryChecks", () => {
 beforeEach(() => {
   __forgetReportedForTests();
   __forgetStoppedForTests();
@@ -864,4 +866,5 @@ describe("the delivery checks' reasons read plainly and say where to look (Issue
       assertPlain(r.reason, label, { needsNextStep: failing });
     }
   });
+});
 });

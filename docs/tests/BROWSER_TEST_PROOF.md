@@ -398,9 +398,449 @@ Given up: nothing.
 To run these again and again on one server: the counter-notice page allows 12 looks
 an hour from one address, so the two tests that open it fail after about three full
 runs. CI starts a server for each run.
+### The unsubscribe page, `emailUnsubscribe` (2026-12-24): 9 tests became none
+
+34 faults, each noticed by the 9, which took 9 seconds of test time on one
+machine. The page is one file whose script runs as it stands in
+`src/__tests__/unsubscribePage.arrival.test.ts`. That had 5 tests, which noticed
+5 of the faults. It has 15 now, and notices all 34 in a third of a second.
+
+Only a browser shows the page drawn, and `a11yGuard` still opens it, with a scan
+and a keyboard walk. `authJourneyEmailList` still follows a real email's link to
+it and unsubscribes on the real server.
+
+### The Allow and Stop pages, `supportAccessPage` (2026-12-24): 3 tests became none
+
+14 faults. The 3, which took 2 seconds, noticed 11. A new unit test,
+`src/__tests__/supportAccessPage.test.ts`, runs the page's own script and
+notices all 14. The three nobody noticed before: the reader's cookies sent
+along; a press that failed saying nothing; focus not going to what the button
+did. `a11yGuard` still opens both pages.
+
+### Queue Health, `adminQueueHealth` (2026-12-24): 9 tests became 1
+
+38 faults in the page and 3 in the server.
+
+**Why it failed on nine branches in a month: it held a hand-typed list of the
+job queues, checked by two tests**, so every branch that added a queue failed
+until someone added the name in a file the branch had no other reason to open.
+On the two failed runs whose logs still name the test, that is the failure: 18
+rows expected and 19 found, 17 expected and 18 found. The list is gone. What it
+stood for is that a queue the code defines is registered when the server starts;
+`jobQueuesResume.test.ts` reads that from the source, so a new
+queue needs no line in any test.
+
+| Kept, because nothing cheaper notices | Faults |
+|---|---|
+| The real server's lanes are all being scheduled, and each of its queues has a row that opens | one lane's worker never started; a field renamed on the server alone |
+
+Moved to `queueHealth.page.test.tsx`, which noticed every one of the 38 page
+faults: each lane's verdict in words and colour, the counts, the job states, a
+failed first load that must not read as healthy, the 5-second poll, and stale
+numbers said to be stale. No unit test noticed any before.
+
+- **Noticed by nothing before, noticed now**: a stalled lane never named, and a
+  queue's done count showing another number.
+- **Removed as repeats**: the console around the page and its Help link
+  (`adminHelp.spec.ts`, `helpMap.test.ts`); the menu's order (`adminHelp.spec.ts`,
+  `adminScreens.spec.ts`), which this file held as a third copy.
+
+It timed the page's real poll, so it ran alone. It times nothing now, and runs
+beside the others.
+
+### Child-safety filing, `adminSafetyFiling` (2026-12-24): 11 tests became none
+
+39 faults. Every test ran against a stubbed API, and none looked at layout.
+`safety.test.tsx` (6 tests) notices every fault they did but one.
+
+- **Noticed by nothing before, noticed now**: a reason typed but not sent to the
+  server; a case marked not reportable without asking, or after the answer was
+  no; real filing switched on without asking; a case in manual handling worded
+  as an ordinary one.
+- **Given up**: that no credential or evidence path is written on the page. The
+  stubbed answer held neither, so the test could only notice one typed into the
+  page's own source. The server's half, where a leak would start, is
+  `phase14.childSafety.test.ts`.
+
+### The edges of the other fact lists, `factListEdges` (2026-12-24): 6 browser tests became 0
+
+Seven faults in the movement. The browser tests noticed three every time, one in
+one run of two, and three never. `cardGestures.test.tsx` notices all seven: it
+drives the real movement on a page whose clock and layout the test owns. The 6
+took 33 seconds of test time; the 6 unit tests in their place take about one.
+
+| What it protects | Fault | Browser test | Unit test |
+|---|---|---|---|
+| A swipe begun a hair above the first fact moves on to the second | it counts as begun above | silent, twice | noticed |
+| A swipe begun further above is the page's own | the list takes it; "a hair" made 200px | noticed, noticed | noticed, noticed |
+| A swipe back from the foot is the page's own, and settles on a fact | the list takes it | silent | noticed |
+| Nothing settles under a finger resting on the glass | it does | silent (no test held it) | noticed |
+| Once the reader has gone back above the facts, a late picture moves nothing | the list still thinks a fact is at rest | noticed | noticed |
+| The page drawing itself again does not stop a glide | every drawing starts the movement afresh | noticed in one run of two | noticed |
+
+- **Two of the six could not notice the fault they were for**: the swipe begun a
+  hair above, and the flick back from the foot of the page. The page still came to
+  rest on the fact the test expected.
+- **A real flick's momentum above the facts** stays with the locked
+  `acceptance/factListOneAtATime.spec.ts` (PI-2). One from the foot of the page is no
+  longer tried with real momentum.
+- **Removed with nothing in its place: a try-out link (`?oneFact=1`) opens the
+  ordinary page.** Nothing in the product reads `oneFact` any more. The same locked
+  file holds that mixed search results settle on nothing.
+
+### Page loads and the support desk, `routeLoadSmoke` (2026-12-24): 19 tests became 3
+
+64 faults. 19 tests took 103 seconds of test time on one machine; the 3 take 42.
+64 faults. 19 tests took 103 seconds of test time on one machine; the 3 take 45,
+measured while other work ran on it.
+
+| Kept, because nothing cheaper notices | Faults |
+|---|---|
+| Signed out, the front door, the feed and the library load with no failed call and no error; so do nine admin pages | a call to an address that does not answer; an error thrown once the page is up; an error logged by the app |
+| A page draws its own words | its code failing to load, once and for ever; the page throwing; another page in its place; the payment check's limit gone from Billing; the Email Queue asking the wrong address |
+| Users, against the real server: Legendary for Life granted and revoked, a suspension and its end, and History naming each | the server renaming the grant's reason: its own eleven tests still passed, and the sheet's use stand-in answers |
+| The delete confirmation covers the whole screen | drawn inside the scrolling tab, whose fade cuts it off |
+
+It runs a second time on the production build under the site's real security
+policy, where it is the only test that opens these admin pages. That is why it
+still opens pages the page guard (`a11yGuard`) also opens.
+
+What the other tests stood for, cheaper:
+
+- **Eight tests each watched one page for four seconds**, for a page that keeps
+  reloading. The new test does not see that fault. The page guard does, and
+  every page whose code could not load. How often a failed load may reload the
+  page is `lazyWithRetry.test.ts`.
+  reloading. The new test does not see that. The page guard noticed that fault too, and every page whose code
+  could not load. How often a failed load may reload the page is
+  `lazyWithRetry.test.ts`.
+- **The fact sheet** (ten faults, two tests): `FactSheet.test.tsx` and
+  `FactTaxonomyPanel.test.tsx` noticed eight already and notice all ten now.
+- **The membership sweep's strip** (ten faults): noticed by nothing else before;
+  all ten are in `refundsDisputes.test.tsx` now.
+- **The payment check's limit**: `StripeCheckBrake.test.tsx`, the page guard's
+  old addresses, and the server's `routes.adminConfig.levers.test.ts`.
+- **The Email Queue's and trace page's own words**: `emailQueue.test.tsx`, `trace.test.tsx`.
+- **How the Users sheet behaves** (24 faults): unit tests noticed 11 before and
+  notice 23 now, in `users.test.tsx` and `memberSheet/BillingTab.test.tsx`; the
+  last is the delete confirmation above. Suspending a member had no unit test.
+- **The gag fold is on the Utilities tab**: `facts.utilities.test.tsx`.
+
+The old signed-out test could not tell the library from the sign-in page in its
+place. The new one reads each page's own words.
+
+Given up: that three removed things stay removed (Taxonomy Health, bulk import,
+the fact sheet's Send Back). Each can only return if someone builds it again. A
+returned Taxonomy Health page still fails the page guard, which wants an entry
+for every address, and the import addresses' absence is `routes.admin.test.ts`'s.
+Also given up: opening the fact sheet and saving the payment check's limit under
+the production security policy.
+
+### The dev site's first load, `devColdLoad` (2026-12-24): 1 test, kept as it is
+
+It takes 5 seconds. Six faults, each leaving one library out of the dev server's
+bundling: it noticed `lucide-react`, `framer-motion`, `@sentry/react` and
+`date-fns`, and nothing else would. Leaving out `zod`, or `recharts`, which the
+home page does not load, stays inside its budget of 500 files.
+
+### Admin screens (2026-12-24): 48 browser tests became 9
+
+`adminScreens` 18 to 3, `adminHelp` 7 to 2, `adminPermissions` 8 to 1,
+`dashboardLinks` 6 to 1, `adminEntryGesture` 3 to 1, `testAccounts` 3 to 1,
+`evalPage` 3 to none. 122 faults in the web app. The 48 took 147 seconds of
+test time on one machine; the 9 take 42. The old tests noticed 115 of the
+faults, and every one of those is still noticed.
+
+| Kept, because nothing cheaper notices | Faults |
+|---|---|
+| On a phone the fact sheet fills the screen, and the longest fact leaves its tabs, panel and Deactivate on it | gutters round it; tabs on one line; the wording not capped; the panel not the part that gives way |
+| On a tablet the sheet stays put when a tab is short | centred instead of pinned |
+| Moderation's gags step: the phase, the gag ideas, then the gags; the server's refusal of a long one keeps the edit | the order reversed; the phase's words gone |
+| The Manual reads as a document beside its chapter list | cells with no border; no bullets; bold not bold; the list above the text |
+| A bookmark, a link in another chapter and a search result land on their section | the landing not waiting for the chapter to load |
+| A dashboard tile, an incident link and a missed-payments link land on their section | landing mid-screen; either section's name lost |
+| Viewing as a user withdraws the admin's features on the server and on the page, and Resume admin restores both | Resume admin not reloading |
+| Three taps on the wordmark open the console on the stored token alone | the taps ignored; the token not stored, or not sent; no move to the console |
+
+The ninth is kept as the one check of the sign-in form against the real server
+that names itself: a wrong password is refused in place, then the right one
+signs in as the account's own tier. Its one web fault is also noticed by
+`Login.test.tsx`.
+
+Four things were wrong:
+
+- **The Moderation screen's test failed whenever any submission was waiting**,
+  with nothing broken: it looked for a menu entry named exactly "Moderation",
+  and a waiting submission adds its count to that name. Run alone on the
+  unbroken site it failed with two waiting and passed with none.
+- **Every box in the Features grid could read as ticked** and nothing noticed.
+- **An admin alert switch could spring back after saving** and nothing noticed:
+  the test reloaded the page before looking.
+- **The free account's Profile could lose Go Legendary from its header**: the
+  test took the first of any button with those words.
+
+What the other 39 stood for, cheaper, beside the code:
+
+| Unit test | Holds |
+|---|---|
+| `AdminLayout.shell.test.tsx` (new) | **the admin menu's entries and their order**, the lit one, counts, the collapsed menu, the phone drawer, View Site, Sign Out, and who is refused |
+| `facts.test.tsx` (new) | a row's reasons and unpublished changes, the needs-attention filter, stepping through it, a bulk run |
+| `dashboard.test.tsx` (new) | the dashboard's sections and their order; a whole row being one link |
+| `help.test.tsx` (new) | the chapter list, moving in place, search results, an unknown chapter |
+| `Profile.header.test.tsx`, `AdminNotificationsCard.test.tsx`, `AccountMenu.test.tsx` (new) | badge, Go Legendary and Admin Panel for each kind of account; the alert switches; the photo |
+| `features.test.tsx`, `moderation.section.test.tsx` (new) | the Features grid; Moderation's two lists and four filters |
+| `emailQueue`, `evalDashboard`, `comparisonJudging.v2`, `users`, `invites`, `aiSettings`, `Navbar.phone` (added to) | what each old test read there |
+
+Two faults are held outside this section, and both tests were run and noticed
+them: the old comments address (`a11yGuard`) and "You're Done!" after a
+submission (the locked `acceptance/submitPreviewWords`).
+
+`adminHelp` and `adminPermissions` write nothing shared any more, so both moved
+from the one-at-a-time lane to the parallel one.
+
+Noticed by nothing, before or after, because neither breaks anything: the
+phone sheet's own full height (its container already stretches it) and Help's
+retry for a heading that is not there yet.
+
+Given up:
+
+- The Moderation count on screen being compared with the live server's own
+  count. The unit test shows the number the server sends.
+- That the editor retired in the Facts rebuild is still gone.
+
+**The server too: 33 faults** in what those screens read from it. The old
+browser tests noticed 27, and every one is still noticed: by the 9, by the
+server's own suites, or by a case added for it. `evalPage` read only made-up
+answers, so it had nothing to lose.
+
+| Added to | Because nothing else noticed |
+|---|---|
+| `adminEmailQueue.delete.test.ts` | the queue's total or its purge period gone; and, noticed by nothing before either, a status showing every email |
+| `aiSettingsView.test.ts` | the AI Settings answer in another shape |
+| `routes.adminOperations.test.ts` | the read-only state gone from Operations (noticed by nothing before either) |
+| `routes.reviews.test.ts` | the count of pending reviews counting every review: its test took any number from one up |
+
+Two are held only by the browser tests kept here: the Features grid's answer
+renamed (viewing as a user), and the dashboard's status strip renamed (the
+dashboard tile, viewing as a user and the wordmark).
+
+How it was run:
+
+Not tried:
+
+- **No fault was put in the server.** The server's part of the removed tests is
+  held on reading by its own suites: a write to the Features grid refused
+  (`routes.adminConfig.levers`), the cookie given back beside a token
+  (`devAdminCookie.security`), a wrong password (`routes.localAuth`), the alert
+  setting stored (`routes.users`).
+- The faults ran on built copies of the site, one per fault, because the dev
+  server was too slow to judge fairly with several tests at once. The 9 also
+  pass on the dev server, and the three `adminScreens` tests under the published
+  site's security policy.
+
+### Submitting, submissions and photo uploads (2026-12-24): 12 tests became 2
+
+`submitDuplicate`, `submitHouseStyle`, `librarySubmissions`, `uploadConversion`
+and `photoUpload`. 50 faults. The 12 took 75 seconds of test time on one
+machine; the 2 take 16, with that machine busier.
+
+| Kept, because nothing cheaper notices | Faults |
+|---|---|
+| `uploadConversion`: a PNG and a WebP become a JPEG with their colours, black where they were transparent, and a photo over 6,000 px is scaled down | sent as a PNG; sent as a WebP; white behind it; drawn blank; not scaled |
+| `photoUpload`: a member's photo is readable by nobody else, is their picture in the header and on Profile once chosen, and is still theirs to choose again after they remove it | stored readable by anyone; the header or Profile without it, or with a picture that does not load; still shown after removal |
+
+- **A photo stored readable by anyone was noticed by this browser test alone.**
+  The ten server suites that read uploads and storage stayed green. They do
+  notice the serving route letting anyone in, or any signed-in member, which
+  this test notices too.
+- **Not scaling a photo over 6,000 px was noticed by nothing.** It is now.
+- `photoUpload` ran its first and third parts on one account, and the second
+  passed only on a database no run had used. It is one journey now, and makes
+  its own starting point.
+
+Moved to unit tests, which notice every fault tried:
+
+- **A fact like one already here, and the preview's house style** (17 faults):
+  `SubmitFact.duplicate.test.tsx`. In a browser, the locked
+  `acceptance/submitPreviewWords.spec.ts` also holds the warning, the refusal
+  and the Advanced edit.
+- **The Library's Submissions tab** (18 faults): `Library.submissions.test.tsx`.
+  The address, a reload and Back are the page's own history, which jsdom keeps.
+
+Noticed by nothing, before or after: a JPEG saved at a very low quality.
+
+### The capture set (2026-12-24): 57 tests became 2
+
+76 faults. The 57 took 335 seconds of test time on one machine; the 2 take
+7.
+
+A capture takes the picture one UAT step is read from. Each of the 57 was
+written for a UAT that is now accepted or retired, and none that is still owed
+cites one of these shots, so what was left to judge is what each asserts on the
+way to its picture.
+
+| Kept, because nothing cheaper notices | Faults |
+|---|---|
+| `tiles.capture`: on a phone, a tile's "Made with AI" is whole inside it and readable, and "Private" is clear of the menu button | the label off the tile's edge; at 7 px; under the button |
+| `overhypeGuidance.capture`: a look's sample spans the column on a phone and is a readable width on an iPad | drawn as a thumbnail |
+
+These two also keep the capture command working, for the next UAT that needs
+a picture.
+
+**44 of the faults were noticed by no unit test**: most of what the Library, a
+fact's gallery and the two builders pass to the parts that are tested. The
+browser keeps the four above. The other 40 are held now by
+`Library.tiles.test.tsx`, `FactDetail.gallery.test.tsx`, `SplitSlider.test.tsx`,
+and additions to `MemePage`, `CreatorPage`, `MemeBuilderWizard`,
+`AiPictureFlow`, `captionSliders` and `saveMemePayload`. **And a saved file
+drawn in the wrong shape** was noticed by none of nine server suites tried;
+`createMemeRecord.test.ts` holds it now.
+
+Held elsewhere already: the face cut-out in each place it is drawn
+(`MaskedExample.test.tsx`, and `exampleMask.spec.ts` in a browser); a fact off
+the site (`OverhypePage.test.tsx`); the Overhype page's guidance
+(`AiPictureFlow.test.tsx`); the Activity feed's entries, reaction counts and
+who owns what (`phase17.activity`, `activity` and `phase17.imageTiles` on the
+server). The locked `acceptance/makingPagesReal.spec.ts` also saves a meme on
+the real server and compares it with its preview; that was read, not tried.
+
+### The loop journey, `loopJourney` (2026-12-24): 5 tests became none
+
+18 faults, every one noticed by a unit test. The 5 took 101 seconds of test
+time on one machine.
+
+| What it walked | Held by |
+|---|---|
+| A meme captioned for a friend carries their name and pronouns, and the sender's account keeps its own | `MemeBuilderWizard.test.tsx`, `createMemeRecord.test.ts` |
+| The links Share hands out for a meme and for a fact in a friend's name | `MemePage.test.tsx`, `ShareModal.factShare.test.tsx`; in a browser, the locked `acceptance/sharing.spec.ts` |
+| Make your own on a shared meme, Overhype or fact is Create account, for the right page, with nothing asked first | `MemePage`, `OverhypePage`, `loop-journey` and `identity` tests; in a browser, the locked `acceptance/makingPages.spec.ts` |
+| Create account says why, and a reaction on something shared opens it too | `Login.test.tsx`, `safe-return-to.test.ts` |
+| Signing up, confirming and setting up ends on that page | `Login`, `VerifyEmail` and `Onboard` tests, `routes.localAuth.test.ts`; in a browser, the locked `acceptance/verifyLinkSignsIn.spec.ts` |
+
+Four faults were noticed by no unit test until this section added them: the
+meme's link, the line saying why, and the page lost at confirmation or at the
+end of set-up.
+
+The locked specs named here were read, not tried.
+
+Given up: one walk through all of it in a row. Each joint between the parts is
+an address, and each side of every joint is asserted.
+
+### Ways into Pricing, `pricingEntryPoints` (2026-12-24): 12 tests became 2
+
+21 faults. 12 tests took 242 seconds of test time on one machine; the 2 take 69.
+
+| Kept, because nothing cheaper notices | Faults |
+|---|---|
+| The credits chip lands on the Hypium pack, in view and uncovered: with a slow page, scrolled away, and on a full load at four sizes | no landing; the pack under the top bar; pushed off the smallest phone; a second press doing nothing |
+| The header holds the chip beside its neighbours at 320, 768 and 1024 wide, with a below-zero and a six-figure balance | the wordmark or the chip too wide; the row wrapped; the search box too wide; the chip over it |
+| The footer's Pricing link | gone |
+
+- **"A route with no credits fragment opens at the top" could not fail.** With the
+  scroll reset taken out, and the focus hand-over with it, the next page still
+  opened at the top: it is empty while it loads. Removed.
+- Every size signed in again; both tests sign in once and change the window.
+
+Held elsewhere: who sees the chip (`Navbar.phone.test.tsx`), where it leads
+(`CreditsChip.test.tsx`), the Hypium card's button (`CreditsCard.test.tsx`), and
+Go Legendary on a free member's Profile (`profileRedesign`). That a Legendary
+member is not offered it is on the next test's visit.
+
+### Pricing's first screen, `pricingFirstScreen` (2026-12-24): 6 tests became 2
+
+9 faults. 6 tests took 75 seconds; the 2 take 44. Each audience opens Pricing
+once and changes the window, where every size used to be a sign-in of its own.
+
+| Kept, because nothing cheaper notices | Faults |
+|---|---|
+| Everything on the first screen of a phone, an iPad and a desktop, uncovered, signed out and as a Legendary member | a taller heading; taller cards, on a phone or on a desktop; the three offers in one column |
+| No Go Legendary on a Legendary member's Profile | offered |
+
+The other five faults (a mark, the terms, the note, the account strip, or a
+member still being sold to) are noticed by `Pricing.test.tsx` and
+`Pricing.creditsNote.test.tsx` too. The member's page is the tighter one: a
+taller heading pushed its last line under the bar when the visitor's still fitted.
+
+### A second membership, `pricingAlreadyMember` (2026-12-24): 2 tests became none
+
+Three faults. `Checkout.test.tsx` noticed the message missing; Manage billing
+asking the wrong address, or not opening what it was given, were noticed only
+here. `AlreadyMember.test.tsx` holds both now.
+
+Given up: that Manage billing is on that page's first screen, and that the
+checkout page and that button work together in a real browser. No fault tried
+either alone.
+
+### Several packs in one payment, `checkoutPackQuantity` (2026-12-24): 2 tests became 1
+
+9 faults. 2 tests took 37 seconds; the 1 takes 17. The desktop noticed
+nothing the phone did not.
+
+| Kept, because nothing cheaper notices | Faults |
+|---|---|
+| Our own link to Stripe's form carries the quantity, the total and the payment | any of the three not passed on; the wrong line asked for |
+| The quantity control is on a phone's first screen | pushed below it |
+
+`Checkout.test.tsx` puts a stand-in where that link is, and noticed the other four.
+
+### Landing at a Profile section, `profileLanding` (2026-12-24): 16 tests became 1
+
+13 faults. 16 tests took 176 seconds; the 1 takes 57. It signs in once and makes the desktop's visits after the phone's.
+
+| Kept, because nothing cheaper notices | Faults |
+|---|---|
+| Every section lands in view and clear of the bars, on a phone and a desktop | no landing; no space left for the bars, at either width or both |
+| `/profile#you` | its section renamed |
+| The billing portal's return lands at Membership, its parameter stripped | the fragment lost; the return not recognised |
+| The fragment survives sign-in; plain /profile opens at the top | (unit tests notice these too) |
+
+- **"Holds its place while the page fills in above it" is not what this shows.**
+  With the holding taken out, both the old tests and the new one still passed:
+  this browser keeps the reader's place by itself. `profileLanding.test.ts` holds it.
+- Noticed by nothing, before or after: the scroll reset running on a section's
+  address. The landing comes after it and wins.
+
+### The face cut-out, `exampleMask` (2026-12-24): 4 tests became 1
+
+11 faults. 4 tests took 33 seconds; the 1 takes 17.
+
+| Kept, because nothing cheaper notices | Faults |
+|---|---|
+| The cut-out over an example's face is really there | **hidden, or drawn at no size, once painted**; its lettering's font never loading |
+| The large view keeps the cut-out, opens on a tap, and closes by Close | the bare picture; the tap or Close doing nothing |
+
+**All four old tests passed with the cut-out invisible.** They counted the
+painted pixels, which are there whether or not anyone can see them. The new one
+asks whether it is shown.
+
+`MaskedExample.test.tsx` noticed the other five, among them the member's own
+picture being covered and each layout's drawing.
+
+### The production build under the site's security policy (2026-12-24): 5 tests, all kept
+
+`enforcedWebCsp` (1), `drawingShowPolicy` (3) and `purchaseCelebrationPolicy` (1)
+take 64 seconds. 12 faults, each on a production build served as the published
+site serves it.
+
+| Kept, because nothing cheaper notices | Faults |
+|---|---|
+| Each drawing animation moves, is heard, and has small music files | its code using what the policy forbids; its music folded into the code, which the policy then blocks; one recording too large |
+| A first page load carries none of the animations | one loaded with the front page |
+| The sound meter the locked drawing tests use hears a tap on a stalled machine | its long memory cut to one piece |
+| A purchase is celebrated, in its own lettering | its code using what the policy forbids; the lettering's font not shipped |
+| A script the policy does not admit is blocked and reported | the test server recording no reports |
+
+- **Folding the music into the code, or the policy blocking the code, breaks only
+  the published site.** The locked tests run on the dev server, which sends no policy.
+- **The font check could not fail**: any weight of the font passed, and the site's
+  headings load two others. It asks for the bold one now.
+- **`enforcedWebCsp`'s other four faults** (any script admitted, reports sent to
+  the wrong address, a policy that only reports, inline scripts not named) were
+  all noticed by `server/serve.headers.test.mjs` or `serve.test.mjs`. It stays
+  because every other check in that lane rests on reports arriving: with none
+  recorded, the lane's own check still passed.
 
 ### Found along the way, not yet settled
 
 - `layoutStep.spec.ts`, 320 px with a public meme, stays green with the
   scroll it protects removed; its private twin does not.
-- `adminQueueHealth.spec.ts` failed on nine branches in a month. It holds the list of queues.

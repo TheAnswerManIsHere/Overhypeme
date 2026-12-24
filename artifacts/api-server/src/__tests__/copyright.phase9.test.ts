@@ -106,6 +106,8 @@ async function strikeOf(noticeId: number) {
   return s;
 }
 
+// One process runs a whole shard, so a hook at file level would reach every file in it.
+describe("copyright.phase9", () => {
 before(async () => {
   await db.execute(sql`DELETE FROM rate_limit_counters WHERE key_raw LIKE '%copyright.%' OR key_raw LIKE '%reports.%'`);
   photos.setUp();
@@ -623,4 +625,5 @@ describe("round 6 correction (Codex 4793544833, PR #1556)", () => {
     assert.ok((await strikeOf(n!.id))!.voidedAt, "the strike is voided");
     assert.equal(await isRestricted("comment", c.id), false, "the copyright hold is lifted");
   });
+});
 });

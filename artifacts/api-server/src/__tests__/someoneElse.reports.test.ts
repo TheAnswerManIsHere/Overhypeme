@@ -91,6 +91,8 @@ async function reportFor(kind: string, key: string): Promise<typeof contentRepor
 
 const hash = () => randomUUID().replace(/-/g, "").padEnd(64, "0").slice(0, 64);
 
+// One process runs a whole shard, so a hook at file level would reach every file in it.
+describe("someoneElse.reports", () => {
 before(async () => {
   await db.execute(sql`DELETE FROM rate_limit_counters WHERE key_raw LIKE '%reports.%'`);
   const f = await insertLiveFact({ text: `${PREFIX}{NAME} lifts.`, canonicalText: "x", enrichment: buildPlaceholderFactEnrichment() }, buildPlaceholderGag());
@@ -342,4 +344,5 @@ describe("upholding it", () => {
     assert.equal(await isRestricted("overhype", late), true);
     assert.equal(await isRestricted("overhype", lateMe), false);
   });
+});
 });
