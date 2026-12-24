@@ -356,6 +356,15 @@ describe("migration 0097 — database behaviour (skipped when DATABASE_URL is un
     pool = mod.pool as unknown as Pool;
     ncmecAuditBoundaryStatus = mod.ncmecAuditBoundaryStatus;
     NCMEC_AUDIT_LOG_GUARD_FN_BODY = mod.NCMEC_AUDIT_LOG_GUARD_FN_BODY;
+    // A suite that ran before this one on the same database leaves its audit
+    // rows, which nothing may delete. One with an action added since 0097 makes
+    // every re-run of 0097's action check fail, and which suites those are
+    // changes whenever a test file is added. This suite starts from an empty
+    // log. One query, so one transaction: the guards are never left off.
+    await pool.query(`ALTER TABLE ncmec_safety_audit_log DISABLE TRIGGER USER;
+      DELETE FROM ncmec_safety_audit_log;
+      ALTER TABLE ncmec_safety_audit_log ENABLE ALWAYS TRIGGER ncmec_safety_audit_log_no_mutate;
+      ALTER TABLE ncmec_safety_audit_log ENABLE ALWAYS TRIGGER ncmec_safety_audit_log_no_truncate;`);
   });
 
   after(async () => {
