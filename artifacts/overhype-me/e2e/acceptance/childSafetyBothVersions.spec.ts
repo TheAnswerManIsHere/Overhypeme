@@ -348,6 +348,7 @@ test("evidence cannot be opened in the app, and the one view to assess is spent 
     const second = await david.request.post(`/api/admin/reports/${reportId}/assess`, { headers: { "X-CSRF-Token": await csrfToken(david) } });
     expect(second.status(), "a second view is refused").toBe(409);
     expect(await second.text(), "and shows nothing").not.toContain("data:image");
+    expect(sql("SELECT count(*) || ' by ' || bool_and(u.is_admin) FROM admin_actions a JOIN users u ON u.id = a.actor_id WHERE a.action = 'report_assess_view' AND a.detail->>'reportId' = :'r';", { r: reportId }), "the one view is in the audit, with the admin who took it").toBe("1 by true");
 
     const caseId = await confirmMinor(david, reportId);
     const kept = sql("SELECT q.evidence_object_path FROM quarantined_memes q JOIN ncmec_reports n ON n.quarantine_id = q.id WHERE n.id = :'c'::bigint;", { c: caseId });
