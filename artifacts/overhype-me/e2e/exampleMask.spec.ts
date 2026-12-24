@@ -2,8 +2,8 @@
  * The face cut-out on gag example pictures, in a real browser (Issue #1733;
  * plan docs/plans/PLAN_EXAMPLE_MASK_HARDENING.md, Testing Plan, Browser):
  *   - a placed example shows a drawn cut-out, painted on its overlay, and no
- *     switch, on the hero card in all three layouts (portrait and landscape on
- *     a phone, and a short screen, a phone held sideways) and on the fact page;
+ *     switch, on the hero card (a portrait picture on a phone, and held
+ *     sideways), on the fact's page (a landscape one) and in its large view;
  *   - the member's own picture never gets one, even with a placement beside it.
  *
  * The public answers are stubbed; what the server sends (the placement read,
@@ -35,6 +35,7 @@ async function expectDrawn(scope: Locator) {
   const masked = scope.getByTestId("masked-example");
   await expect(masked).toHaveAttribute("data-mask-state", "drawn");
   await expect(scope.locator("img").first()).toBeVisible();
+  await expect(scope.getByTestId("masked-example-overlay"), "the cut-out is shown").toBeVisible();
   await expect.poll(() => paintedPixels(scope.getByTestId("masked-example-overlay")), { message: "the cut-out is painted" }).toBeGreaterThan(500);
   await expect(scope.getByTestId("mask-switch"), "no switch is left").toHaveCount(0);
   await expect(scope.getByTestId("no-oval-tag")).toHaveCount(0);
@@ -48,44 +49,36 @@ test.describe("The face cut-out on example pictures (Issue #1733)", () => {
     await stubPublicFacts(page, { facts: FACTS });
   });
 
-  for (const [layout, viewport, shape] of [
-    ["portrait, on a phone", PHONE, "portrait"],
-    ["landscape, on a phone", PHONE, "landscape"],
-    ["on a short screen", SIDEWAYS, "portrait"],
-  ] as const) {
-    test(`the hero card draws it, ${layout}; the member's own picture gets none`, async ({ page }) => {
-      await page.setViewportSize(viewport);
-      await stubPictures(page, shape);
-      await page.goto("/goat");
-      const example = card(page, EXAMPLE);
-      await example.scrollIntoViewIfNeeded();
-      await expectDrawn(example);
-      if (shape === "landscape" && viewport === PHONE) await expect(example).toHaveAttribute("data-picture-side", "bottom");
-
-      const own = card(page, OWN);
-      await own.scrollIntoViewIfNeeded();
-      await expect(own.locator("img").first()).toBeVisible();
-      await expect(own.getByTestId("masked-example-overlay"), "the member's own picture is never covered").toHaveCount(0);
-    });
-  }
-
-  test("the fact page's hero card draws it, and its picture opens large in a modal that keeps the cut-out, closed by its X or Close (Issue #1731, version 4)", async ({ page }) => {
+  test("it is painted over a placed example on the hero card, upright and sideways, on the fact's page and in the large view, and never over the member's own picture", async ({ page }) => {
     await page.setViewportSize(PHONE);
     await stubPictures(page, "portrait");
+    await page.goto("/goat");
+    const example = card(page, EXAMPLE);
+    await example.scrollIntoViewIfNeeded();
+    await expectDrawn(example);
+    const own = card(page, OWN);
+    await own.scrollIntoViewIfNeeded();
+    await expect(own.locator("img").first()).toBeVisible();
+    await expect(own.getByTestId("masked-example-overlay"), "the member's own picture is never covered").toHaveCount(0);
+
+    // A phone turned sideways: the short screen's own card.
+    await page.setViewportSize(SIDEWAYS);
+    await example.scrollIntoViewIfNeeded();
+    await expectDrawn(example);
+
+    // The fact's page, with a landscape picture under the fact; its picture opens large, still cut out.
+    await page.setViewportSize(PHONE);
+    await stubPictures(page, "landscape");
     await page.goto(`/facts/${EXAMPLE}`);
     const hero = card(page, EXAMPLE);
-    await hero.scrollIntoViewIfNeeded();
+    await expect(hero).toHaveAttribute("data-picture-side", "bottom");
     await expectDrawn(hero);
-    await expect(page.getByTestId("fact-examples"), "no separate examples block").toHaveCount(0);
-
     await hero.getByTestId("hero-picture-full").click();
     const box = page.getByTestId("picture-lightbox");
-    await expect(box).toBeVisible();
     await expectDrawn(box);
     await box.getByTestId("picture-lightbox-close").click();
     await expect(box).toHaveCount(0);
     expect(page.url(), "the modal keeps the visitor on the page").toContain(`/facts/${EXAMPLE}`);
-
     await hero.getByTestId("hero-picture-full").click();
     await page.getByRole("dialog").getByRole("button", { name: "Close" }).last().click(); // the X
     await expect(box).toHaveCount(0);

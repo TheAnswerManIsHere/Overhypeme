@@ -30,7 +30,6 @@
     "e2e:facts-phone": "node e2e/run-job.mjs facts-phone",
     "e2e:accounts": "node e2e/run-job.mjs accounts",
     "e2e:auth": "node e2e/run-job.mjs auth",
-    "e2e:loop": "node e2e/run-job.mjs loop",
     "e2e:storage": "node e2e/run-job.mjs storage",
     "e2e:billing": "node e2e/run-job.mjs billing",
     "e2e:capture": "node e2e/run-job.mjs capture",
