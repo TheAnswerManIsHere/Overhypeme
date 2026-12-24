@@ -15,7 +15,7 @@
       "tests": [
         {
           "file": "artifacts/overhype-me/e2e/acceptance/heicFraming.spec.ts",
-          "title": "Profile: one HEIC is one photo, one of today's uploads and one question; its wait says so and can be cancelled; nothing is kept before it is saved, and what was framed is the picture"
+          "title": "Profile: an iPhone's HEIC is framed, and what was framed is the picture"
         },
         {
           "file": "artifacts/overhype-me/e2e/acceptance/heicFraming.spec.ts",
@@ -43,7 +43,7 @@
       "tests": [
         {
           "file": "artifacts/overhype-me/e2e/acceptance/heicFraming.spec.ts",
-          "title": "Profile: one HEIC is one photo, one of today's uploads and one question; its wait says so and can be cancelled; nothing is kept before it is saved, and what was framed is the picture"
+          "title": "Profile: one HEIC is one photo, one of today's uploads and one question, its wait says so and can be cancelled, and nothing before it is saved"
         },
         {
           "file": "artifacts/overhype-me/e2e/acceptance/heicFraming.spec.ts",
@@ -57,7 +57,7 @@
       "tests": [
         {
           "file": "artifacts/overhype-me/e2e/acceptance/heicFraming.spec.ts",
-          "title": "Profile: one HEIC is one photo, one of today's uploads and one question; its wait says so and can be cancelled; nothing is kept before it is saved, and what was framed is the picture"
+          "title": "Profile: one HEIC is one photo, one of today's uploads and one question, its wait says so and can be cancelled, and nothing before it is saved"
         },
         {
           "file": "artifacts/overhype-me/e2e/acceptance/heicFraming.spec.ts",

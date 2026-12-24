@@ -159,17 +159,19 @@ const atSearch = (page: Page) => expect.poll(() => new URL(page.url()).pathname,
 
 // ── The framing window ───────────────────────────────────────────────
 
-test("Profile: a HEIC Windows gives no type is framed, and what was framed is the picture", async ({ browser }) => {
-  const { page } = await onProfile(browser, "heic-profile");
-  await pick(page, PROFILE_INPUT, heic(""));
-  await confirmPhoto(page);
-  await obligation("PI-1", async () => {
-    const framed = await frame(page);
-    await save(page);
-    await expect(editor(page)).toHaveCount(0, SOON);
-    await expect.poll(async () => apart(await drawn(page, "profile-picture"), framed), { message: "the picture is the framing", ...SOON }).toBeLessThan(3);
+for (const [kind, type] of [["an iPhone's HEIC", "image/heic"], ["a HEIC Windows gives no type", ""]] as const) {
+  test(`Profile: ${kind} is framed, and what was framed is the picture`, async ({ browser }) => {
+    const { page } = await onProfile(browser, "heic-profile");
+    await pick(page, PROFILE_INPUT, heic(type));
+    await confirmPhoto(page);
+    await obligation("PI-1", async () => {
+      const framed = await frame(page);
+      await save(page);
+      await expect(editor(page)).toHaveCount(0, SOON);
+      await expect.poll(async () => apart(await drawn(page, "profile-picture"), framed), { message: "the picture is the framing", ...SOON }).toBeLessThan(3);
+    });
   });
-});
+}
 
 test("Profile: a framed HEIC today's upload limit refused comes back as it was framed, without being made ready again", async ({ browser }) => {
   const { page, email } = await onProfile(browser, "heic-held");
@@ -227,7 +229,7 @@ test("sign-up: skipping during the wait moves on, and nothing follows", async ({
 
 // ── What it costs ────────────────────────────────────────────────────
 
-test("Profile: one HEIC is one photo, one of today's uploads and one question; its wait says so and can be cancelled; nothing is kept before it is saved, and what was framed is the picture", async ({ browser }) => {
+test("Profile: one HEIC is one photo, one of today's uploads and one question, its wait says so and can be cancelled, and nothing before it is saved", async ({ browser }) => {
   const { page, email } = await onProfile(browser, "heic-count");
   leaveOneUpload(email);
   const sent = photosSent(page);
@@ -269,16 +271,12 @@ test("Profile: one HEIC is one photo, one of today's uploads and one question; i
     // Saved, with the last upload of the day and no second question.
     await pick(page, PROFILE_INPUT, heic());
     await confirmPhoto(page);
-    const framed = await frame(page);
+    await frame(page);
     await save(page);
     await expect(picture(page)).toBeVisible(SOON);
     await expect(question(page)).toHaveCount(0);
     expect(await myPhotos(page)).toBe(1);
     expect(uploadsCounted(email)).toBe(20);
-    await obligation("PI-1", async () => {
-      await expect(editor(page)).toHaveCount(0, SOON);
-      await expect.poll(async () => apart(await drawn(page, "profile-picture"), framed), { message: "the picture is the framing", ...SOON }).toBeLessThan(3);
-    });
   });
 });
 
