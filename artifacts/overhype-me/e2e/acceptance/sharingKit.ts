@@ -207,7 +207,8 @@ export async function openShare(page: Page, i: Item): Promise<void> {
 /** Opens Share on a fact and says it is for Sam, she/her. */
 export async function openFactShare(page: Page, factId: string): Promise<void> {
   await page.goto(`/facts/${factId}`);
-  await page.getByRole("button", { name: /^share$/i }).first().click();
+  // By its title: once a fact has been shared, the button also shows how many times.
+  await page.getByTestId("hero-fact-card").first().getByTitle("Share").click();
   await forSam(page);
 }
 export async function forSam(page: Page): Promise<void> {
