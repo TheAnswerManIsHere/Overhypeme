@@ -1,0 +1,62 @@
+/**
+ * The purchase suites' own helper that closes a celebration in the way of a
+ * test's next step (`closeCelebrations`, Issue #2259), against a stand-in
+ * celebration whose Close is slow, dead or out of reach. It must wait as long as
+ * for any other press, and never take a celebration that ended by itself for one
+ * that Close closed: either mistake shows in the suites only as a red run that
+ * means nothing, or a green one that hides a broken Close.
+ */
+import { expect, test, type Locator, type Page } from "@playwright/test";
+import { celebration, closeCelebrations } from "./acceptance/purchaseKit";
+
+/** ready: when Close can be pressed; works: whether that closes it; ends: when, if ever, it ends by itself, after the press for `afterPress`; twice: two Close buttons. */
+interface StandIn { ready?: number; works?: boolean; ends?: number; afterPress?: boolean; twice?: boolean }
+
+/** The helper, called on a stand-in as Playwright calls it: directly, because a failure inside Playwright's own call ends the test. */
+async function reach(page: Page, o: StandIn): Promise<void> {
+  let close!: (dialog: Locator) => Promise<unknown>;
+  page.addLocatorHandler = async (_what, handler) => { close = handler; };
+  await closeCelebrations(page);
+  await page.route("http://celebration.test/", (r) => r.fulfill({ contentType: "text/html", body: "<!doctype html><title>Stand-in</title>" }));
+  await page.goto("http://celebration.test/");
+  await page.evaluate(({ ready = 0, works = false, ends, afterPress = false, twice = false }) => {
+    // As the real one does (stage.ts): Close takes it away during the press, and by itself it fades, out of reach, for 320 ms.
+    const up = document.createElement("dialog");
+    up.setAttribute("role", "dialog");
+    up.setAttribute("aria-label", "Purchase complete");
+    const end = () => { up.style.pointerEvents = "none"; setTimeout(() => up.remove(), 320); };
+    for (let i = 0; i < (twice ? 2 : 1); i++) {
+      const button = up.appendChild(document.createElement("button"));
+      button.textContent = "Close";
+      button.disabled = ready > 0;
+      setTimeout(() => { button.disabled = false; }, ready);
+      button.addEventListener("click", () => { if (works) up.remove(); if (afterPress) end(); });
+    }
+    document.body.append(up);
+    up.showModal();
+    if (ends !== undefined) setTimeout(end, ends);
+  }, o);
+  await close(celebration(page));
+}
+
+const NEVER = 60_000;
+
+test("a Close that takes over three seconds to be ready is pressed, as any other press would be", async ({ page }) => {
+  await reach(page, { ready: 4_000, works: true });
+  await expect(celebration(page)).toHaveCount(0);
+});
+
+test("a celebration that ends by itself as Close is reached for is let go", async ({ page }) => {
+  await reach(page, { ready: NEVER, ends: 1_500 });
+  await expect(celebration(page)).toHaveCount(0);
+});
+
+for (const [broken, o, why] of [
+  ["does nothing, though the celebration starts to end by itself at that moment", { afterPress: true }, /was pressed and did not close it/],
+  ["cannot be pressed, though the celebration ends by itself later", { ready: NEVER, ends: 5_000 }, /Timeout/],
+  ["is there twice, though the celebration ends by itself soon", { twice: true, works: true, ends: 1_000 }, /strict mode violation/],
+] as const) {
+  test(`a Close that ${broken} is a failure`, async ({ page }) => {
+    await expect(reach(page, o)).rejects.toThrow(why);
+  });
+}

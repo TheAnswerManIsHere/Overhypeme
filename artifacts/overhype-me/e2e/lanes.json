@@ -422,6 +422,13 @@
         "screens-pages"
       ]
     },
+    "closeCelebrations.spec.ts": {
+      "lane": "parallel",
+      "reason": "A stand-in page of its own; it asks the server for nothing.",
+      "jobs": [
+        "smoke"
+      ]
+    },
     "comparisonJudging.spec.ts": {
       "lane": "parallel",
       "reason": "Writes nothing the server keeps: its data is stubbed in the browser or only read, as a visitor or the dev admin.",
