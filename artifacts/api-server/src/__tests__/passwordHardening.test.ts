@@ -27,6 +27,7 @@ import { providerEmailVerified } from "../lib/signInIdentities.js";
 import { buildTestApp } from "./helpers/buildTestApp.js";
 import { acceptCurrentLegal } from "./helpers/legalAcceptance.js";
 import { joinBySeedInvite } from "./helpers/seedInvite.js";
+import { waitForLockWaiters } from "./helpers/lockWaiters.js";
 
 const USER_PREFIX = "t_pwhard_";
 
@@ -83,10 +84,17 @@ describe("POST /auth/reset-password — one token, one change", () => {
     const userId = await createUser();
     const token = await issueResetToken(userId);
     const app = makeApp();
-    const [a, b] = await Promise.all([
-      request(app).post("/auth/reset-password").send({ token, newPassword: "first-new-pass" }),
-      request(app).post("/auth/reset-password").send({ token, newPassword: "second-new-pass" }),
-    ]);
+    // Hold the token's row until both requests are waiting to claim it, so they truly overlap.
+    const both = await db.transaction(async (tx) => {
+      await tx.select({ id: passwordResetTokensTable.id }).from(passwordResetTokensTable).where(eq(passwordResetTokensTable.userId, userId)).for("update");
+      const answers = Promise.all([
+        request(app).post("/auth/reset-password").send({ token, newPassword: "first-new-pass" }),
+        request(app).post("/auth/reset-password").send({ token, newPassword: "second-new-pass" }),
+      ]);
+      await waitForLockWaiters(2);
+      return { answers };
+    });
+    const [a, b] = await both.answers;
     const statuses = [a.status, b.status].sort();
     assert.deepEqual(statuses, [200, 400], `got ${a.status} and ${b.status}`);
     const winner = a.status === 200 ? "first-new-pass" : "second-new-pass";
