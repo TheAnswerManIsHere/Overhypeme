@@ -9,7 +9,7 @@
 import { type Browser, type Page } from "@playwright/test";
 import { expect, obligation, test } from "./fixture";
 import {
-  FACT_ID, SOON, admin, alerts, chooseNewPhoto, costsPanel, free, freshStart, giveHypium, hypium, legendary, makeOverhype, maxIt, member, nextDay,
+  type Answer, FACT_ID, SOON, admin, alerts, chooseNewPhoto, costsPanel, free, freshStart, giveHypium, hypium, legendary, makeOverhype, maxIt, member, nextDay,
   resumeAi, ringsOnce, setAi, setReadOnlySwitch, spendEarlierHypium, spendOnAPhotoCheck, sql, startDrawing, staysQuiet, stopAi, tryMaxIt, uploadPhoto, userId,
 } from "./aiSpendKit";
 import { csrfToken } from "../helpers/testAccounts";
@@ -443,13 +443,32 @@ test("a safety check that cannot run lets nothing through", async ({ browser }) 
   });
 });
 
+/** Leaves this member `left` of the 20 Max its their first one counts among. The rest are finished ones that outlived their pictures, which still count. */
+async function maxesLeft(page: Page, email: string, left: number): Promise<void> {
+  sql(`INSERT INTO picture_enlargements (image_id, user_id, request_id, state, period_ref, factor, enlarged_path, enlarged_marked_path, finished_at)
+       SELECT (SELECT max(id) FROM user_ai_images WHERE user_id = :'id'), user_id, gen_random_uuid(), 'failed', period_ref, factor, enlarged_path, enlarged_marked_path, now()
+         FROM (SELECT * FROM picture_enlargements WHERE user_id = :'id' ORDER BY id LIMIT 1) one,
+              generate_series(1, 20 - :left - (SELECT count(*)::int FROM picture_enlargements WHERE user_id = :'id'));
+       UPDATE picture_enlargements SET state = 'done', image_id = NULL WHERE user_id = :'id';`, { id: userId(email), left: String(left) });
+  await page.reload();
+}
+
 test("three pictures at once, 20 photos a day and 20 Max its a month still hold", async ({ browser }) => {
   const email = legendary(2);
   giveHypium(email, "given", 5);
   const page = await member(browser, email);
   await makeOverhype(page);
   await obligation("MNC-5", async () => {
-    await expect(page.getByTestId("overhype-max-it")).toContainText(/20/);
+    await maxIt(page);
+    await expect(page.getByTestId("overhype-max-it-done")).toBeVisible(SOON);
+    await maxesLeft(page, email, 1);
+    await expect(page.getByTestId("overhype-max-it-allowance")).toHaveText("1 of 20 left this month.", SOON);
+    await maxesLeft(page, email, 0);
+    await expect(page.getByTestId("overhype-max-it-unavailable")).toContainText("You've maxed 20 Overhypes this month.", SOON);
+    await expect(page.getByTestId("overhype-max-it-open")).toHaveCount(0);
+    const past = await page.request.post(`/api/overhypes/${page.url().split("/").pop()}/max`, { headers: { "X-CSRF-Token": await csrfToken(page) }, data: { requestId: crypto.randomUUID() } });
+    expect(past.ok(), "a 21st is refused").toBe(false);
+    expect(await past.text()).toContain("over_limit");
     // Three drawing at once; the fourth is refused, in its own words.
     const sent = page.waitForRequest((r) => r.method() === "POST" && /\/member-pictures$/.test(r.url()));
     setAi({ drawMs: 20_000 });
@@ -465,12 +484,13 @@ test("three pictures at once, 20 photos a day and 20 Max its a month still hold"
 
     // The daily photo limit for a free account.
     const freePage = await member(browser, free(3));
-    let refused = 0;
+    let refused: Answer | null = null;
     for (let i = 0; i < 21 && !refused; i++) {
       const up = await uploadPhoto(freePage);
-      if (up.status !== 200) refused = up.status;
+      if (up.status !== 200) refused = up;
     }
-    expect(refused, "the 21st photo of the day at the latest").toBe(429);
+    expect(refused?.status, "the 21st photo of the day at the latest").toBe(429);
+    expect(refused?.body["limit"], "and the limit it met is 20").toBe(20);
   });
 });
 
