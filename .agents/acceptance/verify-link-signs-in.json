@@ -33,7 +33,7 @@
       "tests": [
         {
           "file": "artifacts/overhype-me/e2e/acceptance/verifyLinkSignsIn.spec.ts",
-          "title": "an account created with Google and verified by the link still signs in with Google"
+          "title": "an account created with Google and verified by the link still signs in with Google, and set-up returns to the page it signed up from, in another browser and after reopening the link"
         },
         {
           "file": "artifacts/overhype-me/e2e/acceptance/verifyLinkSignsIn.spec.ts",
@@ -147,7 +147,7 @@
         },
         {
           "file": "artifacts/overhype-me/e2e/acceptance/verifyLinkSignsIn.spec.ts",
-          "title": "set-up returns to the page a Google sign-up came from, in another browser and after reopening the link"
+          "title": "an account created with Google and verified by the link still signs in with Google, and set-up returns to the page it signed up from, in another browser and after reopening the link"
         }
       ]
     },

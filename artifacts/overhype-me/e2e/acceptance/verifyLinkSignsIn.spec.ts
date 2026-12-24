@@ -200,21 +200,19 @@ test("the emailed link opens set-up signed in, in a browser that has never been 
 
 // ── PI-3: Google and Apple stay connected ─────────────────────────────────
 
-for (const provider of ["Google", "Apple"] as const) {
-  test(`an account created with ${provider} and verified by the link still signs in with ${provider}`, async ({ page, browser }) => {
-    const as = { email: address(provider.toLowerCase()), subject: unique(`${provider}-id`) };
-    const link = await signUpWith(page, provider, as);
-    const id = await accountId(page);
-    const elsewhere = await anotherBrowser(browser);
-    const later = await anotherBrowser(browser);
+test("an account created with Apple and verified by the link still signs in with Apple", async ({ page, browser }) => {
+  const as = { email: address("apple"), subject: unique("apple-id") };
+  const link = await signUpWith(page, "Apple", as);
+  const id = await accountId(page);
+  const elsewhere = await anotherBrowser(browser);
+  const later = await anotherBrowser(browser);
 
-    await obligation("PI-3", async () => {
-      await openLinkAndExpectSetUp(elsewhere, link, as.email);
-      await signInWith(later, provider, { ...as, vouched: "no" });
-      expect(await accountId(later)).toBe(id);
-    });
+  await obligation("PI-3", async () => {
+    await openLinkAndExpectSetUp(elsewhere, link, as.email);
+    await signInWith(later, "Apple", { ...as, vouched: "no" });
+    expect(await accountId(later)).toBe(id);
   });
-}
+});
 
 test("a first Google sign-in to an unverified account leaves its password and its Apple sign-in working", async ({ page, browser }) => {
   const apple = { email: address("attach"), subject: unique("apple-id") };
@@ -438,13 +436,19 @@ test("set-up returns to the page an email sign-up came from, in another browser 
   });
 });
 
-test("set-up returns to the page a Google sign-up came from, in another browser and after reopening the link", async ({ page, browser }) => {
-  const as = { email: address("google-return"), subject: unique("google-id") };
+test("an account created with Google and verified by the link still signs in with Google, and set-up returns to the page it signed up from, in another browser and after reopening the link", async ({ page, browser }) => {
+  const as = { email: address("google"), subject: unique("google-id") };
   const link = await signUpWith(page, "Google", as, "/pricing");
+  const id = await accountId(page);
   const elsewhere = await anotherBrowser(browser);
+  const later = await anotherBrowser(browser);
 
-  await obligation("MNC-5", async () => {
+  await obligation("PI-3", async () => {
     await openLinkAndExpectSetUp(elsewhere, link, as.email);
+    await signInWith(later, "Google", { ...as, vouched: "no" });
+    expect(await accountId(later)).toBe(id);
+  });
+  await obligation("MNC-5", async () => {
     await openLinkAndExpectSetUp(elsewhere, link, as.email);
     await finishSetUp(elsewhere);
     await expect(elsewhere).toHaveURL(/\/pricing/, SOON);
