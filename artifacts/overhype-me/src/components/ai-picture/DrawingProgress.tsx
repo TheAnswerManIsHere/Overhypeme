@@ -100,11 +100,7 @@ export function DrawingProgress({ picture, readFailed, onContinue }: Props) {
   // Under a purchase's celebration nobody is looking: the countdown starts, in full, once it has gone.
   const celebrating = useCelebrating();
   const [freeAt, setFreeAt] = useState<number | null>(null);
-  const covered = useRef(celebrating);
-  useEffect(() => {
-    if (covered.current && !celebrating) setFreeAt(performance.now());
-    covered.current = celebrating;
-  }, [celebrating]);
+  useEffect(() => (celebrating ? () => setFreeAt(performance.now()) : undefined), [celebrating]);
   const waited = doneAt.current === null || freeAt === null ? 0 : Math.max(0, freeAt - doneAt.current - revealMs);
   const afterReveal = sinceDoneMs === null || celebrating ? -1 : sinceDoneMs - revealMs - waited;
   useEffect(() => {

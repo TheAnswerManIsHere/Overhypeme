@@ -36,9 +36,20 @@ export function playhead(elapsed: number, [from, to]: Recording["loop"]): number
  * iPhone Safari files Web Audio as "ambient", which the ring/silent switch mutes. The show is meant
  * to be heard (David, Q9/Q10), so while it plays the page is a player, as a video would be.
  */
-function claimPlayback(on: boolean): void {
+export function claimPlayback(on: boolean): void {
   const nav = navigator as Navigator & { audioSession?: { type: string } };
   try { if (nav.audioSession) nav.audioSession.type = on ? "playback" : "auto"; } catch { /* older Safari: unchanged */ }
+}
+
+/** A new Web Audio session, or null where the browser has none or refuses one. */
+export function openAudio(): AudioContext | null {
+  const Ctx = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+  try { return Ctx ? new Ctx({ latencyHint: "interactive" }) : null; } catch { return null; }
+}
+/** An iPhone wants a sound started inside the tap that allows it: one silent sample. */
+export function startSilently(a: AudioContext): void {
+  const s = a.createBufferSource();
+  s.buffer = a.createBuffer(1, 1, 22050); s.connect(a.destination); s.start();
 }
 
 export interface ShowSound {
@@ -60,11 +71,9 @@ export interface ShowSound {
 
 /** Start a show's sound, or null where the browser has none. `elapsed` is the wait so far, in seconds. */
 export function startSound(recording: Recording, elapsed: () => number, onChange: () => void): ShowSound | null {
-  const Ctx = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
-  if (!Ctx) return null;
   claimPlayback(true);
-  let a: AudioContext;
-  try { a = new Ctx({ latencyHint: "interactive" }); } catch { claimPlayback(false); return null; }
+  const a = openAudio();
+  if (!a) { claimPlayback(false); return null; }
 
   // Effects are low and dark (nothing high-pitched, all of it subtle), the music just above them.
   const out = a.createGain(); out.gain.value = 0.3;
@@ -158,9 +167,7 @@ export function startSound(recording: Recording, elapsed: () => number, onChange
     unlock() {
       if (over || hidden || a.state === "running") return;
       resume();
-      // iPhone also wants a sound started inside the tap.
-      const s = a.createBufferSource();
-      s.buffer = a.createBuffer(1, 1, 22050); s.connect(a.destination); s.start();
+      startSilently(a);
     },
     update(progress) {
       // Called every frame; a step this small cannot be heard.

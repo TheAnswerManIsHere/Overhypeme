@@ -77,14 +77,14 @@ export function celebrate({ direction, purchase, name, turn, device, onClosed }:
   };
   const drop = () => { try { scene?.dispose(); } catch { /* it has gone with its context */ } scene = null; };
   const still = () => {
-    gl = null; drop(); canvas.remove(); titleEl.textContent = ""; stage.style.transform = ""; flashEl.style.opacity = "0"; root.dataset["level"] = "still";
+    gl = null; drop(); canvas.remove(); titleEl.textContent = ""; stage.style.transform = ""; flashEl.style.opacity = "0";
     const s = el("div", "still"), lines = L ? [...breakName(name), "LEGENDARY"] : [`+${purchase.hy}`, "HYPIUM"];
     lines.forEach((l, i) => { const p = el("div", i === lines.length - 1 || !L ? "hot" : "", l); p.style.fontSize = `min(${Math.min(150 / l.length, 34)}vw, ${Math.min(90 / l.length, 21)}svh)`; s.append(p); });
     stage.append(s);
   };
   const failed = (e: unknown) => { console.error("celebration: showing the still", e); still(); };
   if (gl) {
-    stage.append(canvas); fit(); root.dataset["level"] = String(level);
+    stage.append(canvas); fit();
     try {
       scene = SCENES[direction]({
         gl, purchase, name, turn, sound, light: () => level > 0, half: () => half, haptic: haptics.haptic,
@@ -202,7 +202,7 @@ export function celebrate({ direction, purchase, name, turn, device, onClosed }:
       slowFor = s - began > 0.25 && avg > 1 / SLOW_FPS ? slowFor + real : 0;
       if (slowFor > 0.5) {
         level += 1; slowFor = 0; avg = 1 / 60;
-        if (level >= SCALES.length) still(); else { root.dataset["level"] = String(level); fit(); }
+        if (level >= SCALES.length) still(); else fit();
       }
     } else if (finale) { sound.boom(L ? 1.4 : 0.7); sound.brass(L); }
     if (timeline.over) end("ended");

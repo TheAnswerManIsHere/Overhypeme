@@ -56,7 +56,6 @@ export function entrance(c: SceneContext): Scene {
       }
       if (after !== null && L) { b.on = 1; b.at = [0, -0.17, slam(after + 0.05)]; a.burn = 0; }
       const power = (L ? 0.9 : 1.15) * smooth(t / 0.5) + flash * 1.6 + (after !== null ? 1 * Math.exp(-after * 0.8) + 0.6 : 0);
-      if (gl.canvas instanceof HTMLCanvasElement) gl.canvas.dataset["at"] = lamp[0].toFixed(2);
       gl.disable(gl.DEPTH_TEST);
       marquee.draw({ half, words: [a, b], lamp, power, ring: after ?? 0, bloom: after !== null ? 0.6 * Math.exp(-after * 4) : 0, t, light: c.light() });
       sparks.draw(dt, half, [input.tilt.x * 0.8, -1.1]);

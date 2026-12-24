@@ -68,10 +68,11 @@ export function PurchaseCelebration() {
 
   const at = useRef(location);
   useEffect(() => {
-    if (at.current !== location) { at.current = location; if (!isCelebrating()) return void (BUYING.includes(location) || disarmSound()); endCelebrationElsewhere(); }
+    if (at.current === location) return;
+    at.current = location;
+    // While one plays, the buyer is moving on; the arrival itself happens before it is up.
+    if (isCelebrating()) endCelebration();
+    else if (!BUYING.includes(location)) disarmSound();
   }, [location]);
   return null;
 }
-
-/** A route change while one plays is the buyer moving on; the arrival itself happens before it is up. */
-function endCelebrationElsewhere(): void { endCelebration(); }

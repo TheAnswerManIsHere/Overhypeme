@@ -2,6 +2,7 @@
  * @purpose Which purchases this browser may still celebrate, and whose turn it is (docs/plans/PLAN_PURCHASE_CELEBRATION.md): the browser that starts a new purchase remembers its fresh attempt, a verified return spends it once, and spending it and taking the account's next turn are one IndexedDB transaction. It grants nothing. A browser that keeps nothing celebrates nothing.
  * @subsystem membership
  */
+import { asked, stored } from "@/lib/idb";
 import { newAttemptId, type PurchaseKind } from "../checkoutFlow";
 
 const DB = "overhype-celebrations";
@@ -15,10 +16,6 @@ interface Turns { userId: string; seed: number; membership: number; pack: number
 /** The account's place in the deal: its own shuffle, and how many of this kind it has been shown. */
 export interface Turn { seed: number; ordinal: number }
 
-function asked<T>(r: IDBRequest<T>): Promise<T> {
-  return new Promise((ok, no) => { r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
-}
-
 export async function openEarned(): Promise<IDBDatabase> {
   const opening = indexedDB.open(DB, 1);
   opening.onupgradeneeded = () => {
@@ -29,13 +26,9 @@ export async function openEarned(): Promise<IDBDatabase> {
 }
 
 /** Runs `work` in one transaction; its answer counts only once the browser has stored it. */
-async function within<T>(db: IDBDatabase, stores: string[], work: (tx: IDBTransaction) => Promise<T>): Promise<T> {
+function within<T>(db: IDBDatabase, stores: string[], work: (tx: IDBTransaction) => Promise<T>): Promise<T> {
   const tx = db.transaction(stores, "readwrite");
-  const stored = new Promise<void>((ok, no) => { tx.oncomplete = () => ok(); tx.onabort = () => no(tx.error); });
-  stored.catch(() => { /* reported by the await below */ });
-  const answer = await work(tx);
-  await stored;
-  return answer;
+  return stored(tx, work(tx));
 }
 
 async function quietly(work: (db: IDBDatabase) => Promise<void>): Promise<void> {

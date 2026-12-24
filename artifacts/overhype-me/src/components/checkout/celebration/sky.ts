@@ -98,7 +98,6 @@ void main(){ vec2 q=gl_PointCoord*2.-1.; float a=exp(-4.5*dot(q,q))-.011; if(a<=
       pr.use(); gl.uniform2f(pr.u("uHalf"), ...half); gl.uniform1f(pr.u("uPx"), Math.max(1, gl.drawingBufferWidth / (half[0] * 2) / 390) * (c.light() ? 1.5 : 1));
       gl.bindVertexArray(vao); gl.bindBuffer(gl.ARRAY_BUFFER, buf); gl.bufferSubData(gl.ARRAY_BUFFER, 0, look); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE);
       gl.drawArrays(gl.POINTS, 0, N); gl.disable(gl.BLEND); gl.bindVertexArray(null);
-      if (gl.canvas instanceof HTMLCanvasElement) gl.canvas.dataset["at"] = lean[0].toFixed(2);
     },
     dispose() { back.dispose(); pr.dispose(); gl.deleteBuffer(buf); gl.deleteVertexArray(vao); },
   };

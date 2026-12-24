@@ -2,6 +2,8 @@
  * @purpose The celebration's sound, made in code (docs/plans/PLAN_PURCHASE_CELEBRATION.md): impacts, hammer blows, coin knocks, a rising bed and a brass chord, silent until the buyer taps inside it and gone the instant it closes. Low and dark, as David asked of the drawing screen's.
  * @subsystem membership
  */
+import { claimPlayback, openAudio, startSilently } from "@/components/ai-picture/show/sound";
+
 export interface Sound {
   /** Start being heard. Works at once where the browser allows it; where it does not, only inside a finished tap. */
   unlock(): void;
@@ -29,14 +31,12 @@ export interface Sound {
 /** `armed`: the audio session the buyer's press opened, if there was one. */
 export function createSound(muted: boolean, armed: AudioContext | null): Sound {
   let a: AudioContext | null = null, master: GainNode, room: ConvolverNode, dry: GainNode, noise: AudioBuffer, closed = false, lastKnock = 0;
-  const session = (type: string) => { const n = navigator as Navigator & { audioSession?: { type: string } }; try { if (n.audioSession) n.audioSession.type = type; } catch { /* older Safari */ } };
 
   const build = () => {
-    const Ctx = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
-    if (!Ctx) return;
-    session("playback");
-    try { a = armed ?? new Ctx({ latencyHint: "interactive" }); } catch { a = null; return; }
+    claimPlayback(true);
+    a = armed ?? openAudio();
     armed = null;
+    if (!a) { claimPlayback(false); return; }
     master = a.createGain(); master.gain.value = muted ? 0 : 0.75;
     const comp = a.createDynamicsCompressor(); comp.threshold.value = -16; comp.ratio.value = 5; comp.attack.value = 0.003; comp.release.value = 0.2;
     noise = a.createBuffer(1, a.sampleRate, a.sampleRate);
@@ -73,7 +73,7 @@ export function createSound(muted: boolean, armed: AudioContext | null): Sound {
       if (!a) build();
       if (!a) return;
       void a.resume().catch(() => { /* still held */ });
-      const s = a.createBufferSource(); s.buffer = a.createBuffer(1, 1, 22050); s.connect(a.destination); s.start();
+      startSilently(a);
     },
     setMuted(m) { muted = m; if (a && !closed) master.gain.setTargetAtTime(m ? 0 : 0.75, a.currentTime, 0.015); },
     boom(size = 1) {
@@ -116,7 +116,7 @@ export function createSound(muted: boolean, armed: AudioContext | null): Sound {
       if (closed) return;
       closed = true;
       if (armed) void armed.close().catch(() => { /* gone */ });
-      if (a) { master.disconnect(); void a.close().catch(() => { /* gone */ }); session("auto"); }
+      if (a) { master.disconnect(); void a.close().catch(() => { /* gone */ }); claimPlayback(false); }
     },
   };
 }

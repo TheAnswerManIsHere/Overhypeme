@@ -56,13 +56,10 @@ export function LiveShow({ name, figure, still, frame, moment, done, imageUrl }:
     return () => { host.current = null; h.dispose(); };
   }, [name, figure, still]);
 
-  const covered = useRef(celebrating);
   useEffect(() => {
-    if (covered.current === celebrating) return;
-    covered.current = celebrating;
-    const m = readMuted();
-    if (!celebrating) setMuted(m);
-    host.current?.setMuted(celebrating || m);
+    if (!celebrating) return;
+    host.current?.setMuted(true);
+    return () => { const m = readMuted(); setMuted(m); host.current?.setMuted(m); };
   }, [celebrating]);
 
   useEffect(() => { if (done) host.current?.finish(); }, [done]);

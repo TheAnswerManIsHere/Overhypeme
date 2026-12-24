@@ -2,6 +2,7 @@
  * @purpose A photo the daily upload limit refused, kept on this device for a day with its framing (docs/plans/PLAN_UPGRADE_RETURN.md, increment 3), so it can be tried again after the upgrade without being chosen again: per account, per form it was for and per tab, so that one tab's never replaces or removes another's; a tab with none of its own is offered the newest. Never sent anywhere by being kept. Signing out removes every one.
  * @subsystem studio
  */
+import { asked, stored } from "@/lib/idb";
 import { keepingStopped } from "@/lib/keeping";
 import type { CropView } from "@/lib/photo-crop";
 import { thisTab } from "@/lib/writing";
@@ -17,10 +18,6 @@ interface Kept { key: string; at: number; blob: Blob | null; name: string; type:
 const formOf = (userId: string, form: string) => `${userId}.${form}~`;
 const keyOf = (userId: string, form: string) => formOf(userId, form) + thisTab();
 
-function asked<T>(r: IDBRequest<T>): Promise<T> {
-  return new Promise((ok, no) => { r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
-}
-
 /** One transaction, on a connection of its own, over once its writes are stored. */
 async function within<T>(mode: IDBTransactionMode, work: (store: IDBObjectStore) => Promise<T>): Promise<T> {
   const opening = indexedDB.open(DB, 1);
@@ -28,10 +25,7 @@ async function within<T>(mode: IDBTransactionMode, work: (store: IDBObjectStore)
   const db = await asked(opening);
   try {
     const tx = db.transaction(STORE, mode);
-    const stored = new Promise<void>((ok, no) => { tx.oncomplete = () => ok(); tx.onabort = tx.onerror = () => no(tx.error); });
-    const answer = await work(tx.objectStore(STORE));
-    await stored;
-    return answer;
+    return await stored(tx, work(tx.objectStore(STORE)));
   } finally {
     db.close();
   }

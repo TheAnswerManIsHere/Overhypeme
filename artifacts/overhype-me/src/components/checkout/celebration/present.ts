@@ -3,6 +3,7 @@
  * @subsystem membership
  */
 import { dealShow } from "@/components/ai-picture/show/deal";
+import { disarmSound } from "./armedSound";
 import { openEarned, retirePurchase, spendPurchase } from "./earned";
 import { DIRECTIONS, type Purchase } from "./purchase";
 import { setCelebrating } from "./showing";
@@ -55,9 +56,9 @@ export async function present(v: Verified, around: Around): Promise<void> {
       await stage.lettersReady(around.account()?.name ?? "");
       return { stage, db };
     })();
-    const ready = await within(readying).catch(() => late);
+    const ready = await within(readying).catch((): typeof late => late);
     const mine = () => around.account()?.id === v.userId && around.stillThere();
-    if (ready === late || typeof ready === "symbol") {
+    if (ready === late) {
       void readying.then(({ db }) => db.close(), () => { /* never opened */ });
       void retirePurchase(v.attemptId);
       if (mine()) around.say(false);
@@ -76,5 +77,5 @@ export async function present(v: Verified, around: Around): Promise<void> {
       });
       if (how === "left" && mine()) around.say(true);
     } finally { db.close(); }
-  } finally { leave = null; setCelebrating(false); }
+  } finally { leave = null; setCelebrating(false); disarmSound(); }
 }

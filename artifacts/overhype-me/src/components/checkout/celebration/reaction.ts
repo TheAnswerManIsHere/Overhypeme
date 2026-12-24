@@ -97,7 +97,6 @@ void main(){ vec3 n=normalize(nn), l=normalize(vec3(uKey-w.xy,.8)); float d=max(
       gl.enable(gl.DEPTH_TEST); gl.clear(gl.DEPTH_BUFFER_BIT); gl.bindVertexArray(vao); gl.bindBuffer(gl.ARRAY_BUFFER, ib); gl.bufferSubData(gl.ARRAY_BUFFER, 0, inst, 0, pile.coins.length * 8);
       gl.drawArraysInstanced(gl.TRIANGLES, 0, mesh.length / 6, pile.coins.length); gl.bindVertexArray(null); gl.disable(gl.DEPTH_TEST);
       sparks.draw(dt, half, [tilted, -0.9]);
-      if (gl.canvas instanceof HTMLCanvasElement) { gl.canvas.dataset["coins"] = String(pile.poured); gl.canvas.dataset["at"] = (pile.coins.reduce((s, k) => s + k.x, 0) / Math.max(1, pile.coins.length)).toFixed(2); }
     },
     dispose() { pr.dispose(); back.dispose(); marquee?.dispose(); sparks.dispose(); gl.deleteTexture(tex); gl.deleteBuffer(vb); gl.deleteBuffer(ib); gl.deleteVertexArray(vao); },
   };
