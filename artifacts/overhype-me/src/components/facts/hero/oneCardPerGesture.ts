@@ -274,6 +274,43 @@ export function useOneCardPerGesture({ facts, listRef, cards, page, off = false 
     anim.current = requestAnimationFrame(step);
   }, [restOf, slot, facts, page]);
 
+  /** Whether all of an element shows between the page's bars, once the page has scrolled on by `by`. */
+  const whole = useCallback((el: Element, by = 0) => {
+    const r = el.getBoundingClientRect();
+    return r.top - by >= barsFoot() && r.bottom - by <= window.innerHeight - bottomNavHeight();
+  }, [barsFoot]);
+  /** The control the keyboard last landed on, until the reader moves the page another way. */
+  const landed = useRef<Element | null>(null);
+  /**
+   * That control, unless the reader has since left it behind. Off the screen
+   * altogether, it has been: the browser brings a control it focuses into view,
+   * and not every browser reports a press on the page's scroll bar.
+   */
+  const reached = useCallback((): Element | null => {
+    const r = landed.current?.isConnected ? landed.current.getBoundingClientRect() : null;
+    if (!r || r.bottom <= 0 || r.top >= window.innerHeight) landed.current = null;
+    return landed.current;
+  }, []);
+  /**
+   * Bring the page to rest on a card: the one nearest, except that a control
+   * the keyboard has just reached is never taken off the screen (Issue #2216).
+   * Its own card is the first choice then; where neither card would show it
+   * whole (a card taller than the screen), the page moves only as far as it
+   * takes to bring the control out from behind the bars.
+   */
+  const settle = useCallback(() => {
+    const near = facts[nearest()]?.id;
+    const el = reached();
+    if (!el) { if (near != null) glideTo(near); return; }
+    const own = facts.find((f) => cards.current.get(f.id)?.contains(el))?.id;
+    const to = [own, near].find((id) => { const rest = restOf(id); return rest != null && whole(el, rest - window.scrollY); });
+    if (to != null) { glideTo(to); return; }
+    currentId.current = null; // no card is at rest: a late picture moves nothing
+    const r = el.getBoundingClientRect(), top = barsFoot(), foot = window.innerHeight - bottomNavHeight();
+    if (r.top < top) window.scrollBy(0, r.top - top - page.gap());
+    else if (r.bottom > foot && r.height < foot - top) window.scrollBy(0, r.bottom - foot);
+  }, [facts, cards, page, nearest, glideTo, restOf, reached, whole, barsFoot]);
+
   useEffect(() => {
     // Off: none of the list's own gestures, snapping or repositioning, and the
     // bars are shown.
@@ -355,16 +392,28 @@ export function useOneCardPerGesture({ facts, listRef, cards, page, off = false 
     // resting place is: without the strip that place is a few pixels down,
     // closer than AT_REST_PX, and the top is where a pull down lands and the
     // browser's pull-to-refresh lives (Issue #1730).
+    // Except for a card's control the keyboard has reached and the reader cannot see.
+    const hidden = (el: Element | null) => !!el && !whole(el) && facts.some((f) => cards.current.get(f.id)?.contains(el));
     const armSnap = () => {
       window.clearTimeout(idle);
       idle = window.setTimeout(() => {
         // A glide or drag begun since the scroll that armed this owns the list.
         if (gesture || anim.current != null || held || touching || pinching || pageZoomed()) return;
-        if (pastEnd() || aboveStart() || window.scrollY <= 0 || released.current || pageLocked()) return;
-        const f = facts[nearest()];
-        if (f) glideTo(f.id);
+        if (released.current || pageLocked()) return;
+        if (!hidden(reached()) && (pastEnd() || aboveStart() || window.scrollY <= 0)) return;
+        settle();
       }, SCROLL_IDLE_MS);
     };
+    // Tab lands on a control. The browser scrolls it into view, but a glide
+    // still running would carry it off again, and one behind the bars counts
+    // as in view: either way the list settles afresh.
+    const land = (e: FocusEvent) => {
+      landed.current = e.target instanceof Element && e.target.matches(":focus-visible") ? e.target : null;
+      if (!landed.current || gesture || pageZoomed() || (anim.current == null && !hidden(landed.current))) return;
+      stop();
+      armSnap();
+    };
+    const leave = () => { landed.current = null; };
     const onScroll = () => {
       window.clearTimeout(idle);
       if (pageZoomed()) return;
@@ -583,6 +632,7 @@ export function useOneCardPerGesture({ facts, listRef, cards, page, off = false 
 
     // The arrow, Page and space keys, when nothing focused keeps its own keys.
     const onKey = (e: KeyboardEvent) => {
+      if (/^(Arrow|Page|Home$|End$)/.test(e.key)) leave();
       if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || pageZoomed()) return;
       const dir = e.key === "ArrowDown" || e.key === "PageDown" || (e.key === " " && !e.shiftKey) ? 1
         : e.key === "ArrowUp" || e.key === "PageUp" || (e.key === " " && e.shiftKey) ? -1 : 0;
@@ -616,6 +666,8 @@ export function useOneCardPerGesture({ facts, listRef, cards, page, off = false 
     cards.current.forEach((el) => resized?.observe(el));
 
     window.visualViewport?.addEventListener("resize", onZoom);
+    window.addEventListener("focusin", land);
+    for (const t of ["wheel", "touchstart", "pointerdown"]) window.addEventListener(t, leave, { capture: true, passive: true });
     window.addEventListener("scroll", onScroll, { passive: true });
     window.addEventListener("wheel", onWheel, { passive: false });
     window.addEventListener("keydown", onKey);
@@ -631,6 +683,8 @@ export function useOneCardPerGesture({ facts, listRef, cards, page, off = false 
     return () => {
       resized?.disconnect();
       window.visualViewport?.removeEventListener("resize", onZoom);
+      window.removeEventListener("focusin", land);
+      for (const t of ["wheel", "touchstart", "pointerdown"]) window.removeEventListener(t, leave, { capture: true });
       window.removeEventListener("scroll", onScroll);
       window.removeEventListener("wheel", onWheel);
       window.removeEventListener("keydown", onKey);
@@ -646,7 +700,7 @@ export function useOneCardPerGesture({ facts, listRef, cards, page, off = false 
       window.clearTimeout(idle);
       stop();
     };
-  }, [facts, listRef, cards, page, glideTo, nearest, restOf, barsFoot, off]);
+  }, [facts, listRef, cards, page, glideTo, nearest, settle, reached, whole, restOf, barsFoot, off]);
 
   // Leaving the page (or the list) always brings a short screen's bars back.
   useEffect(() => () => { if (page.slidesBars) setChromeHidden(false); }, [page]);
@@ -658,7 +712,6 @@ export function useOneCardPerGesture({ facts, listRef, cards, page, off = false 
     const closed = wasOpen.current && !commentsOpen;
     wasOpen.current = commentsOpen;
     if (!closed || off || typeof window.matchMedia !== "function" || !window.matchMedia("(pointer: fine)").matches) return;
-    const f = facts[nearest()];
-    if (f) glideTo(f.id);
-  }, [commentsOpen, facts, page, glideTo, nearest, off]);
+    settle();
+  }, [commentsOpen, settle, off]);
 }

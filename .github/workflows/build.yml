@@ -768,6 +768,15 @@ jobs:
           - shard: acceptance-purchase-2
             purchase: 2/2
             ownserver: true
+          # The celebration after a purchase (Issue #2186), on the same purchase
+          # server: every WebGL frame is drawn on the CPU, and many of its tests
+          # wait out its real length, so they run apart, two at a time.
+          - shard: acceptance-celebration-1
+            celebration: 1/2
+            ownserver: true
+          - shard: acceptance-celebration-2
+            celebration: 2/2
+            ownserver: true
           # The drawing show's locked tests (PR #2176) draw every WebGL frame
           # on the CPU: beside the rest they took the acceptance shard past its
           # 45 minutes and themselves past their own limit. So they run apart,
@@ -1105,7 +1114,7 @@ jobs:
       # captured mail holds live links for this throwaway database and is never
       # uploaded.
       - name: Start the acceptance server for the purchase tests
-        if: matrix.purchase
+        if: matrix.purchase || matrix.celebration
         run: |
           (cd artifacts/api-server && pnpm exec tsx scripts/acceptance-run.ts --mode serve --variant fixture \
             --port 8091 --origin http://localhost:5181 --spend-controls /tmp/purchase-controls --purchase-controls /tmp/purchase-controls \
@@ -1123,6 +1132,13 @@ jobs:
           E2E_BASE_URL=http://localhost:5181 E2E_PURCHASE_CONTROL_DIR=/tmp/purchase-controls E2E_MAIL_SINK_DIR=/tmp/purchase-controls/mail \
             E2E_JSON_REPORT_DIR="$RUNNER_TEMP/acceptance-results" \
             pnpm --filter @workspace/overhype-me run e2e:acceptance-purchase --shard=${{ matrix.purchase }}
+
+      - name: Run the purchase celebration's acceptance tests
+        if: matrix.celebration
+        run: |
+          E2E_BASE_URL=http://localhost:5181 E2E_PURCHASE_CONTROL_DIR=/tmp/purchase-controls E2E_MAIL_SINK_DIR=/tmp/purchase-controls/mail \
+            E2E_WORKERS=2 E2E_JSON_REPORT_DIR="$RUNNER_TEMP/acceptance-results" \
+            pnpm --filter @workspace/overhype-me run e2e:acceptance-celebration --shard=${{ matrix.celebration }}
 
       # This shard's part of the evidence, for reading when the run is red.
       # The `E2E Smoke` job joins the parts into the one artifact the gate reads.

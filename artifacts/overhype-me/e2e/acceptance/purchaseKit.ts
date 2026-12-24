@@ -64,6 +64,17 @@ async function control(method: "GET" | "POST", route: string, sessionId: string)
 export const deliver = (sessionId: string) => control("POST", "/deliver", sessionId);
 /** An unpaid checkout times out. */
 export const expire = (sessionId: string) => control("POST", "/expire", sessionId);
+/** The buyer chose this many packs in Stripe's form. */
+export const choosePacks = async (sessionId: string, quantity: number): Promise<void> => {
+  const res = await fetch(`${CONTROL}/quantity`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ sessionId, quantity }) });
+  expect(res.ok, `quantity ${quantity} for ${sessionId}`).toBe(true);
+};
+/** The buyer submitted a payment their bank has not settled. */
+export const leaveUnsettled = (sessionId: string) => control("POST", "/processing", sessionId);
+/** The membership this checkout bought ends now, and the server hears of it. */
+export const endMembership = (sessionId: string) => control("POST", "/cancel", sessionId);
+/** Every amount Stripe has charged the buyer of this checkout, in cents. */
+export const chargesOf = async (sessionId: string): Promise<number[]> => ((await control("GET", "/charges", sessionId)) as { amounts: number[] }).amounts;
 /** The buyer pays, without this browser's checkout page hearing of it (a bank's own page took over). */
 export const payAtTheBank = async (sessionId: string): Promise<void> => {
   await control("POST", "/pay", sessionId);
@@ -80,6 +91,8 @@ export async function returnUrlOf(sessionId: string): Promise<URL> {
 export class Person {
   /** The checkout session each of their pages last opened. */
   session = "";
+  /** Each page's latest checkout, being answered. */
+  private readonly opening = new Map<Page, Promise<void>>();
   /** Every session opened in this browser, in order. */
   readonly sessions: string[] = [];
   /** False: a payment's news waits for `deliver`. */
@@ -92,28 +105,47 @@ export class Person {
   async wire(): Promise<void> {
     await stubStripeJs(this.context);
     this.context.on("request", (r) => this.asked.push(r.url()));
-    this.context.on("response", (r) => {
-      if (r.request().method() !== "POST" || !/\/api\/stripe\/(credit-pack\/)?checkout$/.test(new URL(r.url()).pathname)) return;
-      void r.json().then((b: { sessionId?: string; state?: string }) => {
-        if (b.state !== "open" || !b.sessionId) return;
+    this.context.on("request", (r) => {
+      if (r.method() !== "POST" || !/\/api\/stripe\/(credit-pack\/)?checkout$/.test(new URL(r.url()).pathname)) return;
+      this.opening.set(r.frame().page(), r.response().then((answer) => answer?.json()).then((b?: { sessionId?: string; state?: string }) => {
+        if (b?.state !== "open" || !b.sessionId) return;
         this.session = b.sessionId;
         if (!this.sessions.includes(b.sessionId)) this.sessions.push(b.sessionId);
-      }).catch(() => undefined);
+      }).catch(() => undefined));
     });
-    await this.context.exposeFunction("__checkoutStubPaid", async () => {
-      await control("POST", "/pay", this.session);
+    await this.context.exposeBinding("__checkoutStubPaid", async ({ page }) => {
+      await control("POST", "/pay", await this.checkout(page));
       if (this.tellServerAtOnce) await deliver(this.session);
     });
+  }
+
+  /** The session of the checkout open on that page: its card form can be on screen before the answer has been read here. */
+  async checkout(page = this.page): Promise<string> {
+    await this.opening.get(page);
+    return this.session;
   }
 
   /** Another tab of the same browser. */
   async tab(): Promise<Page> {
     const page = await this.context.newPage();
     page.setDefaultTimeout(SOON.timeout);
+    await closeCelebrations(page);
     await passingTurnstile(page);
     return page;
   }
 }
+
+/** The celebration a purchase may end in, over the page the buyer returned to (docs/plans/PLAN_PURCHASE_CELEBRATION.md). */
+export const celebration = (page: Page): Locator => page.getByRole("dialog", { name: "Purchase complete" });
+/** As a person would, close a celebration that is in the way of what they do next. With none up, this does nothing. */
+export async function closeCelebrations(page: Page): Promise<void> {
+  await page.addLocatorHandler(celebration(page), async (dialog) => {
+    // One that ends by itself as we reach for Close has gone, which is all that was wanted; one still up has a Close that does not work.
+    await dialog.getByRole("button", { name: "Close" }).click({ timeout: 3_000 }).catch(async (e: unknown) => { if (await dialog.isVisible()) throw e; });
+  });
+}
+/** For a test about the celebration itself: leave it up. */
+export const keepCelebrations = (page: Page): Promise<void> => page.removeLocatorHandler(celebration(page));
 
 /** A browser nobody has used. */
 export async function newBrowser(browser: Browser, email = ""): Promise<Person> {
@@ -125,6 +157,7 @@ export async function newBrowser(browser: Browser, email = ""): Promise<Person> 
   const context = await browser.newContext({ baseURL: BASE, storageState: { cookies: [], origins: [{ origin: new URL(BASE).origin, localStorage }] } });
   const page = await context.newPage();
   page.setDefaultTimeout(SOON.timeout);
+  await closeCelebrations(page);
   await passingTurnstile(page);
   const person = new Person(context, page, email);
   await person.wire();

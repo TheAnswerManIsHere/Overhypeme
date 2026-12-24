@@ -1,0 +1,275 @@
+{
+  "feature": "purchase-celebration",
+  "plan": "docs/plans/PLAN_PURCHASE_CELEBRATION.md",
+  "digests": [
+    "2d2e2d0a60780770faddc57f746adb5a5285a7ebb8a8e33ca6a08eb8e5c9da9d"
+  ],
+  "builtThrough": 0,
+  "helpers": [
+    "artifacts/overhype-me/e2e/acceptance/purchaseCelebrationKit.ts"
+  ],
+  "items": {
+    "PI-1": {
+      "increment": 1,
+      "state": "pending",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/purchaseCelebration.spec.ts",
+          "title": "a pack bought from an Overhype about somebody else celebrates over that page, with the buyer's own name and the exact Hy"
+        },
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/purchaseCelebration.spec.ts",
+          "title": "several packs in one payment, and each Legendary, say exactly what was bought"
+        }
+      ]
+    },
+    "PI-2": {
+      "increment": 1,
+      "state": "pending",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/purchaseCelebration.spec.ts",
+          "title": "Pricing opened on its own celebrates over Pricing for a pack and over Profile for a membership"
+        }
+      ]
+    },
+    "PI-3": {
+      "increment": 1,
+      "state": "pending",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/purchaseCelebration.spec.ts",
+          "title": "any five packs' celebrations in a row are five different ones, whatever else is bought and whatever could not be shown between them"
+        },
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/purchaseCelebration.spec.ts",
+          "title": "any five Legendary celebrations in a row are five different ones, and two accounts taking turns in one browser each have turns of their own"
+        }
+      ]
+    },
+    "PI-4": {
+      "increment": 1,
+      "state": "pending",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/purchaseCelebration.spec.ts",
+          "title": "untouched, a pack's ends by itself after about 5.5 seconds and Legendary's after about 12.5"
+        },
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/purchaseCelebration.spec.ts",
+          "title": "an early touch never shortens it, and playing near the end holds it open for three seconds after the last touch"
+        }
+      ]
+    },
+    "PI-5": {
+      "increment": 1,
+      "state": "pending",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/purchaseCelebration.spec.ts",
+          "title": "it is heard from the start with no touch inside it, and silent the moment it is left"
+        },
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/purchaseCelebration.spec.ts",
+          "title": "where the phone holds the sound, one line asks and one tap starts it"
+        }
+      ]
+    },
+    "PI-6": {
+      "increment": 1,
+      "state": "pending",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/purchaseCelebration.spec.ts",
+          "title": "the mute is the drawing screen's, both ways, and across a reload"
+        }
+      ]
+    },
+    "PI-7": {
+      "increment": 1,
+      "state": "pending",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/purchaseCelebration.spec.ts",
+          "title": "Close ends it at once with its sound, does nothing else, and the short message says what was bought"
+        },
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/purchaseCelebration.spec.ts",
+          "title": "Escape ends it at once with its sound, does nothing else, and the short message says what was bought"
+        },
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/purchaseCelebration.spec.ts",
+          "title": "Back, once it has been touched, ends it at once with its sound, does nothing else, and the short message says what was bought"
+        }
+      ]
+    },
+    "PI-8": {
+      "increment": 1,
+      "state": "pending",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/purchaseCelebration.spec.ts",
+          "title": "with reduced motion, a still says the same, with the same sound, mute and ways to leave"
+        },
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/purchaseCelebration.spec.ts",
+          "title": "without WebGL, a still says the same, with the same sound, mute and ways to leave"
+        }
+      ]
+    },
+    "PI-9": {
+      "increment": 1,
+      "state": "pending",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/purchaseCelebration.spec.ts",
+          "title": "a device that cannot keep up is given less to draw, then the still, and it still ends on time"
+        }
+      ]
+    },
+    "PI-10": {
+      "increment": 1,
+      "state": "pending",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/purchaseCelebration.spec.ts",
+          "title": "a screen reader is told once what was bought, played out or left early, and focus goes to Close and back to the page"
+        }
+      ]
+    },
+    "PI-11": {
+      "increment": 1,
+      "state": "pending",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/purchaseCelebration.spec.ts",
+          "title": "each of the five answers a touch and a lean, and a tap in the invited moment sets off the finale"
+        },
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/purchaseCelebration.spec.ts",
+          "title": "a tap in the invited moment brings Legendary's finale, and so its end, forward"
+        },
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/purchaseCelebration.spec.ts",
+          "title": "Legendary asks about motion on the first touch and stops its story while the phone asks; a pack never asks"
+        }
+      ]
+    },
+    "MNC-1": {
+      "increment": 1,
+      "state": "pending",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/purchaseCelebration.spec.ts",
+          "title": "the return is W17's in full, after it ends and when the page is reloaded during it"
+        }
+      ]
+    },
+    "MNC-2": {
+      "increment": 1,
+      "state": "pending",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/purchaseCelebration.spec.ts",
+          "title": "it plays once: not on reload, Back or Forward, not when an old checkout is opened again after a newer purchase"
+        },
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/purchaseCelebration.spec.ts",
+          "title": "a checkout answer that arrives after its purchase was celebrated cannot bring the celebration back"
+        },
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/purchaseCelebration.spec.ts",
+          "title": "two tabs that verify one purchase together play one celebration"
+        },
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/purchaseCelebration.spec.ts",
+          "title": "a purchase this browser did not start, or cannot remember, gets the short message and no celebration, while one it did gets both"
+        }
+      ]
+    },
+    "MNC-3": {
+      "increment": 1,
+      "state": "pending",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/purchaseCelebration.spec.ts",
+          "title": "nothing celebrates a payment that is abandoned, expired or not yet settled, and exactly one does once it is"
+        },
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/purchaseCelebration.spec.ts",
+          "title": "a membership that is over before the buyer is back celebrates nothing, though the account is Legendary another way"
+        }
+      ]
+    },
+    "MNC-4": {
+      "increment": 1,
+      "state": "pending",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/purchaseCelebration.spec.ts",
+          "title": "when its code cannot be fetched the short message says it, the page is usable at once, and it does not come later"
+        }
+      ]
+    },
+    "MNC-5": {
+      "increment": 1,
+      "state": "pending",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/purchaseCelebration.spec.ts",
+          "title": "Pricing opened on its own keeps its own confirmations beneath the celebration"
+        }
+      ]
+    },
+    "MNC-6": {
+      "increment": 1,
+      "state": "pending",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/purchaseCelebration.spec.ts",
+          "title": "Profile's typed edits are neither asked about nor lost by leaving the celebration, and still guard the page after it"
+        }
+      ]
+    },
+    "MNC-7": {
+      "increment": 1,
+      "state": "pending",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/purchaseCelebration.spec.ts",
+          "title": "it is never shown to another account that signs in before it could play"
+        }
+      ]
+    },
+    "MNC-8": {
+      "increment": 1,
+      "state": "pending",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/purchaseCelebration.spec.ts",
+          "title": "the photo crop W17 reopens is there, framed and usable, after the celebration, and Escape does not close it"
+        }
+      ]
+    },
+    "MNC-9": {
+      "increment": 1,
+      "state": "pending",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/purchaseCelebration.spec.ts",
+          "title": "one charge and one grant for each purchase, and a membership's late Hypium is on its way until it comes, with a celebration playing"
+        }
+      ]
+    },
+    "MNC-10": {
+      "increment": 1,
+      "state": "pending",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/purchaseCelebration.spec.ts",
+          "title": "a picture still being drawn beneath it is silent, keeps its progress and a change of mute, and moves on only after it has gone"
+        }
+      ]
+    }
+  }
+}
