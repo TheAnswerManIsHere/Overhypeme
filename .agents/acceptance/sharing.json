@@ -1,0 +1,144 @@
+{
+  "feature": "sharing",
+  "plan": "docs/plans/PLAN_SHARING.md",
+  "digests": [
+    "633a4304676f2eca1291bcecdf9770895a17374b69b55087c89d09eb9da22826"
+  ],
+  "builtThrough": 0,
+  "helpers": [
+    "artifacts/overhype-me/e2e/acceptance/sharingKit.ts",
+    "artifacts/overhype-me/e2e/acceptance/walkRemovalsKit.ts"
+  ],
+  "items": {
+    "PI-1": {
+      "increment": 1,
+      "state": "pending",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/sharing.spec.ts",
+          "title": "on a phone or tablet, Share on a meme or an Overhype offers the link and the picture, then Copy link and email, and no networks"
+        }
+      ]
+    },
+    "PI-2": {
+      "increment": 1,
+      "state": "pending",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/sharing.spec.ts",
+          "title": "Share the picture hands over the picture its page shows and nothing else; Send the link hands over the item's link"
+        }
+      ]
+    },
+    "PI-3": {
+      "increment": 1,
+      "state": "pending",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/sharing.spec.ts",
+          "title": "while the picture is fetched its button says so and the rest works; a failure can be tried again, and Download stands in where files are refused"
+        }
+      ]
+    },
+    "PI-4": {
+      "increment": 1,
+      "state": "pending",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/sharing.spec.ts",
+          "title": "a private meme or Overhype offers no Share on any tile, and a screen from before it was made private never hands its picture over"
+        }
+      ]
+    },
+    "PI-5": {
+      "increment": 2,
+      "state": "pending",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/sharing.spec.ts",
+          "title": "on a phone or tablet, sharing a fact asks who it is for, then offers the link, Copy link and email, and no networks"
+        }
+      ]
+    },
+    "PI-6": {
+      "increment": 2,
+      "state": "pending",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/sharing.spec.ts",
+          "title": "on a computer the list is Copy link, the networks, email, Download for a picture, and More options last where there is a sheet"
+        }
+      ]
+    },
+    "PI-7": {
+      "increment": 2,
+      "state": "pending",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/sharing.spec.ts",
+          "title": "a phone or tablet with no share sheet gets the computer's list, without Facebook on an iPhone"
+        }
+      ]
+    },
+    "PI-8": {
+      "increment": 2,
+      "state": "pending",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/sharing.spec.ts",
+          "title": "anyone who may share a public meme or Overhype can download it from Share, signed out included"
+        }
+      ]
+    },
+    "MNC-1": {
+      "increment": 1,
+      "state": "required",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/sharing.spec.ts",
+          "title": "a private item's page still offers Make it public to share, and its owner can still download it and change who sees it"
+        }
+      ]
+    },
+    "MNC-2": {
+      "increment": 1,
+      "state": "required",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/sharing.spec.ts",
+          "title": "every link handed out opens its item, shows its rich preview, and has its opening counted once"
+        }
+      ]
+    },
+    "MNC-3": {
+      "increment": 1,
+      "state": "required",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/sharing.spec.ts",
+          "title": "someone signed out can share a public item, and only a share that was handed off is recorded"
+        }
+      ]
+    },
+    "MNC-4": {
+      "increment": 1,
+      "state": "required",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/sharing.spec.ts",
+          "title": "a fact's link opens the fact in the friend's name, and Fact of the Day's send to a friend still opens Share"
+        }
+      ]
+    },
+    "MNC-5": {
+      "increment": 1,
+      "state": "required",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/sharing.spec.ts",
+          "title": "email still goes by our invite, asks someone signed out for the CAPTCHA, and waits while the site is read-only"
+        }
+      ]
+    }
+  }
+}
