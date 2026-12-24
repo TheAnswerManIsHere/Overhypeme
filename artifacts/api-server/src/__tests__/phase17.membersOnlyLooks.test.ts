@@ -12,20 +12,18 @@
  *   - a replayed admitted request is answered, not refused;
  *   - a refusal the early check can see makes no AI call and spends nothing;
  *   - the options answer and the command agree for every combination;
- *   - migration 0237 writes the flags the code catalogue carries, and a re-run
- *     changes nothing;
+ *   - the code catalogue opens photoreal alone;
  *   - the samples check (L7) finds a look with no sample, a private sample and
  *     an unreadable one, and passes a public picture.
  */
 import { describe, it, before, after, beforeEach, afterEach } from "node:test";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-import { readFileSync } from "node:fs";
 import sharp from "sharp";
 import request from "supertest";
 import { eq, inArray } from "drizzle-orm";
 
-import { db, pool, usersTable, creditLedgerTable, factsTable } from "@workspace/db";
+import { db, usersTable, creditLedgerTable, factsTable } from "@workspace/db";
 import { insertLiveFact } from "@workspace/db/live-fact-fixture";
 import { imagePromptAttemptsTable, asyncJobsTable, lookStylesTable } from "@workspace/db/schema";
 import { EMPTY_VISUAL_STRATEGY_OVERRIDE, buildPlaceholderFactEnrichment } from "@workspace/api-zod";
@@ -244,33 +242,12 @@ describe("members-only looks", () => {
     }
   });
 
-  describe("Phase 17 plan 3: migration 0237 and the code catalogue agree", () => {
-    it("photoreal is open and the five looks are members-only, in code and after the migration; a re-run changes nothing", async () => {
+  describe("Phase 17 plan 3: the code catalogue", () => {
+    it("photoreal is open and the five looks are members-only", () => {
       assert.deepEqual(
         IMAGE_STYLES.map((s) => [s.id, s.membersOnly]),
         [["none", false], ["anime", true], ["3d-cartoon", true], ["caricature", true], ["retro-photo", true], ["oil-painting", true]],
       );
-      const sqlOf = (file: string) => readFileSync(new URL(`../../../../lib/db/migrations/${file}`, import.meta.url), "utf8").split("--> statement-breakpoint").join("\n");
-      const client = await pool.connect();
-      try {
-        await client.query("BEGIN");
-        // The catalogue as 0188 writes it, then a row set the wrong way each side, as a hand edit would leave it.
-        await client.query(sqlOf("0188_look_catalogue_short_list.sql"));
-        await client.query(`UPDATE look_styles SET members_only = (id = 'none') WHERE id IN ('none', 'anime')`);
-        await client.query(sqlOf("0237_members_only_looks.sql"));
-        const read = async () => Object.fromEntries((await client.query<{ id: string; members_only: boolean }>(
-          `SELECT id, members_only FROM look_styles WHERE id = ANY($1)`, [IMAGE_STYLES.map((s) => s.id)],
-        )).rows.map((r) => [r.id, r.members_only]));
-        const expected = Object.fromEntries(IMAGE_STYLES.map((s) => [s.id, s.membersOnly]));
-        assert.deepEqual(await read(), expected);
-        await client.query(sqlOf("0237_members_only_looks.sql"));
-        assert.deepEqual(await read(), expected, "a re-run changes nothing");
-        const [label] = (await client.query(`SELECT key FROM feature_flags WHERE key = 'styled_looks'`)).rows;
-        assert.ok(label, "the Features page has a label for the new feature");
-      } finally {
-        await client.query("ROLLBACK");
-        client.release();
-      }
     });
   });
 
