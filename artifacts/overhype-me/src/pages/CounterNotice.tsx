@@ -186,7 +186,7 @@ export default function CounterNotice() {
         </div>
 
         {error && <p className="text-sm text-destructive" role="alert">{error}</p>}
-        <Button type="submit" disabled={busy} data-testid="counter-submit">{busy ? <BusyLabel>Sending…</BusyLabel> : "Send counter-notice"}</Button>
+        <Button type="submit" variant="outlinePrimary" disabled={busy} data-testid="counter-submit">{busy ? <BusyLabel>Sending…</BusyLabel> : "Send counter-notice"}</Button>
       </form>
     </Layout>
   );

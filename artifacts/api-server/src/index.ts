@@ -25,6 +25,7 @@ import { msUntilNextTopOfHour, scheduleRecurringTask } from "./lib/taskScheduler
 import { deliveryCheck } from "./lib/deliveryChecks/table";
 import { factOfTheDayStep, msUntilNextSend } from "./jobs/factOfTheDay";
 import { attachShutdownHandlers } from "./shutdown";
+import { keepIdleConnectionsOpen } from "./lib/httpKeepAlive";
 import { registerEmailHandler } from "./lib/email.js";
 import { prepareListMailAtStart } from "./lib/emailChoices.js";
 import { registerEnrichmentJobHandlers } from "./lib/enrichmentJobs.js";
@@ -764,6 +765,8 @@ const server = app.listen(port, (err) => {
     .then(() => logger.info("[provenance] watermark marker loaded"))
     .catch((err) => logger.error({ err }, "[provenance] watermark marker failed to load"));
 });
+
+keepIdleConnectionsOpen(server);
 
 const shutdown = attachShutdownHandlers(server, {
   onClose: () => logger.info("Server closed"),

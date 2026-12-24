@@ -188,12 +188,12 @@ pnpm --filter @workspace/overhype-me run e2e:surfaces
 ```
 
 Both, because CI runs both. `e2e:smoke` is the route-load suite plus the
-accessibility guard (`a11yGuard.spec.ts`: an axe scan of every route by
-construct, against a baseline that only shrinks; Issue #1596), the keyboard
-foundation (`a11yFoundation.spec.ts`), the keyboard walks (`a11yKeyboard.spec.ts`:
-Tab and Shift+Tab through every inventory entry not deferred to increment 2b in
-`e2e/a11y/keyboardScope.ts`, failing on a hidden or unringed stop, a pointer-only
-control, a tab or radio group without arrow keys, a window that drops focus) and
+page guard (`a11yGuard.spec.ts`: one visit to every page the router serves, by
+construct, holding each to an axe scan against a baseline that only shrinks,
+a Tab and Shift+Tab walk that fails on a hidden or unringed stop, a pointer-only
+control, a tab or radio group without arrow keys or a window that drops focus, and,
+on customer pages, every button's label staying inside it at phone width; Issue
+#1596), the keyboard foundation (`a11yFoundation.spec.ts`) and
 the admin keyboard journeys (`a11yAdminJourneys.spec.ts`: every form and
 multi-step flow on the admin screens rebuilt after increment 2a, completed with
 the keyboard alone and walked with its data in); `e2e:surfaces`

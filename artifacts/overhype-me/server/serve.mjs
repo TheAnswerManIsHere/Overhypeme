@@ -310,6 +310,21 @@ export function createHandler(root, options = {}) {
   };
 }
 
+/**
+ * How long an idle connection stays open. Node's default is five seconds, and a
+ * client that reuses connections can send its next request just as the server
+ * closes one: the request is reset, not answered (Issue #2200). Google's load
+ * balancer, which fronts the published site, keeps a connection for ten
+ * minutes, so this is longer: the side that sends requests closes first. The
+ * API's twin is `artifacts/api-server/src/lib/httpKeepAlive.ts`.
+ */
+export const KEEP_ALIVE_TIMEOUT_MS = 620_000;
+
+/** The HTTP server this app is served from, published or in the browser suites. */
+export function createSiteServer(listener) {
+  return createServer({ keepAliveTimeout: KEEP_ALIVE_TIMEOUT_MS }, listener);
+}
+
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const root = process.env.WEB_PUBLIC_DIR ?? path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../dist/public");
   const port = Number(process.env.PORT ?? 26169);
@@ -322,7 +337,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     // Mirrors the API's getSiteBaseUrl() for the deployment (lib/siteUrl.ts).
     canonicalOrigin: (process.env.SITE_BASE_URL ?? "https://overhype.me").replace(/\/$/, ""),
   });
-  createServer(handler).listen(port, "0.0.0.0", () => {
+  createSiteServer(handler).listen(port, "0.0.0.0", () => {
     console.log(`[web] serving ${root} on 0.0.0.0:${port}`);
   });
 }

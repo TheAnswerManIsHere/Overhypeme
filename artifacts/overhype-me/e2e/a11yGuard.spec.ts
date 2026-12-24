@@ -1,5 +1,10 @@
 /**
- * The accessibility guard (Issue #1596, plan PLAN_ACCESSIBILITY.md, increment 1).
+ * The page guard (Issue #1596, plan PLAN_ACCESSIBILITY.md): one visit to every page, and every
+ * check that holds on every page.
+ *
+ * The keyboard walk (`a11y/keyboard.ts`: Tab to the end and back, inside an open window too)
+ * and the phone-width button labels (`helpers/buttonLabels.ts`) were suites of their own that
+ * opened the same pages again; they are made here on the same visit (docs/tests/BROWSER_TEST_PROOF.md).
  *
  * Every surface in `a11y/inventory.ts` is opened in the state it names and
  * scanned with axe-core: customer surfaces against WCAG 2.0, 2.1 and 2.2 A and
@@ -31,18 +36,23 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect, test, type Page } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
-import { INVENTORY, type ScanEntry } from "./a11y/inventory";
+import { INVENTORY, REDIRECTS, type ScanEntry } from "./a11y/inventory";
 import { checkCoverage, publicPageKeys, routeDeclarations } from "./a11y/coverage";
 import {
   BASELINE_PATH, added, compare, deadlineFor, keyOf, overdue, readBaseline, readStage, type BaselineEntry, type Finding,
 } from "./a11y/baseline";
 import { LEGAL_SLUGS } from "../src/generated/legal/index";
 import { openEntry, settle } from "./a11y/open";
+import { NONE, check, markTopWindow } from "./a11y/keyboard";
+import { expectFocusKept } from "./a11y/journey";
+import { labelsLeavingButtons } from "./helpers/buttonLabels";
+import { seedIdentity } from "./helpers/identity";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const APP = path.join(here, "../src/App.tsx");
 const PUBLIC = path.join(here, "../public");
 const DESKTOP = { width: 1280, height: 900 };
+const PHONE = { width: 390, height: 844 };
 
 /** Customer surfaces: WCAG 2.2 level AA, which includes A and every earlier version's criteria. */
 const CUSTOMER_TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
@@ -53,7 +63,7 @@ test.describe("accessibility guard: coverage", () => {
   test("every route declaration in App.tsx and every public page has a scan entry", () => {
     const declarations = routeDeclarations(fs.readFileSync(APP, "utf8"), LEGAL_SLUGS);
     declarations.keys.push(...publicPageKeys(fs.readdirSync(PUBLIC)));
-    const report = checkCoverage(declarations, INVENTORY.map((e) => e.declaration));
+    const report = checkCoverage(declarations, [...INVENTORY, ...REDIRECTS].map((e) => e.declaration));
     expect(report.unmappable, "declarations the coverage check cannot read — teach coverage.ts the shape").toEqual([]);
     expect(report.uncovered, "declarations with no entry in e2e/a11y/inventory.ts").toEqual([]);
     expect(report.orphaned, "inventory entries naming a declaration App.tsx no longer has").toEqual([]);
@@ -203,12 +213,40 @@ function assertAgainstBaseline(entry: ScanEntry, state: string, findings: Findin
   record(entry, state, findings);
   if (process.env["A11Y_OBSERVED_DIR"]) return;
   const { unexpected, stale } = compare(entry.id, state, findings, baseline());
-  expect(unexpected, `new accessibility findings on ${entry.url} (${state}) — fix them; the baseline cannot grow`).toEqual([]);
-  expect(stale, `baselined findings on ${entry.url} (${state}) that no longer occur — delete them from e2e/a11y/baseline.json`).toEqual([]);
+  expect.soft(unexpected, `new accessibility findings on ${entry.url} (${state}) — fix them; the baseline cannot grow`).toEqual([]);
+  expect.soft(stale, `baselined findings on ${entry.url} (${state}) that no longer occur — delete them from e2e/a11y/baseline.json`).toEqual([]);
 }
 
-test.describe("accessibility guard: scans", () => {
-  // Each scan opens its own surface and writes nothing, so they spread across
+/**
+ * Everything one open page is held to, in one visit: the axe scan, the keyboard
+ * walk, and on a customer page no button's label leaving its button at phone
+ * width (walk item W31, Issue #1566), after the walk because it resizes the
+ * page. Each check reports for itself, so one failing never hides another.
+ */
+async function checkPage(page: Page, entry: ScanEntry, state: string, within?: string): Promise<void> {
+  assertAgainstBaseline(entry, state, await scan(page, entry, within));
+  if (process.env["A11Y_OBSERVED_DIR"]) return;
+  const where = `${entry.url} (${state})`;
+  // A window open over the page holds the keyboard; walk inside it. Otherwise (a validation error) walk the page.
+  const scope = state === "default" ? null : await markTopWindow(page);
+  const { walk, problems } = await check(page, scope);
+  expect.soft(walk.forward.length, `${where} has Tab stops`).toBeGreaterThan(0);
+  expect.soft(problems, `keyboard walk of ${where}`).toEqual(NONE);
+  if (entry.audience === "customer") {
+    await page.setViewportSize(PHONE);
+    await settle(page);
+    expect.soft(await labelsLeavingButtons(page), `button labels at phone width on ${where}`).toEqual([]);
+  }
+  if (scope) {
+    // A window closes on Escape, and focus goes somewhere on the page, never to its body.
+    await page.keyboard.press("Escape");
+    await expect(page.locator(scope)).toHaveCount(0);
+    await expectFocusKept(page, `Escape on ${state}`);
+  }
+}
+
+test.describe("accessibility guard: pages", () => {
+  // Each visit opens its own surface and writes nothing, so they spread across
   // the workers rather than run one by one on a single worker (CI Phase 2a,
   // Issue #1971). Each worker signs in as its own account copies, once.
   test.describe.configure({ mode: "parallel" });
@@ -223,7 +261,7 @@ test.describe("accessibility guard: scans", () => {
 
       test(`${entry.url} — default`, async ({ page }) => {
         await openEntry(page, entry);
-        assertAgainstBaseline(entry, "default", await scan(page, entry));
+        await checkPage(page, entry, "default");
       });
 
       for (const state of entry.states ?? []) {
@@ -231,9 +269,27 @@ test.describe("accessibility guard: scans", () => {
           await openEntry(page, entry);
           await state.open(page);
           await settle(page);
-          assertAgainstBaseline(entry, state.name, await scan(page, entry, state.within));
+          await checkPage(page, entry, state.name, state.within);
         });
       }
     });
   }
+
+  test("an address that only sends you on arrives at the page checked above", async ({ page }) => {
+    await seedIdentity(page);
+    expect((await page.context().request.post("/api/auth/dev-admin-login")).ok(), "dev admin sign-in").toBe(true);
+    for (const r of REDIRECTS) {
+      const target = INVENTORY.find((e) => e.id === r.to)!;
+      await page.goto(r.from);
+      await expect(page, `${r.from} opens ${target.url}`).toHaveURL((u) => u.pathname === target.url);
+    }
+  });
+
+  test("a walk starts at the page's top even when a late control has focus", async ({ page }) => {
+    const support = INVENTORY.find((e) => e.id === "support")!;
+    await openEntry(page, support);
+    await page.getByRole("button", { name: /send message/i }).focus();
+    const { walk } = await check(page);
+    expect(walk.forward.map((s) => s.name), "the fields above Send message are walked").toEqual(expect.arrayContaining([expect.stringContaining("#support-email")]));
+  });
 });

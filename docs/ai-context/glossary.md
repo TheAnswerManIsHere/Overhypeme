@@ -944,8 +944,10 @@ Issue #1566), also just called the [fact card](#fact-card): a card about
 half the screen with the fact in the visitor's name, its rank and hashtags,
 a picture (the member's own Overhype of themselves, else the gag example,
 else a placeholder) down the right — or, when landscape, whole under the
-fact — and the action row at its foot. On a phone the Facts page snaps one
-card per swipe, with no momentum; every other list scrolls as its page does.
+fact — and the action row at its foot. The Facts page moves one card per
+gesture, with no momentum, and so do the four lists that hold only facts
+(Issue #2202); mixed search results and "More facts you'll like" scroll as
+their page does.
 It replaced the compact card, which expanded in place, and then the older
 card the other screens still had.
 → [public-site-and-sharing](./public-site-and-sharing.md#the-facts-page)

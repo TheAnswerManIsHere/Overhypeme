@@ -157,8 +157,11 @@ function audit(scopeSelector: string | null): { unreachable: string[]; positiveT
   const unreachable: string[] = all.filter((el) => {
     if (!visible(el)) return false;
     const s = getComputedStyle(el);
-    if (s.cursor !== "pointer") return false;
-    if (el.parentElement && getComputedStyle(el.parentElement).cursor === "pointer") return false;
+    // Or a click handler of our own with no pointer cursor: React keeps an element's props on the element.
+    // Its handlers that only stop a click or close a backdrop have no words of their own to act on.
+    const handled = (e: Element) => typeof (e as unknown as Record<string, { onClick?: unknown } | undefined>)[Object.keys(e).find((k) => k.startsWith("__reactProps$")) ?? ""]?.onClick === "function";
+    if (s.cursor !== "pointer" && !(!el.matches(TABBABLE) && handled(el) && Array.from(el.childNodes).some((n) => n.nodeType === Node.TEXT_NODE && n.textContent?.trim()))) return false;
+    if (s.cursor === "pointer" && el.parentElement && getComputedStyle(el.parentElement).cursor === "pointer") return false;
     if (el.closest("[aria-disabled='true'],:disabled")) return false;
     if (isStop(el) || Array.from(el.querySelectorAll(TABBABLE)).some(isStop)) return false;
     let up = el.parentElement;

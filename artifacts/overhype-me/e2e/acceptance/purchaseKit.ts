@@ -139,7 +139,10 @@ export class Person {
 export const celebration = (page: Page): Locator => page.getByRole("dialog", { name: "Purchase complete" });
 /** As a person would, close a celebration that is in the way of what they do next. With none up, this does nothing. */
 export async function closeCelebrations(page: Page): Promise<void> {
-  await page.addLocatorHandler(celebration(page), async (dialog) => { await dialog.getByRole("button", { name: "Close" }).click(); });
+  await page.addLocatorHandler(celebration(page), async (dialog) => {
+    // One that ends by itself as we reach for Close has gone, which is all that was wanted; one still up has a Close that does not work.
+    await dialog.getByRole("button", { name: "Close" }).click({ timeout: 3_000 }).catch(async (e: unknown) => { if (await dialog.isVisible()) throw e; });
+  });
 }
 /** For a test about the celebration itself: leave it up. */
 export const keepCelebrations = (page: Page): Promise<void> => page.removeLocatorHandler(celebration(page));

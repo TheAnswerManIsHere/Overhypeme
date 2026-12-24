@@ -164,7 +164,6 @@ const customer: ScanEntry[] = [
     id: "home-first-visit", declaration: "/", audience: "customer", url: "/", account: "visitor", firstVisit: true,
     prepare: publicFacts, ready: testId("welcome-screen"),
   },
-  { id: "home", declaration: "/", audience: "customer", url: "/", account: "visitor", prepare: publicFacts, ready: heading(/counted to infinity/i) },
   {
     id: "home-member", declaration: "/", audience: "customer", url: "/", account: "free", prepare: publicFacts,
     ready: heading(/counted to infinity/i), states: [helpPanel],
@@ -220,11 +219,6 @@ const customer: ScanEntry[] = [
   // The Facts page's tabs (Issue #1616). The id is the Top Facts page's, which G.O.A.T replaced, so its baselined findings carry over.
   { id: "top-facts", declaration: "pattern:/^\\/(?:hot|goat|fresh|discover)\\/?$/", audience: "customer", url: "/goat", account: "visitor", prepare: publicFacts, ready: heading(/counted to infinity/i) },
   { id: "library", declaration: "/library", audience: "customer", url: "/library", account: "free", ready: heading(/your library/i) },
-  {
-    // The old Top Facts addresses, which open G.O.A.T.
-    id: "hall-of-fame", declaration: "pattern:/^\\/(?:top-facts|hall-of-fame)\\/?$/", audience: "customer", url: "/hall-of-fame", account: "visitor", prepare: publicFacts,
-    ready: async (page) => { await page.waitForURL((u) => u.pathname === "/goat"); await heading(/counted to infinity/i)(page); },
-  },
   { id: "activity", declaration: "/activity", audience: "customer", url: "/activity", account: "free", ready: heading(/activity feed/i) },
   {
     id: "meme", declaration: "/m/:slug", audience: "customer", url: `/m/${MEME_SLUG}`, account: "visitor", prepare: publicFacts,
@@ -254,6 +248,9 @@ const customer: ScanEntry[] = [
         await page.getByTestId("pricing-join").click();
         await page.getByTestId("stripe-stub-pay").click();
         await expect(page.getByRole("dialog", { name: "Purchase complete" })).toBeVisible();
+        // A finger on the picture holds it open for as long as the checks take.
+        await page.mouse.move(640, 520);
+        await page.mouse.down();
       },
     }],
   },
@@ -294,7 +291,14 @@ const customer: ScanEntry[] = [
   { id: "forgot-password", declaration: "/forgot-password", audience: "customer", url: "/forgot-password", account: "visitor", ready: h1(/forgot password/i) },
   { id: "support", declaration: "/support", audience: "customer", url: "/support", account: "visitor", ready: h1(/contact support/i), states: [helpPanel] },
   { id: "report", declaration: "/report", audience: "customer", url: "/report", account: "visitor", ready: h1(/report something/i) },
-  { id: "counter-notice", declaration: "/copyright/counter-notice", audience: "customer", url: "/copyright/counter-notice", account: "visitor", ready: h1(/counter-notice/i) },
+  {
+    // The form a removal email's link opens; without a link's token the page only says it names no removal.
+    id: "counter-notice", declaration: "/copyright/counter-notice", audience: "customer", url: "/copyright/counter-notice#t=a11y-scan-token", account: "visitor",
+    prepare: async (page) => {
+      await page.route("**/api/copyright/counter-notice/lookup", (r) => json(r, { reference: "CN-A11Y", kind: "meme", removedOn: "2026-12-01", what: "A meme", work: "A photo", open: true }));
+    },
+    ready: testId("counter-submit"),
+  },
   {
     id: "support-access-allow", declaration: "public/support-access.html", audience: "customer", url: "/support-access/allow#t=a11y-scan-token", account: "visitor",
     prepare: async (page) => { await page.route(/\/api\/support-access\/allow$/, (r) => json(r, { state: "pending", adminName: "Sam", requestExpiresAt: "2099-01-01T00:00:00Z" })); },
@@ -355,9 +359,6 @@ const ADMIN: Array<[string, string, string, RegExp]> = [
   ["admin-eval-judge", "/admin/eval/judge/:setId", "/admin/eval/judge/1", /blind judging/i],
   ["admin-eval-results", "/admin/eval/results", "/admin/eval/results", /comparison results/i],
   ["admin-eval", "/admin/eval", "/admin/eval", /^eval$/i],
-  ["admin-comments", "/admin/comments", "/admin/comments", /^moderation$/i],
-  ["admin-reviews", "/admin/reviews", "/admin/reviews", /^moderation$/i],
-  ["admin-config", "/admin/config", "/admin/config", /^billing$/i],
   ["admin-trace", "/admin/trace", "/admin/trace", /trace an image/i],
   ["admin-ai", "/admin/ai", "/admin/ai", /ai settings/i],
   ["admin-features", "/admin/features", "/admin/features", /^features$/i],
@@ -375,3 +376,15 @@ const admin: ScanEntry[] = ADMIN.map(([id, declaration, url, name]) => ({
 }));
 
 export const INVENTORY: ScanEntry[] = [...customer, ...admin];
+
+/**
+ * Router declarations that only send the visitor on to a page another entry
+ * opens, by that entry's id. Checking the page again under its old address
+ * proves nothing more, so each needs only to arrive (`a11yGuard.spec.ts`).
+ */
+export const REDIRECTS: Array<{ declaration: string; from: string; to: string }> = [
+  { declaration: "pattern:/^\\/(?:top-facts|hall-of-fame)\\/?$/", from: "/hall-of-fame", to: "top-facts" },
+  { declaration: "/admin/comments", from: "/admin/comments", to: "admin-moderation" },
+  { declaration: "/admin/reviews", from: "/admin/reviews", to: "admin-moderation" },
+  { declaration: "/admin/config", from: "/admin/config", to: "admin-billing" },
+];

@@ -106,20 +106,6 @@
       "deadline": "full-us"
     },
     {
-      "entry": "hall-of-fame",
-      "state": "default",
-      "rule": "color-contrast",
-      "element": "button[data-testid=\"fact-card-overhype\"]",
-      "deadline": "full-us"
-    },
-    {
-      "entry": "hall-of-fame",
-      "state": "default",
-      "rule": "meta-viewport",
-      "element": "meta[name=\"viewport\"]",
-      "deadline": "full-us"
-    },
-    {
       "entry": "help",
       "state": "default",
       "rule": "meta-viewport",
@@ -128,20 +114,6 @@
     },
     {
       "entry": "help-page",
-      "state": "default",
-      "rule": "meta-viewport",
-      "element": "meta[name=\"viewport\"]",
-      "deadline": "full-us"
-    },
-    {
-      "entry": "home",
-      "state": "default",
-      "rule": "color-contrast",
-      "element": "button[data-testid=\"fact-card-overhype\"]",
-      "deadline": "full-us"
-    },
-    {
-      "entry": "home",
       "state": "default",
       "rule": "meta-viewport",
       "element": "meta[name=\"viewport\"]",

@@ -8,6 +8,7 @@
  * Loading goes through the query layer, with one automatic retry and a Try
  * again that keeps every choice (Issue #1315).
  */
+import { rovingKeys, rovingTabIndex } from "@/lib/rovingFocus";
 import { PHOTO_TOO_SMALL_MESSAGE, isAiAccountRefusal } from "@workspace/api-zod";
 import { isPhotoSizeRefusal } from "@/lib/photo-size";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -761,13 +762,15 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
             <StepHeading step={step("who")} id="ai-picture-who-label" line="Choose who we're drawing, then a clear photo of their face.">
               Who are we Overhyping?
             </StepHeading>
-            <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-labelledby="ai-picture-who-label" data-testid="ai-picture-who">
+            <div className="grid grid-cols-2 gap-2" role="radiogroup" onKeyDown={rovingKeys} aria-labelledby="ai-picture-who-label" data-testid="ai-picture-who">
               {(["me", "someone"] as const).filter((w) => w === "me" || someoneOffered).map((w) => (
                 <button
                   key={w}
                   type="button"
                   role="radio"
                   aria-checked={who === w && !awaitingWho}
+                  // Until one is chosen, the first is the way in by Tab.
+                  tabIndex={rovingTabIndex(awaitingWho ? w === "me" : who === w)}
                   onClick={() => chooseWho(w)}
                   className={`rounded-md border px-4 py-2 text-sm font-medium ${who === w && !awaitingWho ? "border-primary bg-primary text-primary-foreground" : "border-white/20"}`}
                   data-testid={`ai-picture-who-${w}`}
