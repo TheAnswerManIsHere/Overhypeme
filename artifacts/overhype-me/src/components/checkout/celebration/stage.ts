@@ -14,7 +14,7 @@ import { crowd } from "./crowd";
 import { entrance } from "./entrance";
 import { forge } from "./forge";
 import { breakName, FACE } from "./lettering";
-import { secondLine, type Device, type Direction, type Purchase } from "./purchase";
+import { secondLine, type Direction, type Purchase } from "./purchase";
 import { reaction } from "./reaction";
 import type { Scene, SceneContext } from "./scene";
 import { sky } from "./sky";
@@ -32,7 +32,7 @@ const GRACE_S = 0.4;
 const SOUND_WAIT_S = 0.2;
 const FADE_MS = 320;
 
-export interface Options { direction: Direction; purchase: Purchase; name: string; turn: number; device: Device; onClosed: (how: "ended" | "left") => void }
+export interface Options { direction: Direction; purchase: Purchase; name: string; turn: number; reduced: boolean; onClosed: (how: "ended" | "left") => void }
 
 const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls: string, text = ""): HTMLElementTagNameMap[K] => { const e = document.createElement(tag); e.className = cls; e.textContent = text; return e; };
 
@@ -41,7 +41,7 @@ export const lettersReady = (name: string): Promise<unknown> => document.fonts.l
 
 let shown = 0;
 
-export function celebrate({ direction, purchase, name, turn, device, onClosed }: Options): () => void {
+export function celebrate({ direction, purchase, name, turn, reduced, onClosed }: Options): () => void {
   const L = purchase.legendary, pace = L ? PACE : 1;
   const root = el("dialog", "celebration"), stage = el("div", "stage"), flashEl = el("div", "flash"), titleEl = el("div", "title"), said = el("p", "said"), invite = el("p", "invite");
   const close = el("button", "close", "Close"), mute = el("button", "mute");
@@ -56,7 +56,7 @@ export function celebrate({ direction, purchase, name, turn, device, onClosed }:
   // Added once the region exists, so a screen reader says it, once.
   const saying = requestAnimationFrame(() => { said.append(purchase.words, el("small", "", secondLine(purchase, name))); });
 
-  let muted = readMuted(), gone = false, raf = 0, last: number | null = null, asking = false, tapped = false, shake = 0, glare = 0, level = device === "light" ? 1 : 0, avg = 1 / 60, slowFor = 0, began: number | null = null;
+  let muted = readMuted(), gone = false, raf = 0, last: number | null = null, asking = false, tapped = false, shake = 0, glare = 0, level = 0, avg = 1 / 60, slowFor = 0, began: number | null = null;
   let half: [number, number] = [0.5, 1];
   const sound = createSound(muted, takeArmedSound()), timeline = createTimeline(L ? LEGENDARY : PACK), mayFlash = createFlashLimit();
   const haptics = createHaptics(), pending: Array<{ x: number; y: number; due: number }> = [];
@@ -66,7 +66,7 @@ export function celebrate({ direction, purchase, name, turn, device, onClosed }:
 
   // ── the picture, or the still ─────────────────────────────────────────────
   const canvas = document.createElement("canvas");
-  let gl = device === "reduced" ? null : canvas.getContext("webgl2", { alpha: false, antialias: device === "full", powerPreference: "high-performance" });
+  let gl = reduced ? null : canvas.getContext("webgl2", { alpha: false, antialias: true, powerPreference: "high-performance" });
   let scene: Scene | null = null;
   const fit = () => {
     const w = Math.max(1, root.clientWidth), h = Math.max(1, root.clientHeight), unit = Math.min(w, h * 0.62);
@@ -151,7 +151,7 @@ export function celebrate({ direction, purchase, name, turn, device, onClosed }:
   // ── touch, sound and tilt ─────────────────────────────────────────────────
   if (haptics.surface) stage.append(haptics.surface.element);
   const target = haptics.surface?.target ?? stage, input = createInputHub(target);
-  if (device !== "reduced" && motionAccess() === "ready") input.startMotion();
+  if (!reduced && motionAccess() === "ready") input.startMotion();
   // A phone counts a touch as the buyer's own act when it is lifted, so sound and tilt are asked for here, side by side.
   const lifted = () => {
     if (gone) return;
@@ -178,9 +178,9 @@ export function celebrate({ direction, purchase, name, turn, device, onClosed }:
     last = s; began ??= s;
     // The phone's own question stops the story; nothing else does.
     const step_ = asking ? 0 : real, dt = Math.min(0.1, step_);
-    const seen = input.read(s), heard = sound.state === "playing" || muted;
+    const seen = input.read(s), heard = sound.playing || muted;
     for (const p of heard ? seen.downs : seen.ups) pending.push({ ...p, due: heard ? 0 : s + SOUND_WAIT_S });
-    const taps = asking ? [] : pending.filter((p) => sound.state === "playing" || p.due <= s);
+    const taps = asking ? [] : pending.filter((p) => sound.playing || p.due <= s);
     if (taps.length) { pending.splice(0); tapped = true; }
     const was = timeline.finaleAt;
     timeline.tick(step_, seen.pointers.length > 0, taps.length > 0);
