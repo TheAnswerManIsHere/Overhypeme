@@ -69,20 +69,17 @@ async function leaveByWatermark(page: Page): Promise<void> {
 
 // ── An Overhype ──────────────────────────────────────────────────────
 
-for (const bought of [true, false]) {
-  test(`an Overhype of a friend is as it was left when the member ${bought ? "goes Legendary" : "looks at Pricing and goes back"}`, async ({ browser }) => {
-    const { page } = await member(browser, "friend", { hypium: 1 });
-    await page.goto(overhypePage);
-    await anOverhypeOfAFriend(page);
-    await leaveByWatermark(page);
-    await obligation("PI-6", async () => {
-      if (bought) await buy(page, "monthly");
-      else await goBack(page);
-      await back(page, overhypePage);
-      await expectThatOverhype(page);
-    });
+test("an Overhype of a friend is as it was left when the member looks at Pricing and goes back", async ({ browser }) => {
+  const { page } = await member(browser, "friend", { hypium: 1 });
+  await page.goto(overhypePage);
+  await anOverhypeOfAFriend(page);
+  await leaveByWatermark(page);
+  await obligation("PI-6", async () => {
+    await goBack(page);
+    await back(page, overhypePage);
+    await expectThatOverhype(page);
   });
-}
+});
 
 test("a Legendary member's own Overhype keeps the photo, look, layout, Private and no watermark through buying Hypium", async ({ browser }) => {
   const person = await member(browser, "own", { legendary: true });

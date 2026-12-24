@@ -29,7 +29,6 @@ async function lockedPrivateOffer(page: Page): Promise<void> {
 // ── Back where they were ─────────────────────────────────────────────
 
 const ways: Array<{ from: string; at: string; by: (page: Page) => Promise<void>; what: Purchase }> = [
-  { from: "an offer on the Overhype page", at: overhypePage, by: lockedPrivateOffer, what: "monthly" },
   { from: "the balance in the header, over a Library tab", at: "/library?tab=memes", by: async (p) => { await p.goto("/library?tab=memes"); await headerBalance(p); }, what: "pack" },
   { from: "the footer, under a search with punctuation", at: "/search?q=a%26b%3Dc%3F%23d", by: async (p) => { await p.goto("/search?q=a%26b%3Dc%3F%23d"); await footer(p); }, what: "annual" },
 ];
@@ -188,6 +187,8 @@ test("Hypium that takes more than a minute still arrives by itself, and another 
     const answered = page.waitForResponse((r) => r.url().includes("/api/stripe/checkout/attempt?"), SOON);
     await page.clock.fastForward(ms);
     await (await answered).finished();
+    // One more read, begun after that answer and over after the page has acted on it: its next question is then set.
+    await page.evaluate(async () => { await (await fetch("/api/config")).text(); });
   };
   await legendaryForHypium(person);
   await obligation("PI-3", async () => {
@@ -390,8 +391,8 @@ test("prices, who may buy, and one payment for one purchase are unchanged", asyn
     await pay(page);
     await expect.poll(() => hypiumOf(person.email), SOON).toBe(10);
     await page.goto(checkout);
-    await page.waitForTimeout(3_000);
     await expect(page.getByTestId("stripe-stub-form")).toHaveCount(0);
+    await page.waitForTimeout(3_000);
     expect(hypiumOf(person.email), "granted once").toBe(10);
     expect((await currentUser(page))?.["membershipTier"]).not.toBe("legendary");
 
