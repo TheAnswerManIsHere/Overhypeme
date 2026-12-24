@@ -59,6 +59,7 @@ import {
 import { BusyLabel } from "@/components/ui/BusyLabel";
 import { HelpTip } from "@/components/help/HelpTip";
 import { failureCopy, failureOf, readFailure } from "@/lib/failure-copy";
+import { friendPhotoFor, letUploadGo } from "@/lib/uploadsUnderWay";
 
 /** The Layout step's three fixed examples (plan PLAN_LAYOUT_STEP.md). */
 const OVERHYPE_LAYOUT_EXAMPLES = layoutExamples("overhype");
@@ -848,7 +849,7 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
                   initialTab={photoTab}
                   onTabChange={setPhotoTab}
                   selected={someoneStored}
-                  onSelect={(p) => { setSomeoneStored(p); setFriendPhoto(null); }}
+                  onSelect={(p) => { letUploadGo(friendPhotoFor(factId)); setSomeoneStored(p); setFriendPhoto(null); }}
                   // Opening Upload new drops a stored photo and its check; their uploaded photo stays, shown in that tab (#1428).
                   onUploadTabOpen={() => setSomeoneStored(null)}
                   forSomeoneElse={{

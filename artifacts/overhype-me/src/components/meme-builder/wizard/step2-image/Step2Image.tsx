@@ -33,6 +33,7 @@ import { track } from "@/lib/analytics";
 import { useBuilderLayout } from "../../hooks/useWideBuilderLayout";
 import { WatermarkCheckbox } from "../../parts/WatermarkCheckbox";
 import { rovingKeys, rovingTabIndex } from "@/lib/rovingFocus";
+import { letUploadGo, memePhotoFor } from "@/lib/uploadsUnderWay";
 
 /** The Layout step's three fixed examples (plan PLAN_LAYOUT_STEP.md). */
 const MEME_LAYOUT_EXAMPLES = layoutExamples("meme");
@@ -402,7 +403,7 @@ export function Step2Image({
           <AiPictureSelector
             factId={factId}
             selectedAiImageId={aiPicture?.aiImageId ?? null}
-            onPicture={(p) => { setAiPicture(p); setChosenGone(false); }}
+            onPicture={(p) => { letUploadGo(memePhotoFor(factId)); setAiPicture(p); setChosenGone(false); }}
           />
         </div>
       )}

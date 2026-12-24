@@ -1,12 +1,16 @@
 /**
- * @purpose A photo still uploading when its making page is left is not lost (docs/plans/PLAN_MAKING_PAGES.md, PI-4 and MNC-1): the upload goes on, and whichever upload box for the same piece of work is on screen when it ends takes its answer, the one that began it if no other has come since.
+ * @purpose A photo still uploading when its making page is left is not lost (docs/plans/PLAN_MAKING_PAGES.md, PI-4 and MNC-1): the upload goes on, and whichever upload box for the same piece of work is on screen when it ends takes its answer, the one that began it if no other has come since. One the member has replaced since, with another upload or another choice, answers nobody.
  * @subsystem studio
  */
 import { useCallback, useEffect, useRef } from "react";
 
 interface UnderWay { answer: Promise<unknown>; heldBy: symbol }
 
-/** By what the photo is for (`photoFor`). */
+/** What a photo is for (`photoFor`), where one place uploads it and another can choose something else. */
+export const memePhotoFor = (factId: string): string => `meme.${factId}`;
+export const friendPhotoFor = (factId: string): string => `friend.${factId}`;
+
+/** By what the photo is for. */
 const underWay = new Map<string, UnderWay>();
 
 /** An upload has begun: a later one for the same work takes its place. Answers whether `holder` still holds it once it ends. */
@@ -24,10 +28,15 @@ function takeOverUpload<T>(photoFor: string, holder: symbol): Promise<{ answer: 
   return settled(photoFor, entry, holder, entry.answer as Promise<T>);
 }
 
+/** The member has chosen something else for this work: an upload still under way no longer decides it. */
+export function letUploadGo(photoFor: string): void {
+  underWay.delete(photoFor);
+}
+
 async function settled<T>(photoFor: string, entry: UnderWay, holder: symbol, answer: Promise<T>): Promise<{ answer: T; mine: boolean }> {
   const said = await answer;
-  const mine = entry.heldBy === holder;
-  if (mine && underWay.get(photoFor) === entry) underWay.delete(photoFor);
+  const mine = entry.heldBy === holder && underWay.get(photoFor) === entry;
+  if (mine) underWay.delete(photoFor);
   return { answer: said, mine };
 }
 

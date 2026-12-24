@@ -11,7 +11,7 @@ import { failureCopy } from "@/lib/failure-copy";
 import { LimitOffer } from "@/components/upgrade/LimitOffer";
 import { RefusedPhotoRetry } from "@/components/upgrade/RefusedPhotoRetry";
 import { useRefusedPhoto } from "@/hooks/use-refused-photo";
-import { useUploadUnderWay } from "@/lib/uploadsUnderWay";
+import { friendPhotoFor, useUploadUnderWay } from "@/lib/uploadsUnderWay";
 
 export interface FriendPhoto {
   objectPath: string;
@@ -30,7 +30,7 @@ interface Props {
 type Ended = { file: File; objectPath: string; failed?: undefined } | { file: File; objectPath?: undefined; failed: unknown };
 
 export function FriendPhotoUpload({ factId, photo, onUploaded, onUploadStart }: Props) {
-  const photoFor = `friend.${factId}`;
+  const photoFor = friendPhotoFor(factId);
   const held = useRefusedPhoto(photoFor);
   const input = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);

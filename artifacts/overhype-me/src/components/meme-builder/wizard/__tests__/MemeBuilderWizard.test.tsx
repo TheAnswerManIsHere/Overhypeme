@@ -118,10 +118,11 @@ describe("MemeBuilderWizard", () => {
   // PI-4, MNC-1: leaving while a photo is still uploading.
   describe("a photo still uploading when the page is left", () => {
     let answer: () => void;
-    const leaveMidUpload = async () => {
+    let answerWith: string;
+    const leaveMidUpload = async (uploads: unknown[] = []) => {
       vi.stubGlobal("fetch", vi.fn((url: string) => (String(url).includes("/upload-meme")
-        ? new Promise((ok) => { answer = () => ok(new Response(JSON.stringify({ objectPath: "/objects/uploads/late.jpg", width: 900, height: 900, isLowRes: false, fileSizeBytes: 1 }))); })
-        : Promise.resolve(new Response(JSON.stringify({ uploads: [], pictures: [], images: [], nextCursor: null }))))));
+        ? new Promise((ok) => { const objectPath = answerWith; answer = () => ok(new Response(JSON.stringify({ objectPath, width: 900, height: 900, isLowRes: false, fileSizeBytes: 1 }))); })
+        : Promise.resolve(new Response(JSON.stringify({ uploads, pictures: [], images: [], nextCursor: null }))))));
       const { unmount, container } = renderWizard();
       fireEvent.click(await screen.findByTestId("aspect-square", {}, S2));
       fireEvent.click(screen.getByRole("button", { name: "Upload new" }));
@@ -130,13 +131,41 @@ describe("MemeBuilderWizard", () => {
       unmount();
     };
     const late = { kind: "self-upload", image: { kind: "fresh", objectPath: "/objects/uploads/late.jpg" } };
-    beforeEach(() => { answer = undefined as never; });
+    beforeEach(() => { answer = undefined as never; answerWith = "/objects/uploads/late.jpg"; });
     afterEach(() => vi.unstubAllGlobals());
 
     it("is in the meme when it arrives while they are away", async () => {
       await leaveMidUpload();
       answer();
       await waitFor(() => expect(storedDraft()).toMatchObject({ source: late, aspectRatio: "square" }), S2);
+    });
+
+    // Codex, PR #2245, round 2: the photo chosen last is the one kept, whichever upload ends last.
+    it("gives way to another dropped by one who came back, though it ends last", async () => {
+      await leaveMidUpload();
+      const first = answer;
+      const { container, unmount } = renderWizard();
+      await screen.findByText("Uploading…", {}, S2);
+      answerWith = "/objects/uploads/second.jpg";
+      answer = undefined as never;
+      fireEvent.drop(container.querySelector('[data-spot="photo"]')!, { dataTransfer: { files: [new File(["y"], "g.jpg", { type: "image/jpeg" })] } });
+      await waitFor(() => expect(answer).toBeTypeOf("function"), S2);
+      for (const end of [answer, first]) { end(); await act(async () => { await new Promise((r) => setTimeout(r, 20)); }); }
+      unmount();
+      expect(storedDraft().source).toEqual({ kind: "self-upload", image: { kind: "fresh", objectPath: "/objects/uploads/second.jpg" } });
+    });
+
+    it("gives way to a stored photo chosen since", async () => {
+      await leaveMidUpload([{ objectPath: "/objects/uploads/kept.jpg", width: 900, height: 900, isLowRes: false, createdAt: "2026-12-01T00:00:00Z" }]);
+      const { container, unmount } = renderWizard();
+      await screen.findByText("Uploading…", {}, S2);
+      fireEvent.click(screen.getByRole("button", { name: "My photos" }));
+      await waitFor(() => expect(container.querySelector('button > img[src*="kept"]')).toBeTruthy(), S2);
+      fireEvent.click(container.querySelector('button > img[src*="kept"]')!.parentElement!);
+      answer();
+      await act(async () => { await new Promise((r) => setTimeout(r, 20)); });
+      unmount();
+      expect(storedDraft().source).toEqual({ kind: "self-upload", image: { kind: "library", objectPath: "/objects/uploads/kept.jpg" } });
     });
 
     it("shows as uploading to one who comes back first, and becomes the photo", async () => {
