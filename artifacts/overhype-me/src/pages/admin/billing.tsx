@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback, useRef } from "react";
 import { AdminLayout } from "@/components/admin/AdminLayout";
 import { CollapsibleSection } from "@/components/CollapsibleSection";
-import { deriveSyncSummary } from "./syncStatusSummary";
+import { catalogSettled, deriveSyncSummary } from "./syncStatusSummary";
 import { parseToggleErrorBody, type VerificationSnapshot } from "./stripeVerification";
 import { StripeVerificationStatus } from "./StripeVerificationStatus";
 import { StripeRecordPanels } from "./StripeRecordPanels";
@@ -135,6 +135,9 @@ function CheckRow({ done, label }: { done: boolean; label: string }) {
   );
 }
 
+/** How long the page watches a sync it found unfinished at load: as long as a full sync is given. */
+const FIRST_SYNC_WATCH_MS = 180_000;
+
 export default function AdminBilling() {
   // Whether the account selling now matches the launch offers, from the Offers panel; null until compared or unreadable.
   const [activeOffersMatch, setActiveOffersMatch] = useState<boolean | null>(null);
@@ -209,10 +212,6 @@ export default function AdminBilling() {
     }
   }, []);
 
-  useEffect(() => {
-    void fetchAll();
-  }, [fetchAll]);
-
   async function toggleLiveMode() {
     if (liveMode === null) return;
     const newMode = !liveMode;
@@ -278,13 +277,14 @@ export default function AdminBilling() {
     }
   }, []);
 
-  // Reload the plans list — called when a sync completes successfully.
-  const refreshPlans = useCallback(async () => {
-    setPlansLoading(true);
+  // Reload the plans list once a sync has finished. `quiet` leaves the list on
+  // screen instead of the loading line, for a reload nobody asked for.
+  const refreshPlans = useCallback(async ({ quiet = false } = {}) => {
+    if (!quiet) setPlansLoading(true);
     try {
       const r = await fetch("/api/stripe/plans");
-      const d = (await r.json()) as { plans: StripePlan[] };
-      setPlans(d.plans ?? []);
+      const d = (await r.json()) as { plans?: StripePlan[] };
+      if (r.ok && d.plans) setPlans(d.plans);
     } catch {
       // leave existing plans in place on error
     } finally {
@@ -304,15 +304,40 @@ export default function AdminBilling() {
     }
   }, []);
 
-  // Passive load: hit the status endpoint once on mount so the "Last synced"
-  // stamp is populated before the admin clicks anything.
+  // Page load. The status fills the "Last synced" stamp before the admin
+  // clicks anything. On a new server the first sync may still be running, or
+  // may finish just after the products were read (Issue #2194), so a sync that
+  // is not done is watched, and the products are read again once they are in.
   useEffect(() => {
+    let left = false;
     void (async () => {
-      const initial = await fetchSyncStatusOnce();
-      if (initial) setSyncStatus(initial);
+      const firstRead = fetchAll();
+      const deadline = Date.now() + FIRST_SYNC_WATCH_MS;
+      let productsRead = false;
+      for (;;) {
+        const status = await fetchSyncStatusOnce();
+        if (left) return;
+        if (status) {
+          setSyncStatus(status);
+          if (!catalogSettled(status.resources)) {
+            productsRead = false; // running for the first time, or over again
+          } else if (!productsRead) {
+            productsRead = true;
+            await firstRead; // or its older answer could land last
+            if (left) return;
+            void refreshPlans({ quiet: true });
+          }
+        }
+        if (!status || (productsRead && !status.inProgress) || Date.now() > deadline) return;
+        await new Promise(resolve => setTimeout(resolve, 1000));
+        if (left) return;
+      }
     })();
-    return () => stopSyncPolling();
-  }, [fetchSyncStatusOnce, stopSyncPolling]);
+    return () => {
+      left = true;
+      stopSyncPolling();
+    };
+  }, [fetchAll, fetchSyncStatusOnce, refreshPlans, stopSyncPolling]);
 
   // Begin polling /sync/status until every tracked resource is in a terminal
   // state (complete or error), or the timeout elapses. Used by both the

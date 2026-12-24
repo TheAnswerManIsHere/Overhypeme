@@ -135,7 +135,7 @@ function OneType({ q, type }: { q: string; type: SearchType }) {
         <h2 id="search-one-type" className="mb-4 border-b-2 border-border pb-3 font-display text-2xl uppercase text-foreground">
           {TYPE_LABEL[type]} <span className="font-mono text-base text-muted-foreground">{total}</span>
         </h2>
-        <GroupItems {...rowsOf(type, pages)} trialList />
+        <GroupItems {...rowsOf(type, pages)} oneAtATime />
         <LoadMore
           hasMore={list.hasNextPage}
           loading={list.isFetchingNextPage || (list.isError && list.isFetching)}
@@ -148,10 +148,10 @@ function OneType({ q, type }: { q: string; type: SearchType }) {
   );
 }
 
-function GroupItems(rows: SearchRows & { trialList?: boolean }) {
+function GroupItems(rows: SearchRows & { oneAtATime?: boolean }) {
   switch (rows.type) {
     case "facts":
-      return <FactCardList facts={rows.items} trialList={rows.trialList} />;
+      return <FactCardList facts={rows.items} oneAtATime={rows.oneAtATime} />;
     case "creators":
       return (
         <ul className="grid gap-3 sm:grid-cols-2">

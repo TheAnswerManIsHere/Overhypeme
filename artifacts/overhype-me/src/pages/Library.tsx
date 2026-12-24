@@ -411,7 +411,7 @@ export default function Library() {
               <p className="text-muted-foreground py-12 text-center"><BusyLabel>Loading…</BusyLabel></p>
             ) : liked.items && liked.items.length > 0 ? (
               <>
-                <FactCardList facts={liked.items} trialList />
+                <FactCardList facts={liked.items} oneAtATime />
                 <LoadMore list={liked} />
               </>
             ) : filter ? (

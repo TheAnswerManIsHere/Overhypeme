@@ -22,6 +22,16 @@
 - **Reference:** [`PLAN_MAKING_PAGES.md`](../plans/PLAN_MAKING_PAGES.md); `artifacts/overhype-me/src/components/ui/Scroller.tsx`.
 - **Revisit if:** an area needs to scroll where a fade or an arrow would hide something that must be read.
 
+### 2026-12-23 · A page's list of facts moves one fact at a time (Issue #2202)
+
+- **Decision:** Liked Facts and approved Submissions in Library, a creator's Facts tab and facts-only search results move one fact per swipe, wheel click, trackpad flick or key, as the Facts page does. The page scrolls normally until the facts reach the top, a scroll that began above keeps its momentum and settles on the nearest fact, and a gesture outward from the first or last fact is the page's own at once.
+- **Why:** David asked for it (*"when we get down to where the facts start to scroll, we take over and set the scrolling like it does on the main pages"*), tried it on the dev site, and chose it: *"q5 keep it on all four lists."*
+- **Not these:** mixed search results and "More facts you'll like" scroll normally. A list takes part only where it holds nothing but facts.
+- **The rule behind the ends:** a list never traps the reader. His standing limit is *"Don't make the app annoying to use ever."*
+- **Supersedes:** "Those lists scroll as their page does" in the entry of 2026-12-22, *One fact card everywhere*, for these four lists only.
+- **Reference:** `artifacts/overhype-me/src/components/facts/hero/oneCardPerGesture.ts`; plan [`PLAN_FACT_LIST_ONE_AT_A_TIME_LIVE.md`](../plans/PLAN_FACT_LIST_ONE_AT_A_TIME_LIVE.md).
+- **Revisit if:** members find it hard to get past a list, or another page comes to hold only facts.
+
 ### 2026-12-23 · A moment meant to delight comes in at least three versions, and five is better (Issue #2186)
 
 - **Decision:** a moment a member meets again and again and is meant to enjoy (the drawing screen's animations, a purchase celebration, the rotating messages) is built in several genuinely different versions that take turns, so nobody sees one again until they have seen them all. At least three; aim for five. An agent plans for this without asking which single version wins.

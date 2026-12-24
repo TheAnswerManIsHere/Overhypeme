@@ -143,3 +143,16 @@ export function deriveSyncSummary(
     erroredResources,
   };
 }
+
+/**
+ * Whether the products and prices the Plans list shows have finished syncing,
+ * well or badly. Decided by status, not by a stamp, for the reason given above.
+ * A server's first sync runs one resource at a time, so between products and
+ * prices nothing is running and yet the catalog is not in.
+ */
+export function catalogSettled(resources: readonly ResourceLike[]): boolean {
+  return ["products", "prices"].every(name => {
+    const row = resources.find(r => r.resource === name);
+    return row?.status === "complete" || row?.status === "error";
+  });
+}
