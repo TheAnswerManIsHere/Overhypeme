@@ -18,7 +18,7 @@ import assert from "node:assert/strict";
 import crypto from "node:crypto";
 import pg from "pg";
 
-import { pool as sharedPool, canEffectivelyAssumeRole, ncmecAuditBoundaryStatus } from "./index.js";
+import { pool as sharedPool, canEffectivelyAssumeRole, ncmecAuditBoundaryStatus, NCMEC_AUDIT_LOG_GUARD_FN_BODY } from "./index.js";
 
 describe("canEffectivelyAssumeRole — from a genuinely restricted connection", () => {
   if (!process.env.DATABASE_URL) {
@@ -204,6 +204,7 @@ describe("ncmecAuditBoundaryStatus — pool injection", () => {
     // is not the database owner, so it holds no implicit membership in pg_database_owner
     // (the real owner of `public` on PostgreSQL 15+) either.
     const status = await ncmecAuditBoundaryStatus(loginPool);
+    assert.equal(status.applicationRole, loginRole);
     assert.equal(status.applicationOwnsTable, false);
     assert.equal(status.applicationOwnsFunction, false);
     assert.equal(status.applicationOwnsSchema, false);
@@ -297,6 +298,77 @@ describe("ncmecAuditBoundaryStatus — pool injection", () => {
     // reporting on table/function ownership.
     assert.equal(superuserStatus.applicationOwnsSchema, true);
     assert.equal(superuserStatus.boundaryEnforced, false);
+  });
+
+  it("reports the boundary enforced on a hardened ledger, and not once any one part of it is undone", async () => {
+    // The shared ledger is never hardened, so `boundaryEnforced` is false there whichever part
+    // is read. Here a ledger of the same names is built hardened in a schema of its own, which
+    // the application's search_path finds first.
+    const schema = `nabs_hard_${runId}`;
+    const fnSchema = `nabs_hardfn_${runId}`;
+    const owner = `nabs_owner_${runId}`;
+    const guard = `"${schema}".ncmec_safety_audit_log_append_only()`;
+    const table = `"${schema}".ncmec_safety_audit_log`;
+    const url = new URL(process.env.DATABASE_URL!);
+    url.username = loginRole;
+    url.password = password;
+    const poolOn = (path: string) => new pg.Pool({ connectionString: url.toString(), options: `-c search_path=${path}` });
+    const hardened = poolOn(schema);
+    const apart = poolOn(`${schema},${fnSchema}`);
+    const guardSql = (body: string, definer = "") =>
+      `CREATE OR REPLACE FUNCTION ${guard} RETURNS trigger LANGUAGE plpgsql ${definer} AS $guard$${body}$guard$`;
+    try {
+      await sharedPool.query(`CREATE ROLE "${owner}" NOLOGIN`);
+      for (const s of [schema, fnSchema]) {
+        await sharedPool.query(`CREATE SCHEMA "${s}" AUTHORIZATION "${owner}"`);
+        await sharedPool.query(`GRANT USAGE ON SCHEMA "${s}" TO "${loginRole}"`);
+      }
+      await sharedPool.query(`CREATE TABLE ${table} (id int)`);
+      await sharedPool.query(guardSql(NCMEC_AUDIT_LOG_GUARD_FN_BODY));
+      await sharedPool.query(
+        `CREATE TRIGGER ncmec_safety_audit_log_no_mutate BEFORE UPDATE OR DELETE ON ${table} FOR EACH ROW EXECUTE FUNCTION ${guard}`,
+      );
+      await sharedPool.query(
+        `CREATE TRIGGER ncmec_safety_audit_log_no_truncate BEFORE TRUNCATE ON ${table} FOR EACH STATEMENT EXECUTE FUNCTION ${guard}`,
+      );
+      for (const trigger of ["no_mutate", "no_truncate"])
+        await sharedPool.query(`ALTER TABLE ${table} ENABLE ALWAYS TRIGGER ncmec_safety_audit_log_${trigger}`);
+      await sharedPool.query(`ALTER TABLE ${table} OWNER TO "${owner}"`);
+      await sharedPool.query(`ALTER FUNCTION ${guard} OWNER TO "${owner}"`);
+
+      const enforced = async (p = hardened) => (await ncmecAuditBoundaryStatus(p)).boundaryEnforced;
+      assert.equal(await enforced(), true);
+
+      const gaps: [string, string, string][] = [
+        ["the application owns the table", `ALTER TABLE ${table} OWNER TO "${loginRole}"`, `ALTER TABLE ${table} OWNER TO "${owner}"`],
+        ["the application owns the guard function", `ALTER FUNCTION ${guard} OWNER TO "${loginRole}"`, `ALTER FUNCTION ${guard} OWNER TO "${owner}"`],
+        ["a trigger fires only for ordinary sessions", `ALTER TABLE ${table} ENABLE TRIGGER ncmec_safety_audit_log_no_mutate`, `ALTER TABLE ${table} ENABLE ALWAYS TRIGGER ncmec_safety_audit_log_no_mutate`],
+        ["a trigger is off", `ALTER TABLE ${table} DISABLE TRIGGER ncmec_safety_audit_log_no_truncate`, `ALTER TABLE ${table} ENABLE ALWAYS TRIGGER ncmec_safety_audit_log_no_truncate`],
+        ["the guard lets everything through", guardSql("BEGIN RETURN NEW; END;"), guardSql(NCMEC_AUDIT_LOG_GUARD_FN_BODY)],
+        ["the guard runs as its owner", guardSql(NCMEC_AUDIT_LOG_GUARD_FN_BODY, "SECURITY DEFINER"), guardSql(NCMEC_AUDIT_LOG_GUARD_FN_BODY)],
+      ];
+      for (const [gap, undo, restore] of gaps) {
+        await sharedPool.query(undo);
+        assert.equal(await enforced(), false, gap);
+        await sharedPool.query(restore);
+        assert.equal(await enforced(), true, `restored after: ${gap}`);
+      }
+
+      // The table and its guard need not share a schema, and owning either schema is enough.
+      await sharedPool.query(`ALTER FUNCTION ${guard} SET SCHEMA "${fnSchema}"`);
+      assert.equal(await enforced(apart), true, "the guard in a schema of its own");
+      for (const s of [schema, fnSchema]) {
+        await sharedPool.query(`ALTER SCHEMA "${s}" OWNER TO "${loginRole}"`);
+        assert.equal(await enforced(apart), false, `the application owns ${s}`);
+        await sharedPool.query(`ALTER SCHEMA "${s}" OWNER TO "${owner}"`);
+        await sharedPool.query(`GRANT USAGE ON SCHEMA "${s}" TO "${loginRole}"`);
+      }
+    } finally {
+      await hardened.end();
+      await apart.end();
+      for (const s of [schema, fnSchema]) await sharedPool.query(`DROP SCHEMA IF EXISTS "${s}" CASCADE`).catch(() => {});
+      await sharedPool.query(`DROP ROLE IF EXISTS "${owner}"`).catch(() => {});
+    }
   });
 
   it("is not fooled by a session-level search_path shadow of to_regclass/to_regprocedure themselves", async () => {

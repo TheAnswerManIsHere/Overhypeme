@@ -71,6 +71,8 @@ type Method = "get" | "post" | "patch";
 /** One request to the real app, with its own IP (sign-up and sign-in are rate limited per IP) and the CSRF pair. */
 /** Sign-up is by invite (launch Phase 18): each sign-up request carries a fresh one. */
 const invites = invitePool();
+// One process runs a whole shard, so a hook at file level would reach every file in it.
+describe("unprovenSignUp", () => {
 before(() => invites.fill());
 const SIGN_UPS = new Set(["/api/auth/register", "/api/auth/pending-identity/create"]);
 function call(method: Method, path: string, cookie: string = "") {
@@ -575,4 +577,5 @@ describe("Issue #1714 (PR #1722 round 1): a sign-in in flight across the clean-u
     const res = await requestAcrossAccountLock(holder.id, () => passwordSignIn(email, SIGN_UP_PASSWORD), async () => {});
     assert.equal(res.status, 200, res.text);
   });
+});
 });

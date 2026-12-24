@@ -245,6 +245,72 @@ with nothing unsaved, and Forward (`fieldDrafts.test.ts`, `unsavedChanges.test.t
 Noticed by nothing, before or after: Save turning on when only spaces around a
 name change. Pressing it then stores the same name.
 
+### Google and Apple sign-in, `oauthJourney` (2026-12-24): 11 tests became 1
+
+45 faults. 11 tests took 69 seconds of test time on one machine; the 1 takes
+11. It runs in two jobs, on the ordinary site and under the enforced policy.
+
+| Kept, because nothing cheaper notices | Faults |
+|---|---|
+| Apple's answer, posted from another site, is let in | refused as coming from elsewhere; Apple asked for the other kind of answer |
+| The sign-in window moves the page on and closes | page not moved; window left open |
+| The page takes up the server's "Last used" mark | mark never read |
+
+The same journey also notices 21 faults a cheaper test notices too, because it
+goes from Profile's Connect Apple, through signing in with Apple, to a new
+Google account connected from the Library.
+
+Moved to unit tests, each seen to notice its fault: where each button of "Already
+have an account?" leads; the refusal of an unconfirmed address; the page a
+sign-in came from; "Last used" marking only the last method; when a password is
+asked for; the step's own sign-in returning to it
+(`SignInConnect.test.tsx`, `Login.test.tsx`, `linkedSignIn.test.ts`,
+`routes.oauth.link.test.ts`). So is **a session cookie Apple's return cannot
+carry**, which the new journey misses: it signs in with a password first, and
+that cookie is set elsewhere.
+
+Held by the locked `acceptance/verifyLinkSignsIn.spec.ts`: a new account made
+with Google and with Apple, which failed on both faults tried on it (Create does
+nothing; the new account not signed in).
+
+Not held any more: finishing set-up in a browser on an account whose address
+Google or Apple confirmed. The server's tests hold that it goes to set-up, which
+is the same screen `authJourney.spec.ts` finishes.
+
+### Email sign-up, the list email and analytics (2026-12-24): 6 tests became 3
+
+`authJourney`, `authJourneyEmailList` and `analyticsOutbound`. 41 faults. 6 tests
+took 143 seconds of test time on one machine; the 3 take 68. Each runs in two
+jobs, on the ordinary site and under the enforced policy.
+
+| Kept, because nothing cheaper notices | Faults |
+|---|---|
+| An account's whole life: made, confirmed by the emailed link, used, signed out, its password recovered, its deletion asked for and taken back | the page's forgery token never sent; the emailed confirmation link unreadable; the reset never asked for, sent wrongly, or not moving on; Sign Out ending nothing; the session cookie not carried across sites |
+| What Google Analytics and PostHog are really sent | analytics never started; a page not counted; the member not named, named by email, or still named once their session lapsed; what PostHog adds by itself not cleaned; a friend's link or a sign-up not counted |
+| Fact of the Day's own unsubscribe link stops the next day's email | see below |
+
+**The list-email journey is kept although cheaper tests notice both its faults**
+(the emailed link unreadable; everyone mailed whatever they chose). It is the
+only place the real send, link, page and next send meet, and ending those emails
+is the law. It uses a seeded member now, where it signed one up: 9 seconds, was 17.
+
+- **"No session replay request is made to Sentry" could not fail**: no job gives
+  the app a Sentry address, so nothing is ever sent. `sentry.test.ts` notices
+  replay turned on. The checks here for recordings and automatic clicks stayed
+  green with automatic clicks turned on; `analytics.test.ts` notices.
+- **A submitted fact, a made meme and an upgrade** were counted only in a
+  32-second browser test. Each is a unit test beside its own page now, as is an
+  upgrade confirmed by our own checkout page, which that test did not reach; and
+  signing out forgetting the member (`SubmitFact.counted`, `MemeBuilderWizard`,
+  `Profile.upgradeCount`, `Checkout`, `use-sign-out`).
+- **Returning to the page a sign-up came from**: only the removed browser test
+  noticed the confirmation page forgetting it. `VerifyEmail.test.tsx` does now.
+  The rest of that journey is `Login.test.tsx`'s, the server's, and the locked
+  `acceptance/verifyLinkSignsIn.spec.ts`'s.
+
+Not held in a browser any more: ticking Fact of the Day at sign-up
+(`Onboard.test.tsx` and the server's onboarding tests).
+
 ### Found along the way, not yet settled
 
 - `layoutStep.spec.ts`, 320 px with a public meme, stays green with the

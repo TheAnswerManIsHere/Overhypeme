@@ -33,6 +33,8 @@ describe("Report prefill", () => {
     search = new URLSearchParams({ link: "https://overhype.me/m/abc123", category: "spam" }).toString();
     render(<Report />);
     expect(screen.getAllByRole("radio").every((r) => !(r as HTMLInputElement).checked)).toBe(true);
+    // A visitor is not shown that category, so only Send can tell that it was taken.
+    expect((screen.getByTestId("report-submit") as HTMLButtonElement).disabled).toBe(true);
   });
 
   it("a signed-in member's name and email start filled in from the account; the signature does not", () => {

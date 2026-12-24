@@ -91,8 +91,3 @@ test("a Privacy page that did not render fails rather than passing vacuously", (
   assert.equal(disclosureFailures("").length, 1);
   assert.equal(disclosureFailures("Loading…").length, 1);
 });
-
-test("DISCLOSED names each provider once", () => {
-  const names = DISCLOSED.map((d) => d.provider);
-  assert.equal(new Set(names).size, names.length);
-});

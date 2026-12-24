@@ -1,0 +1,10 @@
+{
+  "sections": {
+    "manual/7-public-site-and-sharing.md#How it works > Merch": {
+      "sources": {
+        "artifacts/api-server/src/__tests__/phase4.merchRemoval.test.ts": null,
+        "artifacts/api-server/src/__tests__/retiredRoutes.test.ts": "e8c646144a00cd1418c07e73d2121ca52dfa4dd268b4ad74abd4bf443730701a"
+      }
+    }
+  }
+}

@@ -90,6 +90,8 @@ async function openReport(memeId: number, category: string): Promise<number> {
 
 const page = (slug: string, who: string | null = stranger) => request(app(who)).get(`/api/memes/${slug}`);
 
+// One process runs a whole shard, so a hook at file level would reach every file in it.
+describe("itemStatus", () => {
 before(async () => {
   photos.setUp();
   owner = await user("Owner");
@@ -279,4 +281,5 @@ describe("the item status record (Phase 17, increment 2)", () => {
     assert.equal(res.status, 404);
     assert.equal(res.body.code, "BAD_ADDRESS");
   });
+});
 });

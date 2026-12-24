@@ -1,0 +1,30 @@
+{
+  "gag": "g8a",
+  "account": "One locked-off, medium-wide take in a tidy daylit bedroom. Alex, a woman in a pale blue shirt with rolled sleeves, stands at the foot of a made bed; someone in a grey jumper sits on the bed beside a crumpled ball of white fitted sheet. Alex lifts another white fitted sheet from the laundry basket and it sags and bunches on its elastic corners. She then folds it at impressive but real speed, corner tucked into corner, cloth snapping flat, shrinking into a neat square. She places the crisp, flat square next to the crumpled ball. The seated person looks from one to the other, and it ends there. You hear quick cotton snaps and a soft pat as the square lands. No speech, music or on-screen text, and no cuts or camera movement.",
+  "marks": [
+    {
+      "statement": "The sheet starts loose, with puckered elastic corners",
+      "mark": "yes"
+    },
+    {
+      "statement": "Alex is seen folding it, fast",
+      "mark": "yes"
+    },
+    {
+      "statement": "Hands and cloth stay whole and believable while folding",
+      "mark": "absent"
+    },
+    {
+      "statement": "The result is a flat, square, crisp folded sheet",
+      "mark": "yes"
+    },
+    {
+      "statement": "The crumpled sheet and the folded one are in the same frame at the end",
+      "mark": "yes"
+    },
+    {
+      "statement": "The second person looks from one to the other",
+      "mark": "yes"
+    }
+  ]
+}

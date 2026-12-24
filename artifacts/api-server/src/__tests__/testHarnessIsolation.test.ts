@@ -42,7 +42,7 @@ describe("test-harness isolation", () => {
   it("no module outside src/testing imports from it", () => {
     const offenders = files
       .filter((f) => !f.rel.startsWith("testing/"))
-      .filter((f) => /from\s+["'][^"']*\/testing\/|import\(\s*["'][^"']*\/testing\//.test(f.text))
+      .filter((f) => /\b(?:from|import)\s*\(?\s*["'][^"']*\/testing\//.test(f.text))
       .map((f) => f.rel);
     assert.deepEqual(offenders, []);
   });

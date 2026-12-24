@@ -110,6 +110,8 @@ async function cleanupUsers() {
   await db.delete(usersTable).where(like(usersTable.id, `${USER_PREFIX}%`));
 }
 
+// One process runs a whole shard, so a hook at file level would reach every file in it.
+describe("routes.users", () => {
 before(async () => { await cleanupOutbox(); await cleanupUsers(); });
 after(async () => { await cleanupOutbox(); await cleanupUsers(); });
 
@@ -1098,4 +1100,5 @@ describe("GET /users/me/spend", () => {
     assert.equal(res.body.current.totalUsd, 2);
     assert.equal(res.body.current.isCurrent, true);
   });
+});
 });

@@ -45,6 +45,7 @@ import { utcDay, utcDaysBetween } from "../lib/costLedger/record.js";
 import { createApp } from "../app.js";
 import { createSession, type SessionData } from "../lib/auth.js";
 import { acceptCurrentLegal } from "./helpers/legalAcceptance.js";
+import { joinBySeedInvite } from "./helpers/seedInvite.js";
 
 const USER_PREFIX = "tcl-oc-";
 const NOV = utcDaysBetween("2001-11-01", "2001-11-30");
@@ -343,7 +344,10 @@ describe("entering costs and shares", () => {
 
   it("refuses a member every write", async () => {
     const app = createApp();
-    const auth = { authorization: `Bearer ${(await sid(false)).token}` };
+    const member = await sid(false);
+    // Invited, or the invite-only gate answers 403 first and the admin check is never asked.
+    await joinBySeedInvite(member.id);
+    const auth = { authorization: `Bearer ${member.token}` };
     assert.equal((await request(app).post("/api/admin/costs/entries").set(auth).send({})).status, 403);
     assert.equal((await request(app).patch("/api/admin/costs/entries/1").set(auth).send({})).status, 403);
     assert.equal((await request(app).post("/api/admin/costs/entries/1/end").set(auth).send({})).status, 403);

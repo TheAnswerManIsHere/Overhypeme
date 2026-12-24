@@ -109,6 +109,8 @@ async function due(pic: Pic): Promise<number> {
   return row.id;
 }
 
+// One process runs a whole shard, so a hook at file level would reach every file in it.
+describe("childSafety.bothVersions", () => {
 before(async () => {
   photos.setUp();
   const f = await insertLiveFact({ text: `${PREFIX}{NAME} keeps both ${randomUUID()}.`, canonicalText: "x", enrichment: buildPlaceholderFactEnrichment() }, buildPlaceholderGag());
@@ -449,4 +451,5 @@ describe("handing over", () => {
     assert.equal(runs.filter((r) => r.status === "fulfilled").length, 1);
     assert.equal(got.length, 1);
   });
+});
 });

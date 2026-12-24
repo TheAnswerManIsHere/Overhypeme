@@ -60,6 +60,8 @@ async function cleanup() {
   await db.delete(usersTable).where(like(usersTable.id, `${USER_PREFIX}%`));
 }
 
+// One process runs a whole shard, so a hook at file level would reach every file in it.
+describe("routes.users.submissions", () => {
 before(cleanup);
 after(cleanup);
 
@@ -349,4 +351,5 @@ describe("GET /users/me/submissions — what each card may show", () => {
     assert.equal(sub.fact.text, "{NAME} is live");
     assert.ok(sub.decidedAt);
   });
+});
 });

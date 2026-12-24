@@ -104,6 +104,8 @@ const adminId = `t_retired_${randomUUID()}`;
 const app = createApp();
 let sid: string;
 
+// One process runs a whole shard, so a hook at file level would reach every file in it.
+describe("retiredRoutes", () => {
 before(async () => {
   await db.insert(usersTable).values({
     id: adminId, email: `${adminId}@test.local`, isAdmin: true, membershipTier: "legendary",
@@ -167,4 +169,5 @@ describe("what the removals left standing", () => {
     assert.equal(mine[0]!.label, "Test look");
     assert.doesNotMatch(JSON.stringify(mine), /secret suffix/);
   });
+});
 });

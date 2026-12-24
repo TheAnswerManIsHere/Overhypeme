@@ -76,6 +76,8 @@ async function cleanup(): Promise<void> {
   await db.delete(usersTable).where(like(usersTable.id, `${USER_PREFIX}%`));
 }
 
+// One process runs a whole shard, so a hook at file level would reach every file in it.
+describe("passwordHardening", () => {
 before(cleanup);
 after(cleanup);
 
@@ -230,4 +232,5 @@ describe("providerEmailVerified — the two providers' claim shapes", () => {
     }
     assert.equal(providerEmailVerified({}), false);
   });
+});
 });

@@ -164,7 +164,7 @@ export const MEMBER_HELP_SEARCH_INDEX: MemberHelpSearchEntry[] = [
     "doc": "facts",
     "section": "how-do-i-share-a-fact-with-a-friend",
     "sectionTitle": "How do I share a fact with a friend?",
-    "text": "How do I share a fact with a friend? Tap Share and type your friend's name and pronouns. We make a link personalised for them, so their name is already in the fact when they open it. Then copy the link or send it through the app you choose. You can also send it by email straight from the share options."
+    "text": "How do I share a fact with a friend? Tap Share and type your friend's name and pronouns. We make a link personalised for them, so their name is already in the fact when they open it. Then choose how to send it. On a phone or tablet, Send the link opens your phone's own list of apps. On a computer, choose Copy link or a network. You can also send it by email straight from the share options."
   },
   {
     "doc": "facts",
@@ -224,7 +224,7 @@ export const MEMBER_HELP_SEARCH_INDEX: MemberHelpSearchEntry[] = [
     "doc": "making-memes",
     "section": "what-can-i-do-on-a-memes-page",
     "sectionTitle": "What can I do on a meme's page?",
-    "text": "What can I do on a meme's page? If it's your meme, you'll see Share (or Make it public to share while it's private), Download , the public or private switch, Max it (Legendary; see What is \"Max it\"? in the Overhypes help) and Delete . A meme made on your photo also offers Overhype it . Tap the meme to see it full screen; once it's maxed, the full-screen view and the download are the larger version, with a Maxed label. On someone else's meme, Make your own starts one of your own from the same fact. Deleted memes go to Recently Deleted in your Library , where you can restore them."
+    "text": "What can I do on a meme's page? If it's your meme, you'll see Share (or Make it public to share while it's private), Download , the public or private switch, Max it (Legendary; see What is \"Max it\"? in the Overhypes help) and Delete . A meme made on your photo also offers Overhype it . Tap the meme to see it full screen; once it's maxed, the full-screen view and the download are the larger version, with a Maxed label. On a phone or tablet, sharing starts with Send the link and Share the picture . Each opens your phone's own list of apps. A picture goes out without its link. On a computer you get Copy link , a button for each network, and a download. Anyone can share a public one or download it there, signed in or not. On someone else's meme, Make your own starts one of your own from the same fact. Deleted memes go to Recently Deleted in your Library , where you can restore them."
   },
   {
     "doc": "overhypes",
@@ -284,7 +284,7 @@ export const MEMBER_HELP_SEARCH_INDEX: MemberHelpSearchEntry[] = [
     "doc": "overhypes",
     "section": "what-can-i-do-on-an-overhypes-page",
     "sectionTitle": "What can I do on an Overhype's page?",
-    "text": "What can I do on an Overhype's page? On your own Overhype you'll see Share (or Make it public to share while it's private), Turn this into a meme , Download , the public or private switch, Max it (see What is \"Max it\"? below), Return for 1 Hy when your monthly redo can take it, Something wrong with this picture? , and last Delete . The switch, Max it and Return each have a question-mark button beside them that opens their help. Private, Max it and Return come with Legendary: without it, they're shown greyed out, and tapping one opens the Legendary offer for it. Tap the picture to see it full screen. Deleted Overhypes go to Recently Deleted in your Library. On someone else's Overhype, Make your own starts one of your own from the same fact."
+    "text": "What can I do on an Overhype's page? On your own Overhype you'll see Share (or Make it public to share while it's private), Turn this into a meme , Download , the public or private switch, Max it (see What is \"Max it\"? below), Return for 1 Hy when your monthly redo can take it, Something wrong with this picture? , and last Delete . The switch, Max it and Return each have a question-mark button beside them that opens their help. Private, Max it and Return come with Legendary: without it, they're shown greyed out, and tapping one opens the Legendary offer for it. Tap the picture to see it full screen. Deleted Overhypes go to Recently Deleted in your Library. On a phone or tablet, sharing starts with Send the link and Share the picture . Each opens your phone's own list of apps. A picture goes out without its link. On a computer you get Copy link , a button for each network, and a download. Anyone can share a public one or download it there, signed in or not. On someone else's Overhype, Make your own starts one of your own from the same fact."
   },
   {
     "doc": "overhypes",

@@ -97,6 +97,8 @@ async function cleanup() {
 
 let testerUserId: string;
 
+// One process runs a whole shard, so a hook at file level would reach every file in it.
+describe("routes.shareIntents", () => {
 before(async () => {
   await cleanup();
   testerUserId = await createUser("Tester");
@@ -289,4 +291,5 @@ describe("POST /api/share-intents — a fact, a meme or an Overhype, by any of t
     const res = await request(app).post("/api/share-intents").send({ kind: "comment", id: "1", platform: "copy_link" });
     assert.equal(res.status, 400);
   });
+});
 });

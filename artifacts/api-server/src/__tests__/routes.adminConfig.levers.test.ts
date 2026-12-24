@@ -28,6 +28,8 @@ let saved: Array<{ key: string; value: string }> = [];
 const stored = async (key: string) =>
   (await db.select({ value: adminConfigTable.value }).from(adminConfigTable).where(eq(adminConfigTable.key, key)))[0]?.value ?? null;
 
+// One process runs a whole shard, so a hook at file level would reach every file in it.
+describe("routes.adminConfig.levers", () => {
 before(async () => {
   await db.delete(usersTable).where(like(usersTable.id, `${USER_PREFIX}%`));
   const id = `${USER_PREFIX}${randomUUID()}`;
@@ -107,4 +109,5 @@ describe("PATCH /admin/feature-flags", () => {
     const res = await request(app).patch("/api/admin/feature-flags").send({ tier: "registered", featureKey: "ads_free", enabled: true });
     assert.equal(res.status, 403);
   });
+});
 });

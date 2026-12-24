@@ -143,6 +143,8 @@ async function cleanup() {
 
 let adminId: string, plainId: string, adminSid: string, plainSid: string;
 
+// One process runs a whole shard, so a hook at file level would reach every file in it.
+describe("visualConceptJobs", () => {
 before(async () => {
   await cleanup();
   adminId = await createUser(true);
@@ -560,4 +562,5 @@ describe("the gag writer has no fallback model", () => {
       gagWriter.isActive = prevActive;
     }
   });
+});
 });

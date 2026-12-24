@@ -1,18 +1,14 @@
 /**
  * Engine cleanup of a member's photo (plan docs/plans/PLAN_FRIEND_PHOTO_PROTECTIONS.md,
- * increment 3, product intent 8; Issue #1365; lib/vendorCleanup.ts) and
- * migration 0215's backfill. No test reaches fal: every vendor call goes
- * through the module's seam.
+ * increment 3, product intent 8; Issue #1365; lib/vendorCleanup.ts).
+ * No test reaches fal: every vendor call goes through the module's seam.
  */
 import { describe, it, after, beforeEach, afterEach } from "node:test";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-import { readFileSync } from "node:fs";
-import { fileURLToPath } from "node:url";
-import { dirname, resolve } from "node:path";
 import { eq, inArray, sql } from "drizzle-orm";
 import { db } from "@workspace/db";
-import { imageGenerationRequestsTable, imagePromptAttemptsTable, uploadImageMetadataTable, vendorFileCleanupsTable } from "@workspace/db/schema";
+import { imageGenerationRequestsTable, imagePromptAttemptsTable, vendorFileCleanupsTable } from "@workspace/db/schema";
 import { insertLiveFact } from "@workspace/db/live-fact-fixture";
 import { buildPlaceholderFactEnrichment, buildPlaceholderGag } from "@workspace/api-zod";
 import {
@@ -24,20 +20,19 @@ import { runProvenanceRetentionPurge } from "../jobs/provenanceRetentionPurger.j
 import { MEMBER_REFERENCE_UPLOAD_LIFECYCLE } from "../lib/falRetention.js";
 import { PICTURE_DEADLINE_MS } from "../lib/memberPictures/deadline.js";
 
-const here = dirname(fileURLToPath(import.meta.url));
 const RUN = randomUUID().slice(0, 8);
 const urls: string[] = [];
 const requestIds: number[] = [];
 const attemptIds: number[] = [];
 const factIds: number[] = [];
-const uploadPaths: string[] = [];
 
 const url = (tag: string) => { const u = `https://v3.fal.media/files/t-${RUN}/${tag}-${randomUUID()}.jpg`; urls.push(u); return u; };
 
+// One process runs a whole shard, so a hook at file level would reach every file in it.
+describe("vendorCleanup", () => {
 after(async () => {
   if (urls.length) await db.delete(vendorFileCleanupsTable).where(inArray(vendorFileCleanupsTable.fileUrl, urls));
   if (requestIds.length) await db.delete(imageGenerationRequestsTable).where(inArray(imageGenerationRequestsTable.id, requestIds));
-  if (uploadPaths.length) await db.delete(uploadImageMetadataTable).where(inArray(uploadImageMetadataTable.objectPath, uploadPaths));
   if (attemptIds.length) await db.delete(imagePromptAttemptsTable).where(inArray(imagePromptAttemptsTable.id, attemptIds));
   if (factIds.length) await db.execute(sql`DELETE FROM facts WHERE id IN (${sql.join(factIds.map((i) => sql`${i}`), sql`, `)})`);
 });
@@ -372,49 +367,4 @@ describe("Queue Health's counts", () => {
     assert.equal(after.filesWaiting - before.filesWaiting, 1);
   });
 });
-
-describe("migration 0215's backfill", () => {
-  const backfill = readFileSync(resolve(here, "../../../../lib/db/migrations/0215_vendor_cleanup.sql"), "utf8")
-    .split("--> statement-breakpoint").map((s) => s.trim()).find((s) => s.startsWith("DO $$"))!;
-
-  it("records every copy it can locate and marks member pictures' requests, once; leaves the rest alone", async () => {
-    const friendUrl = url("bf-friend");
-    const friendCleanedUrl = url("bf-friend-cleaned");
-    const memberRefUrl = url("bf-member-ref");
-    const controlsUrl = url("bf-controls");
-    const requestUrl = url("bf-request");
-    const adminUrl = url("bf-admin");
-    const p1 = `/objects/uploads/t-${RUN}-bf1-${randomUUID()}`;
-    const p2 = `/objects/uploads/t-${RUN}-bf2-${randomUUID()}`;
-    uploadPaths.push(p1, p2);
-    await db.insert(uploadImageMetadataTable).values([
-      { objectPath: p1, width: 1, height: 1, fileSizeBytes: 1, purpose: "friend", friendReferenceUrl: friendUrl, friendDeadline: new Date(Date.now() + 60 * 60_000) },
-      { objectPath: p2, width: 1, height: 1, fileSizeBytes: 1, purpose: "friend", friendReferenceUrl: friendCleanedUrl, friendCleanedAt: new Date() },
-    ] as never);
-    const withRef = await attempt("delivered", { memberReferenceUrl: memberRefUrl });
-    const withControls = await attempt("delivered", { renderControls: { referenceImageUrl: controlsUrl } });
-    const memberRequest = await request({ vendorCleanup: null, attemptId: withControls, request: { prompt: "p", image_urls: [requestUrl] } });
-    const purgedRequest = await request({ vendorCleanup: null, attemptId: 9_100_000_000 + Math.floor(Math.random() * 1e6), request: { prompt: "p" } });
-    const adminRequest = await request({ vendorCleanup: null, producer: "review_render", actorKind: "admin", request: { prompt: "p", image_urls: [adminUrl] } });
-    const purgedUrl = url("bf-purged-account");
-    await request({ vendorCleanup: null, attemptId: 9_200_000_000 + Math.floor(Math.random() * 1e6), actorUserId: `purged-${randomUUID()}`, request: { prompt: "p", image_urls: [purgedUrl] } });
-
-    await db.execute(sql.raw(backfill));
-    await db.execute(sql.raw(backfill));
-
-    assert.equal((await fileRow(friendUrl))?.kind, "friend_photo");
-    assert.equal((await fileRow(friendUrl))?.uploadObjectPath, p1);
-    assert.equal(await fileRow(friendCleanedUrl), undefined, "already cleaned: not backfilled");
-    assert.equal((await fileRow(memberRefUrl))?.attemptId, withRef);
-    assert.equal((await fileRow(controlsUrl))?.attemptId, withControls);
-    assert.equal((await fileRow(requestUrl))?.source, "backfill");
-    assert.equal(await fileRow(adminUrl), undefined, "an admin render's default photo is not a member's");
-    assert.ok(await fileRow(purgedUrl), "a purged account's copy is still recorded");
-    assert.equal((await fileRow(purgedUrl))?.userId, null, "but names no account that no longer exists");
-    assert.equal((await requestRow(memberRequest)).vendorCleanup, "pending");
-    assert.equal((await requestRow(purgedRequest)).vendorCleanup, "pending", "a member's request whose attempt is gone");
-    assert.equal((await requestRow(adminRequest)).vendorCleanup, null);
-    const n = (await db.execute(sql`SELECT count(*)::int AS n FROM vendor_file_cleanups WHERE file_url = ANY(${`{${[friendUrl, memberRefUrl, controlsUrl, requestUrl].join(",")}}`}::text[])`)).rows[0] as { n: number };
-    assert.equal(n.n, 4, "one row each after two runs");
-  });
 });

@@ -9,7 +9,7 @@
  * leave in the shared database cannot make this flaky.
  */
 
-import { describe, it, before, after } from "node:test";
+import { describe, it, before, after, mock } from "node:test";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 
@@ -311,12 +311,20 @@ describe("excluded-classes inventory", () => {
   });
 
   it("runs read-only: a write attempted inside its transaction is refused", async () => {
-    await assert.rejects(
-      db.transaction(async (tx) => {
-        await tx.execute(sql`SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY`);
-        await tx.execute(sql`DELETE FROM sessions WHERE sid = ${sids[0]}`);
-      }),
-      (err: Error & { cause?: Error }) => /read-only transaction/.test(err.cause?.message ?? err.message),
-    );
+    // The inventory's own transaction, with a write added at its end.
+    const real = db.transaction.bind(db) as (fn: (tx: Parameters<Parameters<typeof db.transaction>[0]>[0]) => Promise<unknown>) => Promise<unknown>;
+    let refusal = "the write was never attempted";
+    const wrapped = mock.method(db, "transaction", ((fn: Parameters<typeof real>[0]) => real(async (tx) => {
+      const result = await fn(tx);
+      refusal = await tx.execute(sql`DELETE FROM sessions WHERE sid = ${sids[0]}`)
+        .then(() => "the write went through", (err: Error & { cause?: Error }) => err.cause?.message ?? err.message);
+      return result;
+    })) as typeof db.transaction);
+    try {
+      await inventoryExcludedClasses(noLiveKey);
+    } finally {
+      wrapped.mock.restore();
+    }
+    assert.match(refusal, /read-only transaction/);
   });
 });

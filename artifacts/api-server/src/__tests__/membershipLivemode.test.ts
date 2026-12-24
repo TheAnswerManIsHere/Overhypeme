@@ -41,6 +41,8 @@ async function source(userId: string, ref: string, livemode: boolean | null): Pr
   });
 }
 
+// One process runs a whole shard, so a hook at file level would reach every file in it.
+describe("membershipLivemode", () => {
 beforeEach(cleanup);
 after(cleanup);
 
@@ -57,4 +59,5 @@ describe("entitlement sources and the Stripe mode (#454)", () => {
     const refs = (await loadSourceSnapshots(db, userId)).map((s) => s.providerRef).sort();
     assert.deepEqual(refs, [`pi_${PREFIX}same`, `pi_${PREFIX}unmarked`]);
   });
+});
 });
