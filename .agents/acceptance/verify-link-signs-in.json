@@ -51,7 +51,7 @@
       "tests": [
         {
           "file": "artifacts/overhype-me/e2e/acceptance/verifyLinkSignsIn.spec.ts",
-          "title": "Check your email says to click the link and that the window can be closed, with no button to press, and Sign out signs out"
+          "title": "Check your email says to click the link and that the window can be closed, with no button to press"
         }
       ]
     },
@@ -157,11 +157,7 @@
       "tests": [
         {
           "file": "artifacts/overhype-me/e2e/acceptance/verifyLinkSignsIn.spec.ts",
-          "title": "once a link has verified the address, no sign-up link signs anybody in, and one carries on where they are signed in"
-        },
-        {
-          "file": "artifacts/overhype-me/e2e/acceptance/verifyLinkSignsIn.spec.ts",
-          "title": "Check your email says to click the link and that the window can be closed, with no button to press, and Sign out signs out"
+          "title": "Send the link again sends another link, and Sign out signs out"
         }
       ]
     }
