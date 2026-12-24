@@ -136,6 +136,38 @@ Not held any more: that Enter in a field submits the reset-password, admin trace
 and refund-search forms. Each still has a button the keyboard reaches.
 
 
+### Member help, `memberHelp` (2026-12-24): 17 tests became 9
+
+30 faults. 17 tests took 222 seconds of test time on one machine; the 9 take 50.
+
+| Kept, because nothing cheaper notices | Faults |
+|---|---|
+| A tip loads its own words and not the help bundle | the bundle loaded with the page, two ways |
+| A help address reads signed out; an unknown one is not found; an old one opens its new answer, and Back does not bounce | no not-found page; the old address left in the history |
+| A failed help download leaves the page and its draft | the page reloaded |
+| Beside the page help does not block it; on a phone nothing behind it can be reached | always blocking; never blocking; closing when the page is used |
+| In the panel only the help scrolls, by hand, upright and sideways | its scroll removed; the whole frame scrolling; the topic shown twice; the sideways header at full height |
+| On /help an answer lands clear of the pinned bars, at both widths, and adds the right history | landing under them; bars not pinned, or pinned behind the navigation; history missing or repeated |
+
+Three could not fail for part of what they said:
+
+- **The panel was scrolled from code**, which moves a panel a hand cannot. It
+  turns the wheel now.
+- **An unknown help address passed before the page had loaded**, by finding no
+  help page yet. It waits for the not-found page now.
+- **"On a phone help fills the screen" read a label the panel writes about
+  itself.** It asks whether the page behind can be reached now.
+
+Removed: opening help from 26 pages in turn, over a minute (`memberHelpMap.test.ts`
+holds which help each page opens); a suspended account reading help
+(`setup-redirect.test.ts` asserts it now, for every account state); the contact
+category (`MemberHelpView.test.tsx`, `Support.test.tsx`); the panel at two more
+sizes, with the same faults noticed by each; and help in read-only mode, which
+no code of ours treats differently.
+
+Noticed by nothing, before or after: the help page not following Back to a
+section. The browser puts the reader back by itself.
+
 ### Found along the way, not yet settled
 
 - `layoutStep.spec.ts`, 320 px with a public meme, stays green with the
