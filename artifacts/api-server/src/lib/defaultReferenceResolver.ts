@@ -190,9 +190,13 @@ export async function resolveDefaultReferenceUrl(
   return { url, version: meta.version };
 }
 
-/** A fal-fetchable URL for a picture bundled with the app that is not of anyone (an outfit's design, #2281), cached and renewed like the references. */
-export function resolveBundledPictureUrl(cacheKey: string, filePath: string, maxEdgePx: number): Promise<string> {
-  return cachedUpload(cacheKey, async () => uploadReferenceBytes(await fs.readFile(filePath), maxEdgePx));
+/**
+ * A fal-fetchable URL for a picture bundled with the app that is not of anyone (an outfit's design, #2281), cached and
+ * renewed like the references. `assetPath` is under `src/assets`, found from here because the built server keeps its
+ * assets where this file's own path to them leads (`build.mjs`).
+ */
+export function resolveBundledPictureUrl(cacheKey: string, assetPath: string, maxEdgePx: number): Promise<string> {
+  return cachedUpload(cacheKey, async () => uploadReferenceBytes(await fs.readFile(path.join(ASSETS_DIR, assetPath)), maxEdgePx));
 }
 
 /** One upload per key until it is due for renewal; a failed one is forgotten, so a later request tries again. */

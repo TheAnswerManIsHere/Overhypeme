@@ -2,13 +2,10 @@
  * @purpose PROTOTYPE (Issue #2281; plan PLAN_VIRTUAL_OUTFITS.md): the outfits we designed that the star of an Overhype can wear. The server's one list, which of them a photo can wear, and the wording that puts one on. A request names an outfit by id only; what is drawn from it is frozen on the picture's render controls (`FrozenOutfit`), so every later step reads it there. Never offered on a published deployment.
  * @subsystem visual-pipeline
  */
-import path from "node:path";
-import { fileURLToPath } from "node:url";
 import { isPublishedDeployment } from "../env";
 import { resolveBundledPictureUrl } from "../defaultReferenceResolver";
 import type { FrozenOutfit } from "../imagePrompt/outfitRule";
 
-const OUTFITS_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../assets/outfits");
 /** The design at the size the engines are priced for, as the star's photo is. */
 const OUTFIT_MAX_EDGE_PX = 1024;
 
@@ -44,6 +41,6 @@ export function offeredOutfit(id: string): Outfit | null {
 }
 
 export async function freezeOutfit(outfit: Outfit): Promise<FrozenOutfit> {
-  const imageUrl = await resolveBundledPictureUrl(`outfit:${outfit.id}@${outfit.version}`, path.join(OUTFITS_DIR, `${outfit.id}.jpg`), OUTFIT_MAX_EDGE_PX);
+  const imageUrl = await resolveBundledPictureUrl(`outfit:${outfit.id}@${outfit.version}`, `outfits/${outfit.id}.jpg`, OUTFIT_MAX_EDGE_PX);
   return { id: outfit.id, imageUrl, lettering: outfit.lettering === true };
 }
