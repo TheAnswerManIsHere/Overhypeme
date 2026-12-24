@@ -73,6 +73,8 @@ async function row(id: string) {
 const correct = (sid: string, id: string, dateOfBirth: unknown) =>
   request(createApp()).post(`/api/admin/users/${id}/correct-date-of-birth`).set("authorization", `Bearer ${sid}`).send({ dateOfBirth });
 
+// One process runs a whole shard, so a hook at file level would reach every file in it.
+describe("phase14.ageCorrection", () => {
 before(async () => {
   delete process.env.TURNSTILE_SECRET_KEY;
   await db.delete(usersTable).where(like(usersTable.id, `${PREFIX}%`));
@@ -180,4 +182,5 @@ describe("POST /api/admin/users/:id/correct-date-of-birth", () => {
     const state = await request(app).get("/api/auth/onboarding").set("authorization", `Bearer ${sid}`);
     assert.equal(state.body.dateOfBirth, null);
   });
+});
 });

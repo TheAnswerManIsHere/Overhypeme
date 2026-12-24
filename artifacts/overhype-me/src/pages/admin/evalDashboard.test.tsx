@@ -205,10 +205,16 @@ describe("the Eval page", () => {
       expect((screen.getByTestId("wizard-gag-601") as HTMLInputElement).checked).toBe(true);
     });
     expect((screen.getByTestId("wizard-next") as HTMLButtonElement).disabled).toBe(false);
-    fireEvent.click(screen.getByTestId("wizard-gag-601")); // a deliberate untick stays unticked
-    expect((screen.getByTestId("wizard-gag-601") as HTMLInputElement).checked).toBe(false);
+    // Another gag in place of the default. Coming back to this step reads every fact's gags again, and the choice stays.
+    fireEvent.click(screen.getByTestId("wizard-gag-502"));
+    fireEvent.click(screen.getByTestId("wizard-gag-501"));
+    next();
+    expect(screen.queryByTestId("wizard-gags")).toBeNull();
+    fireEvent.click(screen.getByTestId("wizard-back"));
+    expect((await screen.findByTestId("wizard-gag-502") as HTMLInputElement).checked).toBe(true);
     await act(async () => { await new Promise((r) => setTimeout(r, 20)); });
-    expect((screen.getByTestId("wizard-gag-601") as HTMLInputElement).checked).toBe(false);
+    expect((screen.getByTestId("wizard-gag-501") as HTMLInputElement).checked).toBe(false);
+    expect((screen.getByTestId("wizard-gag-601") as HTMLInputElement).checked).toBe(true);
   });
 
   it("warns above fifty images", async () => {

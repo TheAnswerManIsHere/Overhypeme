@@ -52,6 +52,8 @@ async function sent(tx: Parameters<Parameters<typeof db.transaction>[0]>[0], fac
   await tx.insert(factOfTheDaySendsTable).values({ sendDay: day, factId, queued: 1, skipped: 0 });
 }
 
+// One process runs a whole shard, so a hook at file level would reach every file in it.
+describe("phase12.factOfTheDay", () => {
 describe("the day's fact: no repeat within 30 days", () => {
   const DAY = "2027-06-30";
 
@@ -179,4 +181,5 @@ describe("the Fact of the Day email", () => {
 after(async () => {
   // Every row these tests wrote was rolled back; this is a backstop for a failure mid-test.
   await db.delete(factsTable).where(sql`${factsTable.text} LIKE ${P + "%"}`);
+});
 });

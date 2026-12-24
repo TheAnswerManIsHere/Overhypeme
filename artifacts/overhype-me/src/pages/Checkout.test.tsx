@@ -226,7 +226,7 @@ describe("the checkout page", () => {
     await waitFor(() => expect(window.location.pathname).toBe("/pricing"));
     expect(window.location.search).toBe("?pack=success&session_id=cs_9");
     expect(starts()).toHaveLength(0);
-    expect(screen.queryByTestId("checkout-stripe-form")).toBeNull();
+    expect(form.props, "no payment form was drawn on the way").toBeNull();
   });
 
   describe("arrived from a page inside the app", () => {

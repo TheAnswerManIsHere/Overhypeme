@@ -81,6 +81,8 @@ let app: Express;
 let admin: string;
 let adminSid: string;
 
+// One process runs a whole shard, so a hook at file level would reach every file in it.
+describe("adminMemberSupport", () => {
 before(async () => {
   app = makeApp();
   admin = await member({ isAdmin: true, displayName: `Admin ${RUN}` });
@@ -313,4 +315,5 @@ describe("retired routes", () => {
     const setPw = await asAdmin(request(app).post("/admin/users/set-password").send({ userId: id, password: "a-new-password-1234" }));
     assert.equal(setPw.status, 404);
   });
+});
 });

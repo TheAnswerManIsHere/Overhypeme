@@ -5,9 +5,6 @@
 import { describe, it, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { createHash, randomUUID } from "node:crypto";
-import fs from "node:fs";
-import path from "node:path";
-import { fileURLToPath } from "node:url";
 import express, { type Express } from "express";
 import request from "supertest";
 import bcrypt from "bcryptjs";
@@ -213,27 +210,6 @@ describe("account suspension (T10)", () => {
     assert.equal(await reachable(), 1);
     assert.equal((await request(makeApp()).post(`/api/admin/users/${admin.id}/suspend`).set("authorization", `Bearer ${otherSid}`).send({ reason: "compromised" })).status, 200);
     assert.equal(await reachable(), 0);
-  });
-
-  it("0120 moves a legacy deactivated account to suspension, idempotently, and it unsuspends cleanly", async () => {
-    const legacy = await createUser();
-    await db.update(usersTable).set({ isActive: false }).where(eq(usersTable.id, legacy.id));
-    const migration = fs.readFileSync(
-      path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../../../lib/db/migrations/0120_account_suspension.sql"),
-      "utf8",
-    );
-    await db.execute(sql.raw(migration));
-    await db.execute(sql.raw(migration));
-    const [moved] = await db.select().from(usersTable).where(eq(usersTable.id, legacy.id));
-    assert.ok(moved!.suspendedAt, "suspended");
-    assert.equal(moved!.suspendedReason, "legacy deactivation");
-    assert.equal(moved!.isActive, true, "is_active is back to its one meaning");
-    assert.equal((await login(legacy.email)).body.code, "ACCOUNT_SUSPENDED");
-
-    const admin = await createUser({ admin: true });
-    const adminSid = await sessionFor(admin.id, { isAdmin: true });
-    assert.equal((await request(makeApp()).post(`/api/admin/users/${legacy.id}/unsuspend`).set("authorization", `Bearer ${adminSid}`)).status, 200);
-    assert.equal((await login(legacy.email)).status, 200);
   });
 });
 

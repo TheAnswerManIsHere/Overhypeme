@@ -112,6 +112,8 @@ async function cleanup() {
   await db.delete(usersTable).where(like(usersTable.id, `${USER_PREFIX}%`));
 }
 
+// One process runs a whole shard, so a hook at file level would reach every file in it.
+describe("routes.memes", () => {
 before(cleanup);
 after(cleanup);
 
@@ -314,4 +316,5 @@ describe("DELETE /memes/:slug", () => {
     const [row] = await db.select().from(memesTable).where(eq(memesTable.id, meme.id));
     assert.ok(row.deletedAt);
   });
+});
 });

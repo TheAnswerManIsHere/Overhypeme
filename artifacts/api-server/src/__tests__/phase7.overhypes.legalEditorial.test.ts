@@ -34,6 +34,8 @@ const accepted = async (id: string) =>
   (await db.select({ ok: legalAcceptedExpr() }).from(usersTable).where(eq(usersTable.id, id)))[0]!.ok;
 const rows = (id: string) => db.select().from(legalAcceptancesTable).where(eq(legalAcceptancesTable.userId, id));
 
+// One process runs a whole shard, so a hook at file level would reach every file in it.
+describe("phase7.overhypes.legalEditorial", () => {
 after(async () => {
   await db.delete(legalAcceptancesTable).where(inArray(legalAcceptancesTable.userId, ids));
   await db.delete(usersTable).where(inArray(usersTable.id, ids));
@@ -66,4 +68,5 @@ describe("an editorial legal version asks nobody again (Q24: 2)", () => {
     const id = await account("2026-11-20.2");
     assert.equal(await accepted(id), false);
   });
+});
 });

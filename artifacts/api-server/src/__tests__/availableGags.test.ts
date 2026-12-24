@@ -47,6 +47,8 @@ async function liveFact(...scenes: string[]): Promise<{ factId: number; gagIds: 
 
 const scenes = async (factId: number) => (await availableGags(factId)).map((g) => g.content.coreSceneOverride);
 
+// One process runs a whole shard, so a hook at file level would reach every file in it.
+describe("availableGags", () => {
 before(async () => {
   adminId = `t-avail-${RUN}`;
   await db.insert(usersTable).values({ id: adminId, email: `${adminId}@test.local`, isAdmin: true, membershipTier: "legendary" });
@@ -134,4 +136,5 @@ describe("resolveOfferedGag: the one way a non-moderator caller picks a gag", ()
     await assert.rejects(() => resolveOfferedGag(factId, null), GagNotAvailableError, "a fact that is not live offers nothing");
     assert.ok(gagIds.length === 1 && (await db.select().from(factGagsTable).where(and(eq(factGagsTable.factId, factId)))).length === 2);
   });
+});
 });

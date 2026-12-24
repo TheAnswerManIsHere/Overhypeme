@@ -43,6 +43,7 @@ import { memeKey } from "../lib/storageKeys.js";
 import { photoBackgrounds, solidJpeg } from "./helpers/photoBackground.js";
 import { acceptCurrentLegal } from "./helpers/legalAcceptance.js";
 import { joinBySeedInvite } from "./helpers/seedInvite.js";
+import { unmarkedPictures } from "./helpers/unmarkedPictures.js";
 
 const PREFIX = "t-p5del-";
 const PASSWORD = "correct horse battery staple";
@@ -127,6 +128,7 @@ async function cleanup(): Promise<void> {
 }
 
 describe("the account deletion state machine (T3)", () => {
+  unmarkedPictures();
   const photos = photoBackgrounds();
   let factId: number;
 

@@ -80,6 +80,8 @@ async function actions(factId: number, action: string) {
   return db.select().from(adminActionsTable).where(and(eq(adminActionsTable.factId, factId), eq(adminActionsTable.action, action)));
 }
 
+// One process runs a whole shard, so a hook at file level would reach every file in it.
+describe("routes.adminFactSheet", () => {
 before(async () => {
   adminId = `${USER_PREFIX}${randomUUID()}`;
   await db.insert(usersTable).values({ id: adminId, email: `${adminId}@test.local`, displayName: "Sheet Admin", membershipTier: "registered", isAdmin: true });
@@ -217,4 +219,5 @@ describe("PUT /admin/facts/:id/humor-note", () => {
     const staged = await stagingFact();
     assert.equal((await request(app).put(`/api/admin/facts/${staged}/humor-note`).send({ text: "Note." })).status, 404);
   });
+});
 });

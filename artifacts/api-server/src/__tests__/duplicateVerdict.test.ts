@@ -97,6 +97,8 @@ async function review(text: string, extra: Partial<typeof pendingReviewsTable.$i
 }
 const reviewRow = async (id: number) => (await db.select().from(pendingReviewsTable).where(eq(pendingReviewsTable.id, id)))[0]!;
 
+// One process runs a whole shard, so a hook at file level would reach every file in it.
+describe("duplicateVerdict", () => {
 before(async () => {
   adminId = `${USER_PREFIX}admin`;
   userId = `${USER_PREFIX}user`;
@@ -431,4 +433,5 @@ describe("the routes", () => {
     assert.equal(row.duplicateOutcome, "unavailable");
     assert.match(row.submittedText, /after the edit/);
   });
+});
 });
