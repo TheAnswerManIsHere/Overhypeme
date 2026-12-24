@@ -246,12 +246,28 @@ test("asking for a change needs proof, emails both addresses, and the link chang
 });
 
 test("a sixth change request within the hour is refused", async ({ page }) => {
-  await newMember(page);
+  const email = await newMember(page);
+  /** Moves this member's own count of requests back, in the stack's marked test database. */
+  const minutesPass = (minutes: number): void => {
+    const moved = sql(
+      `UPDATE rate_limit_counters SET expires_at = expires_at - make_interval(mins => :'minutes'::int)
+        WHERE key_raw LIKE 'rl|users.email-change|%' || (SELECT id FROM users WHERE email = :'email') || '%' RETURNING 1;`,
+      { minutes: String(minutes), email },
+    );
+    expect(moved, "this member's one count was moved").toBe("1");
+  };
 
   await obligation("MNC-3", async () => {
     for (let i = 1; i <= 5; i++) await requestChange(page, address(`request${i}`));
     await submitChange(page, address("sixth"));
     await expect(page.getByText(/too many email change requests/i)).toBeVisible();
+    // An hour, no less and no more: still refused close to its end, and allowed once it is over.
+    minutesPass(55);
+    const answered = page.waitForResponse((r) => r.request().method() === "PATCH" && new URL(r.url()).pathname === "/api/users/me");
+    await submitChange(page, address("early"));
+    expect((await answered).status(), "55 minutes on").toBe(429);
+    minutesPass(5);
+    await requestChange(page, address("later"));
   });
 });
 
