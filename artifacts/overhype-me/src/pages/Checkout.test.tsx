@@ -14,6 +14,8 @@ const form = vi.hoisted(() => ({ props: null as null | { clientSecret: string; o
 vi.mock("@workspace/replit-auth-web", () => ({ useAuth: () => auth.value }));
 const toast = vi.hoisted(() => vi.fn());
 vi.mock("@/hooks/use-toast", () => ({ toast }));
+const trackUpgradeOnce = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/analytics", async (original) => ({ ...(await original<object>()), trackUpgradeOnce }));
 const replace = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/navigation", () => ({ pageNavigation: { go: vi.fn(), replace } }));
 vi.mock("@/components/layout/Layout", () => ({ Layout: ({ children }: { children: ReactNode }) => <div>{children}</div> }));
@@ -59,6 +61,7 @@ beforeEach(() => {
   window.localStorage.clear();
   window.sessionStorage.clear();
   toast.mockClear();
+  trackUpgradeOnce.mockClear();
   replace.mockClear();
   calls = [];
   routes = { "/api/stripe/config": { body: { publishableKey: "pk_test_x" } } };
@@ -238,6 +241,7 @@ describe("the checkout page", () => {
       render(<Checkout />);
       await waitFor(() => expect(here()).toBe(from));
       expect(auth.value.refreshUser).toHaveBeenCalledTimes(1);
+      expect(trackUpgradeOnce.mock.calls, "the upgrade is counted, by its checkout").toEqual([["cs_1"]]);
       await waitFor(() => expect(toast).toHaveBeenCalledWith(expect.objectContaining({ description: "You're Legendary." })));
       expect(window.localStorage.getItem("overhype.hypiumArriving")).toBeNull();
     });
