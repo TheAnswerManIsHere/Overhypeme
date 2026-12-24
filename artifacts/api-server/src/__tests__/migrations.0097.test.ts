@@ -356,6 +356,15 @@ describe("migration 0097 — database behaviour (skipped when DATABASE_URL is un
     pool = mod.pool as unknown as Pool;
     ncmecAuditBoundaryStatus = mod.ncmecAuditBoundaryStatus;
     NCMEC_AUDIT_LOG_GUARD_FN_BODY = mod.NCMEC_AUDIT_LOG_GUARD_FN_BODY;
+    // A suite that ran before this one on the same database leaves its audit
+    // rows, which nothing may delete. One with an action added since 0097 makes
+    // every re-run of 0097's action check fail, and which suites those are
+    // changes whenever a test file is added. This suite starts from an empty
+    // log. One query, so one transaction: the guards are never left off.
+    await pool.query(`ALTER TABLE ncmec_safety_audit_log DISABLE TRIGGER USER;
+      DELETE FROM ncmec_safety_audit_log;
+      ALTER TABLE ncmec_safety_audit_log ENABLE ALWAYS TRIGGER ncmec_safety_audit_log_no_mutate;
+      ALTER TABLE ncmec_safety_audit_log ENABLE ALWAYS TRIGGER ncmec_safety_audit_log_no_truncate;`);
   });
 
   after(async () => {
@@ -1655,6 +1664,10 @@ describe("migration 0097 — database behaviour (skipped when DATABASE_URL is un
     await client.query(`DROP FUNCTION IF EXISTS ncmec_safety_audit_log_append_only()`);
     await client.query(`DROP FUNCTION IF EXISTS ncmec_reports_link_quarantine()`);
     await client.query(`DROP TABLE IF EXISTS ncmec_safety_audit_log`);
+    // Rows another suite left can hold values added since, which the old rules
+    // below and 0097's own refuse. Every caller rolls back, so they return.
+    await client.query(`DELETE FROM ncmec_reports`);
+    await client.query(`DELETE FROM quarantined_memes`);
     await client.query(`DROP INDEX IF EXISTS "UQ_ncmec_reports_quarantine"`);
     await client.query(`DROP INDEX IF EXISTS "IDX_ncmec_failed_unalerted"`);
     await client.query(`DROP INDEX IF EXISTS "IDX_ncmec_nonfinal"`);
