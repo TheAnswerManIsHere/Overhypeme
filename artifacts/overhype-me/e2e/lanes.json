@@ -256,7 +256,7 @@
     },
     "adminBillingSync.spec.ts": {
       "lane": "serial",
-      "reason": "Runs the one global Stripe sync (a single flight, its status and stamps, and a failed sync it leaves recorded), and asserts the page's member counts equal the API's, which another spec's sign-ups and grants would move between the two reads.",
+      "reason": "Runs the one global Stripe sync (a single flight, its status and stamps), and asserts the page's member counts equal the API's, which another spec's sign-ups and grants would move between the two reads.",
       "jobs": [
         "billing",
         "csp"
@@ -328,13 +328,6 @@
       "jobs": [
         "auth",
         "csp-auth"
-      ]
-    },
-    "bubbleSpeakers.spec.ts": {
-      "lane": "parallel",
-      "reason": "Writes nothing the server keeps: its data is stubbed in the browser or only read, as a visitor or the dev admin.",
-      "jobs": [
-        "surfaces"
       ]
     },
     "builderCaptionSliders.spec.ts": {
@@ -434,13 +427,6 @@
       "reason": "Stand-in pages of its own; it asks the server for nothing.",
       "jobs": [
         "smoke"
-      ]
-    },
-    "comparisonJudging.spec.ts": {
-      "lane": "parallel",
-      "reason": "Writes nothing the server keeps: its data is stubbed in the browser or only read, as a visitor or the dev admin.",
-      "jobs": [
-        "surfaces"
       ]
     },
     "dashboardLinks.spec.ts": {
@@ -549,28 +535,7 @@
         "surfaces"
       ]
     },
-    "moderationHumorNote.spec.ts": {
-      "lane": "parallel",
-      "reason": "Writes nothing the server keeps: its data is stubbed in the browser or only read, as a visitor or the dev admin.",
-      "jobs": [
-        "surfaces"
-      ]
-    },
     "moderationKeyboard.spec.ts": {
-      "lane": "parallel",
-      "reason": "Writes nothing the server keeps: its data is stubbed in the browser or only read, as a visitor or the dev admin.",
-      "jobs": [
-        "surfaces"
-      ]
-    },
-    "moderationReading.spec.ts": {
-      "lane": "parallel",
-      "reason": "Writes nothing the server keeps: its data is stubbed in the browser or only read, as a visitor or the dev admin.",
-      "jobs": [
-        "surfaces"
-      ]
-    },
-    "moderationTestRenders.spec.ts": {
       "lane": "parallel",
       "reason": "Writes nothing the server keeps: its data is stubbed in the browser or only read, as a visitor or the dev admin.",
       "jobs": [

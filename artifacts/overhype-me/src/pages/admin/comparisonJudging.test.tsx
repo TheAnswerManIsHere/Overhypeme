@@ -83,7 +83,7 @@ describe("ComparisonJudging", () => {
     const images = await screen.findByTestId("judging-images");
     expect(screen.getByTestId("judging-progress").textContent).toMatch(/0 of 3 judged · 2 ready to judge/);
     expect(screen.getByTestId("judging-fact").textContent).toMatch(/Alex lifts a mountain/);
-    expect(images.querySelectorAll("img")).toHaveLength(2);
+    expect([...images.querySelectorAll("img")].map((i) => i.getAttribute("src"))).toEqual(["aaaaaaaaaaaaaaaa", "bbbbbbbbbbbbbbbb"].map((t) => `/api/admin/comparison/panels/1/images/${t}`));
     expect(images.textContent).toMatch(/^A.*B/);
     expect(screen.queryByTestId("judging-face-A")).toBeNull(); // text-to-image: no face to mark
     expect(screen.queryByTestId("judging-style-A")).toBeNull(); // no look style: no style to mark
@@ -138,10 +138,10 @@ describe("ComparisonJudging", () => {
     expect(screen.queryByTestId("judging-save")).toBeNull();
   });
 
-  it("re-opens a judged panel with its saved scores, and saves only a change", async () => {
+  it("re-opens a judged panel with its saved scores and face marks, and saves only a change", async () => {
     picks = {
       1: { ratings: { aaaaaaaaaaaaaaaa: 2, bbbbbbbbbbbbbbbb: 4 }, faceMismatchTokens: [], judgedAt: "2026-11-07T00:00:00Z" },
-      2: { ratings: { cccccccccccccccc: 3, dddddddddddddddd: 3 }, faceMismatchTokens: [], judgedAt: "2026-11-07T00:00:00Z" },
+      2: { ratings: { cccccccccccccccc: 3, dddddddddddddddd: 3 }, faceMismatchTokens: ["dddddddddddddddd"], judgedAt: "2026-11-07T00:00:00Z" },
     };
     vi.stubGlobal("fetch", routeFetch());
     render(<ComparisonJudging params={{ setId: "7" }} />);
@@ -154,6 +154,8 @@ describe("ComparisonJudging", () => {
     expect((screen.getByTestId("judging-save") as HTMLButtonElement).disabled).toBe(false);
     fireEvent.click(screen.getByTestId("judging-score-A-2")); // back to what was saved
     expect((screen.getByTestId("judging-save") as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.click(screen.getByTestId("judging-next"));
+    expect(["A", "B"].map((l) => (screen.getByTestId(`judging-face-${l}`) as HTMLInputElement).checked)).toEqual([false, true]);
   });
 
   it("refreshes while images render, keeping the panel and an unsaved score", async () => {
