@@ -78,6 +78,64 @@ that does not depend on it. Not held any more: a visitor who lands on a shared
 meme, leaves and comes *back* to it is asked there. If that broke, every
 ordinary page would still ask.
 
+### Making an Overhype, `aiPictureFlow` (2026-12-24): 16 tests became 11
+
+37 faults. 16 tests took 205 seconds of test time on one machine; the 11 take
+113.
+
+| Kept, because nothing cheaper notices | Faults |
+|---|---|
+| Fact page to Overhype to its own page to a meme that keeps its shape and the pet's name | either page's onward link; the shape sent; the hand-off's shape, name or whole |
+| A stored photo of a friend, then a meme on it drawn from the unmarked picture | the marked picture used |
+| A fresh meme starts on Horizontal; the Overhypes tab opens | another shape first; the tab does nothing |
+| Signed out, Overhype me and Fact of the Day's "Overhype It" are Create account, and come back | no gate; the way back lost |
+| "Overhype It" opens a member's page on Someone Else | the link's choice ignored |
+| The hero picture opens large | the tap does nothing |
+| Example pictures show whole | cropped |
+| An older picture's label stays on its corner, and the picture fills its space | label moved, or tied to the row; picture sized past the window |
+| "Send this to a friend" opens the share window once, about the recipient, linking to the fact | never opens; opens again; tags lost; sender's or no fact; wrong link |
+| On a phone, a long fact's share window scrolls to *Next* by hand | its scroll removed |
+
+One of the 16 could not fail: **the phone share window was scrolled from code**,
+which moves a window a hand cannot. It turns the wheel now.
+
+Removed or merged: a visitor's view of an Overhype and the private page
+(`OverhypePage.test.tsx` notices both faults); a new photo of a friend (five
+faults, every one also noticed by a unit test); Fact of the Day's buttons tried
+separately signed in and signed out, with the same faults noticed by each. The
+member tests share one sign-in where each made its own.
+
+### Keyboard journeys, `a11yJourneys` (2026-12-24): 33 tests became 14
+
+28 faults. A button acts on Enter and Space because the browser turns both into
+a click, and the page guard already proves Tab reaches every control, so most of
+the 33 proved the browser. What only a browser caught is where *our code* puts
+focus after a key is pressed:
+
+| Kept, because nothing cheaper notices | Faults |
+|---|---|
+| Support, forgot password, report, counter-notice, set-up and unsubscribe: focus goes to the result when the form that had it is gone | each page's own hand-over removed |
+| Saving a name: focus comes back to a button that was off while it saved | the site-wide keeper not started |
+| Submitting a fact: backing out returns to the wording | the return removed |
+| The name sheet, the help panel and a Report window give focus back, and a page a link opens keeps it | each return removed; focus taken back from the new page |
+| Escape in the meme builder and on a feed card with a window open in it | Escape not answered |
+| Signing in with Enter from the password | Enter not answered |
+
+What the other 19 stood for, cheaper:
+
+- **An action put on a press instead of a click, or a tab group with no arrow
+  keys**, on every screen: `src/__tests__/keyboardHandlers.guard.test.ts` reads
+  the source. It found one group no journey reached, the admin Stripe-account
+  tabs, and that is fixed.
+- **The image-comparison wizard's step** taking focus: the journey could not
+  tell; `evalDashboard.test.tsx` asserts it.
+- The same form on a second screen, the same save slowed two ways, and the help
+  panel at a second width caught nothing more.
+
+Not held any more: that Enter in a field submits the reset-password, admin trace
+and refund-search forms. Each still has a button the keyboard reaches.
+
+
 ### Found along the way, not yet settled
 
 - `layoutStep.spec.ts`, 320 px with a public meme, stays green with the

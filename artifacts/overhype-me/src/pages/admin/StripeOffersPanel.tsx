@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/Button";
 import { BusyLabel } from "@/components/ui/BusyLabel";
 import { Input } from "@/components/ui/Input";
 import { formatAmount } from "@/components/subscriptionHelpers";
+import { rovingKeys, rovingTabIndex } from "@/lib/rovingFocus";
 
 export interface Target {
   target: "test" | "live";
@@ -187,14 +188,15 @@ export function StripeOffersPanel({ onActiveComparison }: { onActiveComparison?:
       {!targets && !error && <BusyLabel>Listing the Stripe accounts…</BusyLabel>}
 
       {targets && (
-        <div className="flex flex-wrap items-center gap-2" role="tablist" aria-label="Stripe account">
-          {targets.map((t) => (
+        <div className="flex flex-wrap items-center gap-2" role="tablist" onKeyDown={rovingKeys} aria-label="Stripe account">
+          {targets.map((t, i) => (
             <Button
               key={t.target}
               variant={t.target === selected ? "primary" : "outline"}
               size="sm"
               role="tab"
               aria-selected={t.target === selected}
+              tabIndex={rovingTabIndex(selected ? t.target === selected : i === 0)}
               onClick={() => { setSelected(t.target); if (!results[t.target]) void compare(t.target); }}
             >
               {targetWords(t)}{t.active ? " · selling now" : ""}

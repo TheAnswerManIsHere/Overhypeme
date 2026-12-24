@@ -3,21 +3,20 @@
  * fact page → "Overhype me" → the Overhype page → its own page → "Turn this
  * into a meme" → the builder, with the Overhype, its shape and the pet's name.
  * Also: the pet line and no person-or-pet question; one gag hides the
- * interpretations; the builder's picker tabs and the empty Overhypes link; a
- * visitor's view of a public Overhype; the private page; a signed-out visitor
- * reaching the sign-up panel from "Overhype me".
+ * interpretations; the builder's picker tabs; a signed-out visitor reaching
+ * the sign-up panel from "Overhype me"; Fact of the Day's two buttons. A
+ * visitor's view of an Overhype and the private page are
+ * `src/pages/OverhypePage.test.tsx`'s. What each test was seen to catch is in
+ * docs/tests/BROWSER_TEST_PROOF.md.
  *
  * What a screen shows for a given API answer is asserted here, against typed
  * stubs (the CI dev stack has no facts, gags or AI doubles); whether the API
  * gives that answer is held by the API suite (`phase7.memberPictures.test.ts`,
  * `phase7.overhypes.*.test.ts`).
  */
-import path from "node:path";
-import { fileURLToPath } from "node:url";
-import { confirmPhoto } from "./helpers/photoConfirmation";
-import { expect, test, type Page } from "@playwright/test";
-import { NO_REACTIONS, factDetail, stubPublicFacts } from "./helpers/apiStubs";
-import { PAID_ACCOUNT, TEST_ACCOUNT_PASSWORD, signInThroughForm } from "./helpers/testAccounts";
+import { expect, test } from "@playwright/test";
+import { factDetail, stubPublicFacts } from "./helpers/apiStubs";
+import { signedIn } from "./a11y/open";
 import { seedIdentity } from "./helpers/identity";
 import { FACT_ID, FACT_TEXT, SLUG, PIXEL, SOMEONE_ELSE_OFFERED, TICK, json, overhypePage, stubOverhypes, upload } from "./helpers/overhypeStubs";
 import { expectPictureFillsItsSpace } from "./helpers/itemPage";
@@ -25,11 +24,9 @@ import { anyLineOf } from "./helpers/voiceLines";
 import { boxOf } from "./helpers/box";
 import { keptMeme } from "./helpers/memeDraft";
 
-const FRIEND_PHOTO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "capture/fixtures/framing-chart.jpg");
-
 // Square throughout (plan PLAN_LAYOUT_STEP.md, T-5): it differs from both screens' defaults, so a silent fallback fails.
 test("fact page → Overhype me → its own page → Turn this into a meme: the builder opens with the Overhype, its shape and the pet's name", async ({ page }) => {
-  await signInThroughForm(page, PAID_ACCOUNT.email, TEST_ACCOUNT_PASSWORD);
+  await signedIn(page, "paid");
   await stubPublicFacts(page, { facts: [factDetail({ id: FACT_ID, text: FACT_TEXT, canOverhype: true })] });
   const { commands, finish } = await stubOverhypes(page);
 
@@ -81,8 +78,8 @@ test("fact page → Overhype me → its own page → Turn this into a meme: the 
   await expect(page.getByTestId("aspect-square")).toHaveAttribute("aria-checked", "true");
 });
 
-test("the builder's picker has Photos and Overhypes tabs; an empty Overhypes tab links to the Overhype page", async ({ page }) => {
-  await signInThroughForm(page, PAID_ACCOUNT.email, TEST_ACCOUNT_PASSWORD);
+test("a fresh meme starts on Horizontal and on Photos, and the Overhypes tab opens", async ({ page }) => {
+  await signedIn(page, "paid");
   await stubPublicFacts(page, { facts: [factDetail({ id: FACT_ID, text: FACT_TEXT, canOverhype: true })] });
   await stubOverhypes(page);
   await page.goto(`/facts/${FACT_ID}/meme`);
@@ -92,26 +89,6 @@ test("the builder's picker has Photos and Overhypes tabs; an empty Overhypes tab
   await page.getByTestId("picker-tab-overhypes").click();
   // A rotating voice line: any of its lines may show (Issue #1877).
   await expect(page.getByTestId("overhypes-empty")).toHaveText(anyLineOf("builderNoOverhype"));
-  await page.getByTestId("overhypes-empty-link").click();
-  await expect(page).toHaveURL(new RegExp(`/facts/${FACT_ID}/overhype$`));
-});
-
-test("a visitor sees a public Overhype and its share options, nothing of the owner's; someone else's private one says only that it is private", async ({ page }) => {
-  await page.route(/\/api\/overhypes\/[^/]+\/image/, (r) => r.fulfill({ status: 200, contentType: "image/png", body: PIXEL }));
-  await page.route(new RegExp(`/api/overhypes/${SLUG}$`), (r) => json(r, overhypePage(false)));
-  await page.route(/\/api\/overhypes\/secret01$/, (r) => json(r, { private: true, error: "This Overhype is private" }, 403));
-  await page.goto(`/o/${SLUG}`);
-  await expect(page.getByTestId("overhype-image")).toBeVisible();
-  await expect(page.getByTestId("overhype-share")).toBeVisible();
-  await expect(page.getByText("Overhyped by Pat")).toBeVisible();
-  await expect(page.getByTestId("overhype-owner")).toHaveCount(0);
-
-  await page.goto("/o/secret01");
-  await expect(page.getByTestId("overhype-private")).toBeVisible();
-  // Signed out, its Sign in returns here afterwards.
-  await expect(page.getByTestId("overhype-private-sign-in")).toHaveAttribute("href", "/login?from=%2Fo%2Fsecret01");
-  await expect(page.getByText("This Overhype is private")).toBeVisible();
-  await expect(page.getByTestId("overhype-image")).toHaveCount(0);
 });
 
 test("a signed-out visitor's Overhype me goes straight to Create account (Issue #1731, version 3); every fact's page shows Overhype me and Make a meme, its card has no small Make a meme, and a fact with nothing to draw offers a meme instead (#1350)", async ({ page }) => {
@@ -163,7 +140,7 @@ test("a signed-out visitor sees the fact page's hero card with its picture, no s
 });
 
 test("Fact Visual Interpretations show each example image whole, whatever its shape (#1351)", async ({ page }) => {
-  await signInThroughForm(page, PAID_ACCOUNT.email, TEST_ACCOUNT_PASSWORD);
+  await signedIn(page, "paid");
   await stubPublicFacts(page, { facts: [factDetail({ id: FACT_ID, text: FACT_TEXT, canOverhype: true })] });
   await stubOverhypes(page);
   // Two gags, so the section shows: a tall portrait example and a wide landscape one.
@@ -194,54 +171,8 @@ test("Fact Visual Interpretations show each example image whole, whatever its sh
   }
 });
 
-test("Someone Else (plan PLAN_OVERHYPE_WHO.md): their full name and pronouns, a new friend's photo and the confirmation, carried into the meme", async ({ page }) => {
-  await signInThroughForm(page, PAID_ACCOUNT.email, TEST_ACCOUNT_PASSWORD);
-  await stubPublicFacts(page, { facts: [factDetail({ id: FACT_ID, text: FACT_TEXT, canOverhype: true })] });
-  const { commands, finish } = await stubOverhypes(page);
-  // Registered after the shared stubs, so these answer first: the friend's photo shows a person.
-  const uploads: string[] = [];
-  await page.route(/\/api\/storage\/upload-meme/, (r) => {
-    uploads.push(r.request().url());
-    return json(r, { objectPath: "/objects/uploads/friend.jpg", width: 800, height: 800, isLowRes: false, fileSizeBytes: 1 });
-  });
-  await page.route(/\/api\/users\/me\/uploads\/subject-check/, (r) => json(r, { path: "/objects/uploads/friend.jpg", subjectCheck: { state: "checked", subject: "person" } }));
-  await page.route(new RegExp(`/api/overhypes/${SLUG}$`), (r) => json(r, {
-    ...overhypePage(true), factText: "Mary Jane out-lifted the forklift.", drawnAs: { name: "Mary Jane", pronouns: "she/her" },
-  }));
-
-  await page.goto(`/facts/${FACT_ID}/overhype`);
-  await expect(page.getByText("Who are we Overhyping?")).toBeVisible();
-  await expect(page.getByTestId("ai-picture-who-me")).toHaveAttribute("aria-checked", "true");
-  await expect(page.getByText(/A photo of you or your pet/)).toHaveCount(0);
-  await page.getByTestId("ai-picture-who-someone").click();
-  await expect(page.getByText("What name and pronoun should we use?")).toBeVisible();
-  await page.getByTestId("ai-picture-someone-name").fill("Mary Jane");
-  await page.getByTestId("ai-picture-someone-pronouns").selectOption("she/her");
-  await expect(page.getByTestId("ai-picture-fact")).toHaveText("Mary Jane out-lifted the forklift.");
-  // The stored photos come first (PLAN_OVERHYPE_WHO_2.md); a new photo is the second tab.
-  await page.getByRole("button", { name: "Upload new" }).click();
-  // A photo that meets the minimum photo size (plan PLAN_MIN_PHOTO_SIZE.md): the browser measures a picked file before it is sent.
-  await page.getByTestId("ai-picture-friend-input").setInputFiles(FRIEND_PHOTO);
-  await confirmPhoto(page);
-  await expect(page.getByTestId("ai-picture-consent")).toHaveText(TICK.person);
-  expect(uploads.some((u) => u.includes("purpose=friend"))).toBe(true);
-  await expect(page.getByTestId("ai-picture-confirm")).toBeDisabled();
-  await page.getByTestId("ai-picture-consent-box").check();
-  await page.getByTestId("ai-picture-confirm").click();
-  await expect(page.getByTestId("ai-picture-drawing-progress")).toBeVisible();
-  finish();
-  await page.getByTestId("ai-picture-continue").click();
-
-  await expect(page).toHaveURL(new RegExp(`/o/${SLUG}$`), { timeout: 15_000 });
-  expect(commands[0]).toMatchObject({ uploadKey: "/objects/uploads/friend.jpg", subject: { kind: "someone", name: "Mary Jane", pronouns: "she/her", consent: "person", consentVersion: TICK.version } });
-  await expect(page.getByTestId("made-with-ai")).toBeVisible();
-  await page.getByTestId("overhype-turn-into-meme").click();
-  await expect(page).toHaveURL(new RegExp(`/facts/${FACT_ID}/meme$`));
-  await expect.poll(async () => (await keptMeme(page, FACT_ID))["friendName"]).toBe("Mary Jane");
-});
-
 test("Someone Else from a stored photo (plan PLAN_OVERHYPE_WHO_2.md): the profile photo is left out, nothing is picked, the chosen photo is drawn; the meme on it previews in the browser from the unmarked picture, with no server preview (Issue #1399)", async ({ page }) => {
-  await signInThroughForm(page, PAID_ACCOUNT.email, TEST_ACCOUNT_PASSWORD);
+  await signedIn(page, "paid");
   await stubPublicFacts(page, { facts: [factDetail({ id: FACT_ID, text: FACT_TEXT, canOverhype: true })] });
   const { commands, finish } = await stubOverhypes(page, { finished: true });
   await page.route(/\/api\/users\/me\/uploads(\?.*)?$/, (r) => json(r, {
@@ -287,49 +218,25 @@ test("Someone Else from a stored photo (plan PLAN_OVERHYPE_WHO_2.md): the profil
 // tags ride along and must survive.
 const TAGS = "utm_source=email&utm_medium=email&utm_campaign=fact_of_the_day";
 
-for (const signedIn of [false, true]) {
-  const who = signedIn ? "a member" : "a signed-out visitor";
-
-  test(`Fact of the Day's "Send this to a friend" opens the share dialog for ${who}, once, and keeps the campaign tags`, async ({ page }) => {
-    if (signedIn) await signInThroughForm(page, PAID_ACCOUNT.email, TEST_ACCOUNT_PASSWORD);
-    else await seedIdentity(page);
-    await stubPublicFacts(page, { facts: [factDetail({ id: FACT_ID, text: FACT_TEXT, canOverhype: true })] });
-    await page.goto(`/facts/${FACT_ID}?share=1&${TAGS}`);
-    await expect(page.getByRole("dialog").getByText("Who are you sharing with?")).toBeVisible();
-    // The flag leaves the address bar (a reload does not reopen it); the tags stay.
-    await expect(page).toHaveURL(new RegExp(`/facts/${FACT_ID}\\?${TAGS}$`));
-    await page.keyboard.press("Escape");
-    await expect(page.getByText("Who are you sharing with?")).toHaveCount(0);
-    await page.reload();
-    await expect(page.getByTestId("fact-overhype-me")).toBeVisible();
-    await expect(page.getByText("Who are you sharing with?")).toHaveCount(0);
-  });
-
-  test(`Fact of the Day's "Overhype It" opens the Overhype page on Someone Else for ${who}`, async ({ page }) => {
-    if (signedIn) await signInThroughForm(page, PAID_ACCOUNT.email, TEST_ACCOUNT_PASSWORD);
-    else await seedIdentity(page);
-    await stubPublicFacts(page, { facts: [factDetail({ id: FACT_ID, text: FACT_TEXT, canOverhype: true })] });
-    await stubOverhypes(page);
-    await page.goto(`/facts/${FACT_ID}/overhype?who=someone&${TAGS}`);
-    if (signedIn) await expect(page.getByTestId("ai-picture-flow")).toBeVisible();
-    if (signedIn) {
-      await expect(page.getByTestId("ai-picture-who-someone")).toHaveAttribute("aria-checked", "true");
-      await expect(page.getByText("What name and pronoun should we use?")).toBeVisible();
-    } else {
-      // Signed out, it is Create account, as "Overhype me" is, and signing up
-      // brings them back here, on Someone Else (Issue #1731, version 3).
-      await page.waitForURL((u) => u.pathname === "/signup" && (u.searchParams.get("from") ?? "").startsWith(`/facts/${FACT_ID}/overhype?who=someone`));
-      await expect(page.getByText("To create an Overhype, you'll need to create an account first.")).toBeVisible();
-    }
-  });
-}
-
-test("Fact of the Day's \"Overhype It\" lands on Me while Someone Else is switched off (plan PLAN_FRIEND_PHOTO_PROTECTIONS.md, increment 1)", async ({ page }) => {
-  await signInThroughForm(page, PAID_ACCOUNT.email, TEST_ACCOUNT_PASSWORD);
+test("Fact of the Day's \"Overhype It\", signed out, is Create account, and signing up comes back to Someone Else", async ({ page }) => {
+  await seedIdentity(page);
   await stubPublicFacts(page, { facts: [factDetail({ id: FACT_ID, text: FACT_TEXT, canOverhype: true })] });
+  await page.goto(`/facts/${FACT_ID}/overhype?who=someone&${TAGS}`);
+  // As "Overhype me" is (Issue #1731, version 3).
+  await page.waitForURL((u) => u.pathname === "/signup" && (u.searchParams.get("from") ?? "").startsWith(`/facts/${FACT_ID}/overhype?who=someone`));
+  await expect(page.getByText("To create an Overhype, you'll need to create an account first.")).toBeVisible();
+});
+
+test("Fact of the Day's \"Overhype It\" opens a member's Overhype page on Someone Else, and on Me while that is switched off (plan PLAN_FRIEND_PHOTO_PROTECTIONS.md, increment 1)", async ({ page }) => {
+  await signedIn(page, "paid");
+  await stubPublicFacts(page, { facts: [factDetail({ id: FACT_ID, text: FACT_TEXT, canOverhype: true })] });
+  await stubOverhypes(page);
+  await page.goto(`/facts/${FACT_ID}/overhype?who=someone&${TAGS}`);
+  await expect(page.getByTestId("ai-picture-who-someone")).toHaveAttribute("aria-checked", "true");
+  await expect(page.getByText("What name and pronoun should we use?")).toBeVisible();
+
   await stubOverhypes(page, { someoneElse: { available: false, reason: "off", message: null } });
   await page.goto(`/facts/${FACT_ID}/overhype?who=someone&${TAGS}`);
-  await expect(page.getByTestId("ai-picture-flow")).toBeVisible();
   await expect(page.getByTestId("ai-picture-who-me")).toHaveAttribute("aria-checked", "true");
   await expect(page.getByTestId("ai-picture-who-someone")).toHaveCount(0);
   await expect(page.getByText("What name and pronoun should we use?")).toHaveCount(0);
@@ -346,14 +253,14 @@ test("an older Overhype's \"Made with AI\" label sits on the picture's lower-lef
   await page.route(new RegExp(`/api/overhypes/${SLUG}$`), (r) => json(r, overhypePage(true)));
   await page.route(/\/api\/share-copy\//, (r) => json(r, {}, 404));
 
-  for (const viewport of [{ width: 1280, height: 720 }, { width: 820, height: 1180 }, { width: 390, height: 844 }]) {
-    for (const shape of [{ w: 1600, h: 1200 }, { w: 1024, h: 1536 }]) {
-      size = shape;
+  for (const shape of [{ w: 1600, h: 1200 }, { w: 1024, h: 1536 }]) {
+    size = shape;
+    await page.goto(`/o/${SLUG}`);
+    const image = page.getByTestId("overhype-image");
+    await expect.poll(() => image.evaluate((el) => (el as HTMLImageElement).naturalWidth)).toBe(shape.w);
+    for (const viewport of [{ width: 1280, height: 720 }, { width: 820, height: 1180 }, { width: 390, height: 844 }]) {
       await page.setViewportSize(viewport);
-      await page.goto(`/o/${SLUG}`);
-      const image = page.getByTestId("overhype-image");
       await expect(image).toBeVisible();
-      await expect.poll(() => image.evaluate((el) => (el as HTMLImageElement).naturalWidth)).toBe(shape.w);
       const label = page.getByTestId("made-with-ai");
       await expect(label).toBeVisible();
       const pic = (await boxOf(image));
@@ -375,7 +282,7 @@ test("an older Overhype's \"Made with AI\" label sits on the picture's lower-lef
 // friend" it reads the fact about a stand-in, then about the person typed in,
 // never the sender, and the link it sends is still the fact's own (C1: no unit
 // test catches the fact page dropping its `path`).
-test("the share dialog from \"Send this to a friend\" shows the fact for the recipient, and its link is the fact's", async ({ page }) => {
+test("Fact of the Day's \"Send this to a friend\" opens the share dialog once, keeps the campaign tags, shows the fact for the recipient, and its link is the fact's", async ({ page }) => {
   await seedIdentity(page, "Quintessa Sender", "she/her");
   await page.addInitScript(() => {
     (window as unknown as { __opened: string[] }).__opened = [];
@@ -405,6 +312,12 @@ test("the share dialog from \"Send this to a friend\" shows the fact for the rec
   expect(link.searchParams.get("displayName")).toBe("Raena");
   expect(link.searchParams.get("pronouns")).toBe("she/her");
   expect(link.searchParams.get("s")).toBe("1");
+
+  // The flag has left the address bar, so a reload does not open it again; the tags stay.
+  await expect(page).toHaveURL(new RegExp(`/facts/${FACT_ID}\\?${TAGS}$`));
+  await page.reload();
+  await expect(page.getByTestId("fact-overhype-me")).toBeVisible();
+  await expect(page.getByText("Who are you sharing with?")).toHaveCount(0);
 });
 
 test("on a phone, a long fact shows in full in the share dialog and the name field and Next stay reachable", async ({ page }) => {
@@ -417,13 +330,15 @@ test("on a phone, a long fact shows in full in the share dialog and the name fie
   const fact = dialog.getByTestId("share-modal-fact");
   await expect(fact).toContainText("forklift number 12 before breakfast.");
   const name = dialog.getByPlaceholder(/e\.g\. David/);
-  await name.scrollIntoViewIfNeeded();
-  await expect(name).toBeInViewport();
+  const next = dialog.getByRole("button", { name: /next/i });
+  await expect(next).not.toBeInViewport();
+  // A wheel turn over it, as a hand would: scrolling from code also moves a window that a hand cannot.
+  await page.mouse.move(195, 332);
+  await page.mouse.wheel(0, 3000);
+  await expect(name).toBeInViewport({ ratio: 1 });
+  await expect(next).toBeInViewport({ ratio: 1 });
   await name.fill("Raena");
   await expect(fact).toContainText("Raena once out-lifted forklift number 12");
-  const next = dialog.getByRole("button", { name: /next/i });
-  await next.scrollIntoViewIfNeeded();
-  await expect(next).toBeInViewport();
   await next.click();
   await expect(dialog.getByTestId("share-options")).toBeVisible();
 });

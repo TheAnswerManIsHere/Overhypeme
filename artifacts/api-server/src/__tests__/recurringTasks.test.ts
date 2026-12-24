@@ -82,6 +82,12 @@ describe("the recurring-task inventory", () => {
     }
   });
 
+  it("no route file starts a task: importing the routes, as a test does, must write nothing on its own (Issue #2246)", () => {
+    assert.deepEqual(RECURRING_TASKS.filter((t) => t.site.startsWith("routes/")).map((t) => t.id), []);
+    const scheduling = sourceFiles(join(SRC, "routes")).filter((f) => /setInterval\(|scheduleRecurringTask\(/.test(readFileSync(f, "utf8")));
+    assert.deepEqual(scheduling.map((f) => relative(SRC, f)), []);
+  });
+
   it("every task records its completed runs: directly, or as a step of the shared scheduler in its site", () => {
     const all = sourceFiles(SRC).filter((f) => !f.endsWith("recurringTasks.ts")).map((f) => readFileSync(f, "utf8")).join("\n");
     for (const task of RECURRING_TASKS) {
