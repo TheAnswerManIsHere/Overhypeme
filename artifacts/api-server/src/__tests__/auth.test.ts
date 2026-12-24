@@ -230,9 +230,12 @@ describe("deleteSession", () => {
     assert.equal(row, undefined);
   });
 
-  it("is a no-op for an unknown sid", async () => {
+  it("deletes nobody's session for an unknown sid", async () => {
+    const userId = await createTestUser();
+    const sid = await createSession(makeSessionData(userId), userId);
     await deleteSession(`${USER_PREFIX}never-existed`);
-    // No throw = success.
+    const [row] = await db.select().from(sessionsTable).where(eq(sessionsTable.sid, sid));
+    assert.ok(row, "another person's session must survive");
   });
 });
 
