@@ -29,6 +29,7 @@ import { dismissedNoticesState } from "./helpers/dismissedNotices";
 import { seedIdentity } from "./helpers/identity";
 import { expectInViewUncovered } from "./helpers/viewport";
 import { expectHelpHeaderPinned } from "./helpers/memberHelp";
+import { wheelDownTo } from "./helpers/wheel";
 
 /**
  * The help article's own text is on screen. In the panel its title is pinned
@@ -188,8 +189,7 @@ test.describe("member help", () => {
 
       // A wheel turn over it, as a hand would: scrolling from code also moves a panel that a hand cannot.
       await page.mouse.move(size.width / 2, size.height * 0.7);
-      await page.mouse.wheel(0, 20_000);
-      await expect(panel.getByTestId("member-help-still-stuck")).toBeInViewport();
+      await wheelDownTo(page, panel.getByTestId("member-help-still-stuck"), 0.01);
       await expectHelpHeaderPinned(page, panel);
 
       // A new search from the bottom shows its best match first.
