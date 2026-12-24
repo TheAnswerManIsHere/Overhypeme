@@ -32,6 +32,8 @@ const fact = (i: number) => factSummary({ id: FIRST + i, text: `{NAME} parallel 
 /** The first page of each list, and what Load more brings. */
 const FACTS = Array.from({ length: 7 }, (_, i) => fact(i));
 const LATER = Array.from({ length: 3 }, (_, i) => fact(7 + i));
+/** More than the hardest flick can pass: past the last fact the page is its own (PI-3), so a flick that got there settles on nothing. */
+const A_LONG_LIST = Array.from({ length: 20 }, (_, i) => fact(i));
 
 type ListName = "Liked Facts" | "approved Submissions" | "a creator's Facts tab" | "facts-only search";
 const LISTS: Record<ListName, string> = {
@@ -234,7 +236,7 @@ test.describe("arriving by touch", () => {
 
   for (const name of NAMES) {
     test(`${name}: a flick begun above the facts keeps its momentum and settles on a fact beyond the first`, async ({ page }) => {
-      await open(page, name);
+      await open(page, name, A_LONG_LIST, []);
       expect((await belowBars(page))[0]!.y, "the facts start down the page").toBeGreaterThan(100);
       await obligation("PI-2", async () => {
         // Two strengths, so that ordinary scrolling cannot stop on a fact by luck.
