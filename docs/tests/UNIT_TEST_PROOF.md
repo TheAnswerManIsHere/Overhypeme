@@ -158,37 +158,86 @@ to fact" are absent. It could fail only if one came back under its old name.
 Issue #2292: on Admin → Invites, Resend, Revoke and Send say nothing changed
 when the connection drops, which they cannot know.
 
-## Server tests, first third, A1 (in progress) (2026-12-24)
+## Server tests, first third, A1 (2026-12-24): 2,111 tests became 2,101
 
 The first 160 files of `artifacts/api-server/src/__tests__`, by name:
-`acceptanceCapture` to `localAuth.devAdminLogin.security`. The work is in
-progress; this page grows with each hand-over.
+`acceptanceCapture` to `localAuth.devAdminLogin.security`. 2026-12-24.
+
+**2,111 tests became 2,101**, in 159 files. In four shards on one machine they
+took 72 seconds before and 70 after; 172 and 169 seconds of test time. The
+gain here is proof, not speed.
 
 **How.** A screen makes one small change at a time in the server's source (a
 condition turned round, a call taken out, a filter dropped, a number or a word
-changed), runs the test file that reaches it, and records which tests fail. A
-test that noticed nothing was then tried by hand, with a fault aimed at what
-it says it protects. The screen and how to run it are in the comment of
-2026-12-24 on Issue #1971.
+changed), runs the test file that reaches it, and records which tests fail.
+2,003 of the 2,111 were seen to fail on at least one such change. The 108 it
+could say nothing for were tried by hand, each with a fault aimed at what it
+says it protects: a change to the source, to a document or workflow it reads,
+or, for a rule the database holds, the rule dropped. A second screen let
+everyone through one route's guard at a time, for the tests that say someone
+is refused. The screen and how to run it are in the comment of 2026-12-24 on
+Issue #1971.
 
-### Repaired: these could not fail
+### Repaired
 
-| Test | Why it could not | Now |
+Each old version was run with the thing it protects broken, and passed; each new
+one fails:
+
+| Test | Why | Now |
 |---|---|---|
 | `activity`: a failed write after a decision is swallowed | the "failing" write no longer failed: for an unknown member it writes nothing, without an error | uses a write the database refuses, and first shows it is refused |
-| `costLedger.otherCosts`: a member is refused every write | the member had no invite, so the invite-only gate gave the same 403 with the admin check removed | the member is invited; removing the admin check from any of the five routes fails it |
-| `adminInputBounds`: a non-administrator is refused before the bounds are read | the same, for every write route | the same |
-| `auth`: signing out an unknown session does nothing | asserted nothing; a sign-out that ended everybody's session passed | another person's session must survive |
+| `costLedger.otherCosts`: a member is refused every write | the member had no invite, so the invite-only gate gave the same 403 with the admin check removed | the member is invited; opening any of the five routes fails it |
+| `adminInputBounds`: a non-administrator is refused before the bounds are read | the same, for the write routes | the same |
+| `imageProvenance`: the trace is admin-only | "not 200" was also the answer for a picture that does not exist | expects the refusal itself |
+| `auth`: signing out an unknown session | asserted nothing; a sign-out that ended everybody's session passed | another person's session must survive |
 | `excludedClassesInventory`: the inventory runs read-only | opened its own read-only transaction, so it tested Postgres | attempts a write inside the inventory's own transaction |
+| `legacyFixture`: a change after the rows are read does not reach the export | made the change after the second reader had already begun | makes it before |
 | `childProcessPort`: the port is outside the range the system hands out | asked the helper on trial what that range is | reads the range from the system |
+| `issue1535.signupLists`: the migration files each answer | never gave it a ticked box with no history | does |
+| `houseStyleParity`: the emoji ending, over every character | compared the migration with the test's own copy of the rule | asks the application too |
 | `autoConjugatePersonSubjectVerbs`: running twice equals running once | passed when the function did nothing | the first run must change something |
+| `imagePromptPreview`: a preview does not change the fact | passed if the preview failed | the preview must succeed |
+
+**One had stopped running.** `adminLockout`, "two admins removed at once",
+skipped itself whenever another file had left an admin behind, which it did
+in the full run of this section. It needs no empty database now, and fails
+with the lock removed.
 
 ### Removed
 
-- `factEnrichment`, "persists distinct enrichment on two facts": it wrote two
-  rows and read them back with no code of ours between. It noticed none of the
-  ten changes that reached it, nor the column read as another type. Nothing is
-  given up.
+| Test | Why | Given up |
+|---|---|---|
+| `legacyKeyRetirement` (5) and the three of migration 0092 in `factLifecycleClosure` | a new database starts from a baseline taken after migration 0112, and production recorded 0111 to 0113 on 2026-10-28, so neither migration can run again | noticing an edit to those two old files |
+| `factEnrichment`: two facts store their own enrichment | wrote two rows and read them back, with none of our code between; noticed none of eleven changes | nothing |
+| `houseStyleParity`: the wording lock survives a failed pass | the test's own rollback restored the lock; the test beside it notices the lock not put back | nothing |
+| `heicToJpeg`: sharp alone cannot read a phone's photo | states what a library cannot do; both other tests notice a wrong fixture | being told if the library learns to |
+
+The one rule among them the product still uses, that a setting with no row
+reads as its default, moved to `adminConfig.cache`.
+
+### Kept, and worth knowing
+
+- **Tests that hold a decision** (the prompts' wording, the 41 refused places,
+  the enricher's model, the plan version) notice any change to it, meant or
+  not. That is their job.
+- **`issue2166`, "unadapted, a failed account write is remembered"** shows a
+  fault in the Stripe library, not in our code. Kept because it is payments,
+  and it says when our work-around is no longer needed.
+- **`cacheHeaders`, "can only be declared for a public policy"** is proved by
+  the typecheck, not by running it.
+- **Nothing here checks the retired settings again.** `legacyKeyRetirement` also
+  noticed one of its 26 old settings put back in the database; no code reads them.
+- **Handles are protected twice**, by a lock and by a unique index. The race
+  test notices the lock removed; it does not notice the index alone removed.
+- **`adminMemberSupport.increment3`** does not exit by itself once its
+  "every route refuses" test fails, so a failure there may look like a hang.
+
+### Not shown
+
+- 285 of the 2,003 were seen to fail only by an error, or only when most of
+  their file failed too. Each noticed a break; none was looked at further.
+- A repeat of another test's proof is not something the screen can see, and
+  no repeats were looked for.
 
 ## Server tests, second third, A2 (in progress) (2026-12-24)
 
