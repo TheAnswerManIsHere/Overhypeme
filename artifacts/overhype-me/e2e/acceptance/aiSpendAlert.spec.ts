@@ -329,6 +329,10 @@ test("at $10 in a day one account's new AI work stops until the next day, and no
     await page.goto(overhype);
     await maxIt(page);
     await expect(page.getByTestId("overhype-max-it-done")).toBeVisible(SOON);
+
+    // Spending that jumps past $10 in one go rings as well, once, before this member tries anything more.
+    await spendOnAPhotoCheck(await member(browser, free(0)), 10.5);
+    await ringsOnce(page, "ai_spend_account_stop", userId(free(0)));
   });
 });
 
