@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
-import { act, render, screen, fireEvent, waitFor, within } from "@testing-library/react";
+import { act, cleanup, render, screen, fireEvent, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemeBuilderWizard } from "../MemeBuilderWizard";
 import { finishDraft, openDraft, saveDraft } from "@/lib/makingDrafts";
@@ -279,10 +279,12 @@ describe("MemeBuilderWizard", () => {
     const PERMALINK = "/m/saved-meme-77";
     let memeBodies: Array<Record<string, unknown>>;
     let uploads: Array<Record<string, unknown>>;
+    let aiImages: object[] = [];
 
     beforeEach(() => {
       memeBodies = [];
       uploads = [];
+      aiImages = [];
       track.mockClear();
       window.history.pushState({}, "", "/");
       vi.stubGlobal(
@@ -297,7 +299,7 @@ describe("MemeBuilderWizard", () => {
             body = { uploads, uploadCount: uploads.length, maxUploads: 5, displayLimit: 5 };          } else if (url === "/api/member-pictures") {
             body = { pictures: [], credits: 0 };
           } else if (url.includes("/api/users/me/ai-images")) {
-            body = { images: [], nextCursor: null };
+            body = { images: aiImages, nextCursor: null };
           }
           return Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve(body) } as Response);
         }),
@@ -322,6 +324,32 @@ describe("MemeBuilderWizard", () => {
         },
       });
     }
+
+    // PR #2327, round 4: a live fact can stop offering anything to draw after a member drew it.
+    it("with nothing left to draw, an AI Image they already have is offered on the photo step and saved as the background", async () => {
+      aiImages = [{ id: 7, storagePath: "/objects/pic-7", permalinkSlug: "pic-7" }];
+      const { onDraw } = renderWizard({ drawable: false });
+      fireEvent.click(await screen.findByRole("button", { name: "Use this AI Image" }, S2));
+      await waitFor(() => expect(screen.getByRole("radio", { name: /AI Image/ }).getAttribute("aria-checked")).toBe("true"));
+      const make = screen.getByRole("button", { name: "Make my Overhype" }) as HTMLButtonElement;
+      await waitFor(() => expect(make.disabled).toBe(false), S2);
+      fireEvent.click(make);
+      await waitFor(() => expect(memeBodies).toHaveLength(1), S2);
+      expect(memeBodies[0].imageSource).toMatchObject({ type: "ai_picture", aiImageId: 7 });
+      expect(onDraw).not.toHaveBeenCalled();
+    });
+
+    it("a fact that can be drawn, or a member with no AI Image of it, sees no such list on the photo step", async () => {
+      aiImages = [{ id: 7, storagePath: "/objects/pic-7", permalinkSlug: "pic-7" }];
+      renderWizard();
+      await screen.findByRole("radio", { name: /own photo/i }, S2);
+      expect(screen.queryByTestId("overhypes-tab")).toBeNull();
+      cleanup();
+      aiImages = [];
+      renderWizard({ drawable: false });
+      await screen.findByTestId("picture-source-not-ready", {}, S2);
+      expect(screen.queryByTestId("overhypes-tab")).toBeNull();
+    });
 
     // #724: the create request carries the visitor's name and pronouns, so it
     // goes only from a signed-in session; a selected photo is not proof of it.

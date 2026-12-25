@@ -263,6 +263,13 @@ export function Step2Image({
     setPickerTab(next === "photo" ? "photos" : "overhypes");
     setChosenGone(false);
   };
+  const aiHere = !!aiPicture || !!setAside.current;
+  const pickAiImage = (p: { aiImageId: number; imageUrl: string }) => {
+    letUploadGo(memePhotoFor(factId));
+    setAiPicture({ aiImageId: p.aiImageId, imageUrl: p.imageUrl });
+    setPickerTab("overhypes");
+    setChosenGone(false);
+  };
   // A background brought back that has since gone is asked for again.
   const [broughtBack] = useState(restored ? backgroundUrl : null);
   useStillThere(broughtBack, () => {
@@ -369,7 +376,9 @@ export function Step2Image({
 
   const controls = (
     <>
-      <PictureSource value={pickerTab === "photos" ? "photo" : "ai"} onChange={chooseSource} drawable={drawable || !!aiPicture || !!setAside.current} alreadyDrawn={!!aiPicture || !!setAside.current} />
+      <PictureSource value={pickerTab === "photos" ? "photo" : "ai"} onChange={chooseSource} drawable={drawable || aiHere} alreadyDrawn={aiHere} />
+      {/* With nothing to draw, the AI choice is off, and the AI Images they already have of this fact are offered here. */}
+      {signedIn && !drawable && !aiHere && <AiPictureSelector factId={factId} selectedAiImageId={null} onPicture={pickAiImage} drawnOnly />}
 
       {signedIn && (
         <CaptionWhoControl
@@ -406,7 +415,7 @@ export function Step2Image({
           <AiPictureSelector
             factId={factId}
             selectedAiImageId={aiPicture?.aiImageId ?? null}
-            onPicture={(p) => { letUploadGo(memePhotoFor(factId)); setAiPicture({ aiImageId: p.aiImageId, imageUrl: p.imageUrl }); setChosenGone(false); }}
+            onPicture={pickAiImage}
           />
           {drawable && <button type="button" onClick={onDraw} className="text-sm underline" data-testid="builder-draw-new">Draw a new one, 1 Hy</button>}
         </div>

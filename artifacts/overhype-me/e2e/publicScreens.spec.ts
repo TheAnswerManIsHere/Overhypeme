@@ -132,23 +132,25 @@ test.describe("Public described screens", () => {
     }
   });
 
-  // PLAN_BUTTONS_IN_VIEW.md: with a phone's text at twice its size the two pinned buttons may stand one on the other, and never overlap.
+  // PLAN_BUTTONS_IN_VIEW.md: with a phone's text at twice its size two pinned buttons may stand one on the other, and never overlap.
   test("a phone's pinned buttons, tab bar and sign that there is more stay apart with text at twice its size", async ({ page }) => {
     await stubPublicFacts(page, {
       facts: [factDetail({ id: 543, text: "{NAME} made it rain. Then it exploded." })],
       memeDetails: [memeDetail({ id: 5431, factId: 543, permalinkSlug: "e2e-large-text", factText: "David Franklin made it rain." })],
       images: ["/api/memes/e2e-large-text/image"],
     });
-    for (const viewport of [{ width: 320, height: 568 }, { width: 390, height: 664 }]) for (const path of ["/m/e2e-large-text", "/facts/543"]) {
+    for (const viewport of [{ width: 320, height: 568 }, { width: 390, height: 664 }]) for (const [path, buttons] of [["/m/e2e-large-text", 2], ["/facts/543", 1]] as const) {
       await page.setViewportSize(viewport);
       await page.goto(path);
       await expect(page.locator("[data-main-buttons]")).toBeVisible();
       await page.addStyleTag({ content: "html { font-size: 200%; }" });
       const where = `${path}, ${viewport.width} wide`;
+      // The fact page has the one button (PLAN_ONE_BUILDER.md, Q5: 1).
+      await expect(page.locator("[data-main-buttons] :is(button, a)"), where).toHaveCount(buttons);
       await expect.poll(async () => {
         const stack = await Promise.all([page.locator('[data-main-buttons] :is(button, a)').first(), page.locator('[data-main-buttons] :is(button, a)').last(), page.locator("[data-main-buttons]"), page.locator("[data-bottom-nav]"), page.locator('[data-scroll-cue="bottom"]').last()].map((l) => boxOf(l)));
         const [one, two, bar, nav, sign] = stack as [typeof stack[0], typeof stack[0], typeof stack[0], typeof stack[0], typeof stack[0]];
-        const apart = one!.x + one!.width <= two!.x + 0.5 || one!.y + one!.height <= two!.y + 0.5;
+        const apart = buttons === 1 || one!.x + one!.width <= two!.x + 0.5 || one!.y + one!.height <= two!.y + 0.5;
         const inside = [one!, two!].every((b) => b.x >= 0 && b.x + b.width <= viewport.width + 0.5 && b.y >= bar!.y && b.y + b.height <= bar!.y + bar!.height);
         return apart && inside && bar!.y + bar!.height <= nav!.y + 1 && sign!.y + sign!.height <= bar!.y + 1 && nav!.y + nav!.height <= viewport.height + 1;
       }, { message: `each has its own room, ${where}` }).toBe(true);
