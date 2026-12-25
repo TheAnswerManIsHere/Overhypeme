@@ -1,5 +1,5 @@
 /**
- * @purpose Which picture a report about a maxed Overhype or a meme with a larger file is about (launch Phase 17, plan 3, M6; PLAN_PHASE17_MEME_MAXIT.md D7): the versions recorded as served at intake, in one rule every report consumer reads (the one view to assess, the child-safety handoff, the admin preview).
+ * @purpose Which picture a report about a maxed AI Image or a meme with a larger file is about (launch Phase 17, plan 3, M6; PLAN_PHASE17_MEME_MAXIT.md D7): the versions recorded as served at intake, in one rule every report consumer reads (the one view to assess, the child-safety handoff, the admin preview).
  * @subsystem moderation
  */
 import { and, eq, isNull } from "drizzle-orm";
@@ -8,18 +8,18 @@ import { handlingCopiesTable } from "@workspace/db/schema";
 import type { ContentReport } from "@workspace/db/schema";
 import { readStoredOrMissing, type ReadableStorage } from "./handlingCopies";
 
-/** `original`: an Overhype's own picture without the mark, the one file that may stand in for its page version. */
+/** `original`: an AI Image's own picture without the mark, the one file that may stand in for its page version. */
 export interface RecordedVersion { version: "maxed" | "page"; label: string; path: string; original?: string }
 
 /**
- * The pictures an Overhype or a meme served at intake: when it had been maxed, the larger full-screen and
+ * The pictures an AI Image or a meme served at intake: when it had been maxed, the larger full-screen and
  * download version first, then the page's. An enlargement can change a face, so both are evidence and
  * neither stands in for the other. One reported before its larger file was published records its page version
  * alone. Null for every other report, whose evidence is read as before.
  */
 export function recordedVersions(report: Pick<ContentReport, "targetKind" | "targetSnapshot">): RecordedVersion[] | null {
   // A meme's larger file follows the same rule (D7): recorded at intake, the larger one first.
-  if (report.targetKind !== "overhype" && report.targetKind !== "meme") return null;
+  if (report.targetKind !== "ai_image" && report.targetKind !== "meme") return null;
   const { served, original } = report.targetSnapshot as { served?: { screen?: string | null; full?: string | null }; original?: string };
   // One reported before its larger file was published keeps the version it was served (D7, #2032): its page
   // file alone, so a larger file still being made, or published later, never stands in for it. A report

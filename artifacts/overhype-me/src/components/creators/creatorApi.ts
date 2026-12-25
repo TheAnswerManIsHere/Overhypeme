@@ -11,7 +11,7 @@ export interface Creator {
   avatarUrl: string | null;
   pronouns: string | null;
   memberSince: string;
-  counts: { memes: number; overhypes: number; facts: number };
+  counts: { memes: number; "ai-images": number; facts: number };
   reactionsReceived: number;
   /** The Legendary mark beside the name (Phase 17, increment 5); absent from an older server's answer. */
   legendary?: boolean;
@@ -30,15 +30,15 @@ export async function fetchCreator(handle: string): Promise<CreatorAnswer> {
   return body.creator ? { kind: "creator", creator: body.creator } : { kind: "not_found" };
 }
 
-export type CreatorListKind = "memes" | "overhypes" | "facts";
+export type CreatorListKind = "memes" | "ai-images" | "facts";
 
 export interface CreatorMeme { id: number; permalinkSlug: string; imageUrl: string; factId: number; aspectRatio: string; createdAt: string; reactionCounts: ReactionCounts; reactionTotal: number; madeWithAi?: boolean }
-export interface CreatorOverhype { id: number; slug: string; imageUrl: string; factId: number; createdAt: string; reactionCounts: ReactionCounts; reactionTotal: number; maxed?: boolean }
+export interface CreatorAiImage { id: number; slug: string; imageUrl: string; factId: number; createdAt: string; reactionCounts: ReactionCounts; reactionTotal: number; maxed?: boolean }
 
 /** With a filter, a first page also says how many items match (`matches`); null without one or on a later page. */
 export type CreatorPage = { matches?: number | null } & (
   | { kind: "memes"; items: CreatorMeme[]; next: string | null }
-  | { kind: "overhypes"; items: CreatorOverhype[]; next: string | null }
+  | { kind: "ai-images"; items: CreatorAiImage[]; next: string | null }
   | { kind: "facts"; items: FactSummary[]; next: string | null }
 );
 

@@ -7,7 +7,7 @@
  *   - the filter only narrows: another member's items, and items the list's
  *     own rule leaves out, never appear under any filter;
  *   - names (Q8): the owner's Library matches a meme's caption and an
- *     Overhype's subject name; a creator page never does;
+ *     AI Image's subject name; a creator page never does;
  *   - Recently deleted matches its kind labels, never a storage path or an id;
  *   - Activity matches what its card shows.
  */
@@ -84,7 +84,7 @@ async function memes(ownerId: string, rows: { factId: number; caption: string | 
   return db.insert(memesTable).values(values as never).returning({ id: memesTable.id, slug: memesTable.permalinkSlug });
 }
 
-async function overhype(ownerId: string, factId: number, subject: string, opts: { isPublic?: boolean; deleted?: boolean } = {}): Promise<number> {
+async function aiImage(ownerId: string, factId: number, subject: string, opts: { isPublic?: boolean; deleted?: boolean } = {}): Promise<number> {
   const storagePath = `ai-images/${USER_PREFIX}${randomUUID()}.jpg`;
   const [attempt] = await db.insert(imagePromptAttemptsTable).values({
     factId, userId: ownerId, renderJobId: randomUUID(), generatedImageObjectPath: storagePath,
@@ -107,8 +107,8 @@ async function get(app: Express, bearer: string | null, path: string, query: Rec
   return res.body;
 }
 
-const restricted: { kind: "meme" | "overhype"; key: string }[] = [];
-async function restrict(kind: "meme" | "overhype", id: number) {
+const restricted: { kind: "meme" | "ai_image"; key: string }[] = [];
+async function restrict(kind: "meme" | "ai_image", id: number) {
   await db.insert(contentRestrictionsTable).values({ targetKind: kind, targetKey: String(id), cause: "report" });
   restricted.push({ kind, key: String(id) });
 }
@@ -170,7 +170,7 @@ describe("Library: Liked has its own paged, ordered, filtered read", () => {
   });
 });
 
-describe("Library: Memes and Overhypes", () => {
+describe("Library: Memes and AI Images", () => {
   it("memes match the saved caption, name included, beyond the first page; a meme with no caption matches its fallback", async () => {
     const app = makeApp();
     const me = await createUser(`Zelda${RUN}`);
@@ -195,12 +195,12 @@ describe("Library: Memes and Overhypes", () => {
     assert.deepEqual(byOwnerName.memes.map((m: { id: number }) => m.id), [bare!.id], "its fallback caption carries the owner's name");
   });
 
-  it("Overhypes match the fact's words and the subject's name", async () => {
+  it("AI Images match the fact's words and the subject's name", async () => {
     const app = makeApp();
     const me = await createUser("Owner");
     const f = await fact(`{NAME} outruns ${K} cheetahs`);
-    const rex = await overhype(me.id, f, `Rex${RUN}`, { isPublic: false });
-    const fido = await overhype(me.id, f, `Fido${RUN}`);
+    const rex = await aiImage(me.id, f, `Rex${RUN}`, { isPublic: false });
+    const fido = await aiImage(me.id, f, `Fido${RUN}`);
     const list = (q: string) => get(app, me.bearer, "/users/me/ai-images", { imageType: "member_picture", q });
     assert.deepEqual((await list(`rex${RUN}`)).images.map((i: { id: number }) => i.id), [rex]);
     assert.deepEqual((await list(`cheetahs ${K}`)).images.map((i: { id: number }) => i.id), [fido, rex]);
@@ -219,9 +219,9 @@ describe("Library: an item hidden for review matches none of its words (plan §3
       { factId: f, caption: `Gus${RUN} hides ${K} volcanoes` },
     ]);
     await restrict("meme", hiddenMeme!.id);
-    const shownOh = await overhype(me.id, f, `Rex${RUN}`);
-    const hiddenOh = await overhype(me.id, f, `Rex${RUN}`);
-    await restrict("overhype", hiddenOh);
+    const shownOh = await aiImage(me.id, f, `Rex${RUN}`);
+    const hiddenOh = await aiImage(me.id, f, `Rex${RUN}`);
+    await restrict("ai_image", hiddenOh);
     const [deletedHidden] = await memes(me.id, [{ factId: f, caption: `Gus${RUN} deleted ${K}`, deleted: true }]);
     await restrict("meme", deletedHidden!.id);
 
@@ -251,7 +251,7 @@ describe("Library: Recently deleted", () => {
     const [target] = await memes(me.id, [{ factId: f, caption: `Pal${RUN} folds ${K} spacetime`, deleted: true }], new Date(Date.now() - 60_000));
     // Newer deletions beyond the 200 the list shows.
     await memes(me.id, Array.from({ length: 201 }, () => ({ factId: f, caption: `Someone ${K} filler`, deleted: true })));
-    const oh = await overhype(me.id, f, `Rex${RUN}`, { deleted: true });
+    const oh = await aiImage(me.id, f, `Rex${RUN}`, { deleted: true });
 
     const all = await get(app, me.bearer, "/users/me/recently-deleted");
     assert.equal(all.items.length, 200);
@@ -260,7 +260,7 @@ describe("Library: Recently deleted", () => {
 
     const keys = async (q: string) => (await get(app, me.bearer, "/users/me/recently-deleted", { q })).items.map((i: { key: string }) => i.key);
     assert.deepEqual(await keys(`pal${RUN}`), [target!.slug], "found behind the old cap");
-    assert.deepEqual(await keys(`rex${RUN} generated image`), [String(oh)], "an Overhype by its subject and kind label");
+    assert.deepEqual(await keys(`rex${RUN} AI Image`), [String(oh)], "an AI Image by its subject and kind label");
     assert.equal((await keys(`meme pal${RUN}`)).length, 1, "the kind label is a word");
     assert.deepEqual(await keys(target!.slug), [], "never by its key");
     assert.equal((await keys(String(oh))).includes(String(oh)), false, "never by its id");
@@ -269,7 +269,7 @@ describe("Library: Recently deleted", () => {
 });
 
 describe("Creator pages: public lists, fact words only", () => {
-  it("matches a meme's and an Overhype's fact words, never the name they carry, and never a private item", async () => {
+  it("matches a meme's and an AI Image's fact words, never the name they carry, and never a private item", async () => {
     const app = makeApp();
     const handle = `sfml${RUN}`.slice(0, 20);
     const creator = await createUser("Creator", handle);
@@ -278,17 +278,17 @@ describe("Creator pages: public lists, fact words only", () => {
     const tagged = await fact(`{NAME} hums ${K} storms`, creator.id);
     const [pub] = await memes(creator.id, [{ factId: f, caption: `Brunhilde${RUN} bench-presses ${K} mountains` }]);
     await memes(creator.id, [{ factId: f, caption: `Brunhilde${RUN} private ${K}`, isPublic: false }]);
-    const ohPub = await overhype(creator.id, f, `Rex${RUN}`);
-    await overhype(creator.id, f, `Rex${RUN}`, { isPublic: false });
+    const ohPub = await aiImage(creator.id, f, `Rex${RUN}`);
+    await aiImage(creator.id, f, `Rex${RUN}`, { isPublic: false });
 
     for (const bearer of [null, viewer.bearer, creator.bearer]) {
       const m = await get(app, bearer, `/creators/${handle}/memes`, { q: `mountains ${K}` });
       assert.deepEqual(m.items.map((i: { id: number }) => i.id), [pub!.id], "the private meme never appears");
       assert.equal(m.matches, 1);
       assert.deepEqual((await get(app, bearer, `/creators/${handle}/memes`, { q: `brunhilde${RUN}` })).items, [], "never the name on a meme");
-      const o = await get(app, bearer, `/creators/${handle}/overhypes`, { q: `presses ${K}` });
+      const o = await get(app, bearer, `/creators/${handle}/ai-images`, { q: `presses ${K}` });
       assert.deepEqual(o.items.map((i: { id: number }) => i.id), [ohPub]);
-      assert.deepEqual((await get(app, bearer, `/creators/${handle}/overhypes`, { q: `rex${RUN}` })).items, [], "never the subject's name");
+      assert.deepEqual((await get(app, bearer, `/creators/${handle}/ai-images`, { q: `rex${RUN}` })).items, [], "never the subject's name");
     }
     const facts = await get(app, null, `/creators/${handle}/facts`, { q: `storms ${K}` });
     assert.deepEqual(facts.items.map((i: { id: number }) => i.id), [tagged]);

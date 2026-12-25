@@ -17,7 +17,7 @@ const ENV_KEYS = ["ENABLE_DEV_ADMIN_LOGIN", "NODE_ENV", "REPLIT_DEPLOYMENT"] as 
 const ADMIN = `tdac-${randomUUID()}`;
 const MEMBER = `tdac-${randomUUID()}`;
 // The member picture route: 404 for an admin (no such item), 401 or 403 for anyone else.
-const PICTURE = `/api/admin/users/${MEMBER}/content/image?kind=overhype&key=1`;
+const PICTURE = `/api/admin/users/${MEMBER}/content/image?kind=ai_image&key=1`;
 const TAB = `/api/admin/users/${MEMBER}/content`;
 
 let adminSid: string;
@@ -85,7 +85,7 @@ describe("the dev admin shortcut's cookie follows its token", () => {
     assert.equal(cookieSet(stale), undefined);
   });
 
-  // Issue #2078: the Facts page named the administrator's own Overhype, and its picture was refused.
+  // Issue #2078: the Facts page named the administrator's own AI Image, and its picture was refused.
   for (const path of [
     "/api/facts/hero-pictures?ids=1",
     "/api/member-pictures",
@@ -94,7 +94,7 @@ describe("the dev admin shortcut's cookie follows its token", () => {
     "/api/users/me/uploads",
     "/api/users/me/liked",
     "/api/users/me/recently-deleted",
-    "/api/overhypes/no-such-slug",
+    "/api/ai-images/no-such-slug",
     "/api/memes/no-such-slug",
   ]) {
     it(`a member page's read restores it too: ${path}`, async () => {

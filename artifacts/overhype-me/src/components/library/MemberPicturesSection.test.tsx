@@ -16,7 +16,7 @@ describe("MemberPicturesSection", () => {
       </MemberPicturesSection>,
     );
     expect(screen.getByText("Drawing…")).toBeTruthy();
-    expect(screen.getByTestId("my-ai-pictures-error").textContent).toContain("Could not load your Overhypes");
+    expect(screen.getByTestId("my-ai-pictures-error").textContent).toContain("Could not load your AI Images");
     expect(screen.queryByText("grid")).toBeNull();
   });
 
@@ -38,16 +38,16 @@ describe("MemberPicturesSection", () => {
     expect(container.textContent).toBe("");
   });
 
-  it("a drawing and a failed Overhype are tiles that open their own progress page (F12; Phase 17, increment 4)", () => {
+  it("a drawing and a failed AI Image are tiles that open their own progress page (F12; Phase 17, increment 4)", () => {
     const failed = [{ ...drawing[0], attemptId: 2, factId: 5, status: "failed" as const, reason: "We couldn't draw this one.", creditReturned: true }];
     render(
       <MemberPicturesSection drawing={drawing} recentlyFailed={failed} list={{ items: [], isLoading: false, isError: false }}>
         <p>grid</p>
       </MemberPicturesSection>,
     );
-    expect(screen.getByTestId("my-ai-picture-drawing").getAttribute("href")).toBe("/facts/3/overhype?attempt=1");
+    expect(screen.getByTestId("my-ai-picture-drawing").getAttribute("href")).toBe("/facts/3/ai-image?attempt=1");
     const f = screen.getByTestId("my-ai-picture-failed");
-    expect(f.getAttribute("href")).toBe("/facts/5/overhype?attempt=2");
+    expect(f.getAttribute("href")).toBe("/facts/5/ai-image?attempt=2");
     expect(f.textContent).toContain("Your Hypium was returned.");
   });
 });

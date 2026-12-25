@@ -59,7 +59,7 @@ async function maxIt(pic: Pic): Promise<string> {
   });
   return pic.maxed;
 }
-async function overhype(maxed = true): Promise<Pic> {
+async function aiImage(maxed = true): Promise<Pic> {
   const owner = await user();
   const slug = randomUUID().replace(/-/g, "").slice(0, 10);
   const [original, page] = [await stored(), await stored()];
@@ -71,15 +71,15 @@ async function overhype(maxed = true): Promise<Pic> {
 
 async function report(pic: Pic): Promise<number> {
   await submitReport({
-    kind: "overhype", key: pic.slug, category: "minor", intimate: false, details: null, form: {}, intake: "legal", reporterUserId: null,
+    kind: "ai_image", key: pic.slug, category: "minor", intimate: false, details: null, form: {}, intake: "legal", reporterUserId: null,
     reporterName: null, reporterEmail: null, addressHash: `addr-${randomUUID()}`, networkHash: null,
   }, { user: undefined } as unknown as Request);
   const [r] = await db.select({ id: contentReportsTable.id }).from(contentReportsTable)
-    .where(and(eq(contentReportsTable.targetKind, "overhype"), eq(contentReportsTable.targetKey, String(pic.id)))).orderBy(sql`id DESC`).limit(1);
+    .where(and(eq(contentReportsTable.targetKind, "ai_image"), eq(contentReportsTable.targetKey, String(pic.id)))).orderBy(sql`id DESC`).limit(1);
   return r!.id;
 }
 
-const casesOf = (pic: Pic) => db.select().from(quarantinedMemesTable).where(sql`request_metadata->>'targetKind' = 'overhype' AND request_metadata->>'targetKey' = ${String(pic.id)}`).orderBy(asc(quarantinedMemesTable.id));
+const casesOf = (pic: Pic) => db.select().from(quarantinedMemesTable).where(sql`request_metadata->>'targetKind' = 'ai_image' AND request_metadata->>'targetKey' = ${String(pic.id)}`).orderBy(asc(quarantinedMemesTable.id));
 async function caseOf(pic: Pic) {
   const all = await casesOf(pic);
   assert.equal(all.length, 1, "one item, one case");
@@ -129,7 +129,7 @@ after(async () => {
 
 describe("making a case", () => {
   it("holds each recorded version's own bytes, the larger first", async () => {
-    const pic = await overhype();
+    const pic = await aiImage();
     await confirmChildSafety(await report(pic), admin, null);
     const { q, versions } = await caseOf(pic);
     assert.deepEqual(versions.map((v) => [v.version, v.source]), [["maxed", pic.maxed], ["page", pic.page]]);
@@ -138,7 +138,7 @@ describe("making a case", () => {
   });
 
   it("uses the picture's own original when only the marked page file is gone", async () => {
-    const pic = await overhype();
+    const pic = await aiImage();
     const id = await report(pic);
     await storage.deleteObject(pic.page);
     await confirmChildSafety(id, admin, null);
@@ -147,7 +147,7 @@ describe("making a case", () => {
   });
 
   it("every version gone, a failed read, a failed store or a failed decision: no case, no file, and a retry carries both", async () => {
-    const pic = await overhype();
+    const pic = await aiImage();
     const id = await report(pic);
     let uploads = 0;
     const failures: Record<string, Partial<HandoffStorage>> = {
@@ -170,7 +170,7 @@ describe("making a case", () => {
     await confirmChildSafety(id, admin, null);
     assert.equal((await caseOf(pic)).versions.filter((v) => v.path).length, 2);
 
-    const lost = await overhype();
+    const lost = await aiImage();
     const lostId = await report(lost);
     for (const p of [lost.maxed!, lost.page, lost.original]) await storage.deleteObject(p);
     await assert.rejects(confirmChildSafety(lostId, admin, null), /did not complete/);
@@ -178,8 +178,8 @@ describe("making a case", () => {
   });
 
   it("a write still committing is waited for, and its files are never deleted; a write whose answer was lost is kept", async () => {
-    const pic = await overhype();
-    const target = { id: await report(pic), targetKind: "overhype" as const, targetKey: String(pic.id) };
+    const pic = await aiImage();
+    const target = { id: await report(pic), targetKind: "ai_image" as const, targetKey: String(pic.id) };
     const files = new HandoffFiles(target);
     const path = await files.store({ bytes: solidJpeg(20, 20), contentType: "image/jpeg" });
     let commit!: () => void;
@@ -212,7 +212,7 @@ describe("making a case", () => {
   });
 
   it("two reports confirmed at once make one case", async () => {
-    const pic = await overhype();
+    const pic = await aiImage();
     const ids = [await report(pic), await report(pic)];
     const out = await Promise.all(ids.map((id) => confirmChildSafety(id, admin, null)));
     assert.equal(out[0]!.quarantineId, out[1]!.quarantineId);
@@ -230,9 +230,9 @@ describe("making a case", () => {
 
 describe("a later report on the same item", () => {
   it("the case's own report, confirmed again after a lost decision, only links", async () => {
-    const pic = await overhype(false);
+    const pic = await aiImage(false);
     const id = await report(pic);
-    const [q] = await db.insert(quarantinedMemesTable).values({ evidenceObjectPath: "/objects/restricted/quarantine/none.jpg", source: "human_report", reportIntent: true, requestMetadata: { contentReportId: id, targetKind: "overhype", targetKey: String(pic.id) } }).returning({ id: quarantinedMemesTable.id });
+    const [q] = await db.insert(quarantinedMemesTable).values({ evidenceObjectPath: "/objects/restricted/quarantine/none.jpg", source: "human_report", reportIntent: true, requestMetadata: { contentReportId: id, targetKind: "ai_image", targetKey: String(pic.id) } }).returning({ id: quarantinedMemesTable.id });
     const out = await confirmChildSafety(id, admin, null);
     assert.deepEqual(out, { quarantineId: q!.id, linked: true });
     assert.equal((await casesOf(pic))[0]!.evidenceVersions, null, "nothing is added");
@@ -241,7 +241,7 @@ describe("a later report on the same item", () => {
   });
 
   it("fills in a version that was gone, under its own number, and keeps the filed fact through a correction", async () => {
-    const pic = await overhype();
+    const pic = await aiImage();
     const [first, second] = [await report(pic), await report(pic)];
     const bytes = await bytesAt(pic.maxed!);
     await storage.deleteObject(pic.maxed!);
@@ -268,12 +268,12 @@ describe("a later report on the same item", () => {
     const earlier = async (pic: Pic, file: string, from: number | null) => {
       const path = `/objects/restricted/quarantine/${randomUUID()}.jpg`;
       await storage.uploadRestrictedObjectBuffer({ subPath: path.replace("/objects/", ""), buffer: await bytesAt(file), contentType: "image/jpeg" });
-      await db.insert(quarantinedMemesTable).values({ evidenceObjectPath: path, source: "human_report", reportIntent: true, requestMetadata: { contentReportId: from, targetKind: "overhype", targetKey: String(pic.id) } });
+      await db.insert(quarantinedMemesTable).values({ evidenceObjectPath: path, source: "human_report", reportIntent: true, requestMetadata: { contentReportId: from, targetKind: "ai_image", targetKey: String(pic.id) } });
       await recoverMissingCaseRows();
       return (await caseOf(pic)).row.id;
     };
     // Identified by the report that made it.
-    const named = await overhype();
+    const named = await aiImage();
     const [a, b] = [await report(named), await report(named)];
     const namedCase = await earlier(named, named.maxed!, a);
     await setHold(namedCase, true, "a hold", { userId: admin, label: "t" });
@@ -281,13 +281,13 @@ describe("a later report on the same item", () => {
     assert.deepEqual((await caseOf(named)).versions.map((v) => v.version), ["maxed", "page"]);
 
     // Not identified, and no version matches: all of it is kept.
-    const other = await overhype();
+    const other = await aiImage();
     await earlier(other, await stored(), null);
     await confirmChildSafety(await report(other), admin, null);
     assert.deepEqual((await caseOf(other)).versions.map((v) => v.version), ["record", "maxed", "page"]);
 
     // Its evidence is deleted: the report links, and nothing is added.
-    const gone = await overhype();
+    const gone = await aiImage();
     const id = await earlier(gone, gone.page, null);
     await db.update(ncmecReportsTable).set({ evidenceDeletedAt: new Date() }).where(eq(ncmecReportsTable.id, id));
     assert.equal((await confirmChildSafety(await report(gone), admin, null)).linked, true);
@@ -295,7 +295,7 @@ describe("a later report on the same item", () => {
   });
 
   it("an addition whose audit entry cannot be written is rolled back with the decision, and its file removed", async () => {
-    const pic = await overhype(false);
+    const pic = await aiImage(false);
     const first = await report(pic);
     await maxIt(pic);
     const second = await report(pic);
@@ -315,11 +315,11 @@ describe("a later report on the same item", () => {
 
 describe("deletion", () => {
   it("is marked with the last file only; a hold in between protects the rest; the item's originals wait for it", async () => {
-    const pic = await overhype();
+    const pic = await aiImage();
     await confirmChildSafety(await report(pic), admin, null);
     const id = await due(pic);
     const { versions } = await caseOf(pic);
-    const only = [{ kind: "overhype" as const, key: String(pic.id) }];
+    const only = [{ kind: "ai_image" as const, key: String(pic.id) }];
     const deleted: string[] = [];
     // Storage refuses the second file.
     await purgeChildSafetyEvidence(async (p) => { if (p === versions[1]!.path) throw new Error(`refused ${p}`); deleted.push(p); });
@@ -345,7 +345,7 @@ describe("deletion", () => {
   });
 
   it("a hold asked for while the first of two files is being deleted keeps the second", async () => {
-    const pic = await overhype();
+    const pic = await aiImage();
     await confirmChildSafety(await report(pic), admin, null);
     const id = await due(pic);
     const { versions } = await caseOf(pic);
@@ -367,7 +367,7 @@ describe("deletion", () => {
   });
 
   it("a file added while the deletion waits for the case is seen, and a deletion under way finishes before an addition looks", async () => {
-    const pic = await overhype(false);
+    const pic = await aiImage(false);
     const first = await report(pic);
     await maxIt(pic);
     const second = await report(pic);
@@ -395,7 +395,7 @@ describe("deletion", () => {
     assert.equal(c.row.id, id);
 
     // The other order: the last deletion is under way, so the report only links.
-    const next = await overhype(false);
+    const next = await aiImage(false);
     const a = await report(next);
     await maxIt(next);
     const b = await report(next);
@@ -433,7 +433,7 @@ describe("handing over", () => {
     transferEvidence({ caseId, uploadUrl, recipient: "Test", reason: "a test", actor: { userId: admin, label: "t" }, ...(file === undefined ? {} : { file }) }, open, f);
 
   it("needs a file named, sends that file's bytes, and says what is still owed", async () => {
-    const pic = await overhype();
+    const pic = await aiImage();
     await confirmChildSafety(await report(pic), admin, null);
     const { row } = await caseOf(pic);
     const got: Array<{ url: string; bytes: Buffer }> = [];
@@ -452,7 +452,7 @@ describe("handing over", () => {
   });
 
   it("two runs at once to one address: one sends", async () => {
-    const pic = await overhype();
+    const pic = await aiImage();
     await confirmChildSafety(await report(pic), admin, null);
     const { row } = await caseOf(pic);
     const got: Array<{ url: string; bytes: Buffer }> = [];

@@ -1,9 +1,9 @@
 /**
- * Overhypes, Phase 1 (plan docs/plans/PLAN_PHASE7_OVERHYPES.md §5, C6, Issue
+ * AI Images, Phase 1 (plan docs/plans/PLAN_PHASE7_OVERHYPES.md §5, C6, Issue
  * #1346): the flag the screens read. (Its sibling, `namedInImage`, was retired
  * by PLAN_OVERHYPE_WHO.md: the name picker follows Who are we Overhyping?.)
  *
- *   - `canOverhype` on the public fact detail is true exactly when the fact
+ *   - `canDrawAiImage` on the public fact detail is true exactly when the fact
  *     offers a gag a member can draw, and is answered to a signed-out reader.
  */
 import { describe, it, before, after } from "node:test";
@@ -41,7 +41,7 @@ async function fact(content: VisualPromptStrategyOverride): Promise<number> {
 
 let member: string;
 // One process runs a whole shard, so a hook at file level would reach every file in it.
-describe("phase7.overhypes.flags", () => {
+describe("phase7.aiImages.flags", () => {
 before(async () => {
   member = `t-ohf-${RUN}`;
   userIds.push(member);
@@ -64,9 +64,9 @@ describe("the public fact detail says whether the fact can be Overhyped", () => 
     const anon = buildTestApp({ kind: "unauthenticated" }, factsRouter);
     const a = await request(anon).get(`/api/facts/${drawable}`);
     assert.equal(a.status, 200, JSON.stringify(a.body));
-    assert.equal(a.body.canOverhype, true);
+    assert.equal(a.body.canDrawAiImage, true);
     const b = await request(anon).get(`/api/facts/${standIn}`);
-    assert.equal(b.body.canOverhype, false);
+    assert.equal(b.body.canDrawAiImage, false);
     assert.equal(a.body.credits, undefined, "no account data on the public detail");
   });
 });
@@ -88,21 +88,21 @@ describe("the public fact detail carries each offered gag's example (Launch Phas
     const res = await request(anon).get(`/api/facts/${f.id}`);
     assert.equal(res.status, 200, JSON.stringify(res.body));
     assert.deepEqual(
-      res.body.overhypeExamples.map((e: { gagId: number; imageUrl: string }) => [e.gagId, e.imageUrl]),
+      res.body.aiImageExamples.map((e: { gagId: number; imageUrl: string }) => [e.gagId, e.imageUrl]),
       [[first, `/api/member-pictures/examples/${a.male}/image`], [second!.id, `/api/member-pictures/examples/${b.male}/image`]],
       "the default gag first, only the male example, and nothing for a gag with only draft examples",
     );
-    assert.equal(res.body.overhypeExamples[0].description, "{NAME} juggles comets.", "the reviewed description, tokens unrendered");
-    assert.equal(res.body.overhypeExamples[1].description, null, "null while the published content has no reviewed description");
+    assert.equal(res.body.aiImageExamples[0].description, "{NAME} juggles comets.", "the reviewed description, tokens unrendered");
+    assert.equal(res.body.aiImageExamples[1].description, null, "null while the published content has no reviewed description");
     await db.update(factGagsTable).set({ removedAt: new Date() }).where(eq(factGagsTable.id, second!.id));
     const after = await request(anon).get(`/api/facts/${f.id}`);
-    assert.deepEqual(after.body.overhypeExamples.map((e: { gagId: number }) => e.gagId), [first]);
+    assert.deepEqual(after.body.aiImageExamples.map((e: { gagId: number }) => e.gagId), [first]);
   });
 
   it("an empty list for a fact whose gags have no examples", async () => {
     const id = await fact(gag("{NAME} signs a thing."));
     const res = await request(buildTestApp({ kind: "unauthenticated" }, factsRouter)).get(`/api/facts/${id}`);
-    assert.deepEqual(res.body.overhypeExamples, []);
+    assert.deepEqual(res.body.aiImageExamples, []);
   });
 });
 });

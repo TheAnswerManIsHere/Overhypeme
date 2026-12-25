@@ -1,5 +1,5 @@
 /**
- * @purpose The buttons of a meme's page and an Overhype's page (plan docs/plans/PLAN_ITEM_PAGES.md), drawn from the one decision in `itemActions`: one primary, at most one next step under it, and, for its maker only, Download, a "What now?" box, the public/private switch and Delete as a quiet link with one in-place confirmation. Each page supplies its own operations.
+ * @purpose The buttons of a meme's page and an AI Image's page (plan docs/plans/PLAN_ITEM_PAGES.md), drawn from the one decision in `itemActions`: one primary, at most one next step under it, and, for its maker only, Download, a "What now?" box, the public/private switch and Delete as a quiet link with one in-place confirmation. Each page supplies its own operations.
  * @subsystem public-site
  */
 import { useState, type ReactNode } from "react";
@@ -36,7 +36,7 @@ export interface MakerControls {
 }
 
 interface Props {
-  prefix: "meme" | "overhype";
+  prefix: "meme" | "ai-image";
   actions: ItemActions;
   /** Make your own's destination; null while it is not known (the meme's fact still loading, or gone). */
   makeHref: string | null;
@@ -122,7 +122,10 @@ export function ItemActionsPanel({ prefix, actions, makeHref, onShare, onMakePub
   );
 }
 
-function MakerExtras({ prefix, busy, visibilitySwitch, whatNow, onDownload, isPublic, canMakePrivate, onSetPublic, onRequestUpgrade, visibilityCopy, onDelete, moreControls }: MakerControls & { prefix: "meme" | "overhype"; busy: boolean; visibilitySwitch: boolean }) {
+/** The stored kind behind each page's test-id prefix. */
+const KIND_OF = { meme: "meme", "ai-image": "ai_image" } as const;
+
+function MakerExtras({ prefix, busy, visibilitySwitch, whatNow, onDownload, isPublic, canMakePrivate, onSetPublic, onRequestUpgrade, visibilityCopy, onDelete, moreControls }: MakerControls & { prefix: "meme" | "ai-image"; busy: boolean; visibilitySwitch: boolean }) {
   const [confirming, setConfirming] = useState(false);
   return (
     <div className="space-y-4 pt-2 md:pt-0" data-testid={`${prefix}-owner`}>
@@ -158,7 +161,7 @@ function MakerExtras({ prefix, busy, visibilitySwitch, whatNow, onDownload, isPu
         </button>
       </PausedWhenReadOnly>
       {/* The one delete confirmation (Phase 17, increment 4). */}
-      <DeleteConfirmDialog open={confirming} onOpenChange={setConfirming} kind={prefix} noun={ITEM_NOUN[prefix]} onConfirm={onDelete} />
+      <DeleteConfirmDialog open={confirming} onOpenChange={setConfirming} kind={KIND_OF[prefix]} noun={ITEM_NOUN[KIND_OF[prefix]]} onConfirm={onDelete} />
     </div>
   );
 }

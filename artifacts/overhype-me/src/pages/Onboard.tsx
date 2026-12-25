@@ -459,7 +459,7 @@ export default function Onboard() {
       held.forget();
 
       // Task #507: re-tag the new upload as the profile photo, once the
-      // Overhype photo check has passed it (plan PLAN_PROFILE_PHOTO_CHECK.md).
+      // AI Image photo check has passed it (plan PLAN_PROFILE_PHOTO_CHECK.md).
       // A refusal keeps the editor open with the server's reason.
       setPhotoChecking(true);
       await chooseProfilePhoto(objectPath, { justUploaded: true });
@@ -511,7 +511,7 @@ export default function Onboard() {
               Add a real photo of you
             </h1>
             <p className="text-muted-foreground text-sm leading-relaxed">
-              We use your face so your Overhypes and memes actually look like{" "}
+              We use your face so your AI Images and memes actually look like{" "}
               <span className="text-foreground font-semibold">you</span>. One
               photo, reused everywhere — you can change it any time on your
               profile.

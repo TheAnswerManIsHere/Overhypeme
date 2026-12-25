@@ -1,5 +1,5 @@
 /**
- * @purpose "Max it" from a meme (PLAN_PHASE17_MEME_MAXIT.md D2, D8): what a meme's page shows about it, and the press. A meme's source decides what is maxed: its maker's Overhype, through the Overhype's own start (one run per picture, whichever page pressed), or the uploaded photo it was made from, through the photo's start. Only the meme's owner, holding `max_it`, on their own live, unrestricted meme with a recorded watermark choice (Q2: 1), may start it; everyone else learns only whether the meme's larger file is published. The owner's answer covers both steps: the source's run (working, failed, done) and the meme's own larger file (preparing, failed after its free retries, done), read from the same rules the press and the redraw enforce.
+ * @purpose "Max it" from a meme (PLAN_PHASE17_MEME_MAXIT.md D2, D8): what a meme's page shows about it, and the press. A meme's source decides what is maxed: its maker's AI Image, through the AI Image's own start (one run per picture, whichever page pressed), or the uploaded photo it was made from, through the photo's start. Only the meme's owner, holding `max_it`, on their own live, unrestricted meme with a recorded watermark choice (Q2: 1), may start it; everyone else learns only whether the meme's larger file is published. The owner's answer covers both steps: the source's run (working, failed, done) and the meme's own larger file (preparing, failed after its free retries, done), read from the same rules the press and the redraw enforce.
  * @subsystem studio
  */
 import type { Request } from "express";
@@ -7,7 +7,7 @@ import { desc, eq } from "drizzle-orm";
 import { db } from "@workspace/db";
 import { pictureEnlargementsTable, uploadImageMetadataTable } from "@workspace/db/schema";
 import { can, principalFromRequest } from "../featureAccess";
-import { loadOverhypeById } from "../overhypes";
+import { loadAiImageById } from "../aiImages";
 import { countryOf, someoneElseRefusal } from "../memberPictures/someoneElse";
 import { allowanceView, enlargementAllowance, type AllowanceView } from "./allowance";
 import {
@@ -39,7 +39,7 @@ export type MemeSource = RunSource;
 
 export function memeSourceOf(meme: Pick<MemeForMaxIt, "imageSource">): MemeSource | null {
   const s = meme.imageSource as { type?: unknown; aiImageId?: unknown; uploadKey?: unknown } | null;
-  if (s?.type === "ai_picture" && s.aiImageId != null && Number.isInteger(Number(s.aiImageId))) return { kind: "overhype", imageId: Number(s.aiImageId) };
+  if (s?.type === "ai_picture" && s.aiImageId != null && Number.isInteger(Number(s.aiImageId))) return { kind: "ai_image", imageId: Number(s.aiImageId) };
   // An "identity" source is saved as its upload (Settled Decisions), so every photo meme reads `upload`.
   if (s?.type === "upload" && typeof s.uploadKey === "string" && s.uploadKey) return { kind: "photo", photoPath: s.uploadKey };
   return null;
@@ -118,7 +118,7 @@ async function drawnSizeOrNull(objectPath: string): Promise<{ width: number; hei
 }
 
 const sourcePathOf = async (source: MemeSource): Promise<string | null> =>
-  source.kind === "photo" ? source.photoPath : (await loadOverhypeById(source.imageId))?.storagePath ?? null;
+  source.kind === "photo" ? source.photoPath : (await loadAiImageById(source.imageId))?.storagePath ?? null;
 
 /** The meme's own refusal, before its source is read: not the viewer's, not live, held by moderation, or saved before Max it for memes. */
 function memeRefusal(meme: MemeForMaxIt, req: Request): MemeMaxItRefusal | null {
@@ -137,8 +137,8 @@ function memeRefusal(meme: MemeForMaxIt, req: Request): MemeMaxItRefusal | null 
 async function sourceRefusal(source: MemeSource | null, req: Request, entitled: boolean, slug: string): Promise<EnlargementRefusal | null> {
   if (!source) return "not_available";
   const userId = req.user!.id;
-  if (source.kind === "overhype") {
-    const o = await loadOverhypeById(source.imageId);
+  if (source.kind === "ai_image") {
+    const o = await loadAiImageById(source.imageId);
     return pictureRefusal(o, req)
       ?? (!entitled ? "not_entitled" : null)
       ?? (o!.someone ? await someoneElseRefusal(countryOf(req), userId) : null)
@@ -204,7 +204,7 @@ export async function memeMaxItView(req: Request, meme: MemeForMaxIt, maxed: boo
 export type MemeMaxItStarted = { run: { id: number; state: string } } | { redraw: "scheduled" };
 
 /**
- * A press of Max it on `meme` (D2). The meme is checked here; the source by its own start, so the Overhype's
+ * A press of Max it on `meme` (D2). The meme is checked here; the source by its own start, so the AI Image's
  * page and the meme's can never make two runs for one picture. Once the source is maxed, a press after the
  * meme's free retries ran out schedules one more, free (D8). Throws `EnlargementRefusedError` (its reason may
  * be `before_max_it`) when the rule refuses.
@@ -235,8 +235,8 @@ export async function startMaxItFromMeme(input: { req: Request; meme: MemeForMax
     if (grows) throw new EnlargementRefusedError(grows);
   }
 
-  if (source.kind === "overhype") {
-    const o = await loadOverhypeById(source.imageId);
+  if (source.kind === "ai_image") {
+    const o = await loadAiImageById(source.imageId);
     if (!o) throw new EnlargementRefusedError("not_available");
     const started = await startEnlargement({ req, slug: o.slug, requestId, override: input.override === true });
     return { run: { id: started.id, state: started.state } };

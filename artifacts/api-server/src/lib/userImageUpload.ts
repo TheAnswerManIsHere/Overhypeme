@@ -105,7 +105,7 @@ export type UploadVariant = "meme" | "avatar";
 export interface ProcessAndStoreUploadOptions {
   variant: UploadVariant;
   /**
-   * 'friend' for a photo of someone else, uploaded for one Overhype (plan
+   * 'friend' for a photo of someone else, uploaded for one AI Image (plan
    * PLAN_OVERHYPE_WHO.md): recorded with its 24-hour deadline, never listed,
    * and cleaned up once it closes.
    */
@@ -665,7 +665,7 @@ export async function processAndStoreUserUpload(
     if (screened.variant === "avatar") {
       // A profile photo is public, so what is stored is the re-encoded image,
       // never the bytes as sent (#1716). Its real size is recorded, so the
-      // minimum can be read back when it is chosen for an Overhype (plan
+      // minimum can be read back when it is chosen for an AI Image (plan
       // PLAN_MIN_PHOTO_SIZE.md); its low-resolution flag stays false, as before.
       const reencoded = await reencodeAvatar(req, res, buffer, screened);
       if (!reencoded) return null;

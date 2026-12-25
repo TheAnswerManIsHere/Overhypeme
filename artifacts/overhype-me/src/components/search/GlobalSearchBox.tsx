@@ -1,5 +1,5 @@
 /**
- * @purpose The global search box (plan docs/plans/PLAN_SEARCH_AND_FILTER.md §1 and §4, increment 4): in the top nav on every page and at the head of the results page. While empty, a signed-in member's recent searches; from two characters, suggestions across facts, creators, tags, memes and Overhypes (at most ten rows on desktop, six on a phone; a leading `#` keeps them to tags); Enter opens the grouped results. It is the only thing that writes search history, and only on a submit — Enter, or choosing a recent search — never on typing, a suggestion or a results address. A combobox: arrows move through the rows, Enter takes the highlighted one, Escape closes.
+ * @purpose The global search box (plan docs/plans/PLAN_SEARCH_AND_FILTER.md §1 and §4, increment 4): in the top nav on every page and at the head of the results page. While empty, a signed-in member's recent searches; from two characters, suggestions across facts, creators, tags, memes and AI Images (at most ten rows on desktop, six on a phone; a leading `#` keeps them to tags); Enter opens the grouped results. It is the only thing that writes search history, and only on a submit — Enter, or choosing a recent search — never on typing, a suggestion or a results address. A combobox: arrows move through the rows, Enter takes the highlighted one, Escape closes.
  * @subsystem public-site
  */
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
@@ -16,7 +16,7 @@ import { HighlightedFactText } from "@/components/facts/HighlightedFactText";
 import { cn } from "@/components/ui/Button";
 import { BusyLabel } from "@/components/ui/BusyLabel";
 import {
-  SEARCH_TYPES, SUGGEST_MIN_CHARS, TYPE_LABEL, creatorInitial, creatorResultHref, factHref, fetchSearch, memeHref, overhypeHref,
+  SEARCH_TYPES, SUGGEST_MIN_CHARS, TYPE_LABEL, creatorInitial, creatorResultHref, factHref, fetchSearch, memeHref, aiImageHref,
   searchKeys, tagResultHref, tagsOnlyQuery, type SearchGroups, type SearchType, type SearchItem,
 } from "@/lib/searchApi";
 import { sizedPictureUrl } from "@/lib/pictureSize";
@@ -160,9 +160,9 @@ export function GlobalSearchBox({
           const m = s.item;
           return { key: `m${m.id}`, type: t, href: memeHref(m), content: <Thumb src={m.imageUrl} label="Meme" createdAt={m.createdAt} madeWithAi={m.madeWithAi === true} /> };
         }
-        case "overhypes": {
+        case "ai-images": {
           const o = s.item;
-          return { key: `o${o.id}`, type: t, href: overhypeHref(o), content: <Thumb src={o.imageUrl} label="Overhype" createdAt={o.createdAt} madeWithAi maxed={o.maxed === true} /> };
+          return { key: `o${o.id}`, type: t, href: aiImageHref(o), content: <Thumb src={o.imageUrl} label="AI Image" createdAt={o.createdAt} madeWithAi maxed={o.maxed === true} /> };
         }
       }
     });

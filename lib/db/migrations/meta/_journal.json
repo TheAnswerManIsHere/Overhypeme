@@ -1772,6 +1772,13 @@
       "when": 1794212200000,
       "tag": "0252_virtual_outfits",
       "breakpoints": true
+    },
+    {
+      "idx": 253,
+      "version": "7",
+      "when": 1794212300000,
+      "tag": "0253_ai_image_kind",
+      "breakpoints": true
     }
   ]
 }

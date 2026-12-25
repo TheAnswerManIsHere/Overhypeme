@@ -22,8 +22,8 @@ export interface FactHeroPicture {
   shape: FactHeroPictureShape;
   /** For a gag example, where a moderator placed the "your face here" cut-out (Issue */
   faceMask?: ExampleFaceMask | null;
-  /** For the member's own Overhype, whether "Max it" made a larger version (Phase 17 plan 3, M7); absent otherwise. */
+  /** For the member's own AI Image, whether "Max it" made a larger version (Phase 17 plan 3, M7); absent otherwise. */
   maxed?: boolean;
-  /** For the member's own Overhype, what its full-screen view opens; the larger version once it is maxed, else the same as imageUrl. Absent otherwise. */
+  /** For the member's own AI Image, what its full-screen view opens; the larger version once it is maxed, else the same as imageUrl. Absent otherwise. */
   fullImageUrl?: string;
 }

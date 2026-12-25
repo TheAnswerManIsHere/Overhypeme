@@ -22,7 +22,7 @@ interface Props {
   fill?: boolean;
   /** Draw "overhype.me" (Q41). */
   includeWatermark?: boolean;
-  /** The background is an Overhype: "Made with AI" is drawn over it on the canvas, where the save will burn it in (Issue #1399). */
+  /** The background is an AI Image: "Made with AI" is drawn over it on the canvas, where the save will burn it in (Issue #1399). */
   madeWithAi?: boolean;
 }
 

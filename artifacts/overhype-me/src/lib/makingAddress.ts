@@ -4,7 +4,7 @@
  */
 import { signupHrefFrom } from "@/lib/safe-return-to";
 
-export type MakingKind = "meme" | "overhype";
+export type MakingKind = "meme" | "ai-image";
 
 /** The page that makes one of these from this fact. */
 export function makingPath(kind: MakingKind, factId: number | string): string {
@@ -31,5 +31,5 @@ export interface MakingVisit {
  */
 export function makingHref({ kind, factId, signedIn, drawable = true }: MakingVisit): string {
   const path = makingPath(kind, factId);
-  return signedIn !== false || (kind === "overhype" && !drawable) ? path : signupHrefFrom(path);
+  return signedIn !== false || (kind === "ai-image" && !drawable) ? path : signupHrefFrom(path);
 }

@@ -3,7 +3,7 @@
 > How a fact becomes an AI-rendered image, whoever it's personalized for —
 > the shared pipeline behind moderation's [test renders](../ai-context/glossary.md#test-renders) and the admin
 > renders. (End users' AI image memes went with PuLID in launch Phase 4 and
-> came back in Phase 7 as [Overhypes](../ai-context/glossary.md#overhype), drawn by this same pipeline; ledger [`docs/retired/README.md`](../retired/README.md).)
+> came back in Phase 7 as [AI Images](../ai-context/glossary.md#ai-image), drawn by this same pipeline; ledger [`docs/retired/README.md`](../retired/README.md).)
 > It isn't the only way Overhype.me produces a meme;
 > [`6-meme-and-video-studio.md`](./6-meme-and-video-studio.md) covers the other
 > paths. The

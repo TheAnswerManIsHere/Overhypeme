@@ -20,12 +20,9 @@ export interface MemeBuilderWizardProps {
   viewerContext: ViewerContext;
   initialName?: string;
   initialPronouns?: string;
-  /** The AI Image the words go on; without one, the member's own photo. */
+  /** The AI Image to open on, and what to do once a draft holds it. */
   picture?: OpeningPicture;
-  /** That picture is no longer there. */
-  onPictureGone?: () => void;
-  /** Another AI Image they already have, chosen where this fact has nothing to draw. */
-  onAiImage: (slug: string) => void;
+  onPictureKept?: () => void;
   onComplete: (result: BuilderResult) => void;
   /** X and Escape: back to the fact. The work is kept. */
   onCancel: () => void;
@@ -52,13 +49,14 @@ function useEscape(leave: () => void): void {
   }, []);
 }
 
-export function MemeBuilderWizard({ factId, factText, viewerContext, initialName, initialPronouns, picture, onPictureGone, onAiImage, onComplete, onCancel, onSignedOut, onDraw, drawable }: MemeBuilderWizardProps) {
+export function MemeBuilderWizard({ factId, factText, viewerContext, initialName, initialPronouns, picture, onPictureKept, onComplete, onCancel, onSignedOut, onDraw, drawable }: MemeBuilderWizardProps) {
   const { state, dispatch, sending, afterLeaving, restored } = useWizardState({
     factId,
     userId: viewerContext.userId,
     initialName,
     initialPronouns,
     picture,
+    onPictureKept,
   });
   useEscape(onCancel);
 
@@ -67,9 +65,6 @@ export function MemeBuilderWizard({ factId, factText, viewerContext, initialName
       factId={factId}
       factText={factText}
       viewerContext={viewerContext}
-      picture={picture}
-      onPictureGone={onPictureGone}
-      onAiImage={onAiImage}
       state={state}
       dispatch={dispatch}
       restored={restored}

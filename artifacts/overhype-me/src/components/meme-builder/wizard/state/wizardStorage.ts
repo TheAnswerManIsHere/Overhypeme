@@ -2,7 +2,7 @@
  * The builder's unfinished work, and the AI Image it can be opened on.
  *
  * An unfinished meme is kept for a day on this device, per account and fact,
- * and AI Image, each as its own draft (`lib/makingDrafts.ts`), with every choice on it, the
+ * each as its own draft (`lib/makingDrafts.ts`), with every choice on it, the
  * watermark and Someone Else included (docs/plans/PLAN_UPGRADE_RETURN.md). A
  * builder nobody has touched keeps nothing.
  */
@@ -43,7 +43,8 @@ export interface MemeDraft {
   includeWatermark?: boolean;
   /** Where the caption splits into top and bottom text (word index). Absent means the fact's default. */
   splitIndex?: number;
-  /** Which of the photo picker's tabs was open. */
+  /** Which picker was open: the member's photos or their AI Images, and within photos, My photos or Upload new. */
+  pickerTab?: "photos" | "ai-images";
   photoTab?: "library" | "upload";
 }
 
@@ -55,18 +56,18 @@ export function isMemeWork(d: MemeDraft): boolean {
     || d.captionWho === "someone" || !!d.friendName
     || JSON.stringify(d.textOptions ?? {}) !== "{}"
     || d.isPublic === false || d.includeWatermark === false || d.splitIndex !== undefined
-    || (d.photoTab ?? "library") !== "library";
+    || (d.pickerTab ?? "photos") !== "photos" || (d.photoTab ?? "library") !== "library";
 }
 
 /**
  * The AI Image a builder is opened on, as the server's owner read of it answered (`/facts/:id/meme?picture=<slug>`):
- * the background, shape and caption of every Overhype made from it, whatever a draft says.
+ * the background, shape and caption a fresh builder starts with.
  */
 export interface OpeningPicture {
   aiImageId: number;
   imageUrl: string;
   aspectRatio: AspectRatio;
-  /** Who it was drawn as; null for a picture made before that was recorded, which is the member's own. */
+  /** Null for a picture made before its caption was recorded: the builder's caption stays as it is. */
   caption: { name: string; pronouns: string | null } | null;
 }
 

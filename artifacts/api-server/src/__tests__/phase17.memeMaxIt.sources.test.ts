@@ -20,7 +20,7 @@ import {
 import { insertLiveFact } from "@workspace/db/live-fact-fixture";
 import { buildPlaceholderFactEnrichment, EMPTY_VISUAL_STRATEGY_OVERRIDE } from "@workspace/api-zod";
 
-import overhypesRouter from "../routes/overhypes.js";
+import aiImagesRouter from "../routes/aiImages.js";
 import storageRouter from "../routes/storage.js";
 import { recomputeMembership } from "../lib/membershipSources.js";
 import { ObjectStorageService } from "../lib/objectStorage.js";
@@ -98,7 +98,7 @@ async function photoRun(userId: string, photoPath: string, size: { width: number
   return run!;
 }
 
-async function overhype(userId: string, size: { width: number; height: number }) {
+async function aiImage(userId: string, size: { width: number; height: number }) {
   const slug = randomUUID().replace(/-/g, "").slice(0, 12);
   const storagePath = await storage.uploadObjectBuffer({ subPath: `ai-bg-v2/test/${randomUUID()}.png`, buffer: await pngOf(size), contentType: "image/png" });
   const markedPath = await storage.uploadObjectBuffer({ subPath: `ai-bg-v2/test/${randomUUID()}.jpg`, buffer: await sharp(await pngOf(size)).jpeg().toBuffer(), contentType: "image/jpeg" });
@@ -193,13 +193,13 @@ describe('"Max it" for memes, step 1: sources, size and lifecycle', () => {
   });
 
   describe("the schema (migration 0240)", () => {
-    it("a run's kind defaults to an Overhype, must name its source at insert, and never changes", async () => {
+    it("a run's kind defaults to an AI Image, must name its source at insert, and never changes", async () => {
       const id = await member();
-      const o = await overhype(id, { width: 640, height: 512 });
+      const o = await aiImage(id, { width: 640, height: 512 });
       const base = { userId: id, requestId: randomUUID(), periodRef: "day:2026-12-18", factor: 3 };
       const [legacy] = await db.insert(pictureEnlargementsTable).values({ ...base, imageId: o.id }).returning();
-      assert.equal(legacy!.sourceKind, "overhype", "the previous release's insert is an Overhype run");
-      await refusedWith(db.insert(pictureEnlargementsTable).values({ ...base, requestId: randomUUID() }), /names its overhype source/);
+      assert.equal(legacy!.sourceKind, "ai_image", "the previous release's insert is an AI Image run");
+      await refusedWith(db.insert(pictureEnlargementsTable).values({ ...base, requestId: randomUUID() }), /names its ai_image source/);
       await refusedWith(db.insert(pictureEnlargementsTable).values({ ...base, requestId: randomUUID(), sourceKind: "photo" }), /names its photo source/);
       await refusedWith(db.insert(pictureEnlargementsTable).values({ ...base, requestId: randomUUID(), sourceKind: "photo", photoPath: "/objects/x", imageId: o.id }), /source_kind_check/);
       await refusedWith(db.update(pictureEnlargementsTable).set({ sourceKind: "photo" }).where(eq(pictureEnlargementsTable.id, legacy!.id)), /fixed at insert/);
@@ -207,10 +207,10 @@ describe('"Max it" for memes, step 1: sources, size and lifecycle', () => {
       await db.delete(userAiImagesTable).where(eq(userAiImagesTable.id, o.id));
       const detached = await runOf(legacy!.id);
       assert.equal(detached.imageId, null);
-      assert.equal(detached.sourceKind, "overhype");
+      assert.equal(detached.sourceKind, "ai_image");
     });
 
-    it("one active run per photo; a done photo run needs one file, an Overhype run two; never above 36 MP", async () => {
+    it("one active run per photo; a done photo run needs one file, an AI Image run two; never above 36 MP", async () => {
       const id = await member();
       const path = await photo(id, await pngOf({ width: 600, height: 600 }), { width: 600, height: 600 });
       const run = await photoRun(id, path, { width: 600, height: 600 });
@@ -219,7 +219,7 @@ describe('"Max it" for memes, step 1: sources, size and lifecycle', () => {
       await db.update(pictureEnlargementsTable).set({ state: "done", finishedAt: new Date(), enlargedPath: "/objects/x.png", outputWidth: 6000, outputHeight: 6000 })
         .where(eq(pictureEnlargementsTable.id, run.id));
       await refusedWith(db.update(pictureEnlargementsTable).set({ outputWidth: 6001 }).where(eq(pictureEnlargementsTable.id, run.id)), /output_ceiling_check/);
-      const o = await overhype(id, { width: 640, height: 512 });
+      const o = await aiImage(id, { width: 640, height: 512 });
       const [ov] = await db.insert(pictureEnlargementsTable).values({ userId: id, imageId: o.id, requestId: randomUUID(), periodRef: "day:2026-12-18", factor: 3 }).returning();
       await refusedWith(db.update(pictureEnlargementsTable).set({ state: "done", finishedAt: new Date(), enlargedPath: "/objects/y.png" }).where(eq(pictureEnlargementsTable.id, ov!.id)), /done_check/);
     });
@@ -330,14 +330,14 @@ describe('"Max it" for memes, step 1: sources, size and lifecycle', () => {
       assert.equal((await drawnSource(plain))!.bytes, plain);
     });
 
-    it("an Overhype at 3,000 px is not needed unless overridden; a planned output is stored at start", async () => {
+    it("an AI Image at 3,000 px is not needed unless overridden; a planned output is stored at start", async () => {
       const id = await legendary();
-      const big = await overhype(id, { width: 3000, height: 3000 });
-      const app = buildTestApp({ kind: "authenticated", userId: id }, overhypesRouter);
-      const refused = await request(app).post(`/api/overhypes/${big.slug}/max`).send({ requestId: randomUUID() });
+      const big = await aiImage(id, { width: 3000, height: 3000 });
+      const app = buildTestApp({ kind: "authenticated", userId: id }, aiImagesRouter);
+      const refused = await request(app).post(`/api/ai-images/${big.slug}/max`).send({ requestId: randomUUID() });
       assert.equal(refused.status, 403);
       assert.equal(refused.body.reason, "not_needed");
-      const overridden = await request(app).post(`/api/overhypes/${big.slug}/max`).send({ requestId: randomUUID(), override: true });
+      const overridden = await request(app).post(`/api/ai-images/${big.slug}/max`).send({ requestId: randomUUID(), override: true });
       assert.equal(overridden.status, 202, JSON.stringify(overridden.body));
       const run = await runOf(overridden.body.run.id);
       assert.deepEqual([run.sourceWidth, run.sourceHeight, run.intendedWidth, run.intendedHeight, Number(run.factor)], [3000, 3000, 6000, 6000, 2]);
@@ -346,7 +346,7 @@ describe('"Max it" for memes, step 1: sources, size and lifecycle', () => {
 
     it("a run the previous release reserved without a size is planned when its original is first read", async () => {
       const id = await legendary();
-      const o = await overhype(id, { width: 640, height: 512 });
+      const o = await aiImage(id, { width: 640, height: 512 });
       const [legacy] = await db.insert(pictureEnlargementsTable).values({
         userId: id, imageId: o.id, requestId: randomUUID(), periodRef: (await enlargementAllowance(id)).periodRef, factor: 3,
       }).returning();

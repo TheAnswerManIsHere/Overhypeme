@@ -72,33 +72,33 @@
         "artifacts/overhype-me/src/components/meme-builder/wizard/step2-image/Step2Image.tsx": "d74a7033f2f1792632a90f2c827e772d4412a561f972b3bdde6098c7e02883e3"
       }
     },
-    "help/overhypes.md#Can I Overhype a friend or my pet?": {
+    "help/ai-images.md#Can I Overhype a friend or my pet?": {
       "sources": {
         "artifacts/overhype-me/src/components/ai-picture/AiPictureFlow.tsx": "3d0667589811b6dfdf0949cbc5be9a756b57ea1f480fa3f7ac946f821e63f24d"
       }
     },
-    "help/overhypes.md#How do I make an Overhype?": {
+    "help/ai-images.md#How do I make an Overhype?": {
       "sources": {
         "artifacts/overhype-me/src/components/ai-picture/AiPictureFlow.tsx": "3d0667589811b6dfdf0949cbc5be9a756b57ea1f480fa3f7ac946f821e63f24d",
         "artifacts/overhype-me/src/components/ai-picture/GagOptions.tsx": "061f7f5b3a5ec003ec193e0ac74b10ece59a463f1ae21b245e67d54e1ee276bc"
       }
     },
-    "help/overhypes.md#What are Fact Visual Interpretations?": {
+    "help/ai-images.md#What are Fact Visual Interpretations?": {
       "sources": {
         "artifacts/overhype-me/src/components/ai-picture/GagOptions.tsx": "061f7f5b3a5ec003ec193e0ac74b10ece59a463f1ae21b245e67d54e1ee276bc"
       }
     },
-    "help/overhypes.md#What does it cost?": {
+    "help/ai-images.md#What does it cost?": {
       "sources": {
         "artifacts/overhype-me/src/components/ai-picture/AiPictureFlow.tsx": "3d0667589811b6dfdf0949cbc5be9a756b57ea1f480fa3f7ac946f821e63f24d"
       }
     },
-    "help/overhypes.md#Why do I have to tick a permission box?": {
+    "help/ai-images.md#Why do I have to tick a permission box?": {
       "sources": {
         "artifacts/overhype-me/src/components/ai-picture/AiPictureFlow.tsx": "3d0667589811b6dfdf0949cbc5be9a756b57ea1f480fa3f7ac946f821e63f24d"
       }
     },
-    "help/overhypes.md#_intro": {
+    "help/ai-images.md#_intro": {
       "sources": {
         "artifacts/overhype-me/src/components/ai-picture/AiPictureFlow.tsx": "3d0667589811b6dfdf0949cbc5be9a756b57ea1f480fa3f7ac946f821e63f24d"
       }

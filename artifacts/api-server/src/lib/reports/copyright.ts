@@ -183,7 +183,7 @@ async function counterOpen(notice: CopyrightNotice, report: ContentReport, execu
 
 function describe(report: ContentReport): string | null {
   const s = report.targetSnapshot;
-  if (typeof s.slug === "string") return `${getSiteBaseUrl()}/${report.targetKind === "overhype" ? "o" : "m"}/${s.slug}`;
+  if (typeof s.slug === "string") return `${getSiteBaseUrl()}/${report.targetKind === "ai_image" ? "i" : "m"}/${s.slug}`;
   if (typeof s.text === "string") return s.text.slice(0, 280);
   return null;
 }
@@ -339,7 +339,7 @@ async function stillThere(tx: Executor, report: ContentReport): Promise<boolean>
       const [r] = await tx.select({ live: liveContent(memesTable) }).from(memesTable).where(eq(memesTable.id, id)).limit(1);
       return !!r?.live;
     }
-    case "overhype": {
+    case "ai_image": {
       if (id === null) return false;
       const [r] = await tx.select({ live: liveContent(userAiImagesTable) }).from(userAiImagesTable).where(eq(userAiImagesTable.id, id)).limit(1);
       return !!r?.live;

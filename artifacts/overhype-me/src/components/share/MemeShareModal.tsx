@@ -10,11 +10,11 @@ import { relistItem, type PicturedKind } from "@/lib/relistItem";
 import { ITEM_NOUN } from "@/lib/itemNoun";
 
 /**
- * The share dialog for a meme or an Overhype: the one set of share options
+ * The share dialog for a meme or an AI Image: the one set of share options
  * (`ShareOptions`) with this item's copy. Anyone who can view the item may
  * share it, signed out included (Q13); only a member's share is recorded.
  *
- * A meme or an Overhype is the same picture for everyone, so unlike a fact's
+ * A meme or an AI Image is the same picture for everyone, so unlike a fact's
  * dialog there is no recipient step: the link is the item's permalink.
  *
  * The copy (`/api/share-copy`, editable in admin_config) is fetched when the
@@ -51,7 +51,7 @@ function useShareCopy(open: boolean, slug: string, kind: PicturedKind): LoadedCo
 export interface MemeShareModalProps {
   open: boolean;
   onClose: () => void;
-  /** Permalink slug (the value in /m/:slug or /o/:slug). */
+  /** Permalink slug (the value in /m/:slug or /i/:slug). */
   slug: string;
   /**
    * The link used while the copy loads or when it fails — typically

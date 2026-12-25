@@ -1,4 +1,4 @@
-// My photos on the Overhype page (walk item W13; plan docs/plans/PLAN_WALK_PAGE_CHANGES.md):
+// My photos on the AI Image page (walk item W13; plan docs/plans/PLAN_WALK_PAGE_CHANGES.md):
 // only photos that can be used are listed or picked by default, one line says
 // what a photo needs, and pages with nothing to offer are read past. Plain
 // memes list every photo.
@@ -32,7 +32,7 @@ afterEach(() => vi.unstubAllGlobals());
 const shown = () => [...document.querySelectorAll("img")].map((i) => /uploads\/(\w+)\.jpg/.exec(i.getAttribute("src")!)![1]);
 const forAi = { refused: new Set<string>() };
 
-describe("MyImagePicker for an Overhype", () => {
+describe("MyImagePicker for an AI Image", () => {
   it("lists only photos that can be used, starts on the first of them, and says what a photo needs", async () => {
     serve([{ ...small("smallprofile"), isProfile: true }, row("unknown", { width: 0, height: 0 }), row("refused", { subjectCheck: UNUSABLE }), row("edge", { width: 512, height: 900 }), row("pending", { subjectCheck: { state: "pending" } }), row("failed", { subjectCheck: { state: "failed" } })]);
     const onAutoSelect = vi.fn();

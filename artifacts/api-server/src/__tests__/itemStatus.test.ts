@@ -17,7 +17,7 @@ import { buildPlaceholderFactEnrichment, buildPlaceholderGag } from "@workspace/
 import factsRouter from "../routes/facts.js";
 import memesRouter from "../routes/memes.js";
 import usersRouter from "../routes/users.js";
-import overhypesRouter from "../routes/overhypes.js";
+import aiImagesRouter from "../routes/aiImages.js";
 import adminProvenanceRouter from "../routes/adminProvenance.js";
 import { buildTestApp } from "./helpers/buildTestApp.js";
 import { photoBackgrounds } from "./helpers/photoBackground.js";
@@ -35,7 +35,7 @@ const photos = photoBackgrounds();
 const factIds: number[] = [];
 const reportIds: number[] = [];
 const memeIds: number[] = [];
-const overhypeIds: number[] = [];
+const aiImageIds: number[] = [];
 let factId = 0;
 let owner = "";
 let admin = "";
@@ -52,7 +52,7 @@ async function user(name: string, isAdmin = false): Promise<string> {
 
 function app(userId: string | null): express.Express {
   const auth = userId ? { kind: "authenticated" as const, userId } : { kind: "unauthenticated" as const };
-  return buildTestApp(auth, express.Router().use(usersRouter, memesRouter, factsRouter, overhypesRouter, adminProvenanceRouter));
+  return buildTestApp(auth, express.Router().use(usersRouter, memesRouter, factsRouter, aiImagesRouter, adminProvenanceRouter));
 }
 
 async function newMeme(isPublic = true): Promise<{ id: number; slug: string }> {
@@ -63,8 +63,8 @@ async function newMeme(isPublic = true): Promise<{ id: number; slug: string }> {
   return { id: row!.id, slug: saved.permalinkSlug };
 }
 
-/** A finished Overhype on a fact, with a public address. */
-async function newOverhype(onFact: number, isPublic = true): Promise<{ id: number; slug: string }> {
+/** A finished AI Image on a fact, with a public address. */
+async function newAiImage(onFact: number, isPublic = true): Promise<{ id: number; slug: string }> {
   const [att] = await db.insert(imagePromptAttemptsTable).values({
     factId: onFact, userId: owner, generationMode: "i2i", subjectRenderMode: "human_identity_i2i", targetEngine: "test",
     sourceImageAnalysis: {}, identityPolicy: {}, renderControls: {}, factEnrichmentSnapshot: {}, archetypeStrategyVersion: "test",
@@ -74,7 +74,7 @@ async function newOverhype(onFact: number, isPublic = true): Promise<{ id: numbe
   const [img] = await db.insert(userAiImagesTable).values({
     userId: owner, factId: onFact, gender: "neutral", storagePath: `/objects/${slug}.png`, imageType: "member_picture", attemptId: att!.id, permalinkSlug: slug, isPublic,
   } as never).returning({ id: userAiImagesTable.id });
-  overhypeIds.push(img!.id);
+  aiImageIds.push(img!.id);
   return { id: img!.id, slug };
 }
 
@@ -107,9 +107,9 @@ after(async () => {
   if (factIds.length) await db.delete(contentRestrictionsTable).where(and(eq(contentRestrictionsTable.targetKind, "fact"), inArray(contentRestrictionsTable.targetKey, factIds.map(String))));
   if (reportIds.length) await db.delete(contentReportsTable).where(inArray(contentReportsTable.id, reportIds));
   await db.delete(memesTable).where(like(memesTable.createdById, `${PREFIX}%`));
-  if (overhypeIds.length) {
-    await db.delete(itemStatusRecordsTable).where(and(eq(itemStatusRecordsTable.itemKind, "overhype"), inArray(itemStatusRecordsTable.itemKey, overhypeIds.map(String))));
-    await db.delete(userAiImagesTable).where(inArray(userAiImagesTable.id, overhypeIds));
+  if (aiImageIds.length) {
+    await db.delete(itemStatusRecordsTable).where(and(eq(itemStatusRecordsTable.itemKind, "ai_image"), inArray(itemStatusRecordsTable.itemKey, aiImageIds.map(String))));
+    await db.delete(userAiImagesTable).where(inArray(userAiImagesTable.id, aiImageIds));
     await db.delete(imagePromptAttemptsTable).where(like(imagePromptAttemptsTable.userId, `${PREFIX}%`));
   }
   if (memeIds.length) await db.delete(itemStatusRecordsTable).where(and(eq(itemStatusRecordsTable.itemKind, "meme"), inArray(itemStatusRecordsTable.itemKey, memeIds.map(String))));
@@ -246,12 +246,12 @@ describe("the item status record (Phase 17, increment 2)", () => {
     assert.equal(await statusAnswer("meme", m.slug), null);
   });
 
-  it("a fact pulled or held takes its public Overhypes with it, and says so; private ones say nothing (round 1, 4906331726)", async () => {
+  it("a fact pulled or held takes its public AI Images with it, and says so; private ones say nothing (round 1, 4906331726)", async () => {
     const f = await insertLiveFact({ text: `${PREFIX}{NAME} pulls ${randomUUID().slice(0, 6)}`, enrichment: buildPlaceholderFactEnrichment(), canonicalText: `${PREFIX}pulls`, aiMemeImages: null }, buildPlaceholderGag());
     factIds.push(f!.id);
-    const pub = await newOverhype(f!.id);
-    const priv = await newOverhype(f!.id, false);
-    const ohPage = (slug: string) => request(app(stranger)).get(`/api/overhypes/${slug}`);
+    const pub = await newAiImage(f!.id);
+    const priv = await newAiImage(f!.id, false);
+    const ohPage = (slug: string) => request(app(stranger)).get(`/api/ai-images/${slug}`);
     assert.equal((await ohPage(pub.slug)).status, 200);
 
     // Held by a report: under review with its fact, never the fact's complaint as its reason.
@@ -259,7 +259,7 @@ describe("the item status record (Phase 17, increment 2)", () => {
     const held = await ohPage(pub.slug);
     assert.equal(held.status, 410);
     assert.equal(held.body.code, "ITEM_UNDER_REVIEW");
-    assert.equal((await ohPage(priv.slug)).status, 404, "a private Overhype of a held fact answers as never existed");
+    assert.equal((await ohPage(priv.slug)).status, 404, "a private AI Image of a held fact answers as never existed");
     await db.update(contentRestrictionsTable).set({ liftedAt: new Date() }).where(eq(contentRestrictionsTable.id, hold));
     const { settleLifted } = await import("../lib/reports/restrictions.js");
     await settleLifted(db, [{ kind: "fact", key: String(f!.id) }]);
@@ -271,13 +271,13 @@ describe("the item status record (Phase 17, increment 2)", () => {
     assert.equal(pulled.status, 410);
     assert.equal(pulled.body.code, "ITEM_REMOVED");
     assert.equal(pulled.body.reason, null);
-    assert.equal((await ohPage(priv.slug)).status, 404, "a private Overhype of a pulled fact answers as never existed");
+    assert.equal((await ohPage(priv.slug)).status, 404, "a private AI Image of a pulled fact answers as never existed");
     const back = await reactivateFact(f!.id, admin);
     if (back.kind === "done") assert.equal((await ohPage(pub.slug)).status, 200);
   });
 
-  it("an Overhype's malformed address is answered as missing with its code", async () => {
-    const res = await request(app(stranger)).get("/api/overhypes/bad-link");
+  it("an AI Image's malformed address is answered as missing with its code", async () => {
+    const res = await request(app(stranger)).get("/api/ai-images/bad-link");
     assert.equal(res.status, 404);
     assert.equal(res.body.code, "BAD_ADDRESS");
   });

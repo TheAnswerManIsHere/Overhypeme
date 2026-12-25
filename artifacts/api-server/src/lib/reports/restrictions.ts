@@ -66,7 +66,7 @@ export async function placeRestriction(tx: Executor, input: RestrictionInput): P
   // The item's status record (Phase 17, increment 2): whether it was public is captured before the hold,
   // and settled only when this placement is new (a repeat changes nothing).
   const kind = input.kind;
-  // A fact's restriction also hides its Overhypes, which say so with it.
+  // A fact's restriction also hides its AI Images, which say so with it.
   if (kind === "fact") {
     // Serialise with a write that reads the fact under a row lock (Phase 17 plan 1, Amendment 1, B).
     await lockFactForChange(tx, Number(key));
@@ -76,8 +76,8 @@ export async function placeRestriction(tx: Executor, input: RestrictionInput): P
   const placed = await insertRestriction(tx, input, key);
   if (placed.isNew && hasStatusRecord(kind)) await settleItemStatus(tx, kind, key, { wasPublic });
   // A restriction that is itself a decided removal (child safety; a copy or same-photo picture under a report
-  // already upheld, on arrival included) returns the Overhype's credit now (Phase 17 plan 1, Amendment 1, C).
-  if (placed.isNew && kind === "overhype") await returnCreditIfRemoved(tx, [Number(key)]);
+  // already upheld, on arrival included) returns the AI Image's credit now (Phase 17 plan 1, Amendment 1, C).
+  if (placed.isNew && kind === "ai_image") await returnCreditIfRemoved(tx, [Number(key)]);
   return placed.id;
 }
 

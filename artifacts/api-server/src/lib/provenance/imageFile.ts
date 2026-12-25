@@ -42,7 +42,7 @@ export interface ProvenanceStamp {
    * Also label the file AI-generated in the standard IPTC field
    * (`Iptc4xmpExt:DigitalSourceType` = trainedAlgorithmicMedia), which other
    * tools and platforms read (plan PLAN_FRIEND_PHOTO_PROTECTIONS.md, the
-   * metadata line). Set on an Overhype's marked copy, the file every member
+   * metadata line). Set on an AI Image's marked copy, the file every member
    * and public read serves.
    */
   aiGenerated?: boolean;

@@ -5,7 +5,7 @@ The pricing page shows what's free, what Hypium buys, and what Legendary members
 
 ## What is Hypium?
 
-Hypium is what you spend to make Overhypes, and each Overhype costs 1 Hy. You have one balance, whether you bought Hypium packs or get Hypium with Legendary, and Hy never expire.
+Hypium is what you spend to make AI Images, and each AI Image costs 1 Hy. You have one balance, whether you bought Hypium packs or get Hypium with Legendary, and Hy never expire.
 
 Hypium is an element. Symbol Hy, atomic number ∞, atomic mass Exaggerated. It occurs naturally only in Legends, which is why it comes as a six-sided coin stamped Hy.
 
@@ -36,9 +36,9 @@ It also gives you:
 <!-- derived: legendary-perks -->
 - No Overhype.me watermark on your Overhypes and AI Images (“Made with AI” always stays)
 - Private Overhypes, only you can see them, and AI Images made private again after you publish them
-- Every look for your Overhypes: Anime, 3D Cartoon, Caricature, Retro Photo and Painting <!-- tuning-ok -->
+- Every look for your AI Images: Anime, 3D Cartoon, Caricature, Retro Photo and Painting <!-- tuning-ok -->
 - Virtual outfits: put the star of your Overhypes in any of our costumes, for people and pets
-- One redo each membership month: return an Overhype you're not happy with and get its Hy back
+- One redo each membership month: return an AI Image you're not happy with and get its Hy back
 - Max it: a sharper version of your Overhypes and AI Images, up to three times as wide and tall, for full screen and downloads (20 a month) <!-- tuning-ok -->
 - Save up to 200 Overhypes a day <!-- tuning-ok -->
 - No ads
@@ -46,7 +46,7 @@ It also gives you:
 
 ## What happens to what I was doing when I upgrade?
 
-You come back to the page you left, whether you buy or not, with what you were doing as you left it. That covers an unfinished Overhype or meme, a fact, a comment, a support message, a report and what you typed on your profile. If a photo was refused because you'd used up the day's uploads, it's still there too: choose **Upload it now**.
+You come back to the page you left, whether you buy or not, with what you were doing as you left it. That covers an unfinished AI Image or meme, a fact, a comment, a support message, a report and what you typed on your profile. If a photo was refused because you'd used up the day's uploads, it's still there too: choose **Upload it now**.
 
 When you buy, a short celebration plays over that page first. Tap and tilt your phone to play with it. Close it whenever you like, or let it finish: it ends by itself.
 

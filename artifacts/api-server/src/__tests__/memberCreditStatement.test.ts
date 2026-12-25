@@ -137,28 +137,28 @@ describe("a member's credit statement (Issue #1461)", () => {
       ["picture", -1, "delivered", 14],
       ["picture", -1, "in_progress", 13],
     ]);
-    assert.ok(s.lines.filter((l) => l.kind === "picture").every((l) => l.picture?.slug === null), "no Overhype page exists for any of them, so none links (#1491, Q8: 1)");
+    assert.ok(s.lines.filter((l) => l.kind === "picture").every((l) => l.picture?.slug === null), "no AI Image page exists for any of them, so none links (#1491, Q8: 1)");
     assert.equal(s.balance, await creditBalance(userId));
   });
 
-  it("an Overhype's line carries its own page's slug, only when its owner could open that page (#1491)", async () => {
+  it("an AI Image's line carries its own page's slug, only when its owner could open that page (#1491)", async () => {
     const userId = await member();
     const someoneElse = await member();
     const lot = await grant(userId, "admin_grant", 10);
     const live = await fact();
     const gone = await fact(false);
-    const overhype = async (factId: number, extra: Record<string, unknown> = {}, owner = userId) => {
+    const aiImage = async (factId: number, extra: Record<string, unknown> = {}, owner = userId) => {
       const a = await attempt(userId, factId);
       await spend(userId, a, lot);
       const slug = randomUUID().replace(/-/g, "").slice(0, 12);
       await db.insert(userAiImagesTable).values({ userId: owner, factId, gender: "neutral", storagePath: `/objects/${randomUUID()}.png`, imageType: "member_picture", attemptId: a, permalinkSlug: slug, ...extra } as never);
       return slug;
     };
-    const first = await overhype(live, { isPublic: true });
-    const second = await overhype(live); // private: its owner may open it
-    const deleted = await overhype(live, { deletedAt: new Date() });
-    const ofHiddenFact = await overhype(gone);
-    const notMine = await overhype(live, {}, someoneElse);
+    const first = await aiImage(live, { isPublic: true });
+    const second = await aiImage(live); // private: its owner may open it
+    const deleted = await aiImage(live, { deletedAt: new Date() });
+    const ofHiddenFact = await aiImage(gone);
+    const notMine = await aiImage(live, {}, someoneElse);
 
     const s = await memberCreditStatement(userId, 10);
     const oldestFirst = [...s.lines].reverse().filter((l) => l.kind === "picture");
@@ -168,7 +168,7 @@ describe("a member's credit statement (Issue #1461)", () => {
       ["delivered", null, -1],
       ["delivered", ofHiddenFact, -1],
       ["delivered", null, -1],
-    ], "two Overhypes of one fact each open their own page, as does one whose fact is off (its owner's alone, Phase 17 plan 1, Amendment 1); a deleted one and another member's link nothing");
+    ], "two AI Images of one fact each open their own page, as does one whose fact is off (its owner's alone, Phase 17 plan 1, Amendment 1); a deleted one and another member's link nothing");
     assert.ok(![deleted, notMine].some((slug) => JSON.stringify(s).includes(slug)), "an unopenable page's slug never reaches the statement");
     assertReconciles(s);
   });

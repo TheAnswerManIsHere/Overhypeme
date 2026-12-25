@@ -26,7 +26,7 @@ export function useMake(factId: number, drawable: boolean | null): { make: () =>
   // Each press takes the place of the one before, whose answer then moves nobody.
   const press = useRef(0);
 
-  const kind = "overhype";
+  const kind = "ai-image";
   const make = () => {
     const mine = ++press.current;
     // Only a signed-out visitor's Overhype turns on whether the fact can be drawn.
@@ -34,7 +34,7 @@ export function useMake(factId: number, drawable: boolean | null): { make: () =>
     const from = window.location.pathname;
     setAsking(true);
     queryClient.fetchQuery({ ...getGetFactQueryOptions(factId), staleTime: 60_000 }).then(
-      (fact) => makingHref({ kind, factId, signedIn, drawable: fact.canOverhype !== false }),
+      (fact) => makingHref({ kind, factId, signedIn, drawable: fact.canDrawAiImage !== false }),
       // Not told: the page asked for decides for itself.
       () => makingPath(kind, factId),
     ).then((to) => {

@@ -15,7 +15,7 @@ import { failureCopy, failureOf } from "@/lib/failure-copy";
 import { FocusedDialog } from "@/components/FocusedDialog";
 import { formatShortDate } from "@/lib/formatDate";
 import { HY } from "@/lib/creditWord";
-import { redoUnavailableLine } from "@/components/ai-picture/OverhypeRedo";
+import { redoUnavailableLine } from "@/components/ai-picture/AiImageRedo";
 
 // Phase 17, increment 1: every failure here is worded by the failure-copy table, never the server's text.
 const PORTAL_FAILED = { fallback: "The billing page didn't open. Try again in a moment." };
@@ -70,7 +70,7 @@ interface SubscriptionResponse {
 /** The Profile's line about the monthly redo. */
 export function redoStatusLine(redo: { available: boolean; nextAt: string | null }): string {
   const next = redo.nextAt ? formatShortDate(redo.nextAt) : null;
-  if (redo.available) return `This month's redo is available: return an Overhype made this month and get its ${HY} back.${next ? ` It renews on ${next}.` : ""}`;
+  if (redo.available) return `This month's redo is available: return an AI Image made this month and get its ${HY} back.${next ? ` It renews on ${next}.` : ""}`;
   return redoUnavailableLine("used", redo.nextAt)!;
 }
 

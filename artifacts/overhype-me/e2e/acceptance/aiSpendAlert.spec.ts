@@ -9,7 +9,7 @@
 import { type Browser, type Page } from "@playwright/test";
 import { expect, obligation, test } from "./fixture";
 import {
-  FACT_ID, SOON, admin, alerts, chooseNewPhoto, chooseRefusedPhoto, costsPanel, free, freshStart, giveHypium, hypium, legendary, makeOverhype, maxIt, member, nextDay,
+  FACT_ID, SOON, admin, alerts, chooseNewPhoto, chooseRefusedPhoto, costsPanel, free, freshStart, giveHypium, hypium, legendary, makeAiImage, maxIt, member, nextDay,
   resumeAi, ringsOnce, setAi, setReadOnlySwitch, spendEarlierHypium, spendOnAPhotoCheck, sql, startDrawing, staysQuiet, stopAi, tryMaxIt, uploadPhoto, userId,
 } from "./aiSpendKit";
 import { csrfToken } from "../helpers/testAccounts";
@@ -49,9 +49,9 @@ test("old spending far past the per-Hypium allowance refuses no photo check, Ove
   try {
     const page = await member(browser, email);
     await obligation("PI-1", async () => {
-      await makeOverhype(page); // its photo's check, the drawing and the finished picture's safety check
+      await makeAiImage(page); // its photo's check, the drawing and the finished picture's safety check
       await maxIt(page);
-      await expect(page.getByTestId("overhype-max-it-done")).toBeVisible(SOON);
+      await expect(page.getByTestId("ai-image-max-it-done")).toBeVisible(SOON);
     });
   } finally {
     sql("DELETE FROM user_generation_costs WHERE endpoint_id = 'retired-engine';");
@@ -126,7 +126,7 @@ test("a delivered picture drawn on bought Hypium never counts as uncovered spend
   giveHypium(email, "bought", 1);
   const page = await member(browser, email);
   setAi({ usd: { draw: 150 } });
-  await makeOverhype(page);
+  await makeAiImage(page);
   await obligation("MNC-2", async () => {
     await staysQuiet(page, "ai_spend_site_warning", "ai_spend_account_warning", "ai_spend_account_stop", "ai_tripwire");
     const panel = await costsPanel(await admin(browser));
@@ -162,7 +162,7 @@ test("while AI is paused for everyone the site is in maintenance, and resuming e
   const email = legendary(0);
   giveHypium(email, "given", 1);
   const owner = await member(browser, email);
-  await makeOverhype(owner);
+  await makeAiImage(owner);
   const david = await admin(browser);
 
   await spendOnAPhotoCheck(await member(browser, free(0)), 101);
@@ -174,7 +174,7 @@ test("while AI is paused for everyone the site is in maintenance, and resuming e
 
     await resumeAi(david);
     await owner.reload();
-    await expect(owner.getByTestId("overhype-max-it-open")).toBeEnabled(SOON);
+    await expect(owner.getByTestId("ai-image-max-it-open")).toBeEnabled(SOON);
     await expect(banner(owner)).toHaveCount(0);
     expect((await uploadPhoto(owner)).status, "a new photo is taken again").toBe(200);
 
@@ -249,11 +249,11 @@ test("an Overhype still costs one Hypium, and a member's costs are recorded and 
   const costs = () => Number(sql("SELECT count(*) FROM user_generation_costs WHERE user_id = :'id';", { id }));
   const had = costs();
   await obligation("MNC-6", async () => {
-    await makeOverhype(page);
+    await makeAiImage(page);
     expect(await hypium(page)).toBe(before - 1);
     await expect.poll(costs, { message: "the check, the drawing and its safety check are recorded", ...SOON }).toBe(had + 3);
     await maxIt(page);
-    await expect(page.getByTestId("overhype-max-it-done")).toBeVisible(SOON);
+    await expect(page.getByTestId("ai-image-max-it-done")).toBeVisible(SOON);
     expect(await hypium(page), "Max it costs no Hypium").toBe(before - 1);
 
     sql(`INSERT INTO user_generation_costs (user_id, job_type, endpoint_id, unit_price_at_creation, billing_units, computed_cost_usd, pricing_fetched_at, created_at)
@@ -292,8 +292,8 @@ test("at $10 in a day one account's new AI work stops until the next day, and no
   const email = legendary(0);
   giveHypium(email, "given", 2);
   const page = await member(browser, email);
-  await makeOverhype(page);
-  const overhype = page.url();
+  await makeAiImage(page);
+  const aiImage = page.url();
   const had = await hypium(page);
   await spendOnAPhotoCheck(page, 10.5);
   await obligation("PI-6", async () => {
@@ -309,13 +309,13 @@ test("at $10 in a day one account's new AI work stops until the next day, and no
 
     // Somebody else carries on.
     giveHypium(legendary(1), "given", 1);
-    await makeOverhype(await member(browser, legendary(1)));
+    await makeAiImage(await member(browser, legendary(1)));
 
     // The next day it works again.
     nextDay();
-    await page.goto(overhype);
+    await page.goto(aiImage);
     await maxIt(page);
-    await expect(page.getByTestId("overhype-max-it-done")).toBeVisible(SOON);
+    await expect(page.getByTestId("ai-image-max-it-done")).toBeVisible(SOON);
   });
 });
 
@@ -377,9 +377,9 @@ test("when spending cannot be worked out, members' AI work goes ahead", async ({
   for (const t of tables) rename(t, `${t}_away`);
   try {
     await obligation("PI-9", async () => {
-      await makeOverhype(page);
+      await makeAiImage(page);
       await maxIt(page);
-      await expect(page.getByTestId("overhype-max-it-done")).toBeVisible(SOON);
+      await expect(page.getByTestId("ai-image-max-it-done")).toBeVisible(SOON);
     });
   } finally {
     for (const t of tables) rename(`${t}_away`, t);
@@ -437,9 +437,9 @@ test("three pictures at once, 20 photos a day and 20 Max its a month still hold"
   const email = legendary(2);
   giveHypium(email, "given", 5);
   const page = await member(browser, email);
-  await makeOverhype(page);
+  await makeAiImage(page);
   await obligation("MNC-5", async () => {
-    await expect(page.getByTestId("overhype-max-it")).toContainText(/20/);
+    await expect(page.getByTestId("ai-image-max-it")).toContainText(/20/);
     // Three drawing at once; the fourth is refused, in its own words.
     const sent = page.waitForRequest((r) => r.method() === "POST" && /\/member-pictures$/.test(r.url()));
     setAi({ drawMs: 20_000 });
@@ -490,20 +490,20 @@ test("a member's 20 Max its a month are counted down in front of them, the 20th 
   const email = legendary(1);
   giveHypium(email, "given", 1);
   const page = await member(browser, email);
-  await makeOverhype(page);
+  await makeAiImage(page);
   await obligation("MNC-5", async () => {
-    await expect(page.getByTestId("overhype-max-it-allowance")).toHaveText("20 of 20 left this month.", SOON);
+    await expect(page.getByTestId("ai-image-max-it-allowance")).toHaveText("20 of 20 left this month.", SOON);
     await maxIt(page);
-    await expect(page.getByTestId("overhype-max-it-done")).toBeVisible(SOON);
+    await expect(page.getByTestId("ai-image-max-it-done")).toBeVisible(SOON);
     await maxesLeft(page, email, 1);
-    await expect(page.getByTestId("overhype-max-it-allowance")).toHaveText("1 of 20 left this month.", SOON);
+    await expect(page.getByTestId("ai-image-max-it-allowance")).toHaveText("1 of 20 left this month.", SOON);
     // The twentieth is taken, and then there are none.
     await maxIt(page);
-    await expect(page.getByTestId("overhype-max-it-done"), "the 20th").toBeVisible(SOON);
+    await expect(page.getByTestId("ai-image-max-it-done"), "the 20th").toBeVisible(SOON);
     await maxesLeft(page, email, 0);
-    await expect(page.getByTestId("overhype-max-it-unavailable")).toContainText("You've maxed 20 AI Images this month.", SOON);
-    await expect(page.getByTestId("overhype-max-it-open")).toHaveCount(0);
-    const past = await page.request.post(`/api/overhypes/${page.url().split("/").pop()}/max`, { headers: { "X-CSRF-Token": await csrfToken(page) }, data: { requestId: crypto.randomUUID() } });
+    await expect(page.getByTestId("ai-image-max-it-unavailable")).toContainText("You've maxed 20 AI Images this month.", SOON);
+    await expect(page.getByTestId("ai-image-max-it-open")).toHaveCount(0);
+    const past = await page.request.post(`/api/ai-images/${page.url().split("/").pop()}/max`, { headers: { "X-CSRF-Token": await csrfToken(page) }, data: { requestId: crypto.randomUUID() } });
     expect(past.ok(), "a 21st is refused").toBe(false);
     // Until their next membership month: the day of the month they joined on, not tomorrow and not next week.
     const nextMonth = sql(`SELECT to_char(min(starts), 'YYYY-MM-DD"T"HH24:MI:SS".000Z"') FROM users, generate_series(1, 1200) k,
@@ -514,9 +514,9 @@ test("a member's 20 Max its a month are counted down in front of them, the 20th 
     sql(`UPDATE users SET legendary_since = legendary_since - interval '1 month' WHERE id = :'id';
          UPDATE picture_enlargements SET period_ref = (SELECT to_char(legendary_since AT TIME ZONE 'utc', '"month:"YYYY-MM-DD"T"HH24:MI:SS.MS"Z:0"') FROM users WHERE id = :'id') WHERE user_id = :'id';`, { id: userId(email) });
     await page.reload();
-    await expect(page.getByTestId("overhype-max-it-allowance")).toHaveText("20 of 20 left this month.", SOON);
+    await expect(page.getByTestId("ai-image-max-it-allowance")).toHaveText("20 of 20 left this month.", SOON);
     await maxIt(page);
-    await expect(page.getByTestId("overhype-max-it-done"), "the new month's first").toBeVisible(SOON);
+    await expect(page.getByTestId("ai-image-max-it-done"), "the new month's first").toBeVisible(SOON);
   });
 });
 
@@ -603,7 +603,7 @@ test("a suspended account and an uninvited one are still refused, each in its ow
     sql("UPDATE users SET suspended_at = now() WHERE email = :'email';", { email: suspended });
     expect(await uploadPhoto(a)).toMatchObject({ status: 403, body: { code: "ACCOUNT_SUSPENDED", error: "This account is suspended." } });
     // And as each of them meets it, on the page where a photo is chosen.
-    await a.goto(`/facts/${FACT_ID}/overhype`);
+    await a.goto(`/facts/${FACT_ID}/ai-image`);
     await expect(a.getByRole("heading", { name: "This account is suspended" })).toBeVisible(SOON);
     await expect(a.getByRole("button", { name: "Upload new" })).toHaveCount(0);
     sql(`UPDATE seed_invites SET joined_user_id = NULL WHERE id::text = ANY (string_to_array(:'kept', ','));`, { kept });
@@ -625,12 +625,12 @@ test("while its account is stopped, a resent picture or Max it command still ret
   const page = await member(browser, email);
   const posted = (path: RegExp) => page.waitForRequest((r) => r.method() === "POST" && path.test(r.url()));
   const drew = posted(/\/member-pictures$/);
-  await makeOverhype(page);
+  await makeAiImage(page);
   const picture = await drew;
   const maxed = posted(/\/max$/);
   await maxIt(page);
   const enlargement = await maxed;
-  await expect(page.getByTestId("overhype-max-it-done")).toBeVisible(SOON);
+  await expect(page.getByTestId("ai-image-max-it-done")).toBeVisible(SOON);
   const first = (await (await picture.response())!.json()) as { picture: { attemptId: number } };
   const had = await hypium(page);
 

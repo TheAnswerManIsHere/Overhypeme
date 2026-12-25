@@ -15,7 +15,7 @@ tags:
   - name: facts
     description: Overhype.me facts operations
   - name: reactions
-    description: The reaction row on facts, memes, Overhypes and comments
+    description: The reaction row on facts, memes, AI Images and comments
   - name: comments
     description: Comment operations
   - name: users
@@ -235,7 +235,7 @@ paths:
       description: |
         For each listed fact, the picture its hero card on the phone Facts page shows
         (Issue #1673; plan PLAN_FACTS_HERO_HARDENING.md): the signed-in member's own newest
-        finished, live Overhype of themselves (never one of a friend or a pet), else the
+        finished, live AI Image of themselves (never one of a friend or a pet), else the
         first offered gag's approved male example, else none (the card draws a placeholder).
         `shape` is the picture's aspect, from the attempt that drew it; null exactly when
         there is no picture. Duplicate ids answer once. Member-specific: never cached.
@@ -1001,7 +1001,7 @@ paths:
     put:
       operationId: setReaction
       tags: [reactions]
-      summary: Turn one of the caller's reactions on or off on a fact, meme, Overhype or comment
+      summary: Turn one of the caller's reactions on or off on a fact, meme, AI Image or comment
       parameters:
         - name: targetType
           in: path
@@ -1256,7 +1256,7 @@ components:
     ItemUnavailable:
       type: object
       description: |
-        A fact, meme or Overhype that was publicly available and no longer is (Phase 17, increment 2), from its
+        A fact, meme or AI Image that was publicly available and no longer is (Phase 17, increment 2), from its
         item status record. Answered only for an item that was public immediately before it was first hidden;
         anything else answers as one that never existed. The client words it; `error` is never shown.
       required: [error, code]
@@ -1338,16 +1338,16 @@ components:
               type: array
               items:
                 $ref: "#/components/schemas/ExternalLink"
-            canOverhype:
+            canDrawAiImage:
               type: boolean
-              description: Whether the fact offers at least one gag a member can make an Overhype of (plan PLAN_PHASE7_OVERHYPES.md §5). Public, so a signed-out visitor sees "Overhype me" too.
-            overhypeExamples:
+              description: Whether the fact offers at least one gag a member can make an AI Image of (plan PLAN_PHASE7_OVERHYPES.md §5). Public, so a signed-out visitor sees "Overhype me" too.
+            aiImageExamples:
               type: array
               description: What each offered gag looks like drawn (Launch Phase 7, increment 3, "Examples in public"). One entry per offered gag that has its male example, default gag first. Public; never a meme background.
               items:
-                $ref: "#/components/schemas/OverhypeExample"
+                $ref: "#/components/schemas/AiImageExample"
 
-    OverhypeExample:
+    AiImageExample:
       type: object
       required: [gagId, description, imageUrl]
       properties:
@@ -1526,10 +1526,10 @@ components:
           description: For a gag example, where a moderator placed the "your face here" cut-out (Issue #1733); null otherwise.
         maxed:
           type: boolean
-          description: For the member's own Overhype, whether "Max it" made a larger version (Phase 17 plan 3, M7); absent otherwise.
+          description: For the member's own AI Image, whether "Max it" made a larger version (Phase 17 plan 3, M7); absent otherwise.
         fullImageUrl:
           type: string
-          description: For the member's own Overhype, what its full-screen view opens; the larger version once it is maxed, else the same as imageUrl. Absent otherwise.
+          description: For the member's own AI Image, what its full-screen view opens; the larger version once it is maxed, else the same as imageUrl. Absent otherwise.
 
     FactHeroPicturesResponse:
       type: object
@@ -1597,7 +1597,7 @@ components:
 
     ReactionTargetType:
       type: string
-      enum: [fact, meme, overhype, comment]
+      enum: [fact, meme, ai_image, comment]
 
     ReactionType:
       type: string

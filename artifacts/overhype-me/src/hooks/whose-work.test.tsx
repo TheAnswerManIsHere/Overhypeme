@@ -83,7 +83,7 @@ describe("signing out", () => {
     window.dispatchEvent(new Event("pagehide"));
     page.unmount();
     saveDraft("meme", "a", "1", meme, "a late change");
-    saveDraft("overhype", "a", "1", null, "another");
+    saveDraft("ai-image", "a", "1", null, "another");
     expect(JSON.stringify([{ ...localStorage }, { ...sessionStorage }])).not.toMatch(/typed|meme|late|another/);
   });
 

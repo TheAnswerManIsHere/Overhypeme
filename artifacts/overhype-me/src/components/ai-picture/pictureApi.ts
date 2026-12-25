@@ -1,10 +1,10 @@
 /**
- * The Overhype API as the screens read it (launch Phase 7; plans
+ * The AI Image API as the screens read it (launch Phase 7; plans
  * docs/plans/PLAN_PHASE7_AI_PICTURE_FLOW.md and PLAN_PHASE7_OVERHYPES.md). One
  * home for the shapes the server returns (routes/memberPictures.ts,
- * routes/overhypes.ts and the photo check in routes/users.ts) and the query
- * keys the Overhype page, its own page, the builder's picker and My content
- * share, so an Overhype that finishes in one place is re-read in the others.
+ * routes/aiImages.ts and the photo check in routes/users.ts) and the query
+ * keys the AI Image page, its own page, the builder's picker and My content
+ * share, so an AI Image that finishes in one place is re-read in the others.
  */
 import { missingOf } from "@/components/MissingItem";
 import { makingPath } from "@/lib/makingAddress";
@@ -41,7 +41,7 @@ export interface PictureOptions {
   };
   /**
    * Members-only looks (Phase 17 plan 3, L4): the looks this member may not pick now, and whether their free
-   * Overhype opens every look. The server's answer; the page never derives a lock from the tier. Absent from
+   * AI Image opens every look. The server's answer; the page never derives a lock from the tier. Absent from
    * an older server: nothing locked.
    */
   looks?: { locked: string[]; freePictureOpensLooks: boolean };
@@ -80,7 +80,7 @@ export interface MemberPictureState {
   aspectRatio?: AspectRatio;
   /** The name its meme caption was meant to carry, and `chosen` when the member chose it; null for a picture made before it was recorded. */
   caption?: { name: string; pronouns: string | null; chosen?: true } | null;
-  /** Its own page's slug (`/o/:slug`), once done and live. */
+  /** Its own page's slug (`/i/:slug`), once done and live. */
   slug?: string | null;
   /** When it was asked for: the drawing screen's timer counts from here (plan PLAN_OVERHYPE_WHO.md, C6). */
   createdAt: string;
@@ -130,7 +130,7 @@ export const pictureKeys = {
   finished: (factId: string) => ["member-pictures", "finished", factId] as const,
   photoCheck: (uploadKey: string) => ["member-pictures", "photo-check", uploadKey] as const,
   typicalTime: (lookStyleId: string | null) => ["member-pictures", "typical-time", lookStyleId ?? ""] as const,
-  overhype: (slug: string) => ["overhypes", slug] as const,
+  aiImage: (slug: string) => ["ai-images", slug] as const,
 };
 
 /**
@@ -153,7 +153,7 @@ export function fetchPictureOptions(factId: string): Promise<PictureOptions> {
     .then((r) => readJson<PictureOptions>(r));
 }
 
-/** How long a new Overhype in this look usually takes: its engine's measured time, or null before it is measured (plan PLAN_OVERHYPE_GUIDANCE.md). */
+/** How long a new AI Image in this look usually takes: its engine's measured time, or null before it is measured (plan PLAN_OVERHYPE_GUIDANCE.md). */
 export function fetchTypicalTime(lookStyleId: string | null): Promise<MemberPacing | null> {
   const q = lookStyleId ? `?${new URLSearchParams({ look: lookStyleId })}` : "";
   return fetch(`/api/member-pictures/typical-time${q}`, { credentials: "include" })
@@ -204,26 +204,26 @@ export function requestPhotoCheck(uploadKey: string): Promise<StoredSubjectCheck
 }
 
 /** The words of an AI Image's public/private switch, on its own page. */
-export const OVERHYPE_VISIBILITY_COPY = {
+export const AI_IMAGE_VISIBILITY_COPY = {
   groupLabel: "Who can see this AI Image",
   privateHelper: "Only you. The link won't open for anyone else.",
   subject: "ai-image",
 } satisfies VisibilityCopy;
 
-/** The Overhype page for a fact (`/facts/:id/overhype`), optionally starting on a gag, or on "Someone else" (`?who=someone`). */
-export function overhypePagePath(factId: string | number, opts: { gagId?: number; who?: "someone" } = {}): string {
+/** The AI Image page for a fact (`/facts/:id/ai-image`), optionally starting on a gag, or on "Someone else" (`?who=someone`). */
+export function aiImagePagePath(factId: string | number, opts: { gagId?: number; who?: "someone" } = {}): string {
   const q = new URLSearchParams();
   if (opts.gagId) q.set("gag", String(opts.gagId));
   if (opts.who) q.set("who", opts.who);
   const qs = q.toString();
-  return `${makingPath("overhype", factId)}${qs ? `?${qs}` : ""}`;
+  return `${makingPath("ai-image", factId)}${qs ? `?${qs}` : ""}`;
 }
 
-/** An Overhype's own page, as `GET /api/overhypes/:slug` answers it. The owner's fields are present only for the owner. */
-/** Why an Overhype's fact is off the site (Phase 17 plan 1, Amendment 1): the server's one reading of it. */
+/** An AI Image's own page, as `GET /api/ai-images/:slug` answers it. The owner's fields are present only for the owner. */
+/** Why an AI Image's fact is off the site (Phase 17 plan 1, Amendment 1): the server's one reading of it. */
 export type FactOff = "pulled" | "held" | "removed";
 
-export interface OverhypeView {
+export interface AiImageView {
   /** The reaction row's target id. */
   id: number;
   slug: string;
@@ -234,7 +234,7 @@ export interface OverhypeView {
   factReading?: { template: string; name: string; pronouns: string } | null;
   /**
    * Why its fact is off the site, when it is (Phase 17 plan 1, Amendment 1): then only its owner gets the
-   * page, and nothing on it may put the Overhype in front of anyone else.
+   * page, and nothing on it may put the AI Image in front of anyone else.
    */
   factOff?: FactOff | null;
   imageUrl: string;
@@ -260,13 +260,13 @@ export interface OverhypeView {
   drawnAs?: { name: string; pronouns: string | null } | null;
   canMakePrivate?: boolean;
   /** The owner's monthly redo for this picture (Phase 17 plan 2, C7): the server's one rule, read as it stands now. */
-  redo?: OverhypeRedo;
+  redo?: AiImageRedo;
   /** "Max it" made a larger version (Phase 17 plan 3, M7): the "Maxed" label. */
   maxed?: boolean;
   /** What the full-screen view and a download open: the larger version once maxed, else the same as `imageUrl`. */
   fullImageUrl?: string;
   /** The owner's "Max it" for this picture (M10): the server's one rule, read as it stands now. */
-  maxIt?: OverhypeMaxIt;
+  maxIt?: AiImageMaxIt;
 }
 
 /** Why "Max it" cannot start now: the server's reasons (`lib/enlargements/start.ts`). */
@@ -280,7 +280,7 @@ export type MaxItReason =
   // A meme its source's enlargement could not make larger (Q1: 1, David 2026-12-18).
   | "already_largest";
 
-export interface OverhypeMaxIt {
+export interface AiImageMaxIt {
   /** The picture's latest run. */
   run: "none" | "queued" | "running" | "done" | "failed";
   /** Member words for a failed run. */
@@ -302,11 +302,11 @@ export class MaxItRefusedError extends Error {
 }
 
 /**
- * Start "Max it" on this Overhype. The request id is made once per confirmation, so a resend after a lost
+ * Start "Max it" on this AI Image. The request id is made once per confirmation, so a resend after a lost
  * answer is the same run; the server answers a second press with the run the picture already has.
  */
 export async function startMaxIt(slug: string, requestId: string, override = false): Promise<{ id: number; state: string }> {
-  const body = await postMaxIt(`/api/overhypes/${encodeURIComponent(slug)}/max`, requestId, override);
+  const body = await postMaxIt(`/api/ai-images/${encodeURIComponent(slug)}/max`, requestId, override);
   if (!body.run) throw new PictureRequestError(failureOf(500, body));
   return body.run;
 }
@@ -341,7 +341,7 @@ async function postMaxIt(url: string, requestId: string, override: boolean): Pro
 /** Why a picture cannot be returned now: the server's reasons (`lib/credits/redo.ts`). */
 export type RedoReason = "not_legendary" | "suspended" | "used" | "not_found" | "before_month" | "request_reused";
 
-export interface OverhypeRedo {
+export interface AiImageRedo {
   eligible: boolean;
   reason: RedoReason | null;
   legendary: boolean;
@@ -359,13 +359,13 @@ export class RedoRefusedError extends Error {
 }
 
 /**
- * Return this Overhype for 1 Hy. The request id is made once per confirmation, so a retry after a lost answer
+ * Return this AI Image for 1 Hy. The request id is made once per confirmation, so a retry after a lost answer
  * is the same return: the server answers it with the original success (`applied: false`).
  */
-export async function returnOverhypeForRedo(slug: string, requestId: string): Promise<{ applied: boolean; balance: number; nextAt: string | null }> {
+export async function returnAiImageForRedo(slug: string, requestId: string): Promise<{ applied: boolean; balance: number; nextAt: string | null }> {
   let r: Response;
   try {
-    r = await fetch(`/api/overhypes/${encodeURIComponent(slug)}/redo`, {
+    r = await fetch(`/api/ai-images/${encodeURIComponent(slug)}/redo`, {
       method: "POST",
       credentials: "include",
       headers: { "Content-Type": "application/json" },
@@ -382,15 +382,15 @@ export async function returnOverhypeForRedo(slug: string, requestId: string): Pr
 }
 
 /** The read of one picture's page, the same wherever it is asked for: a load that failed is tried once more, and an answer saying why it is missing is final. */
-export const overhypeQuery = (slug: string) => ({
-  queryKey: pictureKeys.overhype(slug),
-  queryFn: () => fetchOverhype(slug),
+export const aiImageQuery = (slug: string) => ({
+  queryKey: pictureKeys.aiImage(slug),
+  queryFn: () => fetchAiImage(slug),
   retry: (count: number, err: unknown) => count < 1 && missingOf(err).kind === "load_failed",
 });
 
-/** One Overhype's page; `private` when it is someone else's private one; null when there is none. */
-export async function fetchOverhype(slug: string): Promise<OverhypeView | "private" | null> {
-  const res = await fetch(`/api/overhypes/${encodeURIComponent(slug)}`, { credentials: "include" });
+/** One AI Image's page; `private` when it is someone else's private one; null when there is none. */
+export async function fetchAiImage(slug: string): Promise<AiImageView | "private" | null> {
+  const res = await fetch(`/api/ai-images/${encodeURIComponent(slug)}`, { credentials: "include" });
   // A 404 that says the address is malformed keeps its code for the page (Phase 17, increment 2, round 1).
   if (res.status === 404) {
     const b = (await res.json().catch(() => null)) as { code?: string } | null;
@@ -402,14 +402,14 @@ export async function fetchOverhype(slug: string): Promise<OverhypeView | "priva
     if (b?.private) return "private";
     throw new PictureRequestError(failureOf(403, b));
   }
-  return readJson<OverhypeView>(res);
+  return readJson<AiImageView>(res);
 }
 
 /** The owner's visibility switch. */
-export async function setOverhypeVisibility(slug: string, isPublic: boolean): Promise<{ isPublic: boolean }> {
+export async function setAiImageVisibility(slug: string, isPublic: boolean): Promise<{ isPublic: boolean }> {
   let r: Response;
   try {
-    r = await fetch(`/api/overhypes/${encodeURIComponent(slug)}/visibility`, {
+    r = await fetch(`/api/ai-images/${encodeURIComponent(slug)}/visibility`, {
       method: "PATCH",
       credentials: "include",
       headers: { "Content-Type": "application/json" },
@@ -426,7 +426,7 @@ export async function setOverhypeVisibility(slug: string, isPublic: boolean): Pr
 }
 
 /** The owner's delete: today's soft-delete of a member picture, by its id. */
-export function deleteOverhype(aiImageId: number): Promise<void> {
+export function deleteAiImage(aiImageId: number): Promise<void> {
   return fetch(`/api/users/me/ai-images/${aiImageId}`, { method: "DELETE", credentials: "include" })
     .then((r) => readJson<unknown>(r)).then(() => undefined);
 }
@@ -435,7 +435,7 @@ export function deleteOverhype(aiImageId: number): Promise<void> {
 export interface FinishedPicture {
   id: number;
   storagePath: string;
-  /** Its own page's address (`/o/<slug>`), under the list's own name for it. */
+  /** Its own page's address (`/i/<slug>`), under the list's own name for it. */
   permalinkSlug: string;
 }
 

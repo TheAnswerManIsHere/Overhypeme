@@ -111,14 +111,14 @@ const GIVE_BACK_WORDS: Record<CreditLineCause, (payment: string) => string> = {
   unknown: (p) => `We returned ${HYPIUM} previously taken back for ${p}`,
 };
 
-/** A member's Overhype, as one statement line: its spend and any return together (David, 2026-12-02, Q3); "Overhype", not "Picture" (#1491). */
+/** A member's AI Image, as one statement line: its spend and any return together (David, 2026-12-02, Q3); "AI Image", not "Picture" (#1491). */
 export const MEMBER_PICTURE_STATES = ["in_progress", "delivered", "returned"] as const;
 export type MemberPictureCreditState = (typeof MEMBER_PICTURE_STATES)[number];
 
 export const MEMBER_PICTURE_WORDS: Record<MemberPictureCreditState, string> = {
-  in_progress: "You started an Overhype; it's still being made",
-  delivered: "You generated an Overhype",
-  returned: `Your Overhype couldn't be made, so we returned the ${hy(1)} it cost`,
+  in_progress: "You started an AI Image; it's still being made",
+  delivered: "You generated an AI Image",
+  returned: `Your AI Image couldn't be made, so we returned the ${hy(1)} it cost`,
 };
 
 /** Every kind's words, given the line's facts (Q5). A total map: a ledger kind added without words does not build. */
@@ -126,15 +126,15 @@ const KIND_WORDS: Record<CreditKind, (f: CreditLineFacts) => string> = {
   free_grant: () => `Free ${HYPIUM} for verifying your account`,
   pack_grant: (f) => CREDIT_PURCHASE_WORDS.pack.grant(f),
   membership_grant: (f) => CREDIT_PURCHASE_WORDS.membership.grant(f),
-  admin_grant: () => `Overhype support added ${HYPIUM} to your account`,
-  admin_debit: () => `Overhype support removed ${HYPIUM} from your account`,
+  admin_grant: () => `Overhype.me support added ${HYPIUM} to your account`,
+  admin_debit: () => `Overhype.me support removed ${HYPIUM} from your account`,
   // Only the admin view shows a spend alone (the member's line groups it with any return), and a spend alone
-  // does not say whether the Overhype was made: never called a generation there.
-  picture_spend: () => `You spent ${hy(1)} on an Overhype`,
+  // does not say whether the AI Image was made: never called a generation there.
+  picture_spend: () => `You spent ${hy(1)} on an AI Image`,
   picture_return: () => MEMBER_PICTURE_WORDS.returned,
-  picture_removed_return: () => `We removed your Overhype and returned the ${hy(1)} it cost`,
+  picture_removed_return: () => `We removed your AI Image and returned the ${hy(1)} it cost`,
   // Phase 17 plan 2, C7: a Legendary member's monthly redo.
-  redo_grant: () => `Redo — ${hy(1)} back for a returned Overhype`,
+  redo_grant: () => `Redo — ${hy(1)} back for a returned AI Image`,
   reversal: (f) => TAKE_BACK_WORDS[f.cause ?? "unknown"](paymentOf(f)),
   reversal_release: (f) => GIVE_BACK_WORDS[f.cause ?? "unknown"](paymentOf(f)),
   // The two cover lines a member can see, and (admin only) the bookkeeping halves, each naming its direction.
@@ -172,7 +172,7 @@ export function creditKindWords(kind: string): string {
  */
 export const CREDIT_BOOKKEEPING_KINDS = ["deficit_repay", "deficit_settle", "deficit_repay_return", "deficit_settle_return"] as const;
 
-/** An Overhype's two ledger kinds (stored as `picture_*`), which a member's statement shows as one line. */
+/** An AI Image's two ledger kinds (stored as `picture_*`), which a member's statement shows as one line. */
 export const CREDIT_PICTURE_KINDS = ["picture_spend", "picture_return"] as const;
 
 
@@ -186,7 +186,7 @@ export const CREDIT_COVER_LINE_KINDS = ["deficit_repay", "deficit_repay_return"]
 /** The kinds a member's statement line can be: every kind but bookkeeping, with a picture's two as one, and a repayment's visible half. */
 export const MEMBER_CREDIT_LINE_KINDS = [
   "free_grant", "pack_grant", "membership_grant", "admin_grant", "admin_debit", "reversal", "reversal_release", "picture",
-  // A removed Overhype's returned credit: its own line, dated at removal, never grouped with the spend.
+  // A removed AI Image's returned credit: its own line, dated at removal, never grouped with the spend.
   "picture_removed_return",
   // A Legendary member's monthly redo (Phase 17 plan 2, C7): its own line, dated at the return.
   "redo_grant",
@@ -208,7 +208,7 @@ export const memberCreditLineSchema = z.object({
   credits: z.number().int(),
   balanceAfter: z.number().int(),
   createdAt: z.string(),
-  // `slug` is the member's own Overhype page (`/o/:slug`), present only when they could open it; never the fact (#1491, Q8: 1).
+  // `slug` is the member's own AI Image page (`/i/:slug`), present only when they could open it; never the fact (#1491, Q8: 1).
   picture: z.object({ state: z.enum(MEMBER_PICTURE_STATES), slug: z.string().nullable() }).nullable(),
   // What the line names (Issue #1921): member-safe facts only; never a payment id.
   facts: creditLineFactsSchema.nullable(),

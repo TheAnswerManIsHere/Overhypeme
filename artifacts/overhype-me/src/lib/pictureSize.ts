@@ -8,14 +8,14 @@ export type PictureSize = "avatar" | "thumb" | "tile" | "screen" | "og";
 
 /**
  * The routes that take `size`: a stored object (a kind the server makes no copy of is answered with the stored
- * file, as before), the admin console's member-content image, and, from Phase 2, a meme's and an Overhype's
- * picture and a member's own AI picture by path. A meme's and an Overhype's `/full` file never takes one.
+ * file, as before), the admin console's member-content image, and, from Phase 2, a meme's and an AI Image's
+ * picture and a member's own AI picture by path. A meme's and an AI Image's `/full` file never takes one.
  */
 const SIZED_ROUTES = [
   /^\/api\/storage\/objects\//,
   /^\/api\/admin\/users\/[^/]+\/content\/image$/,
   /^\/api\/memes\/(?!ai-user\/|ai-picture\/)[^/]+\/image$/,
-  /^\/api\/overhypes\/[^/]+\/image$/,
+  /^\/api\/ai-images\/[^/]+\/image$/,
   /^\/api\/memes\/ai-user\/image$/,
 ];
 

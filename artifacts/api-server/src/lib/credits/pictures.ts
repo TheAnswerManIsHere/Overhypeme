@@ -105,11 +105,11 @@ async function writePictureReturn(kind: "picture_return" | "picture_removed_retu
 }
 
 /**
- * Return a delivered Overhype's credit because a decision removed the picture itself (Phase 17 plan 1,
+ * Return a delivered AI Image's credit because a decision removed the picture itself (Phase 17 plan 1,
  * Amendment 1, C; David's Q61: 1, Q93: 1): its spend copied as `picture_removed_return`, to the same lot and
  * owner, so a free credit returns as a free credit. Inside the removal's own transaction. Once per spend,
  * ever: `(kind, ref, lot)` is unique, so a repeated, retried or reversed-and-repeated removal writes nothing
- * more. An Overhype with no attempt, or an attempt with no spend, writes nothing. True when a return was
+ * more. An AI Image with no attempt, or an attempt with no spend, writes nothing. True when a return was
  * written now. The caller decides that the picture is removed by a decision (`memberPictures/removalReturn.ts`).
  */
 export async function returnRemovedPictureCredit(attemptId: number, tx: Pick<Executor, "select" | "insert">): Promise<boolean> {

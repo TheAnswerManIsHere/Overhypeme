@@ -50,7 +50,7 @@ export async function finishedDrawing(page: Page, factId: string, shape: Shape):
   await page.unrouteAll({ behavior: "ignoreErrors" });
   await page.route(/\/api\/member-pictures$/, (r) => json(r, { pictures: [picture()], credits: 2 }));
   await page.route(/\/api\/member-pictures\/5$/, (r) => json(r, { picture: picture(), credits: 2 }));
-  await page.goto(`/facts/${factId}/overhype?attempt=5`);
+  await page.goto(`/facts/${factId}/ai-image?attempt=5`);
   await expect(page.getByTestId("ai-picture-drawing-progress")).toBeVisible();
   done = true;
   const go = page.getByTestId("ai-picture-continue");

@@ -26,7 +26,7 @@ export function notRestrictedSql(kind: ReportTargetKind, key: SQL): SQL<boolean>
  * Whether an unlifted restriction on (kind, key) is a decided removal rather
  * than a hold: its report was upheld, or it is a child-safety restriction. The
  * same test the item status record's `restrictionsSay` applies (lib/itemStatus.ts);
- * `__tests__/phase17.pulledFactOverhypes.test.ts` holds the two together.
+ * `__tests__/phase17.pulledFactAiImages.test.ts` holds the two together.
  */
 export function removedByDecisionSql(kind: ReportTargetKind, key: SQL): SQL<boolean> {
   return sql<boolean>`EXISTS (
@@ -48,7 +48,7 @@ function qualified(table: PgTable, column: PgColumn): SQL {
 /** Each target kind's own key column, qualified by its table's name. */
 export const keyOf = {
   meme: () => qualified(memesTable, memesTable.id),
-  overhype: () => qualified(userAiImagesTable, userAiImagesTable.id),
+  ai_image: () => qualified(userAiImagesTable, userAiImagesTable.id),
   photo: () => qualified(uploadImageMetadataTable, uploadImageMetadataTable.objectPath),
   fact: () => qualified(factsTable, factsTable.id),
   comment: () => qualified(commentsTable, commentsTable.id),
@@ -81,7 +81,7 @@ export function factPublic(): SQL {
 /**
  * Why a fact is off the site, over the `facts` table (Phase 17 plan 1, Amendment 1): null while it is public
  * (`factPublic`); `removed` under a decided report; `held` under a report still being looked at; else
- * `pulled` (deactivated). The one reading an Overhype's page and its owner's Library share.
+ * `pulled` (deactivated). The one reading an AI Image's page and its owner's Library share.
  */
 export type FactOff = "pulled" | "held" | "removed";
 export function factOffSql(): SQL<FactOff | null> {

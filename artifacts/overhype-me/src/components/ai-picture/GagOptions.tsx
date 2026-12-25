@@ -1,3 +1,5 @@
+import { useState } from "react";
+import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { HighlightedFactText } from "@/components/facts/HighlightedFactText";
 import type { GagOption } from "./pictureApi";
 import { StepHeading } from "./StepHeading";
@@ -8,10 +10,9 @@ import { cn } from "@/lib/utils";
  * the fact offers is a card showing its male example, the one example every
  * gag has (§3), whole at its own shape, never cropped to a frame (#1351). The
  * cards sit side by side at every width, one column a gag, two or three
- * (PLAN_MAKING_PAGES.md, PI-12). Tapping one picks it, at once
- * (PLAN_ONE_BUILDER.md, PI-16). The gag's one-line description, in the
- * subject's name, is read out with each card, and shown on one that has no
- * example to pick by. The page shows this only when there is a choice: a fact with one
+ * (PLAN_MAKING_PAGES.md, PI-12). Tapping one opens a large view with the gag's one-line
+ * description in the subject's name, "Select this visual interpretation" and
+ * Close. The page shows this only when there is a choice: a fact with one
  * gag draws that one, and the section is hidden.
  */
 
@@ -30,12 +31,12 @@ export function BandedExample({ src, alt, imageClassName = "w-full" }: { src: st
 interface Props {
   /** Its number among the page's visible steps. */
   step: number;
-  /** Who the Overhype will show ("you", "Sam", "your pet"): the examples star someone else. */
+  /** Who the AI Image will show ("you", "Sam", "your pet"): the examples star someone else. */
   who: string;
   gags: GagOption[];
   selectedGagId: number | null;
   onSelect: (gagId: number) => void;
-  /** The Overhype's subject, whose name and pronouns the description is read in. */
+  /** The AI Image's subject, whose name and pronouns the description is read in. */
   subjectName: string;
   subjectPronouns: string;
   /** The name is a stand-in ("your pet"), capitalised where a sentence starts with it. */
@@ -43,6 +44,10 @@ interface Props {
 }
 
 export function GagOptions({ step, who, gags, selectedGagId, onSelect, subjectName, subjectPronouns, nameIsFallback }: Props) {
+  const [openIndex, setOpenIndex] = useState<number | null>(null);
+  const open = openIndex === null ? null : gags[openIndex] ?? null;
+  const label = (i: number) => `Interpretation ${i + 1}`;
+
   return (
     <section className="space-y-2" aria-labelledby="gag-options-heading">
       <StepHeading step={step} id="gag-options-heading" line={`Pick one. These are examples of different ways to picture this fact, starring someone else; yours will star ${who}.`}>
@@ -51,36 +56,55 @@ export function GagOptions({ step, who, gags, selectedGagId, onSelect, subjectNa
       <div className={`grid items-start gap-2 sm:gap-3 ${gags.length > 2 ? "grid-cols-3" : "grid-cols-2"}`}>
         {gags.map((g, i) => {
           const picked = g.gagId === selectedGagId;
-          const described = g.description
-            ? <HighlightedFactText template={g.description} name={subjectName} pronouns={subjectPronouns} nameIsFallback={nameIsFallback} />
-            : null;
           return (
             <button
               key={g.gagId}
               type="button"
-              onClick={() => onSelect(g.gagId)}
-              aria-label={`Interpretation ${i + 1}`}
-              aria-describedby={described ? `gag-${g.gagId}-description` : undefined}
-              aria-pressed={picked}
+              onClick={() => setOpenIndex(i)}
+              aria-label={`${label(i)}: view larger`}
               aria-current={picked ? "true" : undefined}
               className={`w-full rounded-lg border-2 p-1 text-left sm:p-2 transition-colors ${picked ? "border-primary bg-primary/10" : "border-white/15 hover:border-white/30"}`}
               data-testid="ai-picture-gag"
             >
               {/* On a phone "Selected" has a line of its own, kept empty on the others, so choosing one moves no picture. */}
               <span className="mb-1 flex flex-col text-[10px] leading-4 tracking-tight text-muted-foreground [overflow-wrap:anywhere] sm:flex-row sm:justify-between sm:text-xs sm:tracking-normal">
-                <span>Interpretation {i + 1}</span>
+                <span>{label(i)}</span>
                 <span className="min-h-4 font-medium text-primary">{picked && "Selected"}</span>
               </span>
               {g.examples.male
                 ? <BandedExample src={g.examples.male} alt="" />
-                : !described && <span className="block py-6 text-xs text-muted-foreground">No example yet</span>}
-              {described && (
-                <span id={`gag-${g.gagId}-description`} className={g.examples.male ? "sr-only" : "block py-6 text-xs text-muted-foreground [overflow-wrap:anywhere]"}>{described}</span>
-              )}
+                : <span className="block py-6 text-xs text-muted-foreground">No example yet</span>}
             </button>
           );
         })}
       </div>
+
+      <Dialog open={open !== null} onOpenChange={(o) => { if (!o) setOpenIndex(null); }}>
+        {open && (
+          <DialogContent scrolls className="max-w-3xl" data-testid="ai-picture-gag-dialog">
+            <DialogTitle>{label(openIndex!)}</DialogTitle>
+            <DialogDescription data-testid="ai-picture-gag-description">
+              {open.description
+                ? <HighlightedFactText template={open.description} name={subjectName} pronouns={subjectPronouns} nameIsFallback={nameIsFallback} />
+                : null}
+            </DialogDescription>
+            {open.examples.male && <BandedExample src={open.examples.male} alt="An example of this visual interpretation" />}
+            <div className="flex justify-end gap-2">
+              <DialogClose asChild>
+                <button type="button" className="rounded-md border border-white/20 px-4 py-2 text-sm">Close</button>
+              </DialogClose>
+              <button
+                type="button"
+                className="rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground"
+                onClick={() => { onSelect(open.gagId); setOpenIndex(null); }}
+                data-testid="ai-picture-gag-select"
+              >
+                Select this visual interpretation
+              </button>
+            </div>
+          </DialogContent>
+        )}
+      </Dialog>
     </section>
   );
 }

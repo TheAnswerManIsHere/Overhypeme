@@ -155,7 +155,7 @@ export async function runContentPurger(scope: PurgeScope = {}, now = new Date())
 
   const generated = userAiImagesTable;
   await purgeTable({
-    table: generated, key: generated.id, owner: generated.userId, only: scope.generatedIds, kind: "overhype",
+    table: generated, key: generated.id, owner: generated.userId, only: scope.generatedIds, kind: "ai_image",
     destroy: async (tx, id: number) => {
       // The image is destroyed only when nothing else still serves it: no
       // fact gallery (a shared background is everyone's), and no other row
@@ -175,7 +175,7 @@ export async function runContentPurger(scope: PurgeScope = {}, now = new Date())
       if (row && row.own && row.others === 0) await destroyStoredFiles(tx, storage, aiImageObjectPaths(row));
       await tx.delete(generated).where(eq(generated.id, id));
       // A maker's delete stops explaining itself at the purge; a removal's record stays (Q60: 1).
-      await dropOnPurge(tx, "overhype", [id]);
+      await dropOnPurge(tx, "ai_image", [id]);
     },
   }, now, result.generated);
 

@@ -316,7 +316,7 @@ export const GetFactsOpeningTabResponse = zod.object({
 /**
  * For each listed fact, the picture its hero card on the phone Facts page shows
  * (Issue #1673; plan PLAN_FACTS_HERO_HARDENING.md): the signed-in member's own newest
- * finished, live Overhype of themselves (never one of a friend or a pet), else the
+ * finished, live AI Image of themselves (never one of a friend or a pet), else the
  * first offered gag's approved male example, else none (the card draws a placeholder).
  * `shape` is the picture's aspect, from the attempt that drew it; null exactly when
  * there is no picture. Duplicate ids answer once. Member-specific: never cached.
@@ -420,13 +420,13 @@ export const GetFactHeroPicturesResponse = zod.object({
         .boolean()
         .optional()
         .describe(
-          'For the member\'s own Overhype, whether "Max it" made a larger version (Phase 17 plan 3, M7); absent otherwise.',
+          'For the member\'s own AI Image, whether "Max it" made a larger version (Phase 17 plan 3, M7); absent otherwise.',
         ),
       fullImageUrl: zod
         .string()
         .optional()
         .describe(
-          "For the member's own Overhype, what its full-screen view opens; the larger version once it is maxed, else the same as imageUrl. Absent otherwise.",
+          "For the member's own AI Image, what its full-screen view opens; the larger version once it is maxed, else the same as imageUrl. Absent otherwise.",
         ),
     }),
   ),
@@ -590,9 +590,9 @@ export const getFactResponseOneReactionTotalMin = 0;
 
 export const getFactResponseOneShareCountMin = 0;
 
-export const getFactResponseTwoOverhypeExamplesItemFaceMaskOneLabelColorMax = 7;
+export const getFactResponseTwoAiImageExamplesItemFaceMaskOneLabelColorMax = 7;
 
-export const getFactResponseTwoOverhypeExamplesItemFaceMaskOneLabelColorRegExp =
+export const getFactResponseTwoAiImageExamplesItemFaceMaskOneLabelColorRegExp =
   new RegExp("^#[0-9a-fA-F]{6}$");
 
 export const GetFactResponse = zod
@@ -668,13 +668,13 @@ export const GetFactResponse = zod
           }),
         )
         .optional(),
-      canOverhype: zod
+      canDrawAiImage: zod
         .boolean()
         .optional()
         .describe(
-          'Whether the fact offers at least one gag a member can make an Overhype of (plan PLAN_PHASE7_OVERHYPES.md §5). Public, so a signed-out visitor sees "Overhype me" too.',
+          'Whether the fact offers at least one gag a member can make an AI Image of (plan PLAN_PHASE7_OVERHYPES.md §5). Public, so a signed-out visitor sees "Overhype me" too.',
         ),
-      overhypeExamples: zod
+      aiImageExamples: zod
         .array(
           zod.object({
             gagId: zod.int(),
@@ -729,10 +729,10 @@ export const GetFactResponse = zod
                     labelColor: zod
                       .string()
                       .max(
-                        getFactResponseTwoOverhypeExamplesItemFaceMaskOneLabelColorMax,
+                        getFactResponseTwoAiImageExamplesItemFaceMaskOneLabelColorMax,
                       )
                       .regex(
-                        getFactResponseTwoOverhypeExamplesItemFaceMaskOneLabelColorRegExp,
+                        getFactResponseTwoAiImageExamplesItemFaceMaskOneLabelColorRegExp,
                       )
                       .optional()
                       .describe(
@@ -1856,10 +1856,10 @@ export const ListFactMemesResponse = zod.object({
 });
 
 /**
- * @summary Turn one of the caller's reactions on or off on a fact, meme, Overhype or comment
+ * @summary Turn one of the caller's reactions on or off on a fact, meme, AI Image or comment
  */
 export const SetReactionParams = zod.object({
-  targetType: zod.enum(["fact", "meme", "overhype", "comment"]),
+  targetType: zod.enum(["fact", "meme", "ai_image", "comment"]),
   targetId: zod.coerce.number().int(),
 });
 

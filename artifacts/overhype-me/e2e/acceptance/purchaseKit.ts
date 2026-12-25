@@ -227,7 +227,7 @@ export function giveHypium(email: string, credits: number): void {
 export const hypiumOf = (email: string): number =>
   Number(sql("SELECT COALESCE(SUM(credits), 0) FROM credit_ledger c JOIN users u ON u.id = c.user_id WHERE u.email = :'email';", { email }));
 /** How many Overhypes the server has started for this member. */
-export const overhypesOf = (email: string): number =>
+export const aiImagesOf = (email: string): number =>
   Number(sql("SELECT count(*) FROM image_prompt_attempts p JOIN users u ON u.id = p.user_id WHERE u.email = :'email' AND p.member_request_id IS NOT NULL;", { email }));
 export const memesOf = (email: string): number =>
   Number(sql("SELECT count(*) FROM memes m JOIN users u ON u.id = m.created_by_id WHERE u.email = :'email';", { email }));

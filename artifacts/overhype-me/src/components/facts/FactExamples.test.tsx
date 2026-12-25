@@ -1,7 +1,7 @@
 /**
  * FactExamples — the fact page's "See it drawn" block (launch Phase 7,
  * increment 3): the invitation depends on whether the visitor is signed in,
- * each link opens the Overhype page on its gag, and a fact with no examples
+ * each link opens the AI Image page on its gag, and a fact with no examples
  * renders nothing.
  */
 import { describe, it, expect } from "vitest";
@@ -19,7 +19,7 @@ describe("FactExamples", () => {
     expect(screen.getByTestId("fact-examples-invite").textContent).toMatch(/sign up free/i);
     expect(screen.getByTestId("fact-example-description").textContent).toBe("Sam juggles comets.");
     const links = screen.getAllByTestId("fact-example-make");
-    expect(links.map((a) => a.getAttribute("href"))).toEqual(["/facts/7/overhype?gag=9", "/facts/7/overhype?gag=10"]);
+    expect(links.map((a) => a.getAttribute("href"))).toEqual(["/facts/7/ai-image?gag=9", "/facts/7/ai-image?gag=10"]);
     expect(links[0]!.textContent).toMatch(/sign up for a free one/i);
     // No example carries an action of its own; the only buttons are the
     // prototype's cut-out switch, below the examples (Issue #1733).

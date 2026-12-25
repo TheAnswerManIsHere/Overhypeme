@@ -182,7 +182,7 @@ function EnterNotice({ onDone }: { onDone: () => void }) {
             {(Object.keys(KIND) as Kind[]).map((k) => <option key={k} value={k}>{KIND[k]}</option>)}
           </select>
         </label>
-        <label className="space-y-1 grow"><span className="block">Its address: the part after /m/ or /o/, the photo's path, or the fact or comment number</span><Input value={f.key} onChange={set("key")} required /></label>
+        <label className="space-y-1 grow"><span className="block">Its address: the part after /m/ or /i/, the photo's path, or the fact or comment number</span><Input value={f.key} onChange={set("key")} required /></label>
       </div>
       <Fields f={f} set={set} who="complainant" />
       <label className="block space-y-1"><span>The work they say is copied</span><Textarea value={f.work} onChange={set("work")} rows={2} required /></label>
@@ -196,7 +196,7 @@ function EnterNotice({ onDone }: { onDone: () => void }) {
 function itemLink(n: Notice): string | null {
   if (!n.preview?.slug) return null;
   if (n.targetKind === "meme") return `/m/${n.preview.slug}`;
-  if (n.targetKind === "overhype") return `/o/${n.preview.slug}`;
+  if (n.targetKind === "ai_image") return `/i/${n.preview.slug}`;
   return null;
 }
 

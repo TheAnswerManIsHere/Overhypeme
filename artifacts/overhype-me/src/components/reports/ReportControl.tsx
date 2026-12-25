@@ -1,5 +1,5 @@
 /**
- * @purpose The Report control on each fact, meme, Overhype and comment (launch Phase 9, Issue #1634; plan PLAN_PHASE9_COMMUNITY_TAKEDOWN.md, Product Intent 3 and its *Report control* line): a quiet "Report" button that opens a window with the seven categories (Q2: 1). A member sends spam, harassment or hate, sexual or violent content, or something else from the window itself and sees it received, already reported, rate-limited or failed; the three legal categories (involves a minor, a picture of me, copyright) are open to anyone, signed in or not (Q4: 2), and continue to the fuller form at `/report` with the item and category filled in, where the statements the law needs and the bot check are.
+ * @purpose The Report control on each fact, meme, AI Image and comment (launch Phase 9, Issue #1634; plan PLAN_PHASE9_COMMUNITY_TAKEDOWN.md, Product Intent 3 and its *Report control* line): a quiet "Report" button that opens a window with the seven categories (Q2: 1). A member sends spam, harassment or hate, sexual or violent content, or something else from the window itself and sees it received, already reported, rate-limited or failed; the three legal categories (involves a minor, a picture of me, copyright) are open to anyone, signed in or not (Q4: 2), and continue to the fuller form at `/report` with the item and category filled in, where the statements the law needs and the bot check are.
  * @subsystem community
  */
 import { useEffect, useRef, useState, type FormEvent } from "react";
@@ -21,7 +21,7 @@ type Reportable = Exclude<ReportKind, "photo">;
 
 const NOUN: Record<Reportable, string> = { fact: "fact", ...ITEM_NOUN, comment: "comment" };
 
-type Props = ({ kind: "meme" | "overhype" | "fact"; targetKey: string } | { kind: "comment"; targetKey: string; factId: number }) & {
+type Props = ({ kind: "meme" | "ai_image" | "fact"; targetKey: string } | { kind: "comment"; targetKey: string; factId: number }) & {
   /** `sm` for a comment's row; `md` beside an item. */
   size?: "sm" | "md";
   className?: string;
@@ -52,7 +52,7 @@ export function ReportControl(props: Props) {
           size === "sm" ? "text-[10px]" : "text-xs",
           className,
         )}
-        data-testid={`report-${kind}`}
+        data-testid={`report-${kind.replace("_", "-")}`}
       >
         <Flag className="h-3 w-3" aria-hidden="true" />
         Report

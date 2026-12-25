@@ -1,5 +1,5 @@
 /**
- * Search engines are told not to index a Someone Else Overhype, or a meme
+ * Search engines are told not to index a Someone Else AI Image, or a meme
  * embedding one (plan docs/plans/PLAN_FRIEND_PHOTO_PROTECTIONS.md, product
  * intent 7; Q48: 1). Link previews and sharing are unchanged: the signal is
  * `X-Robots-Tag` on every response for such an item (its page's data, its
@@ -12,7 +12,7 @@
  * source and keeps it (`memes.search_excluded`), so deleting the source never
  * makes the meme indexable.
  *
- * @purpose The no-index signal for a Someone Else Overhype and any meme embedding one, and the lineage read that decides it.
+ * @purpose The no-index signal for a Someone Else AI Image and any meme embedding one, and the lineage read that decides it.
  * @subsystem legal-safety
  */
 import type { Response } from "express";
@@ -45,7 +45,7 @@ export function aiImageIdOfMemeSource(imageSource: unknown): number | null {
 }
 
 /**
- * Whether a meme embeds a Someone Else Overhype: its own stored flag, set at
+ * Whether a meme embeds a Someone Else AI Image: its own stored flag, set at
  * creation and kept after the source is deleted, or, for a meme made before the
  * flag existed whose source still exists, the source's stored subject.
  */

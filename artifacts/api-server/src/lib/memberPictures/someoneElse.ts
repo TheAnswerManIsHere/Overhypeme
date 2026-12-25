@@ -1,5 +1,5 @@
 /**
- * @purpose Whether Someone Else (an AI picture made from a friend's photo) is available to one request (plan docs/plans/PLAN_FRIEND_PHOTO_PROTECTIONS.md, increment 1, intent 1 and 2): one server decision from the administrator's switch and the request's country, read by every admission that starts Someone Else work and by the Overhype page, which never computes it. Also the switch itself, saved by an administrator on the Operations page.
+ * @purpose Whether Someone Else (an AI picture made from a friend's photo) is available to one request (plan docs/plans/PLAN_FRIEND_PHOTO_PROTECTIONS.md, increment 1, intent 1 and 2): one server decision from the administrator's switch and the request's country, read by every admission that starts Someone Else work and by the AI Image page, which never computes it. Also the switch itself, saved by an administrator on the Operations page.
  * @subsystem legal-safety
  *
  * The three admissions it guards, each before any outside call or credit: a
@@ -107,7 +107,7 @@ export async function refuseSomeoneElse(req: Request, res: Response): Promise<bo
   return true;
 }
 
-/** What the Overhype page reads: whether to offer Someone Else, and the reason to show when it is the location. */
+/** What the AI Image page reads: whether to offer Someone Else, and the reason to show when it is the location. */
 export interface SomeoneElseAvailability {
   available: boolean;
   /** The tick's words and their version (plan intent 5): the page shows these and sends the version back. */
@@ -159,7 +159,7 @@ export async function setSomeoneElse(on: boolean, adminId: string | null): Promi
     value,
     dataType: "boolean",
     label: "Someone Else",
-    description: "While on, members in the United States can make an Overhype from a friend's photo. Off by default; set on the Operations page.",
+    description: "While on, members in the United States can make an AI Image from a friend's photo. Off by default; set on the Operations page.",
     isPublic: false,
     updatedById: adminId,
   }).onConflictDoUpdate({

@@ -515,7 +515,7 @@ export interface Numbers {
   shares: Section<Pair>;
   /** Null for a window not fully collected yet: shown as "not yet collected", never zero. */
   linkOpens: Section<{ current: number | null; previous: number | null }>;
-  overhypes: Section<Pair>;
+  aiImages: Section<Pair>;
   payingMembers: Section<{ now: number; joined: number; cancelled: number }>;
   money: Section<{
     current: MoneyWindow;
@@ -598,7 +598,7 @@ export async function dashboardNumbers(now = new Date()): Promise<Numbers> {
   const reportsP = Promise.all([buildCostsReport(w.current, now), buildCostsReport(w.previous, now)]);
   reportsP.catch(() => undefined);
 
-  const [newMembers, factsSubmitted, memesMade, shares, linkOpens, overhypes, payingMembers, money] = await Promise.all([
+  const [newMembers, factsSubmitted, memesMade, shares, linkOpens, aiImages, payingMembers, money] = await Promise.all([
     section("newMembers", pair((win) => countNewMembers(win))),
     section("factsSubmitted", pair((win) => countBetween(pendingReviewsTable, win))),
     section("memesMade", pair((win) => countBetween(memesTable, win))),
@@ -608,7 +608,7 @@ export async function dashboardNumbers(now = new Date()): Promise<Numbers> {
       const [current, previous] = await Promise.all([shareOpenDays(w.current, first), shareOpenDays(w.previous, first)]);
       return { current, previous };
     }),
-    section("overhypes", async () => {
+    section("aiImages", async () => {
       const [cur, prev] = await reportsP;
       return { current: cur.unit.picturesDelivered, previous: prev.unit.picturesDelivered };
     }),
@@ -618,7 +618,7 @@ export async function dashboardNumbers(now = new Date()): Promise<Numbers> {
       return { current: moneyOf(cur), previous: moneyOf(prev) };
     }),
   ]);
-  return { windows: { ...w, timeZone: "UTC" }, newMembers, factsSubmitted, memesMade, shares, linkOpens, overhypes, payingMembers, money };
+  return { windows: { ...w, timeZone: "UTC" }, newMembers, factsSubmitted, memesMade, shares, linkOpens, aiImages, payingMembers, money };
 }
 
 // ─── The menu's counts ──────────────────────────────────────────────────────

@@ -56,7 +56,7 @@
         "artifacts/overhype-me/src/pages/MemePage.tsx": "2f58167a01ee6f72076f0a10f951e836aba760da83bf057b9e235d5501944f44"
       }
     },
-    "help/overhypes.md#Can I return an AI Image I'm not happy with?": {
+    "help/ai-images.md#Can I return an AI Image I'm not happy with?": {
       "text": "1b98fa46bd6590a2041554f598e6291cfe6fd5ad79e732041ee24d76997c9469",
       "sources": {
         "artifacts/api-server/src/lib/credits/redo.ts": "e9883b671018c8cc40a8a3322c5e7a58c82c23f34878a60ae12fcce7d87025e6",
@@ -66,7 +66,7 @@
         "artifacts/overhype-me/src/components/library/OwnerItemTile.tsx": "9d91cbc7ec72a358b216d25ad4af8f226ed97e58fc92d74c8185474ebf84d83d"
       }
     },
-    "help/overhypes.md#Do I get my Hypium back if my AI Image is removed?": {
+    "help/ai-images.md#Do I get my Hypium back if my AI Image is removed?": {
       "text": "741bda69e8e66ba3e82b90ae8c244bdaeaa34e5a2437ae76caa161d504a7b81d",
       "sources": {
         "artifacts/api-server/src/lib/credits/pictures.ts#returnRemovedPictureCredit": "d540e489ed202973b49c963dda1e4639301662f3986c1b314ae8ee1ad5bc4a28",
@@ -75,18 +75,18 @@
         "artifacts/api-server/src/routes/users.ts#DELETE /users/me/ai-images/:id": "4161e702b3c42ade5f1af31390dc9551de01d6096e608db6e851b9e619cca30c"
       }
     },
-    "help/overhypes.md#How do I make an Overhype?": {
+    "help/ai-images.md#How do I make an Overhype?": {
       "text": "6d642502d8c3824ea9e1d3e0df214a247859ffc8090d88942f89854968cf1e0b",
       "sources": {}
     },
-    "help/overhypes.md#Something's wrong with my picture": {
+    "help/ai-images.md#Something's wrong with my picture": {
       "text": "1258375fab5f3c0cb036702457920454ba11e957c26bf865d51a36936bfa497d",
       "sources": {
         "artifacts/overhype-me/src/components/ai-picture/OverhypeRedo.tsx": "0c9cf8b62abc55bfca93ddb7b43df3c34301abebed71082629a1c5110b8f88cc",
         "artifacts/overhype-me/src/pages/Support.tsx": "7aa89672f4739983ab9507a1d5cf0d1f152ec3621437b002582b5b45e9ea7900"
       }
     },
-    "help/overhypes.md#What can I do on an AI Image's page?": {
+    "help/ai-images.md#What can I do on an AI Image's page?": {
       "text": "a342d2d2e281f84d682a43b52ba92fda101cc30a3c8f32dcd2a323a66d9691ac",
       "sources": {
         "artifacts/api-server/src/routes/users.ts#DELETE /users/me/ai-images/:id": "4161e702b3c42ade5f1af31390dc9551de01d6096e608db6e851b9e619cca30c",
@@ -96,7 +96,7 @@
         "artifacts/overhype-me/src/pages/OverhypePage.tsx": "3c4ab2bf156462b7f4bf436f1818d7fc1bbe9ce82728aaaff6b8795193504a73"
       }
     },
-    "help/overhypes.md#What happens to my AI Image if its fact is taken off the site?": {
+    "help/ai-images.md#What happens to my AI Image if its fact is taken off the site?": {
       "text": "cfdda2d43b6f5d3ff6d599f20d22885b10e487ac53f8d5531fb841ae9972c5cd",
       "sources": {
         "artifacts/api-server/src/lib/overhypes.ts#overhypeForRequest": "da7249aeb3242034834e55f7066ba55961f60a1c3c6ca9c5aafe4e44be644a12",
@@ -106,24 +106,24 @@
         "artifacts/overhype-me/src/pages/OverhypePage.tsx": "3c4ab2bf156462b7f4bf436f1818d7fc1bbe9ce82728aaaff6b8795193504a73"
       }
     },
-    "help/overhypes.md#What happens while it's drawing?": {
+    "help/ai-images.md#What happens while it's drawing?": {
       "sources": {
         "artifacts/overhype-me/src/components/ai-picture/DrawingProgress.tsx": "2f51042326d5bd5b377830d1425eadf31f6252a32cc06f2aa25ccb98d1617533"
       }
     },
-    "help/overhypes.md#What is \"Max it\"?": {
+    "help/ai-images.md#What is \"Max it\"?": {
       "text": "6af72b5dedd103df7a3c9fe55488b5103115961e2edeb58a362262ab2ece44f6",
       "sources": {
         "artifacts/overhype-me/src/components/ai-picture/OverhypeMaxIt.tsx": "94c2ffbf5f98a216f2e30e78f05d54253c32b86ed43bb4b9c1780c99c33f294b"
       }
     },
-    "help/overhypes.md#Who can see my AI Image?": {
+    "help/ai-images.md#Who can see my AI Image?": {
       "text": "1156e6441f80dbefebebfbb4fd8c97e548c3e736c57e73faec7bb497b394d3f4",
       "sources": {
         "artifacts/api-server/src/lib/creators.ts": "752dc4ecb1f122033625b6099768d9fbac867f8867171ed1e3c88b2060b10fa0"
       }
     },
-    "help/overhypes.md#_intro": {
+    "help/ai-images.md#_intro": {
       "sources": {
         "artifacts/overhype-me/src/pages/OverhypePage.tsx#OverhypePage": "6dca557e7c68e5df60951a1fd84a4d73d78bbbcfe91ebeb749d41866a02db3ac"
       }

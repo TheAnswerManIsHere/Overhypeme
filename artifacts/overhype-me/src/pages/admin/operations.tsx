@@ -249,7 +249,7 @@ function SwitchSaveResult({ refused, unconfirmed, testId }: { refused: number | 
 
 /**
  * The Someone Else switch (plan PLAN_FRIEND_PHOTO_PROTECTIONS.md, increment 1):
- * whether members can make an Overhype from a friend's photo. Off by default;
+ * whether members can make an AI Image from a friend's photo. Off by default;
  * when on, the United States only. The next request on every server follows a
  * change; a picture already started finishes.
  */
@@ -260,14 +260,14 @@ function SomeoneElsePanel({ reading, onChanged, reread }: { reading: SomeoneElse
   }
   const { on, savedAt, savedBy } = reading.state;
   const save = async (next: boolean): Promise<void> => {
-    if (next && !window.confirm("Turn Someone Else on? Members in the United States will be able to make an Overhype from a friend's photo.")) return;
+    if (next && !window.confirm("Turn Someone Else on? Members in the United States will be able to make an AI Image from a friend's photo.")) return;
     await put(next, (body) => onChanged(body.someoneElse));
   };
   return (
     <div className="space-y-2 text-sm" data-testid="someone-else-panel">
       <div className="flex flex-wrap items-center gap-3">
         <span className={on ? "font-semibold text-green-700" : "font-semibold text-muted-foreground"} data-testid="someone-else-state">
-          {on ? "On: members in the United States can make an Overhype from a friend's photo" : "Off: nobody is offered Someone Else"}
+          {on ? "On: members in the United States can make an AI Image from a friend's photo" : "Off: nobody is offered Someone Else"}
         </span>
         <Button size="sm" variant={on ? "danger" : "primary"} disabled={saving} onClick={() => void save(!on)} data-testid="someone-else-toggle">
           {saving ? <Loader2 className="mr-1 h-3 w-3 animate-spin" /> : null}
@@ -277,7 +277,7 @@ function SomeoneElsePanel({ reading, onChanged, reread }: { reading: SomeoneElse
       <SwitchSaveResult refused={refused} unconfirmed={unconfirmed} testId="someone-else" />
       <p className="text-xs text-muted-foreground" data-testid="someone-else-last-change">
         {savedAt ? `Last changed ${formatTime(savedAt)}${savedBy ? ` by ${savedBy}` : ""}.` : "Never changed: off by default."}
-        {" "}Every new request follows the switch at once; an Overhype already started finishes. Me is never affected.
+        {" "}Every new request follows the switch at once; an AI Image already started finishes. Me is never affected.
       </p>
     </div>
   );

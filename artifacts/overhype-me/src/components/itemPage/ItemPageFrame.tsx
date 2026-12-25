@@ -1,5 +1,5 @@
 /**
- * @purpose The one frame a meme's page and an Overhype's page are built in (plan docs/plans/PLAN_ITEM_PAGES.md): the picture on the left, whole and as large as its column and the window allow; on the right, in one order on both pages, the fact (where the picture does not already carry it), who made it and when, reactions, the primary button, the next step, the maker's own controls and the link to the fact. A phone shows the same order, stacked.
+ * @purpose The one frame a meme's page and an AI Image's page are built in (plan docs/plans/PLAN_ITEM_PAGES.md): the picture on the left, whole and as large as its column and the window allow; on the right, in one order on both pages, the fact (where the picture does not already carry it), who made it and when, reactions, the primary button, the next step, the maker's own controls and the link to the fact. A phone shows the same order, stacked.
  * @subsystem public-site
  */
 import { useState, type ReactNode } from "react";
@@ -10,9 +10,9 @@ import { cn } from "@/lib/utils";
 import { useRoomForButtons } from "./useRoomForButtons";
 
 interface Slots {
-  /** `meme` or `overhype`: the prefix of every test id the frame sets. */
+  /** `meme` or `ai_image`: the prefix of every test id the frame sets. */
   prefix: string;
-  /** `onOpen`: a tap or Enter opens the picture's full-screen view (an Overhype's, Phase 17 plan 3, M7). */
+  /** `onOpen`: a tap or Enter opens the picture's full-screen view (an AI Image's, Phase 17 plan 3, M7). */
   picture: { src: string; alt: string; overlay?: ReactNode; onOpen?: () => void; openLabel?: string };
   /** Under the picture: admin media info, on the meme page. */
   belowPicture?: ReactNode;
@@ -71,7 +71,7 @@ function ItemPicture({ prefix, src, alt, overlay, onOpen, openLabel }: { prefix:
   const [ratio, setRatio] = useState<number | null>(null);
   const image = (
       <img
-        // The page's own column, about 800 CSS px at most: the screen-size copy (an Overhype is its own).
+        // The page's own column, about 800 CSS px at most: the screen-size copy (an AI Image is its own).
         src={sizedPictureUrl(src, "screen")}
         alt={alt}
         loading="eager"

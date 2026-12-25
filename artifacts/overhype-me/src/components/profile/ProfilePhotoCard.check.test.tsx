@@ -1,5 +1,5 @@
 /**
- * Plan PLAN_PROFILE_PHOTO_CHECK.md: Profile's photo card while the Overhype
+ * Plan PLAN_PROFILE_PHOTO_CHECK.md: Profile's photo card while the AI Image
  * photo check decides whether a photo can be the profile photo — the busy
  * control says it is checking, a refusal shows the server's reason and keeps
  * the current picture, a refused upload appears in the picker no more, and
@@ -70,7 +70,7 @@ const pickGif = (container: HTMLElement) => {
 /** The photos in the picker's row, by name. */
 const listed = () => [...document.querySelectorAll('img[src*="size=thumb"]')].map((i) => /uploads\/(\w+)\./.exec(i.getAttribute("src")!)![1]);
 
-describe("Profile's photo card applies the Overhype photo check", () => {
+describe("Profile's photo card applies the AI Image photo check", () => {
   const realFetch = globalThis.fetch;
   afterEach(() => { globalThis.fetch = realFetch; });
 

@@ -14,14 +14,16 @@ interface Props {
   onChange: (next: PictureSourceKind) => void;
   /** This member's next AI Image is their free one. */
   firstIsFree?: boolean;
+  /** An AI Image is already here to use, so choosing AI costs nothing. */
+  alreadyDrawn?: boolean;
   /** False when AI has nothing to draw for this fact. */
   drawable?: boolean;
 }
 
-export function PictureSource({ value, onChange, firstIsFree = false, drawable = true }: Props) {
+export function PictureSource({ value, onChange, firstIsFree = false, alreadyDrawn = false, drawable = true }: Props) {
   const heading = useId();
   const options = [
-    { kind: "ai" as const, Icon: Sparkles, name: "AI Image", price: firstIsFree ? "1 Hy, first one free" : "1 Hy", blocked: !drawable },
+    { kind: "ai" as const, Icon: Sparkles, name: "AI Image", price: alreadyDrawn ? "Already drawn" : firstIsFree ? "1 Hy, first one free" : "1 Hy", blocked: !drawable },
     { kind: "photo" as const, Icon: Camera, name: "My own photo", price: "Free", blocked: false },
   ];
   return (

@@ -9,7 +9,7 @@ import type { ItemUnavailableCode } from "./itemUnavailableCode";
 import type { ItemUnavailableReason } from "./itemUnavailableReason";
 
 /**
- * A fact, meme or Overhype that was publicly available and no longer is (Phase 17, increment 2), from its
+ * A fact, meme or AI Image that was publicly available and no longer is (Phase 17, increment 2), from its
  * item status record. Answered only for an item that was public immediately before it was first hidden;
  * anything else answers as one that never existed. The client words it; `error` is never shown.
  */

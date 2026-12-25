@@ -159,7 +159,7 @@ export async function backfillSubjectChecks(opts: { apply: boolean; allowanceUsd
 }
 
 export function registerPhotoSubjectCheckHandler(): void {
-  // `fast`: a member may be waiting on the Overhype page for this photo. The
+  // `fast`: a member may be waiting on the AI Image page for this photo. The
   // recovery protocol and fast reclaim end a stopped holder's check within
   // its lease, as 'failed', instead of returning it to pending to run again.
   registerJobHandler(PHOTO_SUBJECT_CHECK_QUEUE, photoSubjectCheckHandler, {

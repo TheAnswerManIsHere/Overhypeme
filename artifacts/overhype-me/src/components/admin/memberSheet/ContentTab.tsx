@@ -33,7 +33,7 @@ const REPORT_CATEGORY: Record<string, string> = {
   spam: "Spam", harassment: "Harassment", sexual_violent: "Sexual or violent", minor: "Involves a minor",
   about_me: "About the reporter", copyright: "Copyright", other: "Other",
 };
-const REPORT_TARGET: Record<string, string> = { meme: "meme", overhype: "Overhype", photo: "photo", fact: "fact", comment: "comment" };
+const REPORT_TARGET: Record<string, string> = { meme: "meme", ai_image: "AI Image", photo: "photo", fact: "fact", comment: "comment" };
 const RESOLUTION: Record<string, string> = { upheld: "upheld", dismissed: "dismissed", child_safety: "sent to child safety", not_child_safety: "not child safety" };
 const CASE_STATUS: Record<string, string> = {
   pending: "waiting to be filed", in_progress: "being filed", submitted: "filed", filed_manually: "filed by hand", failed: "filing failed", not_reportable: "not reportable",
@@ -58,8 +58,8 @@ const caseHref = (id: number) => `/admin/safety?case=${id}`;
 /** The trace page reads a picture attempt by the attempt's image link (lib/provenance/trace.ts, parseTraceInput). */
 const traceHref = (attemptId: number) => `/admin/trace?q=${encodeURIComponent(`/api/admin/eval/attempts/${attemptId}/image`)}`;
 
-function ItemRow({ item, kind }: { item: ContentItem; kind: "overhype" | "photo" | "meme" }) {
-  const page = item.slug && item.isPublic ? (kind === "meme" ? `/m/${item.slug}` : kind === "overhype" ? `/o/${item.slug}` : null) : null;
+function ItemRow({ item, kind }: { item: ContentItem; kind: "ai_image" | "photo" | "meme" }) {
+  const page = item.slug && item.isPublic ? (kind === "meme" ? `/m/${item.slug}` : kind === "ai_image" ? `/i/${item.slug}` : null) : null;
   return (
     <li className="px-2 py-2 flex items-center gap-3" data-testid={`member-content-item-${item.state}`}>
       {item.imageUrl ? (
@@ -83,7 +83,7 @@ function ItemRow({ item, kind }: { item: ContentItem; kind: "overhype" | "photo"
   );
 }
 
-function ItemList({ memberId, list, kind, first, empty }: { memberId: string; list: MemberListName; kind: "overhype" | "photo" | "meme"; first: Page<ContentItem>; empty: string }) {
+function ItemList({ memberId, list, kind, first, empty }: { memberId: string; list: MemberListName; kind: "ai_image" | "photo" | "meme"; first: Page<ContentItem>; empty: string }) {
   return <PagedList<ContentItem> memberId={memberId} list={list} first={first} empty={empty} testId={`member-${list}`} render={(item) => <ItemRow key={item.key} item={item} kind={kind} />} />;
 }
 
@@ -186,7 +186,7 @@ export function ContentTab({ member, onMember, onDirty, onDeleted }: TabProps & 
     <div className="space-y-3">
       <Section title="Pictures" testId="member-content-pictures">
         <TabRead state={content} loading="Loading their pictures">
-          {(c) => <ItemList memberId={member.id} list="pictures" kind="overhype" first={c.pictures} empty="No pictures." />}
+          {(c) => <ItemList memberId={member.id} list="pictures" kind="ai_image" first={c.pictures} empty="No pictures." />}
         </TabRead>
       </Section>
 

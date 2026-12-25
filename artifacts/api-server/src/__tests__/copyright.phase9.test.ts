@@ -593,7 +593,7 @@ describe("round 6 correction (Codex 4793544833, PR #1556)", () => {
   const CLAIMS_VISIBLE = /visible again|is back|is restored|have restored|restored the material/i;
 
   it("no restoration mail claims the item is visible: lifting a hold says what was lifted, never what shows", () => {
-    for (const kind of ["comment", "fact", "meme", "overhype", "photo"] as const) {
+    for (const kind of ["comment", "fact", "meme", "ai_image", "photo"] as const) {
       for (const state of ["lifted", "gone", "still_hidden"] as RestoredState[]) {
         const m = restoredOwnerMail(kind, "R-1", state);
         assert.doesNotMatch(`${m.subject}\n${m.text}`, CLAIMS_VISIBLE, `${kind}/${state}`);

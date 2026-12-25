@@ -18,7 +18,7 @@ export interface SomeoneElseAbuseView {
   lastRestored: null | { at: string; by: string | null; reason: string | null };
 }
 
-const KIND: Record<string, string> = { overhype: "an Overhype", meme: "a meme" };
+const KIND: Record<string, string> = { ai_image: "an AI Image", meme: "a meme" };
 
 async function readView(memberId: string, signal?: AbortSignal): Promise<SomeoneElseAbuseView> {
   const r = await fetch(`/api/admin/users/${encodeURIComponent(memberId)}/someone-else`, { credentials: "include", signal });
@@ -83,7 +83,7 @@ export function SomeoneElseAbuse({ memberId, compact = false, onOpen }: { member
           Since {formatShortDate(r.placedAt)}{r.placedBy ? `, by ${r.placedBy}` : ""}, after a &ldquo;that&rsquo;s me&rdquo; report was upheld
           {r.report ? <> (report {r.report.reference}, about {KIND[r.report.targetKind] ?? "a picture"}, received {formatShortDate(r.report.receivedAt)})</> : null}.
         </p>
-        <p className="text-muted-foreground">They cannot make an Overhype of someone else until it is restored. Everything else on the account works as before.</p>
+        <p className="text-muted-foreground">They cannot make an AI Image of someone else until it is restored. Everything else on the account works as before.</p>
       </div>
     </div>
   );

@@ -5,14 +5,38 @@ import type { MemberTip } from "./tipIds";
 
 /** Each tip is the opening paragraph of the help section it names. */
 export const MEMBER_TIPS: Record<string, MemberTip> = {
+  "ai-images#can-i-return-an-ai-image-im-not-happy-with": {
+    "text": "If you're Legendary, yes: one redo each membership month. On your AI Image's page, or from its menu in My AI Images in your Library, choose Return for 1 Hy. The 1 Hy goes back to your balance, and the AI Image stays in your Library with its links still working.",
+    "page": "ai-images",
+    "section": "can-i-return-an-ai-image-im-not-happy-with",
+    "title": "Can I return an AI Image I'm not happy with?"
+  },
+  "ai-images#what-is-max-it": {
+    "text": "If you're Legendary, Max it on your AI Image's page makes a sharper, larger version of it. Tap the picture to see it full screen, or download it: both give you the maxed version. Everywhere else keeps the usual size, so pages stay quick, with a Maxed label on it.",
+    "page": "ai-images",
+    "section": "what-is-max-it",
+    "title": "What is \"Max it\"?"
+  },
+  "ai-images#who-can-see-my-ai-image": {
+    "text": "New AI Images are private: only you can see one, and its link won't open for anyone else. Making an Overhype from it doesn't change that, even when the Overhype is public.",
+    "page": "ai-images",
+    "section": "who-can-see-my-ai-image",
+    "title": "Who can see my AI Image?"
+  },
+  "ai-images#why-do-i-have-to-tick-a-permission-box": {
+    "text": "When you Overhype someone else, you confirm they agreed to it. Read the words beside the box: they say what you're confirming for a person or for a pet's owner. Make it stays off until you tick it.",
+    "page": "ai-images",
+    "section": "why-do-i-have-to-tick-a-permission-box",
+    "title": "Why do I have to tick a permission box?"
+  },
   "getting-started#what-is-my-handle": {
-    "text": "Your handle is the address of your public page, where the memes, Overhypes and facts you make public are shown. As you type, we tell you whether it's available and show the address it gives you.",
+    "text": "Your handle is the address of your public page, where the memes, AI Images and facts you make public are shown. As you type, we tell you whether it's available and show the address it gives you.",
     "page": "getting-started",
     "section": "what-is-my-handle",
     "title": "What is my handle?"
   },
   "hypium-and-membership#what-is-hypium": {
-    "text": "Hypium is what you spend to make Overhypes, and each Overhype costs 1 Hy. You have one balance, whether you bought Hypium packs or get Hypium with Legendary, and Hy never expire.",
+    "text": "Hypium is what you spend to make AI Images, and each AI Image costs 1 Hy. You have one balance, whether you bought Hypium packs or get Hypium with Legendary, and Hy never expire.",
     "page": "hypium-and-membership",
     "section": "what-is-hypium",
     "title": "What is Hypium?"
@@ -28,30 +52,6 @@ export const MEMBER_TIPS: Record<string, MemberTip> = {
     "page": "making-memes",
     "section": "who-can-see-my-overhype",
     "title": "Who can see my Overhype?"
-  },
-  "overhypes#can-i-return-an-ai-image-im-not-happy-with": {
-    "text": "If you're Legendary, yes: one redo each membership month. On your AI Image's page, or from its menu in My Overhypes in your Library, choose Return for 1 Hy. The 1 Hy goes back to your balance, and the AI Image stays in your Library with its links still working.",
-    "page": "overhypes",
-    "section": "can-i-return-an-ai-image-im-not-happy-with",
-    "title": "Can I return an AI Image I'm not happy with?"
-  },
-  "overhypes#what-is-max-it": {
-    "text": "If you're Legendary, Max it on your AI Image's page makes a sharper, larger version of it. Tap the picture to see it full screen, or download it: both give you the maxed version. Everywhere else keeps the usual size, so pages stay quick, with a Maxed label on it.",
-    "page": "overhypes",
-    "section": "what-is-max-it",
-    "title": "What is \"Max it\"?"
-  },
-  "overhypes#who-can-see-my-ai-image": {
-    "text": "New AI Images are private: only you can see one, and its link won't open for anyone else. Making an Overhype from it doesn't change that, even when the Overhype is public.",
-    "page": "overhypes",
-    "section": "who-can-see-my-ai-image",
-    "title": "Who can see my AI Image?"
-  },
-  "overhypes#why-do-i-have-to-tick-a-permission-box": {
-    "text": "When you Overhype someone else, you confirm they agreed to it. Read the words beside the box: they say what you're confirming for a person or for a pet's owner. Make it stays off until you tick it.",
-    "page": "overhypes",
-    "section": "why-do-i-have-to-tick-a-permission-box",
-    "title": "Why do I have to tick a permission box?"
   },
   "submitting-facts#what-does-preview-check": {
     "text": "That we found the right name. Your fact should work for any name, so we find the one you wrote and swap it for a test name, David Franklin. If he's in the right spot, you're good. If not, choose Edit and change your wording.",

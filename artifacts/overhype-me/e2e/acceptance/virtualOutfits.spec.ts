@@ -7,7 +7,7 @@ import { type Page } from "@playwright/test";
 import { boxOf } from "../helpers/box";
 import { expect, obligation, test } from "./fixture";
 import { COMPUTER, DRAWN, SOON, draw, drawPage, id, imagesOf, onScreen, upload } from "./oneBuilderKit";
-import { backAt, buy, cardForm, choose, hypiumOf, offerSomeoneElse, overhypesOf, payAtTheBank, returnUrlOf, sql, takeOffer } from "./purchaseKit";
+import { backAt, buy, cardForm, choose, hypiumOf, offerSomeoneElse, aiImagesOf, payAtTheBank, returnUrlOf, sql, takeOffer } from "./purchaseKit";
 import {
   DEFAULT, ask, choice, comeBack, deliveredOf, dressed, endLegendary, factWithScene, giveFreeHy, giveHypium, make, onAPhone, onThePublishedSite, outfitsShown, plainRequest, row, sentFor, step,
   unfold, wear, withAPetsPhoto, withAPhoto,
@@ -137,7 +137,7 @@ test("a pet is offered the pet outfits and wears one, and all fifty-three design
     dressed(sent, "Hot Dog", "of a pet");
     expect(sent.prompt).toMatch(/fit the animal's own body/);
 
-    const { outfits } = (await (await page.request.get(`/api${drawPage().replace("/overhype", "/picture-options")}`)).json()) as { outfits: Array<{ fits: string; group: string; imagePath: string }> };
+    const { outfits } = (await (await page.request.get(`/api${drawPage().replace("/ai-image", "/picture-options")}`)).json()) as { outfits: Array<{ fits: string; group: string; imagePath: string }> };
     expect(outfits.filter((o) => o.fits === "person").length).toBeGreaterThanOrEqual(44);
     expect(outfits.filter((o) => o.fits === "pet").length).toBeGreaterThanOrEqual(9);
     expect(new Set(outfits.map((o) => o.group)).size).toBeGreaterThanOrEqual(10);
@@ -172,7 +172,7 @@ test("a standard member can look at every outfit, and pressing one opens the off
     await expect(row(page)).toContainText(DEFAULT);
     await expect(draw(page), "a picture without one can still be made").toBeEnabled();
     expect(hypiumOf(email)).toBe(1);
-    expect(overhypesOf(email)).toBe(0);
+    expect(aiImagesOf(email)).toBe(0);
   });
 });
 
@@ -195,7 +195,7 @@ test("going Legendary from an outfit comes back to that outfit, open to them, wi
     await expect(choice(page, LAST)).not.toBeChecked();
     await expect(choice(page, DEFAULT)).toBeChecked();
     await thatWork(page);
-    expect(overhypesOf(email), "nothing was made for them").toBe(0);
+    expect(aiImagesOf(email), "nothing was made for them").toBe(0);
     await choice(page, LAST).click();
     await expect(choice(page, LAST)).toBeChecked();
     // That was one return: the next visit starts folded.
@@ -333,7 +333,7 @@ test("the server refuses an outfit the member may not wear, with nothing spent a
     const sent = await ask(page, { ...plainRequest(email), outfitId: "giant-taco" });
     expect(sent.status()).toBe(403);
     expect(hypiumOf(email)).toBe(1);
-    expect(overhypesOf(email)).toBe(0);
+    expect(aiImagesOf(email)).toBe(0);
     expect(sentFor(email)).toEqual([]);
   });
 });
@@ -349,7 +349,7 @@ test("two requests at once cannot both ride one free Hy", async ({ browser }) =>
     const answers = await Promise.all([ask(page, body), ask(page, { ...body, outfitId: "ringmaster" })]);
     expect(answers.map((a) => a.ok()).sort(), "one is made").toEqual([false, true]);
     expect(answers.find((a) => !a.ok())!.status(), "the other needs Legendary").toBe(403);
-    expect(overhypesOf(email)).toBe(1);
+    expect(aiImagesOf(email)).toBe(1);
     expect(hypiumOf(email), "the ordinary Hy is still theirs").toBe(1);
   });
 });
@@ -370,7 +370,7 @@ test("outfits are named wherever the site lists what Legendary includes, and Hel
     const reader = await visitor.newPage();
     await reader.goto("/help/hypium-and-membership");
     await expect(reader.locator("main").getByRole("listitem").filter({ hasText: /outfits/i }).first()).toBeVisible(SOON);
-    await reader.goto("/help/overhypes");
+    await reader.goto("/help/ai-images");
     await expect(reader.locator("main")).toContainText(/pick an outfit/i, SOON);
     await expect(reader.locator("main")).toContainText(DEFAULT);
   });
@@ -446,9 +446,9 @@ test("an outfit changes no price, no look's lock and no redo", async ({ browser 
     await make(page, email);
     expect(hypiumOf(email)).toBe(1);
     const [image] = imagesOf(email);
-    await page.goto(`/o/${image!.slug}`);
-    await id(page, "overhype-redo-open").click();
-    await id(page, "overhype-redo-confirm-button").click();
+    await page.goto(`/i/${image!.slug}`);
+    await id(page, "ai-image-redo-open").click();
+    await id(page, "ai-image-redo-confirm-button").click();
     await expect.poll(() => hypiumOf(email), SOON).toBe(2);
     await opened(page, image!.slug);
 
@@ -465,8 +465,8 @@ test("an outfit changes no price, no look's lock and no redo", async ({ browser 
 });
 /** The finished picture is there to see. */
 async function opened(page: Page, slug: string): Promise<void> {
-  await page.goto(`/o/${slug}`);
-  await expect(id(page, "overhype-image")).toBeVisible(SOON);
+  await page.goto(`/i/${slug}`);
+  await expect(id(page, "ai-image-image")).toBeVisible(SOON);
 }
 
 test("when membership ends a picture being drawn finishes, a finished one stays, and a request sent again is that picture", async ({ browser }) => {
@@ -494,7 +494,7 @@ test("when membership ends a picture being drawn finishes, a finished one stays,
     const answered = page.waitForResponse((r) => /\/member-pictures$/.test(r.url()) && r.request().method() === "POST", SOON);
     await page.getByRole("button", { name: "Try again", exact: true }).click(SOON);
     expect((await answered).ok()).toBe(true);
-    expect(overhypesOf(email), "one picture").toBe(1);
+    expect(aiImagesOf(email), "one picture").toBe(1);
     expect(hypiumOf(email), "one Hy").toBe(1);
     await opened(page, imagesOf(email)[0]!.slug);
   });

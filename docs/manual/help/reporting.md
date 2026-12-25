@@ -1,11 +1,11 @@
 <!-- support-category: content -->
 # Reporting something
 
-Use [Report something](https://overhype.me/report) to tell us about a meme, Overhype, fact or photo that shouldn't be on Overhype.me. Every report is reviewed.
+Use [Report something](https://overhype.me/report) to tell us about a meme, AI Image, fact or photo that shouldn't be on Overhype.me. Every report is reviewed.
 
 ## How do I report something?
 
-Paste the link to the meme, Overhype, fact or photo, choose what's wrong with it, and add anything we should know. Then choose **Send report**. The **Report something** link is at the bottom of the site's pages.
+Paste the link to the meme, AI Image, fact or photo, choose what's wrong with it, and add anything we should know. Then choose **Send report**. The **Report something** link is at the bottom of the site's pages.
 
 ## Do I need to be signed in?
 

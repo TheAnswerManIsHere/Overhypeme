@@ -139,7 +139,7 @@ export interface FinishImageInput {
   stamp: boolean;
   /** The engine's name in the stamp: AI renders only, never a comparison picture. */
   stampEngine?: string | null;
-  /** Label the file AI-generated in the standard IPTC field too (an Overhype's marked copy). */
+  /** Label the file AI-generated in the standard IPTC field too (an AI Image's marked copy). */
   stampAiGenerated?: boolean;
   generationRequestId?: number | null;
   sourceProvenanceId?: number | null;

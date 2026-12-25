@@ -33,7 +33,7 @@ const meme = (id: number, slug: string, over: object = {}) => ({
   id, factId: 7, templateId: "t", imageUrl: `/api/memes/${slug}/image`, permalinkSlug: slug, isPublic: true, createdAt: NOW, originalWidth: 1, originalHeight: 1,
   uploadFileSizeBytes: 1, madeWithAi: false, reactionCounts: NONE, reactionTotal: 0, viewerReactions: [], viewerOwns: true, ...over,
 });
-const overhype = (id: number, slug: string, over: object = {}) => ({
+const aiImage = (id: number, slug: string, over: object = {}) => ({
   id, factId: 7, storagePath: `${slug}.png`, imageType: "member_picture", createdAt: NOW, permalinkSlug: slug, restricted: false, isPublic: true, factOff: null,
   reactionCounts: NONE, reactionTotal: 0, ...over,
 });
@@ -85,29 +85,29 @@ it("My Memes: each opens its page, and all but a private one can be shared; Priv
   await waitFor(() => expect(sent).toContain("DELETE /api/memes/public"));
 });
 
-it("My Overhypes: AI is said once for the tab; a private one says so; one still drawing and one that failed open their progress", async () => {
+it("My AI Images: AI is said once for the tab; a private one says so; one still drawing and one that failed open their progress", async () => {
   lists = {
-    images: [overhype(1, "public", { reactionCounts: { ...NONE, love: 4 }, reactionTotal: 4 }), overhype(2, "private", { isPublic: false })],
+    images: [aiImage(1, "public", { reactionCounts: { ...NONE, love: 4 }, reactionTotal: 4 }), aiImage(2, "private", { isPublic: false })],
     pictures: [
       { attemptId: 81, factId: 7, status: "drawing", reason: null, creditReturned: false, aiImageId: null, imageUrl: null, createdAt: new Date().toISOString() },
       { attemptId: 82, factId: 7, status: "failed", reason: "We couldn't draw this one.", creditReturned: true, aiImageId: null, imageUrl: null, createdAt: new Date().toISOString() },
     ],
   };
-  open("overhypes");
-  const tiles = await screen.findAllByTestId("owner-tile-overhype");
-  expect(tiles.map((t) => within(t).getByRole("link").getAttribute("href"))).toEqual(["/o/public", "/o/private"]);
+  open("ai-images");
+  const tiles = await screen.findAllByTestId("owner-tile-ai-image");
+  expect(tiles.map((t) => within(t).getByRole("link").getAttribute("href"))).toEqual(["/i/public", "/i/private"]);
   expect(tiles.map((t) => within(t).queryAllByTestId("tile-private").length)).toEqual([0, 1]);
   expect(tiles.map((t) => within(t).queryAllByTestId("library-own-counts").length)).toEqual([1, 0]);
   expect(screen.queryByTestId("made-with-ai"), "no tile repeats it (W23, Issue #1566)").toBeNull();
   expect(screen.getByTestId("my-ai-pictures").textContent).toContain("drawn into a fact by AI");
-  expect(screen.getByTestId("my-ai-picture-drawing").getAttribute("href")).toBe("/facts/7/overhype?attempt=81");
-  expect(screen.getByTestId("my-ai-picture-failed").getAttribute("href")).toBe("/facts/7/overhype?attempt=82");
+  expect(screen.getByTestId("my-ai-picture-drawing").getAttribute("href")).toBe("/facts/7/ai-image?attempt=81");
+  expect(screen.getByTestId("my-ai-picture-failed").getAttribute("href")).toBe("/facts/7/ai-image?attempt=82");
 });
 
 it("an Overhype whose fact is off the site is its owner's alone: it says so, and offers no Share, no switch and no fact; the live one keeps its Share", async () => {
-  lists = { images: [overhype(1, "pulled", { factOff: "pulled" }), overhype(2, "live")] };
-  open("overhypes");
-  const [pulled, live] = await screen.findAllByTestId("owner-tile-overhype") as [HTMLElement, HTMLElement];
+  lists = { images: [aiImage(1, "pulled", { factOff: "pulled" }), aiImage(2, "live")] };
+  open("ai-images");
+  const [pulled, live] = await screen.findAllByTestId("owner-tile-ai-image") as [HTMLElement, HTMLElement];
   expect(within(live).getByTestId("tile-share")).toBeTruthy();
   expect(within(live).queryByTestId("owner-tile-retained")).toBeNull();
   expect(within(pulled).queryByTestId("tile-share")).toBeNull();

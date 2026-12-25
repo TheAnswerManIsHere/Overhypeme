@@ -1,7 +1,7 @@
 <!-- support-category: content -->
-# Overhypes
+# AI Images
 
-An Overhype is a finished picture with a fact's words on it, starring you, a friend or your pet. **Overhype me** makes one in two steps: AI draws the picture, called an AI Image, from a photo, then you add the words.
+An AI Image is a picture of a fact that AI draws from a photo, starring you, a friend or your pet. **Overhype me** makes an Overhype in two steps: AI draws the AI Image, then you add the fact's words.
 
 ## How do I make an Overhype?
 
@@ -11,9 +11,9 @@ The steps, in order:
 
 - **Who are we Overhyping?**: **Me** or **Someone Else**, and a clear photo of their face, at least 512 pixels on its shorter side. **My photos** shows only photos we can use: one clear face or pet, at least that size. The rest stay in your library, and you can still put a fact's words on them yourself.
 - **Fact Visual Interpretations**: how the fact is pictured.
-- **Stylize it**: a realistic photo look or a drawn style. The drawn styles come with Legendary. Your free Overhype, the one your free Hy pays for, can use any of them.
+- **Stylize it**: a realistic photo look or a drawn style. The drawn styles come with Legendary. Your free AI Image, the one your free Hy pays for, can use any of them.
 - **Pick an outfit**: put your star in one of our costumes, for people or for pets. See [How do I wear an outfit?](#how-do-i-wear-an-outfit)
-- **Layout**: **Horizontal**, **Square** or **Vertical**. The AI draws your picture in that shape, your Overhype keeps it, and an example of each is shown.
+- **Layout**: **Horizontal**, **Square** or **Vertical**. The AI draws your picture in that shape, your Overhype starts in it too, and an example of each is shown.
 - **Watermark**: whether the AI Image carries the Overhype.me watermark.
 - **Make it**: check the cost and start. The button stays at the bottom of the screen and shows the cost. When it can't be pressed, the line above it says why.
 
@@ -31,7 +31,7 @@ Outfits come with Legendary. The AI Image your free Hy pays for can wear any of 
 
 Yes. For a friend, choose **Someone Else**, give their name and pronouns, and add a photo of them. For your pet, stay on **Me** and choose a photo of your pet. When we spot a pet in the photo, we ask for its name and pronouns.
 
-A new photo you upload of a friend is used for that Overhype only. It isn't kept with your photos, and it's deleted soon after.
+A new photo you upload of a friend is used for that AI Image only. It isn't kept with your photos, and it's deleted soon after.
 
 ## Why do I have to tick a permission box?
 
@@ -39,7 +39,7 @@ When you Overhype someone else, you confirm they agreed to it. Read the words be
 
 ## What are Fact Visual Interpretations?
 
-Each one is a different way of picturing the same fact, shown side by side. The pictures are marked EXAMPLE because they star someone else; yours will show the person or pet you chose. Tap the one you want and it's chosen.
+Each one is a different way of picturing the same fact, shown side by side. The pictures are marked EXAMPLE because they star someone else; yours will show the person or pet you chose. Tap one to see it larger and choose it.
 
 ## What does it cost?
 
@@ -87,7 +87,7 @@ For the page of a finished Overhype, see [Making memes](https://overhype.me/help
 
 ## Can I return an AI Image I'm not happy with?
 
-If you're Legendary, yes: one redo each membership month. On your AI Image's page, or from its menu in **My Overhypes** in your Library, choose **Return for 1 Hy**. The 1 Hy goes back to your balance, and the AI Image stays in your Library with its links still working.
+If you're Legendary, yes: one redo each membership month. On your AI Image's page, or from its menu in **My AI Images** in your Library, choose **Return for 1 Hy**. The 1 Hy goes back to your balance, and the AI Image stays in your Library with its links still working.
 
 The redo works on an AI Image made in your current membership month, which runs from the day of the month you became Legendary. If you've used it, the page shows the date the next one arrives, and your [profile](https://overhype.me/profile) shows whether this month's is still available.
 
@@ -111,7 +111,7 @@ What happens depends on what went wrong:
 
 ## What happens to my AI Image if its fact is taken off the site?
 
-It stays yours. You can still open it from **My Overhypes** in your Library, download it and delete it, and only you can see it while the fact is off. You can't share it, make it public or turn it into an Overhype until the fact comes back, and then it goes back to who could see it before.
+It stays yours. You can still open it from **My AI Images** in your Library, download it and delete it, and only you can see it while the fact is off. You can't share it, make it public or turn it into an Overhype until the fact comes back, and then it goes back to who could see it before.
 
 ## Do I get my Hypium back if my AI Image is removed?
 

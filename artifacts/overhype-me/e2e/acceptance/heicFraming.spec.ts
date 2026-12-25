@@ -437,7 +437,7 @@ test("the meme builder and the Overhype page take a HEIC as before: your own is 
   offerSomeoneElse();
   const { page } = await member(browser, "heic-elsewhere", { hypium: 1 });
   await obligation("MNC-5", async () => {
-    await page.goto(`/facts/${FACT}/overhype`);
+    await page.goto(`/facts/${FACT}/ai-image`);
     await page.getByTestId("ai-picture-who-someone").click();
     await page.getByTestId("ai-picture-someone-name").fill("Sam");
     await page.getByRole("button", { name: "Upload new" }).click();

@@ -13,7 +13,7 @@ export function PictureLightbox({ picture, open, onOpenChange }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }) {
-  // A member's own Overhype opens its full representation: the larger one once maxed (Phase 17 plan 3, M7).
+  // A member's own AI Image opens its full representation: the larger one once maxed (Phase 17 plan 3, M7).
   const src = picture.source === "own" ? (picture.fullImageUrl ?? picture.imageUrl) : picture.imageUrl;
   if (!src) return null;
   return (

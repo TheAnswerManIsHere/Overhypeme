@@ -134,7 +134,7 @@ export async function deactivateFact(factId: number, adminId: string): Promise<F
     if (!fact) return { kind: "not_found" } as const;
     if (!fact.isActive) return { kind: "already", isActive: false } as const;
     // Its status record says it was removed, when it was public (Phase 17, increment 2).
-    // Its Overhypes leave with it, and say so (Phase 17, increment 2, round 1).
+    // Its AI Images leave with it, and say so (Phase 17, increment 2, round 1).
     await withFactStatus(tx, factId, () => tx.update(factsTable).set({ isActive: false }).where(eq(factsTable.id, factId)));
     await recordAdminAction({ factId }, adminId, "deactivate", {}, tx);
     return { kind: "done", value: { isActive: false } } as const;

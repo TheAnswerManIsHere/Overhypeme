@@ -1,5 +1,5 @@
 /**
- * @purpose Someone Else's new photo (plan docs/plans/PLAN_OVERHYPE_WHO.md): the picker's upload tab under Someone Else, sent as a friend's photo so the server keeps it out of the member's photos and deletes it once its Overhype is made. A stored photo chosen from the library instead stays the member's (PLAN_OVERHYPE_WHO_2.md, Q37).
+ * @purpose Someone Else's new photo (plan docs/plans/PLAN_OVERHYPE_WHO.md): the picker's upload tab under Someone Else, sent as a friend's photo so the server keeps it out of the member's photos and deletes it once its AI Image is made. A stored photo chosen from the library instead stays the member's (PLAN_OVERHYPE_WHO_2.md, Q37).
  * @subsystem visual-pipeline
  */
 import { useRef, useState } from "react";
@@ -19,7 +19,7 @@ export interface FriendPhoto {
 }
 
 interface Props {
-  /** The Overhype it is for: a photo today's limit refuses waits for this one. */
+  /** The AI Image it is for: a photo today's limit refuses waits for this one. */
   factId: string;
   photo: FriendPhoto | null;
   onUploaded: (photo: FriendPhoto | null) => void;

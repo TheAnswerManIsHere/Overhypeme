@@ -3,8 +3,8 @@
  * docs/plans/PLAN_PHASE17_UX_POLISH.md, *Increment 6* and Amendment 1, D; the Testing Plan's Activity bullets).
  * The families read from the permanent record after commit:
  *   - credits arrived and taken back, through the member statement's lines;
- *   - a removed Overhype's returned credit, from its own ledger line, naming the picture;
- *   - an Overhype finished (delivery) or failed with its credit returned (the settlement's return row);
+ *   - a removed AI Image's returned credit, from its own ledger line, naming the picture;
+ *   - an AI Image finished (delivery) or failed with its credit returned (the settlement's return row);
  *   - "made from your fact" only for a delivery the settlement record says was public, by someone else;
  *   - no payment or rendering transaction writes an entry: nothing exists until the pass runs;
  *   - the pass run twice writes nothing new, and after an interrupted run the next completes what is missing;
@@ -129,7 +129,7 @@ describe("credits, through the statement's lines", () => {
     const views = entries.map((e) => formatActivity(e));
     const added = views.find((v) => v.kind === "credits_arrived" && v.text.startsWith("5"))!;
     assert.equal(added.text, "5 Hy added to your balance.");
-    assert.deepEqual(added.details, [{ label: "From", value: "Overhype support added Hypium to your account" }]);
+    assert.deepEqual(added.details, [{ label: "From", value: "Overhype.me support added Hypium to your account" }]);
     assert.equal(added.link?.href, "/profile#membership");
     assert.equal(views.find((v) => v.kind === "credits_taken_back")!.text, "2 Hy taken from your balance.");
 
@@ -142,7 +142,7 @@ describe("credits, through the statement's lines", () => {
   });
 });
 
-describe("an Overhype finished, failed, and made from your fact (the settlement record)", () => {
+describe("an AI Image finished, failed, and made from your fact (the settlement record)", () => {
   it("a delivery tells its owner it is ready, and only then; a public one by someone else tells the fact's submitter", async () => {
     const owner = await member();
     const submitter = await member();
@@ -155,28 +155,28 @@ describe("an Overhype finished, failed, and made from your fact (the settlement 
     assert.deepEqual(await kindsOf(submitter.id), []);
 
     await recordSpan(span());
-    const ready = (await entriesOf(owner.id)).filter((e) => e.actionType === "overhype_finished");
-    assert.equal(ready.length, 2, "both of the owner's Overhypes are ready, private included: they are the owner's own");
+    const ready = (await entriesOf(owner.id)).filter((e) => e.actionType === "ai_image_finished");
+    assert.equal(ready.length, 2, "both of the owner's AI Images are ready, private included: they are the owner's own");
     const pubSlug = (await slugOf(pub)).slug;
-    assert.ok(ready.some((e) => formatActivity(e).link?.href === `/o/${pubSlug}`));
-    assert.equal(formatActivity(ready[0]!).text, "Your Overhype is ready.");
+    assert.ok(ready.some((e) => formatActivity(e).link?.href === `/i/${pubSlug}`));
+    assert.equal(formatActivity(ready[0]!).text, "Your AI Image is ready.");
 
     const made = (await entriesOf(submitter.id)).filter((e) => !startingGrant(e));
     assert.deepEqual(made.map((e) => e.actionType), ["made_from_your_fact"], "only the public one, once");
-    assert.equal(formatActivity(made[0]!).link?.href, `/o/${pubSlug}`);
-    assert.equal(formatActivity(made[0]!).text, "Someone made an Overhype from your fact.");
+    assert.equal(formatActivity(made[0]!).link?.href, `/i/${pubSlug}`);
+    assert.equal(formatActivity(made[0]!).text, "Someone made an AI Image from your fact.");
 
     await recordSpan(span());
     assert.deepEqual(await kindsOf(submitter.id), ["made_from_your_fact"], "run again, nothing new");
   });
 
-  it("nothing tells a member their own Overhype was made from their own fact", async () => {
+  it("nothing tells a member their own AI Image was made from their own fact", async () => {
     const owner = await member();
     const f = await fact(owner.id);
     const a = await requested(owner, f, true);
     await db.transaction((tx) => deliverMemberPicture(a, `/objects/${randomUUID()}.png`, tx));
     await recordSpan(span());
-    assert.deepEqual(await kindsOf(owner.id), ["overhype_finished"]);
+    assert.deepEqual(await kindsOf(owner.id), ["ai_image_finished"]);
   });
 
   it("a picture that ends failed, its credit returned, tells its owner once and opens the fact", async () => {
@@ -188,14 +188,14 @@ describe("an Overhype finished, failed, and made from your fact (the settlement 
 
     await recordSpan(span());
     const entries = (await entriesOf(owner.id)).filter((e) => !startingGrant(e));
-    assert.deepEqual(entries.map((e) => e.actionType), ["overhype_failed"], "no credits entry for the Overhype's own line");
+    assert.deepEqual(entries.map((e) => e.actionType), ["ai_image_failed"], "no credits entry for the AI Image's own line");
     const v = formatActivity(entries[0]!);
-    assert.equal(v.text, "Your Overhype couldn't be made, so we returned its Hypium.");
+    assert.equal(v.text, "Your AI Image couldn't be made, so we returned its Hypium.");
     assert.equal(v.link?.href, `/facts/${f}`);
   });
 });
 
-describe("a removed Overhype's returned credit (Amendment 1, D)", () => {
+describe("a removed AI Image's returned credit (Amendment 1, D)", () => {
   it("is read from its own ledger line, names the picture, and says the credit was returned", async () => {
     const owner = await member();
     const f = await fact(null);
@@ -209,7 +209,7 @@ describe("a removed Overhype's returned credit (Amendment 1, D)", () => {
     assert.equal(returned[0]!.metadata?.["attemptId"], a, "kept so the entry still names the picture after the purge");
     const v = formatActivity(returned[0]!);
     assert.equal(v.label, "Hypium returned");
-    assert.equal(v.text, "We removed your Overhype and returned the 1 Hy it cost.");
+    assert.equal(v.text, "We removed your AI Image and returned the 1 Hy it cost.");
     assert.equal(v.link?.href, "/library");
   });
 });
@@ -283,7 +283,7 @@ describe("membership entries are worded about the source that changed (PR #1902 
     const text = (kind: string, event: string) => view(kind, event).text;
     assert.equal(text("membership_started", "subscription_activated"), "Your Legendary subscription started.");
     assert.equal(text("membership_started", "lifetime_purchase"), "You bought Legendary for Life.");
-    assert.equal(text("membership_started", "admin_grant"), "Overhype gave you complimentary Legendary.");
+    assert.equal(text("membership_started", "admin_grant"), "Overhype.me gave you complimentary Legendary.");
     assert.equal(text("membership_renewed", "invoice_paid"), "Your Legendary subscription renewed.");
     assert.equal(text("membership_set_to_end", "subscription_set_to_end"), "Your Legendary subscription is set to end when this billing period is over.");
     assert.equal(text("membership_ending_undone", "subscription_end_undone"), "Your Legendary subscription will keep renewing.");

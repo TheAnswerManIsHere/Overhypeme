@@ -138,7 +138,7 @@ export interface BuildImagePromptAttemptArgs {
     friendUpload?: string | null;
     /** The tracked engine copy of a stored photo drawn as Someone Else (plan PLAN_OVERHYPE_WHO_2.md). */
     referenceUrl?: string | null;
-    /** Whether the Overhype's marked copy carries "overhype.me" (Q41). */
+    /** Whether the AI Image's marked copy carries "overhype.me" (Q41). */
     watermark?: boolean | null;
     /**
      * The member's `styled_looks` entitlement, read once at admission (Phase 17 plan 3, L3). Absent is false:
@@ -302,7 +302,7 @@ export async function buildAndEnqueueImagePromptAttempt(
     })
     .returning({ id: imagePromptAttemptsTable.id });
 
-  // A Someone Else Overhype's permission event, in the transaction that
+  // A Someone Else AI Image's permission event, in the transaction that
   // admits it (plan PLAN_FRIEND_PHOTO_PROTECTIONS.md, intent 6; Q47: 1): its
   // one home, kept 3 years whatever happens to the account or the picture.
   if (member?.subject?.kind === "someone" && member.consent?.version) {

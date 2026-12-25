@@ -295,35 +295,35 @@
       "deadline": "full-us"
     },
     {
-      "entry": "overhype",
+      "entry": "ai-image",
       "state": "default",
       "rule": "color-contrast",
       "element": "span \"about you or a friend\"",
       "deadline": "full-us"
     },
     {
-      "entry": "overhype",
+      "entry": "ai-image",
       "state": "default",
       "rule": "color-contrast",
       "element": "span \"Make your own\"",
       "deadline": "full-us"
     },
     {
-      "entry": "overhype",
+      "entry": "ai-image",
       "state": "default",
       "rule": "meta-viewport",
       "element": "meta[name=\"viewport\"]",
       "deadline": "full-us"
     },
     {
-      "entry": "overhype-builder",
+      "entry": "ai-image-builder",
       "state": "default",
       "rule": "color-contrast",
       "element": "button[data-testid=\"ai-picture-who-me\"]",
       "deadline": "full-us"
     },
     {
-      "entry": "overhype-builder",
+      "entry": "ai-image-builder",
       "state": "default",
       "rule": "meta-viewport",
       "element": "meta[name=\"viewport\"]",

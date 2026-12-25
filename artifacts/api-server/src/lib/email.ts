@@ -1366,8 +1366,8 @@ export function buildShareInviteEmail(
   recipientName: string | null,
   shareUrl: string,
   senderName: string | null,
-  /** A personalised page (the default), or a meme or an Overhype, which is the same for everyone (launch Phase 6, increment 2). */
-  kind: "page" | "meme" | "overhype" = "page",
+  /** A personalised page (the default), or a meme or an AI Image, which is the same for everyone (launch Phase 6, increment 2). */
+  kind: "page" | "meme" | "ai_image" = "page",
   /** The recipient's "Don't send me these" link (launch Phase 12, increment 4), when one was issued. */
   blockUrl: string | null = null,
 ): Pick<EmailPayload, "subject" | "text" | "html"> {
@@ -1473,15 +1473,15 @@ ${divider()}
   return { subject, text, html };
 }
 
-/** The invite for a meme or an Overhype: "X sent you a meme", one button to see it. */
+/** The invite for a meme or an AI Image: "X sent you a meme", one button to see it. */
 function buildItemShareEmail(
   recipientName: string | null,
   shareUrl: string,
   senderName: string | null,
-  kind: "meme" | "overhype",
+  kind: "meme" | "ai_image",
   blockUrl: string | null,
 ): Pick<EmailPayload, "subject" | "text" | "html"> {
-  const what = kind === "meme" ? "a meme" : "an Overhype";
+  const what = kind === "meme" ? "a meme" : "an AI Image";
   const from = senderName ?? "Someone";
   const subject = `${from} sent you ${what} on Overhype.me`;
   const greeting = recipientName ? `Hi ${recipientName},` : "Hi,";

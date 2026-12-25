@@ -77,7 +77,7 @@ export const BEFORE_BROWSER_BECAUSE = [
   "builderCaptionSliders.spec.ts",
   "builderWideLayout.spec.ts",
   "buttonLabels.spec.ts",
-  "capture/overhypeGuidance.capture.spec.ts",
+  "capture/aiImageGuidance.capture.spec.ts",
   "capture/tiles.capture.spec.ts",
   "checkoutPackQuantity.spec.ts",
   "closeCelebrations.spec.ts",

@@ -317,7 +317,7 @@ describe("POST /share/invite", () => {
   });
 });
 
-describe("POST /share/invite — a meme's or an Overhype's link (launch Phase 6, increment 2)", () => {
+describe("POST /share/invite — a meme's or an AI Image's link (launch Phase 6, increment 2)", () => {
   const MEME_SLUG = `trsm${randomUUID().replace(/-/g, "").slice(0, 10)}`;
   const PRIVATE_SLUG = `trsp${randomUUID().replace(/-/g, "").slice(0, 10)}`;
   let factId = 0;

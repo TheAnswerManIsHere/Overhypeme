@@ -14,7 +14,7 @@ export const PROFILE_PHOTO_FAILED = { fallback: "Your photo didn't save. Try aga
 export const CHECKING_PHOTO_LABEL = "Checking your photo…";
 
 /**
- * The Overhype photo check refused this photo (the server's 422 `photo_unusable`):
+ * The AI Image photo check refused this photo (the server's 422 `photo_unusable`):
  * choosing it again gets the same answer, so the next step is a different photo.
  * Any other failure is a plain Error, and retrying the same photo may work.
  */

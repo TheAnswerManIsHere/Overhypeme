@@ -17,7 +17,7 @@
  *
  * The claim records where the material lives (`material.objectPaths`), so it
  * still protects the files after the content row is gone — the account
- * cascade deletes an Overhype's row, never its claimed files.
+ * cascade deletes an AI Image's row, never its claimed files.
  */
 import { and, eq, isNull, sql, type SQL } from "drizzle-orm";
 import { db } from "@workspace/db";

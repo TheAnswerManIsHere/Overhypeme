@@ -82,7 +82,7 @@ describe("Pricing — offers come from the catalogue", () => {
     expect(within(card("legendary")).getByText("Save 33%")).toBeTruthy();
     expect(card("legendary").textContent).toContain("240 Hy up front. One redo each membership month. Save 33% versus 12 monthly payments. Hy never expire.");
 
-    expect(document.body.textContent).not.toMatch(/per Overhype|¢/);
+    expect(document.body.textContent).not.toMatch(/per AI Image|¢/);
     const dollars = new Set(document.body.textContent!.match(/\$\d+(\.\d\d)?/g));
     expect([...dollars].sort()).toEqual(["$0", "$2.99", "$39.99"].sort());
   });
@@ -337,7 +337,7 @@ describe("Pricing — the return from a pack checkout", () => {
 });
 
 describe("Pricing — the copy", () => {
-  it("leads with Keep Overhyping (Q3), says what an Overhype is and that the first is free, and drops the retired claims", async () => {
+  it("leads with Keep Overhyping (Q3), says what an AI Image is and that the first is free, and drops the retired claims", async () => {
     render(<Pricing />);
     await waitFor(() => expect(screen.getByTestId("pricing-offer-pack-price").textContent).toBe("$2.99"));
     expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Keep Overhyping.");

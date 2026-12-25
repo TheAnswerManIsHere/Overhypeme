@@ -1,5 +1,5 @@
 /**
- * @purpose An unfinished Overhype as it is kept (docs/plans/PLAN_UPGRADE_RETURN.md): only what the member chose, never a default the page filled in, so opening the page and leaving it keeps nothing; the permission tick with exactly what it confirmed; and a request whose answer never came, whole, so it can only ever be sent again as itself.
+ * @purpose An unfinished AI Image as it is kept (docs/plans/PLAN_UPGRADE_RETURN.md): only what the member chose, never a default the page filled in, so opening the page and leaving it keeps nothing; the permission tick with exactly what it confirmed; and a request whose answer never came, whole, so it can only ever be sent again as itself.
  * @subsystem visual-pipeline
  */
 import type { AspectRatio, MyImageSource } from "@/components/meme-builder/types";
@@ -15,9 +15,9 @@ export interface ConsentFor { photo: string; name: string; kind: string; version
  * choices it was sent with, so that later ones can be told apart; `from`: the
  * other tab's draft it was made from, which it finishes too.
  */
-export interface OverhypeRequest { requestId: string; body: Record<string, unknown>; sent?: string; from?: string }
+export interface AiImageRequest { requestId: string; body: Record<string, unknown>; sent?: string; from?: string }
 
-export interface OverhypeDraft {
+export interface AiImageDraft {
   who: "me" | "someone";
   /** The photo on screen, and whether the member chose it. The picker's own first pick is kept with other work, and is not work by itself. */
   photo: MyImageSource | null;
@@ -37,38 +37,38 @@ export interface OverhypeDraft {
   shape: AspectRatio;
   watermark: boolean;
   consent: ConsentFor | null;
-  request: OverhypeRequest | null;
+  request: AiImageRequest | null;
 }
 
-export const NOTHING_CHOSEN: OverhypeDraft = {
+export const NOTHING_CHOSEN: AiImageDraft = {
   who: "me", photo: null, photoPicked: false, photoTab: "library", friendPhoto: null, someoneStored: null, friendName: "", friendPronouns: FRIEND_PRONOUNS_DEFAULT,
   petName: "", petPronouns: FRIEND_PRONOUNS_DEFAULT, gagId: null, lookStyleId: null, shape: "portrait", watermark: true, consent: null, request: null,
 };
 
 /** Whether there is anything to keep. */
-export const isWork = (d: OverhypeDraft): boolean => JSON.stringify({ ...d, photo: d.photoPicked ? d.photo : null }) !== JSON.stringify(NOTHING_CHOSEN);
+export const isWork = (d: AiImageDraft): boolean => JSON.stringify({ ...d, photo: d.photoPicked ? d.photo : null }) !== JSON.stringify(NOTHING_CHOSEN);
 
-/** What the member chose, apart from what the page picks or clears by itself: whether two drafts are the same Overhype. */
-export const choicesOf = (d: OverhypeDraft): string => JSON.stringify({ ...d, photo: d.photoPicked ? d.photo : null, consent: null, request: null });
+/** What the member chose, apart from what the page picks or clears by itself: whether two drafts are the same AI Image. */
+export const choicesOf = (d: AiImageDraft): string => JSON.stringify({ ...d, photo: d.photoPicked ? d.photo : null, consent: null, request: null });
 
 /**
- * A request was answered with an Overhype. Every draft that carries it is
+ * A request was answered with an AI Image. Every draft that carries it is
  * finished; one changed since it was sent keeps the changes, without the
  * request or its tick. The other tab's draft it was made from goes too, unless
  * that has changed. The page that sent it may be long gone.
  */
-export function finishRequest(userId: string, factId: string, request: OverhypeRequest): void {
-  const unchanged = (d: OverhypeDraft) => request.sent === undefined || choicesOf(d) === request.sent;
-  for (const id of draftIds("overhype", userId, factId)) {
-    const d = readDraft<OverhypeDraft>("overhype", userId, factId, id);
+export function finishRequest(userId: string, factId: string, request: AiImageRequest): void {
+  const unchanged = (d: AiImageDraft) => request.sent === undefined || choicesOf(d) === request.sent;
+  for (const id of draftIds("ai-image", userId, factId)) {
+    const d = readDraft<AiImageDraft>("ai-image", userId, factId, id);
     if (d?.request?.requestId !== request.requestId && !(id === request.from && d && !d.request)) continue;
-    if (unchanged(d)) finishDraft("overhype", userId, factId, id, unchanged);
-    else if (d.request) amendDraft<OverhypeDraft>("overhype", userId, factId, id, (was) => ({ ...was, request: null, consent: null }));
+    if (unchanged(d)) finishDraft("ai-image", userId, factId, id, unchanged);
+    else if (d.request) amendDraft<AiImageDraft>("ai-image", userId, factId, id, (was) => ({ ...was, request: null, consent: null }));
   }
 }
 
 /** The draft a page opens with: what was kept, under what the address names, which wins (a gag, or Someone Else). */
-export function openingOf(kept: OverhypeDraft | null, link: { gagId: number | null; who: "me" | "someone" }): OverhypeDraft {
+export function openingOf(kept: AiImageDraft | null, link: { gagId: number | null; who: "me" | "someone" }): AiImageDraft {
   const d = { ...NOTHING_CHOSEN, ...kept };
   if (link.gagId !== null) d.gagId = link.gagId;
   // Changing who clears the photo, its tab and the tick, as choosing it on the page does.

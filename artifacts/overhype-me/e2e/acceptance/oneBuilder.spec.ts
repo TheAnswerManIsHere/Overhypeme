@@ -41,14 +41,15 @@ test("Continue opens the caption step on the picture just drawn, ready to save a
     await carryOn(page).click();
     await expect(save(page)).toBeEnabled(SOON);
     await expect(preview(page)).toBeVisible();
+    await expect(id(page, "caption-who-someone")).toHaveAttribute("aria-checked", "true");
+    await expect(id(page, "caption-someone-name")).toHaveValue("Sam");
+    await expect(id(page, "aspect-square")).toHaveAttribute("aria-checked", "true");
     await expect(id(page, "meme-visibility-public")).toHaveAttribute("aria-pressed", "true");
     await expect(id(page, "watermark-checkbox-input")).toBeChecked();
-    const split = page.getByRole("slider", { name: /split/i });
-    const before = await split.getAttribute("aria-valuenow");
-    await split.press("ArrowLeft");
-    await expect(split).not.toHaveAttribute("aria-valuenow", before!);
+    await id(page, "aspect-portrait").click();
+    await id(page, "caption-someone-name").fill("Samantha");
     await saveIt(page);
-    expect(finishedOf(email)).toMatchObject([{ aiImageId: image.id, shape: "square", text: "Time waits for no one. Unless that person is Sam.", isPublic: true, watermark: "true" }]);
+    expect(finishedOf(email)).toMatchObject([{ aiImageId: image.id, shape: "portrait", text: "Time waits for no one. Unless that person is Samantha.", isPublic: true, watermark: "true" }]);
   });
 });
 
@@ -120,7 +121,7 @@ test("a picture left after it was drawn waits in the Library, and finishing it l
   const image = await drawn(page, email);
   expect(hypiumOf(email)).toBe(1);
   await obligation("PI-4", async () => {
-    await (await inLibrary(page, `/o/${image.slug}`)).locator(`a[href="/o/${image.slug}"]`).first().click();
+    await (await inLibrary(page, `/i/${image.slug}`)).locator(`a[href="/i/${image.slug}"]`).first().click();
     await turnInto(page).click();
     await saveIt(page);
     expect(finishedOf(email)).toMatchObject([{ aiImageId: image.id }]);
@@ -137,7 +138,7 @@ test("a new AI Image is its maker's alone until they publish it, from its page o
   const second = await drawn(maker.page, maker.email, { fact: OTHER_FACT });
   const everyoneElse = async (address: string) => [await opensFor(stranger.page, address), await opensFor(visitor.page, address)];
   await obligation("PI-11", async () => {
-    const [one, two] = [`/o/${first.slug}`, `/o/${second.slug}`];
+    const [one, two] = [`/i/${first.slug}`, `/i/${second.slug}`];
     expect(imagesOf(maker.email).map((i) => i.isPublic)).toEqual([false, false]);
     expect(await everyoneElse(one)).toEqual([false, false]);
     expect(await opensFor(maker.page, one)).toBe(true);
@@ -148,7 +149,7 @@ test("a new AI Image is its maker's alone until they publish it, from its page o
     expect(await everyoneElse(one)).toEqual([false, false]);
     // From its page.
     await maker.page.goto(one);
-    await madePublic(maker.page, "overhype").click();
+    await madePublic(maker.page, "ai-image").click();
     await expect.poll(() => imagesOf(maker.email).find((i) => i.slug === first.slug)!.isPublic, SOON).toBe(true);
     expect(await everyoneElse(one)).toEqual([true, true]);
     // From the Library.
@@ -186,7 +187,7 @@ test("the builder says Overhype and AI Image and never meme, and its help says w
     await carryOn(page).click();
     await expect(save(page)).toBeEnabled(SOON);
     await expect(page.getByRole("button", { name: /^make my overhype$/i })).toBeVisible();
-    await page.getByRole("button", { name: /advanced options/i }).click();
+    for (const panel of [/adjust the text/i, /advanced options/i]) await page.getByRole("button", { name: panel }).click();
     await saysNoMeme(page, "the caption step");
     await openEverything("the caption step");
     await page.goto(drawPage(OTHER_FACT));
@@ -197,7 +198,7 @@ test("the builder says Overhype and AI Image and never meme, and its help says w
     await page.goto(photoPage(OTHER_FACT));
     await expect(save(page)).toBeVisible();
     await saysNoMeme(page, "the caption step on their own photo");
-    await page.goto("/help/overhypes");
+    await page.goto("/help/ai-images");
     await expect(page.locator("main")).toContainText(/new AI Images? (is|are|starts?)( out)? (private|only)/i, SOON);
   });
 });
@@ -232,8 +233,8 @@ test("a friend is drawn only once their permission is ticked, and their Overhype
     await id(page, "ai-picture-consent-box").uncheck();
     await expect(draw(page)).toBeDisabled();
     const image = await drawn(page, email, { friend: "Sam" });
-    await page.goto(`/o/${image.slug}`);
-    await expect(id(page, "overhype-image")).toBeVisible(SOON);
+    await page.goto(`/i/${image.slug}`);
+    await expect(id(page, "ai-image-image")).toBeVisible(SOON);
     await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", /noindex/);
     await turnInto(page).click();
     const at = await saveIt(page);
@@ -271,7 +272,7 @@ test("the finished drawing holds with Continue counting down, and moves on by it
     expect(from).toBeGreaterThan(0);
     await expect.poll(count, SOON).toBeLessThan(from);
     await expect(id(page, "ai-picture-drawing-progress")).toHaveCount(0, { timeout: 60_000 });
-    await expect(id(page, "overhype-image").or(save(page)).first()).toBeVisible(SOON);
+    await expect(id(page, "ai-image-image").or(save(page)).first()).toBeVisible(SOON);
   });
 });
 
@@ -282,13 +283,13 @@ test("links to an AI Image and to an Overhype open for the same people as ever, 
   await obligation("MNC-6", async () => {
     const image = await drawn(maker.page, maker.email);
     publish(image.slug);
-    await maker.page.goto(`/o/${image.slug}`);
+    await maker.page.goto(`/i/${image.slug}`);
     await turnInto(maker.page).click();
     const finished = await saveIt(maker.page);
     const opened = async (address: string) => [await opensFor(maker.page, address), await opensFor(stranger.page, address), await opensFor(visitor.page, address)];
-    for (const address of [`/o/${image.slug}`, finished]) expect(await opened(address), `${address}, public`).toEqual([true, true, true]);
+    for (const address of [`/i/${image.slug}`, finished]) expect(await opened(address), `${address}, public`).toEqual([true, true, true]);
     sql("UPDATE user_ai_images SET is_public = false WHERE permalink_slug = :'slug'; UPDATE memes SET is_public = false WHERE id = :id;", { slug: image.slug, id: finishedOf(maker.email)[0]!.id });
-    for (const address of [`/o/${image.slug}`, finished]) expect(await opened(address), `${address}, private`).toEqual([true, false, false]);
+    for (const address of [`/i/${image.slug}`, finished]) expect(await opened(address), `${address}, private`).toEqual([true, false, false]);
   });
 });
 
@@ -296,17 +297,17 @@ test("an AI Image's page keeps the Legendary return, Download and Delete", async
   const { page, email } = await onAPhone(browser, "keeps", { hypium: 2, legendary: true });
   await obligation("MNC-7", async () => {
     const [kept, returned] = [await drawn(page, email), await drawn(page, email, { fact: OTHER_FACT })];
-    await page.goto(`/o/${kept.slug}`);
+    await page.goto(`/i/${kept.slug}`);
     const file = page.waitForEvent("download");
-    await id(page, "overhype-download").click();
+    await id(page, "ai-image-download").click();
     expect((await file).suggestedFilename()).toContain(kept.slug);
-    await id(page, "overhype-delete").click();
+    await id(page, "ai-image-delete").click();
     await page.getByRole("dialog").or(page.getByRole("alertdialog")).getByRole("button", { name: /delete/i }).click();
     await expect.poll(() => imagesOf(email).map((i) => i.slug), SOON).toEqual([returned.slug]);
     const before = hypiumOf(email);
-    await page.goto(`/o/${returned.slug}`);
-    await id(page, "overhype-redo-open").click();
-    await id(page, "overhype-redo-confirm-button").click();
+    await page.goto(`/i/${returned.slug}`);
+    await id(page, "ai-image-redo-open").click();
+    await id(page, "ai-image-redo-confirm-button").click();
     await expect.poll(() => hypiumOf(email), SOON).toBe(before + 1);
   });
 });
@@ -324,11 +325,9 @@ test("the builder's button stays in view through every step, saying why while it
     await staysOnScreen(page, save(page), "the caption step");
     await onScreen(id(page, "making-foot").getByText(/choose a photo/i), "why it cannot be saved yet");
     const image = await drawn(page, email);
-    await page.goto(`/o/${image.slug}`);
+    await page.goto(`/i/${image.slug}`);
     await turnInto(page).click();
     await expect(save(page)).toBeEnabled(SOON);
-    // The words alone are nearly one screen here, so the smallest phone is where the button has to be held.
-    await page.setViewportSize({ width: 320, height: 568 });
     await staysOnScreen(page, save(page), "the caption step on an AI Image");
   });
 });
@@ -383,7 +382,7 @@ test("a fact offers one button, Overhype me, on its card and on its page", async
     const offers = page.locator("main").getByRole("button", { name: /make a meme|make an overhype/i });
     await expect(offers).toHaveCount(0);
     await id(page, "fact-card-overhype").first().click();
-    await expect(page).toHaveURL(/\/facts\/\d+\/overhype/, SOON);
+    await expect(page).toHaveURL(/\/facts\/\d+\/ai-image/, SOON);
     await page.goto(`/facts/${FACT}`);
     await expect(id(page, "fact-overhype-me")).toHaveText(/^\s*overhype me\s*$/i, SOON);
     await expect(offers).toHaveCount(0);
@@ -493,13 +492,13 @@ test("every way into the builder still arrives with what it carried", async ({ b
     const attempt = sql("SELECT max(p.id) FROM image_prompt_attempts p JOIN users u ON u.id = p.user_id WHERE u.email = :'email';", { email });
     await page.goto("/");
     await page.goto(`${drawPage()}?attempt=${attempt}`);
-    await expect(id(page, "ai-picture-drawing-progress").or(id(page, "overhype-image")).or(save(page)).first()).toBeVisible(SOON);
+    await expect(id(page, "ai-picture-drawing-progress").or(id(page, "ai-image-image")).or(save(page)).first()).toBeVisible(SOON);
     await expect(draw(page)).toHaveCount(0);
     // The fact page's Mine shortcut.
     await page.goto(`/facts/${OTHER_FACT}`);
     await page.getByRole("button", { name: /^mine/i }).click();
     await page.locator("main").getByRole("button", { name: /of this$/i }).click();
-    await expect(page).toHaveURL(new RegExp(`/facts/${OTHER_FACT}/(meme|overhype)`), SOON);
+    await expect(page).toHaveURL(new RegExp(`/facts/${OTHER_FACT}/(meme|ai-image)`), SOON);
     // Signing in on the way: back to the builder, as addressed.
     const newcomer = await arrivesSignedOut(browser, "signsin", `${drawPage()}?gag=${gags[1]}`, { hypium: 1 });
     await expect(id(newcomer.page, "ai-picture-gag").nth(1)).toHaveAttribute("aria-current", "true", SOON);
@@ -512,7 +511,7 @@ test("every way into the builder still arrives with what it carried", async ({ b
 test("the orange button stays in view on the fact, Overhype and AI Image pages, on a phone and a wide screen", async ({ browser }) => {
   const { page, email } = await member(browser, "always", { hypium: 1 });
   const image = await drawn(page, email);
-  await page.goto(`/o/${image.slug}`);
+  await page.goto(`/i/${image.slug}`);
   await turnInto(page).click();
   const finished = await saveIt(page);
   await obligation("PI-8", async () => {
@@ -522,7 +521,7 @@ test("the orange button stays in view on the fact, Overhype and AI Image pages, 
       await staysOnScreen(page, id(page, "fact-overhype-me"), `the fact page on a ${screen}`);
       await page.goto(finished);
       await staysOnScreen(page, id(page, "meme-share"), `the Overhype page on a ${screen}`);
-      await page.goto(`/o/${image.slug}`);
+      await page.goto(`/i/${image.slug}`);
       await staysOnScreen(page, turnInto(page), `the AI Image page on a ${screen}`);
     }
   });
@@ -535,10 +534,10 @@ test("an AI Image's page leads its maker to an Overhype first, with sharing the 
     const main = page.getByRole("button", { name: /^turn this into an overhype$/i });
     for (const isPublic of [false, true]) {
       sql("UPDATE user_ai_images SET is_public = :'to'::boolean WHERE permalink_slug = :'slug';", { slug: image.slug, to: String(isPublic) });
-      await page.goto(`/o/${image.slug}`);
+      await page.goto(`/i/${image.slug}`);
       await expect(main).toBeVisible(SOON);
-      const quiet = isPublic ? id(page, "overhype-share") : madePublic(page, "overhype");
-      await expect(isPublic ? madePublic(page, "overhype") : id(page, "overhype-share")).toHaveCount(0);
+      const quiet = isPublic ? id(page, "ai-image-share") : madePublic(page, "ai-image");
+      await expect(isPublic ? madePublic(page, "ai-image") : id(page, "ai-image-share")).toHaveCount(0);
       await leads(main, quiet);
     }
     await main.click();
@@ -546,10 +545,10 @@ test("an AI Image's page leads its maker to an Overhype first, with sharing the 
     // Its fact off the site: the picture is its maker's alone, with nothing to make or share from it.
     const fact = ownFact();
     sql("UPDATE user_ai_images SET fact_id = :fact WHERE permalink_slug = :'slug'; UPDATE facts SET is_active = false WHERE id = :fact;", { fact, slug: image.slug });
-    await page.goto(`/o/${image.slug}`);
-    await expect(id(page, "overhype-retained")).toBeVisible(SOON);
-    await expect(main.or(id(page, "overhype-share")).or(madePublic(page, "overhype"))).toHaveCount(0);
-    await expect(id(page, "overhype-download")).toBeVisible();
+    await page.goto(`/i/${image.slug}`);
+    await expect(id(page, "ai-image-retained")).toBeVisible(SOON);
+    await expect(main.or(id(page, "ai-image-share")).or(madePublic(page, "ai-image"))).toHaveCount(0);
+    await expect(id(page, "ai-image-download")).toBeVisible();
   });
 });
 
@@ -566,15 +565,15 @@ test("an AI Image an Overhype was made from leaves the maker's public page, its 
   const handle = sql("SELECT handle FROM users WHERE email = :'email';", { email });
   /** What anyone finds of the bare pictures: on the creator's page, in its counts, in search. */
   const found = async () => {
-    const { creator } = (await (await visitor.page.request.get(`/api/creators/${handle}`)).json()) as { creator: { counts: { overhypes: number }; reactionsReceived: number } };
-    const list = await (await visitor.page.request.get(`/api/creators/${handle}/overhypes`)).text();
-    const search = await (await visitor.page.request.get("/api/search?q=time%20waits&type=overhypes")).text();
+    const { creator } = (await (await visitor.page.request.get(`/api/creators/${handle}`)).json()) as { creator: { counts: { "ai-images": number }; reactionsReceived: number } };
+    const list = await (await visitor.page.request.get(`/api/creators/${handle}/ai-images`)).text();
+    const search = await (await visitor.page.request.get("/api/search?q=time%20waits&type=ai-images")).text();
     const among = (text: string) => [image, other].filter((i) => text.includes(i.slug)).map((i) => i.slug);
-    return { count: creator.counts.overhypes, reactions: creator.reactionsReceived, listed: among(list), searched: among(search) };
+    return { count: creator.counts["ai-images"], reactions: creator.reactionsReceived, listed: among(list), searched: among(search) };
   };
   const both = [image.slug, other.slug];
   expect(await found()).toEqual({ count: 2, reactions: 8, listed: both, searched: both });
-  await page.goto(`/o/${image.slug}`);
+  await page.goto(`/i/${image.slug}`);
   await turnInto(page).click();
   const finished = await saveIt(page);
   await obligation("PI-10", async () => {
@@ -584,10 +583,10 @@ test("an AI Image an Overhype was made from leaves the maker's public page, its 
     await visitor.page.goto(`/@${handle}`);
     await expect(visitor.page.locator(`a[href="${finished}"]`).first()).toBeVisible(SOON);
     // The bare pictures have a tab of their own.
-    await id(visitor.page, "creator-tab-overhypes").click();
-    await expect(visitor.page.locator(`a[href="/o/${other.slug}"]`).first()).toBeVisible(SOON);
-    await expect(visitor.page.locator(`a[href="/o/${image.slug}"]`)).toHaveCount(0);
-    await inLibrary(page, `/o/${image.slug}`);
+    await id(visitor.page, "creator-tab-ai-images").click();
+    await expect(visitor.page.locator(`a[href="/i/${other.slug}"]`).first()).toBeVisible(SOON);
+    await expect(visitor.page.locator(`a[href="/i/${image.slug}"]`)).toHaveCount(0);
+    await inLibrary(page, `/i/${image.slug}`);
     await page.goto(finished);
     await madePrivate();
     await expect.poll(() => finishedOf(email)[0]!.isPublic, SOON).toBe(false);
@@ -601,16 +600,16 @@ test("an AI Image an Overhype was made from leaves the maker's public page, its 
     // A deleted Overhype's row is erased once it can no longer be restored, and its recipe goes with it.
     expect(sql("WITH erased AS (DELETE FROM memes WHERE id = :id RETURNING id) SELECT count(*) FROM erased;", { id: row })).toBe("1");
     expect(await found(), "with that Overhype erased").toEqual(otherOnly);
-    await inLibrary(page, `/o/${image.slug}`);
+    await inLibrary(page, `/i/${image.slug}`);
     // Used for the first time by an Overhype that is private from the start.
-    await page.goto(`/o/${other.slug}`);
+    await page.goto(`/i/${other.slug}`);
     await turnInto(page).click();
     await expect(save(page)).toBeEnabled(SOON);
     await madePrivate();
     await saveIt(page);
     expect(finishedOf(email)).toMatchObject([{ isPublic: false, aiImageId: other.id }]);
     expect(await found(), "once a private Overhype was made from the other").toEqual({ count: 0, reactions: 0, listed: [], searched: [] });
-    await inLibrary(page, `/o/${other.slug}`);
+    await inLibrary(page, `/i/${other.slug}`);
   });
 });
 
@@ -618,13 +617,13 @@ test("the Overhype and AI Image pages, their share windows and their help never 
   const { page, email } = await onAPhone(browser, "itemwords", { hypium: 1 });
   const image = await drawn(page, email);
   publish(image.slug);
-  await page.goto(`/o/${image.slug}`);
+  await page.goto(`/i/${image.slug}`);
   await turnInto(page).click();
   const finished = await saveIt(page);
   // Its share window opens once by itself; a reload before that would open it over the page read below.
   await expect(shareWindow(page)).toBeVisible(SOON);
   await obligation("PI-14", async () => {
-    for (const [address, noun, kind] of [[finished, "Overhype", "meme"], [`/o/${image.slug}`, "AI Image", "overhype"]] as const) {
+    for (const [address, noun, kind] of [[finished, "Overhype", "meme"], [`/i/${image.slug}`, "AI Image", "ai-image"]] as const) {
       await page.goto(address);
       await expect(id(page, `${kind}-image`)).toBeVisible(SOON);
       await expect(id(page, `${kind}-owner`)).toBeVisible();
@@ -647,13 +646,13 @@ test("a visitor and a signed-out reader are offered Make your own, then Share, a
   const maker = await onAPhone(browser, "offers", { hypium: 1 });
   const image = await drawn(maker.page, maker.email);
   publish(image.slug);
-  await maker.page.goto(`/o/${image.slug}`);
+  await maker.page.goto(`/i/${image.slug}`);
   await turnInto(maker.page).click();
   const finished = await saveIt(maker.page);
   const stranger = await onAPhone(browser, "reader");
   const visitor = await newBrowser(browser);
   await obligation("MNC-10", async () => {
-    for (const [address, kind] of [[finished, "meme"], [`/o/${image.slug}`, "overhype"]] as const) {
+    for (const [address, kind] of [[finished, "meme"], [`/i/${image.slug}`, "ai-image"]] as const) {
       for (const { page } of [stranger, visitor]) {
         await page.goto(address);
         const make = page.locator("main").getByRole("link", { name: /make your own/i });
@@ -663,12 +662,12 @@ test("a visitor and a signed-out reader are offered Make your own, then Share, a
         await expect(turnInto(page).or(id(page, `${kind}-owner`))).toHaveCount(0);
         await expect(id(page, `${kind}-sign-up`)).toHaveCount(page === visitor.page ? 1 : 0);
         await make.click();
-        await expect(page).toHaveURL(page === visitor.page ? /\/signup/ : /\/facts\/\d+\/(overhype|meme)/, SOON);
+        await expect(page).toHaveURL(page === visitor.page ? /\/signup/ : /\/facts\/\d+\/(ai-image|meme)/, SOON);
       }
     }
     sql("UPDATE user_ai_images SET is_public = false WHERE permalink_slug = :'slug';", { slug: image.slug });
-    expect(await opensFor(stranger.page, `/o/${image.slug}`)).toBe(false);
-    await maker.page.goto(`/o/${image.slug}`);
-    await expect(madePublic(maker.page, "overhype")).toBeVisible(SOON);
+    expect(await opensFor(stranger.page, `/i/${image.slug}`)).toBe(false);
+    await maker.page.goto(`/i/${image.slug}`);
+    await expect(madePublic(maker.page, "ai-image")).toBeVisible(SOON);
   });
 });

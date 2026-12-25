@@ -22,7 +22,7 @@ const CONJUGATION_PAIR_RE = /^[^|]+\|[^|]+$/;
 /**
  * True when `text` carries a personalisation token the grammar accepts: a
  * name or pronoun token, or a conjugation pair (which reads by the pronouns).
- * The Overhype page's "Name in the image" is shown exactly for a gag whose
+ * The AI Image page's "Name in the image" is shown exactly for a gag whose
  * bubble text does (plan docs/plans/PLAN_PHASE7_OVERHYPES.md §4).
  */
 export function hasPersonalizationToken(text: string): boolean {

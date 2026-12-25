@@ -678,7 +678,7 @@ async function purgeAccount(userId: string): Promise<void> {
     // leaves on their own the events stay, credited to no one (the foreign key
     // nulls the person with the user row), and no value moves. The facts are
     // held with the reaction targets, in their one order (facts before memes
-    // and Overhypes, as every heat write holds them).
+    // and AI Images, as every heat write holds them).
     const heatFacts = removedByAdmin
       ? (await tx.selectDistinct({ factId: heatEventsTable.factId }).from(heatEventsTable).where(eq(heatEventsTable.userId, userId))).map((r) => r.factId)
       : [];
@@ -736,8 +736,8 @@ async function purgeAccount(userId: string): Promise<void> {
     await clearDeletedAccountFromArchive(tx, userId);
     await tx.execute(sql`UPDATE pending_reviews SET production_rejected_by_id = NULL WHERE production_rejected_by_id = ${userId}`);
     await tx.delete(uploadImageMetadataTable).where(eq(uploadImageMetadataTable.userId, userId));
-    const overhypeIds = (await tx.select({ id: userAiImagesTable.id }).from(userAiImagesTable).where(eq(userAiImagesTable.userId, userId))).map((r) => r.id);
-    await dropOnPurge(tx, "overhype", overhypeIds);
+    const aiImageIds = (await tx.select({ id: userAiImagesTable.id }).from(userAiImagesTable).where(eq(userAiImagesTable.userId, userId))).map((r) => r.id);
+    await dropOnPurge(tx, "ai_image", aiImageIds);
     await tx.delete(userAiImagesTable).where(eq(userAiImagesTable.userId, userId));
 
     // Facts persist forever, credited to a former member (plan S3).

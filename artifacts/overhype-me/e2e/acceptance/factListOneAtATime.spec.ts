@@ -61,7 +61,7 @@ async function serve(page: Page, first = FACTS, later = LATER): Promise<void> {
     const offset = Number(asked(r.request().url(), "offset") ?? 0);
     return json(r, { groups: { facts: offset ? { items: later, total: 40, next: null } : { items: first, total: 40, next: later.length ? 24 : null } } });
   });
-  await page.route(/\/api\/creators\/parker$/, (r) => json(r, { creator: { handle: "parker", displayName: "Parker", avatarUrl: null, pronouns: null, memberSince: "2026-01-01T00:00:00.000Z", counts: { memes: 0, overhypes: 0, facts: 10 }, reactionsReceived: 0, isYou: false } }));
+  await page.route(/\/api\/creators\/parker$/, (r) => json(r, { creator: { handle: "parker", displayName: "Parker", avatarUrl: null, pronouns: null, memberSince: "2026-01-01T00:00:00.000Z", counts: { memes: 0, "ai-images": 0, facts: 10 }, reactionsReceived: 0, isYou: false } }));
   await page.route(/\/api\/creators\/parker\/facts/, (r) => json(r, asked(r.request().url(), "before") ? { items: later, next: null } : { items: first, next }));
 }
 
@@ -503,7 +503,7 @@ test("the four lists keep the Facts page's card, its picture and the server's or
 
 test("a creator's page opens on the first tab with something in it, not on Facts", async ({ page }) => {
   await serve(page);
-  await page.route(/\/api\/creators\/parker$/, (r) => json(r, { creator: { handle: "parker", displayName: "Parker", avatarUrl: null, pronouns: null, memberSince: "2026-01-01T00:00:00.000Z", counts: { memes: 1, overhypes: 0, facts: FACTS.length }, reactionsReceived: 0, isYou: false } }));
+  await page.route(/\/api\/creators\/parker$/, (r) => json(r, { creator: { handle: "parker", displayName: "Parker", avatarUrl: null, pronouns: null, memberSince: "2026-01-01T00:00:00.000Z", counts: { memes: 1, "ai-images": 0, facts: FACTS.length }, reactionsReceived: 0, isYou: false } }));
   await page.route(/\/api\/creators\/parker\/memes/, (r) => json(r, { items: [{ id: 1, imageUrl: "/api/member-pictures/examples/1/image", permalinkSlug: "parked", madeWithAi: false }], next: null }));
   await page.goto("/@parker");
   await obligation("MNC-3", async () => {

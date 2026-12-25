@@ -14,7 +14,7 @@ import { drawCutout, LABEL_FONT_FAMILY, type CutoutContext, type CutoutMask } fr
 import { publiclyListable } from "./memeVisibility";
 import { showsTheirMaker } from "./heroPictures";
 import { MEMBER_PICTURE_IMAGE_TYPE } from "./memberPictures/settlement";
-import { loadOverhype } from "./overhypes";
+import { loadAiImage } from "./aiImages";
 import { offeredExamplePictures } from "./gags/resolver";
 import { loadFaceMasks } from "./exampleFaceMasks";
 import { ObjectNotFoundError, ObjectStorageService } from "./objectStorage";
@@ -33,10 +33,10 @@ export const EMAIL_PICTURE_MAX_WIDTH = 1200;
 const PLACEHOLDER_SIZE = { w: 1200, h: 800 } as const;
 
 /** The picture's address in the email: the fact, and the recipient's own public picture when they had one at queue time. */
-export function factOfTheDayPictureUrl(siteBaseUrl: string, factId: number, overhypeSlug: string | null): string {
+export function factOfTheDayPictureUrl(siteBaseUrl: string, factId: number, aiImageSlug: string | null): string {
   const origin = siteBaseUrl.replace(/\/+$/, "");
   const base = `${origin}/api/facts/${factId}/email-picture`;
-  return overhypeSlug ? `${base}?overhype=${encodeURIComponent(overhypeSlug)}` : base;
+  return aiImageSlug ? `${base}?ai-image=${encodeURIComponent(aiImageSlug)}` : base;
 }
 
 /**
@@ -80,15 +80,15 @@ export type EmailPicture =
 
 /**
  * Serving time, as an anonymous visitor would be answered, whoever asks:
- * the named Overhype only while anyone may open it (public, live, not
+ * the named AI Image only while anyone may open it (public, live, not
  * restricted, its fact live), of this fact, and showing its maker; else the
  * fact's first offered example when it has a valid placement; else the
  * placeholder. A slug that fails for any reason falls through exactly as an
- * unknown one does, so the address tells nobody whether an Overhype exists.
+ * unknown one does, so the address tells nobody whether an AI Image exists.
  */
-export async function resolveEmailPicture(factId: number, overhypeSlug: string | null): Promise<EmailPicture> {
-  if (overhypeSlug) {
-    const o = await loadOverhype(overhypeSlug);
+export async function resolveEmailPicture(factId: number, aiImageSlug: string | null): Promise<EmailPicture> {
+  if (aiImageSlug) {
+    const o = await loadAiImage(aiImageSlug);
     if (o && o.isPublic && o.isLive && !o.restricted && o.factIsActive && o.factId === factId && !o.someone && await showsItsMaker(o.id)) {
       return { kind: "own", servedPath: o.servedPath };
     }
@@ -223,7 +223,7 @@ export async function cutoutPictureFor(picture: Extract<EmailPicture, { kind: "c
   const source = await storage.downloadObject(await storage.getObjectEntityFile(picture.path), 3600);
   const drawn = await drawCutoutPicture(Buffer.from(await source.arrayBuffer()), picture.mask);
   // The copy passes the one finishing step like every picture that leaves the
-  // site, as an Overhype's marked copy does (memberPictures/markedCopy.ts): its
+  // site, as an AI Image's marked copy does (memberPictures/markedCopy.ts): its
   // own stamped, AI-labelled record, naming the example's record it is made from.
   const [[original], [attempt]] = await Promise.all([
     db.select({ id: imageProvenanceTable.id }).from(imageProvenanceTable)

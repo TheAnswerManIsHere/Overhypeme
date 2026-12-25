@@ -272,7 +272,7 @@ describe("routes", () => {
     // keeps working (PR #1543 round 1).
     await claimHandle(shown, h("shown2"), { mode: "change" });
     assert.deepEqual((await request(app(null)).get(`/api/creators/${h("shown")}`)).body, { redirectTo: h("shown2") });
-    for (const kind of ["memes", "overhypes", "facts"]) {
+    for (const kind of ["memes", "ai-images", "facts"]) {
       const list = await request(app(null)).get(`/api/creators/${h("shown")}/${kind}`);
       assert.equal(list.status, 200, kind);
       assert.ok(Array.isArray(list.body.items), `${kind}: a list, never a redirect`);

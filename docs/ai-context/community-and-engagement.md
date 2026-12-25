@@ -15,7 +15,7 @@
 
 ## Reactions
 
-One mechanism for every kind of item: a fact, a meme, an Overhype or a
+One mechanism for every kind of item: a fact, a meme, an AI Image or a
 comment (Issue #1625; migrations 0199, 0223 and 0225). The old thumbs
 rating and the meme/comment hearts are gone; there is one write route,
 `PUT /reactions/:targetType/:targetId` (`routes/reactions.ts`), body
@@ -39,11 +39,11 @@ rating and the meme/comment hearts are gone; there is one write route,
   reactions in every set. What ranks counts rows: a fact's `upvotes` (rows
   holding any of the five) and `downvotes` (rows holding 👎), from which
   `score` and `wilson_score` are computed; a meme's or comment's
-  `reaction_people`. An Overhype stores no people count, since nothing
+  `reaction_people`. An AI Image stores no people count, since nothing
   ranks it.
 - **Counts are recomputed in the write's own transaction.**
   `toggleReaction` locks the target, changes the row, credits the fact's
-  heat for a counted reaction on a fact, meme or Overhype (heat's unique
+  heat for a counted reaction on a fact, meme or AI Image (heat's unique
   index keeps that to one credit per person per item; 👎 and comment
   reactions heat nothing), then `refreshTargetCounts` recounts from the
   rows. It returns the person's whole resulting set, so any write corrects a
@@ -179,18 +179,18 @@ that changed the item, so every hiding, removing and restoring path
 deactivated or reactivated) tells through one place. The occurrence is the
 status record's stretch, from when the public item was first hidden
 (`recorded_at`) to when the complete access rule shows it again:
-- the owner of a public fact, meme or Overhype: `content_hidden` (with the
+- the owner of a public fact, meme or AI Image: `content_hidden` (with the
   earliest hold's report category) or `content_removed` (an upheld report's
   category; a takedown or a deactivated fact carries none: an admin's note
   is never the reason; it links to Library, since a removed item cannot be
   opened), then `content_restored` when it is visible again;
-- an Overhype's owner, when its fact is taken off the site (deactivated, or
-  held by a report) while the Overhype was public: `overhype_fact_off`, and
-  `overhype_fact_back` when the Overhype is public again (Amendment 1, D).
+- an AI Image's owner, when its fact is taken off the site (deactivated, or
+  held by a report) while the AI Image was public: `ai_image_fact_off`, and
+  `ai_image_fact_back` when the AI Image is public again (Amendment 1, D).
 
 On a record that already exists, a picture decision is told when the
 classification changes to it, or when the stretch has so far told only
-`overhype_fact_off`: an Overhype its owner kept when its fact went off is then
+`ai_image_fact_off`: an AI Image its owner kept when its fact went off is then
 told `content_hidden` or `content_removed` (a takedown, an upheld report).
 What the stretch told is read from its own entries, never from the record's
 classification, and records from before 6b get no late entry.
@@ -200,13 +200,13 @@ a second hiding is a new stretch and tells again. "Back" follows the entry
 its stretch wrote, so nothing is told for a private or never-public item,
 the owner's own delete or restore, or a child-safety matter (a
 `child_safety` cause or a report about a minor), whose uploader is never
-told, as with the owner's report email. An Overhype inherits its fact's
+told, as with the owner's report email. An AI Image inherits its fact's
 child-safety matter: while one holds the fact, no entry is written for any
-of its Overhypes, whoever owns them and on every branch, a takedown
+of its AI Images, whoever owns them and on every branch, a takedown
 included (David, Q95: 1 on Issue #1566: owners other than the fact's
 submitter are not told the fact went off either; `decisions.md`, 2026-12-15).
 
-**Credits, Overhypes and membership (increment 6c): the recurring pass.**
+**Credits, AI Images and membership (increment 6c): the recurring pass.**
 These events happen inside payment or rendering transactions, which never
 gain an Activity write, so `runActivityPass`
 (`artifacts/api-server/src/lib/activityPass.ts`, every five minutes,
@@ -218,18 +218,18 @@ commit:
   `credits:<line kind>:<line id>`, worded with the history's words
   (`creditLineWords`, its facts resolved from that line id when the feed is
   read, so an older entry catches up when its purchase is filled in; Issue
-  #1921) and opening `/profile#membership`. An Overhype's
+  #1921) and opening `/profile#membership`. An AI Image's
   spend-and-return line is not one of them;
-- **a removed Overhype's returned credit**: its `picture_removed_return`
+- **a removed AI Image's returned credit**: its `picture_removed_return`
   line, as `credits_arrived` with that line kind and the attempt id (so it
-  names the picture after the purge), worded "We removed your Overhype and
+  names the picture after the purge), worded "We removed your AI Image and
   returned the 1 credit it cost." and opening Library (Amendment 1, D);
-- **Overhype ready** (`overhype_finished`, key `overhype:finished:<attempt>`):
+- **AI Image ready** (`ai_image_finished`, key `ai_image:finished:<attempt>`):
   the delivery (`member_delivered_at`); one that arrived removed under a
   decided report is not announced, its returned credit is;
-- **Overhype didn't finish** (`overhype_failed`): the settlement's
+- **AI Image didn't finish** (`ai_image_failed`): the settlement's
   `picture_return` rows, one entry per picture, opening the fact;
-- **made from your fact, for an Overhype**: only a delivery the settlement
+- **made from your fact, for an AI Image**: only a delivery the settlement
   record says was public (`member_delivered_public`) and that is still
   public when the pass reads it, by someone other than the fact's
   submitter (`recordMadeFromFact`, key `made:overhype:<id>`);

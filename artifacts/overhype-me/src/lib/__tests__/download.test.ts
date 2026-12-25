@@ -3,9 +3,9 @@ import { fileNameFor } from "@/lib/download";
 
 describe("a saved picture's name", () => {
   it("ends as what is served", () => {
-    expect(fileNameFor("overhype-abc", "image/jpeg")).toBe("overhype-abc.jpg");
-    expect(fileNameFor("overhype-abc", "image/jpeg; charset=x")).toBe("overhype-abc.jpg");
-    expect(fileNameFor("overhype-abc", "image/png")).toBe("overhype-abc.png");
-    expect(fileNameFor("overhype-abc", "")).toBe("overhype-abc");
+    expect(fileNameFor("ai-image-abc", "image/jpeg")).toBe("ai-image-abc.jpg");
+    expect(fileNameFor("ai-image-abc", "image/jpeg; charset=x")).toBe("ai-image-abc.jpg");
+    expect(fileNameFor("ai-image-abc", "image/png")).toBe("ai-image-abc.png");
+    expect(fileNameFor("ai-image-abc", "")).toBe("ai-image-abc");
   });
 });

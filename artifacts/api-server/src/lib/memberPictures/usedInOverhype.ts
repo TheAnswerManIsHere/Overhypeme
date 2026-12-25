@@ -1,5 +1,5 @@
 /**
- * @purpose The one writer of `user_ai_images.used_in_overhype_at` (docs/plans/PLAN_ONE_BUILDER.md, PI-10): an AI Image is marked in the transaction that saves an Overhype from it, and once marked stays so, since a purged Overhype leaves nothing to work it out from. `overhypeListable` (lib/creators.ts) reads it.
+ * @purpose The one writer of `user_ai_images.used_in_overhype_at` (docs/plans/PLAN_ONE_BUILDER.md, PI-10): an AI Image is marked in the transaction that saves an Overhype from it, and once marked stays so, since a purged Overhype leaves nothing to work it out from. `aiImageListable` (lib/creators.ts) reads it.
  * @subsystem studio
  */
 import { and, eq, isNull, sql } from "drizzle-orm";

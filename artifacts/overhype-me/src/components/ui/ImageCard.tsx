@@ -1,5 +1,5 @@
 /**
- * @purpose The one content thumbnail (Phase 17, increment 4; Issue #875): every meme, Overhype, photo and background tile on a member surface shares its look — the whole picture, never cropped, on a dark square frame; a "Private" label when private; "Made with AI" on an AI picture — while the surface decides what a tap does (its item page, or the picture whole in the site's own modal; never a new tab; the builder's and Profile's pickers keep their own select tiles, drawn the same whole way) and ownership decides the controls: a visible Share, and a menu (also by long-press or right-click) of Share, Download, make private or public, Details and Delete, whose Delete asks through the one confirmation dialog.
+ * @purpose The one content thumbnail (Phase 17, increment 4; Issue #875): every meme, AI Image, photo and background tile on a member surface shares its look — the whole picture, never cropped, on a dark square frame; a "Private" label when private; "Made with AI" on an AI picture — while the surface decides what a tap does (its item page, or the picture whole in the site's own modal; never a new tab; the builder's and Profile's pickers keep their own select tiles, drawn the same whole way) and ownership decides the controls: a visible Share, and a menu (also by long-press or right-click) of Share, Download, make private or public, Details and Delete, whose Delete asks through the one confirmation dialog.
  * @subsystem public-site
  */
 import { useState, useEffect, useRef, useCallback, type ReactNode } from "react";
@@ -42,9 +42,9 @@ export interface ImageCardProps {
   modalTitle?: string;
   /** What that modal shows, when not `src`: a larger representation (a maxed meme's, PLAN_PHASE17_MEME_MAXIT.md D9). */
   modalSrc?: string;
-  /** What it is, in the menu's name and the share button's: "meme", "Overhype", "photo". */
+  /** What it is, in the menu's name and the share button's: "meme", "AI Image", "photo". */
   noun?: string;
-  /** An AI picture: the "Made with AI" label. Every surface sets it on one, but My Overhypes, whose own line says AI draws them all. */
+  /** An AI picture: the "Made with AI" label. Every surface sets it on one, but My AI Images, whose own line says AI draws them all. */
   madeWithAi?: boolean;
   /** Private to its owner: the "Private" label. */
   isPrivate?: boolean;
@@ -54,7 +54,7 @@ export interface ImageCardProps {
   onDownload?: () => void;
   visibility?: TileVisibility;
   onDetails?: () => void;
-  /** The monthly redo, offered for an Overhype it can return: "Return for 1 Hy". */
+  /** The monthly redo, offered for an AI Image it can return: "Return for 1 Hy". */
   onRedo?: () => void;
   /** A reversible delete; asked through the one confirmation for `deleteKind`. */
   onDelete?: () => Promise<void> | void;

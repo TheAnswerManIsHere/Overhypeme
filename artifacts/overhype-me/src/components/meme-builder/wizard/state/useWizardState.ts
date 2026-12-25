@@ -6,7 +6,7 @@
 
 import { useCallback, useEffect, useReducer, useRef, useState } from "react";
 import { registerWork } from "@/lib/leavingWork";
-import { finishDraft, newestDraft, openDraft, readDraft, saveDraft } from "@/lib/makingDrafts";
+import { finishDraft, openDraft, readDraft, saveDraft } from "@/lib/makingDrafts";
 import { FRIEND_PRONOUNS_DEFAULT } from "@/lib/pronouns";
 import { isMemeWork, type MemeDraft, type OpeningPicture } from "./wizardStorage";
 
@@ -22,19 +22,22 @@ function reducer(state: WizardRuntimeState, action: WizardAction): WizardRuntime
   return { ...state, ...action.choices };
 }
 
-/** Where unfinished work is kept: an AI Image's under that picture, apart from the photo work of the same fact. */
-export function placeOf(factId: string, picture?: OpeningPicture): string {
-  return picture ? `${factId}@${picture.aiImageId}` : factId;
-}
-
-/** A builder on an AI Image: whatever was kept, the picture and its shape are its own (PLAN_ONE_BUILDER.md, PI-17). */
+/**
+ * A builder opened on an AI Image starts fresh, with it as the background, in
+ * its shape and with the name it was drawn with (plan PLAN_ONE_BUILDER.md). A
+ * picture made before its caption was recorded leaves the caption as it is.
+ */
 function openedOn(state: WizardRuntimeState, picture: OpeningPicture): WizardRuntimeState {
-  return { ...state, source: { kind: "ai-picture", aiImageId: picture.aiImageId, imageUrl: picture.imageUrl }, sourceIsDefault: false, sourceGone: false, aspectRatio: picture.aspectRatio };
-}
-
-/** Until 2026-12-25 a caption on an AI Image was kept among the fact's photo work: the newest one on this picture. */
-function keptBefore(userId: string, factId: string, picture: OpeningPicture): { id: string; data: MemeDraft } | null {
-  return newestDraft<MemeDraft>("meme", userId, factId, (d) => d.source?.kind === "ai-picture" && d.source.aiImageId === picture.aiImageId);
+  const next: WizardRuntimeState = {
+    ...state,
+    source: { kind: "ai-picture", aiImageId: picture.aiImageId, imageUrl: picture.imageUrl },
+    aspectRatio: picture.aspectRatio,
+  };
+  if (picture.caption) {
+    next.name = picture.caption.name;
+    if (picture.caption.pronouns) next.pronouns = picture.caption.pronouns;
+  }
+  return next;
 }
 
 /** What is kept of it. */
@@ -50,7 +53,7 @@ function choicesOf(d: MemeDraft): string {
   return JSON.stringify([
     d.sourceIsDefault ? null : d.source ?? null, d.sourceGone ?? false, d.aspectRatio ?? "landscape", d.framingOffset ?? { x: 0, y: 0 }, d.captionWho ?? "me",
     d.friendName ?? "", d.friendPronouns ?? FRIEND_PRONOUNS_DEFAULT, d.textOptions ?? {}, d.isPublic ?? true, d.includeWatermark ?? true, d.splitIndex ?? null,
-    d.photoTab ?? "library",
+    d.pickerTab ?? (d.source?.kind === "ai-picture" ? "ai-images" : "photos"), d.photoTab ?? "library",
   ]);
 }
 
@@ -60,8 +63,10 @@ export interface UseWizardStateArgs {
   userId?: string;
   initialName?: string;
   initialPronouns?: string;
-  /** The AI Image this is on, which its address names; none on the member's own photo. */
+  /** The AI Image to open on, over any draft kept. */
   picture?: OpeningPicture;
+  /** That picture is now part of a kept draft, so a reload no longer needs its address. */
+  onPictureKept?: () => void;
 }
 
 export interface UseWizardStateReturn {
@@ -75,32 +80,20 @@ export interface UseWizardStateReturn {
   restored: boolean;
 }
 
-export function useWizardState({ factId: fact, userId, initialName, initialPronouns, picture }: UseWizardStateArgs): UseWizardStateReturn {
-  const factId = placeOf(fact, picture);
+export function useWizardState({ factId, userId, initialName, initialPronouns, picture, onPictureKept }: UseWizardStateArgs): UseWizardStateReturn {
   // Read on the first render, not in an effect: the builder reads its state
   // once, as it mounts. Nothing is removed here, since this can run twice.
   const [begun] = useState(() => {
     const base: WizardRuntimeState = { ...(initialName ? { name: initialName } : {}), ...(initialPronouns ? { pronouns: initialPronouns } : {}) };
-    // The photo builder never opens a caption on an AI Image: one kept among this fact's photo work waits for its picture.
-    const kept = userId ? openDraft<MemeDraft>("meme", userId, factId, (d) => !!picture || d.source?.kind !== "ai-picture") : null;
-    const older = userId && picture && !kept ? keptBefore(userId, fact, picture) : null;
-    const state: WizardRuntimeState = { ...base, ...(kept?.data ?? older?.data) };
-    return {
-      id: kept?.id ?? null, borrowed: kept && !kept.own ? choicesOf(kept.data) : null, older: older && { id: older.id, choices: choicesOf(older.data) },
-      state: picture ? openedOn(state, picture) : state, restored: !!(kept ?? older),
-    };
+    // One started from an AI Image is work of its own; another left unfinished on this fact stays as it was.
+    if (picture) return { id: null, borrowed: null, state: openedOn(base, picture), restored: false };
+    const kept = userId ? openDraft<MemeDraft>("meme", userId, factId) : null;
+    return { id: kept?.id ?? null, borrowed: kept && !kept.own ? choicesOf(kept.data) : null, state: { ...base, ...kept?.data }, restored: kept !== null };
   });
   const [state, dispatch] = useReducer(reducer, begun.state);
   const draftId = useRef<string | null>(begun.id);
   // Another tab's meme, as it was opened, until something on it is changed here.
   const borrowed = useRef<string | null>(begun.borrowed);
-  // A caption found among the photo work: gone from there once it is kept in the picture's own place or made, so it cannot come back.
-  const older = useRef(begun.older);
-  const dropOlder = useCallback(() => {
-    const was = older.current;
-    if (userId && was) finishDraft<MemeDraft>("meme", userId, fact, was.id, (d) => choicesOf(d) === was.choices);
-    older.current = null;
-  }, [userId, fact]);
 
   const latest = useRef(state);
   latest.current = state;
@@ -124,19 +117,24 @@ export function useWizardState({ factId: fact, userId, initialName, initialProno
     const id = saveDraft("meme", userId, factId, draftId.current, draft);
     if (id === null) return false;
     draftId.current = id;
-    dropOlder();
     return true;
-  }, [userId, factId, dropOlder]);
+  }, [userId, factId]);
   const asKept = JSON.stringify(draftOf(state));
-  useEffect(() => { keep(); }, [asKept, keep]);
+  // The address goes only once the work is really kept: where this browser refuses to keep it, a reload still opens the picture.
+  const pictureKept = useRef(onPictureKept);
+  pictureKept.current = onPictureKept;
+  useEffect(() => {
+    if (!keep() || draftId.current === null) return;
+    pictureKept.current?.();
+  }, [asKept, keep]);
   // Saved again as the member leaves for Pricing, which asks first if this browser refused.
   useEffect(() => registerWork(() => keep(true)), [keep]);
 
   const sending = useCallback(() => {
     const id = draftId.current;
     const sent = choicesOf(draftOf(latest.current));
-    return () => { if (userId) finishDraft<MemeDraft>("meme", userId, factId, id, (d) => choicesOf(d) === sent); dropOlder(); };
-  }, [userId, factId, dropOlder]);
+    return () => { if (userId) finishDraft<MemeDraft>("meme", userId, factId, id, (d) => choicesOf(d) === sent); };
+  }, [userId, factId]);
 
   const afterLeaving = useCallback((choices: Partial<MemeDraft>) => {
     latest.current = { ...latest.current, ...choices };

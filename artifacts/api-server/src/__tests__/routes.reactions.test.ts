@@ -14,9 +14,9 @@
  *     one person through a later recount; two departed members are two;
  *   - neither the 👎 count nor Wilson reaches a public fact response;
  *   - an item the person may not view cannot be reacted to (the meme and
- *     Overhype cases are rows of phase6.privacyRule.test.ts);
+ *     AI Image cases are rows of phase6.privacyRule.test.ts);
  *   - an invalid body or target is refused, and a signed-out caller is 401;
- *   - nobody reacts to their own fact, meme, Overhype or comment (Phase 17,
+ *   - nobody reacts to their own fact, meme, AI Image or comment (Phase 17,
  *     increment 3; F53, Q57: 1): the write is refused with OWN_CONTENT and
  *     nothing is stored or heated; a fact with no submitter takes reactions;
  *     every item response says whether the viewer owns it (`viewerOwns`).
@@ -280,7 +280,7 @@ describe("PUT /reactions/:targetType/:targetId", () => {
     assert.equal(c!.reactionPeople, 1);
   });
 
-  it("nobody reacts to their own fact, meme, Overhype or comment; an ownerless fact takes reactions; responses say who owns", async () => {
+  it("nobody reacts to their own fact, meme, AI Image or comment; an ownerless fact takes reactions; responses say who owns", async () => {
     const app = makeApp();
     const owner = await member();
     const other = await member();
@@ -301,7 +301,7 @@ describe("PUT /reactions/:targetType/:targetId", () => {
       attemptId: attempt!.id, permalinkSlug: slug, isPublic: true,
     }).returning({ id: userAiImagesTable.id });
 
-    for (const [type, id] of [["fact", f], ["meme", m], ["overhype", o!.id], ["comment", c!.id]] as const) {
+    for (const [type, id] of [["fact", f], ["meme", m], ["ai_image", o!.id], ["comment", c!.id]] as const) {
       for (const r of ["like", "dislike"]) {
         const refused = await toggle(app, owner.bearer, type, id, r);
         assert.equal(refused.status, 403, `${type} ${r}: refused to its owner`);

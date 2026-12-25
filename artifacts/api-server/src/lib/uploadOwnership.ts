@@ -47,8 +47,8 @@ export async function ownedAiPicturePath(aiImageId: number, userId: string | nul
       eq(userAiImagesTable.factId, factId),
       isNotNull(userAiImagesTable.attemptId),
       liveContent(userAiImagesTable),
-      // A restricted Overhype is not reusable (launch Phase 9, increment 2).
-      rowNotRestricted("overhype"),
+      // A restricted AI Image is not reusable (launch Phase 9, increment 2).
+      rowNotRestricted("ai_image"),
     ))
     .limit(1);
   return row?.storagePath ?? null;

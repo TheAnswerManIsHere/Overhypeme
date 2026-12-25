@@ -1,5 +1,5 @@
 /**
- * #1836: a refusal by the Overhype photo check is told apart from every other
+ * #1836: a refusal by the AI Image photo check is told apart from every other
  * failure, because only a refusal means the same photo will never be accepted.
  */
 import { afterEach, describe, expect, it, vi } from "vitest";

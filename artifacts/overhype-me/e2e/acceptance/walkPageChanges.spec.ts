@@ -16,7 +16,7 @@ import { factDetail, factSummary, json, memeItem, stubPublicFacts } from "../hel
 import { boxOf } from "../helpers/box";
 import { seedIdentity } from "../helpers/identity";
 import { confirmPhoto } from "../helpers/photoConfirmation";
-import { FACT_ID, FACT_TEXT, stubOverhypes, upload } from "../helpers/overhypeStubs";
+import { FACT_ID, FACT_TEXT, stubAiImages, upload } from "../helpers/aiImageStubs";
 import { FREE_ACCOUNT, TEST_ACCOUNT_PASSWORD, signInThroughForm } from "../helpers/testAccounts";
 
 // Every answer is the test's own, so what is wrong shows quickly; each test has its own page and the worker's own account.
@@ -128,12 +128,12 @@ async function servePhotos(page: Page, photos: Photo[], perPage = 20): Promise<v
 const photo = (scope: Page | Locator, name: string) => scope.locator(`img[src*="/uploads/${name}.jpg"]`);
 
 /** The Overhype page with these photos; `sent` holds each Overhype asked for, so a test can read which photo went with it. */
-async function openOverhypePage(page: Page, photos: Photo[], perPage?: number): Promise<{ sent: Array<Record<string, unknown>> }> {
+async function openAiImagePage(page: Page, photos: Photo[], perPage?: number): Promise<{ sent: Array<Record<string, unknown>> }> {
   await signIn(page);
-  await stubPublicFacts(page, { facts: [factDetail({ id: FACT_ID, text: FACT_TEXT, canOverhype: true })] });
-  const { commands: sent } = await stubOverhypes(page);
+  await stubPublicFacts(page, { facts: [factDetail({ id: FACT_ID, text: FACT_TEXT, canDrawAiImage: true })] });
+  const { commands: sent } = await stubAiImages(page);
   await servePhotos(page, photos, perPage);
-  await page.goto(`/facts/${FACT_ID}/overhype`);
+  await page.goto(`/facts/${FACT_ID}/ai-image`);
   await expect(page.getByText("Who are we Overhyping?")).toBeVisible();
   return { sent };
 }
@@ -180,7 +180,7 @@ test("the Mine tab with none of yours offers its own Make an Overhype of this", 
   await page.getByRole("button", { name: /^mine/i }).click();
   await obligation("MNC-1", async () => {
     await page.getByRole("button", { name: /make an overhype of this/i }).first().click();
-    await expect(page).toHaveURL(/\/facts\/9601\/overhype$/);
+    await expect(page).toHaveURL(/\/facts\/9601\/ai-image$/);
   });
 });
 
@@ -335,7 +335,7 @@ test("the four tabs stay, and the filter survives a change of tab, Back and a re
 // ── W13: only photos that can be used ────────────────────────────────
 
 test("the Overhype page's My photos leaves out refused and small photos, for you and for someone else, and starts on one it shows", async ({ page }) => {
-  await openOverhypePage(page, [{ ...SMALL, isProfile: true }, REFUSED, EDGE, GOOD]);
+  await openAiImagePage(page, [{ ...SMALL, isProfile: true }, REFUSED, EDGE, GOOD]);
   await obligation("PI-4", async () => {
     for (const who of ["me", "someone"]) {
       await page.getByTestId(`ai-picture-who-${who}`).click();
@@ -348,7 +348,7 @@ test("the Overhype page's My photos leaves out refused and small photos, for you
 });
 
 test("the Overhype page starts on the first photo it shows, never one it leaves out", async ({ page }) => {
-  const { sent } = await openOverhypePage(page, [{ ...SMALL, isProfile: true }, REFUSED, EDGE, GOOD]);
+  const { sent } = await openAiImagePage(page, [{ ...SMALL, isProfile: true }, REFUSED, EDGE, GOOD]);
   await expect(photo(page, "edge")).toBeVisible();
   await obligation("PI-4", async () => {
     await expect(photo(page, "refused")).toHaveCount(0);
@@ -358,7 +358,7 @@ test("the Overhype page starts on the first photo it shows, never one it leaves 
 
 test("usable photos on later pages are reached on the Overhype page, and each press for more brings one", async ({ page }) => {
   // Pages of two: none usable, one usable, none usable, one usable.
-  await openOverhypePage(page, [REFUSED, SMALL, GOOD, { ...SMALL, name: "small2" }, { ...REFUSED, name: "refused2" }, { ...SMALL, name: "small3" }, EDGE], 2);
+  await openAiImagePage(page, [REFUSED, SMALL, GOOD, { ...SMALL, name: "small2" }, { ...REFUSED, name: "refused2" }, { ...SMALL, name: "small3" }, EDGE], 2);
   await obligation("PI-4", async () => {
     await expect(photo(page, "good")).toBeVisible();
     await expect(photo(page, "edge")).toHaveCount(0);
@@ -392,7 +392,7 @@ test("usable photos on later pages are reached in Profile's picker, and each pre
 
 test("both places say what a photo needs, once and quietly, and mark no photo as unusable", async ({ page }) => {
   const photos = [{ ...GOOD, isProfile: true }, SMALL, REFUSED, EDGE];
-  await openOverhypePage(page, photos);
+  await openAiImagePage(page, photos);
   await expect(photo(page, "edge")).toBeVisible();
   await obligation("PI-6", async () => {
     await expect(page.getByText(NEEDS)).toHaveCount(1);
@@ -419,7 +419,7 @@ async function uploadARefusedPhoto(page: Page, photos: Photo[]): Promise<void> {
 
 test("a photo refused after an upload or a check says why once, then is not offered", async ({ page }) => {
   const photos: Photo[] = [GOOD, { ...FAILED }];
-  await openOverhypePage(page, photos);
+  await openAiImagePage(page, photos);
   await uploadARefusedPhoto(page, photos);
   const why = page.getByText(/no clear subject/i);
   await expect(why.first()).toBeVisible();
@@ -445,7 +445,7 @@ test("a photo refused after an upload or a check says why once, then is not offe
 
 test("back in My photos after a refused upload, the first usable photo is chosen again", async ({ page }) => {
   const photos: Photo[] = [GOOD, EDGE];
-  const { sent } = await openOverhypePage(page, photos);
+  const { sent } = await openAiImagePage(page, photos);
   await expect(photo(page, "good")).toBeVisible();
   await uploadARefusedPhoto(page, photos);
   await obligation("PI-7", async () => {
@@ -463,7 +463,7 @@ test("Profile's picker always shows the current picture, whatever its size or ch
 });
 
 test("a photo still being checked, or whose check failed, can be chosen, and a failed check can be asked for again", async ({ page }) => {
-  await openOverhypePage(page, [GOOD, CHECKING, FAILED]);
+  await openAiImagePage(page, [GOOD, CHECKING, FAILED]);
   await obligation("MNC-5", async () => {
     await photo(page, "checking").click();
     await expect(page.getByTestId("ai-picture-photo-check")).toContainText(/checking your photo/i);
@@ -477,8 +477,8 @@ test("a photo still being checked, or whose check failed, can be chosen, and a f
 
 test("the meme builder shows every photo, small and refused ones included, and takes any of them", async ({ page }) => {
   await signIn(page);
-  await stubPublicFacts(page, { facts: [factDetail({ id: FACT_ID, text: FACT_TEXT, canOverhype: true })] });
-  await stubOverhypes(page);
+  await stubPublicFacts(page, { facts: [factDetail({ id: FACT_ID, text: FACT_TEXT, canDrawAiImage: true })] });
+  await stubAiImages(page);
   await servePhotos(page, [GOOD, SMALL, REFUSED]);
   await page.goto(`/facts/${FACT_ID}/meme`);
   const saved: string[] = [];
@@ -537,7 +537,7 @@ test("Liked Facts, approved submissions, search results, a creator's page and Mo
   await page.route(/\/api\/users\/me\/submissions\/counts/, (r) => json(r, { totals: { facts: { review: 0, live: listed.length, declined: 0, gone: 0 }, comments: { review: 0, live: 0, declined: 0, gone: 0 } } }));
   await page.route(/\/api\/users\/me\/submissions(\?.*)?$/, (r) => json(r, { items: listed.map((f) => ({ kind: "fact", id: f.id, text: f.text, hashtags: f.hashtags, createdAt: "2026-10-01T00:00:00.000Z", fact: f })), nextCursor: null }));
   await page.route(/\/api\/search\?/, (r) => json(r, { groups: { facts: { items: listed, total: listed.length, next: null } } }));
-  await page.route(/\/api\/creators\/parker$/, (r) => json(r, { creator: { handle: "parker", displayName: "Parker", avatarUrl: null, pronouns: null, memberSince: "2026-01-01T00:00:00.000Z", counts: { memes: 0, overhypes: 0, facts: listed.length }, reactionsReceived: 0, isYou: false } }));
+  await page.route(/\/api\/creators\/parker$/, (r) => json(r, { creator: { handle: "parker", displayName: "Parker", avatarUrl: null, pronouns: null, memberSince: "2026-01-01T00:00:00.000Z", counts: { memes: 0, "ai-images": 0, facts: listed.length }, reactionsReceived: 0, isYou: false } }));
   await page.route(/\/api\/creators\/parker\/facts/, (r) => json(r, { items: listed, next: null }));
 
   for (const screen of [PHONE, COMPUTER]) {

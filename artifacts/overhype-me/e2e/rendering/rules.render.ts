@@ -19,7 +19,7 @@ async function open(page: Page, body: string): Promise<void> {
 }
 
 const byId = (id: string, name = id, kind: "control" | "block" = "control", firstView = false) => ({ name, kind, firstView, locate: (p: Page) => p.locator(`#${id}`) });
-const LONG = "Overhype counted to infinity twice and then asked for a recount just to be sure of it";
+const LONG = "AI Image counted to infinity twice and then asked for a recount just to be sure of it";
 
 /** `expect`: rules that must fire. `also`: rules the same fault may set off as well (a clipped button is also cut-off text). */
 interface Fixture { name: string; body: string; spec: LayoutSpec; expect: RuleId[]; also?: RuleId[] }

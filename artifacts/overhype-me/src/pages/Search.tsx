@@ -19,7 +19,7 @@ import { UserAvatar } from "@/components/UserAvatar";
 import { LegendaryMark } from "@/components/creators/LegendaryMark";
 import { useRecentSearches, useSubmitSearch } from "@/hooks/use-search-history";
 import {
-  SEARCH_TYPES, TYPE_LABEL, creatorInitial, creatorResultHref, fetchSearch, isSearchType, memeHref, overhypeHref, searchHref, searchKeys, tagResultHref,
+  SEARCH_TYPES, TYPE_LABEL, creatorInitial, creatorResultHref, fetchSearch, isSearchType, memeHref, aiImageHref, searchHref, searchKeys, tagResultHref,
   rowsOf, type SearchRows, type SearchType,
 } from "@/lib/searchApi";
 
@@ -73,7 +73,7 @@ function EmptySearch() {
         </div>
       )}
       <p className="text-muted-foreground" data-testid="search-prompt">
-        Search every public fact, creator, tag, meme and Overhype. Type at least two letters for suggestions, or press Enter for everything.
+        Search every public fact, creator, tag, meme and AI Image. Type at least two letters for suggestions, or press Enter for everything.
       </p>
     </div>
   );
@@ -184,8 +184,8 @@ function GroupItems(rows: SearchRows & { oneAtATime?: boolean }) {
       );
     case "memes":
       return <Grid>{rows.items.map((m) => <ImageCard key={m.id} href={memeHref(m)} src={m.imageUrl} alt="Meme" noun="meme" madeWithAi={m.madeWithAi === true} testId="search-meme" />)}</Grid>;
-    case "overhypes":
-      return <Grid>{rows.items.map((o) => <ImageCard key={o.id} href={overhypeHref(o)} src={o.imageUrl} alt="Overhype" noun="Overhype" madeWithAi badges={o.maxed ? <MaxedLabel size="sm" /> : undefined} testId="search-overhype" />)}</Grid>;
+    case "ai-images":
+      return <Grid>{rows.items.map((o) => <ImageCard key={o.id} href={aiImageHref(o)} src={o.imageUrl} alt="AI Image" noun="AI Image" madeWithAi badges={o.maxed ? <MaxedLabel size="sm" /> : undefined} testId="search-ai-image" />)}</Grid>;
   }
 }
 

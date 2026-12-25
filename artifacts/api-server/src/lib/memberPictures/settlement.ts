@@ -135,7 +135,7 @@ export async function deliverMemberPicture(attemptId: number, storedPath: string
     .set({ generatedImageObjectPath: storedPath, error: null, errorCode: null, memberDeliveredAt: new Date(), updatedAt: new Date() })
     .where(eq(imagePromptAttemptsTable.id, attemptId));
   const rc = (attempt.renderControls ?? {}) as { styleId?: string | null };
-  // Every delivered picture is an Overhype with its own link (plan
+  // Every delivered picture is an AI Image with its own link (plan
   // PLAN_PHASE7_OVERHYPES.md §2), with the visibility frozen on the attempt when
   // it was admitted: private since 2026-12-24 (plan PLAN_ONE_BUILDER.md, Q6: 1);
   // one admitted public before then still arrives public. A slug collision is retried under a savepoint,
@@ -168,13 +168,13 @@ export async function deliverMemberPicture(attemptId: number, storedPath: string
   // A Someone Else picture whose photo file was refused while it was being
   // drawn arrives hidden (plan PLAN_FRIEND_PHOTO_PROTECTIONS.md, increment 4).
   if (aiImageId !== null) await restrictOnArrival(tx, aiImageId, attempt.sourceImageSha256 ?? null, attempt.memberSubject);
-  // A friend's photo closes when its Overhype is delivered; cleanup follows
+  // A friend's photo closes when its AI Image is delivered; cleanup follows
   // once nothing else still draws from it (plan PLAN_OVERHYPE_WHO.md, C3).
   if (attempt.memberFriendUpload) await closeFriendPhoto(attempt.memberFriendUpload, tx as never);
-  // Making an Overhype heats its fact, once per person per fact across memes
-  // and Overhypes (Q10; lib/heat.ts), in its own savepoint: a failed credit
+  // Making an AI Image heats its fact, once per person per fact across memes
+  // and AI Images (Q10; lib/heat.ts), in its own savepoint: a failed credit
   // never fails the delivery. Only a first "made" by this member takes the
-  // fact's row (FOR NO KEY UPDATE, which the Overhype's foreign key above does
+  // fact's row (FOR NO KEY UPDATE, which the AI Image's foreign key above does
   // not conflict with); a repeat is answered without a lock.
   await creditHeatBestEffort(tx, { userId: attempt.userId, factId: attempt.factId, kind: "made", itemKind: "fact", itemId: attempt.factId },
     (err) => logger.warn({ err, attemptId }, "[memberPictures] could not credit the fact's heat"));
@@ -191,10 +191,10 @@ export async function deliverMemberPicture(attemptId: number, storedPath: string
 async function recordDeliveryOutcome(tx: Executor, attemptId: number, aiImageId: number, factId: number): Promise<void> {
   // The lock first, then the read in a later statement, whose snapshot sees anything committed while it waited.
   await lockFactShared(tx, factId);
-  const isPublic = await publiclyAvailable(tx as never, "overhype", aiImageId);
+  const isPublic = await publiclyAvailable(tx as never, "ai_image", aiImageId);
   const { rows } = await tx.execute<{ report_id: string | null }>(sql`
     SELECT cr.report_id FROM content_restrictions cr LEFT JOIN content_reports rr ON rr.id = cr.report_id
-    WHERE cr.target_kind = 'overhype' AND cr.target_key = ${String(aiImageId)} AND cr.lifted_at IS NULL AND ${DECIDED_REMOVAL}
+    WHERE cr.target_kind = 'ai_image' AND cr.target_key = ${String(aiImageId)} AND cr.lifted_at IS NULL AND ${DECIDED_REMOVAL}
     ORDER BY cr.id LIMIT 1`);
   const reportId = rows[0]?.report_id == null ? null : Number(rows[0].report_id);
   await tx.update(imagePromptAttemptsTable)

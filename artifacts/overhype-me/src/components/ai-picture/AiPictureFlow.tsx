@@ -9,8 +9,7 @@
  * again that keeps every choice (Issue #1315).
  */
 import { rovingKeys, rovingTabIndex } from "@/lib/rovingFocus";
-import { PHOTO_TOO_SMALL_MESSAGE, filterNameInput, isAiAccountRefusal } from "@workspace/api-zod";
-import { NameFieldHint, useNameField } from "@/hooks/use-name-field";
+import { PHOTO_TOO_SMALL_MESSAGE, isAiAccountRefusal } from "@workspace/api-zod";
 import { isPhotoSizeRefusal } from "@/lib/photo-size";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -35,7 +34,7 @@ import { useStillThere } from "@/hooks/use-still-there";
 import { peekSpot, registerWork } from "@/lib/leavingWork";
 import { finishDraft, openDraft, readDraft, saveDraft } from "@/lib/makingDrafts";
 import { isReadOnlyRefusal } from "@/lib/readOnlyNotice";
-import { admitted, isWork, onAdmitted, openingOf, type ConsentFor, type OverhypeDraft, type OverhypeRequest, choicesOf, finishRequest } from "./overhypeDraft";
+import { admitted, isWork, onAdmitted, openingOf, type ConsentFor, type AiImageDraft, type AiImageRequest, choicesOf, finishRequest } from "./aiImageDraft";
 import { BandedExample, GagOptions } from "./GagOptions";
 import { DrawingProgress } from "./DrawingProgress";
 import { FriendPhotoUpload, type FriendPhoto } from "./FriendPhotoUpload";
@@ -45,7 +44,7 @@ import { StepHeading } from "./StepHeading";
 import { typicalWords } from "./show/pacing";
 import {
   fetchLookStyles,
-  overhypeQuery,
+  aiImageQuery,
   fetchMemberPicture,
   fetchMemberPictures,
   fetchPictureOptions,
@@ -66,13 +65,13 @@ import { failureCopy, failureOf, readFailure } from "@/lib/failure-copy";
 import { friendPhotoFor, letUploadGo } from "@/lib/uploadsUnderWay";
 
 /** The Layout step's three fixed examples (plan PLAN_LAYOUT_STEP.md). */
-const OVERHYPE_LAYOUT_EXAMPLES = layoutExamples("overhype");
+const AI_IMAGE_LAYOUT_EXAMPLES = layoutExamples("ai-image");
 
 export interface AiPictureFlowProps {
   factId: string;
   /** Token-laden fact text, shown in the subject's name for context. */
   factText: string;
-  /** The member's own name and pronouns: who an Overhype of them is drawn as. */
+  /** The member's own name and pronouns: who an AI Image of them is drawn as. */
   memberName: string;
   memberPronouns: string;
   signedIn: boolean;
@@ -82,11 +81,11 @@ export interface AiPictureFlowProps {
   initialGagId: number | null;
   /** Who to start on: "someone" when arriving from Fact of the Day's "Overhype It" (launch Phase 12). */
   initialWho?: "me" | "someone";
-  /** One of the member's Overhypes of this fact to follow from the start: a Library tile's progress page (Phase 17, increment 4). */
+  /** One of the member's AI Images of this fact to follow from the start: a Library tile's progress page (Phase 17, increment 4). */
   initialAttemptId?: number | null;
   /** The server's answer for `remove_watermark` (Q41); absent is false. */
   canRemoveWatermark?: boolean;
-  /** Whether the fact has anything to draw (its public detail's `canOverhype`).
+  /** Whether the fact has anything to draw (its public detail's `canDrawAiImage`).
       When false, the page says its visuals aren't ready and offers their own photo
       instead, whoever is visiting (Q26: 1, #1350). */
   drawable: boolean;
@@ -116,21 +115,21 @@ function newRequestId(): string {
 export function AiPictureFlow(props: AiPictureFlowProps) {
   const { signedIn, verified, drawable, onMakeMeme } = props;
   // Signed out, only a fact with nothing to draw comes this far: it says so, and offers their own photo instead (Q26: 1).
-  if (!drawable || !signedIn) return <OverhypeShell {...props}><NotReadyPanel onMakeMeme={onMakeMeme} /></OverhypeShell>;
+  if (!drawable || !signedIn) return <AiImageShell {...props}><NotReadyPanel onMakeMeme={onMakeMeme} /></AiImageShell>;
   if (!verified) {
     return (
-      <OverhypeShell {...props}>
+      <AiImageShell {...props}>
         <p className="rounded-md border border-white/10 bg-white/5 p-4 text-sm">
           Verify your email to make Overhypes. <a href="/check-email" className="underline">Resend the email</a>
         </p>
-      </OverhypeShell>
+      </AiImageShell>
     );
   }
   return <FlowForm {...props} />;
 }
 
 /** The page itself (`MakingShell`), whatever is on it. */
-function OverhypeShell({ onBack, signedIn, foot, children }: Pick<AiPictureFlowProps, "onBack" | "signedIn"> & { foot?: ReactNode; children: ReactNode }) {
+function AiImageShell({ onBack, signedIn, foot, children }: Pick<AiPictureFlowProps, "onBack" | "signedIn"> & { foot?: ReactNode; children: ReactNode }) {
   return (
     <MakingShell
       title="Overhype Me"
@@ -170,13 +169,13 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
   const queryClient = useQueryClient();
   const userId = useWriter();
 
-  // Unfinished work comes back as it was left (PLAN_UPGRADE_RETURN.md). An address naming one Overhype
+  // Unfinished work comes back as it was left (PLAN_UPGRADE_RETURN.md). An address naming one AI Image
   // to follow opens on that instead, and leaves the work where it is.
   const [begun] = useState(() => {
-    const kept = userId && initialAttemptId === null ? openDraft<OverhypeDraft>("overhype", userId, factId) : null;
+    const kept = userId && initialAttemptId === null ? openDraft<AiImageDraft>("ai-image", userId, factId) : null;
     const start = openingOf(kept?.data ?? null, { gagId: initialGagId, who: initialWho });
     const linked = kept !== null && choicesOf(start) !== choicesOf(kept.data);
-    // Another tab's work, which the address has changed, is another Overhype already.
+    // Another tab's work, which the address has changed, is another AI Image already.
     if (kept && !kept.own && linked) return { id: null, restored: true, asKept: false, borrowed: false, start: { ...start, consent: null, request: null } };
     return {
       id: kept?.id ?? null, restored: kept !== null,
@@ -206,7 +205,7 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
   const mounted = useRef(true);
   useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
   // A photo that was still uploading as the member left has arrived: kept with the rest of the work.
-  const keepLate = useRef<(late: Partial<OverhypeDraft>) => void>(() => {});
+  const keepLate = useRef<(late: Partial<AiImageDraft>) => void>(() => {});
   const setPhoto = (next: MyImageSource | null, chosen = true) => {
     if (!mounted.current) { if (next) keepLate.current({ photo: next, photoPicked: true }); return; }
     setPhotoShown(next);
@@ -219,19 +218,15 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
   const [friendPhoto, setFriendPhoto] = useState<FriendPhoto | null>(start.friendPhoto);
   // Someone Else from one of the member's stored photos (plan PLAN_OVERHYPE_WHO_2.md, Q37): it stays theirs.
   const [someoneStored, setSomeoneStored] = useState<MyImageSource | null>(start.someoneStored);
-  // "Include Overhype.me watermark" (Q41): ticked for every new Overhype; this one's choice comes back with it.
+  // "Include Overhype.me watermark" (Q41): ticked for every new AI Image; this one's choice comes back with it.
   const [includeWatermark, setIncludeWatermark] = useState(start.watermark);
-  // A name kept before the rule reached this form is read through it, unless a request already sent is waiting on it.
-  const kept = (name: string) => (start.request ? name : filterNameInput(name).value);
-  const [friendName, setFriendName] = useState(() => kept(start.friendName));
-  const friendNameField = useNameField(friendName, setFriendName);
+  const [friendName, setFriendName] = useState(start.friendName);
   const [friendPronouns, setFriendPronouns] = useState(start.friendPronouns);
   // The permission tick, as what it was given for: it shows as ticked only while all of that is still so.
   const [consentFor, setConsentFor] = useState<ConsentFor | null>(start.consent);
   // Why Someone Else was just refused while the page was open (Issue #1533): the refusal's own sentence.
   const [someoneRefused, setSomeoneRefused] = useState<string | null>(null);
-  const [petName, setPetName] = useState(() => kept(start.petName));
-  const petNameField = useNameField(petName, setPetName);
+  const [petName, setPetName] = useState(start.petName);
   const [petPronouns, setPetPronouns] = useState(start.petPronouns);
   const [gagId, setGagId] = useState<number | null>(start.gagId);
   // The gag the member (or the address) named, as distinct from the first one shown by default.
@@ -248,11 +243,11 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(start.request ? UNSURE : null);
   // One request per confirmation, id and parameters together: a retried
-  // request is the same Overhype, never a second credit, until the server answers.
-  const pending = useRef<OverhypeRequest | null>(start.request);
+  // request is the same AI Image, never a second credit, until the server answers.
+  const pending = useRef<AiImageRequest | null>(start.request);
   // A request was sent and its answer never came: it is resent exactly as it
   // was, whatever has changed since (the balance included), until the server
-  // answers. The server decides credit, and returns the earlier Overhype.
+  // answers. The server decides credit, and returns the earlier AI Image.
   const [unconfirmed, setUnconfirmed] = useState(start.request !== null);
 
   // ── The photo's stored check: read when it is chosen and while it is still
@@ -284,7 +279,7 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
     setConsentFor(null);
     setWho(next);
   };
-  // A confirmation is for one person, one photo and one Overhype: changing who,
+  // A confirmation is for one person, one photo and one AI Image: changing who,
   // their name or the photo clears it, and so does starting another (PR #1363,
   // round 1). A lost-response retry resends the frozen request, tick included.
   // A new wording version clears it too: a tick is for the words the member read
@@ -393,7 +388,7 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
   };
   const gag = gags?.find((g) => g.gagId === gagId) ?? null;
 
-  // ── The member's Overhypes of this fact still drawing, shown on return. A
+  // ── The member's AI Images of this fact still drawing, shown on return. A
   // row stays once seen, so one that finishes shows its outcome; the list is
   // re-read while any of them other than the one followed (which is polled
   // on its own) is still in flight (docs/ai-context/async-ui-status.md).
@@ -434,7 +429,7 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
   const notThere = !picture && readFailure(active.error).status === 404;
   const finishedStatus = picture && !isInFlight(picture) ? picture.status : null;
   useEffect(() => {
-    // A finished Overhype changes the balance and the "next one is free" line.
+    // A finished AI Image changes the balance and the "next one is free" line.
     if (!finishedStatus) return;
     void queryClient.invalidateQueries({ queryKey: pictureKeys.options(factId) });
     void queryClient.invalidateQueries({ queryKey: pictureKeys.list });
@@ -458,7 +453,7 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
   // What comes next is asked for while the reveal plays, so Continue is not followed by a wait.
   useEffect(() => {
     if (!doneSlug) return;
-    void queryClient.prefetchQuery(overhypeQuery(doneSlug));
+    void queryClient.prefetchQuery(aiImageQuery(doneSlug));
     onNearlyFinished?.();
   }, [doneSlug, queryClient, onNearlyFinished]);
   // Opened once per finished AI Image, however often the parent re-renders.
@@ -471,7 +466,7 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
 
   // ── Keeping it as it stands (PLAN_UPGRADE_RETURN.md): on every change while the form is showing, and
   // again as the member leaves for Pricing, which asks first if this browser refused.
-  const work: OverhypeDraft = {
+  const work: AiImageDraft = {
     who: whoChosen, photo, photoPicked: photoChosen, photoTab, friendPhoto, someoneStored, friendName, friendPronouns, petName, petPronouns,
     gagId: gagChosen, lookStyleId, outfitId, shape, watermark: includeWatermark, consent: consentFor, request: pending.current,
   };
@@ -487,7 +482,7 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
     if (!userId || !showingForm) return true;
     if (borrowed.current) {
       // Another tab's, with nothing changed here: never written to, and kept here only if that tab has finished it.
-      if (!leaving || readDraft("overhype", userId, factId, draftId.current!)) return true;
+      if (!leaving || readDraft("ai-image", userId, factId, draftId.current!)) return true;
       borrowed.current = false;
       draftId.current = null;
       untouched.current = false;
@@ -495,8 +490,8 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
       setConsentFor(null);
     }
     if (untouched.current) return true;
-    if (!isWork(latest.current)) { finishDraft("overhype", userId, factId, draftId.current); draftId.current = null; return true; }
-    const id = saveDraft("overhype", userId, factId, draftId.current, { ...latest.current, request: pending.current });
+    if (!isWork(latest.current)) { finishDraft("ai-image", userId, factId, draftId.current); draftId.current = null; return true; }
+    const id = saveDraft("ai-image", userId, factId, draftId.current, { ...latest.current, request: pending.current });
     if (id === null) return false;
     draftId.current = id;
     return true;
@@ -513,7 +508,7 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
   useEffect(() => {
     if (asKept !== opening.asKept) untouched.current = false;
     if (borrowed.current && choices !== opening.choices) {
-      // Changed here, so it is another Overhype: the one opened, and its request, stay the other tab's.
+      // Changed here, so it is another AI Image: the one opened, and its request, stay the other tab's.
       borrowed.current = false;
       draftId.current = null;
       pending.current = null;
@@ -526,10 +521,10 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
   }, [asKept, choices, opening, keep, begun]);
   useEffect(() => registerWork(() => keep(true)), [keep]);
   /**
-   * A request was answered with an Overhype. What was sent is finished with, wherever it is kept, and nothing brings it
+   * A request was answered with an AI Image. What was sent is finished with, wherever it is kept, and nothing brings it
    * back. The page follows it only if it is still on that request: work that has parted from it stays on screen.
    */
-  const madeIt = useCallback((request: OverhypeRequest, attemptId: number) => {
+  const madeIt = useCallback((request: AiImageRequest, attemptId: number) => {
     if (userId) finishRequest(userId, factId, request);
     if (pending.current?.requestId !== request.requestId) {
       void queryClient.invalidateQueries({ queryKey: pictureKeys.options(factId) });
@@ -539,8 +534,8 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
     pending.current = null;
     // Its drawing takes the form's place, from the top of the page.
     window.scrollTo({ top: 0, behavior: "instant" as ScrollBehavior });
-    // Changed while it was being sent: the changes are kept, for an Overhype of their own. Another tab's stay with it.
-    if (borrowed.current || !userId || !draftId.current || !readDraft("overhype", userId, factId, draftId.current)) draftId.current = null;
+    // Changed while it was being sent: the changes are kept, for an AI Image of their own. Another tab's stay with it.
+    if (borrowed.current || !userId || !draftId.current || !readDraft("ai-image", userId, factId, draftId.current)) draftId.current = null;
     borrowed.current = false;
     setUnconfirmed(false);
     setSubmitError(null);
@@ -578,14 +573,14 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
   // A new membership's Hypium still on its way: the page says so, and offers nothing more to buy.
   const arriving = useHypiumArriving() !== null;
   const cost = options.data?.nextIsFree ? "your free AI Image" : "1 Hy";
-  // Members-only looks, as the server answered for this member's next Overhype (Phase 17 plan 3, L4).
+  // Members-only looks, as the server answered for this member's next AI Image (Phase 17 plan 3, L4).
   const lockedIds = options.data?.looks?.locked;
   const lockedLooks = useMemo(() => new Set(lockedIds ?? []), [lockedIds]);
   const chosenLook = looks.data?.find((l) => l.id === lookStyleId) ?? null;
   // Outfits, by the same answer: a chosen one that has become locked stays shown, and holds Make it (Issue #2281).
   const outfitsLocked = options.data?.outfitAccess?.locked === true;
-  const offerOutfits = (o: OutfitOption | null) => setUpgrade({ context: "outfit-overhype", headline: o ? outfitOfferHeadline(o.label) : undefined, spot: o ? outfitSpot(o.id) : OUTFIT_SPOT });
-  // Who the Overhype will show, in the style sample's caption.
+  const offerOutfits = (o: OutfitOption | null) => setUpgrade({ context: "outfit-ai-image", headline: o ? outfitOfferHeadline(o.label) : undefined, spot: o ? outfitSpot(o.id) : OUTFIT_SPOT });
+  // Who the AI Image will show, in the style sample's caption.
   const whoWords = someone ? (drawn.name || "the person you pick") : isPet ? (drawn.name || "your pet") : "you";
 
   // ── "How it works" (plan PLAN_OVERHYPE_GUIDANCE.md): how long a new one in
@@ -692,7 +687,7 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
         setUnconfirmed(false);
         setSubmitError(failureCopy(failure, { fallback: "We couldn't start your AI Image. Try again." }));
         // A members-only look (L1) or outfit (Issue #2281) refused: the offer naming it opens, and what is offered is read again.
-        if (failure.code === "look_members_only") setUpgrade({ context: "look-overhype", headline: chosenLook ? lookOfferHeadline(chosenLook.label) : undefined });
+        if (failure.code === "look_members_only") setUpgrade({ context: "look-ai-image", headline: chosenLook ? lookOfferHeadline(chosenLook.label) : undefined });
         if (failure.code === "outfit_members_only") offerOutfits(outfit);
         if (["look_members_only", "outfit_members_only", "outfit_unavailable"].includes(failure.code ?? "")) void queryClient.invalidateQueries({ queryKey: pictureKeys.options(factId) });
         return;
@@ -731,7 +726,7 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
     setSubmitError(null);
     pending.current = null;
     setUnconfirmed(false);
-    // A new Overhype needs its own confirmation (plan PLAN_OVERHYPE_WHO.md, intent 3).
+    // A new AI Image needs its own confirmation (plan PLAN_OVERHYPE_WHO.md, intent 3).
     setConsentFor(null);
     // The watermark choice is not remembered (decisions.md 2026-11-25).
     setIncludeWatermark(true);
@@ -743,10 +738,10 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
   const loadFailed = options.isError || looks.isError;
 
   // The options say there is nothing to draw (the fact page's flag can be a
-  // moment older): the same not-ready answer, unless an Overhype is already
+  // moment older): the same not-ready answer, unless an AI Image is already
   // under way here, whose progress stays.
   if (options.data && options.data.gags.length === 0 && activeId === null && otherRows.length === 0) {
-    return <OverhypeShell onBack={onBack} signedIn={signedIn}><NotReadyPanel onMakeMeme={onMakeMeme} /></OverhypeShell>;
+    return <AiImageShell onBack={onBack} signedIn={signedIn}><NotReadyPanel onMakeMeme={onMakeMeme} /></AiImageShell>;
   }
 
   // Its cost, once it is known; one whose answer was lost was paid for when it was first sent, if it was.
@@ -763,7 +758,7 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
   );
 
   return (
-    <OverhypeShell onBack={onBack} signedIn={signedIn} foot={showingForm ? makeButton : holding && <div ref={setFoot} />}>
+    <AiImageShell onBack={onBack} signedIn={signedIn} foot={showingForm ? makeButton : holding && <div ref={setFoot} />}>
       <p className="font-display text-xl leading-snug" data-testid="ai-picture-fact">
         <HighlightedFactText template={factText} name={shownName} pronouns={drawn.pronouns} nameIsFallback={fallbackName} />
       </p>
@@ -820,7 +815,7 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
               <BandedExample src={gag.examples.male} alt="An example of this fact as an AI Image, starring someone else" imageClassName="max-h-64 w-auto" />
             </figure>
           )}
-          <AiPictureSelector factId={factId} onPicture={onFinished} />
+          <AiPictureSelector factId={factId} selectedAiImageId={null} onPicture={(p) => onFinished(p.slug)} drawnOnly />
 
           <section className="space-y-2 rounded-md border border-white/10 bg-white/5 p-4" aria-labelledby="ai-picture-how-label" data-testid="ai-picture-how">
             <h2 id="ai-picture-how-label" className="font-display text-lg uppercase tracking-wide">How it works</h2>
@@ -867,12 +862,12 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
                   <p className="text-sm">What name and pronoun should we use?</p>
                   <div className="flex gap-2">
                     <input
-                      {...friendNameField.inputProps}
+                      value={friendName}
+                      onChange={(e) => setFriendName(e.target.value)}
                       maxLength={40}
                       placeholder="Their name"
                       aria-label="Their name"
                       className="min-w-0 flex-1 rounded-md border border-white/20 bg-transparent px-3 py-2 text-sm"
-                      aria-describedby={friendNameField.hint ? "someone-name-hint" : undefined}
                       data-testid="ai-picture-someone-name"
                     />
                     <select
@@ -885,11 +880,10 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
                       {PRONOUN_PRESETS.map((p) => <option key={p} value={p}>{p}</option>)}
                     </select>
                   </div>
-                  <NameFieldHint hint={friendNameField.hint} id="someone-name-hint" />
                 </div>
                 <MyImagePicker
                   key="someone"
-                  photoFor={`overhype.${factId}`}
+                  photoFor={`aiImage.${factId}`}
                   forAi={{ refused }}
                   initialTab={photoTab}
                   onTabChange={setPhotoTab}
@@ -919,7 +913,7 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
             ) : (
               <MyImagePicker
                 key="me"
-                photoFor={`overhype.${factId}`}
+                photoFor={`aiImage.${factId}`}
                 forAi={{ refused }}
                 initialTab={photoTab}
                 onTabChange={setPhotoTab}
@@ -955,27 +949,24 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
               ))}
             </div>
             {isPet && (
-              <div>
-                <div className="flex gap-2">
-                  <input
-                    {...petNameField.inputProps}
-                    maxLength={40}
-                    placeholder="Your pet's name"
-                    aria-label="Your pet's name"
-                    className="min-w-0 flex-1 rounded-md border border-white/20 bg-transparent px-3 py-2 text-sm"
-                    aria-describedby={petNameField.hint ? "pet-name-hint" : undefined}
-                    data-testid="ai-picture-pet-name"
-                  />
-                  <select
-                    value={petPronouns}
-                    onChange={(e) => setPetPronouns(e.target.value)}
-                    aria-label="Your pet's pronouns"
-                    className="rounded-md border border-white/20 bg-secondary px-2 py-2 text-sm"
-                  >
-                    {PRONOUN_PRESETS.map((p) => <option key={p} value={p}>{p}</option>)}
-                  </select>
-                </div>
-                <NameFieldHint hint={petNameField.hint} id="pet-name-hint" />
+              <div className="flex gap-2">
+                <input
+                  value={petName}
+                  onChange={(e) => setPetName(e.target.value)}
+                  maxLength={40}
+                  placeholder="Your pet's name"
+                  aria-label="Your pet's name"
+                  className="min-w-0 flex-1 rounded-md border border-white/20 bg-transparent px-3 py-2 text-sm"
+                  data-testid="ai-picture-pet-name"
+                />
+                <select
+                  value={petPronouns}
+                  onChange={(e) => setPetPronouns(e.target.value)}
+                  aria-label="Your pet's pronouns"
+                  className="rounded-md border border-white/20 bg-secondary px-2 py-2 text-sm"
+                >
+                  {PRONOUN_PRESETS.map((p) => <option key={p} value={p}>{p}</option>)}
+                </select>
               </div>
             )}
           </section>
@@ -997,7 +988,7 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
               step={step("style")} who={whoWords} looks={looks.data} value={lookStyleId} onChange={setLookStyleId}
               locked={lockedLooks}
               freePictureOpensLooks={options.data?.looks?.freePictureOpensLooks === true}
-              onLockedLook={(look) => setUpgrade({ context: "look-overhype", headline: lookOfferHeadline(look.label) })}
+              onLockedLook={(look) => setUpgrade({ context: "look-ai-image", headline: lookOfferHeadline(look.label) })}
             /></div>
           )}
 
@@ -1012,14 +1003,14 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
           <section className="space-y-2">
             <StepHeading
               step={step("shape")}
-              line={<span id="layout-overhype-line">The AI draws your picture in this shape, and your Overhype starts in the same shape.</span>}
+              line={<span id="layout-ai-image-line">The AI draws your picture in this shape, and your Overhype starts in the same shape.</span>}
             >Layout</StepHeading>
-            <AspectRatioToggle value={shape} onChange={setShape} examples={OVERHYPE_LAYOUT_EXAMPLES} descriptionId="layout-overhype-line" />
+            <AspectRatioToggle value={shape} onChange={setShape} examples={AI_IMAGE_LAYOUT_EXAMPLES} descriptionId="layout-ai-image-line" />
           </section>
 
           <section className="space-y-2">
             <StepHeading step={step("watermark")} line="Choose whether your AI Image carries the Overhype.me watermark.">Watermark</StepHeading>
-            <div data-spot="watermark"><WatermarkCheckbox checked={includeWatermark} onChange={setIncludeWatermark} canRemove={canRemoveWatermark} onRequestUpgrade={() => setUpgrade({ context: "watermark-overhype" })} /></div>
+            <div data-spot="watermark"><WatermarkCheckbox checked={includeWatermark} onChange={setIncludeWatermark} canRemove={canRemoveWatermark} onRequestUpgrade={() => setUpgrade({ context: "watermark-ai-image" })} /></div>
             <p className="text-xs text-muted-foreground">Every AI Image carries a small "Made with AI" mark.</p>
           </section>
 
@@ -1034,7 +1025,7 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
               <label className="flex items-start gap-2 text-sm" data-testid="ai-picture-consent">
                 <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} className="mt-1" data-testid="ai-picture-consent-box" />
                 <span>{tick?.[subject]}</span>
-                <HelpTip passage="overhypes#why-do-i-have-to-tick-a-permission-box" label="the permission box" className="mt-0.5" />
+                <HelpTip passage="ai-images#why-do-i-have-to-tick-a-permission-box" label="the permission box" className="mt-0.5" />
               </label>
             )}
             {submitError && <p ref={shownError} role="alert" className="text-sm text-destructive">{submitError}</p>}
@@ -1047,6 +1038,6 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
         </>
       )}
       {upgrade && <UnifiedUpgradeModal open onClose={() => setUpgrade(null)} context={upgrade.context} headline={upgrade.headline} spot={upgrade.spot} />}
-    </OverhypeShell>
+    </AiImageShell>
   );
 }

@@ -520,7 +520,7 @@ export const LEGACY_FIXTURE_ALLOWLIST: readonly TableClassification[] = [
     audience: "drop", // 0121: its default, 'general' (see facts)
     // 0173: what a member's picture delivered and drew; the fixture predates them.
     attemptId: "drop", gagId: "drop", lookStyleId: "drop",
-    // 0177: an Overhype's permalink and visibility; is_public takes its default (private).
+    // 0177: an AI Image's permalink and visibility; is_public takes its default (private).
     permalinkSlug: "drop", isPublic: "drop", markedPath: "drop",
     reactionTotal: "drop", usedInOverhypeAt: "drop", reactionCounts: "drop",
   }),

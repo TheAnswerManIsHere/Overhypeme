@@ -1,5 +1,5 @@
 /**
- * @purpose "Max it"'s two settings (launch Phase 17, plan 3, increment 3): how many times wider and taller a maxed Overhype is, and the allowance. Here, beside the daily limits, so the server enforces exactly what Pricing, the offers and help say. David picks the factor from the factor comparison (Q96) and the allowance from the measured fallback rate (Q97); these are the recommendations he was given until he answers.
+ * @purpose "Max it"'s two settings (launch Phase 17, plan 3, increment 3): how many times wider and taller a maxed AI Image is, and the allowance. Here, beside the daily limits, so the server enforces exactly what Pricing, the offers and help say. David picks the factor from the factor comparison (Q96) and the allowance from the measured fallback rate (Q97); these are the recommendations he was given until he answers.
  */
 
 /** How many times wider and taller a maxed picture is. */

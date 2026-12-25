@@ -15,7 +15,7 @@ If you try to leave with something typed but not saved, we ask first, so nothing
 
 ## What is my profile picture for?
 
-Your profile picture is a photo of your face. It's shown as your picture and stars in the Overhypes and memes you make. Adding one is free.
+Your profile picture is a photo of your face. It's shown as your picture and stars in the AI Images and memes you make. Adding one is free.
 
 Change it on the **Your picture** card under **You**: upload a new one or pick another of your photos. A new profile picture needs one clear face or pet and at least 512 pixels on its shorter side; **Pick from your uploads** shows only the photos that have both. You can also remove it.
 

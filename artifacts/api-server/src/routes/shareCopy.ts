@@ -14,7 +14,7 @@
  * the share content is host-independent.
  *
  * Open to anyone who can view the item (launch Phase 6, increment 2: Q13,
- * signed-out visitors may share public memes and Overhypes). Rate-limited per
+ * signed-out visitors may share public memes and AI Images). Rate-limited per
  * member, or per address when signed out, to keep slug enumeration slow.
  *
  * Supported template variables: {name}, {fact_text}, {permalink}.
@@ -36,7 +36,7 @@ import { renderPersonalized } from "../lib/renderCanonical";
 import { getSiteBaseUrl } from "../lib/siteUrl";
 import { itemAccess, memeItem } from "../lib/memeVisibility";
 import { liveContent } from "../lib/contentVisibility";
-import { overhypeForRequest } from "../lib/overhypes";
+import { aiImageForRequest } from "../lib/aiImages";
 import { withShareMarker } from "../lib/shareOpens";
 
 const router: IRouter = Router();
@@ -64,7 +64,7 @@ function takeBucket(key: string): boolean {
 }
 /**
  * A member is limited per account; a signed-out visitor per address. Anyone
- * who can view a public meme or Overhype may share it (Q13: yes, David,
+ * who can view a public meme or AI Image may share it (Q13: yes, David,
  * 2026-11-30), so the copy is no longer for members only; what each viewer
  * sees is still decided by the privacy rule.
  */
@@ -238,13 +238,13 @@ router.get("/share-copy/:memeId/:platform", async (req: Request, res: Response) 
 });
 
 /**
- * An Overhype's share copy (plan PLAN_PHASE7_OVERHYPES.md §2): the same four
- * buttons and templates, keyed by its `/o/:slug`. `{name}` is the name it was
+ * An AI Image's share copy (plan PLAN_PHASE7_OVERHYPES.md §2): the same four
+ * buttons and templates, keyed by its `/i/:slug`. `{name}` is the name it was
  * drawn with and `{fact_text}` the fact rendered with it. Seen by the same
  * rule as its page: a private one is not found to anyone but its owner and
  * admins, and a deleted one is not found.
  */
-router.get("/share-copy/o/:slug/:platform", async (req: Request, res: Response) => {
+router.get("/share-copy/i/:slug/:platform", async (req: Request, res: Response) => {
   if (!takeBucket(rateKeyFor(req))) { res.status(429).json({ error: "Too many requests" }); return; }
   const slug = String(req.params["slug"] ?? "").trim();
   const platform = String(req.params["platform"] ?? "").trim();
@@ -252,21 +252,21 @@ router.get("/share-copy/o/:slug/:platform", async (req: Request, res: Response) 
     res.status(400).json({ error: `Invalid platform. Expected one of: ${VALID_PLATFORMS.join(", ")}` });
     return;
   }
-  const access = await overhypeForRequest(slug, req);
-  if (access.status !== "viewable") { res.status(404).json({ error: "Overhype not found" }); return; }
-  const o = access.overhype;
-  const permalink = withShareMarker(`${getSiteBaseUrl()}/o/${o.slug}`);
+  const access = await aiImageForRequest(slug, req);
+  if (access.status !== "viewable") { res.status(404).json({ error: "AI Image not found" }); return; }
+  const o = access.aiImage;
+  const permalink = withShareMarker(`${getSiteBaseUrl()}/i/${o.slug}`);
   await respondShareCopy(res, platform as ShareIntentPlatform, {
     name: o.drawnAs?.name || o.ownerName || "Someone",
     fact_text: o.factText,
     permalink,
-  }, "overhype");
+  }, "ai_image");
 });
 
 /** The two templates that name what is shared, per kind. */
 const NAMING_TEMPLATES = {
   meme: { emailSubject: T.emailSubjectTemplate, webShareTitle: T.webShareTitleTemplate },
-  overhype: { emailSubject: T.overhypeEmailSubjectTemplate, webShareTitle: T.overhypeWebShareTitleTemplate },
+  ai_image: { emailSubject: T.aiImageEmailSubjectTemplate, webShareTitle: T.aiImageWebShareTitleTemplate },
 } as const;
 type CopyKind = keyof typeof NAMING_TEMPLATES;
 

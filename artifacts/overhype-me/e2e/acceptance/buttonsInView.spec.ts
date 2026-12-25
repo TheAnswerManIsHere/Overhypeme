@@ -17,7 +17,7 @@ import { fact, item, KINDS, sql } from "./sharingKit";
 import { makeAccount } from "./walkRemovalsKit";
 import {
   EVERY_SHAPE, LARGER, LONG_FACT, LONG_NAME, PHONES, SCREENS, at, expect, factSaying, footOf, hasTabBar, hiddenBy, inViewOnOpening, isWhole,
-  longerThanTheScreen, mainButtons, moreBelow, offers, OFFERS, builtOnAnOverhype, opens, picture, reachRelated, relatedFacts, saysThereIsMore, scrollTo, signs, sitOnTheTabBar, withdrawFact,
+  longerThanTheScreen, mainButtons, moreBelow, offers, OFFERS, builtOnAnAiImage, opens, picture, reachRelated, relatedFacts, saysThereIsMore, scrollTo, signs, sitOnTheTabBar, withdrawFact,
 } from "./buttonsInViewKit";
 
 // Accounts, facts and items of each test's own, so the tests may run side by side.
@@ -67,11 +67,11 @@ test("the same for whoever is looking: another member, and its maker with it pub
   const owner = makeAccount(sql, "legendary");
   const other = makeAccount(sql, "free");
   const items = KINDS.flatMap((k) => [item(k, { owner }), item(k, { owner, isPublic: false })]);
-  const withdrawn = item("overhype", { owner });
+  const withdrawn = item("ai_image", { owner });
   withdrawFact(withdrawn);
   const noFact = item("meme", { owner });
   withdrawFact(noFact);
-  const alone = [["a meme built on an Overhype", builtOnAnOverhype(item("meme", { owner }))], ["a meme whose fact is gone", noFact]] as const;
+  const alone = [["a meme built on an Overhype", builtOnAnAiImage(item("meme", { owner }))], ["a meme whose fact is gone", noFact]] as const;
   await obligation("PI-1", async () => {
     for (const screen of ["phone", "small"] as const) {
       const [mine, theirs] = [await at(browser, screen, { as: owner }), await at(browser, screen, { as: other })];
@@ -198,7 +198,7 @@ test("on a phone held upright, a meme's or an Overhype's whole picture is on scr
 test("on every device those pages show a fade and an arrow while there is more below, and not at the end, with a bar or without", async ({ browser }) => {
   const owner = makeAccount(sql, "legendary");
   const items = KINDS.map((k) => item(k, { owner }));
-  const withdrawn = item("overhype", { owner });
+  const withdrawn = item("ai_image", { owner });
   withdrawFact(withdrawn);
   const id = fact();
   await obligation("PI-5", async () => {
@@ -329,7 +329,7 @@ test("each button does what it did, for the same people, and asks for the same t
   const owner = makeAccount(sql, "legendary");
   const mine = KINDS.map((k) => item(k, { owner, isPublic: false }));
   const theirs = KINDS.map((k) => item(k));
-  const withdrawn = item("overhype", { owner });
+  const withdrawn = item("ai_image", { owner });
   withdrawFact(withdrawn);
   const id = fact();
   await obligation("MNC-2", async () => {
@@ -394,8 +394,8 @@ test("on a computer or a tablet the meme and Overhype pages keep their two colum
         const buttons = await allInView(page, OFFERS.visitor, what);
         const p = await boxOf(picture(page));
         for (const b of await buttons.all()) expect((await boxOf(b)).x, `${what}: beside the picture`).toBeGreaterThanOrEqual(p.x + p.width);
-        if (i.kind === "overhype") {
-          const words = page.getByTestId("overhype-fact");
+        if (i.kind === "ai_image") {
+          const words = page.getByTestId("ai-image-fact");
           await expect(words).toContainText("demanded a recount");
           expect((await boxOf(words)).x, `${what}: the fact is beside the picture too`).toBeGreaterThanOrEqual(p.x + p.width);
         }
@@ -415,7 +415,7 @@ test("tabbing reaches the buttons in the page's order, and what has focus is nev
         const what = `${link.split("/")[1]}, ${screen}`;
         await opens(page, link);
         const onFact = link.startsWith("/facts");
-        const buttons = await offers(page, onFact ? OFFERS.fact : OFFERS.maker[link.startsWith("/m/") ? "meme" : "overhype"].public, what);
+        const buttons = await offers(page, onFact ? OFFERS.fact : OFFERS.maker[link.startsWith("/m/") ? "meme" : "ai_image"].public, what);
         // What a reader meets before the buttons and after them, down the page.
         const [before, after] = [page.locator("main").getByRole("button", { name: /full screen|picture large/i }).first(), page.locator("main").getByRole("button", { name: onFact ? /^community/i : /^download$/i }).first()];
         await expect(after).toBeAttached();

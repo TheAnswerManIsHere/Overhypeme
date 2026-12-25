@@ -22,16 +22,16 @@ import { usersTable } from "./auth";
  * `picture:<attempt id>` (migration 0173, plan §2).
  */
 /**
- * `picture_removed_return` (migration 0231; Phase 17 plan 1, Amendment 1, C): a delivered Overhype's credit
+ * `picture_removed_return` (migration 0231; Phase 17 plan 1, Amendment 1, C): a delivered AI Image's credit
  * returned to the lot it was spent from, once, when a decision removes the picture itself. Same ref as the
  * spend, so `(kind, ref, lot)` makes it once per spend. A kind of its own, because migration 0173 refuses a
  * `picture_return` for a delivered picture, and a line of its own on the statement, dated at removal.
  */
 /**
  * `redo_grant` (migration 0236; Phase 17 plan 2, increment 3, C): a Legendary member's monthly redo, a lot of
- * 1 Hy granted when they return an Overhype, ref `redo:<user id>:<membership month start>`, so `(kind, ref,
+ * 1 Hy granted when they return an AI Image, ref `redo:<user id>:<membership month start>`, so `(kind, ref,
  * lot)` makes it once per membership month. Only this kind carries the four redo columns: the returned
- * Overhype, the member's request id, and the lot's funding and Stripe mode, fixed at the grant
+ * AI Image, the member's request id, and the lot's funding and Stripe mode, fixed at the grant
  * (`credit_ledger_redo_shape_check`).
  */
 /**
@@ -63,7 +63,7 @@ export const creditLedgerTable = pgTable("credit_ledger", {
   /** Who it was, with no foreign key: an admin's own deletion changes no ledger row; `actorLabel` is what is shown. */
   actorId: varchar("actor_id"),
   actorLabel: text("actor_label"),
-  /** A redo's returned Overhype (`user_ai_images.id`), no foreign key: it outlives the picture. Redo only. */
+  /** A redo's returned AI Image (`user_ai_images.id`), no foreign key: it outlives the picture. Redo only. */
   redoImageId: bigint("redo_image_id", { mode: "number" }),
   /** A redo's request id, so a retry is answered with the original success. Redo only. */
   redoRequestId: varchar("redo_request_id", { length: 64 }),

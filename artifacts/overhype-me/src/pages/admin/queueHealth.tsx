@@ -337,12 +337,12 @@ export default function AdminQueueHealth() {
         )}
 
         {/* Friend's photos (plan PLAN_OVERHYPE_WHO.md, C3): each is used for one
-            Overhype and then deleted. Said in words, failures included. */}
+            AI Image and then deleted. Said in words, failures included. */}
         {data.friendPhotos && (
           <section className="flex flex-col gap-1" data-testid="friend-photos">
             <h2 className="text-sm font-semibold">Friend's photos</h2>
             <p className={`text-xs ${data.friendPhotos.failing > 0 ? "text-amber-700" : "text-muted-foreground"}`}>
-              {data.friendPhotos.open} still open for their Overhype; {data.friendPhotos.awaitingCleanup} closed and waiting to be deleted
+              {data.friendPhotos.open} still open for their AI Image; {data.friendPhotos.awaitingCleanup} closed and waiting to be deleted
               {data.friendPhotos.failing > 0 ? `; ${data.friendPhotos.failing} failed to delete at least once and ${data.friendPhotos.failing === 1 ? "is" : "are"} retried every minute` : ""}.
             </p>
           </section>
@@ -355,7 +355,7 @@ export default function AdminQueueHealth() {
           <section className="flex flex-col gap-1" data-testid="engine-cleanup">
             <h2 className="text-sm font-semibold">Members' photos held by our image service (fal.ai)</h2>
             <p className="text-xs text-muted-foreground">
-              To draw an Overhype, we send a copy of the member's photo to fal.ai, the service that runs our image
+              To draw an AI Image, we send a copy of the member's photo to fal.ai, the service that runs our image
               models. fal.ai also keeps a record of each drawing request, which includes the photo and the pictures it
               drew. We delete both at fal.ai once they are no longer needed, so no member's photo is left there. A
               cleanup runs every 5 minutes.
@@ -365,7 +365,7 @@ export default function AdminQueueHealth() {
               hour, or the "waiting to be deleted" numbers keep growing, the cleanup has stalled and needs looking at.
             </p>
             <p className={`text-xs ${data.engineCleanup.filesFailing > 0 ? "text-amber-700" : "text-muted-foreground"}`}>
-              <strong>Copies of members' photos sent to fal.ai:</strong> {data.engineCleanup.filesInUse} still needed (an Overhype is still being drawn from it, or it was sent for a photo check and is kept for up to 3 days),{" "}
+              <strong>Copies of members' photos sent to fal.ai:</strong> {data.engineCleanup.filesInUse} still needed (an AI Image is still being drawn from it, or it was sent for a photo check and is kept for up to 3 days),{" "}
               {data.engineCleanup.filesWaiting} no longer needed and waiting to be deleted, {data.engineCleanup.filesCleaned} deleted so far
               {data.engineCleanup.filesFailing > 0 ? `; ${data.engineCleanup.filesFailing} could not be deleted yet; we try again every 10 minutes` : ""}.
             </p>

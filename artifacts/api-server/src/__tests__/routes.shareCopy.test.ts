@@ -103,7 +103,7 @@ before(async () => {
   for (const key of [
     "share_copy_twitter_template", "share_copy_twitter_hashtags", "share_copy_email_subject_template",
     "share_copy_email_body_template", "share_copy_web_share_title_template", "share_copy_web_share_text_template",
-    "share_copy_overhype_email_subject_template", "share_copy_overhype_web_share_title_template",
+    "share_copy_ai_image_email_subject_template", "share_copy_ai_image_web_share_title_template",
   ]) {
     await db
       .insert(adminConfigTable)

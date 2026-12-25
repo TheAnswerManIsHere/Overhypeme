@@ -58,12 +58,12 @@ describe("ImageCard: screen-size copies (Issue #2017)", () => {
     expect(screen.getByTestId("tile-modal").querySelector("img")!.getAttribute("src")).toBe(src);
   });
 
-  it("a meme's and an Overhype's tile draws its tile copy (Phase 2)", () => {
+  it("a meme's and an AI Image's tile draws its tile copy (Phase 2)", () => {
     const { unmount } = render(<ImageCard src="/api/memes/abc/image" alt="Meme" href="/m/abc" noun="meme" />);
     expect(screen.getByTestId("tile-picture").getAttribute("src")).toBe("/api/memes/abc/image?size=tile");
     unmount();
-    render(<ImageCard src="/api/overhypes/xyz/image" alt="Overhype" href="/o/xyz" noun="Overhype" />);
-    expect(screen.getByTestId("tile-picture").getAttribute("src")).toBe("/api/overhypes/xyz/image?size=tile");
+    render(<ImageCard src="/api/ai-images/xyz/image" alt="AI Image" href="/i/xyz" noun="AI Image" />);
+    expect(screen.getByTestId("tile-picture").getAttribute("src")).toBe("/api/ai-images/xyz/image?size=tile");
   });
 });
 
@@ -168,11 +168,11 @@ describe("ImageCard: the menu", () => {
 describe("ImageCard: the one delete confirmation", () => {
   it("Delete asks in a dialog with the kind's words; Cancel deletes nothing; Delete deletes", async () => {
     const onDelete = vi.fn(() => Promise.resolve());
-    render(<ImageCard src="/x.jpg" href="/o/x" noun="Overhype" onDelete={onDelete} deleteKind="overhype" />);
-    fireEvent.click(screen.getByLabelText("More for this Overhype"));
+    render(<ImageCard src="/x.jpg" href="/i/x" noun="AI Image" onDelete={onDelete} deleteKind="ai_image" />);
+    fireEvent.click(screen.getByLabelText("More for this AI Image"));
     fireEvent.click(screen.getByTestId("tile-menu-delete"));
     const dialog = screen.getByTestId("delete-confirm");
-    expect(dialog.textContent).toContain("Delete this Overhype?");
+    expect(dialog.textContent).toContain("Delete this AI Image?");
     expect(dialog.textContent).toContain("Recently deleted");
     expect(dialog.textContent).toContain("30 days");
     expect(dialog.textContent).toContain("Its Hypium is not returned.");
@@ -180,7 +180,7 @@ describe("ImageCard: the one delete confirmation", () => {
     expect(onDelete).not.toHaveBeenCalled();
     await waitFor(() => expect(screen.queryByTestId("delete-confirm")).toBeNull());
 
-    fireEvent.click(screen.getByLabelText("More for this Overhype"));
+    fireEvent.click(screen.getByLabelText("More for this AI Image"));
     fireEvent.click(screen.getByTestId("tile-menu-delete"));
     fireEvent.click(screen.getByTestId("delete-confirm-delete"));
     await waitFor(() => expect(onDelete).toHaveBeenCalledTimes(1));
@@ -207,7 +207,7 @@ describe("deleteConfirmCopy", () => {
     expect(meme.restore).toBe("You can restore it from Recently deleted in your Library for 30 days.");
     expect(meme.extra.join(" ")).toMatch(/up to a day/);
     expect(meme.extra.join(" ")).not.toMatch(/\bHy\b|Hypium/);
-    expect(deleteConfirmCopy("overhype").extra).toContain("Its Hypium is not returned.");
+    expect(deleteConfirmCopy("ai_image").extra).toContain("Its Hypium is not returned.");
     expect(deleteConfirmCopy("photo").extra.join(" ")).not.toMatch(/\bHy\b|Hypium|up to a day|leaves Overhype/);
     expect(deleteConfirmCopy("photo", { windowDays: 14 }).restore).toContain("14 days");
   });

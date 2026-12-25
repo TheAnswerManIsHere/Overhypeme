@@ -480,7 +480,7 @@ function scheduleCostLedger() {
   });
 }
 
-// Every five minutes (Phase 17 plan 1, increment 6c): the Activity feed's entries for credits, Overhypes and
+// Every five minutes (Phase 17 plan 1, increment 6c): the Activity feed's entries for credits, AI Images and
 // membership, read from the permanent record after commit (lib/activityPass.ts). Safe on several instances at
 // once: every entry has its occurrence identity, and the watermark only moves forward.
 function scheduleActivityPass() {

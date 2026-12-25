@@ -1,6 +1,6 @@
 /**
  * The screen-size copy backfill for one kind (plan docs/plans/PLAN_SCREEN_SIZE_COPIES.md, *Backfill*;
- * Issue #2017): `member_upload` (the default, Phase 1), `meme_bake` or `overhype` (Phase 2). A dry run
+ * Issue #2017): `member_upload` (the default, Phase 1), `meme_bake` or `ai_image` (Phase 2). A dry run
  * counts and estimates only, and writes nothing. The write pass starts that kind's conversion (from then on
  * its trigger, the hourly sweep and read-triggered repair cover every picture of the kind, not only those
  * stored since its release) and makes every missing copy through the write order. Run a kind's write pass
@@ -18,7 +18,7 @@ import { fileURLToPath } from "node:url";
 import { backfill, dryRun } from "../src/lib/pictureCopies/work.js";
 import type { SourceKind } from "../src/lib/pictureCopies/sizes.js";
 
-const KINDS: readonly SourceKind[] = ["member_upload", "meme_bake", "overhype"];
+const KINDS: readonly SourceKind[] = ["member_upload", "meme_bake", "ai_image"];
 
 async function main(): Promise<void> {
   const k = process.argv.indexOf("--kind");

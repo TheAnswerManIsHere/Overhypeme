@@ -9,7 +9,7 @@ import { enqueueJob, registerJobHandler, terminalFailure, JOB_PRIORITY, RESUMES_
 import { queueStoredFileDeletions, cleanUpQueuedFiles } from "../storedFileDeletions";
 import { logger } from "../logger";
 import { MEMBER_PICTURE_IMAGE_TYPE } from "../memberPictures/settlement";
-import { makeCopiesOf, memeEligibleSql, outstandingSizes, overhypeEligibleSql, sourceOf, uploadEligibleSql, type CopyOutcome } from "./maker";
+import { makeCopiesOf, memeEligibleSql, outstandingSizes, aiImageEligibleSql, sourceOf, uploadEligibleSql, type CopyOutcome } from "./maker";
 import { objectExists, storedMemePath } from "./memeFile";
 import { APPLICABLE_SIZES, GENERATED_KINDS, ruleFor, type SourceKind } from "./sizes";
 
@@ -35,7 +35,7 @@ export function memeBakePathSql(alias: string, ext: "jpg" | "png" = "jpg"): Retu
 
 /**
  * Every source of a kind, as rows (`path`, `created_at`, `eligible`), optionally narrowed to one row by its
- * key (an upload's path; a meme's or an Overhype's id). A meme's source here is its baked file; a meme stored
+ * key (an upload's path; a meme's or an AI Image's id). A meme's source here is its baked file; a meme stored
  * before recipes has no one path SQL can name, so `legacyMemes` lists those and storage says where each file is.
  */
 function sourcesSql(kind: SourceKind, key?: string): ReturnType<typeof sql> {
@@ -46,8 +46,8 @@ function sourcesSql(kind: SourceKind, key?: string): ReturnType<typeof sql> {
     case "meme_bake":
       return sql`SELECT ${memeBakePathSql("m")} AS path, m.created_at, ${memeEligibleSql("m")} AS eligible
         FROM memes m WHERE m.baked_at IS NOT NULL ${key !== undefined ? sql`AND m.id = ${Number(key)}` : sql``}`;
-    case "overhype":
-      return sql`SELECT coalesce(o.marked_path, o.storage_path) AS path, o.created_at, ${overhypeEligibleSql("o")} AS eligible
+    case "ai_image":
+      return sql`SELECT coalesce(o.marked_path, o.storage_path) AS path, o.created_at, ${aiImageEligibleSql("o")} AS eligible
         FROM user_ai_images o WHERE o.image_type = ${MEMBER_PICTURE_IMAGE_TYPE} ${key !== undefined ? sql`AND o.id = ${Number(key)}` : sql``}`;
   }
 }

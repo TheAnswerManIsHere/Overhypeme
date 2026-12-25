@@ -1,5 +1,5 @@
 /**
- * @purpose The privacy rule for member-made items: who may see a meme or an Overhype, per row (`itemAccess`; its byte-path form `itemByteAccess`; its audience half `canViewMeme`) and as the SQL filter every public listing uses (`publiclyListable`). One rule for both kinds (decisions.md 2026-11-28, Q21: 2; plan docs/plans/PLAN_PHASE6_THE_LOOP.md §1). Every surface that can reach someone other than an item's owner is listed in `__tests__/phase6.privacyRule.test.ts`, which proves the rule on each.
+ * @purpose The privacy rule for member-made items: who may see a meme or an AI Image, per row (`itemAccess`; its byte-path form `itemByteAccess`; its audience half `canViewMeme`) and as the SQL filter every public listing uses (`publiclyListable`). One rule for both kinds (decisions.md 2026-11-28, Q21: 2; plan docs/plans/PLAN_PHASE6_THE_LOOP.md §1). Every surface that can reach someone other than an item's owner is listed in `__tests__/phase6.privacyRule.test.ts`, which proves the rule on each.
  * @subsystem studio
  */
 import type { Request } from "express";
@@ -38,14 +38,14 @@ function isAdmin(req: Request): boolean {
 /**
  * An item's audience plus its state: what the rule decides from. Every field
  * is required, so a caller that did not select one fails to compile rather
- * than skipping that part of the rule; `memeItem` and `overhypeItem` build it.
+ * than skipping that part of the rule; `memeItem` and `aiImageItem` build it.
  */
 export interface ItemState extends MemeVisibility {
   /** `liveContent`: not deleted by its owner, and its owner's account is not being deleted. */
   isLive: boolean;
-  /** A meme's moderation status; anything but `live` is not found to everyone, admins included, so a viewable public item is the same for every viewer. Null for an Overhype, which has none. */
+  /** A meme's moderation status; anything but `live` is not found to everyone, admins included, so a viewable public item is the same for every viewer. Null for an AI Image, which has none. */
   status: string | null;
-  /** An Overhype's fact must be active. Null for a meme, which has its own life once baked. */
+  /** An AI Image's fact must be active. Null for a meme, which has its own life once baked. */
   factIsActive: boolean | null;
   /**
    * Restricted by a report (launch Phase 9, increment 2; `rowRestricted`):
@@ -61,8 +61,8 @@ export function memeItem(m: { isPublic: boolean; createdById: string | null; isL
   return { isPublic: m.isPublic, createdById: m.createdById, isLive: m.isLive, status: m.status, factIsActive: null, restricted: m.restricted };
 }
 
-/** An Overhype, as the rule reads it. */
-export function overhypeItem(o: { isPublic: boolean; ownerId: string; isLive: boolean; factIsActive: boolean; restricted: boolean }): ItemState {
+/** An AI Image, as the rule reads it. */
+export function aiImageItem(o: { isPublic: boolean; ownerId: string; isLive: boolean; factIsActive: boolean; restricted: boolean }): ItemState {
   return { isPublic: o.isPublic, createdById: o.ownerId, isLive: o.isLive, status: null, factIsActive: o.factIsActive, restricted: o.restricted };
 }
 
@@ -71,7 +71,7 @@ export function overhypeItem(o: { isPublic: boolean; ownerId: string; isLive: bo
  *   - `viewable`  — show it;
  *   - `private`   — it is live and private and the caller is not its audience;
  *   - `removed`   — the caller is its audience, but it is no longer live;
- *   - `retained`  — an Overhype whose fact is off the site (deactivated, or
+ *   - `retained`  — an AI Image whose fact is off the site (deactivated, or
  *                   held or restricted by a report), asked for by its own
  *                   owner while it is live and not itself restricted: theirs to
  *                   open, download and delete, and to no one else, admins
@@ -82,7 +82,7 @@ export function overhypeItem(o: { isPublic: boolean; ownerId: string; isLive: bo
  *   - `not_found` — missing, held by moderation (to every viewer, admins
  *                   included: quarantine has no viewer and no release path,
  *                   docs/ai-context/legal-safety-moderation.md), a private item
- *                   that is no longer live, or an Overhype whose fact is not live
+ *                   that is no longer live, or an AI Image whose fact is not live
  *                   to anyone but its owner.
  *
  * Because no exception admits anyone to a held item, `viewable` on a public
@@ -94,7 +94,7 @@ export function overhypeItem(o: { isPublic: boolean; ownerId: string; isLive: bo
  * (#591; David, 2026-11-21), so a slug or id guess learns nothing; and keep
  * every response that is not a viewable public item out of the edge cache
  * (`setNoStore`). What each route does with `removed` is its own (a meme's
- * page says "removed"; an Overhype's says "not found").
+ * page says "removed"; an AI Image's says "not found").
  */
 export type ItemAccess = "viewable" | "private" | "removed" | "retained" | "not_found";
 
@@ -119,7 +119,7 @@ export function itemAccess(item: ItemState | null | undefined, req: Request): It
 /**
  * A meme looked up by its permalink slug and judged for this request: its id
  * (null when there is no such meme) and what the viewer may do with it. The
- * meme counterpart of `overhypeForRequest`, for the share routes.
+ * meme counterpart of `aiImageForRequest`, for the share routes.
  */
 export async function memeForRequest(slug: string, req: Request): Promise<{ id: number | null; access: ItemAccess }> {
   const [meme] = await db
@@ -141,26 +141,26 @@ export function itemByteAccess(item: ItemState | null | undefined, req: Request)
 /**
  * The rule as a WHERE clause: the rows anyone may see in a public listing.
  * Public, live (its owner has not deleted it and is not leaving), and, for a
- * meme, not held by moderation. An Overhype's fact is the listing's own join;
- * a listing of Overhypes adds `factsTable.isActive`.
+ * meme, not held by moderation. An AI Image's fact is the listing's own join;
+ * a listing of AI Images adds `factsTable.isActive`.
  */
 export function publiclyListable(table: typeof memesTable | typeof userAiImagesTable): SQL {
   return and(
     eq(table.isPublic, true),
     liveContent(table),
     table === memesTable ? eq(memesTable.status, "live") : undefined,
-    rowNotRestricted(table === memesTable ? "meme" : "overhype"),
+    rowNotRestricted(table === memesTable ? "meme" : "ai_image"),
   )!;
 }
 
 /**
- * The rule as SQL for an Overhype read by its own owner: `itemAccess` answers
+ * The rule as SQL for an AI Image read by its own owner: `itemAccess` answers
  * them "viewable" or "retained" exactly when it is live and not itself
  * restricted, whatever its visibility and whatever its fact's state (Phase 17
- * plan 1, Amendment 1). Read where an owner's own list links to Overhype pages
+ * plan 1, Amendment 1). Read where an owner's own list links to AI Image pages
  * (the credit statement, #1491), so a link never leads to "not found"; change
  * it with `itemAccess`.
  */
-export function overhypeOpenableByOwner(): SQL<boolean> {
-  return sql<boolean>`(${liveContent(userAiImagesTable)} AND ${rowNotRestricted("overhype")})`;
+export function aiImageOpenableByOwner(): SQL<boolean> {
+  return sql<boolean>`(${liveContent(userAiImagesTable)} AND ${rowNotRestricted("ai_image")})`;
 }

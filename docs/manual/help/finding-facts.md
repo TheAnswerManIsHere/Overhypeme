@@ -21,7 +21,7 @@ Your Library holds everything you've made, liked and saved, with one tab for eac
 
 Open your [Library](https://overhype.me/library) from the main menu. The tabs are:
 
-- **My Overhypes**: pictures of you, a friend or your pet drawn into a fact.
+- **My AI Images**: pictures of you, a friend or your pet drawn into a fact.
 - **My Memes**: memes you've made. A **Private** label marks a private one.
 - **My Photos**: photos you've uploaded, ready to reuse. The one marked Profile is your profile picture.
 - **Liked Facts**, **Submissions**, **Search History** and **Recently Deleted**.
@@ -36,10 +36,10 @@ Use the **Facts** and **Comments** buttons to switch between the two, and search
 
 ## What is Recently Deleted?
 
-When you delete a meme, photo or Overhype it moves here first, out of sight of everyone else. Choose **Restore** to bring it back, or **Delete** to remove it for good, which can't be undone.
+When you delete a meme, photo or AI Image it moves here first, out of sight of everyone else. Choose **Restore** to bring it back, or **Delete** to remove it for good, which can't be undone.
 
 ## What is the Activity feed?
 
-Your Activity feed tells you what happened to what you sent us and to the things you made: a fact or comment approved or declined (with any note from the team), a report you made received and decided, people reacting to your fact, meme or Overhype, someone commenting on your fact, someone making a meme from your fact, your fact, meme or Overhype hidden while we review a report about it, removed, or back on the site, and the fact behind your Overhype taken off the site or put back. Reactions are grouped per item per day and never say who reacted. Unread updates are marked, and **Mark all read** clears them. Open it from **Activity** in the main menu.
+Your Activity feed tells you what happened to what you sent us and to the things you made: a fact or comment approved or declined (with any note from the team), a report you made received and decided, people reacting to your fact, meme or AI Image, someone commenting on your fact, someone making a meme from your fact, your fact, meme or AI Image hidden while we review a report about it, removed, or back on the site, and the fact behind your AI Image taken off the site or put back. Reactions are grouped per item per day and never say who reacted. Unread updates are marked, and **Mark all read** clears them. Open it from **Activity** in the main menu.
 
 Some items in your Library may say **Hidden while we review a report**. See [Reporting something](reporting.md#what-if-something-of-mine-was-reported) for what that means.

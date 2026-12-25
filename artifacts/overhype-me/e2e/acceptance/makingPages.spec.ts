@@ -16,7 +16,7 @@ import { boxOf } from "../helpers/box";
 import { seedIdentity } from "../helpers/identity";
 import { navigateInApp, startSentryFeedback } from "../helpers/sentryFeedback";
 import {
-  COMPUTER, FACT, PAGES, PHONE, SIDEWAYS, SMALL_PHONE, SOON, closePage, expectCueAllAlong, expectCues, footCue, gag, makeIt, makeMeme, memePage, open, overhypePage, pageY,
+  COMPUTER, FACT, PAGES, PHONE, SIDEWAYS, SMALL_PHONE, SOON, closePage, expectCueAllAlong, expectCues, footCue, gag, makeIt, makeMeme, memePage, open, aiImagePage, pageY,
   picture, preview, scrollerOf, serveMaking, signIn, swipe, swipeAt, tappableAcross, toFoot,
 } from "./makingPagesKit";
 
@@ -48,7 +48,7 @@ test("a member's row, panel, list and dialog show a fade and an arrow exactly wh
   await obligation("PI-1", async () => {
     // A row: the Library's tabs.
     await page.goto("/library");
-    const tabs = page.getByRole("button", { name: /my overhypes/i }).first();
+    const tabs = page.getByRole("button", { name: /my ai images/i }).first();
     await expectCueAllAlong(page, await scrollerOf(tabs, "x"), "x", "the Library's tabs");
     // A panel: help, over a page.
     await page.goto("/support");
@@ -378,12 +378,12 @@ test("while Make my meme cannot be pressed one line beside it says why, and the 
 test("Make it says what it costs, or that it is free, and is there only while there is something to make", async ({ page }) => {
   await signIn(page);
   const stubs = await serveMaking(page);
-  await open(page, overhypePage);
+  await open(page, aiImagePage);
   await obligation("PI-7", async () => {
     await expect(makeIt(page)).toBeInViewport({ ratio: 1 });
     await expect(makeIt(page)).toHaveText(/make it\W+1 Hy/i);
     stubs.set({ nextIsFree: true });
-    await open(page, overhypePage);
+    await open(page, aiImagePage);
     await expect(makeIt(page)).toHaveText(/make it\W+.*free/i);
     await makeIt(page).click();
     await expect(id(page, "ai-picture-drawing-progress")).toBeVisible();
@@ -491,10 +491,10 @@ test("signed out, every make button goes to Create account without passing throu
   await page.route(/\/api\/memes\/shared-one(\?.*)?$/, (r) => json(r, memeDetail({ id: 1, factId: FACT, permalinkSlug: "shared-one", factText: "Alex out-lifted the forklift." })));
   await page.route(/\/api\/memes\/shared-one\/image/, (r) => r.fulfill({ status: 200, contentType: "image/svg+xml", body: picture(1200, 630) }));
   const card = page.locator(`[data-testid="hero-fact-card"][data-fact-id="${FACT}"]`);
-  const ways: Array<[string, string, "meme" | "overhype", () => Promise<void>]> = [
-    ["a card's Overhype me", "/goat", "overhype", async () => { await id(page, "fact-card-overhype").first().click(); }],
-    ["the button under a card's comments", "/goat", "overhype", async () => { await card.getByTitle("Comments").click(); await page.getByRole("button", { name: /make an overhype of this/i }).click(); }],
-    ["the fact page's Overhype me", `/facts/${FACT}`, "overhype", async () => { await id(page, "fact-overhype-me").click(); }],
+  const ways: Array<[string, string, "meme" | "ai-image", () => Promise<void>]> = [
+    ["a card's Overhype me", "/goat", "ai-image", async () => { await id(page, "fact-card-overhype").first().click(); }],
+    ["the button under a card's comments", "/goat", "ai-image", async () => { await card.getByTitle("Comments").click(); await page.getByRole("button", { name: /make an overhype of this/i }).click(); }],
+    ["the fact page's Overhype me", `/facts/${FACT}`, "ai-image", async () => { await id(page, "fact-overhype-me").click(); }],
     ["a shared meme's Make your own", "/m/shared-one", "meme", async () => { await page.getByRole("link", { name: /make your own/i }).first().click(); }],
   ];
   await obligation("PI-10", async () => {
@@ -517,13 +517,13 @@ test("the making pages' own addresses still work, with what they name, and signe
   await signIn(page);
   await serveMaking(page, { gags: [gag(1), gag(2)] });
   await obligation("MNC-2", async () => {
-    await page.goto(`${overhypePage}?gag=2`);
+    await page.goto(`${aiImagePage}?gag=2`);
     await expect(id(page, "ai-picture-gag").nth(1)).toHaveAttribute("aria-current", "true");
-    await page.goto(`${overhypePage}?who=someone`);
+    await page.goto(`${aiImagePage}?who=someone`);
     await expect(id(page, "ai-picture-who-someone")).toHaveAttribute("aria-checked", "true");
-    await page.goto(`${overhypePage}?attempt=5`);
+    await page.goto(`${aiImagePage}?attempt=5`);
     await expect(id(page, "ai-picture-drawing-progress")).toBeVisible();
-    for (const [address, reason] of [[memePage, /to make your own meme/i], [`${overhypePage}?who=someone`, /to create an overhype/i]] as const) {
+    for (const [address, reason] of [[memePage, /to make your own meme/i], [`${aiImagePage}?who=someone`, /to create an overhype/i]] as const) {
       await visitor.goto(address);
       await visitor.waitForURL((u) => u.pathname === "/signup" && u.searchParams.get("from") === address);
       await expect(visitor.getByText(reason)).toBeVisible();
@@ -544,7 +544,7 @@ test("the making pages' own addresses still work, with what they name, and signe
 
 test("signed out, asking to Overhype a fact with nothing to draw says so and offers a meme", async ({ page }) => {
   await seedIdentity(page);
-  await serveMaking(page, { canOverhype: false });
+  await serveMaking(page, { canDrawAiImage: false });
   await obligation("MNC-4", async () => {
     for (const [from, button] of [["/goat", "fact-card-overhype"], [`/facts/${FACT}`, "fact-overhype-me"]] as const) {
       await page.goto(from);
@@ -602,7 +602,7 @@ test("Someone Else in the meme builder asks for pronouns only when the fact's wo
   await signIn(page);
   await serveMaking(page);
   let text = "";
-  await page.route(new RegExp(`/api/facts/${FACT}$`), (r) => json(r, factDetail({ id: FACT, text, canOverhype: true })));
+  await page.route(new RegExp(`/api/facts/${FACT}$`), (r) => json(r, factDetail({ id: FACT, text, canDrawAiImage: true })));
   await obligation("PI-11", async () => {
     for (const [words, asks] of [
       ["Time waits for no one. Unless that person is {NAME}.", false],
@@ -624,7 +624,7 @@ test("Someone Else in the meme builder asks for pronouns only when the fact's wo
 test("the Overhype page asks for a friend's name and pronouns whatever the fact's words", async ({ page }) => {
   await signIn(page);
   await serveMaking(page, { text: "Time waits for no one. Unless that person is {NAME}." });
-  await page.goto(overhypePage);
+  await page.goto(aiImagePage);
   await obligation("MNC-7", async () => {
     await id(page, "ai-picture-who-someone").click();
     await expect(id(page, "ai-picture-someone-name")).toBeVisible();
@@ -656,7 +656,7 @@ test("interpretations are side by side on a phone, each whole with an EXAMPLE ba
       stubs.set({ gags: shapes.slice(0, many).map(([w, h], i) => gag(i + 1, w, h)) });
       for (const screen of [PHONE, SMALL_PHONE]) {
         await page.setViewportSize(screen);
-        await page.goto(overhypePage);
+        await page.goto(aiImagePage);
         const cards = id(page, "ai-picture-gag");
         await expect(cards).toHaveCount(many);
         const boxes = [];
@@ -676,7 +676,11 @@ test("interpretations are side by side on a phone, each whole with an EXAMPLE ba
     await expect(page.getByText(/pick one/i)).toBeVisible();
     await expect(page.getByText(/these are examples/i)).toBeVisible();
     await id(page, "ai-picture-gag").nth(1).click();
-    await expect(page.getByRole("dialog")).toHaveCount(0);
+    const large = id(page, "ai-picture-gag-dialog");
+    await expect(large).toBeVisible();
+    await banded(large, shapes[1]!, "the larger view");
+    await id(page, "ai-picture-gag-select").click();
+    await expect(large).toHaveCount(0);
     await expect(id(page, "ai-picture-gag").nth(1)).toHaveAttribute("aria-current", "true");
   });
 });
@@ -685,7 +689,7 @@ test("interpretations are side by side on a phone, each whole with an EXAMPLE ba
 
 test("two tabs keep their own name and photo, and going on to another fact without a reload carries neither", async ({ page }) => {
   test.setTimeout(90_000);
-  const elsewhere = factDetail({ id: FACT + 1, text: "{NAME} parallel parked the moon.", canOverhype: true });
+  const elsewhere = factDetail({ id: FACT + 1, text: "{NAME} parallel parked the moon.", canDrawAiImage: true });
   await signIn(page);
   await serveMaking(page, { facts: [elsewhere], photos: FIVE_PHOTOS });
   const two = await page.context().newPage();
@@ -767,7 +771,7 @@ test("both making pages work by keyboard alone, in reading order, and nothing mo
     await still("the meme builder");
     await page.keyboard.press("Enter");
     await expect.poll(() => stubs.memes.length, "Enter makes it").toBe(1);
-    await open(page, overhypePage);
+    await open(page, aiImagePage);
     begun = false;
     await moreBelow(makeIt(page));
     await still("the Overhype page, with more below");

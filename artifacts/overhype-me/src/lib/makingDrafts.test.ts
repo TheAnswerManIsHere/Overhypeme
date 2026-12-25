@@ -16,7 +16,7 @@ async function openTab() {
       for (const k of Object.keys(sessionStorage)) own.set(k, sessionStorage.getItem(k)!);
     }
   };
-  return { here, open: (user = "a", fact = "1") => here((d) => d.openDraft<string>("overhype", user, fact)), save: (id: string | null, data: string) => here((d) => d.saveDraft("overhype", "a", "1", id, data)), finish: (id: string) => here((d) => d.finishDraft("overhype", "a", "1", id)) };
+  return { here, open: (user = "a", fact = "1") => here((d) => d.openDraft<string>("ai-image", user, fact)), save: (id: string | null, data: string) => here((d) => d.saveDraft("ai-image", "a", "1", id, data)), finish: (id: string) => here((d) => d.finishDraft("ai-image", "a", "1", id)) };
 }
 
 beforeEach(() => { localStorage.clear(); sessionStorage.clear(); });
@@ -99,18 +99,18 @@ describe("unfinished work", () => {
     one.finish(id);
     expect(two.open()?.data).toBe("two's");
     // Or as told apart by what it holds, whoever saved it last.
-    two.here((d) => d.finishDraft<string>("overhype", "a", "1", id, (data) => data === "start"));
+    two.here((d) => d.finishDraft<string>("ai-image", "a", "1", id, (data) => data === "start"));
     expect(two.open()?.data).toBe("two's");
-    one.here((d) => d.finishDraft<string>("overhype", "a", "1", id, (data) => data === "two's"));
+    one.here((d) => d.finishDraft<string>("ai-image", "a", "1", id, (data) => data === "two's"));
     expect(two.open()).toBeNull();
   });
 
   it("says when the browser refuses, and reads what is not a draft as none", async () => {
     const tab = await openTab();
-    localStorage.setItem("overhype.making.draft.overhype.a.1.bad", "{not json");
+    localStorage.setItem("overhype.making.draft.ai-image.a.1.bad", "{not json");
     expect(tab.open()).toBeNull();
     vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => { throw new Error("full"); });
-    expect(tab.here((d) => d.saveDraft("overhype", "a", "1", null, "x"))).toBeNull();
+    expect(tab.here((d) => d.saveDraft("ai-image", "a", "1", null, "x"))).toBeNull();
   });
 
   it("a purchase finishing in another tab opens the work it was made from, unless that tab has its own", async () => {
@@ -158,11 +158,11 @@ describe("leaving for Pricing", () => {
   });
 
   it("the spot is for the page it was left on, once", () => {
-    window.history.pushState({}, "", "/facts/1/overhype");
+    window.history.pushState({}, "", "/facts/1/ai-image");
     noteSpot("look");
-    window.history.pushState({}, "", "/facts/2/overhype");
+    window.history.pushState({}, "", "/facts/2/ai-image");
     expect(takeSpot()).toBeNull();
-    window.history.pushState({}, "", "/facts/1/overhype");
+    window.history.pushState({}, "", "/facts/1/ai-image");
     expect(takeSpot()).toBe("look");
     expect(takeSpot()).toBeNull();
   });

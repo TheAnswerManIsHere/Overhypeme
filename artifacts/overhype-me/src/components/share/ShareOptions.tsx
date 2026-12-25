@@ -22,6 +22,7 @@ import { shareChoices, thisDevice, type ShareChoice, type ShareNetwork } from ".
 import { usePictureFile } from "./usePictureFile";
 import type { SharedPicture } from "./useShareable";
 import { useDownloadPicture } from "@/hooks/use-download-picture";
+import { pictureName } from "@/lib/download";
 import { logShareIntent, type ShareIntentPlatform, type ShareItem } from "./shareIntent";
 import { IconFacebook, IconLinkedIn, IconTelegram, IconWhatsApp, IconX } from "./shareIcons";
 import { failureCopy, failureFromResponse } from "@/lib/failure-copy";
@@ -40,7 +41,7 @@ export interface ShareOptionsProps {
   text: string;
   /** The X composer link the server built (its text fitted to X's length); built here from `text` when absent. */
   twitterIntentUrl?: string;
-  /** The recipient's name, for an invite to a personalised fact page; a meme or an Overhype needs none. */
+  /** The recipient's name, for an invite to a personalised fact page; a meme or an AI Image needs none. */
   recipientName?: string;
   /** The picture itself, for a meme or an Overhype, once the server has said it may be shared: until then the choices are drawn and nothing leaves. */
   picture?: SharedPicture;
@@ -83,7 +84,7 @@ export function ShareOptions({ item, url: rawUrl, title, text, twitterIntentUrl,
   const hasPicture = item !== null && item.kind !== "fact";
   const waiting = hasPicture && !picture;
   const { order, networks } = shareChoices(device, hasPicture);
-  const fileName = `overhype-${item?.id ?? ""}`;
+  const fileName = item ? pictureName(item.kind, item.id) : "overhype";
   const file = usePictureFile(order.includes("picture") && picture ? picture.url : null, fileName);
   // The device took the picture and then would not send it: Download is offered beside it.
   const [refused, setRefused] = useState(false);

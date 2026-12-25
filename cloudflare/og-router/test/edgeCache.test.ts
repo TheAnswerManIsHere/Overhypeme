@@ -143,9 +143,9 @@ test("storableIntent reads only the intent header, never Cache-Control", () => {
   assert.equal(storableIntent(r(200, { [INTENT_HEADER]: "max-age=60" })), null);
 });
 
-test("the edge path covers meme and Overhype images and OG shells, never the owner-only reference image", () => {
-  for (const p of ["/api/memes/abc/image", "/api/overhypes/abc/image", "/api/og/m/abc", "/api/og/o/abc", "/api/og"]) assert.ok(EDGE_PATH_RE.test(p), p);
-  for (const p of ["/api/memes/ai-user/image", "/api/memes/abc", "/api/overhypes/abc", "/api/memes/abc/image/x", "/m/abc", "/api/facts"]) assert.ok(!EDGE_PATH_RE.test(p), p);
+test("the edge path covers meme pictures, AI Images and OG shells, never the owner-only reference image", () => {
+  for (const p of ["/api/memes/abc/image", "/api/ai-images/abc/image", "/api/og/m/abc", "/api/og/i/abc", "/api/og"]) assert.ok(EDGE_PATH_RE.test(p), p);
+  for (const p of ["/api/memes/ai-user/image", "/api/memes/abc", "/api/ai-images/abc", "/api/memes/abc/image/x", "/m/abc", "/api/facts"]) assert.ok(!EDGE_PATH_RE.test(p), p);
 });
 
 test("a meme image's origin URL and key carry rv; other paths and their query strings are kept as they are", () => {
@@ -163,7 +163,7 @@ test("addVary adds User-Agent once and keeps what is there", () => {
 
 test("the origin's no-index signal reaches a crawler at the edge, on the stored copy and every hit after it (friend-photo protections, intent 7)", async () => {
   const NOINDEX = "noindex, noimageindex";
-  const url = "https://overhype.me/api/overhypes/abc/image";
+  const url = "https://overhype.me/api/ai-images/abc/image";
   const origin = originOf(answer(200, { [INTENT_HEADER]: PUBLIC, "X-Robots-Tag": NOINDEX }));
   const { d, settle } = deps(origin);
   const first = await servePublicCached(get(url), url, d);

@@ -5,14 +5,14 @@
  * API specification for Overhype.me
  * OpenAPI spec version: 0.1.0
  */
+import type { AiImageExample } from "./aiImageExample";
 import type { ExternalLink } from "./externalLink";
 import type { FactSummary } from "./factSummary";
-import type { OverhypeExample } from "./overhypeExample";
 
 export type FactDetail = FactSummary & {
   links?: ExternalLink[];
-  /** Whether the fact offers at least one gag a member can make an Overhype of (plan PLAN_PHASE7_OVERHYPES.md §5). Public, so a signed-out visitor sees "Overhype me" too. */
-  canOverhype?: boolean;
+  /** Whether the fact offers at least one gag a member can make an AI Image of (plan PLAN_PHASE7_OVERHYPES.md §5). Public, so a signed-out visitor sees "Overhype me" too. */
+  canDrawAiImage?: boolean;
   /** What each offered gag looks like drawn (Launch Phase 7, increment 3, "Examples in public"). One entry per offered gag that has its male example, default gag first. Public; never a meme background. */
-  overhypeExamples?: OverhypeExample[];
+  aiImageExamples?: AiImageExample[];
 };

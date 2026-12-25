@@ -1,5 +1,5 @@
 /**
- * @purpose "Max it" on a meme's page (PLAN_PHASE17_MEME_MAXIT.md D8, D9): for its owner, a button that, after a confirmation saying what changes for whom (every eligible meme from this source, the source itself for a meme of an Overhype, one of the month's places, no way back), maxes the meme's source; then the source's progress and the meme's own larger file being prepared, read from the server so it survives leaving and returning; "Maxed" once the larger file is published; a failure in member words with a way to try again (a failed redraw tries again free); "not needed" with "Max it anyway" where the size rule allows it. Everyone else (signed out, another member, a member without Legendary) sees the button greyed, as on the Overhype page (#2037's pattern; W12, Issue #1566): a tap opens the Legendary offer, the "?" beside it says what it is, and a Legendary member looking at someone else's meme, with nothing to buy, reads one line saying why. Whether anything can start is the server's one rule (`lib/enlargements/memeMaxIt.ts`); this shows what it says.
+ * @purpose "Max it" on a meme's page (PLAN_PHASE17_MEME_MAXIT.md D8, D9): for its owner, a button that, after a confirmation saying what changes for whom (every eligible meme from this source, the source itself for a meme of an AI Image, one of the month's places, no way back), maxes the meme's source; then the source's progress and the meme's own larger file being prepared, read from the server so it survives leaving and returning; "Maxed" once the larger file is published; a failure in member words with a way to try again (a failed redraw tries again free); "not needed" with "Max it anyway" where the size rule allows it. Everyone else (signed out, another member, a member without Legendary) sees the button greyed, as on the AI Image page (#2037's pattern; W12, Issue #1566): a tap opens the Legendary offer, the "?" beside it says what it is, and a Legendary member looking at someone else's meme, with nothing to buy, reads one line saying why. Whether anything can start is the server's one rule (`lib/enlargements/memeMaxIt.ts`); this shows what it says.
  * @subsystem studio
  */
 import { ITEM_NOUN } from "@/lib/itemNoun";
@@ -15,8 +15,8 @@ import { LegendaryLockedButton } from "@/components/upgrade/LegendaryLockedButto
 import { UnifiedUpgradeModal } from "@/components/upgrade/UnifiedUpgradeModal";
 import { HelpTip } from "@/components/help/HelpTip";
 import { useToast } from "@/hooks/use-toast";
-import { MaxItRefusedError, startMemeMaxIt, type MaxItReason, type OverhypeMaxIt } from "./pictureApi";
-import { allowanceLeftLine, maxItUnavailableLine } from "./OverhypeMaxIt";
+import { MaxItRefusedError, startMemeMaxIt, type MaxItReason, type AiImageMaxIt } from "./pictureApi";
+import { allowanceLeftLine, maxItUnavailableLine } from "./AiImageMaxIt";
 
 /** The server's answer about Max it on a meme (`memeMaxItView`). */
 export interface MemeMaxIt {
@@ -25,13 +25,13 @@ export interface MemeMaxIt {
   /** The viewer owns the meme; only then does the rest say anything. */
   mine: boolean;
   state: "idle" | "working" | "preparing" | "done" | "source_failed" | "redraw_failed" | "source_gone" | null;
-  sourceKind: "overhype" | "photo" | null;
+  sourceKind: "ai_image" | "photo" | null;
   failure: string | null;
   available: boolean;
   reason: MaxItReason | null;
   canOverride: boolean;
   entitled: boolean;
-  allowance: OverhypeMaxIt["allowance"];
+  allowance: AiImageMaxIt["allowance"];
 }
 
 /** Whether the page reads the meme again soon: while something is under way. */
@@ -49,7 +49,7 @@ export function memeMaxItLocked(maxIt: MemeMaxIt | undefined): boolean {
   return !maxIt.entitled;
 }
 
-const SOURCE_NOUN = { overhype: ITEM_NOUN.overhype, photo: "photo" } as const;
+const SOURCE_NOUN = { ai_image: ITEM_NOUN.ai_image, photo: "photo" } as const;
 
 export function MemeMaxItControl({ slug, maxIt, viewerLegendary, onDownloadCurrent }: { slug: string; maxIt: MemeMaxIt | undefined; viewerLegendary: boolean; onDownloadCurrent?: () => void }) {
   const queryClient = useQueryClient();
@@ -99,7 +99,7 @@ export function MemeMaxItControl({ slug, maxIt, viewerLegendary, onDownloadCurre
         <div className="flex items-center gap-2">
           {/* A tap opens the offer (#2037's pattern); a Legendary member on someone else's meme has nothing to buy. */}
           <LegendaryLockedButton icon={<Expand className="h-4 w-4" aria-hidden="true" />} label="Max it" onRequestUpgrade={() => { if (!viewerLegendary) setUpgradeOpen(true); }} testId="meme-max-it-locked" />
-          <HelpTip passage="overhypes#what-is-max-it" label="Max it" />
+          <HelpTip passage="ai-images#what-is-max-it" label="Max it" />
         </div>
         {viewerLegendary && <p className="text-sm text-muted-foreground" data-testid="meme-max-it-not-yours">You can max only your own Overhypes.</p>}
         <UnifiedUpgradeModal open={upgradeOpen} onClose={() => setUpgradeOpen(false)} context="max-it-meme" />
@@ -150,7 +150,7 @@ export function MemeMaxItControl({ slug, maxIt, viewerLegendary, onDownloadCurre
                   <Expand className="h-4 w-4" aria-hidden="true" /> {maxIt.state === "source_failed" && maxIt.available ? "Try Max it again" : "Max it"}
                 </Button>
               </PausedWhenReadOnly>
-              <HelpTip passage="overhypes#what-is-max-it" label="Max it" />
+              <HelpTip passage="ai-images#what-is-max-it" label="Max it" />
             </div>
           )}
           {line && <p className="text-sm text-muted-foreground" data-testid="meme-max-it-unavailable">{line}</p>}
@@ -171,7 +171,7 @@ export function MemeMaxItControl({ slug, maxIt, viewerLegendary, onDownloadCurre
             <DialogDescription asChild>
               <div className="space-y-2 text-sm text-muted-foreground">
                 <p>
-                  {maxIt.sourceKind === "overhype"
+                  {maxIt.sourceKind === "ai_image"
                     ? "We make a sharper version of the AI Image this Overhype was made from, which maxes that AI Image itself."
                     : "We make a sharper version of the photo this Overhype was made from. Your photo itself is kept as it is."}
                   {override ? " It's already large, so it gets only as large as Max it makes any picture." : ""}

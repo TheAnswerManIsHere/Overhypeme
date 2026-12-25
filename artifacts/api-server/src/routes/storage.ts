@@ -85,7 +85,7 @@ router.post(
       res,
       req.body,
       req.headers["content-type"],
-      // `?purpose=friend`: a photo of someone else, for one Overhype (plan PLAN_OVERHYPE_WHO.md).
+      // `?purpose=friend`: a photo of someone else, for one AI Image (plan PLAN_OVERHYPE_WHO.md).
       {
         variant: "meme",
         purpose,

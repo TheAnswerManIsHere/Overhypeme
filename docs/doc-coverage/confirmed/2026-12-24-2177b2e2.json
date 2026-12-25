@@ -72,49 +72,49 @@
         "artifacts/overhype-me/src/pages/MemePage.tsx": "2c448a77af9d06be79cb46400b509d0d8f1731ed632165bf5151c46a7fca8cb6"
       }
     },
-    "help/overhypes.md#Can I Overhype a friend or my pet?": {
+    "help/ai-images.md#Can I Overhype a friend or my pet?": {
       "sources": {
         "artifacts/overhype-me/src/components/ai-picture/AiPictureFlow.tsx": "d50f0eba28c613329a1e36c58b420b980d88eca9725be251d43efbbcbe2d970d",
         "artifacts/overhype-me/src/components/ai-picture/FriendPhotoUpload.tsx": "4cab96aec77af575cb9ab1ed4e149c1e09d2e2bb06b343a70a7e880721dc0a6c"
       }
     },
-    "help/overhypes.md#How do I make an Overhype?": {
+    "help/ai-images.md#How do I make an Overhype?": {
       "text": "bd910e60331ac9e98d3ee540e2e9e1dab07bcbc409b7146de7e570c53b40cc18",
       "sources": {
         "artifacts/overhype-me/src/components/ai-picture/AiPictureFlow.tsx": "d50f0eba28c613329a1e36c58b420b980d88eca9725be251d43efbbcbe2d970d",
         "artifacts/overhype-me/src/components/facts/FactActionCluster.tsx": "0e55a7c8feb1ece151f67a28451ffe6f093e36bdffc14ed0ec250c864ed3cc93"
       }
     },
-    "help/overhypes.md#What can I do on an Overhype's page?": {
+    "help/ai-images.md#What can I do on an Overhype's page?": {
       "sources": {
         "artifacts/overhype-me/src/pages/OverhypePage.tsx": "e2c40233d17ffa00f52e87a8bd66f68050d6027d4add71d41892618632ceea20"
       }
     },
-    "help/overhypes.md#What does it cost?": {
+    "help/ai-images.md#What does it cost?": {
       "sources": {
         "artifacts/overhype-me/src/components/ai-picture/AiPictureFlow.tsx": "d50f0eba28c613329a1e36c58b420b980d88eca9725be251d43efbbcbe2d970d"
       }
     },
-    "help/overhypes.md#What happens to my Overhype if its fact is taken off the site?": {
+    "help/ai-images.md#What happens to my Overhype if its fact is taken off the site?": {
       "sources": {
         "artifacts/overhype-me/src/pages/OverhypePage.tsx": "e2c40233d17ffa00f52e87a8bd66f68050d6027d4add71d41892618632ceea20"
       }
     },
-    "help/overhypes.md#What happens while it's drawing?": {
+    "help/ai-images.md#What happens while it's drawing?": {
       "sources": {
         "artifacts/overhype-me/src/components/library/MemberPicturesSection.tsx": "a82fb353e9048cf73b1635074a7157b521feb7554fd7cdbb9999f9031641c853"
       }
     },
-    "help/overhypes.md#What if I leave before I make it?": {
+    "help/ai-images.md#What if I leave before I make it?": {
       "sources": {},
       "text": "9899bfbafcf19edebe744582c2d1e75b2908199e8df5511198ef06a1ba7aa186"
     },
-    "help/overhypes.md#Why do I have to tick a permission box?": {
+    "help/ai-images.md#Why do I have to tick a permission box?": {
       "sources": {
         "artifacts/overhype-me/src/components/ai-picture/AiPictureFlow.tsx": "d50f0eba28c613329a1e36c58b420b980d88eca9725be251d43efbbcbe2d970d"
       }
     },
-    "help/overhypes.md#_intro": {
+    "help/ai-images.md#_intro": {
       "sources": {
         "artifacts/overhype-me/src/components/ai-picture/AiPictureFlow.tsx": "d50f0eba28c613329a1e36c58b420b980d88eca9725be251d43efbbcbe2d970d"
       }

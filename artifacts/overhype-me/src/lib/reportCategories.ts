@@ -1,5 +1,5 @@
 /**
- * @purpose The seven report categories (launch Phase 9, David's Q2: 1 on Issue #1488) and who may use each (Q4: 2): anyone, signed in or not, for the three legal ones on the fuller form at `/report`; members only for the other four. Shared by the `/report` page and the Report control on each fact, meme, Overhype and comment.
+ * @purpose The seven report categories (launch Phase 9, David's Q2: 1 on Issue #1488) and who may use each (Q4: 2): anyone, signed in or not, for the three legal ones on the fuller form at `/report`; members only for the other four. Shared by the `/report` page and the Report control on each fact, meme, AI Image and comment.
  * @subsystem community
  */
 export type ReportCategory = "spam" | "harassment" | "sexual_violent" | "other" | "minor" | "about_me" | "copyright";

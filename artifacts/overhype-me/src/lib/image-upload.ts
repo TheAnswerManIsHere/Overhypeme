@@ -120,7 +120,7 @@ export interface UploadUserImageOptions {
   maxDimension?: number;
   jpegQuality?: number;
   maxUploadBytes?: number;
-  /** A photo of someone else for one Overhype (plan PLAN_OVERHYPE_WHO.md): never kept in the member's photos. Meme uploads only. */
+  /** A photo of someone else for one AI Image (plan PLAN_OVERHYPE_WHO.md): never kept in the member's photos. Meme uploads only. */
   purpose?: "friend";
 }
 

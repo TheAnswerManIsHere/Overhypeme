@@ -58,7 +58,7 @@ type MemeItem = {
   viewerReactions: ViewerReactions;
   /** The viewer owns it: the reaction row shows counts only (Phase 17, increment 3). */
   viewerOwns: boolean;
-  /** Built on an Overhype: its tile says "Made with AI" (Phase 17, increment 4). */
+  /** Built on an AI Image: its tile says "Made with AI" (Phase 17, increment 4). */
   madeWithAi?: boolean;
 };
 
@@ -71,7 +71,7 @@ async function fetchMemes(factId: number, visibility: "community" | "my-public" 
 }
 
 /** The addresses under a fact that make something: pages of their own, chosen before any of the fact page is mounted. */
-const MAKING = new Set(["meme", "overhype", "picture"]);
+const MAKING = new Set(["meme", "ai-image", "picture"]);
 
 /** Each fact opens afresh: going straight from one to another never carries a comment, a half-made picture or a photo across. */
 export default function FactDetail() {
@@ -93,7 +93,7 @@ function FactPage() {
 
   const heroPictures = useHeroPictures(factId ? [factId] : []);
   // Its make buttons know whether it can be drawn, so they go straight to where they lead.
-  const { make } = useMake(factId, fact ? fact.canOverhype !== false : null);
+  const { make } = useMake(factId, fact ? fact.canDrawAiImage !== false : null);
   const searchString = useSearch();
   // In the address, as the Library's tabs are, so coming back opens the tab they were on.
   const galleryTab: "community" | "mine" = isAuthenticated && new URLSearchParams(searchString).get("gallery") === "mine" ? "mine" : "community";
@@ -253,7 +253,7 @@ function FactPage() {
             Personalization edit + authorship byline live in the header chrome
             and PR description respectively, not on the card. */}
         <div ref={card.place} className="mb-4">
-          {/* The list's hero card, its picture the fact's hero Overhype (the
+          {/* The list's hero card, its picture the fact's hero AI Image (the
               member's own, else the gag's example), which opens full size in
               a new tab (Issue #1731, version 4, replacing "See it drawn"). */}
           <HeroFactCard

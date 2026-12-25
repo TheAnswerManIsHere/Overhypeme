@@ -10,7 +10,7 @@ import { expect, obligation, test } from "./fixture";
 import { followSeededInvite } from "../helpers/seedInvite";
 import {
   FACT, SOON, account, address, buy, choose, confirmPhoto, createAccountHere, emailedAddress, footer, goBack, headerBalance, mayBuy, member, newBrowser, newPhoto,
-  offerSomeoneElse, overhypesOf, pay, setUp, signInHere, signOut, sql, takeOffer, useUpUploads,
+  offerSomeoneElse, aiImagesOf, pay, setUp, signInHere, signOut, sql, takeOffer, useUpUploads,
 } from "./purchaseKit";
 
 // Every test has members of its own, so they may run side by side.
@@ -304,7 +304,7 @@ test("a friend's photo the daily limit refused uploads after the upgrade without
   const person = await member(browser, "refused", { hypium: 1 });
   const { page } = person;
   useUpUploads(person.email);
-  await page.goto(`/facts/${FACT}/overhype`);
+  await page.goto(`/facts/${FACT}/ai-image`);
   await id(page, "ai-picture-who-someone").click();
   await id(page, "ai-picture-someone-name").fill("Sam");
   await page.getByRole("button", { name: "Upload new" }).click();
@@ -314,12 +314,12 @@ test("a friend's photo the daily limit refused uploads after the upgrade without
   await takeOffer(page);
   await obligation("PI-11", async () => {
     await buy(page, "monthly");
-    await back(page, `/facts/${FACT}/overhype`);
+    await back(page, `/facts/${FACT}/ai-image`);
     await expect(id(page, "ai-picture-someone-name")).toHaveValue("Sam", SOON);
     await page.getByRole("button", { name: /try (it )?again|upload it now/i }).click(SOON);
     await confirmPhoto(page);
     await expect(id(page, "ai-picture-friend-preview")).toBeVisible(SOON);
-    expect(overhypesOf(person.email)).toBe(0);
+    expect(aiImagesOf(person.email)).toBe(0);
   });
 });
 

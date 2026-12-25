@@ -247,7 +247,7 @@ export class Bloom {
   }
 }
 
-/** Overhype's fire palette, 0–1 RGB, from deep ember to white-hot. */
+/** AI Image's fire palette, 0–1 RGB, from deep ember to white-hot. */
 export function firePalette(t: number): [number, number, number] {
   const s = Math.max(0, Math.min(1, t));
   const stops: Array<[number, [number, number, number]]> = [

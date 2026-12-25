@@ -1,5 +1,5 @@
 /**
- * @purpose Sentry's "Report a Bug" form opened from a button inside a bar, in place of Sentry's floating button: the Facts page's slim row (Issue #1738) and the full-screen flows' top bars, the meme builder and the Overhype page (launch Phase 17, increment 7; David's F49, the floating button over "Make it" on a phone). While any such button is on screen the floating one is hidden the way Sentry hides it while its own form is open, so it never sits over a flow's main action.
+ * @purpose Sentry's "Report a Bug" form opened from a button inside a bar, in place of Sentry's floating button: the Facts page's slim row (Issue #1738) and the full-screen flows' top bars, the meme builder and the AI Image page (launch Phase 17, increment 7; David's F49, the floating button over "Make it" on a phone). While any such button is on screen the floating one is hidden the way Sentry hides it while its own form is open, so it never sits over a flow's main action.
  * @subsystem public-site
  */
 import { useEffect, useState } from "react";

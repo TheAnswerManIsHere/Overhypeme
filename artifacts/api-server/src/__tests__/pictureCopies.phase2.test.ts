@@ -1,8 +1,8 @@
 /**
  * Screen-size copies of pictures, Phase 2 (Issue #2017, sub-issue #2042; plan docs/plans/PLAN_SCREEN_SIZE_COPIES.md,
- * Implementation Step 6 and Amendment 1): memes' baked files and Overhypes' served files as copy sources, their
+ * Implementation Step 6 and Amendment 1): memes' baked files and AI Images' served files as copy sources, their
  * copies re-marked with their own record id, a marked kind's 256 px thumb, and `size` on `/memes/:slug/image`,
- * `/overhypes/:slug/image` and `/memes/ai-user/image`. Each block names the plan's invariant it proves; every block
+ * `/ai-images/:slug/image` and `/memes/ai-user/image`. Each block names the plan's invariant it proves; every block
  * has negative cases.
  */
 import { describe, it, before, after } from "node:test";
@@ -21,7 +21,7 @@ import { insertLiveFact } from "@workspace/db/live-fact-fixture";
 import { buildPlaceholderFactEnrichment, EMPTY_VISUAL_STRATEGY_OVERRIDE } from "@workspace/api-zod";
 
 import memesRouter from "../routes/memes.js";
-import overhypesRouter from "../routes/overhypes.js";
+import aiImagesRouter from "../routes/aiImages.js";
 import ogRouter from "../routes/og.js";
 import { ObjectStorageService } from "../lib/objectStorage.js";
 import { finishAndStore, newProvenanceId } from "../lib/provenance/records.js";
@@ -115,8 +115,8 @@ async function legacyMeme(ownerId: string, opts: { form?: number; w?: number; h?
   return { id: row!.id, slug, path };
 }
 
-/** A delivered Overhype of `ownerId`: its unmarked original and its marked, served copy. */
-async function overhype(ownerId: string, opts: { isPublic?: boolean } = {}) {
+/** A delivered AI Image of `ownerId`: its unmarked original and its marked, served copy. */
+async function aiImage(ownerId: string, opts: { isPublic?: boolean } = {}) {
   const slug = slugOf();
   const original = await storage.uploadObjectBuffer({
     subPath: `ai-bg-v2/test/${P}${randomUUID()}.png`, buffer: await sharp(await texturedRgba(1024, 1536), { raw: { width: 1024, height: 1536, channels: 4 } }).png().toBuffer(), contentType: "image/png",
@@ -154,7 +154,7 @@ async function report(kind: string, key: string): Promise<number> {
 
 const memeApp = (userId: string | null) => buildTestApp(userId ? { kind: "authenticated", userId } : { kind: "unauthenticated" }, memesRouter);
 const ogApp = () => buildTestApp({ kind: "unauthenticated" }, ogRouter);
-const overhypeApp = (userId: string | null) => buildTestApp(userId ? { kind: "authenticated", userId } : { kind: "unauthenticated" }, overhypesRouter);
+const overhypeApp = (userId: string | null) => buildTestApp(userId ? { kind: "authenticated", userId } : { kind: "unauthenticated" }, aiImagesRouter);
 
 /** supertest's body for an image response, as bytes. */
 const binary = (r: request.Test) => r.buffer(true).parse((res, cb) => {
@@ -186,7 +186,7 @@ async function cleanup(): Promise<void> {
   await db.delete(usersTable).where(like(usersTable.id, `${P}%`));
 }
 
-describe("screen-size copies, Phase 2: memes and Overhypes", () => {
+describe("screen-size copies, Phase 2: memes and AI Images", () => {
   before(async () => {
     photos.setUp();
     await cleanup();
@@ -202,9 +202,9 @@ describe("screen-size copies, Phase 2: memes and Overhypes", () => {
   });
 
   describe("sizes: a marked kind's thumb is 256 px (Amendment 1)", () => {
-    it("memes and Overhypes bound thumb at 256; member uploads keep 160; every other size is unchanged", () => {
+    it("memes and AI Images bound thumb at 256; member uploads keep 160; every other size is unchanged", () => {
       assert.deepEqual(ruleFor("thumb", "meme_bake"), { crop: "none", w: 256, h: 256 });
-      assert.deepEqual(ruleFor("thumb", "overhype"), { crop: "none", w: 256, h: 256 });
+      assert.deepEqual(ruleFor("thumb", "ai_image"), { crop: "none", w: 256, h: 256 });
       assert.deepEqual(ruleFor("thumb", "member_upload"), { crop: "none", w: 160, h: 160 });
       assert.deepEqual(ruleFor("tile", "meme_bake"), ruleFor("tile", "member_upload"));
       assert.equal(withinBound("thumb", 256, 144, "meme_bake"), true);
@@ -221,14 +221,14 @@ describe("screen-size copies, Phase 2: memes and Overhypes", () => {
   });
 
   describe("what is a source", () => {
-    it("a baked meme's file and an Overhype's marked copy are; a meme's larger file, an Overhype's unmarked original and an unbaked meme are not", async () => {
+    it("a baked meme's file and an AI Image's marked copy are; a meme's larger file, an AI Image's unmarked original and an unbaked meme are not", async () => {
       const owner = await member();
       const m = await bakedMeme(owner);
       assert.deepEqual(await sourceOf(db, m.path), { kind: "meme_bake", target: { kind: "meme", key: String(m.id) } });
       assert.equal(await sourceOf(db, `/objects/${memeEnlargedKey(m.slug, 1, 1)}`), null);
       assert.equal(await sourceOf(db, memeObjectPaths(m.slug)[1]!), null, "a baked meme has one key");
-      const o = await overhype(owner);
-      assert.deepEqual(await sourceOf(db, o.path), { kind: "overhype", target: { kind: "overhype", key: String(o.id) } });
+      const o = await aiImage(owner);
+      assert.deepEqual(await sourceOf(db, o.path), { kind: "ai_image", target: { kind: "ai_image", key: String(o.id) } });
       assert.equal(await sourceOf(db, o.original), null, "the unmarked original is never copied");
       const unbaked = await bakedMeme(owner, { baked: false });
       assert.equal(await sourceOf(db, unbaked.path), null);
@@ -262,9 +262,9 @@ describe("screen-size copies, Phase 2: memes and Overhypes", () => {
       assert.equal(await makeCopy(m.path, "avatar"), "not_applicable", "a meme is never cropped");
     });
 
-    it("an Overhype's copies keep its AI-generated label and trace to their own record; its screen is the file itself", async () => {
+    it("an AI Image's copies keep its AI-generated label and trace to their own record; its screen is the file itself", async () => {
       const owner = await member();
-      const o = await overhype(owner);
+      const o = await aiImage(owner);
       const out = await makeCopiesOf(o.path);
       assert.deepEqual(out, { thumb: "published", tile: "published", og: "published" });
       const tile = (await copyRow(o.path, "tile"))!;
@@ -276,15 +276,15 @@ describe("screen-size copies, Phase 2: memes and Overhypes", () => {
       assert.equal(await copyRow(o.original, "tile"), null);
     });
 
-    it("refuses a restricted meme, a purge-due meme and a restricted Overhype; a Recently deleted meme is eligible", async () => {
+    it("refuses a restricted meme, a purge-due meme and a restricted AI Image; a Recently deleted meme is eligible", async () => {
       const owner = await member();
       const restricted = await bakedMeme(owner);
       await db.insert(contentRestrictionsTable).values({ targetKind: "meme", targetKey: String(restricted.id), cause: "member_threshold" } as never);
       assert.equal(await makeCopy(restricted.path, "tile"), "ineligible");
       const due = await bakedMeme(owner, { deleted: "purge-due" });
       assert.equal(await makeCopy(due.path, "tile"), "ineligible");
-      const o = await overhype(owner);
-      await db.insert(contentRestrictionsTable).values({ targetKind: "overhype", targetKey: String(o.id), cause: "member_threshold" } as never);
+      const o = await aiImage(owner);
+      await db.insert(contentRestrictionsTable).values({ targetKind: "ai_image", targetKey: String(o.id), cause: "member_threshold" } as never);
       assert.equal(await makeCopy(o.path, "tile"), "ineligible");
       const restorable = await bakedMeme(owner, { deleted: "restorable" });
       assert.equal(await makeCopy(restorable.path, "tile"), "published");
@@ -349,25 +349,25 @@ describe("screen-size copies, Phase 2: memes and Overhypes", () => {
     });
   });
 
-  describe("serving: /overhypes/:slug/image and /memes/ai-user/image", () => {
-    it("a public Overhype's ready copy is served publicly; a private one to its owner alone, no-store", async () => {
+  describe("serving: /ai-images/:slug/image and /memes/ai-user/image", () => {
+    it("a public AI Image's ready copy is served publicly; a private one to its owner alone, no-store", async () => {
       const owner = await member();
       const stranger = await member();
-      const pub = await overhype(owner);
+      const pub = await aiImage(owner);
       await makeCopiesOf(pub.path);
       const tile = (await copyRow(pub.path, "tile"))!;
-      assert.equal((await request(overhypeApp(null)).get(`/api/overhypes/${pub.slug}/image?size=huge`)).status, 400);
-      const r = await binary(request(overhypeApp(null)).get(`/api/overhypes/${pub.slug}/image?size=tile`));
+      assert.equal((await request(overhypeApp(null)).get(`/api/ai-images/${pub.slug}/image?size=huge`)).status, 400);
+      const r = await binary(request(overhypeApp(null)).get(`/api/ai-images/${pub.slug}/image?size=tile`));
       assert.equal(r.status, 200);
       assert.ok((r.body as Buffer).equals(await readStored(tile.objectPath!)));
       assert.match(String(r.headers["cache-control"]), /public/);
-      const unsized = await binary(request(overhypeApp(null)).get(`/api/overhypes/${pub.slug}/image`));
+      const unsized = await binary(request(overhypeApp(null)).get(`/api/ai-images/${pub.slug}/image`));
       assert.ok((unsized.body as Buffer).equals(await readStored(pub.path)), "no size: the marked file, as before");
 
-      const priv = await overhype(owner, { isPublic: false });
+      const priv = await aiImage(owner, { isPublic: false });
       await makeCopiesOf(priv.path);
-      assert.equal((await request(overhypeApp(stranger)).get(`/api/overhypes/${priv.slug}/image?size=tile`)).status, 404);
-      const mine = await request(overhypeApp(owner)).get(`/api/overhypes/${priv.slug}/image?size=tile`);
+      assert.equal((await request(overhypeApp(stranger)).get(`/api/ai-images/${priv.slug}/image?size=tile`)).status, 404);
+      const mine = await request(overhypeApp(owner)).get(`/api/ai-images/${priv.slug}/image?size=tile`);
       assert.equal(mine.status, 200);
       assert.match(String(mine.headers["cache-control"]), /no-store/);
     });
@@ -375,7 +375,7 @@ describe("screen-size copies, Phase 2: memes and Overhypes", () => {
     it("an owner's AI picture by path: owner-only, browser-cached only, its copy at a size; an unknown size is a 400", async () => {
       const owner = await member();
       const stranger = await member();
-      const o = await overhype(owner);
+      const o = await aiImage(owner);
       await makeCopiesOf(o.path);
       const thumb = (await copyRow(o.path, "thumb"))!;
       const q = `/api/memes/ai-user/image?storagePath=${encodeURIComponent(o.original)}`;
@@ -406,14 +406,14 @@ describe("screen-size copies, Phase 2: memes and Overhypes", () => {
       assert.match(String(ready.headers["x-origin-cache-control"]), /^public\b/);
     });
 
-    it("an Overhype's card names its og copy's size once ready", async () => {
+    it("an AI Image's card names its og copy's size once ready", async () => {
       const owner = await member();
-      const o = await overhype(owner);
+      const o = await aiImage(owner);
       await makeCopiesOf(o.path);
       const og = (await copyRow(o.path, "og"))!;
-      const card = await request(ogApp()).get(`/api/og/o/${o.slug}?noredirect=1`);
+      const card = await request(ogApp()).get(`/api/og/i/${o.slug}?noredirect=1`);
       assert.equal(card.status, 200);
-      assert.match(card.text, new RegExp(`/api/overhypes/${o.slug}/image\\?size=og`));
+      assert.match(card.text, new RegExp(`/api/ai-images/${o.slug}/image\\?size=og`));
       assert.match(card.text, new RegExp(`og:image:width" content="${og.width}"`));
       assert.match(card.text, new RegExp(`og:image:height" content="${og.height}"`));
     });
@@ -421,7 +421,7 @@ describe("screen-size copies, Phase 2: memes and Overhypes", () => {
     it("a copy whose file cannot be served is provisional again: gone, it is repaired; unreadable, its row stays (review round 4)", async () => {
       const owner = await member();
       const m = await bakedMeme(owner);
-      const o = await overhype(owner);
+      const o = await aiImage(owner);
       const small = await bakedMeme(owner, { w: 600, h: 400 });
       for (const p of [m.path, o.path, small.path]) await makeCopiesOf(p);
       const card = (path: string) => request(ogApp()).get(`/api/og/${path}?noredirect=1`);
@@ -435,7 +435,7 @@ describe("screen-size copies, Phase 2: memes and Overhypes", () => {
         assert.match(r.text, /og:image:width/);
         assert.match(String(r.headers["x-origin-cache-control"]), /^public\b/);
       };
-      const cards = [{ card: `m/${m.slug}`, path: m.path }, { card: `o/${o.slug}`, path: o.path }];
+      const cards = [{ card: `m/${m.slug}`, path: m.path }, { card: `i/${o.slug}`, path: o.path }];
 
       __setCopyFileForTest(async () => ({ getMetadata: async () => { throw new Error("metadata read failed"); } }) as never);
       try {
@@ -619,7 +619,7 @@ describe("screen-size copies, Phase 2: memes and Overhypes", () => {
       assert.equal((await db.select().from(pictureCopiesTable).where(eq(pictureCopiesTable.sourceObjectPath, m.path))).length, 0);
     });
 
-    it("automatic work reaches memes and Overhypes made since the release only, until their conversion starts", async () => {
+    it("automatic work reaches memes and AI Images made since the release only, until their conversion starts", async () => {
       const owner = await member();
       const fresh = await bakedMeme(owner);
       const old = await bakedMeme(owner);
@@ -627,7 +627,7 @@ describe("screen-size copies, Phase 2: memes and Overhypes", () => {
       const [conv] = (await db.execute(sql`SELECT started_at FROM picture_copy_conversion WHERE kind = 'meme_bake'`)).rows as { started_at: Date | null }[];
       assert.equal(await inAutomaticScope(fresh.path), true);
       if (conv?.started_at == null) assert.equal(await inAutomaticScope(old.path), false);
-      const o = await overhype(owner);
+      const o = await aiImage(owner);
       assert.equal(await inAutomaticScope(o.path), true);
       assert.equal(await inAutomaticScope(o.original), false);
       const dry = await dryRun("meme_bake");

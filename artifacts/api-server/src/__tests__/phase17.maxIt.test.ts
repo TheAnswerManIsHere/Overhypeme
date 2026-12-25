@@ -19,7 +19,7 @@ import { insertLiveFact } from "@workspace/db/live-fact-fixture";
 import { buildPlaceholderFactEnrichment, EMPTY_VISUAL_STRATEGY_OVERRIDE } from "@workspace/api-zod";
 
 import adminReportsRouter from "../routes/adminReports.js";
-import overhypesRouter from "../routes/overhypes.js";
+import aiImagesRouter from "../routes/aiImages.js";
 import memesRouter from "../routes/memes.js";
 import { recomputeMembership } from "../lib/membershipSources.js";
 import { ObjectStorageService } from "../lib/objectStorage.js";
@@ -80,8 +80,8 @@ async function stored(bytes: Buffer, ext: string): Promise<string> {
 const pngOf = (size: { width: number; height: number }, color = "#468") =>
   sharp({ create: { ...size, channels: 3, background: color } }).png().toBuffer();
 
-/** A delivered Overhype of `userId`, its original and marked copy stored. */
-async function overhype(userId: string, opts: { isPublic?: boolean } = {}): Promise<{ id: number; slug: string; storagePath: string; markedPath: string }> {
+/** A delivered AI Image of `userId`, its original and marked copy stored. */
+async function aiImage(userId: string, opts: { isPublic?: boolean } = {}): Promise<{ id: number; slug: string; storagePath: string; markedPath: string }> {
   const slug = randomUUID().replace(/-/g, "").slice(0, 12);
   const storagePath = await stored(await pngOf(SRC), "png");
   const markedPath = await stored(await sharp(await pngOf(SRC)).jpeg().toBuffer(), "jpg");
@@ -91,8 +91,8 @@ async function overhype(userId: string, opts: { isPublic?: boolean } = {}): Prom
   return { id: row!.id, slug, storagePath, markedPath };
 }
 
-const app = (userId: string | null) => buildTestApp(userId ? { kind: "authenticated", userId } : { kind: "unauthenticated" }, overhypesRouter);
-const press = (userId: string, slug: string, requestId = randomUUID()) => request(app(userId)).post(`/api/overhypes/${slug}/max`).send({ requestId });
+const app = (userId: string | null) => buildTestApp(userId ? { kind: "authenticated", userId } : { kind: "unauthenticated" }, aiImagesRouter);
+const press = (userId: string, slug: string, requestId = randomUUID()) => request(app(userId)).post(`/api/ai-images/${slug}/max`).send({ requestId });
 
 async function runOf(id: number) {
   const [r] = await db.select().from(pictureEnlargementsTable).where(eq(pictureEnlargementsTable.id, id));
@@ -151,7 +151,7 @@ describe('"Max it" (Phase 17 plan 3, increment 3)', () => {
     );
     factIds.push(f.id);
     factId = f.id;
-    __setReferenceFalUploadForTest(async () => `https://example.test/overhype-${randomUUID()}.png`);
+    __setReferenceFalUploadForTest(async () => `https://example.test/ai-image-${randomUUID()}.png`);
     __setOutputClassifierForTest(async () => ({ outcome: "accept", score: 0.01, model: "t", raw: {}, isNsfwTag: false }) as never);
     __setRecoveryClockForTest({ sleep: async () => {} });
   });
@@ -163,7 +163,7 @@ describe('"Max it" (Phase 17 plan 3, increment 3)', () => {
     __setReferenceFalUploadForTest(null);
     __setOutputClassifierForTest(null);
     __setRecoveryClockForTest(null);
-    await db.delete(vendorFileCleanupsTable).where(like(vendorFileCleanupsTable.fileUrl, "https://example.test/overhype-%"));
+    await db.delete(vendorFileCleanupsTable).where(like(vendorFileCleanupsTable.fileUrl, "https://example.test/aiImage-%"));
     const runs = await db.select({ id: pictureEnlargementsTable.id }).from(pictureEnlargementsTable).where(like(pictureEnlargementsTable.userId, `${PREFIX}%`));
     if (runs.length) {
       await db.delete(asyncJobsTable).where(inArray(asyncJobsTable.dedupeKey, runs.map((r) => `enlargement:${r.id}`)));
@@ -212,7 +212,7 @@ describe('"Max it" (Phase 17 plan 3, increment 3)', () => {
   describe("who may max what (M1)", () => {
     it("starts a run for a Legendary owner; a second press and a resend answer the same run", async () => {
       const id = await legendary();
-      const pic = await overhype(id);
+      const pic = await aiImage(id);
       const rid = randomUUID();
       const first = await press(id, pic.slug, rid);
       assert.equal(first.status, 202);
@@ -228,20 +228,20 @@ describe('"Max it" (Phase 17 plan 3, increment 3)', () => {
 
     it("refuses a member without Legendary with the offer's flag, another member's picture as not found, and a signed-out caller", async () => {
       const owner = await member();
-      const pic = await overhype(owner);
+      const pic = await aiImage(owner);
       const locked = await press(owner, pic.slug);
       assert.equal(locked.status, 403);
       assert.equal(locked.body.reason, "not_entitled");
       assert.equal(locked.body.upgradeRequired, true);
       const stranger = await legendary();
       assert.equal((await press(stranger, pic.slug)).status, 404);
-      assert.equal((await request(app(null)).post(`/api/overhypes/${pic.slug}/max`).send({ requestId: randomUUID() })).status, 401);
+      assert.equal((await request(app(null)).post(`/api/ai-images/${pic.slug}/max`).send({ requestId: randomUUID() })).status, 401);
       assert.equal((await db.select().from(pictureEnlargementsTable).where(eq(pictureEnlargementsTable.imageId, pic.id))).length, 0);
     });
 
     it("refuses a deleted picture as not found and one whose fact is off the site as not available", async () => {
       const id = await legendary();
-      const gone = await overhype(id);
+      const gone = await aiImage(id);
       await db.update(userAiImagesTable).set({ deletedAt: new Date(), purgeAfter: new Date(Date.now() + 86_400_000) }).where(eq(userAiImagesTable.id, gone.id));
       assert.equal((await press(id, gone.slug)).status, 404);
       const otherFact = await insertLiveFact(
@@ -249,7 +249,7 @@ describe('"Max it" (Phase 17 plan 3, increment 3)', () => {
         withCast({ ...EMPTY_VISUAL_STRATEGY_OVERRIDE, coreSceneOverride: "{NAME} pulls." }),
       );
       factIds.push(otherFact.id);
-      const pic = await overhype(id);
+      const pic = await aiImage(id);
       await db.update(userAiImagesTable).set({ factId: otherFact.id }).where(eq(userAiImagesTable.id, pic.id));
       await db.update(factsTable).set({ isActive: false }).where(eq(factsTable.id, otherFact.id));
       const res = await press(id, pic.slug);
@@ -262,7 +262,7 @@ describe('"Max it" (Phase 17 plan 3, increment 3)', () => {
     async function fillPeriod(userId: string, n: number) {
       const a = await enlargementAllowance(userId);
       for (let i = 0; i < n; i++) {
-        const p = await overhype(userId);
+        const p = await aiImage(userId);
         await db.insert(pictureEnlargementsTable).values({ imageId: p.id, userId, requestId: randomUUID(), state: "queued", periodRef: a.periodRef, factor: 3 });
       }
     }
@@ -270,7 +270,7 @@ describe('"Max it" (Phase 17 plan 3, increment 3)', () => {
     it("refuses past the limit with when it renews, and a failed run gives its place back", async () => {
       const id = await legendary();
       await fillPeriod(id, CODE_SETTINGS.maxItAllowance.count);
-      const pic = await overhype(id);
+      const pic = await aiImage(id);
       const over = await press(id, pic.slug);
       assert.equal(over.status, 403);
       assert.equal(over.body.reason, "over_limit");
@@ -283,7 +283,7 @@ describe('"Max it" (Phase 17 plan 3, increment 3)', () => {
     it("holds under concurrent presses on different pictures", async () => {
       const id = await legendary();
       await fillPeriod(id, CODE_SETTINGS.maxItAllowance.count - 1);
-      const pics = await Promise.all([overhype(id), overhype(id), overhype(id)]);
+      const pics = await Promise.all([aiImage(id), aiImage(id), aiImage(id)]);
       const answers = await Promise.all(pics.map((p) => press(id, p.slug)));
       assert.equal(answers.filter((r) => r.status === 202).length, 1, "exactly one more place");
       assert.equal(answers.filter((r) => r.body.reason === "over_limit").length, 2);
@@ -291,7 +291,7 @@ describe('"Max it" (Phase 17 plan 3, increment 3)', () => {
 
     it("keeps a maxed picture's place after the picture is permanently deleted", async () => {
       const id = await legendary();
-      const pic = await overhype(id);
+      const pic = await aiImage(id);
       const run = (await press(id, pic.slug)).body.run.id as number;
       await db.delete(userAiImagesTable).where(eq(userAiImagesTable.id, pic.id));
       const r = await runOf(run);
@@ -303,7 +303,7 @@ describe('"Max it" (Phase 17 plan 3, increment 3)', () => {
   describe("the job (M3-M5)", () => {
     it("enlarges from the unmarked original, stores both larger files with their provenance, and publishes them with done", async () => {
       const id = await legendary();
-      const pic = await overhype(id);
+      const pic = await aiImage(id);
       const originalBefore = await bytesAt(pic.storagePath);
       const markedBefore = await bytesAt(pic.markedPath);
       const runId = (await press(id, pic.slug)).body.run.id as number;
@@ -335,7 +335,7 @@ describe('"Max it" (Phase 17 plan 3, increment 3)', () => {
 
     it("hands a picture SeedVR2 refuses to Bria within the same run (Q91: 1)", async () => {
       const id = await legendary();
-      const pic = await overhype(id);
+      const pic = await aiImage(id);
       const runId = (await press(id, pic.slug)).body.run.id as number;
       const { result, submits } = await runJob(runId, (e) => (e === SEEDVR_ENDPOINT ? "refuse" : "picture"));
       assert.equal(result.ok, true);
@@ -349,7 +349,7 @@ describe('"Max it" (Phase 17 plan 3, increment 3)', () => {
 
     it("fails and gives the place back when both refuse", async () => {
       const id = await legendary();
-      const pic = await overhype(id);
+      const pic = await aiImage(id);
       const runId = (await press(id, pic.slug)).body.run.id as number;
       const { result } = await runJob(runId, () => "refuse");
       assert.equal(result.ok, false);
@@ -361,7 +361,7 @@ describe('"Max it" (Phase 17 plan 3, increment 3)', () => {
 
     it("publishes nothing for a result of the wrong size", async () => {
       const id = await legendary();
-      const pic = await overhype(id);
+      const pic = await aiImage(id);
       const runId = (await press(id, pic.slug)).body.run.id as number;
       await runJob(runId, () => "wrong-size");
       const r = await runOf(runId);
@@ -372,7 +372,7 @@ describe('"Max it" (Phase 17 plan 3, increment 3)', () => {
 
     it("collects the submission after an interrupted run instead of paying again", async () => {
       const id = await legendary();
-      const pic = await overhype(id);
+      const pic = await aiImage(id);
       const runId = (await press(id, pic.slug)).body.run.id as number;
       const answers: Answer[] = ["flaky"];
       // First run: submitted, then the result read fails (nothing learned): a retry.
@@ -389,7 +389,7 @@ describe('"Max it" (Phase 17 plan 3, increment 3)', () => {
 
     it("publishes nothing for a picture deleted while it was being maxed, and queues the files it stored", async () => {
       const id = await legendary();
-      const pic = await overhype(id);
+      const pic = await aiImage(id);
       const runId = (await press(id, pic.slug)).body.run.id as number;
       __setOutputClassifierForTest(async () => {
         await db.update(userAiImagesTable).set({ deletedAt: new Date(), purgeAfter: new Date(Date.now() + 86_400_000) }).where(eq(userAiImagesTable.id, pic.id));
@@ -406,7 +406,7 @@ describe('"Max it" (Phase 17 plan 3, increment 3)', () => {
 
     it("stores nothing when its run was ended before the files were named (Codex, PR #1990 round 1)", async () => {
       const id = await legendary();
-      const pic = await overhype(id);
+      const pic = await aiImage(id);
       const runId = (await press(id, pic.slug)).body.run.id as number;
       __setOutputClassifierForTest(async () => {
         // The deadline pass ends the run while its worker is still checking the result.
@@ -423,7 +423,7 @@ describe('"Max it" (Phase 17 plan 3, increment 3)', () => {
 
     it("records the output check's cost as \"Max it\", never as a new picture (Codex, PR #1990 round 1)", async () => {
       const id = await legendary();
-      const pic = await overhype(id);
+      const pic = await aiImage(id);
       const runId = (await press(id, pic.slug)).body.run.id as number;
       const kinds: string[] = [];
       __setOutputClassifierForTest(async () => {
@@ -436,7 +436,7 @@ describe('"Max it" (Phase 17 plan 3, increment 3)', () => {
 
     it("goes straight to Bria on a retry after SeedVR2 refused, never submitting SeedVR2 again (Codex, PR #1990 round 1)", async () => {
       const id = await legendary();
-      const pic = await overhype(id);
+      const pic = await aiImage(id);
       const runId = (await press(id, pic.slug)).body.run.id as number;
       const first = await runJob(runId, (e) => (e === SEEDVR_ENDPOINT ? "refuse" : new Error("connection reset")));
       assert.equal(first.result.ok, false, "Bria's submission failed: a retry");
@@ -450,7 +450,7 @@ describe('"Max it" (Phase 17 plan 3, increment 3)', () => {
 
     it("publishes nothing when the output check refuses the larger picture", async () => {
       const id = await legendary();
-      const pic = await overhype(id);
+      const pic = await aiImage(id);
       const runId = (await press(id, pic.slug)).body.run.id as number;
       __setOutputClassifierForTest(async () => ({ outcome: "reject", score: 0.99, model: "t", raw: {} }) as never);
       await runJob(runId);
@@ -459,7 +459,7 @@ describe('"Max it" (Phase 17 plan 3, increment 3)', () => {
 
     it("settles a run whose job is gone as failed, its place given back and its named files queued", async () => {
       const id = await legendary();
-      const pic = await overhype(id);
+      const pic = await aiImage(id);
       const runId = (await press(id, pic.slug)).body.run.id as number;
       const planned = `/objects/ai-bg-v2/test/stranded-${randomUUID()}.png`;
       await db.update(pictureEnlargementsTable).set({ state: "running", enlargedPath: planned, updatedAt: new Date(Date.now() - ENLARGEMENT_STRANDED_AFTER_MS - 60_000) }).where(eq(pictureEnlargementsTable.id, runId));
@@ -533,7 +533,7 @@ describe('"Max it" (Phase 17 plan 3, increment 3)', () => {
     }
     const started = async () => {
       const id = await legendary();
-      const pic = await overhype(id);
+      const pic = await aiImage(id);
       return { pic, runId: (await press(id, pic.slug)).body.run.id as number };
     };
     const copies = (pic: { storagePath: string }) => db.select().from(vendorFileCleanupsTable).where(eq(vendorFileCleanupsTable.uploadObjectPath, pic.storagePath));
@@ -618,7 +618,7 @@ describe('"Max it" (Phase 17 plan 3, increment 3)', () => {
   describe("the larger files follow the picture (M6) and serve only the full view and downloads (M7)", () => {
     async function maxed() {
       const id = await legendary();
-      const pic = await overhype(id);
+      const pic = await aiImage(id);
       const runId = (await press(id, pic.slug)).body.run.id as number;
       assert.equal((await runJob(runId)).result.ok, true);
       return { id, pic, run: await runOf(runId) };
@@ -633,15 +633,15 @@ describe('"Max it" (Phase 17 plan 3, increment 3)', () => {
       const owner = await contentRowOfObject(run.enlargedMarkedPath!);
       assert.equal(owner?.kind, "other");
       assert.equal((owner as { isLive: boolean }).isLive, true, "a larger file is its picture's, live and restricted with it");
-      const target = await resolveTarget("overhype", pic.slug);
+      const target = await resolveTarget("ai_image", pic.slug);
       assert.ok(target.material.objectPaths!.includes(run.enlargedMarkedPath!));
       assert.deepEqual(target.snapshot.served, { screen: pic.markedPath, full: run.enlargedMarkedPath }, "which version each view served at intake");
     });
 
     it("a report's assessment, handoff and preview read the versions recorded at intake, never one for the other (Codex, PR #1990 round 1)", async () => {
       const { pic, run } = await maxed();
-      const target = await resolveTarget("overhype", pic.slug);
-      const report = { id: -1, targetKind: "overhype" as const, targetSnapshot: target.snapshot as never };
+      const target = await resolveTarget("ai_image", pic.slug);
+      const report = { id: -1, targetKind: "ai_image" as const, targetSnapshot: target.snapshot as never };
       const versions = recordedVersions(report);
       assert.deepEqual(versions?.map((v) => v.path), [run.enlargedMarkedPath, pic.markedPath], "the larger version first, then the page's");
       assert.ok(versions!.every((v) => v.label.length > 0), "each is named");
@@ -649,27 +649,27 @@ describe('"Max it" (Phase 17 plan 3, increment 3)', () => {
       assert.ok(full !== "missing" && full !== null && full.bytes.equals(await bytesAt(run.enlargedMarkedPath!)), "the larger marked file itself");
       const gone = await readVersion(storage, report.id, { version: "page", label: "x", path: `/objects/ai-bg-v2/test/gone-${randomUUID()}.jpg` });
       assert.equal(gone, "missing", "a gone version reads as gone, never as another version");
-      const before = { targetKind: "overhype" as const, targetSnapshot: { ...target.snapshot, served: { screen: pic.markedPath, full: null } } as never };
+      const before = { targetKind: "ai_image" as const, targetSnapshot: { ...target.snapshot, served: { screen: pic.markedPath, full: null } } as never };
       assert.deepEqual(recordedVersions(before)?.map((v) => v.path), [pic.markedPath], "a report taken before maxing names the page version alone");
-      assert.equal(recordedVersions({ targetKind: "overhype", targetSnapshot: { slug: pic.slug } as never }), null, "one from before served versions were recorded is read as before");
+      assert.equal(recordedVersions({ targetKind: "ai_image", targetSnapshot: { slug: pic.slug } as never }), null, "one from before served versions were recorded is read as before");
     });
 
     it("a report taken before its Max it run publishes never shows the run's larger file (#2032)", async () => {
       const LARGER = "#d33";
-      /** A reported, unmaxed Overhype whose run has stored its larger files and not published them. */
+      /** A reported, unmaxed AI Image whose run has stored its larger files and not published them. */
       const reported = async (category: "minor" | "harassment") => {
         const id = await legendary();
-        const pic = await overhype(id);
+        const pic = await aiImage(id);
         const runId = (await press(id, pic.slug)).body.run.id as number;
         const enlargedMarkedPath = await stored(await pngOf(SRC, LARGER), "png");
         await db.update(pictureEnlargementsTable).set({ enlargedPath: await stored(await pngOf(SRC, LARGER), "png"), enlargedMarkedPath }).where(eq(pictureEnlargementsTable.id, runId));
-        const target = await resolveTarget("overhype", pic.slug);
+        const target = await resolveTarget("ai_image", pic.slug);
         assert.ok(target.material.objectPaths!.includes(enlargedMarkedPath), "the run's file is preserved with the picture");
         const [r] = await db.insert(contentReportsTable).values({
-          targetKind: "overhype", targetKey: target.key, targetSnapshot: { ...target.snapshot, existed: true }, category, intake: "member", reporterUserId: id,
+          targetKind: "ai_image", targetKey: target.key, targetSnapshot: { ...target.snapshot, existed: true }, category, intake: "member", reporterUserId: id,
         } as never).returning({ id: contentReportsTable.id });
         // A report about a minor holds its material by a claim; an ordinary member report has none.
-        if (category === "minor") await db.insert(preservationClaimsTable).values({ reportId: r!.id, targetKind: "overhype", targetKey: target.key, kind: "hold", material: target.material });
+        if (category === "minor") await db.insert(preservationClaimsTable).values({ reportId: r!.id, targetKind: "ai_image", targetKey: target.key, kind: "hold", material: target.material });
         return { pic, reportId: r!.id };
       };
       const admin = await member();
@@ -699,19 +699,19 @@ describe('"Max it" (Phase 17 plan 3, increment 3)', () => {
 
     it("the page keeps the screen-size picture; the full view and download get the larger one, to the same audience", async () => {
       const { id, pic } = await maxed();
-      const page = await request(app(id)).get(`/api/overhypes/${pic.slug}`);
+      const page = await request(app(id)).get(`/api/ai-images/${pic.slug}`);
       assert.equal(page.body.maxed, true);
-      assert.equal(page.body.imageUrl, `/api/overhypes/${pic.slug}/image`, "inline display unchanged");
-      assert.equal(page.body.fullImageUrl, `/api/overhypes/${pic.slug}/full`);
+      assert.equal(page.body.imageUrl, `/api/ai-images/${pic.slug}/image`, "inline display unchanged");
+      assert.equal(page.body.fullImageUrl, `/api/ai-images/${pic.slug}/full`);
       assert.equal(page.body.maxIt.run, "done");
-      const full = await request(app(null)).get(`/api/overhypes/${pic.slug}/full`).buffer(true).parse((res, cb) => { const c: Buffer[] = []; res.on("data", (d: Buffer) => c.push(d)); res.on("end", () => cb(null, Buffer.concat(c))); });
-      assert.equal(full.status, 200, "a public Overhype's larger version to anyone who can open it");
+      const full = await request(app(null)).get(`/api/ai-images/${pic.slug}/full`).buffer(true).parse((res, cb) => { const c: Buffer[] = []; res.on("data", (d: Buffer) => c.push(d)); res.on("end", () => cb(null, Buffer.concat(c))); });
+      assert.equal(full.status, 200, "a public AI Image's larger version to anyone who can open it");
       const meta = await sharp(full.body as Buffer).metadata();
       assert.equal(meta.width, SRC.width * enlargementFactor());
-      const small = await request(app(null)).get(`/api/overhypes/${pic.slug}/image`).buffer(true).parse((res, cb) => { const c: Buffer[] = []; res.on("data", (d: Buffer) => c.push(d)); res.on("end", () => cb(null, Buffer.concat(c))); });
+      const small = await request(app(null)).get(`/api/ai-images/${pic.slug}/image`).buffer(true).parse((res, cb) => { const c: Buffer[] = []; res.on("data", (d: Buffer) => c.push(d)); res.on("end", () => cb(null, Buffer.concat(c))); });
       assert.equal((await sharp(small.body as Buffer).metadata()).width, SRC.width, "the screen-size picture is unchanged");
       await db.update(userAiImagesTable).set({ isPublic: false }).where(eq(userAiImagesTable.id, pic.id));
-      assert.equal((await request(app(null)).get(`/api/overhypes/${pic.slug}/full`)).status, 404, "a private one's larger version is its audience's only");
+      assert.equal((await request(app(null)).get(`/api/ai-images/${pic.slug}/full`)).status, 404, "a private one's larger version is its audience's only");
     });
 
     it("a deleted one's full view is the larger file to its owner, until it can no longer be restored (#2022)", async () => {
@@ -728,18 +728,18 @@ describe('"Max it" (Phase 17 plan 3, increment 3)', () => {
       assert.equal((await read(await member(), { full: "1" })).status, 403, "nobody else's");
       await db.update(userAiImagesTable).set({ purgeAfter: new Date(Date.now() - 1000) }).where(eq(userAiImagesTable.id, pic.id));
       assert.equal((await read(id, { full: "1" })).status, 403, "past its restore window");
-      const plain = await overhype(id);
+      const plain = await aiImage(id);
       const unmaxed = await request(buildTestApp({ kind: "authenticated", userId: id }, memesRouter)).get("/api/memes/ai-user/image").query({ storagePath: plain.storagePath, full: "1" });
       assert.equal(unmaxed.status, 200, "one never maxed serves its own picture");
     });
 
     it("an unmaxed picture's full address serves the screen-size picture, never cached", async () => {
       const id = await legendary();
-      const pic = await overhype(id);
-      const res = await request(app(id)).get(`/api/overhypes/${pic.slug}/full`);
+      const pic = await aiImage(id);
+      const res = await request(app(id)).get(`/api/ai-images/${pic.slug}/full`);
       assert.equal(res.status, 200);
       assert.match(String(res.headers["cache-control"]), /no-store/);
-      const page = await request(app(id)).get(`/api/overhypes/${pic.slug}`);
+      const page = await request(app(id)).get(`/api/ai-images/${pic.slug}`);
       assert.equal(page.body.maxed, false);
       assert.equal(page.body.fullImageUrl, page.body.imageUrl);
       assert.equal(page.body.maxIt.available, true);
@@ -750,9 +750,9 @@ describe('"Max it" (Phase 17 plan 3, increment 3)', () => {
       await db.update(membershipEntitlementsTable).set({ lifecycleStatus: "revoked", revokedAt: new Date(), revokedByAdminLabel: "t", revokedReason: "t", sourceStateAsOf: await token() })
         .where(eq(membershipEntitlementsTable.userId, id));
       await db.transaction((tx) => recomputeMembership(tx, id, { asOf: new Date() }));
-      const page = await request(app(id)).get(`/api/overhypes/${pic.slug}`);
+      const page = await request(app(id)).get(`/api/ai-images/${pic.slug}`);
       assert.equal(page.body.maxed, true, "pictures already maxed stay as they are");
-      const other = await overhype(id);
+      const other = await aiImage(id);
       const res = await press(id, other.slug);
       assert.equal(res.body.reason, "not_entitled");
       assert.equal((await db.select().from(pictureEnlargementsTable).where(and(eq(pictureEnlargementsTable.userId, id), eq(pictureEnlargementsTable.imageId, other.id)))).length, 0);

@@ -161,14 +161,14 @@ describe("the Fact of the Day email", () => {
     assert.ok(text.includes(hostile), "the plain text carries it as typed");
   });
 
-  it("carries both buttons, landing on that fact's share dialog and its Overhype page on Someone Else, plus preferences and unsubscribe", () => {
+  it("carries both buttons, landing on that fact's share dialog and its AI Image page on Someone Else, plus preferences and unsubscribe", () => {
     const { html, text } = buildFactOfTheDayEmail("Raena wins.", 7, LINKS, PICTURE);
     const links = factOfTheDayLinks("https://overhype.me", 7);
     assert.equal(links.sendToFriendUrl, "https://overhype.me/facts/7?share=1");
-    assert.equal(links.makeAboutSomeoneUrl, "https://overhype.me/facts/7/overhype?who=someone");
+    assert.equal(links.makeAboutSomeoneUrl, "https://overhype.me/facts/7/ai-image?who=someone");
     for (const body of [html, text]) {
       assert.ok(body.includes("/facts/7?share=1"));
-      assert.ok(body.includes("/facts/7/overhype?who=someone"));
+      assert.ok(body.includes("/facts/7/ai-image?who=someone"));
       assert.ok(body.includes(LINKS.preferencesUrl));
       assert.ok(body.includes(LINKS.unsubscribeUrl));
     }

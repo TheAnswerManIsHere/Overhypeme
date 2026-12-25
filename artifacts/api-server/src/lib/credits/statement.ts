@@ -14,9 +14,9 @@
  *     end at the balance. A pair with both halves visible nets to zero and stays hidden;
  *   - "balance after" is the running sum of the lines as shown, in order, over the whole history (David, Q6: 1);
  *   - the newest `limit` lines are cut only after all of that; there is no ceiling on `limit` (scope C5);
- *   - an Overhype's line carries its page's slug only when its owner could open that page (#1491, Q8: 1):
- *     the member's own Overhype for that exact attempt (`UQ_uai_attempt`: one at most), by the shared
- *     `overhypeOpenableByOwner`. A link never changes a line's state, amount or order; `delivered`
+ *   - an AI Image's line carries its page's slug only when its owner could open that page (#1491, Q8: 1):
+ *     the member's own AI Image for that exact attempt (`UQ_uai_attempt`: one at most), by the shared
+ *     `aiImageOpenableByOwner`. A link never changes a line's state, amount or order; `delivered`
  *     stays the attempt's own record, deleted copies included;
  *   - with a filter (plan PLAN_SEARCH_AND_FILTER.md §3), lines are kept by the words the card shows for them
  *     (`memberCreditLineWords`, by the shared rule) only after all of the above, so a kept line shows the same
@@ -24,7 +24,7 @@
  *   - each line carries the facts recorded when it happened (Issue #1921, `./lineFacts.ts`): its purchase's plan
  *     or pack count, and why a take-back or give-back moved. They are read in one batch before the filter, so
  *     the search matches exactly the words shown;
- *   - an Overhype whose attempt is gone (permanent fact deletion refuses an unsettled one, so it settled) and
+ *   - an AI Image whose attempt is gone (permanent fact deletion refuses an unsettled one, so it settled) and
  *     whose Hy was not returned was generated: it reads as delivered, with no link (plan, C6).
  */
 import { sql } from "drizzle-orm";
@@ -44,7 +44,7 @@ import {
   queryWords,
 } from "@workspace/api-zod";
 import type { Executor } from "../visualConceptOwner";
-import { overhypeOpenableByOwner } from "../memeVisibility";
+import { aiImageOpenableByOwner } from "../memeVisibility";
 import { MEMBER_PICTURE_IMAGE_TYPE } from "../memberPictures/settlement";
 import { resolveCreditMode, visibleInMode } from "./mode";
 import { creditLineFacts } from "./lineFacts";
@@ -117,7 +117,7 @@ export async function memberCreditStatement(
           'delivered', (a.generated_image_object_path IS NOT NULL OR EXISTS (SELECT 1 FROM user_ai_images u WHERE u.attempt_id = a.id)),
           'attempt_exists', a.id IS NOT NULL,
           -- Only a page its owner could open (the shared rule beside itemAccess): never a link to "not found".
-          'slug', CASE WHEN ${overhypeOpenableByOwner()} THEN user_ai_images.permalink_slug END
+          'slug', CASE WHEN ${aiImageOpenableByOwner()} THEN user_ai_images.permalink_slug END
         ) ORDER BY n.id DESC)
         FROM newest n
         LEFT JOIN image_prompt_attempts a

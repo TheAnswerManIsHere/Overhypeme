@@ -83,7 +83,7 @@ const DYNAMIC_ROUTES: Array<[RegExp, string]> = [
   [/^\/facts\/[^/]+$/, "/facts/:id"],
   [/^\/help\/[^/]+$/, "/help/:page"],
   [/^\/m\/[^/]+$/, "/m/:slug"],
-  [/^\/o\/[^/]+$/, "/o/:slug"],
+  [/^\/i\/[^/]+$/, "/i/:slug"],
   [/^\/@[^/]+$/, "/@:handle"],
   [/^\/admin\/eval\/judge\/[^/]+$/, "/admin/eval/judge/:setId"],
   [/^\/admin\/help\/[^/]+$/, "/admin/help/:chapter"],

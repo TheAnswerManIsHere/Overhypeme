@@ -48,7 +48,7 @@ export type LegalAcceptanceDocument = (typeof LEGAL_ACCEPTANCE_DOCUMENTS)[number
 /**
  * A photo's confirmation (launch Phase 14, increment 5): `photo` for a
  * member's own photo (of themselves or their own pet), `friend_photo` for a
- * photo of someone else uploaded for one Overhype. Kept in sync with the CHECK
+ * photo of someone else uploaded for one AI Image. Kept in sync with the CHECK
  * in 0182.
  */
 export const PHOTO_CONFIRMATION_DOCUMENTS = ["photo", "friend_photo"] as const;

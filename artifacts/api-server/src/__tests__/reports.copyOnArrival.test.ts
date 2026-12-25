@@ -305,7 +305,7 @@ describe("copy matching on arrival (Issue #1635)", () => {
   });
 
   describe("a report about nothing (Codex, PR #1661 round 1)", () => {
-    it("a report whose key only collides with a real Overhype's id gains no meme while open and hides none on uphold", async () => {
+    it("a report whose key only collides with a real AI Image's id gains no meme while open and hides none on uphold", async () => {
       const owner = await user();
       const [o] = await db.insert(userAiImagesTable).values({
         userId: owner, factId, gender: "neutral", storagePath: `/objects/${randomUUID()}.png`, imageType: "member_picture", permalinkSlug: `p9c${randomUUID().slice(0, 8)}`,
@@ -315,16 +315,16 @@ describe("copy matching on arrival (Issue #1635)", () => {
         isPublic: true, imageSource: { type: "ai_picture", aiImageId: o!.id },
       } as never).returning({ id: memesTable.id }))[0]!.id;
       const before = await memeOf();
-      // The reporter typed the Overhype's number, not its link: nothing by that link existed.
+      // The reporter typed the AI Image's number, not its link: nothing by that link existed.
       await submitReport({
-        kind: "overhype", key: String(o!.id), category: "about_me", intimate: true, details: null, form: { signature: "x", goodFaith: true }, intake: "legal",
+        kind: "ai_image", key: String(o!.id), category: "about_me", intimate: true, details: null, form: { signature: "x", goodFaith: true }, intake: "legal",
         reporterUserId: null, reporterName: "A Person", reporterEmail: "person@test.local", addressHash: `addr-${randomUUID()}`, networkHash: null,
       }, asReq());
-      const [r] = await db.select().from(contentReportsTable).where(and(eq(contentReportsTable.targetKind, "overhype"), eq(contentReportsTable.targetKey, String(o!.id))));
+      const [r] = await db.select().from(contentReportsTable).where(and(eq(contentReportsTable.targetKind, "ai_image"), eq(contentReportsTable.targetKey, String(o!.id))));
       assert.equal(r!.targetSnapshot.existed, false);
 
       const during = await memeOf();
-      await db.transaction(async (tx) => { await enterCopyBoundary(tx, "admission"); await admitMeme(tx, during, { kind: "overhype", key: String(o!.id) }); });
+      await db.transaction(async (tx) => { await enterCopyBoundary(tx, "admission"); await admitMeme(tx, during, { kind: "ai_image", key: String(o!.id) }); });
       assert.equal((await reportRow(r!.id)).knownCopies.length, 0, "an open report about nothing gains no copy");
 
       await upholdReport(r!.id, admin, "upheld anyway");

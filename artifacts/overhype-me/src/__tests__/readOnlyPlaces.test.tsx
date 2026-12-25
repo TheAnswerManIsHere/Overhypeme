@@ -17,7 +17,7 @@ const user = { id: "u1", displayName: "Me", eligibility: "eligible" };
 vi.mock("@workspace/replit-auth-web", () => ({
   useAuth: () => ({ isAuthenticated: true, isLoading: false, user, accountId: "u1", role: "registered", entitlements: {}, can: () => true, refreshUser: async () => true }),
 }));
-const factOf = (id: number) => ({ id, text: `Fact ${id}`, hashtags: [], commentCount: 0, canOverhype: true, reactionCounts: {}, viewerReactions: [] }) as unknown as FactSummary;
+const factOf = (id: number) => ({ id, text: `Fact ${id}`, hashtags: [], commentCount: 0, canDrawAiImage: true, reactionCounts: {}, viewerReactions: [] }) as unknown as FactSummary;
 vi.mock("@workspace/api-client-react", async (orig) => ({
   ...(await orig<object>()),
   useGetFact: (id: number) => ({ data: factOf(id), isLoading: false, error: null }),

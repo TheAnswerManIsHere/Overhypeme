@@ -1,5 +1,5 @@
 /**
- * Overhypes, Phase 1 (plan docs/plans/PLAN_PHASE7_OVERHYPES.md §1, Issue
+ * AI Images, Phase 1 (plan docs/plans/PLAN_PHASE7_OVERHYPES.md §1, Issue
  * #1346): a photo's subject check is asked once, when the photo is ingested,
  * and its answer is stored and only read afterwards.
  *

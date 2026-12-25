@@ -1,4 +1,4 @@
-// Overhypes (plan docs/plans/PLAN_PHASE7_OVERHYPES.md §6): the Overhype page.
+// AI Images (plan docs/plans/PLAN_PHASE7_OVERHYPES.md §6): the AI Image page.
 // The subject comes from the photo's STORED check, read and never re-run
 // (only Check again asks for one); a pet photo says so and asks the pet's
 // name; the interpretations show each gag's male example and are hidden for
@@ -13,7 +13,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { hypiumArrived, hypiumArriving } from "@/lib/hypiumArrival";
 import { pictureKeys } from "../pictureApi";
 import { AiPictureFlow, type AiPictureFlowProps } from "../AiPictureFlow";
-import { NOTHING_CHOSEN, type OverhypeDraft } from "../overhypeDraft";
+import { NOTHING_CHOSEN, type AiImageDraft } from "../aiImageDraft";
 import { leaveWithWork } from "@/lib/leavingWork";
 import { openDraft, saveDraft } from "@/lib/makingDrafts";
 vi.mock("@workspace/replit-auth-web", () => ({ useAuth: () => ({ user: { id: "u1", membershipTier: "registered" }, isAuthenticated: true, isLoading: false }) }));
@@ -118,7 +118,7 @@ beforeEach(() => {
 });
 afterEach(() => vi.unstubAllGlobals());
 
-describe("the Overhype page", () => {
+describe("the AI Image page", () => {
   it("is titled Overhype Me, with X to the fact and no way back to a meme", async () => {
     stub();
     const { onBack } = renderFlow();
@@ -313,9 +313,8 @@ describe("the Overhype page", () => {
     expect(document.querySelector('img[src="/ex/1/m"]')).toBeTruthy();
     expect(document.querySelector('img[src="/ex/1/f"]')).toBeNull();
     expect(document.querySelector('img[src="/ex/1/p"]')).toBeNull();
-    fireEvent.click(screen.getAllByRole("button", { name: "Interpretation 2" }).at(-1)!);
-    expect(screen.queryByRole("dialog")).toBeNull();
-    expect(screen.getAllByRole("button", { name: "Interpretation 2" }).at(-1)!.getAttribute("aria-current")).toBe("true");
+    fireEvent.click(screen.getAllByRole("button", { name: "Interpretation 2: view larger" }).at(-1)!);
+    fireEvent.click(await screen.findByText("Select this visual interpretation", {}, S));
     await waitFor(() => expect(screen.getAllByTestId("ai-picture-confirm").at(-1)!.hasAttribute("disabled")).toBe(false), S);
     fireEvent.click(screen.getAllByTestId("ai-picture-confirm").at(-1)!);
     await waitFor(() => expect(sent()).toHaveLength(1), S);
@@ -419,7 +418,7 @@ describe("the Overhype page", () => {
     await ready();
     fireEvent.click(screen.getByTestId("watermark-upgrade"));
     await screen.findByTestId("unified-upgrade-modal");
-    expect(screen.getByRole("heading").textContent).toMatch(/Overhypes without the watermark/);
+    expect(screen.getByRole("heading").textContent).toMatch(/AI Images without the watermark/);
   });
 
   it("the watermark box is ticked and locked without the entitlement; with it, unticking sends watermark: false", async () => {
@@ -491,7 +490,7 @@ describe("the Overhype page", () => {
     expect(sent()[1]!["requestId"], "a size refusal is final: a new request").not.toBe(sent()[0]!["requestId"]);
   });
 
-  it("a started Overhype refreshes the shared credits read, so the header chip shows the spend now (#1502)", async () => {
+  it("a started AI Image refreshes the shared credits read, so the header chip shows the spend now (#1502)", async () => {
     const invalidate = vi.spyOn(QueryClient.prototype, "invalidateQueries");
     stub((url) => (url === "/api/facts/3/member-pictures" ? [202, { picture: picture("queued"), credits: 1 }] : undefined));
     renderFlow();
@@ -512,7 +511,7 @@ describe("the Overhype page", () => {
     expect(sent()[0]).toMatchObject({ watermark: false });
   });
 
-  it("a new Overhype needs a new tick: Make another after a failed draw, or a changed name, clears it (PR #1363, round 1)", async () => {
+  it("a new AI Image needs a new tick: Make another after a failed draw, or a changed name, clears it (PR #1363, round 1)", async () => {
     let drawn = false;
     stub((url) => {
       if (url === "/api/facts/3/member-pictures") { drawn = true; return [202, { picture: picture("queued"), credits: 1 }]; }
@@ -557,7 +556,7 @@ describe("the Overhype page", () => {
     expect(width).toBeLessThan(46);
   });
 
-  it("another Overhype's row spins while it draws and stops once it finishes, keeping its outcome (async-ui-status.md; PR #1570 round 1)", async () => {
+  it("another AI Image's row spins while it draws and stops once it finishes, keeping its outcome (async-ui-status.md; PR #1570 round 1)", async () => {
     const followed = picture("drawing", { serverNow: "2026-11-27T00:00:02Z" });
     let other = picture("drawing", { attemptId: 6 });
     stub((url) => (url === "/api/member-pictures" ? { pictures: [followed, other], credits: 1 } : url === "/api/member-pictures/5" ? { picture: followed, credits: 1 } : undefined));
@@ -608,7 +607,7 @@ describe("the Overhype page", () => {
     const { onFinished } = renderFlow();
     await screen.findByTestId("ai-picture-drawing-progress", {}, S);
     status = "done";
-    await screen.findByText("Overhype complete!", {}, { timeout: 6000 });
+    await screen.findByText("AI Image complete!", {}, { timeout: 6000 });
     const button = await screen.findByTestId("ai-picture-continue", {}, { timeout: 6000 });
     expect(button.textContent).toBe("Continue (10)");
     await waitFor(() => expect(screen.getByTestId("ai-picture-continue").textContent).toBe("Continue (9)"), { timeout: 3000 });
@@ -629,7 +628,7 @@ describe("the Overhype page", () => {
     expect(done.textContent).toContain("This picture took too long to draw, so it was stopped. Your Hypium was returned.");
     expect(screen.getByTestId("ai-picture-make-another")).toBeTruthy();
     expect(screen.queryByTestId("ai-picture-drawing-progress")).toBeNull();
-    expect(screen.queryByText("Overhype complete!")).toBeNull();
+    expect(screen.queryByText("AI Image complete!")).toBeNull();
     expect(onFinished).not.toHaveBeenCalled();
   }, 15000);
 
@@ -846,7 +845,7 @@ describe("a fact with nothing drawable yet (Q26: 1, #1350)", () => {
   });
 });
 
-describe("the Overhype page says what will happen (plan PLAN_OVERHYPE_GUIDANCE.md)", () => {
+describe("the AI Image page says what will happen (plan PLAN_OVERHYPE_GUIDANCE.md)", () => {
   const typicalUrl = (look: string | null) => `/api/member-pictures/typical-time${look ? `?look=${look}` : ""}`;
   const pacing = (medianMs: number) => ({ pacing: { medianMs, p90Ms: medianMs * 2 } });
 
@@ -936,7 +935,7 @@ describe("the Overhype page says what will happen (plan PLAN_OVERHYPE_GUIDANCE.m
     expect(gagStep.querySelector("[data-testid=ai-picture-step-number]")!.textContent).toBe("Step 2");
   });
 
-  it("is gone once an Overhype is being drawn", async () => {
+  it("is gone once an AI Image is being drawn", async () => {
     stub((url) => {
       if (url === "/api/member-pictures") return { pictures: [picture("drawing")], credits: 1 };
       if (url === "/api/member-pictures/5") return { picture: picture("drawing"), credits: 1 };
@@ -961,7 +960,7 @@ describe("members-only looks (Phase 17 plan 3, L4, L5, L1)", () => {
     const select = screen.getByTestId("ai-picture-style");
     await waitFor(() => expect([...select.querySelectorAll("option")].map((o) => o.textContent)).toContain("Comic (Legendary)"), S);
     fireEvent.change(select, { target: { value: "comic" } });
-    expect((await screen.findByTestId("unified-upgrade-modal", {}, S)).textContent).toContain("Go Legendary to make Overhypes in Comic.");
+    expect((await screen.findByTestId("unified-upgrade-modal", {}, S)).textContent).toContain("Go Legendary to make AI Images in Comic.");
     fireEvent.click(screen.getByText("Not now"));
     await ready();
     fireEvent.click(confirm());
@@ -969,7 +968,7 @@ describe("members-only looks (Phase 17 plan 3, L4, L5, L1)", () => {
     expect(sent()[0]).toMatchObject({ lookStyleId: null });
   });
 
-  it("while the next Overhype is free, the picker says every look is open", async () => {
+  it("while the next AI Image is free, the picker says every look is open", async () => {
     stub((url) => (url === "/api/facts/3/picture-options" ? options({ nextIsFree: true, looks: { locked: [], freePictureOpensLooks: true } }) : undefined));
     renderFlow();
     expect((await screen.findByTestId("ai-picture-style-free-line", {}, S)).textContent)
@@ -989,19 +988,19 @@ describe("members-only looks (Phase 17 plan 3, L4, L5, L1)", () => {
     fireEvent.click(confirm());
     // The open offer hides the page from the accessibility tree, so the alert is found by its words.
     expect((await screen.findByText(words, {}, S)).getAttribute("role")).toBe("alert");
-    expect((await screen.findByTestId("unified-upgrade-modal", {}, S)).textContent).toContain("Go Legendary to make Overhypes in Comic.");
+    expect((await screen.findByTestId("unified-upgrade-modal", {}, S)).textContent).toContain("Go Legendary to make AI Images in Comic.");
   });
 });
 
-// An unfinished Overhype comes back as it was left (docs/plans/PLAN_UPGRADE_RETURN.md, increment 2). The whole journey is in e2e/acceptance.
-describe("an unfinished Overhype", () => {
+// An unfinished AI Image comes back as it was left (docs/plans/PLAN_UPGRADE_RETURN.md, increment 2). The whole journey is in e2e/acceptance.
+describe("an unfinished AI Image", () => {
   const MAKE = "/api/facts/3/member-pictures";
   const FRIEND = { objectPath: "/objects/uploads/friend.jpg" };
-  const keepDraft = (extra: Partial<OverhypeDraft>) => saveDraft("overhype", "u1", "3", null, { ...NOTHING_CHOSEN, ...extra });
-  const kept = () => openDraft<OverhypeDraft>("overhype", "u1", "3")?.data ?? null;
+  const keepDraft = (extra: Partial<AiImageDraft>) => saveDraft("ai-image", "u1", "3", null, { ...NOTHING_CHOSEN, ...extra });
+  const kept = () => openDraft<AiImageDraft>("ai-image", "u1", "3")?.data ?? null;
   const REQUEST = { requestId: "r-1", body: { gagId: 10, uploadKey: FRIEND.objectPath } };
-  const ofSam: Partial<OverhypeDraft> = {
-    who: "someone", friendName: "Sam", friendPhoto: { ...FRIEND, previewUrl: "/x" } as unknown as OverhypeDraft["friendPhoto"],
+  const ofSam: Partial<AiImageDraft> = {
+    who: "someone", friendName: "Sam", friendPhoto: { ...FRIEND, previewUrl: "/x" } as unknown as AiImageDraft["friendPhoto"],
     consent: { photo: FRIEND.objectPath, name: "Sam", kind: "person", version: TICK.version },
   };
   const posts = () => calls.filter((c) => c.url === MAKE && c.method === "POST");
@@ -1070,7 +1069,7 @@ describe("an unfinished Overhype", () => {
     fireEvent.change(await screen.findByTestId("ai-picture-someone-name", {}, S), { target: { value: "Bo" } });
     await waitFor(() => expect(screen.queryByRole("button", { name: "Try again" })).toBeNull(), S);
     expect(kept()).toMatchObject({ friendName: "Bo", request: null, consent: null });
-    expect(JSON.parse(localStorage.getItem(`overhype.making.draft.overhype.u1.3.${id}`)!).data).toMatchObject({ friendName: "Sam", request: REQUEST });
+    expect(JSON.parse(localStorage.getItem(`overhype.making.draft.ai-image.u1.3.${id}`)!).data).toMatchObject({ friendName: "Sam", request: REQUEST });
   });
 
   /** Options that answer only once the member's own photos have, and any photo has been checked. */
@@ -1084,7 +1083,7 @@ describe("an unfinished Overhype", () => {
     return async () => { await new Promise((done) => setTimeout(done, 150)); await act(async () => release()); };
   };
   const STORED = "/objects/uploads/pet.jpg";
-  const ofStored = (kind: "person" | "pet"): Partial<OverhypeDraft> => ({
+  const ofStored = (kind: "person" | "pet"): Partial<AiImageDraft> => ({
     who: "someone", friendName: "Rex", photoTab: "library", someoneStored: { kind: "library", objectPath: STORED }, consent: { photo: STORED, name: "Rex", kind, version: TICK.version },
   });
 
@@ -1114,9 +1113,9 @@ describe("an unfinished Overhype", () => {
     expect(posts()[0]!.body).toEqual({ requestId: "r-1", ...REQUEST.body });
   });
 
-  it("another tab's work, changed here, is another Overhype: it needs its own tick, and the first keeps all of its", async () => {
+  it("another tab's work, changed here, is another AI Image: it needs its own tick, and the first keeps all of its", async () => {
     const id = keepDraft(ofSam);
-    const first = localStorage.getItem(`overhype.making.draft.overhype.u1.3.${id}`);
+    const first = localStorage.getItem(`overhype.making.draft.ai-image.u1.3.${id}`);
     sessionStorage.clear();
     stub((_u, _b, method) => (method === "HEAD" ? {} : undefined));
     // Opened, and opened again: still the other tab's.
@@ -1131,12 +1130,12 @@ describe("an unfinished Overhype", () => {
     expect(box.checked).toBe(false);
     fireEvent.click(box);
     await waitFor(() => expect(kept()?.consent).toMatchObject({ name: "Sam" }), S);
-    expect(localStorage.getItem(`overhype.making.draft.overhype.u1.3.${id}`)).toBe(first);
+    expect(localStorage.getItem(`overhype.making.draft.ai-image.u1.3.${id}`)).toBe(first);
   });
 
   it("a tick taken off or given to another tab's work is not written into it", async () => {
     const id = keepDraft(ofSam);
-    const first = localStorage.getItem(`overhype.making.draft.overhype.u1.3.${id}`);
+    const first = localStorage.getItem(`overhype.making.draft.ai-image.u1.3.${id}`);
     sessionStorage.clear();
     stub((_u, _b, method) => (method === "HEAD" ? {} : undefined));
     renderFlow();
@@ -1146,7 +1145,7 @@ describe("an unfinished Overhype", () => {
     await waitFor(() => expect(kept()?.consent).toBeNull(), S);
     fireEvent.click(box);
     await waitFor(() => expect(kept()?.consent).toMatchObject({ name: "Sam" }), S);
-    expect(localStorage.getItem(`overhype.making.draft.overhype.u1.3.${id}`)).toBe(first);
+    expect(localStorage.getItem(`overhype.making.draft.ai-image.u1.3.${id}`)).toBe(first);
   });
 
   it("another tab's work finished there while it was open here is still kept as this one leaves", async () => {
@@ -1186,7 +1185,7 @@ describe("an unfinished Overhype", () => {
   };
   const make = async () => { await ready(); fireEvent.click(confirm()); await waitFor(() => expect(posts().length).toBeGreaterThan(0), S); };
   const name = (value: string) => fireEvent.change(screen.getByTestId("ai-picture-someone-name"), { target: { value } });
-  const stored = (id: string) => JSON.parse(localStorage.getItem(`overhype.making.draft.overhype.u1.3.${id}`) ?? "null")?.data as OverhypeDraft | undefined;
+  const stored = (id: string) => JSON.parse(localStorage.getItem(`overhype.making.draft.ai-image.u1.3.${id}`) ?? "null")?.data as AiImageDraft | undefined;
 
   it("another tab's request answered after this one moved on: its own draft goes, the new work stays, and nothing is said against it", async () => {
     const limit = () => new Response(JSON.stringify({ error: "x", code: "some_limit" }), { status: 409 });
@@ -1285,7 +1284,7 @@ describe("an unfinished Overhype", () => {
     for (const [link, differs] of [[{ initialGagId: 11 }, true], [{ initialGagId: 10 }, false], [{ initialWho: "someone" as const }, false]] as const) {
       localStorage.clear(); sessionStorage.clear();
       const id = keepDraft({ ...ofSam, gagId: 10, request: REQUEST })!;
-      const first = localStorage.getItem(`overhype.making.draft.overhype.u1.3.${id}`);
+      const first = localStorage.getItem(`overhype.making.draft.ai-image.u1.3.${id}`);
       sessionStorage.clear();
       stub((_u, _b, method) => (method === "HEAD" ? {} : undefined));
       renderFlow(link);
@@ -1294,7 +1293,7 @@ describe("an unfinished Overhype", () => {
       cleanup();
       if (differs) expect(kept()).toMatchObject({ gagId: 11, friendName: "Sam", request: null, consent: null });
       else expect(kept()).toMatchObject({ gagId: 10, request: REQUEST, consent: ofSam.consent });
-      expect(localStorage.getItem(`overhype.making.draft.overhype.u1.3.${id}`)).toBe(first);
+      expect(localStorage.getItem(`overhype.making.draft.ai-image.u1.3.${id}`)).toBe(first);
     }
   });
 
@@ -1376,7 +1375,7 @@ describe("an unfinished Overhype", () => {
     expect(kept()?.photo).toMatchObject({ objectPath: "/objects/uploads/me.jpg" });
   });
 
-  it("an Overhype admitted after the page was left finishes the work shown by the page opened since", async () => {
+  it("an AI Image admitted after the page was left finishes the work shown by the page opened since", async () => {
     let answer!: (r: unknown) => void;
     stub((url, _b, method) => (method === "HEAD" ? {} : undefined));
     const plain = fetch;

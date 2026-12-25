@@ -10,11 +10,11 @@ export const LEGENDARY_PERK = {
   watermark: "No Overhype.me watermark on your Overhypes and AI Images (“Made with AI” always stays)",
   private: "Private Overhypes, only you can see them, and AI Images made private again after you publish them",
   // Members-only looks (Phase 17 plan 3, L6; Q80: 3): on Pricing, the offers and help in the release that locks them.
-  looks: "Every look for your Overhypes: Anime, 3D Cartoon, Caricature, Retro Photo and Painting",
+  looks: "Every look for your AI Images: Anime, 3D Cartoon, Caricature, Retro Photo and Painting",
   // Outfits (Issue #2281; PLAN_VIRTUAL_OUTFITS_LIVE.md, PI-9), in the release that locks them.
   outfits: "Virtual outfits: put the star of your Overhypes in any of our costumes, for people and pets",
   // The monthly redo (Phase 17 plan 2, C7), on Pricing and in help only once it works.
-  redo: `One redo each membership month: return an Overhype you're not happy with and get its ${HY} back`,
+  redo: `One redo each membership month: return an AI Image you're not happy with and get its ${HY} back`,
   // "Max it" (Phase 17 plan 3, M11): named on Pricing, the offers and help in the release that makes it work.
   maxIt: `Max it: a sharper version of your Overhypes and AI Images, up to ${maxItFactorWords()} as wide and tall, for full screen and downloads (${maxItAllowanceWords()})`,
   memeLimit: `Save up to ${MEME_DAILY_SAVE_CAP_LEGENDARY} Overhypes a day`,

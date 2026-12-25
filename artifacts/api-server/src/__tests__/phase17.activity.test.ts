@@ -156,7 +156,7 @@ describe("reports: the reporter's receipt, then the outcome", () => {
   });
 });
 
-describe("reactions on your fact, meme or Overhype (Q59: 1)", () => {
+describe("reactions on your fact, meme or AI Image (Q59: 1)", () => {
   it("one entry per item per day, counting distinct people; never shrinks; unread again when it grows; never names anyone", async () => {
     const app = makeApp();
     const owner = await member();

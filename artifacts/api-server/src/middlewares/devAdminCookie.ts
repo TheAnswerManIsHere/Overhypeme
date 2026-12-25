@@ -20,7 +20,7 @@ import { isDevAdminLoginEnabled } from "../lib/devAdminLogin";
 
 /**
  * Where it is mounted: the admin API, and every member read whose answer names pictures only their owner may
- * fetch, so the cookie is right before the page asks for them (Issue #2078: the Facts page's own Overhype).
+ * fetch, so the cookie is right before the page asks for them (Issue #2078: the Facts page's own AI Image).
  * Never add a path that the sign-in or verify-email page reads.
  */
 export const DEV_ADMIN_COOKIE_PATHS = [
@@ -28,7 +28,7 @@ export const DEV_ADMIN_COOKIE_PATHS = [
   "/api/facts/hero-pictures",
   "/api/member-pictures",
   "/api/memes",
-  "/api/overhypes",
+  "/api/ai-images",
   "/api/users/me/ai-images",
   "/api/users/me/liked",
   "/api/users/me/memes",

@@ -23,10 +23,10 @@ import { insertLiveFact } from "@workspace/db/live-fact-fixture";
 import { buildPlaceholderFactEnrichment, buildPlaceholderGag } from "@workspace/api-zod";
 
 import { createMemeRecord, type MemeAuthorizationDecisions } from "../lib/createMemeRecord.js";
-import { listCreatorOverhypes, loadCreatorHeader } from "../lib/creators.js";
+import { listCreatorAiImages, loadCreatorHeader } from "../lib/creators.js";
 import { reconcileUsedInOverhype } from "../lib/memberPictures/usedInOverhype.js";
 import { runContentPurger } from "../jobs/contentPurger.js";
-import overhypesRouter from "../routes/overhypes.js";
+import aiImagesRouter from "../routes/aiImages.js";
 import usersRouter from "../routes/users.js";
 import { buildTestApp } from "./helpers/buildTestApp.js";
 import { photoBackgrounds } from "./helpers/photoBackground.js";
@@ -57,7 +57,7 @@ const save = (aiImageId: number) => createMemeRecord({
   userId: owner, factId, imageSource: { type: "ai_picture", aiImageId }, textOptions: { topText: "{NAME}" }, aspectRatio: "square", decisions: ALLOW,
 } as never);
 const usedAt = async (id: number) => (await db.select({ at: userAiImagesTable.usedInOverhypeAt }).from(userAiImagesTable).where(eq(userAiImagesTable.id, id)))[0]!.at;
-const listed = async (): Promise<number[]> => (await listCreatorOverhypes(owner, null)).items.map((i) => i.id);
+const listed = async (): Promise<number[]> => (await listCreatorAiImages(owner, null)).items.map((i) => i.id);
 const unmark = (id: number) => db.update(userAiImagesTable).set({ usedInOverhypeAt: null }).where(eq(userAiImagesTable.id, id));
 
 describe("an AI Image made into an Overhype", () => {
@@ -85,17 +85,17 @@ describe("an AI Image made into an Overhype", () => {
     const pic = await aiImage();
     const other = await aiImage();
     assert.deepEqual((await listed()).sort(), [pic.id, other.id].sort());
-    assert.equal((await loadCreatorHeader(owner))!.counts.overhypes, 2);
+    assert.equal((await loadCreatorHeader(owner))!.counts["ai-images"], 2);
 
     const { memeId } = await save(pic.id);
     const first = await usedAt(pic.id);
     assert.ok(first, "marked by the save");
     assert.equal(await usedAt(other.id), null, "only the picture used");
     assert.deepEqual(await listed(), [other.id]);
-    assert.equal((await loadCreatorHeader(owner))!.counts.overhypes, 1, "the header counts what the list shows");
+    assert.equal((await loadCreatorHeader(owner))!.counts["ai-images"], 1, "the header counts what the list shows");
 
-    const anon = buildTestApp({ kind: "unauthenticated" }, overhypesRouter);
-    assert.equal((await request(anon).get(`/api/overhypes/${pic.slug}`)).status, 200, "its own address still opens for anyone");
+    const anon = buildTestApp({ kind: "unauthenticated" }, aiImagesRouter);
+    assert.equal((await request(anon).get(`/api/ai-images/${pic.slug}`)).status, 200, "its own address still opens for anyone");
     const mine = await request(buildTestApp({ kind: "authenticated", userId: owner }, express.Router().use(usersRouter))).get("/api/users/me/ai-images?imageType=member_picture");
     assert.ok((mine.body.images as Array<{ id: number }>).some((i) => i.id === pic.id), "still in its maker's Library");
 

@@ -1,5 +1,5 @@
 /**
- * @purpose The Fact of the Day picture's `scripted` UAT lane (Issue #1817; plan docs/plans/PLAN_FOTD_PICTURE.md, Testing Plan): the queued email's own HTML, served from one origin, opened in Chromium with no site session while the picture route answers from another, and each branch's image loading (own public Overhype, cut-out example, placeholder). Screenshots are kept. Not in CI (its name is not *.test.ts): run on demand with
+ * @purpose The Fact of the Day picture's `scripted` UAT lane (Issue #1817; plan docs/plans/PLAN_FOTD_PICTURE.md, Testing Plan): the queued email's own HTML, served from one origin, opened in Chromium with no site session while the picture route answers from another, and each branch's image loading (own public AI Image, cut-out example, placeholder). Screenshots are kept. Not in CI (its name is not *.test.ts): run on demand with
  *   LANE_SHOTS=<dir> bash scripts/run-test.sh src/__tests__/lanes/fotdPicture.lane.ts
  * from artifacts/api-server; Chromium from E2E_CHROMIUM_PATH, else /opt/pw-browsers/chromium.
  * @subsystem public-site
@@ -18,7 +18,7 @@ import { asyncJobsTable, factsTable, usersTable } from "@workspace/db/schema";
 import { eq, inArray, sql } from "drizzle-orm";
 
 const { queueFactOfTheDay } = await import("../../jobs/factOfTheDay.js");
-const { ME, app, cleanup, fact, member, overhype, restoreStorage, useStorageDouble } = await import("../helpers/fotdPictureFixtures.js");
+const { ME, app, cleanup, fact, member, aiImage, restoreStorage, useStorageDouble } = await import("../helpers/fotdPictureFixtures.js");
 
 const SHOTS = process.env["LANE_SHOTS"] || fs.mkdtempSync(path.join(os.tmpdir(), "fotd-lane-"));
 
@@ -37,7 +37,7 @@ describe("lane: the queued Fact of the Day email, opened cross-origin with no se
     const [a, b] = [await member(), await member()];
     const withExample = await fact();
     const bare = await fact({ example: false });
-    await overhype(a, withExample.factId, ME);
+    await aiImage(a, withExample.factId, ME);
     const users = await db.select({ id: usersTable.id, email: usersTable.email, displayName: usersTable.displayName, pronouns: usersTable.pronouns }).from(usersTable).where(inArray(usersTable.id, [a, b]));
 
     // Each branch's email, as the daily batch queues it (rolled back after reading).
@@ -66,7 +66,7 @@ describe("lane: the queued Fact of the Day email, opened cross-origin with no se
     const browser = await chromium.launch({ executablePath: process.env["E2E_CHROMIUM_PATH"] || "/opt/pw-browsers/chromium" });
     try {
       const page = await (await browser.newContext({ viewport: { width: 640, height: 1100 } })).newPage();
-      // The fixtures' sizes tell the branches apart: the Overhype 600×900, the example 800×1200, the placeholder 1200×800.
+      // The fixtures' sizes tell the branches apart: the AI Image 600×900, the example 800×1200, the placeholder 1200×800.
       const expected = { own: [600, 900], cutout: [800, 1200], placeholder: [1200, 800] } as const;
       for (const label of ["own", "cutout", "placeholder"] as const) {
         const failed: string[] = [];

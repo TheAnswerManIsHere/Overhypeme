@@ -7,7 +7,7 @@
  */
 import type { ExampleFaceMask } from "./exampleFaceMask";
 
-export interface OverhypeExample {
+export interface AiImageExample {
   gagId: number;
   /**
    * The gag's reviewed one-line description, personalization tokens unrendered; null while it has none.

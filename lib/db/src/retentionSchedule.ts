@@ -207,7 +207,7 @@ export const RETENTION_SCHEDULE: Readonly<Record<string, RetentionEntry>> = {
     ],
   },
   picture_enlargements: {
-    personal: "which of a member's Overhypes or uploaded photos they maxed, and its larger files",
+    personal: "which of a member's AI Images or uploaded photos they maxed, and its larger files",
     rules: [
       { kind: "account-deletion", effect: "deleted" },
       { kind: "kept", reason: "a run outlives its purged picture (whose files are deleted with it), so the member's \"Max it\" allowance still counts it (plan PLAN_PHASE17_LOOKS_MAXIT.md, M2)" },
@@ -222,7 +222,7 @@ export const RETENTION_SCHEDULE: Readonly<Record<string, RetentionEntry>> = {
     ],
   },
   heat_events: {
-    personal: "who first reacted to, shared or made a meme or Overhype of which fact (the credit behind a fact's heat)",
+    personal: "who first reacted to, shared or made a meme or AI Image of which fact (the credit behind a fact's heat)",
     rules: [
       { kind: "account-deletion", effect: "anonymised" },
       { kind: "with-parent", parent: "facts" },

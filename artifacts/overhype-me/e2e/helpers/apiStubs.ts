@@ -65,7 +65,7 @@ export interface MemeDetailBody extends Omit<MemeListItem, "aspectRatio"> {
 
 const CREATED = "2026-10-01T12:00:00.000Z";
 
-/** The reaction fields every fact, meme, Overhype and comment response carries (launch Phase 6, increment 4), none yet. */
+/** The reaction fields every fact, meme, AI Image and comment response carries (launch Phase 6, increment 4), none yet. */
 export const NO_REACTIONS = {
   reactionCounts: { like: 0, fire: 0, laugh: 0, love: 0, mindblown: 0 },
   reactionTotal: 0,

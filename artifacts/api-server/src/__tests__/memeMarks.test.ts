@@ -1,5 +1,5 @@
 /**
- * @purpose Proves the drawn marks (plan docs/plans/PLAN_OVERHYPE_WHO_2.md, Q39–Q41): "Made with AI" is drawn lower left on every AI-drawn picture whatever the watermark choice, never overlaps "overhype.me", and keeps every caption clear of it however the caption is positioned; a photo meme draws no AI mark and is laid out exactly as before; and the server's rendered meme and marked Overhype carry the mark in their pixels.
+ * @purpose Proves the drawn marks (plan docs/plans/PLAN_OVERHYPE_WHO_2.md, Q39–Q41): "Made with AI" is drawn lower left on every AI-drawn picture whatever the watermark choice, never overlaps "overhype.me", and keeps every caption clear of it however the caption is positioned; a photo meme draws no AI mark and is laid out exactly as before; and the server's rendered meme and marked AI Image carry the mark in their pixels.
  * @subsystem meme-studio
  */
 import { describe, it } from "node:test";
@@ -109,7 +109,7 @@ describe("Made with AI, in the server's pixels", () => {
   }
   const black = (w: number, h: number) => sharp({ create: { width: w, height: h, channels: 3, background: "#000" } }).png().toBuffer();
 
-  it("the marked Overhype carries it lower left, and overhype.me only when chosen", async () => {
+  it("the marked AI Image carries it lower left, and overhype.me only when chosen", async () => {
     const original = await black(1024, 1536);
     const corner = { left: 0, top: 1536 - 90, width: 300, height: 90 };
     const right = { left: 1024 - 300, top: 1536 - 90, width: 300, height: 90 };

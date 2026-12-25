@@ -1,5 +1,5 @@
 /**
- * @purpose The reaction row's one write route: a verified member turns one reaction on or off (👍 🔥 😂 ❤️ 🤯 together, or the small uncounted 👎 alone; Issue #1625) on a fact, meme, Overhype or comment they may view and do not own, and gets back the counts and their whole set; anything they may not view answers exactly like a missing item, and their own content is refused with OWN_CONTENT (Phase 17, increment 3; F53, Q57: 1).
+ * @purpose The reaction row's one write route: a verified member turns one reaction on or off (👍 🔥 😂 ❤️ 🤯 together, or the small uncounted 👎 alone; Issue #1625) on a fact, meme, AI Image or comment they may view and do not own, and gets back the counts and their whole set; anything they may not view answers exactly like a missing item, and their own content is refused with OWN_CONTENT (Phase 17, increment 3; F53, Q57: 1).
  * @subsystem community
  */
 import { Router, type IRouter, type Request, type Response } from "express";
@@ -10,7 +10,7 @@ import { type AuthenticatedRequest } from "../middlewares/authMiddleware";
 import type { ReactionTargetType } from "@workspace/db/schema";
 import { SetReactionParams, SetReactionBody } from "@workspace/api-zod";
 import { toggleReaction, reactionFields, ownsItem } from "../lib/reactions";
-import { itemAccess, memeItem, overhypeItem } from "../lib/memeVisibility";
+import { itemAccess, memeItem, aiImageItem } from "../lib/memeVisibility";
 import { liveContent } from "../lib/contentVisibility";
 import { commentVisible } from "../lib/comments/visibility";
 import { MEMBER_PICTURE_IMAGE_TYPE } from "../lib/memberPictures/settlement";
@@ -39,13 +39,13 @@ async function reactionTarget(targetType: ReactionTargetType, id: number, req: R
       .from(memesTable).where(eq(memesTable.id, id)).limit(1);
     return itemAccess(m && memeItem(m), req) === "viewable" ? { ownerId: m!.createdById, href: `/m/${m!.slug}` } : null;
   }
-  // Only what the rule decides from (lib/memeVisibility.ts, overhypeItem); an
-  // Overhype is a member picture with a permalink.
+  // Only what the rule decides from (lib/memeVisibility.ts, aiImageItem); an
+  // AI Image is a member picture with a permalink.
   const a = userAiImagesTable;
-  const [o] = await db.select({ isPublic: a.isPublic, ownerId: a.userId, isLive: liveContent(a), restricted: rowRestricted("overhype"), factIsActive: sql<boolean>`(${factPublic()})`.mapWith(Boolean), slug: a.permalinkSlug })
+  const [o] = await db.select({ isPublic: a.isPublic, ownerId: a.userId, isLive: liveContent(a), restricted: rowRestricted("ai_image"), factIsActive: sql<boolean>`(${factPublic()})`.mapWith(Boolean), slug: a.permalinkSlug })
     .from(a).innerJoin(factsTable, eq(factsTable.id, a.factId))
     .where(and(eq(a.id, id), eq(a.imageType, MEMBER_PICTURE_IMAGE_TYPE))).limit(1);
-  return !!o?.slug && itemAccess(overhypeItem(o), req) === "viewable" ? { ownerId: o.ownerId, href: `/o/${o.slug}` } : null;
+  return !!o?.slug && itemAccess(aiImageItem(o), req) === "viewable" ? { ownerId: o.ownerId, href: `/i/${o.slug}` } : null;
 }
 
 // PUT /reactions/:targetType/:targetId — body { reaction: "like" | "fire" | "laugh" | "love" | "mindblown" | "dislike", on: boolean }

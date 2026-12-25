@@ -1,5 +1,5 @@
 /**
- * @purpose The reaction row on a fact, meme, Overhype or comment (launch Phase 6, increment 4; several per person since Issue #1625): 👍 🔥 😂 ❤️ 🤯 with counts and a small uncounted 👎, each a switch the member turns on or off, any of the five together and 👎 alone, the member's own marked; an optimistic change that restores the previous state and says so when the write fails; signed out, a tap leads to sign-in. The same full row sits on every item, gallery cards and comments included — except on the viewer's own item, where it shows the counts others gave and nothing to press (Phase 17, increment 3; F53, Q57: 1).
+ * @purpose The reaction row on a fact, meme, AI Image or comment (launch Phase 6, increment 4; several per person since Issue #1625): 👍 🔥 😂 ❤️ 🤯 with counts and a small uncounted 👎, each a switch the member turns on or off, any of the five together and 👎 alone, the member's own marked; an optimistic change that restores the previous state and says so when the write fails; signed out, a tap leads to sign-in. The same full row sits on every item, gallery cards and comments included — except on the viewer's own item, where it shows the counts others gave and nothing to press (Phase 17, increment 3; F53, Q57: 1).
  * @subsystem community
  */
 import { useEffect, useState } from "react";
@@ -93,7 +93,7 @@ export function syncAfterReaction(queryClient: QueryClient, targetType: Reaction
   } else if (targetType === "meme") {
     for (const key of ["listFactMemes", "meme-page", "profile-my-memes"]) void queryClient.invalidateQueries({ queryKey: [key] });
   } else {
-    void queryClient.invalidateQueries({ queryKey: [pictureKeys.overhype("")[0]] });
+    void queryClient.invalidateQueries({ queryKey: [pictureKeys.aiImage("")[0]] });
   }
 }
 

@@ -83,7 +83,7 @@ export function CreditsCard() {
           </p>
           {data.balance < 0 && (
             <p className="mt-2 text-sm text-muted-foreground" data-testid="profile-credits-below-zero">
-              A refund or payment dispute can take back Hypium you have already used. New Hypium pays that off first, so a new Overhype waits until your balance is above zero.
+              A refund or payment dispute can take back Hypium you have already used. New Hypium pays that off first, so a new AI Image waits until your balance is above zero.
             </p>
           )}
           <ListFilter
@@ -112,7 +112,7 @@ export function CreditsCard() {
                 return (
                   <li key={line.id} className="py-2.5 grid grid-cols-[1fr_auto] gap-x-4 gap-y-0.5 items-baseline" data-testid="profile-credits-line">
                     <span className="text-sm text-foreground">
-                      {slug !== null ? <Link href={`/o/${slug}`} className="underline underline-offset-2 hover:text-primary">{words}</Link> : words}
+                      {slug !== null ? <Link href={`/i/${slug}`} className="underline underline-offset-2 hover:text-primary">{words}</Link> : words}
                     </span>
                     <span className={`text-sm font-bold tabular-nums text-right ${line.credits > 0 ? "text-green-500" : line.credits < 0 ? "text-destructive" : "text-muted-foreground"}`}>
                       {signed(line.credits)}

@@ -1,5 +1,5 @@
 /**
- * @purpose The phone Facts page card's picture choice (Issue #1673; plan PLAN_FACTS_HERO_HARDENING.md, Testing Plan): the member's own finished, live, unrestricted Overhype of themselves wins over newer ones of a friend or a pet and over more than twenty newer pictures; an older picture with no recorded subject counts only when drawn as a person; with none, the example the fact page shows first (the first offered gag with an approved male example, chosen by the same rule as `availableGags`, in a fixed number of statements per batch), else nothing; each with the shape it was drawn in.
+ * @purpose The phone Facts page card's picture choice (Issue #1673; plan PLAN_FACTS_HERO_HARDENING.md, Testing Plan): the member's own finished, live, unrestricted AI Image of themselves wins over newer ones of a friend or a pet and over more than twenty newer pictures; an older picture with no recorded subject counts only when drawn as a person; with none, the example the fact page shows first (the first offered gag with an approved male example, chosen by the same rule as `availableGags`, in a fixed number of statements per batch), else nothing; each with the shape it was drawn in.
  * @subsystem public-site
  */
 import { describe, it, before, after } from "node:test";
@@ -43,12 +43,12 @@ async function fact(): Promise<number> {
 
 type Subject = { kind: "me" | "pet" | "someone"; name: string; pronouns: string | null } | null;
 
-/** A finished, live Overhype: its attempt and its delivered image. Returns the image's storage path. */
-async function overhype(userId: string, factId: number, subject: Subject, renderMode = "human_identity_i2i", renderControls: object = {}): Promise<string> {
-  return (await overhypeRow(userId, factId, subject, renderMode, renderControls)).storagePath;
+/** A finished, live AI Image: its attempt and its delivered image. Returns the image's storage path. */
+async function aiImage(userId: string, factId: number, subject: Subject, renderMode = "human_identity_i2i", renderControls: object = {}): Promise<string> {
+  return (await aiImageRow(userId, factId, subject, renderMode, renderControls)).storagePath;
 }
 
-async function overhypeRow(userId: string, factId: number, subject: Subject, renderMode = "human_identity_i2i", renderControls: object = {}, extra: object = {}): Promise<{ storagePath: string; imageId: number }> {
+async function aiImageRow(userId: string, factId: number, subject: Subject, renderMode = "human_identity_i2i", renderControls: object = {}, extra: object = {}): Promise<{ storagePath: string; imageId: number }> {
   const [a] = await db.insert(imagePromptAttemptsTable).values({
     factId, userId, generationMode: "i2i", subjectRenderMode: renderMode, targetEngine: "test",
     sourceImageAnalysis: {}, identityPolicy: {}, renderControls, factEnrichmentSnapshot: {}, archetypeStrategyVersion: "test",
@@ -138,14 +138,14 @@ describe("the hero card's picture (Issue #1673)", () => {
   before(cleanup);
   after(cleanup);
 
-  it("an Overhype of the member wins over newer ones of a friend and a pet, and over twenty-one newer pictures", async () => {
+  it("an AI Image of the member wins over newer ones of a friend and a pet, and over twenty-one newer pictures", async () => {
     const userId = await member();
     const f = await fact();
-    const mine = await overhype(userId, f, ME);
-    await overhype(userId, f, FRIEND);
-    await overhype(userId, f, PET, "nonhuman_subject_i2i");
+    const mine = await aiImage(userId, f, ME);
+    await aiImage(userId, f, FRIEND);
+    await aiImage(userId, f, PET, "nonhuman_subject_i2i");
     const other = await fact();
-    for (let i = 0; i < 21; i++) await overhype(userId, other, FRIEND);
+    for (let i = 0; i < 21; i++) await aiImage(userId, other, FRIEND);
     const got = await ownHeroPictures(userId, [f]);
     assert.equal(got.get(f)?.imageUrl, urlOf(mine));
   });
@@ -153,8 +153,8 @@ describe("the hero card's picture (Issue #1673)", () => {
   it("the newest of the member's own pictures is the one shown", async () => {
     const userId = await member();
     const f = await fact();
-    await overhype(userId, f, ME);
-    const newer = await overhype(userId, f, ME);
+    await aiImage(userId, f, ME);
+    const newer = await aiImage(userId, f, ME);
     assert.equal((await ownHeroPictures(userId, [f])).get(f)?.imageUrl, urlOf(newer));
   });
 
@@ -162,8 +162,8 @@ describe("the hero card's picture (Issue #1673)", () => {
     const userId = await member();
     const person = await fact();
     const pet = await fact();
-    const old = await overhype(userId, person, null, "human_identity_i2i");
-    await overhype(userId, pet, null, "nonhuman_subject_i2i");
+    const old = await aiImage(userId, person, null, "human_identity_i2i");
+    await aiImage(userId, pet, null, "nonhuman_subject_i2i");
     const got = await ownHeroPictures(userId, [person, pet]);
     assert.equal(got.get(person)?.imageUrl, urlOf(old));
     assert.equal(got.has(pet), false);
@@ -173,8 +173,8 @@ describe("the hero card's picture (Issue #1673)", () => {
     const userId = await member();
     const someoneElse = await member();
     const f = await fact();
-    await overhype(userId, f, FRIEND);
-    await overhype(someoneElse, f, ME);
+    await aiImage(userId, f, FRIEND);
+    await aiImage(someoneElse, f, ME);
     assert.equal((await ownHeroPictures(userId, [f])).has(f), false);
     const [p] = await heroPictures([f], userId);
     assert.notEqual(p!.source, "own");
@@ -183,7 +183,7 @@ describe("the hero card's picture (Issue #1673)", () => {
   it("signed out, the route answers each fact with the example or nothing, never an own picture", async () => {
     const userId = await member();
     const f = await fact();
-    await overhype(userId, f, ME);
+    await aiImage(userId, f, ME);
     const app = buildTestApp({ kind: "unauthenticated" }, factsRouter);
     const res = await request(app).get(`/api/facts/hero-pictures?ids=${f}`);
     assert.equal(res.status, 200);
@@ -193,13 +193,13 @@ describe("the hero card's picture (Issue #1673)", () => {
     const bad = await request(app).get("/api/facts/hero-pictures?ids=abc");
     assert.equal(bad.status, 400);
   });
-  it("a deleted or report-restricted Overhype of the member is never shown; an older live one is", async () => {
+  it("a deleted or report-restricted AI Image of the member is never shown; an older live one is", async () => {
     const userId = await member();
     const f = await fact();
-    const live = await overhype(userId, f, ME);
-    await overhypeRow(userId, f, ME, "human_identity_i2i", {}, { deletedAt: new Date(), purgeAfter: new Date(Date.now() + 86_400_000) });
-    const restricted = await overhypeRow(userId, f, ME);
-    await db.insert(contentRestrictionsTable).values({ targetKind: "overhype", targetKey: String(restricted.imageId), cause: "member_threshold" } as never);
+    const live = await aiImage(userId, f, ME);
+    await aiImageRow(userId, f, ME, "human_identity_i2i", {}, { deletedAt: new Date(), purgeAfter: new Date(Date.now() + 86_400_000) });
+    const restricted = await aiImageRow(userId, f, ME);
+    await db.insert(contentRestrictionsTable).values({ targetKind: "ai_image", targetKey: String(restricted.imageId), cause: "member_threshold" } as never);
     assert.equal((await ownHeroPictures(userId, [f])).get(f)?.imageUrl, urlOf(live));
   });
 
@@ -208,9 +208,9 @@ describe("the hero card's picture (Issue #1673)", () => {
     const wide = await fact();
     const square = await fact();
     const plain = await fact();
-    await overhype(userId, wide, ME, "human_identity_i2i", { aspectRatio: "landscape" });
-    await overhype(userId, square, ME, "human_identity_i2i", { aspectRatio: "square" });
-    await overhype(userId, plain, ME);
+    await aiImage(userId, wide, ME, "human_identity_i2i", { aspectRatio: "landscape" });
+    await aiImage(userId, square, ME, "human_identity_i2i", { aspectRatio: "square" });
+    await aiImage(userId, plain, ME);
     const bare = await gagFact("{NAME} has no example.");
     const shapes = (await heroPictures([wide, square, plain, bare.factId], userId)).map((p) => [p.source, p.shape]);
     assert.deepEqual(shapes, [["own", "landscape"], ["own", "square"], ["own", "portrait"], [null, null]]);

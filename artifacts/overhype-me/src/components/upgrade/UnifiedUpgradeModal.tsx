@@ -26,14 +26,14 @@ import {
 /** Where the offer was opened: the locked control or the limit the member met. */
 export type UpgradeModalContext =
   | "private-meme"
-  | "private-overhype"
-  | "redo-overhype"
-  | "max-it-overhype"
+  | "private-ai-image"
+  | "redo-ai-image"
+  | "max-it-ai-image"
   | "max-it-meme"
-  | "look-overhype"
-  | "outfit-overhype"
+  | "look-ai-image"
+  | "outfit-ai-image"
   | "watermark-meme"
-  | "watermark-overhype"
+  | "watermark-ai-image"
   | "meme-limit"
   | "upload-limit";
 
@@ -63,9 +63,9 @@ function navigateToUpgrade(context: UpgradeModalContext, at?: string) {
 
 /** The part of a making page each offer is opened from, by its `data-spot`: where the member is brought back to. */
 const SPOTS: Partial<Record<UpgradeModalContext, string>> = {
-  "private-meme": "visibility", "private-overhype": "visibility",
-  "watermark-meme": "watermark", "watermark-overhype": "watermark",
-  "look-overhype": "look", "upload-limit": "photo", "meme-limit": "make",
+  "private-meme": "visibility", "private-ai-image": "visibility",
+  "watermark-meme": "watermark", "watermark-ai-image": "watermark",
+  "look-ai-image": "look", "upload-limit": "photo", "meme-limit": "make",
 };
 
 interface Offer {
@@ -77,18 +77,18 @@ interface Offer {
 /** Each context's words: the thing being made and the thing being unlocked (the upsell-matches rule). */
 export const UPGRADE_OFFERS: Readonly<Record<UpgradeModalContext, Offer>> = {
   "private-meme": { headline: "Go Legendary to keep your Overhypes private.", unlock: "private" },
-  "private-overhype": { headline: "Go Legendary to make your AI Images private again.", unlock: "private" },
-  "redo-overhype": { headline: "Go Legendary to return an AI Image you're not happy with.", unlock: "redo" },
+  "private-ai-image": { headline: "Go Legendary to make your AI Images private again.", unlock: "private" },
+  "redo-ai-image": { headline: "Go Legendary to return an AI Image you're not happy with.", unlock: "redo" },
   // "Max it" (Phase 17 plan 3, M10): the lock's offer names it, and its perk line says the allowance.
-  "max-it-overhype": { headline: "Go Legendary to max your AI Images.", unlock: "maxIt" },
+  "max-it-ai-image": { headline: "Go Legendary to max your AI Images.", unlock: "maxIt" },
   // "Max it" from a meme (PLAN_PHASE17_MEME_MAXIT.md D9): the meme page's one offer.
   "max-it-meme": { headline: "Go Legendary to max your Overhypes.", unlock: "maxIt" },
   // A members-only look (Phase 17 plan 3, L5): the picker passes a headline naming the look (`lookOfferHeadline`).
-  "look-overhype": { headline: "Go Legendary to make Overhypes in every look.", unlock: "looks" },
+  "look-ai-image": { headline: "Go Legendary to make AI Images in every look.", unlock: "looks" },
   // An outfit (Issue #2281): the step passes a headline naming the one pressed (`outfitOfferHeadline`).
-  "outfit-overhype": { headline: "Go Legendary to wear any of our outfits.", unlock: "outfits" },
+  "outfit-ai-image": { headline: "Go Legendary to wear any of our outfits.", unlock: "outfits" },
   "watermark-meme": { headline: "Go Legendary to make Overhypes without the watermark.", unlock: "watermark" },
-  "watermark-overhype": { headline: "Go Legendary to make Overhypes without the watermark.", unlock: "watermark" },
+  "watermark-ai-image": { headline: "Go Legendary to make AI Images without the watermark.", unlock: "watermark" },
   "meme-limit": { headline: "Go Legendary to save more Overhypes today.", unlock: "memeLimit" },
   // Not on the pricing list (Phase 17 plan, increment 5: the list gains no ads and the meme limit only).
   "upload-limit": {
@@ -99,7 +99,7 @@ export const UPGRADE_OFFERS: Readonly<Record<UpgradeModalContext, Offer>> = {
 
 /** The headline of the offer a locked look opens: it names the look (Phase 17 plan 3, L5). */
 export function lookOfferHeadline(lookLabel: string): string {
-  return `Go Legendary to make Overhypes in ${lookLabel}.`;
+  return `Go Legendary to make AI Images in ${lookLabel}.`;
 }
 
 /** The headline of the offer a locked outfit opens: it names the outfit (Issue #2281). */

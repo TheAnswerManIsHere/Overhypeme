@@ -16,7 +16,7 @@ import {
 import { insertLiveFact } from "@workspace/db/live-fact-fixture";
 import { buildPlaceholderFactEnrichment, EMPTY_VISUAL_STRATEGY_OVERRIDE } from "@workspace/api-zod";
 
-import overhypesRouter from "../routes/overhypes.js";
+import aiImagesRouter from "../routes/aiImages.js";
 import usersRouter from "../routes/users.js";
 import { creditBalance, lotsWithRemaining } from "../lib/credits/ledger.js";
 import { pictureFunding } from "../lib/credits/pictures.js";
@@ -82,8 +82,8 @@ async function since(userId: string): Promise<Date | null> {
   return u!.s;
 }
 
-/** A delivered Overhype of `userId`, delivered at `at`. */
-async function overhype(userId: string, at = new Date()): Promise<{ id: number; slug: string }> {
+/** A delivered AI Image of `userId`, delivered at `at`. */
+async function aiImage(userId: string, at = new Date()): Promise<{ id: number; slug: string }> {
   const slug = randomUUID().replace(/-/g, "").slice(0, 12);
   const [row] = await db.insert(userAiImagesTable).values({
     userId, factId, gender: "neutral", storagePath: `/objects/${randomUUID()}.png`, imageType: "member_picture",
@@ -144,7 +144,7 @@ describe("the redo (Phase 17 plan 2, C)", () => {
   describe("who may return what", () => {
     it("grants 1 Hy for a Legendary member's picture of this month, at any balance, and keeps the picture", async () => {
       const id = await legendary();
-      const pic = await overhype(id);
+      const pic = await aiImage(id);
       assert.equal(await creditBalance(id), 0);
       const before = await redoEligibility(id, pic.id);
       assert.equal(before.eligible, true);
@@ -155,7 +155,7 @@ describe("the redo (Phase 17 plan 2, C)", () => {
       assert.equal(row!.credits, 1);
       assert.equal(row!.redoImageId, pic.id);
       const [still] = await db.select({ deletedAt: userAiImagesTable.deletedAt, isPublic: userAiImagesTable.isPublic }).from(userAiImagesTable).where(eq(userAiImagesTable.id, pic.id));
-      assert.deepEqual(still, { deletedAt: null, isPublic: true }, "the returned Overhype stays as it was (Q69: 2)");
+      assert.deepEqual(still, { deletedAt: null, isPublic: true }, "the returned AI Image stays as it was (Q69: 2)");
       const after = await redoEligibility(id, pic.id);
       assert.equal(after.reason, "used");
       assert.ok(after.nextAt && after.nextAt.getTime() > Date.now());
@@ -163,22 +163,22 @@ describe("the redo (Phase 17 plan 2, C)", () => {
 
     it("refuses each case with its reason, and grants nothing", async () => {
       const registered = await member();
-      const theirs = await overhype(registered);
+      const theirs = await aiImage(registered);
       assert.equal(await refusal(returnForRedo({ userId: registered, imageId: theirs.id, requestId: rid() })), "not_legendary");
 
       const id = await legendary();
-      const someoneElses = await overhype(registered);
+      const someoneElses = await aiImage(registered);
       assert.equal(await refusal(returnForRedo({ userId: id, imageId: someoneElses.id, requestId: rid() })), "not_found");
 
-      const deleted = await overhype(id);
+      const deleted = await aiImage(id);
       await db.update(userAiImagesTable).set({ deletedAt: new Date() }).where(eq(userAiImagesTable.id, deleted.id));
       assert.equal(await refusal(returnForRedo({ userId: id, imageId: deleted.id, requestId: rid() })), "not_found");
 
-      const old = await overhype(id, new Date(Date.now() - 3 * DAY));
+      const old = await aiImage(id, new Date(Date.now() - 3 * DAY));
       assert.equal(await refusal(returnForRedo({ userId: id, imageId: old.id, requestId: rid() })), "before_month", "delivered before this membership month");
 
       const suspended = await legendary();
-      const sp = await overhype(suspended);
+      const sp = await aiImage(suspended);
       await db.update(usersTable).set({ suspendedAt: new Date(), suspendedReason: "test" }).where(eq(usersTable.id, suspended));
       assert.equal(await refusal(returnForRedo({ userId: suspended, imageId: sp.id, requestId: rid() })), "suspended");
 
@@ -187,17 +187,17 @@ describe("the redo (Phase 17 plan 2, C)", () => {
 
     it("an admin-granted member and a lifetime member are both eligible", async () => {
       const granted = await legendary();
-      assert.equal((await redoEligibility(granted, (await overhype(granted)).id)).eligible, true);
+      assert.equal((await redoEligibility(granted, (await aiImage(granted)).id)).eligible, true);
       const life = await member();
       await lifetime(life, false);
       await recompute(life);
-      assert.equal((await redoEligibility(life, (await overhype(life)).id)).eligible, true);
+      assert.equal((await redoEligibility(life, (await aiImage(life)).id)).eligible, true);
     });
 
     it("a picture delivered in the previous membership month is refused once the month turns", async () => {
       const start = new Date(Date.now() - 40 * DAY);
       const id = await legendary(start);
-      const lastMonth = await overhype(id, new Date(Date.now() - 20 * DAY));
+      const lastMonth = await aiImage(id, new Date(Date.now() - 20 * DAY));
       const month = membershipMonthAt(start, new Date());
       assert.ok(month.index >= 1);
       assert.ok(month.start.getTime() > Date.now() - 20 * DAY, "test setup: the picture predates this month");
@@ -208,7 +208,7 @@ describe("the redo (Phase 17 plan 2, C)", () => {
   describe("exactly once", () => {
     it("one redo a membership month under concurrent requests for different pictures", async () => {
       const id = await legendary();
-      const pics = await Promise.all([overhype(id), overhype(id), overhype(id)]);
+      const pics = await Promise.all([aiImage(id), aiImage(id), aiImage(id)]);
       const results = await Promise.allSettled(pics.map((p) => returnForRedo({ userId: id, imageId: p.id, requestId: rid() })));
       assert.equal(results.filter((r) => r.status === "fulfilled").length, 1);
       for (const r of results) if (r.status === "rejected") assert.equal((r.reason as RedoRefusedError).reason, "used");
@@ -218,7 +218,7 @@ describe("the redo (Phase 17 plan 2, C)", () => {
 
     it("a retry after a committed return reports the original success, also after the month turns", async () => {
       const id = await legendary();
-      const pic = await overhype(id);
+      const pic = await aiImage(id);
       const requestId = rid();
       assert.equal((await returnForRedo({ userId: id, imageId: pic.id, requestId })).applied, true);
       const again = await returnForRedo({ userId: id, imageId: pic.id, requestId });
@@ -232,7 +232,7 @@ describe("the redo (Phase 17 plan 2, C)", () => {
 
     it("a request id reused for another picture is refused and leaves that picture untouched", async () => {
       const id = await legendary();
-      const [a, b] = [await overhype(id), await overhype(id)];
+      const [a, b] = [await aiImage(id), await aiImage(id)];
       const requestId = rid();
       await returnForRedo({ userId: id, imageId: a.id, requestId });
       assert.equal(await refusal(returnForRedo({ userId: id, imageId: b.id, requestId })), "request_reused");
@@ -243,10 +243,10 @@ describe("the redo (Phase 17 plan 2, C)", () => {
     it("the next membership month brings the next redo", async () => {
       const start = new Date(Date.now() - 31 * DAY);
       const id = await legendary(start);
-      const pic = await overhype(id, new Date(Date.now() - 1000));
+      const pic = await aiImage(id, new Date(Date.now() - 1000));
       assert.equal((await returnForRedo({ userId: id, imageId: pic.id, requestId: rid() })).applied, true);
       const next = membershipMonthAt(start, new Date()).next;
-      const later = await overhype(id, new Date(next.getTime() + 1000));
+      const later = await aiImage(id, new Date(next.getTime() + 1000));
       assert.equal((await returnForRedo({ userId: id, imageId: later.id, requestId: rid() }, new Date(next.getTime() + 2000))).applied, true);
       assert.equal((await redoRows(id)).length, 2);
     });
@@ -261,7 +261,7 @@ describe("the redo (Phase 17 plan 2, C)", () => {
       assert.equal((await since(id))?.getTime(), start.getTime());
       await lifetime(id, false);
       await recompute(id);
-      const pic = await overhype(id);
+      const pic = await aiImage(id);
       await returnForRedo({ userId: id, imageId: pic.id, requestId: rid() });
       await revoke(grant);
       await recompute(id);
@@ -277,7 +277,7 @@ describe("the redo (Phase 17 plan 2, C)", () => {
       const l = await lifetime(id, false);
       await recompute(id);
       assert.equal((await since(id))?.getTime(), start.getTime());
-      const pic = await overhype(id);
+      const pic = await aiImage(id);
       await returnForRedo({ userId: id, imageId: pic.id, requestId: rid() });
 
       await revoke(a);
@@ -290,7 +290,7 @@ describe("the redo (Phase 17 plan 2, C)", () => {
       const rejoined = new Date();
       await recompute(id, rejoined);
       assert.equal((await since(id))?.getTime(), rejoined.getTime());
-      const fresh = await overhype(id, new Date(rejoined.getTime() + 1000));
+      const fresh = await aiImage(id, new Date(rejoined.getTime() + 1000));
       assert.equal((await returnForRedo({ userId: id, imageId: fresh.id, requestId: rid() }, new Date(rejoined.getTime() + 2000))).applied, true, "a new membership, a new redo");
     });
 
@@ -318,7 +318,7 @@ describe("the redo (Phase 17 plan 2, C)", () => {
       await adminGrant(id);
       await db.update(usersTable).set({ membershipTier: "legendary", legendarySince: null }).where(eq(usersTable.id, id));
       assert.equal((await redoAllowance(id)).available, true, "read as starting now");
-      const pic = await overhype(id);
+      const pic = await aiImage(id);
       const now = new Date(Date.now() + 1000);
       assert.equal(await refusal(returnForRedo({ userId: id, imageId: pic.id, requestId: rid() }, now)), "before_month");
       assert.equal((await since(id))?.getTime(), now.getTime(), "recorded by the single tier writer");
@@ -331,13 +331,13 @@ describe("the redo (Phase 17 plan 2, C)", () => {
       const bought = await member();
       await lifetime(bought, false);
       await recompute(bought);
-      await returnForRedo({ userId: bought, imageId: (await overhype(bought)).id, requestId: rid() });
+      await returnForRedo({ userId: bought, imageId: (await aiImage(bought)).id, requestId: rid() });
       const [b] = await redoRows(bought);
       assert.deepEqual([b!.lotPaid, b!.lotLivemode], [true, false]);
       assert.equal(await pictureFunding(b!.id, db), "paid");
 
       const granted = await legendary();
-      await returnForRedo({ userId: granted, imageId: (await overhype(granted)).id, requestId: rid() });
+      await returnForRedo({ userId: granted, imageId: (await aiImage(granted)).id, requestId: rid() });
       const [g] = await redoRows(granted);
       assert.deepEqual([g!.lotPaid, g!.lotLivemode], [false, null]);
       assert.equal(await pictureFunding(g!.id, db), "unpaid");
@@ -357,7 +357,7 @@ describe("the redo (Phase 17 plan 2, C)", () => {
       const id = await member();
       await lifetime(id, false);
       await recompute(id);
-      await returnForRedo({ userId: id, imageId: (await overhype(id)).id, requestId: rid() });
+      await returnForRedo({ userId: id, imageId: (await aiImage(id)).id, requestId: rid() });
       const [lot] = await redoRows(id);
       await db.insert(creditLedgerTable).values({ userId: id, kind: "picture_spend", credits: -1, ref: `picture:${9_300_000_000 + Math.floor(Math.random() * 1e6)}`, lotId: lot!.id });
       for (const live of [false, true]) {
@@ -383,7 +383,7 @@ describe("the redo (Phase 17 plan 2, C)", () => {
       }
       await db.insert(creditLedgerTable).values({ userId: id, kind: "reversal", credits: -20, ref: `${providerRef}#1`, lotId: lot!.id });
       assert.equal(await creditBalance(id), -20);
-      const result = await returnForRedo({ userId: id, imageId: (await overhype(id)).id, requestId: rid() });
+      const result = await returnForRedo({ userId: id, imageId: (await aiImage(id)).id, requestId: rid() });
       assert.equal(result.balance, -19, "the redo's Hy covered one of the 20 owed");
       const lots = await lotsWithRemaining(id, false, db);
       const [redo] = await redoRows(id);
@@ -394,65 +394,65 @@ describe("the redo (Phase 17 plan 2, C)", () => {
   describe("the routes", () => {
     it("the owner's page carries the redo; the return answers, then refuses with the reason and the date", async () => {
       const id = await legendary();
-      const pic = await overhype(id);
-      const app = buildTestApp({ kind: "authenticated", userId: id }, overhypesRouter);
-      const page = await request(app).get(`/api/overhypes/${pic.slug}`);
+      const pic = await aiImage(id);
+      const app = buildTestApp({ kind: "authenticated", userId: id }, aiImagesRouter);
+      const page = await request(app).get(`/api/ai-images/${pic.slug}`);
       assert.equal(page.status, 200, JSON.stringify(page.body));
       assert.equal(page.body.redo.eligible, true);
       const requestId = rid();
-      const done = await request(app).post(`/api/overhypes/${pic.slug}/redo`).send({ requestId });
+      const done = await request(app).post(`/api/ai-images/${pic.slug}/redo`).send({ requestId });
       assert.equal(done.status, 200, JSON.stringify(done.body));
       assert.deepEqual([done.body.applied, done.body.balance], [true, 1]);
-      const retry = await request(app).post(`/api/overhypes/${pic.slug}/redo`).send({ requestId });
+      const retry = await request(app).post(`/api/ai-images/${pic.slug}/redo`).send({ requestId });
       assert.deepEqual([retry.status, retry.body.applied], [200, false]);
-      const second = await overhype(id);
-      const refused = await request(app).post(`/api/overhypes/${second.slug}/redo`).send({ requestId: rid() });
+      const second = await aiImage(id);
+      const refused = await request(app).post(`/api/ai-images/${second.slug}/redo`).send({ requestId: rid() });
       assert.equal(refused.status, 409);
       assert.equal(refused.body.reason, "used");
       assert.ok(refused.body.nextAt);
-      const after = await request(app).get(`/api/overhypes/${second.slug}`);
+      const after = await request(app).get(`/api/ai-images/${second.slug}`);
       assert.equal(after.body.redo.reason, "used");
     });
 
-    it("someone else's Overhype is not found, a stranger's page carries no redo, and a body without a request id is refused", async () => {
+    it("someone else's AI Image is not found, a stranger's page carries no redo, and a body without a request id is refused", async () => {
       const owner = await legendary();
-      const pic = await overhype(owner);
+      const pic = await aiImage(owner);
       const other = await legendary();
-      const app = buildTestApp({ kind: "authenticated", userId: other }, overhypesRouter);
-      assert.equal((await request(app).post(`/api/overhypes/${pic.slug}/redo`).send({ requestId: rid() })).status, 404);
-      assert.equal((await request(app).get(`/api/overhypes/${pic.slug}`)).body.redo, undefined);
-      const mine = buildTestApp({ kind: "authenticated", userId: owner }, overhypesRouter);
-      assert.equal((await request(mine).post(`/api/overhypes/${pic.slug}/redo`).send({})).status, 400);
-      assert.equal((await request(buildTestApp({ kind: "unauthenticated" }, overhypesRouter)).post(`/api/overhypes/${pic.slug}/redo`).send({ requestId: rid() })).status, 401);
+      const app = buildTestApp({ kind: "authenticated", userId: other }, aiImagesRouter);
+      assert.equal((await request(app).post(`/api/ai-images/${pic.slug}/redo`).send({ requestId: rid() })).status, 404);
+      assert.equal((await request(app).get(`/api/ai-images/${pic.slug}`)).body.redo, undefined);
+      const mine = buildTestApp({ kind: "authenticated", userId: owner }, aiImagesRouter);
+      assert.equal((await request(mine).post(`/api/ai-images/${pic.slug}/redo`).send({})).status, 400);
+      assert.equal((await request(buildTestApp({ kind: "unauthenticated" }, aiImagesRouter)).post(`/api/ai-images/${pic.slug}/redo`).send({ requestId: rid() })).status, 401);
       assert.equal((await redoRows(owner)).length, 0);
     });
 
     it("a committed return retried after the picture is purged answers the original success; nothing else at that address grants", async () => {
       // C3: "even after ... the picture is gone" (Codex, PR #1951 round 2).
       const id = await legendary();
-      const pic = await overhype(id);
-      const other = await overhype(id);
-      const app = buildTestApp({ kind: "authenticated", userId: id }, overhypesRouter);
+      const pic = await aiImage(id);
+      const other = await aiImage(id);
+      const app = buildTestApp({ kind: "authenticated", userId: id }, aiImagesRouter);
       const requestId = rid();
-      assert.equal((await request(app).post(`/api/overhypes/${pic.slug}/redo`).send({ requestId })).status, 200);
+      assert.equal((await request(app).post(`/api/ai-images/${pic.slug}/redo`).send({ requestId })).status, 200);
       await db.delete(userAiImagesTable).where(eq(userAiImagesTable.id, pic.id));
-      const retry = await request(app).post(`/api/overhypes/${pic.slug}/redo`).send({ requestId });
+      const retry = await request(app).post(`/api/ai-images/${pic.slug}/redo`).send({ requestId });
       assert.deepEqual([retry.status, retry.body.applied, retry.body.balance], [200, false, 1], JSON.stringify(retry.body));
       assert.equal((await redoRows(id)).length, 1, "exactly one grant");
-      assert.equal((await request(app).post(`/api/overhypes/${pic.slug}/redo`).send({ requestId: rid() })).status, 404, "a fresh id at the dead address");
-      const reused = await request(app).post(`/api/overhypes/${other.slug}/redo`).send({ requestId });
+      assert.equal((await request(app).post(`/api/ai-images/${pic.slug}/redo`).send({ requestId: rid() })).status, 404, "a fresh id at the dead address");
+      const reused = await request(app).post(`/api/ai-images/${other.slug}/redo`).send({ requestId });
       assert.deepEqual([reused.status, reused.body.reason], [409, "request_reused"], "the committed id against another own picture");
       // Someone else's address answers as a dead one does, and grants nothing.
       const stranger = await legendary();
-      const theirs = buildTestApp({ kind: "authenticated", userId: stranger }, overhypesRouter);
-      assert.equal((await request(theirs).post(`/api/overhypes/${other.slug}/redo`).send({ requestId: rid() })).status, 404);
-      assert.equal((await request(theirs).post(`/api/overhypes/${pic.slug}/redo`).send({ requestId: rid() })).status, 404);
+      const theirs = buildTestApp({ kind: "authenticated", userId: stranger }, aiImagesRouter);
+      assert.equal((await request(theirs).post(`/api/ai-images/${other.slug}/redo`).send({ requestId: rid() })).status, 404);
+      assert.equal((await request(theirs).post(`/api/ai-images/${pic.slug}/redo`).send({ requestId: rid() })).status, 404);
       assert.equal((await redoRows(stranger)).length, 0);
     });
 
     it("the Library's list says when this membership month began while its redo is still to use, and nothing once used or when not Legendary", async () => {
       const id = await legendary();
-      const pic = await overhype(id);
+      const pic = await aiImage(id);
       const app = buildTestApp({ kind: "authenticated", userId: id }, usersRouter);
       const list = async () => (await request(app).get("/api/users/me/ai-images?imageType=member_picture")).body;
       const before = await list();

@@ -12,7 +12,7 @@ const auth = vi.hoisted(() => ({ isAuthenticated: true, isLoading: false, user: 
 vi.mock("@workspace/replit-auth-web", () => ({ useAuth: () => auth }));
 vi.mock("@workspace/api-client-react", async (orig) => ({
   ...(await orig<object>()),
-  useGetFact: (id: number) => ({ data: { id, text: "{NAME} ran.", hashtags: [], commentCount: 0, canOverhype: true }, isLoading: false, error: null }),
+  useGetFact: (id: number) => ({ data: { id, text: "{NAME} ran.", hashtags: [], commentCount: 0, canDrawAiImage: true }, isLoading: false, error: null }),
   useListRelatedFacts: () => ({ data: undefined }),
 }));
 vi.mock("@/hooks/use-identity-gate", () => ({

@@ -1,5 +1,5 @@
 /**
- * @purpose Sets `<meta name="robots" content="noindex, noimageindex">` while a page shows a Someone Else Overhype or a meme embedding one (plan docs/plans/PLAN_FRIEND_PHOTO_PROTECTIONS.md, product intent 7; Q48: 1), and removes it when the page leaves. The server decides (`noIndex` on the item); the page only mirrors it, beside the server's own X-Robots-Tag.
+ * @purpose Sets `<meta name="robots" content="noindex, noimageindex">` while a page shows a Someone Else AI Image or a meme embedding one (plan docs/plans/PLAN_FRIEND_PHOTO_PROTECTIONS.md, product intent 7; Q48: 1), and removes it when the page leaves. The server decides (`noIndex` on the item); the page only mirrors it, beside the server's own X-Robots-Tag.
  * @subsystem public-site
  */
 import { useEffect } from "react";

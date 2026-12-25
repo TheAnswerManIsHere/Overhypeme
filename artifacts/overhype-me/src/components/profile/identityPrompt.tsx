@@ -14,6 +14,6 @@ export function identityPromptHeading(missing: MissingIdentity): string {
 export function IdentityPromptLine({ missing }: { missing: MissingIdentity }) {
   const name = <strong className="text-foreground">name</strong>;
   const photo = <strong className="text-foreground">photo of you</strong>;
-  if (!missing.photo) return <>Add your {name}, so facts, Overhypes and memes can be about you. Free for everyone.</>;
-  return <>Add {missing.name && <>your {name} and </>}a {photo} — your photo becomes your picture and stars in your Overhypes and memes. Free for everyone.</>;
+  if (!missing.photo) return <>Add your {name}, so facts, AI Images and memes can be about you. Free for everyone.</>;
+  return <>Add {missing.name && <>your {name} and </>}a {photo} — your photo becomes your picture and stars in your AI Images and memes. Free for everyone.</>;
 }

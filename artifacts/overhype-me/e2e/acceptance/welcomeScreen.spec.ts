@@ -36,7 +36,7 @@ const FACTS = [
 ];
 const TOTAL = 412;
 const REASON_MEME = "To make your own meme, you'll need to create an account first.";
-const REASON_OVERHYPE = "To create an Overhype, you'll need to create an account first.";
+const REASON_AI_IMAGE = "To create an Overhype, you'll need to create an account first.";
 
 test.use({ viewport: PHONE, hasTouch: true, isMobile: true });
 // Each test has its own browser context and answers, so they may run side by side.
@@ -832,17 +832,17 @@ test("a shared fact, meme or Overhype shows first, Pricing never asks, and an or
   await stubPublicFacts(page, {
     facts: FACTS.map((f) => factDetail(f)),
     memeDetails: [memeDetail({ id: 8111, factId: 8101, permalinkSlug: "acceptance-shared", factText: "Alex taught his shadow to fetch." })],
-    images: ["/api/memes/acceptance-shared/image", "/api/overhypes/acceptshared/image"],
+    images: ["/api/memes/acceptance-shared/image", "/api/ai-images/acceptshared/image"],
   });
-  await page.route(/\/api\/overhypes\/acceptshared$/, (route) => json(route, {
-    slug: "acceptshared", factId: 8101, factText: "Rex taught his shadow to fetch.", imageUrl: "/api/overhypes/acceptshared/image",
+  await page.route(/\/api\/ai-images\/acceptshared$/, (route) => json(route, {
+    slug: "acceptshared", factId: 8101, factText: "Rex taught his shadow to fetch.", imageUrl: "/api/ai-images/acceptshared/image",
     aspectRatio: "landscape", isPublic: true, ownerName: "Pat", createdAt: "2026-12-01T00:00:00Z", isOwner: false, marked: true, id: 8121,
     reactionCounts: { like: 0, fire: 0, laugh: 0, love: 0, mindblown: 0 }, reactionTotal: 0, viewerReactions: [],
   }));
   await page.goto("/facts/8101");
   await expect(page.getByText(/Your Name taught his shadow to fetch/i).filter({ visible: true }).first()).toBeVisible();
   await expectNoAsk(page);
-  for (const path of ["/m/acceptance-shared", "/o/acceptshared"]) {
+  for (const path of ["/m/acceptance-shared", "/i/acceptshared"]) {
     await page.goto(path);
     await expect(page.getByTestId("make-your-own").filter({ visible: true }).first(), path).toBeVisible();
     await expectNoAsk(page);
@@ -906,7 +906,7 @@ for (const [missing, held] of [
 test("signed out with no name, every make button ends at Create account, which says why, and asks no name on the way", async ({ page }) => {
   await answer(page);
   await stubPublicFacts(page, {
-    facts: [factDetail({ ...FACTS[0]!, canOverhype: true })],
+    facts: [factDetail({ ...FACTS[0]!, canDrawAiImage: true })],
     memeDetails: [memeDetail({ id: 8111, factId: 8101, permalinkSlug: "acceptance-make", factText: "Alex taught his shadow to fetch." })],
     images: ["/api/memes/acceptance-make/image"],
   });
@@ -916,7 +916,7 @@ test("signed out with no name, every make button ends at Create account, which s
     new MutationObserver(() => { if (/just look around/i.test(document.body?.innerText ?? "")) w.asked = true; }).observe(document, { childList: true, subtree: true });
   });
   const journeys: [string, (p: Page) => Locator, string, string][] = [
-    ["/facts/8101", (p) => p.getByRole("button", { name: /overhype me/i }), "/facts/8101/overhype", REASON_OVERHYPE],
+    ["/facts/8101", (p) => p.getByRole("button", { name: /overhype me/i }), "/facts/8101/ai-image", REASON_AI_IMAGE],
     ["/m/acceptance-make", (p) => p.getByRole("link", { name: /make your own/i }), "/facts/8101/meme", REASON_MEME],
   ];
   for (const [from, button, to, reason] of journeys) {

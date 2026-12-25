@@ -19,7 +19,7 @@ const APP = resolve(__dirname, "..", "App.tsx");
  * anything is asked (sign-in, legal, support, the report intake) belongs in
  * the latter. "" is the home page.
  */
-const ASKING_ROOTS = ["", "search", "facts", "submit", "profile", "check-email", "top-facts", "library", "hall-of-fame", "activity", "m", "o"];
+const ASKING_ROOTS = ["", "search", "facts", "submit", "profile", "check-email", "top-facts", "library", "hall-of-fame", "activity", "m", "i"];
 
 function routedRoots(): string[] {
   const src = readFileSync(APP, "utf8");

@@ -167,7 +167,7 @@ export const RECURRING_TASKS = [
   },
   {
     id: "friend_photo_cleanup",
-    label: "Friend's photo cleanup (each deleted once its Overhype is done or its 24 hours pass)",
+    label: "Friend's photo cleanup (each deleted once its AI Image is done or its 24 hours pass)",
     site: "index.ts",
     cadenceMs: () => 5 * MINUTE,
     firstRunMs: MINUTE,
@@ -271,10 +271,10 @@ export const RECURRING_TASKS = [
   },
   {
     id: "activity_pass",
-    label: "Activity feed: Hypium, Overhypes and membership",
+    label: "Activity feed: Hypium, AI Images and membership",
     site: "index.ts",
     // Phase 17 plan 1, increment 6c: the feed's entries read from the permanent record after commit. Every
-    // five minutes, so a finished Overhype's entry follows its delivery soon; a missed run's entries are
+    // five minutes, so a finished AI Image's entry follows its delivery soon; a missed run's entries are
     // written by the next (lib/activityPass.ts), so a late one costs only latency.
     cadenceMs: () => 5 * MINUTE,
     firstRunMs: 2 * MINUTE,

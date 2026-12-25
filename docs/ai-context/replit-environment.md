@@ -381,6 +381,38 @@ have been. PR #1245's build report found it.)
 What to check after a publish, and the ways back from a bad one, are
 [`deploy-and-rollback.md`](../engineering/deploy-and-rollback.md).
 
+### One-off: the first publish that carries migration 0253 (the AI Image rename)
+
+*Delete this subsection once that publish has happened* (plan
+`docs/plans/PLAN_OVERHYPE_RENAME.md`, *Publishing*; Issue #2297). Migration 0253
+renames `share_intents.overhype_id` and converts the stored kind everywhere it
+is an identity. Replit applies its own structural change to production before
+the app's migrations run, and for a renamed column it offers a drop-and-add or
+a guessed rename, so **production is migrated first**. One publish may carry
+later steps of the same rename; the order is the same.
+
+1. **Claude, before anything else:** read-only, confirm the authorised
+   production connection works. If it cannot be confirmed, the publish stays
+   blocked.
+2. **David pauses the production deployment**: Publishing → the Republish page
+   → *Manage your app* → **Pause**.
+3. **Claude** runs the release's migrations against production with the
+   migration-only command, `pnpm --filter @workspace/db run migrate` (not
+   `boot-database.ts`), and reads 0253's log: every line ends `0 left`. It stops
+   whole, changing nothing, on a kind or reference it cannot read.
+4. **David publishes.** Replit's comparison should offer no change to
+   `share_intents`, `picture_enlargements` or `activity_type`. If it offers to
+   drop or rename any of them, **Cancel**.
+5. **Claude**, in the same sitting, deploys the Cloudflare worker
+   (`pnpm run worker:deploy`) and runs `node scripts/check-cloudflare.mjs`: until
+   then `/i/…` links have no rich preview and AI Images are not edge-cached.
+   Then purge Cloudflare's cache of `/o/*`, `/api/overhypes/*` and
+   `/api/og/o/*`, because the next step of the rename gives `/o/` a new meaning.
+6. Read the deployment's state; if it still says Paused, David resumes it there.
+
+The reverse (`lib/db/migrations/reverse/0253_ai_image_kind.sql`) is usable only
+between steps 3 and 4. Once the new release has started, fix forward.
+
 ### One-off: the first publish that carries migration 0192 (list-email choices)
 
 *Delete this subsection once that publish has happened* (plan

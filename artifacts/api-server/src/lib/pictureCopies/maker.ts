@@ -2,7 +2,7 @@
  * @purpose Make one screen-size copy of a stored picture through the plan's write order (PLAN_SCREEN_SIZE_COPIES.md, *Making copies*; Issue #2017): reserve an attempt under the source's lock, resize and store outside every boundary, then publish inside the copy-matching and preservation boundaries after re-checking the source, so a report either finds the published copy or prevents its publication. Any attempt that does not publish is queued for deletion; the recovery sweep reconciles a worker that stopped.
  * @subsystem media
  *
- * Phase 1 made copies of member uploads; Phase 2 adds memes' baked files and Overhypes' served files, whose
+ * Phase 1 made copies of member uploads; Phase 2 adds memes' baked files and AI Images' served files, whose
  * copies are re-marked (stamped and watermarked with the copy's own record id).
  */
 import { createHash, randomUUID } from "node:crypto";
@@ -72,17 +72,17 @@ function copyStore(): CopyStore {
 
 /**
  * What a source path is: its kind, and the report target whose restrictions, holds and frozen hashes govern
- * it (a member upload is the photo by its path; a meme and an Overhype by their row id).
+ * it (a member upload is the photo by its path; a meme and an AI Image by their row id).
  */
 export interface CopySource {
   kind: SourceKind;
-  target: { kind: "photo" | "meme" | "overhype"; key: string };
+  target: { kind: "photo" | "meme" | "ai_image"; key: string };
 }
 
 /**
  * The source a stored path is, or null when it is not one: a member's upload (never a friend's photo); a meme's
  * baked file (or, for a meme stored before recipes, the file it was stored as; never its larger "Max it" file);
- * or an Overhype's served file (its marked copy, or its picture when it has none; never the unmarked original
+ * or an AI Image's served file (its marked copy, or its picture when it has none; never the unmarked original
  * behind a marked copy).
  */
 export async function sourceOf(executor: Pick<typeof db, "execute">, objectPath: string): Promise<CopySource | null> {
@@ -103,12 +103,12 @@ export async function sourceOf(executor: Pick<typeof db, "execute">, objectPath:
       AND (marked_path = ${objectPath} OR (marked_path IS NULL AND storage_path = ${objectPath}))
     LIMIT 1`);
   const ov = o.rows[0] as { id: number } | undefined;
-  return ov ? { kind: "overhype", target: { kind: "overhype", key: String(ov.id) } } : null;
+  return ov ? { kind: "ai_image", target: { kind: "ai_image", key: String(ov.id) } } : null;
 }
 
 /**
  * Lock a source's row for the rest of `tx` and say whether a copy of it may be made or published: the one
- * eligibility statement of its kind (`uploadEligibleSql`, `memeEligibleSql`, `overhypeEligibleSql`).
+ * eligibility statement of its kind (`uploadEligibleSql`, `memeEligibleSql`, `aiImageEligibleSql`).
  */
 export async function lockEligible(tx: Pick<Tx, "execute">, source: CopySource, objectPath: string): Promise<boolean> {
   const id = Number(source.target.key);
@@ -120,8 +120,8 @@ export async function lockEligible(tx: Pick<Tx, "execute">, source: CopySource, 
     case "meme_bake":
       r = await tx.execute(sql`SELECT ${memeEligibleSql("m")} AS eligible FROM memes m WHERE m.id = ${id} FOR UPDATE OF m`);
       break;
-    case "overhype":
-      r = await tx.execute(sql`SELECT ${overhypeEligibleSql("o")} AS eligible FROM user_ai_images o WHERE o.id = ${id} FOR UPDATE OF o`);
+    case "ai_image":
+      r = await tx.execute(sql`SELECT ${aiImageEligibleSql("o")} AS eligible FROM user_ai_images o WHERE o.id = ${id} FOR UPDATE OF o`);
       break;
   }
   const row = r.rows[0] as { eligible: boolean } | undefined;
@@ -155,14 +155,14 @@ export function memeEligibleSql(alias: string): SQL<boolean> {
       AND NOT ${childSafetyHoldsTargetSql(sql`'meme'`, sql`(${m}.id)::text`)})`;
 }
 
-/** The same statement for an Overhype, over `user_ai_images` aliased `alias`. */
-export function overhypeEligibleSql(alias: string): SQL<boolean> {
+/** The same statement for an AI Image, over `user_ai_images` aliased `alias`. */
+export function aiImageEligibleSql(alias: string): SQL<boolean> {
   const o = sql.raw(alias);
   return sql<boolean>`(${o}.image_type = ${MEMBER_PICTURE_IMAGE_TYPE}
       AND NOT (${o}.deleted_at IS NOT NULL AND ${o}.purge_after IS NOT NULL AND ${o}.purge_after < now())
       AND NOT ${ownerLeaving(sql`${o}.user_id`)}
-      AND NOT ${restrictedSql("overhype", sql`${o}.id`)}
-      AND NOT ${childSafetyHoldsTargetSql(sql`'overhype'`, sql`(${o}.id)::text`)})`;
+      AND NOT ${restrictedSql("ai_image", sql`${o}.id`)}
+      AND NOT ${childSafetyHoldsTargetSql(sql`'ai_image'`, sql`(${o}.id)::text`)})`;
 }
 
 /** The source's own provenance record, the newest naming its path. */
@@ -264,10 +264,10 @@ export async function makeCopy(sourcePath: string, size: CopySize, loaded?: Load
       bytes: resized.bytes,
       kind: "screen_copy",
       actor: SYSTEM_ACTOR,
-      // A member's upload is theirs and never stamped; its copy is not either. A meme's and an Overhype's are
-      // stamped with the copy's own id, an Overhype's with the standard AI-generated label beside it.
+      // A member's upload is theirs and never stamped; its copy is not either. A meme's and an AI Image's are
+      // stamped with the copy's own id, an AI Image's with the standard AI-generated label beside it.
       stamp: copyId !== undefined,
-      ...(copyId !== undefined ? { id: copyId, stampEngine: null, stampAiGenerated: info.kind === "overhype" } : {}),
+      ...(copyId !== undefined ? { id: copyId, stampEngine: null, stampAiGenerated: info.kind === "ai_image" } : {}),
       ...(watermark ? { watermarkScheme: WATERMARK_SCHEME } : {}),
       sourceProvenanceId: sourceRecord?.id ?? null,
       snapshot: {

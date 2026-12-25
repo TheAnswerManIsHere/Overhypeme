@@ -11,7 +11,7 @@ import { OutOfCreditsOffer } from "./OutOfCreditsOffer";
 describe("OutOfCreditsOffer", () => {
   beforeEach(() => { auth.tier = "registered"; });
 
-  it("a free member: named for the Overhype, with Buy credits and Go Legendary", () => {
+  it("a free member: named for the AI Image, with Buy credits and Go Legendary", () => {
     render(<Router><OutOfCreditsOffer /></Router>);
     expect(screen.getByTestId("out-of-credits-offer").textContent).toMatch(/this AI Image/);
     expect(screen.getByTestId("ai-picture-buy-credits").getAttribute("href")).toBe("/pricing?from=%2F#credits");

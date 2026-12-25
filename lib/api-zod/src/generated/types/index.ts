@@ -7,6 +7,7 @@
  */
 
 export * from "./addCommentRequest";
+export * from "./aiImageExample";
 export * from "./authorizationSessionHeaderParameter";
 export * from "./authUser";
 export * from "./authUserEligibility";
@@ -86,7 +87,6 @@ export * from "./mySubmissionPage";
 export * from "./mySubmissionProgress";
 export * from "./mySubmissionStatusCounts";
 export * from "./mySubmissionTypeCounts";
-export * from "./overhypeExample";
 export * from "./rateFactRequest";
 export * from "./rateFactRequestRating";
 export * from "./ratingResult";

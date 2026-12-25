@@ -1,5 +1,5 @@
 /**
- * @purpose The Fact of the Day email's picture, served to any mail app with no session (Issue #1817; plan docs/plans/PLAN_FOTD_PICTURE.md): GET /api/facts/:factId/email-picture[?overhype=<slug>] answers an image for every well-formed request — the named Overhype while anyone may open it, else the fact's example with the face cut-out, else the placeholder — decided on every request that reaches the origin, publicly cacheable for at most five minutes and embeddable from another origin.
+ * @purpose The Fact of the Day email's picture, served to any mail app with no session (Issue #1817; plan docs/plans/PLAN_FOTD_PICTURE.md): GET /api/facts/:factId/email-picture[?ai-image=<slug>] answers an image for every well-formed request — the named AI Image while anyone may open it, else the fact's example with the face cut-out, else the placeholder — decided on every request that reaches the origin, publicly cacheable for at most five minutes and embeddable from another origin.
  * @subsystem public-site
  */
 import { Router, type IRouter, type Request, type Response } from "express";
@@ -37,7 +37,7 @@ router.get("/facts/:factId/email-picture", async (req: Request, res: Response) =
   setNoIndex(res);
   const factId = factIdParam.safeParse(req.params["factId"]);
   if (!factId.success) { setNoStore(res); res.status(400).json({ error: "Invalid fact" }); return; }
-  const parsedSlug = slugParam.safeParse(req.query["overhype"]);
+  const parsedSlug = slugParam.safeParse(req.query["ai-image"]);
   const slug = parsedSlug.success ? parsedSlug.data : null;
 
   let picture: EmailPicture;

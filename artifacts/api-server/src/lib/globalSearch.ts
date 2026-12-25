@@ -1,5 +1,5 @@
 /**
- * @purpose Global search (plan docs/plans/PLAN_SEARCH_AND_FILTER.md §4, increment 4): one read that serves the nav's suggestions and the results page alike — given a query and optionally one type, the public matches and a total per type, paged within a type. Public-only for every caller, owners and admins included: it reads the existing listing rules (`factPublic`, `publiclyListable` with an Overhype's fact, `publicPageShown`) and adds none. Memes and Overhypes match their fact's words only, never a caption or a name (Q8 part 1); tags are the ones public facts carry.
+ * @purpose Global search (plan docs/plans/PLAN_SEARCH_AND_FILTER.md §4, increment 4): one read that serves the nav's suggestions and the results page alike — given a query and optionally one type, the public matches and a total per type, paged within a type. Public-only for every caller, owners and admins included: it reads the existing listing rules (`factPublic`, `publiclyListable` with an AI Image's fact, `publicPageShown`) and adds none. Memes and AI Images match their fact's words only, never a caption or a name (Q8 part 1); tags are the ones public facts carry.
  * @subsystem public-site
  */
 import { memeMadeWithAi } from "./madeWithAi";
@@ -10,8 +10,8 @@ import { queryWords } from "@workspace/api-zod";
 import { legendaryMarkOf, publicPageShown } from "./contentVisibility";
 import { publiclyListable } from "./memeVisibility";
 import { factPublic } from "./reports/restrictions";
-import { overhypeListable } from "./creators";
-import { overhypeImageUrl } from "./overhypes";
+import { aiImageListable } from "./creators";
+import { aiImageUrl } from "./aiImages";
 import { maxedSql } from "./enlargements/files";
 import { profilePictureUrl } from "./profilePicture";
 import { memeDisplayUrl } from "./pictureCopies/memeFile";
@@ -19,7 +19,7 @@ import { buildFactSummaries } from "./factSummaries";
 import { COUNT, allTermsMatch, factFields, factTagNames, factWords, queryTerms } from "./textMatch";
 import { likePrefix } from "./sqlLike";
 
-export const SEARCH_TYPES = ["facts", "creators", "tags", "memes", "overhypes"] as const;
+export const SEARCH_TYPES = ["facts", "creators", "tags", "memes", "ai-images"] as const;
 export type SearchType = (typeof SEARCH_TYPES)[number];
 
 export function isSearchType(x: unknown): x is SearchType {
@@ -104,10 +104,10 @@ async function searchTags(q: string, w: Window): Promise<SearchGroup<SearchTag>>
   return group(rows, w, (r) => ({ name: r.name, factCount: r.factCount }), () => db.select(COUNT).from(grouped().as("t")));
 }
 
-// ── Memes and Overhypes: their fact's words only, newest first ──
+// ── Memes and AI Images: their fact's words only, newest first ──
 
 export interface SearchMeme { id: number; permalinkSlug: string; imageUrl: string; factId: number; aspectRatio: string; createdAt: string; reactionCounts: ReactionCounts; reactionTotal: number; madeWithAi: boolean }
-export interface SearchOverhype { id: number; slug: string; imageUrl: string; factId: number; createdAt: string; reactionCounts: ReactionCounts; reactionTotal: number; maxed: boolean }
+export interface SearchAiImage { id: number; slug: string; imageUrl: string; factId: number; createdAt: string; reactionCounts: ReactionCounts; reactionTotal: number; maxed: boolean }
 
 /** A row's fact words, from the joined fact: never a saved caption or a subject's name (Q8 part 1). */
 const factWordsMatch = (q: string) => allTermsMatch(queryTerms(q), (p) => [sql`${factWords(factsTable.text)} ILIKE ${p}`]);
@@ -124,16 +124,16 @@ async function searchMemes(q: string, w: Window): Promise<SearchGroup<SearchMeme
   }), () => db.select(COUNT).from(memesTable).innerJoin(factsTable, eq(factsTable.id, memesTable.factId)).where(where));
 }
 
-async function searchOverhypes(q: string, w: Window): Promise<SearchGroup<SearchOverhype>> {
+async function searchAiImages(q: string, w: Window): Promise<SearchGroup<SearchAiImage>> {
   const a = userAiImagesTable;
-  const where = and(overhypeListable(), factWordsMatch(q));
+  const where = and(aiImageListable(), factWordsMatch(q));
   const rows = await db.select({ id: a.id, slug: a.permalinkSlug, factId: a.factId, createdAt: a.createdAt, reactionCounts: a.reactionCounts, reactionTotal: a.reactionTotal, maxed: maxedSql, total: TOTAL })
     .from(a).innerJoin(factsTable, eq(factsTable.id, a.factId))
     .where(where).orderBy(desc(a.id)).limit(w.limit).offset(w.offset);
   return group(rows, w, (r) => ({
-    id: r.id, slug: r.slug!, imageUrl: overhypeImageUrl(r.slug!), factId: r.factId,
+    id: r.id, slug: r.slug!, imageUrl: aiImageUrl(r.slug!), factId: r.factId,
     createdAt: r.createdAt.toISOString(), reactionCounts: r.reactionCounts as ReactionCounts, reactionTotal: r.reactionTotal,
-    // The "Maxed" indication wherever the Overhype is presented (Phase 17 plan 3, M7).
+    // The "Maxed" indication wherever the AI Image is presented (Phase 17 plan 3, M7).
     maxed: r.maxed,
   }), () => db.select(COUNT).from(a).innerJoin(factsTable, eq(factsTable.id, a.factId)).where(where));
 }
@@ -155,7 +155,7 @@ export async function globalSearch(q: string, opts: { types: readonly SearchType
       case "creators": return searchCreators(q, w);
       case "tags": return searchTags(q, w);
       case "memes": return searchMemes(q, w);
-      case "overhypes": return searchOverhypes(q, w);
+      case "ai-images": return searchAiImages(q, w);
     }
   };
   return Object.fromEntries(await Promise.all(opts.types.map(async (t) => [t, blank ? EMPTY : await run(t)] as const)));

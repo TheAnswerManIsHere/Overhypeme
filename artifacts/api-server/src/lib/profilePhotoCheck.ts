@@ -1,5 +1,5 @@
 /**
- * @purpose The Overhype photo check applied when a member chooses their profile photo (plan docs/plans/PLAN_PROFILE_PHOTO_CHECK.md, Issue #1826): read the photo's stored check, waiting a bounded time while it is pending, and word the refusal for a photo the check found unusable. Read only: it never asks for a check, so it never causes a paid call; a fresh upload's one check was admitted at upload (lib/userImageUpload.ts).
+ * @purpose The AI Image photo check applied when a member chooses their profile photo (plan docs/plans/PLAN_PROFILE_PHOTO_CHECK.md, Issue #1826): read the photo's stored check, waiting a bounded time while it is pending, and word the refusal for a photo the check found unusable. Read only: it never asks for a check, so it never causes a paid call; a fresh upload's one check was admitted at upload (lib/userImageUpload.ts).
  * @subsystem accounts-auth
  */
 import { readSubjectCheckWithAnalysis, type AnalysisVerdictFields, type StoredSubjectCheck } from "./photoSubjectCheck";
@@ -52,7 +52,7 @@ const TRY = " Try a photo with one clear face, or a pet.";
  * What a member reads when the photo they chose cannot be their profile
  * picture (Q5: 1, David's copy rewritten): the check's own reason, that a
  * just-uploaded photo was kept in their Library, and what to try instead. Its
- * own wording: the Overhype step's refusal is unchanged.
+ * own wording: the AI Image step's refusal is unchanged.
  */
 export function profilePhotoRefusal(analysis: AnalysisVerdictFields | null, opts: { justUploaded: boolean }): string {
   if (analysis?.plainlyChild === true) {

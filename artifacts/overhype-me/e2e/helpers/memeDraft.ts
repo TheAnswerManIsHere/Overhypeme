@@ -4,7 +4,7 @@
  */
 import type { Page } from "@playwright/test";
 
-/** The newest kept meme on this fact, or on one AI Image of it (`<fact>@<image>`). One account signs in per test, so the account is not named. */
+/** The newest kept meme on this fact. One account signs in per test, so the account is not named. */
 export async function keptMeme(page: Page, factId: number | string): Promise<Record<string, unknown>> {
   return page.evaluate((fact) => {
     const kept = Object.entries({ ...window.localStorage })

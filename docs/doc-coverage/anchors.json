@@ -332,7 +332,7 @@
     {
       "doc": "help/finding-facts.md",
       "section": "What's in my Library?",
-      "text": "My Overhypes",
+      "text": "My AI Images",
       "kind": "name",
       "screen": "/library",
       "render": "artifacts/overhype-me/src/pages/Library.tsx",
@@ -1027,7 +1027,7 @@
       "section": "What is the watermark?",
       "text": "Made with AI",
       "kind": "name",
-      "screen": "/o/:slug",
+      "screen": "/i/:slug",
       "render": "artifacts/overhype-me/src/components/ai-picture/MadeWithAiLabel.tsx",
       "channel": "text",
       "count": 1,
@@ -1136,7 +1136,7 @@
       "count": 1
     },
     {
-      "doc": "help/overhypes.md",
+      "doc": "help/ai-images.md",
       "section": "_intro",
       "text": "Overhype me",
       "kind": "name",
@@ -1147,7 +1147,7 @@
       "testid": "fact-overhype-me"
     },
     {
-      "doc": "help/overhypes.md",
+      "doc": "help/ai-images.md",
       "section": "How do I make an Overhype?",
       "text": "Overhype me",
       "kind": "name",
@@ -1158,7 +1158,7 @@
       "testid": "fact-overhype-me"
     },
     {
-      "doc": "help/overhypes.md",
+      "doc": "help/ai-images.md",
       "section": "How do I make an Overhype?",
       "text": "Make my Overhype",
       "kind": "name",
@@ -1172,77 +1172,77 @@
       "count": 1
     },
     {
-      "doc": "help/overhypes.md",
+      "doc": "help/ai-images.md",
       "section": "How do I make an Overhype?",
       "text": "Turn this into an Overhype",
       "kind": "name",
-      "screen": "/o/:slug",
+      "screen": "/i/:slug",
       "render": "artifacts/overhype-me/src/components/itemPage/ItemActionsPanel.tsx",
       "channel": "text",
       "count": 1
     },
     {
-      "doc": "help/overhypes.md",
+      "doc": "help/ai-images.md",
       "section": "How do I make an Overhype?",
       "text": "Make it",
       "kind": "name",
-      "screen": "/facts/:id/overhype",
+      "screen": "/facts/:id/ai-image",
       "render": "artifacts/overhype-me/src/components/ai-picture/AiPictureFlow.tsx",
       "channel": "text",
       "count": 1
     },
     {
-      "doc": "help/overhypes.md",
+      "doc": "help/ai-images.md",
       "section": "How do I make an Overhype?",
       "text": "Who are we Overhyping?",
       "kind": "name",
-      "screen": "/facts/:id/overhype",
+      "screen": "/facts/:id/ai-image",
       "render": "artifacts/overhype-me/src/components/ai-picture/AiPictureFlow.tsx",
       "channel": "text",
       "count": 1
     },
     {
-      "doc": "help/overhypes.md",
+      "doc": "help/ai-images.md",
       "section": "How do I make an Overhype?",
       "text": "Me",
       "kind": "name",
-      "screen": "/facts/:id/overhype",
+      "screen": "/facts/:id/ai-image",
       "render": "artifacts/overhype-me/src/components/ai-picture/AiPictureFlow.tsx",
       "channel": "text",
       "count": 1
     },
     {
-      "doc": "help/overhypes.md",
+      "doc": "help/ai-images.md",
       "section": "How do I make an Overhype?",
       "text": "Someone Else",
       "kind": "name",
-      "screen": "/facts/:id/overhype",
+      "screen": "/facts/:id/ai-image",
       "render": "artifacts/overhype-me/src/components/ai-picture/AiPictureFlow.tsx",
       "channel": "text",
       "count": 1
     },
     {
-      "doc": "help/overhypes.md",
+      "doc": "help/ai-images.md",
       "section": "How do I make an Overhype?",
       "text": "Fact Visual Interpretations",
       "kind": "name",
-      "screen": "/facts/:id/overhype",
+      "screen": "/facts/:id/ai-image",
       "render": "artifacts/overhype-me/src/components/ai-picture/GagOptions.tsx",
       "channel": "text",
       "count": 1
     },
     {
-      "doc": "help/overhypes.md",
+      "doc": "help/ai-images.md",
       "section": "How do I make an Overhype?",
       "text": "Stylize it",
       "kind": "name",
-      "screen": "/facts/:id/overhype",
+      "screen": "/facts/:id/ai-image",
       "render": "artifacts/overhype-me/src/components/ai-picture/StylePicker.tsx",
       "channel": "text",
       "count": 1
     },
     {
-      "doc": "help/overhypes.md",
+      "doc": "help/ai-images.md",
       "section": "How do I make an Overhype?",
       "text": "Pick an outfit",
       "kind": "name",
@@ -1252,7 +1252,7 @@
       "count": 1
     },
     {
-      "doc": "help/overhypes.md",
+      "doc": "help/ai-images.md",
       "section": "How do I wear an outfit?",
       "text": "Pick an outfit",
       "kind": "name",
@@ -1262,7 +1262,7 @@
       "count": 1
     },
     {
-      "doc": "help/overhypes.md",
+      "doc": "help/ai-images.md",
       "section": "How do I wear an outfit?",
       "text": "Done",
       "kind": "name",
@@ -1272,7 +1272,7 @@
       "count": 1
     },
     {
-      "doc": "help/overhypes.md",
+      "doc": "help/ai-images.md",
       "section": "How do I wear an outfit?",
       "text": "Whatever the scene calls for",
       "kind": "name",
@@ -1282,201 +1282,201 @@
       "count": 1
     },
     {
-      "doc": "help/overhypes.md",
+      "doc": "help/ai-images.md",
       "section": "How do I make an Overhype?",
       "text": "Layout",
       "kind": "name",
-      "screen": "/facts/:id/overhype",
+      "screen": "/facts/:id/ai-image",
       "render": "artifacts/overhype-me/src/components/ai-picture/AiPictureFlow.tsx",
       "channel": "text",
       "count": 1
     },
     {
-      "doc": "help/overhypes.md",
+      "doc": "help/ai-images.md",
       "section": "How do I make an Overhype?",
       "text": "Horizontal",
       "kind": "name",
-      "screen": "/facts/:id/overhype",
+      "screen": "/facts/:id/ai-image",
       "render": "artifacts/overhype-me/src/components/meme-builder/wizard/step2-image/AspectRatioToggle.tsx",
       "channel": "text",
       "count": 1
     },
     {
-      "doc": "help/overhypes.md",
+      "doc": "help/ai-images.md",
       "section": "How do I make an Overhype?",
       "text": "Square",
       "kind": "name",
-      "screen": "/facts/:id/overhype",
+      "screen": "/facts/:id/ai-image",
       "render": "artifacts/overhype-me/src/components/meme-builder/wizard/step2-image/AspectRatioToggle.tsx",
       "channel": "text",
       "count": 1
     },
     {
-      "doc": "help/overhypes.md",
+      "doc": "help/ai-images.md",
       "section": "How do I make an Overhype?",
       "text": "Vertical",
       "kind": "name",
-      "screen": "/facts/:id/overhype",
+      "screen": "/facts/:id/ai-image",
       "render": "artifacts/overhype-me/src/components/meme-builder/wizard/step2-image/AspectRatioToggle.tsx",
       "channel": "text",
       "count": 1
     },
     {
-      "doc": "help/overhypes.md",
+      "doc": "help/ai-images.md",
       "section": "How do I make an Overhype?",
       "text": "Watermark",
       "kind": "name",
-      "screen": "/facts/:id/overhype",
+      "screen": "/facts/:id/ai-image",
       "render": "artifacts/overhype-me/src/components/ai-picture/AiPictureFlow.tsx",
       "channel": "text",
       "count": 1
     },
     {
-      "doc": "help/overhypes.md",
+      "doc": "help/ai-images.md",
       "section": "How do I make an Overhype?",
       "text": "Make it",
       "occurrence": 2,
       "kind": "name",
-      "screen": "/facts/:id/overhype",
+      "screen": "/facts/:id/ai-image",
       "render": "artifacts/overhype-me/src/components/ai-picture/AiPictureFlow.tsx",
       "channel": "text",
       "count": 1
     },
     {
-      "doc": "help/overhypes.md",
+      "doc": "help/ai-images.md",
       "section": "How do I make an Overhype?",
       "text": "My photos",
       "kind": "name",
-      "screen": "/facts/:id/overhype",
+      "screen": "/facts/:id/ai-image",
       "render": "artifacts/overhype-me/src/components/meme-builder/parts/MyImagePicker.tsx",
       "channel": "text",
       "count": 1
     },
     {
-      "doc": "help/overhypes.md",
+      "doc": "help/ai-images.md",
       "section": "Can I Overhype a friend or my pet?",
       "text": "Someone Else",
       "kind": "name",
-      "screen": "/facts/:id/overhype",
+      "screen": "/facts/:id/ai-image",
       "render": "artifacts/overhype-me/src/components/ai-picture/AiPictureFlow.tsx",
       "channel": "text",
       "count": 1
     },
     {
-      "doc": "help/overhypes.md",
+      "doc": "help/ai-images.md",
       "section": "Can I Overhype a friend or my pet?",
       "text": "Me",
       "kind": "name",
-      "screen": "/facts/:id/overhype",
+      "screen": "/facts/:id/ai-image",
       "render": "artifacts/overhype-me/src/components/ai-picture/AiPictureFlow.tsx",
       "channel": "text",
       "count": 1
     },
     {
-      "doc": "help/overhypes.md",
+      "doc": "help/ai-images.md",
       "section": "Why do I have to tick a permission box?",
       "text": "Make it",
       "kind": "name",
-      "screen": "/facts/:id/overhype",
+      "screen": "/facts/:id/ai-image",
       "render": "artifacts/overhype-me/src/components/ai-picture/AiPictureFlow.tsx",
       "channel": "text",
       "count": 1
     },
     {
-      "doc": "help/overhypes.md",
+      "doc": "help/ai-images.md",
       "section": "What does it cost?",
       "text": "Make it",
       "kind": "name",
-      "screen": "/facts/:id/overhype",
+      "screen": "/facts/:id/ai-image",
       "render": "artifacts/overhype-me/src/components/ai-picture/AiPictureFlow.tsx",
       "channel": "text",
       "count": 1
     },
     {
-      "doc": "help/overhypes.md",
+      "doc": "help/ai-images.md",
       "section": "What does it cost?",
       "text": "Buy Hypium",
       "kind": "name",
-      "screen": "/facts/:id/overhype",
+      "screen": "/facts/:id/ai-image",
       "render": "artifacts/overhype-me/src/components/upgrade/OutOfCreditsOffer.tsx",
       "channel": "text",
       "count": 1,
       "testid": "ai-picture-buy-credits"
     },
     {
-      "doc": "help/overhypes.md",
+      "doc": "help/ai-images.md",
       "section": "What does it cost?",
       "text": "Go Legendary",
       "kind": "name",
-      "screen": "/facts/:id/overhype",
+      "screen": "/facts/:id/ai-image",
       "render": "artifacts/overhype-me/src/components/upgrade/OutOfCreditsOffer.tsx",
       "channel": "text",
       "count": 1,
       "testid": "out-of-credits-legendary"
     },
     {
-      "doc": "help/overhypes.md",
+      "doc": "help/ai-images.md",
       "section": "What does it cost?",
       "text": "Made with AI",
       "kind": "name",
-      "screen": "/o/:slug",
+      "screen": "/i/:slug",
       "render": "artifacts/overhype-me/src/components/ai-picture/MadeWithAiLabel.tsx",
       "channel": "text",
       "count": 1,
       "testid": "made-with-ai"
     },
     {
-      "doc": "help/overhypes.md",
+      "doc": "help/ai-images.md",
       "section": "What can I do on an AI Image's page?",
       "text": "Share",
       "kind": "name",
-      "screen": "/o/:slug",
+      "screen": "/i/:slug",
       "render": "artifacts/overhype-me/src/components/itemPage/ItemActionsPanel.tsx",
       "channel": "text",
       "count": 1
     },
     {
-      "doc": "help/overhypes.md",
+      "doc": "help/ai-images.md",
       "section": "What can I do on an AI Image's page?",
       "text": "Make it public to share",
       "kind": "name",
-      "screen": "/o/:slug",
+      "screen": "/i/:slug",
       "render": "artifacts/overhype-me/src/components/itemPage/ItemActionsPanel.tsx",
       "channel": "text",
       "count": 1
     },
     {
-      "doc": "help/overhypes.md",
+      "doc": "help/ai-images.md",
       "section": "What can I do on an AI Image's page?",
       "text": "Turn this into an Overhype",
       "kind": "name",
-      "screen": "/o/:slug",
+      "screen": "/i/:slug",
       "render": "artifacts/overhype-me/src/components/itemPage/ItemActionsPanel.tsx",
       "channel": "text",
       "count": 1
     },
     {
-      "doc": "help/overhypes.md",
+      "doc": "help/ai-images.md",
       "section": "What can I do on an AI Image's page?",
       "text": "Download",
       "kind": "name",
-      "screen": "/o/:slug",
+      "screen": "/i/:slug",
       "render": "artifacts/overhype-me/src/components/itemPage/ItemActionsPanel.tsx",
       "channel": "text",
       "count": 1
     },
     {
-      "doc": "help/overhypes.md",
+      "doc": "help/ai-images.md",
       "section": "What can I do on an AI Image's page?",
       "text": "Delete",
       "kind": "name",
-      "screen": "/o/:slug",
+      "screen": "/i/:slug",
       "render": "artifacts/overhype-me/src/components/itemPage/ItemActionsPanel.tsx",
       "channel": "text",
       "count": 1
     },
     {
-      "doc": "help/overhypes.md",
+      "doc": "help/ai-images.md",
       "section": "What can I do on an AI Image's page?",
       "text": "Recently Deleted",
       "kind": "name",
@@ -1490,11 +1490,11 @@
       "count": 1
     },
     {
-      "doc": "help/overhypes.md",
+      "doc": "help/ai-images.md",
       "section": "What can I do on an AI Image's page?",
       "text": "Send the link",
       "kind": "name",
-      "screen": "/o/:slug",
+      "screen": "/i/:slug",
       "render": "artifacts/overhype-me/src/components/share/ShareOptions.tsx",
       "channel": "prop",
       "count": 1,
@@ -1504,11 +1504,11 @@
       }
     },
     {
-      "doc": "help/overhypes.md",
+      "doc": "help/ai-images.md",
       "section": "What can I do on an AI Image's page?",
       "text": "Share the picture",
       "kind": "name",
-      "screen": "/o/:slug",
+      "screen": "/i/:slug",
       "render": "artifacts/overhype-me/src/components/share/ShareOptions.tsx",
       "channel": "prop",
       "count": 1,
@@ -1518,19 +1518,19 @@
       }
     },
     {
-      "doc": "help/overhypes.md",
+      "doc": "help/ai-images.md",
       "section": "What can I do on an AI Image's page?",
       "text": "Make your own",
       "kind": "name",
-      "screen": "/o/:slug",
+      "screen": "/i/:slug",
       "render": "artifacts/overhype-me/src/components/loop/MakeYourOwnButton.tsx",
       "channel": "text",
       "count": 1
     },
     {
-      "doc": "help/overhypes.md",
+      "doc": "help/ai-images.md",
       "section": "What happens to my AI Image if its fact is taken off the site?",
-      "text": "My Overhypes",
+      "text": "My AI Images",
       "kind": "name",
       "screen": "/library",
       "render": "artifacts/overhype-me/src/pages/Library.tsx",
@@ -1542,29 +1542,29 @@
       "count": 1
     },
     {
-      "doc": "help/overhypes.md",
+      "doc": "help/ai-images.md",
       "section": "What can I do on an AI Image's page?",
       "text": "Return for 1 Hy",
       "kind": "name",
-      "screen": "/o/:slug",
-      "render": "artifacts/overhype-me/src/components/ai-picture/OverhypeRedo.tsx",
+      "screen": "/i/:slug",
+      "render": "artifacts/overhype-me/src/components/ai-picture/AiImageRedo.tsx",
       "channel": "text",
       "count": 2
     },
     {
-      "doc": "help/overhypes.md",
+      "doc": "help/ai-images.md",
       "section": "What can I do on an AI Image's page?",
       "text": "Something wrong with this picture?",
       "kind": "name",
-      "screen": "/o/:slug",
-      "render": "artifacts/overhype-me/src/components/ai-picture/OverhypeRedo.tsx",
+      "screen": "/i/:slug",
+      "render": "artifacts/overhype-me/src/components/ai-picture/AiImageRedo.tsx",
       "channel": "text",
       "count": 1
     },
     {
-      "doc": "help/overhypes.md",
+      "doc": "help/ai-images.md",
       "section": "Can I return an AI Image I'm not happy with?",
-      "text": "My Overhypes",
+      "text": "My AI Images",
       "kind": "name",
       "screen": "/library",
       "render": "artifacts/overhype-me/src/pages/Library.tsx",
@@ -1576,41 +1576,41 @@
       "count": 1
     },
     {
-      "doc": "help/overhypes.md",
+      "doc": "help/ai-images.md",
       "section": "Can I return an AI Image I'm not happy with?",
       "text": "Return for 1 Hy",
       "kind": "name",
-      "screen": "/o/:slug",
-      "render": "artifacts/overhype-me/src/components/ai-picture/OverhypeRedo.tsx",
+      "screen": "/i/:slug",
+      "render": "artifacts/overhype-me/src/components/ai-picture/AiImageRedo.tsx",
       "channel": "text",
       "count": 2
     },
     {
-      "doc": "help/overhypes.md",
+      "doc": "help/ai-images.md",
       "section": "Something's wrong with my picture",
       "text": "It never arrived.",
       "kind": "not-a-name",
       "reason": "structure"
     },
     {
-      "doc": "help/overhypes.md",
+      "doc": "help/ai-images.md",
       "section": "Something's wrong with my picture",
       "text": "It arrived, but it's broken.",
       "kind": "not-a-name",
       "reason": "structure"
     },
     {
-      "doc": "help/overhypes.md",
+      "doc": "help/ai-images.md",
       "section": "Something's wrong with my picture",
       "text": "Something wrong with this picture?",
       "kind": "name",
-      "screen": "/o/:slug",
-      "render": "artifacts/overhype-me/src/components/ai-picture/OverhypeRedo.tsx",
+      "screen": "/i/:slug",
+      "render": "artifacts/overhype-me/src/components/ai-picture/AiImageRedo.tsx",
       "channel": "text",
       "count": 1
     },
     {
-      "doc": "help/overhypes.md",
+      "doc": "help/ai-images.md",
       "section": "Something's wrong with my picture",
       "text": "It's fine, you just don't like it.",
       "kind": "not-a-name",
@@ -4232,7 +4232,7 @@
     {
       "doc": "manual/7-public-site-and-sharing.md",
       "section": "Boundaries & known limitations",
-      "text": "Rich link previews exist only for memes, Overhypes, facts and creator pages.",
+      "text": "Rich link previews exist only for memes, AI Images, facts and creator pages.",
       "kind": "not-a-name",
       "reason": "emphasis"
     },
@@ -4420,7 +4420,7 @@
     {
       "doc": "manual/9-accounts-and-auth.md",
       "section": "How it works",
-      "text": "You're signed out everywhere at once, and your memes, photos and generated images are hidden at once",
+      "text": "You're signed out everywhere at once, and your memes, photos and AI Images are hidden at once",
       "kind": "not-a-name",
       "reason": "emphasis"
     },
@@ -5109,17 +5109,17 @@
       "reason": "emphasis"
     },
     {
-      "doc": "help/overhypes.md",
+      "doc": "help/ai-images.md",
       "section": "What is \"Max it\"?",
       "text": "Max it",
       "kind": "name",
-      "screen": "/o/:slug",
-      "render": "artifacts/overhype-me/src/components/ai-picture/OverhypeMaxIt.tsx",
+      "screen": "/i/:slug",
+      "render": "artifacts/overhype-me/src/components/ai-picture/AiImageMaxIt.tsx",
       "channel": "text",
       "count": 2
     },
     {
-      "doc": "help/overhypes.md",
+      "doc": "help/ai-images.md",
       "section": "What is \"Max it\"?",
       "text": "Max it",
       "occurrence": 2,
@@ -5130,31 +5130,31 @@
       "count": 2
     },
     {
-      "doc": "help/overhypes.md",
+      "doc": "help/ai-images.md",
       "section": "What is \"Max it\"?",
       "text": "Maxed",
       "kind": "name",
-      "screen": "/o/:slug",
+      "screen": "/i/:slug",
       "render": "artifacts/overhype-me/src/components/ai-picture/MaxedLabel.tsx",
       "channel": "text",
       "count": 1
     },
     {
-      "doc": "help/overhypes.md",
+      "doc": "help/ai-images.md",
       "section": "What can I do on an AI Image's page?",
       "text": "Max it",
       "kind": "name",
-      "screen": "/o/:slug",
-      "render": "artifacts/overhype-me/src/components/ai-picture/OverhypeMaxIt.tsx",
+      "screen": "/i/:slug",
+      "render": "artifacts/overhype-me/src/components/ai-picture/AiImageMaxIt.tsx",
       "channel": "text",
       "count": 2
     },
     {
-      "doc": "help/overhypes.md",
+      "doc": "help/ai-images.md",
       "section": "What can I do on an AI Image's page?",
       "text": "Copy link",
       "kind": "name",
-      "screen": "/o/:slug",
+      "screen": "/i/:slug",
       "render": "artifacts/overhype-me/src/components/share/ShareOptions.tsx",
       "channel": "prop",
       "count": 1,
@@ -5164,7 +5164,7 @@
       }
     },
     {
-      "doc": "help/overhypes.md",
+      "doc": "help/ai-images.md",
       "section": "What is \"Max it\"?",
       "text": "Max it anyway",
       "kind": "name",

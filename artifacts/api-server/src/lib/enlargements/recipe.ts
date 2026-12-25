@@ -18,7 +18,7 @@ export const ENLARGEMENT_QUEUE = "picture_enlargement";
 /** The output format both upscalers are asked for: lossless, so the larger original keeps what the model drew. */
 export const ENLARGEMENT_OUTPUT_FORMAT = "png";
 
-/** The copy of a finished Overhype handed to fal expires after a day in any case (Privacy: "fal-enlargement-source"). */
+/** The copy of a finished AI Image handed to fal expires after a day in any case (Privacy: "fal-enlargement-source"). */
 export const ENLARGEMENT_UPLOAD_LIFECYCLE = 24 * 60 * 60;
 /**
  * The hold written on the copy's record. The copy follows its run (`enlargement_id`, Issue #1993): kept

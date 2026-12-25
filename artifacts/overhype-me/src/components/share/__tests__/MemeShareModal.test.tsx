@@ -1,5 +1,5 @@
 /**
- * The meme and Overhype share dialog, on the one set of share options
+ * The meme and AI Image share dialog, on the one set of share options
  * (launch Phase 6, increment 2): the eight ways, the share sheet only where
  * the browser has one, the record written at hand-off for a member and never
  * for a signed-out visitor, the record never in the share's way, and every
@@ -72,7 +72,7 @@ let item: () => unknown = () => PUBLIC_ITEM;
 function mockFetch(handler: (url: string, init?: RequestInit) => unknown) {
   fetchSpy = vi.fn(async (url: string, init?: RequestInit) => {
     // The item itself, read afresh each time the window opens.
-    const asked = /^\/api\/(memes|overhypes)\/[^/]+$/.test(url);
+    const asked = /^\/api\/(memes|ai-images)\/[^/]+$/.test(url);
     const result = asked ? item() : await handler(url, init);
     if (result instanceof Response) return result;
     return new Response(JSON.stringify(result ?? {}), {
@@ -208,19 +208,19 @@ describe("MemeShareModal — each site's window, and its record", () => {
     const openSpy = vi.fn();
     vi.stubGlobal("open", openSpy);
     mockFetch(() => ({}));
-    await renderOpen({ kind: "overhype" });
+    await renderOpen({ kind: "ai_image" });
     fireEvent.click(screen.getByTestId("share-modal-whatsapp"));
     expect(openSpy).toHaveBeenCalledTimes(1);
     expect(intentBodies()).toEqual([]);
   });
 
-  it("names an Overhype as an Overhype", async () => {
+  it("names an AI Image as an AI Image", async () => {
     const openSpy = vi.fn();
     vi.stubGlobal("open", openSpy);
     mockFetch(() => ({}));
-    await renderOpen({ kind: "overhype" });
+    await renderOpen({ kind: "ai_image" });
     fireEvent.click(screen.getByTestId("share-modal-telegram"));
-    expect(intentBodies()).toEqual([{ kind: "overhype", id: SLUG, platform: "telegram" }]);
+    expect(intentBodies()).toEqual([{ kind: "ai_image", id: SLUG, platform: "telegram" }]);
   });
 });
 
@@ -310,10 +310,10 @@ describe("MemeShareModal — Twitter button", () => {
     const openSpy = vi.fn();
     vi.stubGlobal("open", openSpy);
 
-    const intentUrl = `https://twitter.com/intent/tweet?text=hi&url=${encodeURIComponent(FALLBACK)}&hashtags=overhype`;
+    const intentUrl = `https://twitter.com/intent/tweet?text=hi&url=${encodeURIComponent(FALLBACK)}&hashtags=aiImage`;
     mockFetch((url) => {
       if (url.includes("/api/share-copy/")) {
-        return { platform: "twitter", url: FALLBACK, text: "hi", hashtags: ["overhype"], intentUrl };
+        return { platform: "twitter", url: FALLBACK, text: "hi", hashtags: ["ai_image"], intentUrl };
       }
       return {};
     });

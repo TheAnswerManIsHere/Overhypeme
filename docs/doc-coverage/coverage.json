@@ -539,7 +539,7 @@
         "artifacts/overhype-me/src/pages/MemePage.tsx"
       ]
     },
-    "help/overhypes.md#Can I Overhype a friend or my pet?": {
+    "help/ai-images.md#Can I Overhype a friend or my pet?": {
       "covers": [
         "artifacts/overhype-me/src/components/ai-picture/AiPictureFlow.tsx",
         "artifacts/overhype-me/src/components/ai-picture/FriendPhotoUpload.tsx",
@@ -548,26 +548,26 @@
         "artifacts/api-server/src/routes/memberPictures.ts#POST /member-pictures/photo-check"
       ]
     },
-    "help/overhypes.md#What is \"Max it\"?": {
+    "help/ai-images.md#What is \"Max it\"?": {
       "covers": [
-        "artifacts/overhype-me/src/components/ai-picture/OverhypeMaxIt.tsx",
+        "artifacts/overhype-me/src/components/ai-picture/AiImageMaxIt.tsx",
         "artifacts/api-server/src/lib/enlargements/start.ts",
         "artifacts/api-server/src/lib/enlargements/allowance.ts",
-        "artifacts/api-server/src/routes/overhypes.ts#POST /overhypes/:slug/max",
-        "artifacts/api-server/src/routes/overhypes.ts#GET /overhypes/:slug/full",
+        "artifacts/api-server/src/routes/aiImages.ts#POST /ai-images/:slug/max",
+        "artifacts/api-server/src/routes/aiImages.ts#GET /ai-images/:slug/full",
         "lib/api-zod/src/maxIt.ts"
       ]
     },
-    "help/overhypes.md#Can I return an AI Image I'm not happy with?": {
+    "help/ai-images.md#Can I return an AI Image I'm not happy with?": {
       "covers": [
-        "artifacts/overhype-me/src/components/ai-picture/OverhypeRedo.tsx",
+        "artifacts/overhype-me/src/components/ai-picture/AiImageRedo.tsx",
         "artifacts/api-server/src/lib/credits/redo.ts",
-        "artifacts/api-server/src/routes/overhypes.ts#POST /overhypes/:slug/redo",
+        "artifacts/api-server/src/routes/aiImages.ts#POST /ai-images/:slug/redo",
         "artifacts/overhype-me/src/components/SubscriptionPanel.tsx#redoStatusLine",
         "artifacts/overhype-me/src/components/library/OwnerItemTile.tsx"
       ]
     },
-    "help/overhypes.md#Do I get my Hypium back if my AI Image is removed?": {
+    "help/ai-images.md#Do I get my Hypium back if my AI Image is removed?": {
       "covers": [
         "artifacts/api-server/src/lib/memberPictures/removalReturn.ts",
         "artifacts/api-server/src/lib/credits/pictures.ts#returnRemovedPictureCredit",
@@ -575,7 +575,7 @@
         "artifacts/api-server/src/routes/users.ts#DELETE /users/me/ai-images/:id"
       ]
     },
-    "help/overhypes.md#How do I make an Overhype?": {
+    "help/ai-images.md#How do I make an Overhype?": {
       "covers": [
         "artifacts/overhype-me/src/components/facts/FactActionCluster.tsx",
         "artifacts/overhype-me/src/components/ai-picture/AiPictureFlow.tsx",
@@ -585,7 +585,7 @@
         "artifacts/api-server/src/routes/memberPictures.ts#GET /facts/:factId/picture-options"
       ]
     },
-    "help/overhypes.md#How do I wear an outfit?": {
+    "help/ai-images.md#How do I wear an outfit?": {
       "covers": [
         "artifacts/overhype-me/src/components/ai-picture/outfits/OutfitPicker.tsx",
         "artifacts/overhype-me/src/components/ai-picture/AiPictureFlow.tsx",
@@ -594,30 +594,30 @@
         "artifacts/api-server/src/lib/featureAccess.ts#ENTITLEMENT_GRID"
       ]
     },
-    "help/overhypes.md#Something's wrong with my picture": {
+    "help/ai-images.md#Something's wrong with my picture": {
       "covers": [
-        "artifacts/overhype-me/src/components/ai-picture/OverhypeRedo.tsx",
+        "artifacts/overhype-me/src/components/ai-picture/AiImageRedo.tsx",
         "artifacts/overhype-me/src/pages/Support.tsx",
         "artifacts/api-server/src/lib/memberPictures/settlement.ts",
         "artifacts/api-server/src/lib/credits/ledger.ts#applyAdminAdjustment"
       ]
     },
-    "help/overhypes.md#What are Fact Visual Interpretations?": {
+    "help/ai-images.md#What are Fact Visual Interpretations?": {
       "covers": [
         "artifacts/overhype-me/src/components/ai-picture/GagOptions.tsx",
         "artifacts/api-server/src/routes/memberPictures.ts#GET /facts/:factId/picture-options"
       ]
     },
-    "help/overhypes.md#What can I do on an AI Image's page?": {
+    "help/ai-images.md#What can I do on an AI Image's page?": {
       "covers": [
-        "artifacts/overhype-me/src/pages/OverhypePage.tsx",
+        "artifacts/overhype-me/src/pages/AiImagePage.tsx",
         "artifacts/overhype-me/src/components/itemPage/itemActions.ts",
         "artifacts/overhype-me/src/components/itemPage/ItemActionsPanel.tsx",
-        "artifacts/overhype-me/src/components/ai-picture/OverhypeRedo.tsx",
+        "artifacts/overhype-me/src/components/ai-picture/AiImageRedo.tsx",
         "artifacts/api-server/src/routes/users.ts#DELETE /users/me/ai-images/:id"
       ]
     },
-    "help/overhypes.md#What does it cost?": {
+    "help/ai-images.md#What does it cost?": {
       "covers": [
         "artifacts/overhype-me/src/components/ai-picture/AiPictureFlow.tsx",
         "artifacts/overhype-me/src/components/upgrade/OutOfCreditsOffer.tsx",
@@ -628,16 +628,16 @@
         "lib/api-zod/src/launchCatalogue.ts#LAUNCH_OFFER_VALUES"
       ]
     },
-    "help/overhypes.md#What happens to my AI Image if its fact is taken off the site?": {
+    "help/ai-images.md#What happens to my AI Image if its fact is taken off the site?": {
       "covers": [
-        "artifacts/api-server/src/routes/overhypes.ts#GET /overhypes/:slug",
-        "artifacts/api-server/src/routes/overhypes.ts#PATCH /overhypes/:slug/visibility",
-        "artifacts/api-server/src/lib/overhypes.ts#overhypeForRequest",
+        "artifacts/api-server/src/routes/aiImages.ts#GET /ai-images/:slug",
+        "artifacts/api-server/src/routes/aiImages.ts#PATCH /ai-images/:slug/visibility",
+        "artifacts/api-server/src/lib/aiImages.ts#aiImageForRequest",
         "artifacts/overhype-me/src/components/itemPage/itemActions.ts",
-        "artifacts/overhype-me/src/pages/OverhypePage.tsx"
+        "artifacts/overhype-me/src/pages/AiImagePage.tsx"
       ]
     },
-    "help/overhypes.md#What happens while it's drawing?": {
+    "help/ai-images.md#What happens while it's drawing?": {
       "covers": [
         "artifacts/overhype-me/src/components/ai-picture/DrawingProgress.tsx",
         "artifacts/overhype-me/src/components/ai-picture/LiveShow.tsx",
@@ -647,34 +647,34 @@
         "artifacts/overhype-me/src/components/library/MemberPicturesSection.tsx"
       ]
     },
-    "help/overhypes.md#Who can see my AI Image?": {
+    "help/ai-images.md#Who can see my AI Image?": {
       "covers": [
         "artifacts/overhype-me/src/components/meme-builder/parts/VisibilityToggle.tsx",
-        "artifacts/api-server/src/routes/overhypes.ts#GET /overhypes/:slug",
-        "artifacts/api-server/src/routes/overhypes.ts#PATCH /overhypes/:slug/visibility",
+        "artifacts/api-server/src/routes/aiImages.ts#GET /ai-images/:slug",
+        "artifacts/api-server/src/routes/aiImages.ts#PATCH /ai-images/:slug/visibility",
         "artifacts/api-server/src/lib/creators.ts",
         "artifacts/api-server/src/lib/featureAccess.ts#ENTITLEMENT_GRID",
         "artifacts/api-server/src/lib/memberPictures/command.ts#requestMemberPicture"
       ]
     },
-    "help/overhypes.md#What if I leave before I make it?": {
+    "help/ai-images.md#What if I leave before I make it?": {
       "covers": [
         "artifacts/overhype-me/src/lib/makingDrafts.ts",
-        "artifacts/overhype-me/src/components/ai-picture/overhypeDraft.ts",
+        "artifacts/overhype-me/src/components/ai-picture/aiImageDraft.ts",
         "artifacts/overhype-me/src/hooks/use-sign-out.ts#useForgetThisBrowser"
       ]
     },
-    "help/overhypes.md#Why do I have to tick a permission box?": {
+    "help/ai-images.md#Why do I have to tick a permission box?": {
       "covers": [
         "artifacts/overhype-me/src/components/ai-picture/AiPictureFlow.tsx",
         "artifacts/api-server/src/lib/memberPictures/command.ts#requestMemberPicture",
         "artifacts/api-server/src/lib/photoConfirmationWording.ts"
       ]
     },
-    "help/overhypes.md#_intro": {
+    "help/ai-images.md#_intro": {
       "covers": [
         "artifacts/overhype-me/src/components/ai-picture/AiPictureFlow.tsx",
-        "artifacts/overhype-me/src/pages/OverhypePage.tsx#OverhypePage"
+        "artifacts/overhype-me/src/pages/AiImagePage.tsx#AiImagePage"
       ]
     },
     "help/privacy-and-terms.md#How do I report something that breaks the rules?": {
@@ -2166,7 +2166,7 @@
     "manual/7-public-site-and-sharing.md#How it works > Sharing a meme makes a rich preview everywhere else": {
       "covers": [
         "artifacts/api-server/src/routes/og.ts#GET /og/m/:slug",
-        "artifacts/api-server/src/routes/og.ts#GET /og/o/:slug",
+        "artifacts/api-server/src/routes/og.ts#GET /og/i/:slug",
         "artifacts/api-server/src/routes/og.ts#GET /og/facts/:factId",
         "artifacts/api-server/src/routes/og.ts#GET /og/creators/:handle",
         "artifacts/api-server/src/routes/share.ts#POST /share/invite",
@@ -3020,7 +3020,7 @@
           "artifacts/overhype-me/src/lib/loop-journey.ts",
           "artifacts/overhype-me/src/pages/FactDetail.tsx",
           "artifacts/overhype-me/src/pages/MemePage.tsx",
-          "artifacts/overhype-me/src/pages/OverhypePage.tsx",
+          "artifacts/overhype-me/src/pages/AiImagePage.tsx",
           "lib/api-zod/src/memeCanvas.ts",
           "lib/db/src/schema/memes.ts",
           "@subsystem:meme-studio",
@@ -3135,7 +3135,7 @@
           "artifacts/api-server/src/lib/memberPictures/spend.ts",
           "artifacts/api-server/src/lib/membershipPricing.ts",
           "artifacts/api-server/src/lib/memeVisibility.ts",
-          "artifacts/api-server/src/lib/overhypes.ts",
+          "artifacts/api-server/src/lib/aiImages.ts",
           "artifacts/api-server/src/lib/rateLimit.ts",
           "artifacts/api-server/src/lib/securityHeaders.ts",
           "artifacts/api-server/src/lib/siteUrl.ts",

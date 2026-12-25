@@ -31,12 +31,12 @@
   first step went with video. Where every make button leads, signed in or out,
   is `artifacts/overhype-me/src/lib/makingAddress.ts`.
 - **The loop's "Make your own"** (launch Phase 6, increment 3; Q3: 3, Q4: 1):
-  anyone but the owner of a meme (`pages/MemePage.tsx`) or an Overhype
-  (`pages/OverhypePage.tsx`) gets one button, "Make your own" with "about
+  anyone but the owner of a meme (`pages/MemePage.tsx`) or an AI Image
+  (`pages/AiImagePage.tsx`) gets one button, "Make your own" with "about
   you or a friend" beneath (`artifacts/overhype-me/src/components/loop/MakeYourOwnButton.tsx`). It
   goes to the builder that makes what was shared, on that fact
   (`artifacts/overhype-me/src/lib/loop-journey.ts`): from a meme, this wizard on `/facts/:id/meme`;
-  from an Overhype, the fact's Overhype page, `/facts/:id/overhype`.
+  from an AI Image, the fact's AI Image page, `/facts/:id/ai-image`.
   Signed in, it goes straight there (#851, David, 2026-11-03: *"it should
   simply take you to the existing builder as if you had clicked on the 'Make
   a meme' button … The only difference being that you don't have to select
@@ -54,33 +54,31 @@
   The Overhype page always asks for both. A pronouns choice already made is
   hidden, not cleared, and is still saved with the meme. No photo and no
   permission tick. It opens
-  as the unfinished meme left it, and sends it with the save as the meme's
-  `name` and `pronouns`. On an AI Image none of this is asked: the caption is
-  about whoever the image was drawn as, or the member when it recorded nobody
-  (`docs/plans/PLAN_ONE_BUILDER.md`, PI-17); `createMemeRecord` bakes those and falls back to the
+  as the unfinished meme left it, or on the caption an AI Image handed over, and
+  sends it with the save as the meme's `name`
+  and `pronouns`; `createMemeRecord` bakes those and falls back to the
   profile only when they are absent. The member's profile and a picture's
   recorded subject are untouched. The deleted remix builder's
   Legendary stylise toggle and "Try AI mode" upsell went with PuLID (see *AI
   image memes*).
 
 - **Unfinished work comes back** (`docs/plans/PLAN_UPGRADE_RETURN.md`): an
-  unfinished meme or Overhype is kept on the device for a day after its last
+  unfinished meme or AI Image is kept on the device for a day after its last
   change, per account and fact, each piece of work as its own draft
-  (`artifacts/overhype-me/src/lib/makingDrafts.ts`), a caption on an
-  AI Image under that image and apart from the photo work, so two tabs never
+  (`artifacts/overhype-me/src/lib/makingDrafts.ts`), so two tabs never
   overwrite each other. A tab with none of its own opens the newest, which stays
   the other tab's, reopened or not, and is never written to: the first change
   here, or a link that names something else, starts a draft of its own, and an
-  Overhype begun that way needs its own permission tick (MNC-4). A save replaces
+  AI Image begun that way needs its own permission tick (MNC-4). A save replaces
   only the version its page last saw. An answer belongs to its request, not to
   the screen: it finishes the drafts that carry the request, wherever they are,
   and work changed since keeps its changes. A page nobody has changed keeps
   nothing, what the page picks by itself is never a change, and a chosen photo
-  that has gone is asked for, never replaced by a pick. An Overhype's
+  that has gone is asked for, never replaced by a pick. An AI Image's
   permission tick is kept with the photo, name, kind and wording it was given
   for and holds only while all four match, and a request whose answer never came
   is kept whole, so it can only be sent again as itself
-  (`components/ai-picture/overhypeDraft.ts`). Finishing a piece of work removes
+  (`components/ai-picture/aiImageDraft.ts`). Finishing a piece of work removes
   its draft; signing out removes them all. Leaving for Pricing saves first, asks
   before anything the browser refuses to keep is lost, and brings the member back
   to the control they left by (`artifacts/overhype-me/src/lib/leavingWork.ts`). A
@@ -322,7 +320,7 @@ would leave those memes undrawable.
 **Ownership is not the object ACL.** `user_ai_images` rows can carry a
 **public** object ACL — the real authorization gate is
 `userOwnsAiReferenceImage()` (`artifacts/api-server/src/lib/objectAccess.ts`), used by the AI-user-image
-read route (`GET /memes/ai-user/image`, the Library's Overhypes). Uploads instead authorize via
+read route (`GET /memes/ai-user/image`, the Library's AI Images). Uploads instead authorize via
 `userCanReadObject()` — ACL first, then a legacy upload-owner-table
 fallback that also heals a missing ACL when it fires.
 

@@ -1,5 +1,5 @@
 /**
- * @purpose The phone Facts page cards' pictures (Issue #1673; plan docs/plans/PLAN_FACTS_HERO_HARDENING.md): for every loaded fact, the picture the server chose (`GET /api/facts/hero-pictures` — the member's own Overhype of themselves, else the gag example, else none, when the card draws a placeholder) and its shape, asked for through the generated client in batches of twelve.
+ * @purpose The phone Facts page cards' pictures (Issue #1673; plan docs/plans/PLAN_FACTS_HERO_HARDENING.md): for every loaded fact, the picture the server chose (`GET /api/facts/hero-pictures` — the member's own AI Image of themselves, else the gag example, else none, when the card draws a placeholder) and its shape, asked for through the generated client in batches of twelve.
  * @subsystem public-site
  */
 import { useQueries } from "@tanstack/react-query";

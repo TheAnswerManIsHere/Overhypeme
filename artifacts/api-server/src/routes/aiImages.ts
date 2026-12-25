@@ -1,12 +1,12 @@
 /**
- * @purpose An Overhype's own page data, image and visibility switch (plan docs/plans/PLAN_PHASE7_OVERHYPES.md §2):
- *   GET   /api/overhypes/:slug              the page: 200 to a viewer, and to the owner of one whose fact is off the site (`factOff`, Phase 17 plan 1, Amendment 1); 403 `{ private: true }` for a live private one, so its page can say so and nothing more (as `GET /memes/:slug`); 404 otherwise
- *   GET   /api/overhypes/:slug/image        the picture: publicly cached when public, no-store for a private one's owner or an admin and for the owner of one whose fact is off, 404 to anyone else
- *   GET   /api/overhypes/:slug/full         the full representation (Phase 17 plan 3, M7): the larger marked copy "Max it" published, for the full-screen view and a download only, to exactly whoever `/image` serves; the screen-size picture, never cached, while it is not maxed
- *   POST  /api/overhypes/:slug/max          body { requestId }: the owner's "Max it" (Phase 17 plan 3, M1, M2): 202 `{ run }`, the new run or the one the picture already has; 403 `{ code: "MAX_IT_REFUSED", reason, upgradeRequired?, renewsAt? }` when the rule refuses; 404 when it is not theirs
- *   PATCH /api/overhypes/:slug/visibility   body { isPublic }: the owner only; private needs `meme_private_visibility`, as a meme; 409 `FACT_OFF` while its fact is off the site
- *   POST  /api/overhypes/:slug/redo         body { requestId }: the owner's monthly redo (Phase 17 plan 2, C): 1 Hy back, the Overhype kept; 200 `{ applied, balance, nextAt }` (a retry of a return made answers `applied: false`); 409 `{ code: REDO_REFUSED, reason, nextAt }` when the rule refuses; 404 when it is not theirs
- * Deleting one is the owner's `DELETE /users/me/ai-images/:id`; an admin's takedown is `POST /admin/content/takedown` with kind `overhype`.
+ * @purpose An AI Image's own page data, image and visibility switch (plan docs/plans/PLAN_PHASE7_OVERHYPES.md §2):
+ *   GET   /api/ai-images/:slug              the page: 200 to a viewer, and to the owner of one whose fact is off the site (`factOff`, Phase 17 plan 1, Amendment 1); 403 `{ private: true }` for a live private one, so its page can say so and nothing more (as `GET /memes/:slug`); 404 otherwise
+ *   GET   /api/ai-images/:slug/image        the picture: publicly cached when public, no-store for a private one's owner or an admin and for the owner of one whose fact is off, 404 to anyone else
+ *   GET   /api/ai-images/:slug/full         the full representation (Phase 17 plan 3, M7): the larger marked copy "Max it" published, for the full-screen view and a download only, to exactly whoever `/image` serves; the screen-size picture, never cached, while it is not maxed
+ *   POST  /api/ai-images/:slug/max          body { requestId }: the owner's "Max it" (Phase 17 plan 3, M1, M2): 202 `{ run }`, the new run or the one the picture already has; 403 `{ code: "MAX_IT_REFUSED", reason, upgradeRequired?, renewsAt? }` when the rule refuses; 404 when it is not theirs
+ *   PATCH /api/ai-images/:slug/visibility   body { isPublic }: the owner only; private needs `meme_private_visibility`, as a meme; 409 `FACT_OFF` while its fact is off the site
+ *   POST  /api/ai-images/:slug/redo         body { requestId }: the owner's monthly redo (Phase 17 plan 2, C): 1 Hy back, the AI Image kept; 200 `{ applied, balance, nextAt }` (a retry of a return made answers `applied: false`); 409 `{ code: REDO_REFUSED, reason, nextAt }` when the rule refuses; 404 when it is not theirs
+ * Deleting one is the owner's `DELETE /users/me/ai-images/:id`; an admin's takedown is `POST /admin/content/takedown` with kind `ai_image`.
  * @subsystem studio
  */
 import { statusAnswer } from "../lib/itemStatus";
@@ -16,7 +16,7 @@ import { z } from "zod";
 import { and, eq } from "drizzle-orm";
 import { db } from "@workspace/db";
 import { userAiImagesTable } from "@workspace/db/schema";
-import { loadOverhype, overhypeForRequest, overhypeImageUrl, type OverhypeRecord } from "../lib/overhypes";
+import { loadAiImage, aiImageForRequest, aiImageUrl, type AiImageRecord } from "../lib/aiImages";
 import { liveContent } from "../lib/contentVisibility";
 import { getViewerReactions, reactionFields, ownsItem } from "../lib/reactions";
 import { can, principalFromRequest } from "../lib/featureAccess";
@@ -26,7 +26,7 @@ import { sendStorageBody } from "../lib/sendStorageBody";
 import { setNoIndex } from "../lib/memberPictures/searchExclusion";
 import { factPublicForWrite } from "../lib/factWriteGuard";
 import { redoEligibility, returnForRedo, RedoRefusedError, REDO_REQUEST_ID_MAX } from "../lib/credits/redo";
-import { publishedEnlargementOf, overhypeFullImageUrl } from "../lib/enlargements/files";
+import { publishedEnlargementOf, aiImageFullImageUrl } from "../lib/enlargements/files";
 import { answerMaxItError, maxItView } from "../lib/enlargements/view";
 import { startEnlargement } from "../lib/enlargements/start";
 import { parseSizeParam } from "../lib/pictureCopies/sizes";
@@ -37,26 +37,26 @@ const storage = new ObjectStorageService();
 
 
 
-router.get("/overhypes/:slug", async (req: Request, res: Response) => {
+router.get("/ai-images/:slug", async (req: Request, res: Response) => {
   const slug = String(req.params["slug"] ?? "").trim();
   setNoStore(res);
-  if (!isPermalinkSlugShape(slug)) { res.status(404).json({ error: "Overhype not found", code: "BAD_ADDRESS" }); return; }
-  const access = await overhypeForRequest(slug, req);
+  if (!isPermalinkSlugShape(slug)) { res.status(404).json({ error: "AI Image not found", code: "BAD_ADDRESS" }); return; }
+  const access = await aiImageForRequest(slug, req);
   if (access.status === "not_found") {
-    // Why the address stopped working, for an Overhype that was public (Phase 17, increment 2); else as never existed.
-    const status = await statusAnswer("overhype", slug);
-    if (status) { res.status(410).json({ error: "Overhype not available", ...status }); return; }
-    res.status(404).json({ error: "Overhype not found" });
+    // Why the address stopped working, for an AI Image that was public (Phase 17, increment 2); else as never existed.
+    const status = await statusAnswer("ai_image", slug);
+    if (status) { res.status(410).json({ error: "AI Image not available", ...status }); return; }
+    res.status(404).json({ error: "AI Image not found" });
     return;
   }
-  if (access.status === "private") { res.status(403).json({ private: true, error: "This Overhype is private" }); return; }
-  const o = access.overhype;
+  if (access.status === "private") { res.status(403).json({ private: true, error: "This AI Image is private" }); return; }
+  const o = access.aiImage;
   if (o.someone) setNoIndex(res);
   const isOwner = req.user?.id === o.ownerId;
   // Independent reads, together. Its one done "Max it" run, if any: the "Maxed" indication and the full
   // representation both derive from it (M7).
   const [viewerReactions, enlarged, owner] = await Promise.all([
-    getViewerReactions(req.user?.id, "overhype", [o.id]),
+    getViewerReactions(req.user?.id, "ai_image", [o.id]),
     publishedEnlargementOf(o.id),
     isOwner ? Promise.all([can(principalFromRequest(req), "meme_private_visibility"), redoEligibility(o.ownerId, o.id), maxItView(req, o)]) : null,
   ]);
@@ -64,7 +64,7 @@ router.get("/overhypes/:slug", async (req: Request, res: Response) => {
   // A fact restricted by a report keeps its words withheld, here too (Amendment 1, B); a pulled one's stay.
   const withheld = o.factOff === "held" || o.factOff === "removed";
   res.json({
-    // The reaction row's target id (PUT /reactions/overhype/:id).
+    // The reaction row's target id (PUT /reactions/ai_image/:id).
     id: o.id,
     slug: o.slug,
     factId: o.factId,
@@ -74,13 +74,13 @@ router.get("/overhypes/:slug", async (req: Request, res: Response) => {
     // Why its fact is off the site, when it is: then only its owner gets this answer, and nothing on the
     // page may put it in front of anyone else (no share, no visibility switch, no meme, no reactions).
     factOff: access.status === "retained" ? o.factOff : null,
-    imageUrl: overhypeImageUrl(o.slug),
+    imageUrl: aiImageUrl(o.slug),
     // The picture carries "Made with AI" drawn in, so the page lays no label over it (#1398).
     marked: o.servedPath !== o.storagePath,
     // "Max it" (Phase 17 plan 3, Q81 as amended): the page itself keeps the screen-size picture; only the
     // full-screen view and a download open `fullImageUrl`, the larger one once it is maxed.
     maxed: enlarged !== null,
-    fullImageUrl: enlarged ? overhypeFullImageUrl(o.slug) : overhypeImageUrl(o.slug),
+    fullImageUrl: enlarged ? aiImageFullImageUrl(o.slug) : aiImageUrl(o.slug),
     aspectRatio: o.shape,
     isPublic: o.isPublic,
     ownerName: o.ownerName,
@@ -106,10 +106,10 @@ router.get("/overhypes/:slug", async (req: Request, res: Response) => {
 });
 
 /**
- * Serve one of an Overhype's files to the audience `access` allows: publicly cached (with `etag`) only
+ * Serve one of an AI Image's files to the audience `access` allows: publicly cached (with `etag`) only
  * when `shared`, never into a shared cache otherwise. The one serving path `/image` and `/full` share.
  */
-async function serveOverhypeFile(req: Request, res: Response, o: OverhypeRecord, file: { path: string; etag: string; shared: boolean; fallbackType: string }): Promise<void> {
+async function serveAiImageFile(req: Request, res: Response, o: AiImageRecord, file: { path: string; etag: string; shared: boolean; fallbackType: string }): Promise<void> {
   if (o.someone) setNoIndex(res);
   if (file.shared && checkConditional(req, res, file.etag)) return;
   try {
@@ -118,23 +118,23 @@ async function serveOverhypeFile(req: Request, res: Response, o: OverhypeRecord,
     res.status(response.status);
     response.headers.forEach((value, key) => res.setHeader(key, value));
     if (!response.headers.get("content-type")) res.setHeader("Content-Type", file.fallbackType);
-    // A private Overhype's image, or one whose fact is off, is never cacheable at the edge.
+    // A private AI Image's image, or one whose fact is off, is never cacheable at the edge.
     if (file.shared) { setPublicCache(res, CACHE.MEME_IMAGE, file.etag); setPublicCors(res); } else { setNoStore(res); }
     await sendStorageBody(res, response.body, { slug: o.slug });
   } catch (err) {
-    req.log.error({ err, slug: o.slug, path: file.path }, "[overhypes] a picture could not be served");
+    req.log.error({ err, slug: o.slug, path: file.path }, "[aiImages] a picture could not be served");
     if (!res.headersSent) { setNoStore(res); res.status(404).end(); }
   }
 }
 
-router.get("/overhypes/:slug/image", async (req: Request, res: Response) => {
+router.get("/ai-images/:slug/image", async (req: Request, res: Response) => {
   // `size` names a screen-size copy (Issue #2017): one of a closed set, else a 400 before any read. With no
   // size, this route behaves exactly as before, byte for byte.
   const sized = parseSizeParam(req.query["size"]);
   if (!sized.ok) { setNoStore(res); res.status(400).json({ error: "Unknown size" }); return; }
-  const access = await overhypeForRequest(String(req.params["slug"] ?? "").trim(), req);
+  const access = await aiImageForRequest(String(req.params["slug"] ?? "").trim(), req);
   if (access.status !== "viewable" && access.status !== "retained") { setNoStore(res); res.status(404).end(); return; }
-  const o = access.overhype;
+  const o = access.aiImage;
   if (sized.size) {
     if (o.someone) setNoIndex(res);
     await sendSized(req, res, {
@@ -144,7 +144,7 @@ router.get("/overhypes/:slug/image", async (req: Request, res: Response) => {
     return;
   }
   // Shared caching only for a picture that is actually public: never its stored flag alone (Amendment 1, A).
-  await serveOverhypeFile(req, res, o, { path: o.servedPath, etag: `"overhype-${o.slug}"`, shared: access.status === "viewable" && o.isPublic, fallbackType: "image/png" });
+  await serveAiImageFile(req, res, o, { path: o.servedPath, etag: `"ai-image-${o.slug}"`, shared: access.status === "viewable" && o.isPublic, fallbackType: "image/png" });
 });
 
 /**
@@ -153,14 +153,14 @@ router.get("/overhypes/:slug/image", async (req: Request, res: Response) => {
  * edge; before it is maxed this serves the screen-size picture and is never cached, so a view or a
  * download made after maxing never gets the smaller one from a cache.
  */
-router.get("/overhypes/:slug/full", async (req: Request, res: Response) => {
-  const access = await overhypeForRequest(String(req.params["slug"] ?? "").trim(), req);
+router.get("/ai-images/:slug/full", async (req: Request, res: Response) => {
+  const access = await aiImageForRequest(String(req.params["slug"] ?? "").trim(), req);
   if (access.status !== "viewable" && access.status !== "retained") { setNoStore(res); res.status(404).end(); return; }
-  const o = access.overhype;
+  const o = access.aiImage;
   const enlarged = await publishedEnlargementOf(o.id);
-  await serveOverhypeFile(req, res, o, {
+  await serveAiImageFile(req, res, o, {
     path: enlarged?.markedPath ?? o.servedPath,
-    etag: `"overhype-${o.slug}-full-${enlarged?.runId ?? 0}"`,
+    etag: `"ai-image-${o.slug}-full-${enlarged?.runId ?? 0}"`,
     shared: enlarged !== null && access.status === "viewable" && o.isPublic,
     fallbackType: "image/jpeg",
   });
@@ -169,7 +169,7 @@ router.get("/overhypes/:slug/full", async (req: Request, res: Response) => {
 /** A press of "Max it": a fresh request id per press, resent as is after a lost response. */
 const maxBody = z.object({ requestId: z.string().uuid(), override: z.boolean().optional() }).strict();
 
-router.post("/overhypes/:slug/max", async (req: Request, res: Response) => {
+router.post("/ai-images/:slug/max", async (req: Request, res: Response) => {
   if (!req.user) { res.status(401).json({ error: "Authentication required" }); return; }
   setNoStore(res);
   const slug = String(req.params["slug"] ?? "").trim();
@@ -179,23 +179,23 @@ router.post("/overhypes/:slug/max", async (req: Request, res: Response) => {
     const run = await startEnlargement({ req, slug, requestId: parsed.data.requestId, override: parsed.data.override === true });
     res.status(202).json({ run: { id: run.id, state: run.state } });
   } catch (err) {
-    if (answerMaxItError(res, err, "Overhype")) return;
+    if (answerMaxItError(res, err, "AI Image")) return;
     throw err;
   }
 });
 
 const visibilityBody = z.object({ isPublic: z.boolean() }).strict();
 
-router.patch("/overhypes/:slug/visibility", async (req: Request, res: Response) => {
+router.patch("/ai-images/:slug/visibility", async (req: Request, res: Response) => {
   if (!req.user) { res.status(401).json({ error: "Authentication required" }); return; }
   setNoStore(res);
   const slug = String(req.params["slug"] ?? "").trim();
   const parsed = visibilityBody.safeParse(req.body);
   if (!slug || !parsed.success) { res.status(400).json({ error: "isPublic (true or false) is required" }); return; }
-  const o = await loadOverhype(slug);
-  if (!o || !o.isLive || o.ownerId !== req.user.id) { res.status(404).json({ error: "Overhype not found" }); return; }
+  const o = await loadAiImage(slug);
+  if (!o || !o.isLive || o.ownerId !== req.user.id) { res.status(404).json({ error: "AI Image not found" }); return; }
   if (!parsed.data.isPublic && !(await can(principalFromRequest(req), "meme_private_visibility"))) {
-    res.status(403).json({ error: "Private Overhypes are a Legendary feature", code: "private_not_allowed", upgradeRequired: true });
+    res.status(403).json({ error: "Private AI Images are a Legendary feature", code: "private_not_allowed", upgradeRequired: true });
     return;
   }
   const userId = req.user.id;
@@ -207,7 +207,7 @@ router.patch("/overhypes/:slug/visibility", async (req: Request, res: Response) 
       .where(and(eq(userAiImagesTable.id, o.id), eq(userAiImagesTable.userId, userId), liveContent(userAiImagesTable)));
     return true;
   });
-  if (!done) { res.status(409).json({ error: "This Overhype's fact is off the site", code: "FACT_OFF" }); return; }
+  if (!done) { res.status(409).json({ error: "This AI Image's fact is off the site", code: "FACT_OFF" }); return; }
   res.json({ isPublic: parsed.data.isPublic });
 });
 
@@ -218,13 +218,13 @@ function redoView(r: { eligible: boolean; reason: string | null; legendary: bool
 
 const redoBody = z.object({ requestId: z.string().trim().min(8).max(REDO_REQUEST_ID_MAX).regex(/^[A-Za-z0-9_-]+$/) }).strict();
 
-router.post("/overhypes/:slug/redo", async (req: Request, res: Response) => {
+router.post("/ai-images/:slug/redo", async (req: Request, res: Response) => {
   if (!req.user) { res.status(401).json({ error: "Authentication required" }); return; }
   setNoStore(res);
   const slug = String(req.params["slug"] ?? "").trim();
   const parsed = redoBody.safeParse(req.body);
   if (!isPermalinkSlugShape(slug) || !parsed.success) { res.status(400).json({ error: "A request id is required" }); return; }
-  const o = await loadOverhype(slug);
+  const o = await loadAiImage(slug);
   // Only the caller's own picture is passed. Another's, or one purged since, is none: the rule then answers
   // a request id it already granted (the retry after a lost response, C3) and anything else as not found,
   // the same whether or not the address exists.
@@ -234,8 +234,8 @@ router.post("/overhypes/:slug/redo", async (req: Request, res: Response) => {
     res.json({ applied: result.applied, balance: result.balance, nextAt: result.nextAt?.toISOString() ?? null });
   } catch (err) {
     if (err instanceof RedoRefusedError) {
-      if (err.reason === "not_found") { res.status(404).json({ error: "Overhype not found" }); return; }
-      res.status(409).json({ error: "This Overhype can't be returned", code: "REDO_REFUSED", reason: err.reason, nextAt: err.nextAt?.toISOString() ?? null });
+      if (err.reason === "not_found") { res.status(404).json({ error: "AI Image not found" }); return; }
+      res.status(409).json({ error: "This AI Image can't be returned", code: "REDO_REFUSED", reason: err.reason, nextAt: err.nextAt?.toISOString() ?? null });
       return;
     }
     throw err;

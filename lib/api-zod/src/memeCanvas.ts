@@ -133,7 +133,7 @@ export interface DrawMemeInput<Img extends { width: number; height: number }> {
    */
   watermark?: boolean;
   /**
-   * The picture was drawn by AI (an Overhype): draw "Made with AI" lower left,
+   * The picture was drawn by AI (an AI Image): draw "Made with AI" lower left,
    * whatever `watermark` says, and keep the caption and the watermark clear of
    * it. Decided by the server from the picture's source, never by a request.
    */
@@ -562,7 +562,7 @@ export function drawBrandWatermark(
 /**
  * An AI picture's own marks, drawn over it at its own size with no caption
  * (plan PLAN_OVERHYPE_WHO_2.md): "Made with AI" lower left, always, and
- * "overhype.me" unless `watermark` is false. The Overhype's marked copy is
+ * "overhype.me" unless `watermark` is false. The AI Image's marked copy is
  * this over the untouched engine picture.
  */
 export function drawPictureMarks(

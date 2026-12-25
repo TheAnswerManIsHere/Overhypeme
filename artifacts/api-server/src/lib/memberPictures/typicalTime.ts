@@ -1,5 +1,5 @@
 /**
- * @purpose The typical time a new Overhype in a given look would take, quoted on the Overhype page before anything is spent (plan PLAN_OVERHYPE_GUIDANCE.md): the same look resolution, engine routing and measured pacing that freeze a picture's pacing when it is made, so the page and the drawing screen quote the same engine's figure.
+ * @purpose The typical time a new AI Image in a given look would take, quoted on the AI Image page before anything is spent (plan PLAN_OVERHYPE_GUIDANCE.md): the same look resolution, engine routing and measured pacing that freeze a picture's pacing when it is made, so the page and the drawing screen quote the same engine's figure.
  * @subsystem visual-pipeline
  */
 import { resolveRenderStyle } from "../imagePrompt/styleResolution";
@@ -7,7 +7,7 @@ import { ImageEngineRoutingError, lookClassOfSelection, resolveImageEngine } fro
 import { currentEnginePacing, type MemberPacing } from "./pacing";
 
 /**
- * Every Overhype draws from a photo (decisions.md, 2026-11-14), so it is always
+ * Every AI Image draws from a photo (decisions.md, 2026-11-14), so it is always
  * drawn image-to-image; only the look's class changes the engine. Null when the
  * look cannot be drawn (unknown or inactive), when no engine routes for it, or
  * when that engine has too few deliveries to claim a typical time (Q7: 2).

@@ -1,14 +1,14 @@
 /**
- * @purpose Why Create account is open (Issue #1731): a signed-out visitor who asks to make a meme or an Overhype goes straight to Create account, returning to that builder, and the page says what the account is for (David, 2026-12-10).
+ * @purpose Why Create account is open (Issue #1731): a signed-out visitor who asks to make a meme or an AI Image goes straight to Create account, returning to that builder, and the page says what the account is for (David, 2026-12-10).
  * @subsystem public-site
  */
 
-/** The builder a return path names: a fact's meme builder or its Overhype page; null for anything else. */
-export function makeIntentOf(from: string | null | undefined): "meme" | "overhype" | null {
+/** The builder a return path names: a fact's meme builder or its AI Image page; null for anything else. */
+export function makeIntentOf(from: string | null | undefined): "meme" | "ai-image" | null {
   const path = (from ?? "").split(/[?#]/)[0] ?? "";
-  const m = /^\/facts\/\d+\/(meme|overhype|picture)\/?$/.exec(path);
+  const m = /^\/facts\/\d+\/(meme|ai-image|picture)\/?$/.exec(path);
   if (!m) return null;
-  return m[1] === "meme" ? "meme" : "overhype";
+  return m[1] === "meme" ? "meme" : "ai-image";
 }
 
 /** The line Create account or Sign in shows for that builder; null when the visit is not about making something. */

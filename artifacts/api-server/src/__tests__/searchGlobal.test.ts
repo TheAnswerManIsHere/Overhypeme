@@ -119,7 +119,7 @@ describe("global search", () => {
     }
     const ok = await search({ q: K });
     assert.match(String(ok.headers["cache-control"]), /no-store/);
-    assert.deepEqual(Object.keys(ok.body.groups).sort(), ["creators", "facts", "memes", "overhypes", "tags"]);
+    assert.deepEqual(Object.keys(ok.body.groups).sort(), ["ai-images", "creators", "facts", "memes", "tags"]);
   });
 
   it("matches nothing for a query with no words", async () => {

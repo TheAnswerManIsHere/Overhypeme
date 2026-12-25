@@ -11,11 +11,11 @@ export type EnlargementState = (typeof ENLARGEMENT_STATES)[number];
 export const ACTIVE_ENLARGEMENT_STATES: readonly EnlargementState[] = ["queued", "running", "done"];
 
 /**
- * What a run enlarges (migration 0240; PLAN_PHASE17_MEME_MAXIT.md D1): a member's Overhype
+ * What a run enlarges (migration 0240; PLAN_PHASE17_MEME_MAXIT.md D1): a member's AI Image
  * (`image_id`), or one of their uploaded photos (`photo_path`, its stored object path). Fixed at
  * insert; the reference may only be cleared afterwards, by the source's purge.
  */
-export const ENLARGEMENT_SOURCE_KINDS = ["overhype", "photo"] as const;
+export const ENLARGEMENT_SOURCE_KINDS = ["ai_image", "photo"] as const;
 export type EnlargementSourceKind = (typeof ENLARGEMENT_SOURCE_KINDS)[number];
 
 /** No enlargement, on any path, is made above this many pixels (Q108: 1; migration 0240's ceiling check). */
@@ -31,7 +31,7 @@ export interface EnlargementRecipe {
 }
 
 /**
- * One "Max it" run on a member's Overhype (migration 0239; launch Phase 17,
+ * One "Max it" run on a member's AI Image (migration 0239; launch Phase 17,
  * plan 3, increment 3; docs/plans/PLAN_PHASE17_LOOKS_MAXIT.md M1-M12) or, from
  * migration 0240, on an uploaded photo a meme was made from
  * (PLAN_PHASE17_MEME_MAXIT.md D1, D4): a photo run publishes one file, the
@@ -48,7 +48,7 @@ export const pictureEnlargementsTable = pgTable("picture_enlargements", {
   id: bigserial("id", { mode: "number" }).primaryKey(),
   imageId: integer("image_id").references(() => userAiImagesTable.id, { onDelete: "set null" }),
   /** What the run enlarges (migration 0240): never changes. */
-  sourceKind: varchar("source_kind", { length: 12 }).notNull().default("overhype").$type<EnlargementSourceKind>(),
+  sourceKind: varchar("source_kind", { length: 12 }).notNull().default("ai_image").$type<EnlargementSourceKind>(),
   /** A photo run's uploaded photo, by its stored object path; cleared when the photo's row goes (its foreign key). */
   photoPath: text("photo_path").references(() => uploadImageMetadataTable.objectPath, { onDelete: "set null" }),
   userId: varchar("user_id").notNull().references(() => usersTable.id, { onDelete: "cascade" }),
@@ -93,7 +93,7 @@ export const pictureEnlargementsTable = pgTable("picture_enlargements", {
   index("IDX_picture_enlargements_enlarged_path").on(t.enlargedPath).where(sql`enlarged_path IS NOT NULL`),
   index("IDX_picture_enlargements_enlarged_marked_path").on(t.enlargedMarkedPath).where(sql`enlarged_marked_path IS NOT NULL`),
   check("picture_enlargements_state_check", sql`((state)::text = ANY ((ARRAY['queued'::character varying, 'running'::character varying, 'done'::character varying, 'failed'::character varying])::text[]))`),
-  check("picture_enlargements_source_kind_check", sql`(source_kind = 'overhype' AND photo_path IS NULL) OR (source_kind = 'photo' AND image_id IS NULL)`),
+  check("picture_enlargements_source_kind_check", sql`(source_kind = 'ai_image' AND photo_path IS NULL) OR (source_kind = 'photo' AND image_id IS NULL)`),
   check("picture_enlargements_done_check", sql`state <> 'done' OR (enlarged_path IS NOT NULL AND finished_at IS NOT NULL AND (source_kind = 'photo' OR enlarged_marked_path IS NOT NULL))`),
   check("picture_enlargements_output_ceiling_check", sql`(output_width IS NULL OR output_height IS NULL OR output_width::bigint * output_height <= 36000000) AND (intended_width IS NULL OR intended_height IS NULL OR intended_width::bigint * intended_height <= 36000000)`),
 ]);

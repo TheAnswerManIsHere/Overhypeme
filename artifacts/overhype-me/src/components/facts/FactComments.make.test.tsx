@@ -10,13 +10,13 @@ import type { FactSummary } from "@workspace/api-client-react";
 import { FactComments } from "./FactComments";
 
 const went = vi.fn();
-let canOverhype = true;
+let canDrawAiImage = true;
 
 vi.mock("@workspace/replit-auth-web", () => ({ useAuth: () => ({ isAuthenticated: false, status: "resolved", role: "anonymous", entitlements: {}, can: () => false, user: null }) }));
 vi.mock("@workspace/api-client-react", () => ({
   useListComments: () => ({ data: { comments: [] }, isLoading: false }),
   getListCommentsQueryKey: () => ["comments"],
-  getGetFactQueryOptions: (id: number) => ({ queryKey: ["fact", id], queryFn: async () => ({ id, canOverhype }) }),
+  getGetFactQueryOptions: (id: number) => ({ queryKey: ["fact", id], queryFn: async () => ({ id, canDrawAiImage }) }),
 }));
 vi.mock("@/hooks/use-mutations", () => ({ useAppMutations: () => ({ addComment: { mutate: vi.fn() } }) }));
 vi.mock("@/hooks/use-toast", () => ({ useToast: () => ({ toast: vi.fn() }) }));
@@ -39,13 +39,13 @@ describe("Make an Overhype of this, signed out", () => {
   beforeEach(() => went.mockClear());
 
   it("opens the builder on a fact with nothing to draw", async () => {
-    canOverhype = false;
+    canDrawAiImage = false;
     press();
-    await waitFor(() => expect(went).toHaveBeenCalledWith("/facts/456/overhype"));
+    await waitFor(() => expect(went).toHaveBeenCalledWith("/facts/456/ai-image"));
   });
 
   it("goes to Create account on a fact with something to draw", async () => {
-    canOverhype = true;
+    canDrawAiImage = true;
     press();
     await waitFor(() => expect(went).toHaveBeenCalledWith(expect.stringContaining("/signup")));
   });

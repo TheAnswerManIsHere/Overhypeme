@@ -10,7 +10,7 @@ import { followSeededInvite } from "../helpers/seedInvite";
 import { TEST_ACCOUNT_PASSWORD, currentUser } from "../helpers/testAccounts";
 import {
   FACT, SOON, address, backAt, backLink, buy, cardForm, choose, confirmPhoto, createAccountHere, deliver, emailedAddress, expire, footer, giveHypium, headerBalance, hypiumOf,
-  mayBuy, member, newBrowser, newPhoto, overhypesOf, pay, payAtTheBank, returnUrlOf, setUp, signInHere, signOut, takeOffer, account, type Person, type Purchase,
+  mayBuy, member, newBrowser, newPhoto, aiImagesOf, pay, payAtTheBank, returnUrlOf, setUp, signInHere, signOut, takeOffer, account, type Person, type Purchase,
 } from "./purchaseKit";
 
 // Every test has members of its own, so they may run side by side.
@@ -18,12 +18,12 @@ test.describe.configure({ mode: "parallel" });
 // Each person's browser goes with its test. Left open, its pages keep asking and drawing beside every test after it.
 test.afterEach(async ({ browser }) => { await Promise.all(browser.contexts().map((c) => c.close())); });
 
-const overhypePage = `/facts/${FACT}/overhype`;
+const aiImagePage = `/facts/${FACT}/ai-image`;
 const locked = (page: Page) => page.getByTestId("watermark-upgrade");
 
 /** Open the Legendary offer from the Overhype page's locked watermark. */
 async function lockedOffer(page: Page): Promise<void> {
-  await page.goto(overhypePage);
+  await page.goto(aiImagePage);
   await locked(page).click();
   await takeOffer(page);
 }
@@ -89,7 +89,7 @@ test("a checkout that timed out, started again, still ends on the page they left
   await person.page.getByTestId("checkout-start-again").click();
   await obligation("PI-1", async () => {
     await pay(person.page);
-    await backAt(person.page, overhypePage, "monthly");
+    await backAt(person.page, aiImagePage, "monthly");
   });
 });
 
@@ -101,7 +101,7 @@ test("on return the locked feature works without a reload, nothing is chosen, an
   await lockedOffer(page);
   await obligation("PI-2", async () => {
     await buy(page, "monthly");
-    await backAt(page, overhypePage, "monthly");
+    await backAt(page, aiImagePage, "monthly");
     await expect(locked(page)).toHaveCount(0, SOON);
     // Every look is open, and none was picked.
     await expect(page.getByTestId("ai-picture-style")).toHaveValue("");
@@ -109,7 +109,7 @@ test("on return the locked feature works without a reload, nothing is chosen, an
     // The watermark can come off, and is still on.
     await expect(page.getByTestId("watermark-checkbox-input")).toBeEnabled();
     await expect(page.getByTestId("watermark-checkbox-input")).toBeChecked();
-    expect(overhypesOf(person.email), "no Overhype was started").toBe(0);
+    expect(aiImagesOf(person.email), "no Overhype was started").toBe(0);
     await page.getByTestId("watermark-checkbox-input").uncheck();
     await expect(page.getByTestId("watermark-checkbox-input")).not.toBeChecked();
   });
@@ -126,7 +126,7 @@ const canBeMade = (page: Page) => expect(page.getByTestId("ai-picture-confirm"))
 
 /** Out of Hypium on the Overhype page, with a photo that can be drawn, go Legendary from there. */
 async function legendaryForHypium(person: Person): Promise<void> {
-  await person.page.goto(overhypePage);
+  await person.page.goto(aiImagePage);
   await person.page.getByRole("button", { name: "Upload new" }).click();
   await person.page.locator('input[type="file"]').first().setInputFiles(newPhoto());
   await confirmPhoto(person.page);
@@ -144,7 +144,7 @@ test("Hypium that arrives after the member is back: the page says so, sells noth
   await legendaryForHypium(person);
   await obligation("PI-3", async () => {
     await buy(page, "monthly");
-    await backAt(page, overhypePage);
+    await backAt(page, aiImagePage);
     await expect(onItsWay(page)).toBeVisible(SOON);
     await expect(nothingToSpend(page)).toHaveCount(0);
     expect(hypiumOf(person.email)).toBe(0);
@@ -168,7 +168,7 @@ test("Hypium that had already arrived: the page never says it is on its way", as
   await legendaryForHypium(person);
   await obligation("PI-3", async () => {
     await buy(page, "monthly");
-    await backAt(page, overhypePage, "monthly");
+    await backAt(page, aiImagePage, "monthly");
     await expect(cost(page)).toContainText("19 Hy left after", SOON);
     await expect(onItsWay(page)).toHaveCount(0);
     await canBeMade(page);
@@ -185,7 +185,7 @@ test("Hypium that takes more than a minute still arrives by itself, and another 
   await legendaryForHypium(person);
   await obligation("PI-3", async () => {
     await buy(page, "monthly");
-    await backAt(page, overhypePage);
+    await backAt(page, aiImagePage);
     await expect(onItsWay(page)).toBeVisible(SOON);
     giveHypium(person.email, 1);
     await page.waitForTimeout(70_000);

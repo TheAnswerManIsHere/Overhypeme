@@ -69,7 +69,7 @@ test.describe("accessibility guard: coverage", () => {
     expect(report.uncovered, "declarations with no entry in e2e/a11y/inventory.ts").toEqual([]);
     expect(report.orphaned, "inventory entries naming a declaration App.tsx no longer has").toEqual([]);
     // The route with three surfaces has three entries (plan, Settled Decisions).
-    expect(INVENTORY.filter((e) => e.declaration === "/facts/:id/:sub?").map((e) => e.id).sort()).toEqual(["fact", "meme-builder", "overhype-builder"]);
+    expect(INVENTORY.filter((e) => e.declaration === "/facts/:id/:sub?").map((e) => e.id).sort()).toEqual(["fact", "meme-builder", "ai-image-builder"]);
     const ids = INVENTORY.map((e) => e.id);
     expect(ids.filter((id, i) => ids.indexOf(id) !== i), "duplicate entry ids").toEqual([]);
   });

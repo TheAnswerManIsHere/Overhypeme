@@ -160,7 +160,7 @@ export function dressed(sent: Sent, outfit: string, what: string): void {
 
 /** What a page sends to make a picture, sent straight to the server instead. */
 export function ask(page: Page, body: Record<string, unknown>) {
-  return csrfToken(page).then((csrf) => page.request.post(`/api${drawPage().replace("/overhype", "/member-pictures")}`, {
+  return csrfToken(page).then((csrf) => page.request.post(`/api${drawPage().replace("/ai-image", "/member-pictures")}`, {
     headers: { "Content-Type": "application/json", "X-CSRF-Token": csrf }, data: { requestId: crypto.randomUUID(), ...body },
   }));
 }

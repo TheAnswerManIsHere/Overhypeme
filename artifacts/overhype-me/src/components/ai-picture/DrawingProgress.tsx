@@ -1,5 +1,5 @@
 /**
- * @purpose The Overhype's drawing screen as a show (plan docs/plans/PLAN_DRAWING_SHOW.md, superseding PLAN_OVERHYPE_WHO.md C6's example and clock): the measured "usually takes" line, a bar paced by the picture's stored typical time, the dealt live animation (plan docs/plans/PLAN_DRAWING_SHOW_LIVE.md; LiveShow.tsx) and phrase set, the server's real Queued → Drawing → Ready, "taking longer than usual" past the picture's 90th percentile, and the reveal into the finished picture before the flow opens it.
+ * @purpose The AI Image's drawing screen as a show (plan docs/plans/PLAN_DRAWING_SHOW.md, superseding PLAN_OVERHYPE_WHO.md C6's example and clock): the measured "usually takes" line, a bar paced by the picture's stored typical time, the dealt live animation (plan docs/plans/PLAN_DRAWING_SHOW_LIVE.md; LiveShow.tsx) and phrase set, the server's real Queued → Drawing → Ready, "taking longer than usual" past the picture's 90th percentile, and the reveal into the finished picture before the flow opens it.
  * @subsystem visual-pipeline
  *
  * Everything shown is a function of the picture's state and the elapsed time on
@@ -128,7 +128,7 @@ export function DrawingProgress({ picture, readFailed, onContinue, foot }: Props
           <p className="text-sm font-medium">We're drawing your AI Image now.</p>
           <p className="text-sm text-muted-foreground">
             When it's done you'll see it here, then you add the words. You can leave: it keeps drawing and will be waiting in{" "}
-            <Link href="/library?tab=overhypes" className="underline" data-testid="ai-picture-drawing-library">your Library</Link>.
+            <Link href="/library?tab=aiImages" className="underline" data-testid="ai-picture-drawing-library">your Library</Link>.
           </p>
         </div>
       )}

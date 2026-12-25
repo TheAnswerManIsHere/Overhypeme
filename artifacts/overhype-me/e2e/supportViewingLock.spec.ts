@@ -36,7 +36,7 @@ async function viewingTab(page: Page) {
     return route.continue({ headers });
   });
   await stubPublicFacts(page, {
-    facts: [factDetail({ id: FACT, text: "{NAME} out-stared the storm.", canOverhype: true })],
+    facts: [factDetail({ id: FACT, text: "{NAME} out-stared the storm.", canDrawAiImage: true })],
   });
   await page.route(/\/api\/support-viewing(\?.*)?$/, (route) => route.fulfill({
     json: state.ended

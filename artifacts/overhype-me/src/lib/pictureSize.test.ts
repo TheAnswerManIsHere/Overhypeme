@@ -14,12 +14,12 @@ describe("sizedPictureUrl (Issue #2017)", () => {
     expect(sizedPictureUrl("/api/storage/objects/uploads/a.jpg?size=thumb", "tile")).toBe("/api/storage/objects/uploads/a.jpg?size=tile");
   });
 
-  it("sizes a meme's and an Overhype's picture and a member's AI picture by path (Phase 2), never their full files", () => {
+  it("sizes a meme's and an AI Image's picture and a member's AI picture by path (Phase 2), never their full files", () => {
     expect(sizedPictureUrl("/api/memes/abc/image", "tile")).toBe("/api/memes/abc/image?size=tile");
     expect(sizedPictureUrl("/api/memes/abc/image?rv=3", "screen")).toBe("/api/memes/abc/image?rv=3&size=screen");
-    expect(sizedPictureUrl("/api/overhypes/xyz/image", "thumb")).toBe("/api/overhypes/xyz/image?size=thumb");
+    expect(sizedPictureUrl("/api/ai-images/xyz/image", "thumb")).toBe("/api/ai-images/xyz/image?size=thumb");
     expect(sizedPictureUrl("/api/memes/ai-user/image?storagePath=x", "tile")).toBe("/api/memes/ai-user/image?storagePath=x&size=tile");
-    for (const u of ["/api/memes/abc/full", "/api/overhypes/xyz/full", "/api/memes/ai-picture/7/original?factId=1"]) {
+    for (const u of ["/api/memes/abc/full", "/api/ai-images/xyz/full", "/api/memes/ai-picture/7/original?factId=1"]) {
       expect(sizedPictureUrl(u, "tile")).toBe(u);
     }
   });
