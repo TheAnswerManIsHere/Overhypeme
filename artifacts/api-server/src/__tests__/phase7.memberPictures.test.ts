@@ -1266,12 +1266,12 @@ describe("Who are we Overhyping?: Someone Else and a friend's photo (plan PLAN_O
     assert.equal(mine.inputs.find((i) => i.endpoint === NB)!.input["safety_tolerance"], "5");
   });
 
-  // PROTOTYPE (#2281; plan PLAN_VIRTUAL_OUTFITS.md, Done when).
+  // Issue #2281; who may wear one is virtualOutfits.test.ts.
   it("an outfit is sent second, after the photo, with its wording, on a retry, the first engine and the fallback; without one the request is the photo and the same prompt without that wording", async () => {
     const userId = await newMember(3);
     const { factId } = await liveFact();
     const uploadKey = await photos.seed(userId);
-    const worn = await requestMemberPicture(await command(userId, factId, { uploadKey, outfitId: "prizefighter" }));
+    const worn = await requestMemberPicture(await command(userId, factId, { uploadKey, outfitId: "prizefighter", mayWearOutfits: true }));
     assert.equal((await prompt(worn.attemptId)).ok, true);
     const controls = (await attempt(worn.attemptId)).renderControls as unknown as { referenceImageUrl: string; outfit: { id: string; imageUrl: string } };
     assert.equal(controls.outfit.id, "prizefighter");
@@ -1299,23 +1299,15 @@ describe("Who are we Overhyping?: Someone Else and a friend's photo (plan PLAN_O
     }
   });
 
-  it("an outfit that is unknown, for the other kind of photo, or asked for on the published site is refused and spends nothing; a resend with another outfit is refused", async () => {
+  it("an outfit that is unknown or for the other kind of photo is refused and spends nothing; a resend with another outfit is refused", async () => {
     const userId = await newMember(2);
     const { factId } = await liveFact();
     const refused = (e: unknown) => e instanceof MemberPictureError && e.code === "outfit_unavailable";
-    await assert.rejects(requestMemberPicture(await command(userId, factId, { outfitId: "invisible-cloak" })), refused);
-    await assert.rejects(requestMemberPicture(await command(userId, factId, { outfitId: "cat-admiral" })), refused);
-    const before = process.env["REPLIT_DEPLOYMENT"];
-    process.env["REPLIT_DEPLOYMENT"] = "1";
-    try {
-      assert.deepEqual(offeredOutfits(), [], "no step on the published site");
-      assert.equal(offeredOutfit("opera-gown"), null);
-    } finally {
-      if (before === undefined) delete process.env["REPLIT_DEPLOYMENT"]; else process.env["REPLIT_DEPLOYMENT"] = before;
-    }
+    await assert.rejects(requestMemberPicture(await command(userId, factId, { outfitId: "invisible-cloak", mayWearOutfits: true })), refused);
+    await assert.rejects(requestMemberPicture(await command(userId, factId, { outfitId: "cat-admiral", mayWearOutfits: true })), refused);
     assert.equal(await creditBalance(userId), 2);
 
-    const cmd = await command(userId, factId, { outfitId: "opera-gown" });
+    const cmd = await command(userId, factId, { outfitId: "opera-gown", mayWearOutfits: true });
     await requestMemberPicture(cmd);
     await assert.rejects(requestMemberPicture({ ...cmd, outfitId: "stunt-jumpsuit" }), MemberPictureError);
     await assert.rejects(requestMemberPicture({ ...cmd, outfitId: null }), MemberPictureError);

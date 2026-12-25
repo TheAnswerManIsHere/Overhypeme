@@ -1,5 +1,5 @@
 /**
- * @purpose PROTOTYPE (Issue #2281; plan PLAN_VIRTUAL_OUTFITS.md): the wording that dresses an Overhype's star in the outfit sent as image 2, after the photo as image 1. Tried on both engines before it was built (the exploration on #2281).
+ * @purpose The wording that dresses an Overhype's star in the outfit sent as image 2, after the photo as image 1. Tried on both engines before it was built (the exploration on #2281).
  * @subsystem visual-pipeline
  */
 /** An outfit as a picture's render controls keep it: everything drawing it needs, so a later change to the list changes no stored picture. */

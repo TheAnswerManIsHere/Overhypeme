@@ -11,6 +11,8 @@ export const LEGENDARY_PERK = {
   private: "Private Overhypes, only you can see them, and AI Images made private again after you publish them",
   // Members-only looks (Phase 17 plan 3, L6; Q80: 3): on Pricing, the offers and help in the release that locks them.
   looks: "Every look for your Overhypes: Anime, 3D Cartoon, Caricature, Retro Photo and Painting",
+  // Outfits (Issue #2281; PLAN_VIRTUAL_OUTFITS_LIVE.md, PI-9), in the release that locks them.
+  outfits: "Virtual outfits: put the star of your Overhypes in any of our costumes, for people and pets",
   // The monthly redo (Phase 17 plan 2, C7), on Pricing and in help only once it works.
   redo: `One redo each membership month: return an Overhype you're not happy with and get its ${HY} back`,
   // "Max it" (Phase 17 plan 3, M11): named on Pricing, the offers and help in the release that makes it work.
@@ -26,6 +28,7 @@ export const LEGENDARY_PERKS = [
   LEGENDARY_PERK.watermark,
   LEGENDARY_PERK.private,
   LEGENDARY_PERK.looks,
+  LEGENDARY_PERK.outfits,
   LEGENDARY_PERK.redo,
   LEGENDARY_PERK.maxIt,
   LEGENDARY_PERK.memeLimit,
@@ -39,7 +42,7 @@ export const LEGENDARY_REDO_SHORT = "One redo each membership month.";
 export const LEGENDARY_CREDITS_PERK = `${HYPIUM} every month`;
 
 /** The short form after a credits lead: what else Legendary gives, in a few words. */
-export const LEGENDARY_GIST_TAIL = "Every look, no watermark, no ads, private Overhypes.";
+export const LEGENDARY_GIST_TAIL = "Every look and outfit, no watermark, no ads, private Overhypes.";
 
 /** The short form: the pricing page's Legendary gist, and the Free plan's nudge. */
 export const LEGENDARY_GIST = `${LEGENDARY_CREDITS_PERK}. ${LEGENDARY_GIST_TAIL}`;

@@ -789,13 +789,26 @@ other, save that a paid membership invoice will grant credits (increment 5).
   transaction, on the kind of lot `spendPictureCredit` actually drew, so two
   requests cannot both ride one free Hy; a refusal rolls the admission back.
   The command refuses early, before the photo check, with the same predicate
-  the picker reads (`artifacts/api-server/src/lib/memberPictures/looks.ts`, `mayPickMembersOnlyLook`), after both
+  the picker reads (`artifacts/api-server/src/lib/memberPictures/membersOnly.ts`, `mayUseMembersOnly`), after both
   replay checks. The entitlement is read once at admission (the route's
   `mayUseStyledLooks`), so a picture in flight finishes if membership ends,
   and a picture already made in a look stays. Refusal: 403
   `look_members_only` with its member words. `GET
   /facts/:factId/picture-options` carries `looks: { locked,
   freePictureOpensLooks }`; the picker never derives a lock from the tier.
+- **Virtual outfits** (Issue #2281; `docs/plans/PLAN_VIRTUAL_OUTFITS_LIVE.md`;
+  migration 0252) follow members-only looks exactly, under their own grid
+  feature, `virtual_outfits` (Legendary, admin). The rule both share is one
+  function, `mayUseMembersOnly`
+  (`artifacts/api-server/src/lib/memberPictures/membersOnly.ts`): the
+  entitlement, or the picture the member's free Hy pays for. It is asked by
+  the picture options (`outfitAccess: { locked, freePictureOpensOutfits }`),
+  by the command before the photo is sent anywhere, and by the spend on the
+  lot actually drawn. Refusal: 403 `outfit_members_only`, which the page
+  answers with the offer naming the outfit. The entitlement is read once at
+  admission (`mayWearOutfits`) and is not part of the request's fingerprint,
+  so a resend after membership ends returns the same picture. The outfits are
+  a list in code (`memberPictures/outfits.ts`), shown to everyone.
 - **A broken picture** (section D) is not the redo: one that never arrived is
   returned automatically; one that arrived unusable reaches support through
   "Something wrong with this picture?", which opens the contact form with the
