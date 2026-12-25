@@ -22,8 +22,6 @@ const FIVE = [0, 1, 2, 3, 4];
 const SILENT = 0.0002;
 /** Loud enough to be the music, which reaches 0.026 here. A show's own low roar reaches 0.0013 without it, and must not pass for it. */
 const MUSIC = 0.005;
-/** Brighter than the star's music alone, which brightens by itself but stays under 0.0009 here; the lightning takes it past 0.0012. */
-const CRACKLE = 0.00105;
 /** A moment of the wait with no change of phrase due for several seconds. */
 const MID_PHRASE = 22_000;
 /** Two runs with the same input may differ by this share of the frame; a gesture must beat it clearly. */
@@ -245,9 +243,8 @@ test("lightning crackles only while a finger is on the star", async ({ page }) =
     await s.up();
     await s.listen(1200);
     const after = (await s.listen(1200)).bright;
-    expect(before, "music alone, before the touch").toBeLessThan(CRACKLE);
-    expect(held, "with a finger on the star").toBeGreaterThan(CRACKLE);
-    expect(after, "music alone again").toBeLessThan(CRACKLE);
+    expect(held).toBeGreaterThan(before * 1.5);
+    expect(held).toBeGreaterThan(after * 1.5);
   });
 });
 

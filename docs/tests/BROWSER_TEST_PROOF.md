@@ -932,7 +932,7 @@ the file takes 641 seconds of test time before this change.
 |---|---|---|
 | MNC-5, 20 Max its a month | a limit of 200; a daily limit; a limit never enforced. The test looked for the digits "20" | one left is said, none left is said, and a 21st is refused |
 | MNC-5, 20 photos a day | a limit of 5 | the limit met must be 20 |
-| MNC-5, daily limits | the Legendary limit was never read | the 200th photo is taken, the 201st refused |
+| MNC-5, daily limits | the Legendary limit was never read | the 200th photo is taken, the 201st refused; the 20th and 21st likewise for a free account |
 | MNC-5, the sheet's other billing controls | one button being there was enough | each is used and put back, except "End this record", which needs a Stripe account this stack has none of |
 | MNC-1, stopping AI by hand | a stop that let AI run: maintenance refused the photo | the admin's writing helper, open during maintenance, must be refused by the stop |
 | PI-6, a stopped account's new work | a new picture from a photo already checked was never tried | tried, and refused in the agreed words |
@@ -1026,10 +1026,11 @@ the file took 1,723 and 2,191 seconds of test time in two runs.
 | PI-4 and every test that listens for music | the recording never played: the forge's own low roar passed for it | the limit is above any roar and well below the music |
 | PI-7: the member's own picture | a picture zoomed in two and a half times; a square one in a wide frame. Four colours look the same from any distance | the picture has an edge, needed along every side |
 
-**One test failed by chance.** The lightning was compared with music that
+**One test can still fail by chance.** The lightning is compared with music that
 brightens by itself. Fourteen healthy runs read 1.58 to 3.43 times it, against a
-limit of 1.5, and one full run failed at 1.42. The crackle's own brightness is
-read now: 16 of 16 pass with it, 16 of 16 fail without it.
+limit of 1.5, and one full run failed at 1.42. A fixed limit in its place was
+refused, because it would pass a much weaker crackle. The test is as it was, and
+a comparison with an untouched run is being made.
 
 | Tests | Faults they notice |
 |---|---|
