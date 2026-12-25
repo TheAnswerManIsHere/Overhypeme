@@ -188,7 +188,7 @@ export const MEMBER_HELP_SEARCH_INDEX: MemberHelpSearchEntry[] = [
     "doc": "making-memes",
     "section": "how-do-i-make-a-meme",
     "sectionTitle": "How do I make a meme?",
-    "text": "How do I make a meme? Open a fact and tap Make a meme . The preview and the make button stay in view while the choices scroll between them, and when the button can't be pressed, the line above it says why. Pick a picture, check the preview, and choose Make my meme . Your meme opens on its own page, ready to share. For the picture, the Photos tab uses one of your photos or uploads a new one. The Overhypes tab uses an Overhype you made of this fact. You need to be signed in to use your own photo."
+    "text": "How do I make a meme? Open a fact and tap Make a meme . The preview and the make button stay in view while the choices scroll between them, and when the button can't be pressed, the line above it says why. Pick a picture, check the preview, and choose Make my Overhype . It opens on its own page, and if it's public, ready to share. For the picture, the Photos tab uses one of your photos or uploads a new one. The AI Images tab uses an AI Image you made of this fact. You need to be signed in to use your own photo."
   },
   {
     "doc": "making-memes",
@@ -210,15 +210,15 @@ export const MEMBER_HELP_SEARCH_INDEX: MemberHelpSearchEntry[] = [
   },
   {
     "doc": "making-memes",
-    "section": "who-can-see-my-meme",
-    "sectionTitle": "Who can see my meme?",
-    "text": "Who can see my meme? New memes are public, so anyone with the link can see them and they can appear in the fact's gallery. Private memes are only for you: they stay out of the gallery and their link won't open for anyone else. Making memes private is a Legendary feature. You can change who can see a meme later from its page. If you make a meme private, someone who already loaded it may still see their copy for a little while."
+    "section": "who-can-see-my-overhype",
+    "sectionTitle": "Who can see my Overhype?",
+    "text": "Who can see my Overhype? New Overhypes are public, so anyone with the link can see them and they can appear in the fact's gallery. Private Overhypes are only for you: they stay out of the gallery and their link won't open for anyone else. Making Overhypes private is a Legendary feature. You can change who can see an Overhype later from its page. If you make one private, someone who already loaded it may still see their copy for a little while."
   },
   {
     "doc": "making-memes",
     "section": "what-is-the-watermark",
     "sectionTitle": "What is the watermark?",
-    "text": "What is the watermark? The Include Overhype.me watermark box adds a small overhype.me mark to your meme. Legendary members can untick it; tap LEGENDARY beside the box to see what Legendary gives. A meme made from an Overhype always keeps its Made with AI mark."
+    "text": "What is the watermark? The Include Overhype.me watermark box adds a small overhype.me mark to your Overhype. Legendary members can untick it; tap LEGENDARY beside the box to see what Legendary gives. An Overhype made from an AI Image always keeps its Made with AI mark."
   },
   {
     "doc": "making-memes",
@@ -230,13 +230,13 @@ export const MEMBER_HELP_SEARCH_INDEX: MemberHelpSearchEntry[] = [
     "doc": "overhypes",
     "section": "overhypes",
     "sectionTitle": "Overhypes",
-    "text": "Overhypes An Overhype is a picture of you, a friend or your pet acting out a fact, drawn from a photo. Each one gets its own page you can share."
+    "text": "Overhypes An Overhype is a finished picture with a fact's words on it, starring you, a friend or your pet. Overhype me makes one in two steps: AI draws the picture, called an AI Image, from a photo, then you add the words."
   },
   {
     "doc": "overhypes",
     "section": "how-do-i-make-an-overhype",
     "sectionTitle": "How do I make an Overhype?",
-    "text": "How do I make an Overhype? Open a fact and tap Overhype me . Choose who's in it and a photo, pick how the fact is pictured, then tap Make it . You need to be signed in with a verified email. The steps, in order: Who are we Overhyping? : Me or Someone Else , and a clear photo of their face, at least 512 pixels on its shorter side. My photos shows only photos we can use: one clear face or pet, at least that size. The rest stay in your library, and you can still use them for a meme. Fact Visual Interpretations : how the fact is pictured. Stylize it : a realistic photo look or a drawn style. The drawn styles come with Legendary. Your free Overhype, the one your free Hy pays for, can use any of them. Layout : Horizontal , Square or Vertical . The AI draws your Overhype in that shape, and an example of each is shown. Sharing : who can see it and the watermark. Make it : check the cost and start. The button stays at the bottom of the screen and shows the cost. When it can't be pressed, the line above it says why. If a fact can't be Overhyped yet, the page says so and offers a meme instead."
+    "text": "How do I make an Overhype? Open a fact and tap Overhype me . Choose who's in it and a photo, pick how the fact is pictured, then tap Make it . When your AI Image is drawn, it opens with the fact's words already on it. Change anything you like, then tap Make my Overhype . Your Overhype opens on its own page, ready to share. You need to be signed in with a verified email. The steps, in order: Who are we Overhyping? : Me or Someone Else , and a clear photo of their face, at least 512 pixels on its shorter side. My photos shows only photos we can use: one clear face or pet, at least that size. The rest stay in your library, and you can still put a fact's words on them yourself. Fact Visual Interpretations : how the fact is pictured. Stylize it : a realistic photo look or a drawn style. The drawn styles come with Legendary. Your free Overhype, the one your free Hy pays for, can use any of them. Layout : Horizontal , Square or Vertical . The AI draws your picture in that shape, your Overhype starts in it too, and an example of each is shown. Watermark : whether the AI Image carries the Overhype.me watermark. Make it : check the cost and start. The button stays at the bottom of the screen and shows the cost. When it can't be pressed, the line above it says why. If AI can't draw a fact yet, the page says so and offers your own photo instead. If you leave before you add the words, your AI Image waits in your Library. Open it and choose Turn this into a meme to finish: that costs no more Hy."
   },
   {
     "doc": "overhypes",
@@ -272,13 +272,13 @@ export const MEMBER_HELP_SEARCH_INDEX: MemberHelpSearchEntry[] = [
     "doc": "overhypes",
     "section": "what-happens-while-its-drawing",
     "sectionTitle": "What happens while it's drawing?",
-    "text": "What happens while it's drawing? You watch it being drawn, then it opens on its own page. You can leave while it draws: it keeps going and will be waiting in My Overhypes in your Library. If drawing fails, the Hypium it used is returned to you. While you wait, play with the animation: touch it, and tilt or shake your phone. It has its own music. If a button asks you to tap for sound or tilt, your phone needs that tap before it allows them. The speaker button in the corner mutes the sound, and it stays muted for your next pictures, and for the celebration when you buy something, until you turn it back on. Playing doesn't change how long the drawing takes. If your device is set to reduce motion, or can't run the animation smoothly, you see a still image instead."
+    "text": "What happens while it's drawing? You watch it being drawn, then you add the words. You can leave while it draws: it keeps going and will be waiting in your Library. If drawing fails, the Hypium it used is returned to you. While you wait, play with the animation: touch it, and tilt or shake your phone. It has its own music. If a button asks you to tap for sound or tilt, your phone needs that tap before it allows them. The speaker button in the corner mutes the sound, and it stays muted for your next pictures, and for the celebration when you buy something, until you turn it back on. Playing doesn't change how long the drawing takes. If your device is set to reduce motion, or can't run the animation smoothly, you see a still image instead."
   },
   {
     "doc": "overhypes",
-    "section": "who-can-see-my-overhype",
-    "sectionTitle": "Who can see my Overhype?",
-    "text": "Who can see my Overhype? New Overhypes are public, so anyone with the link can see them and they can appear on your public page. Private Overhypes are only for you: their link won't open for anyone else. Making Overhypes private is a Legendary feature. You can change who can see an Overhype later from its page."
+    "section": "who-can-see-my-ai-image",
+    "sectionTitle": "Who can see my AI Image?",
+    "text": "Who can see my AI Image? New AI Images are private: only you can see one, and its link won't open for anyone else. Making an Overhype from it doesn't change that, even when the Overhype is public. You can make an AI Image public from its page or from your Library. Making it private again is a Legendary feature. AI Images made before December 2026 may already be public; each one's page shows who can see it. Who can see your finished Overhype is a separate choice, made when you add the words: see Making memes ."
   },
   {
     "doc": "overhypes",
@@ -434,7 +434,7 @@ export const MEMBER_HELP_SEARCH_INDEX: MemberHelpSearchEntry[] = [
     "doc": "hypium-and-membership",
     "section": "what-does-legendary-give-me",
     "sectionTitle": "What does Legendary give me?",
-    "text": "What does Legendary give me? Legendary adds Hypium: 20 Hy every month on Monthly, or 240 Hy up front on Annual. It also gives you: No Overhype.me watermark on your memes and Overhypes (“Made with AI” always stays) Private memes and Overhypes, only you can see them Every look for your Overhypes: Anime, 3D Cartoon, Caricature, Retro Photo and Painting One redo each membership month: return an Overhype you're not happy with and get its Hy back Max it: a sharper version of your Overhypes and memes, up to three times as wide and tall, for full screen and downloads (20 a month) Save up to 200 memes a day No ads"
+    "text": "What does Legendary give me? Legendary adds Hypium: 20 Hy every month on Monthly, or 240 Hy up front on Annual. It also gives you: No Overhype.me watermark on your Overhypes and AI Images (“Made with AI” always stays) Private Overhypes, only you can see them, and AI Images made private again after you publish them Every look for your Overhypes: Anime, 3D Cartoon, Caricature, Retro Photo and Painting One redo each membership month: return an Overhype you're not happy with and get its Hy back Max it: a sharper version of your Overhypes and AI Images, up to three times as wide and tall, for full screen and downloads (20 a month) Save up to 200 Overhypes a day No ads"
   },
   {
     "doc": "hypium-and-membership",

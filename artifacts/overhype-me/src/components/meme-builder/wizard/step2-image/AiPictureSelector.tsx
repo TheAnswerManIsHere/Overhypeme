@@ -15,8 +15,8 @@ import { BusyLabel } from "@/components/ui/BusyLabel";
 import { sizedPictureUrl } from "@/lib/pictureSize";
 
 /**
- * The builder's Overhypes tab (plan docs/plans/PLAN_PHASE7_OVERHYPES.md §8):
- * the member's finished Overhypes of this fact, offered as backgrounds by tap
+ * The builder's AI Images tab (plan docs/plans/PLAN_PHASE7_OVERHYPES.md §8):
+ * the member's finished AI Images of this fact, offered as backgrounds by tap
  * and never applied on their own; ones still drawing show their state with a
  * link to the Overhype page. With none, it says so and links there. Picking
  * one changes the background only, never the caption. Making an Overhype is
@@ -61,10 +61,10 @@ export function AiPictureSelector({ factId, selectedAiImageId, onPicture }: Prop
 
   return (
     <div className="space-y-3" data-testid="overhypes-tab">
-      {finishedQuery.isPending && <p className="text-sm text-muted-foreground"><BusyLabel>Loading your Overhypes…</BusyLabel></p>}
+      {finishedQuery.isPending && <p className="text-sm text-muted-foreground"><BusyLabel>Loading your AI Images…</BusyLabel></p>}
       {finishedQuery.isError && (
         <p role="alert" className="text-sm text-destructive">
-          We couldn't load your Overhypes.{" "}
+          We couldn't load your AI Images.{" "}
           <button type="button" className="underline" onClick={() => void finishedQuery.refetch()}>Try again</button>
         </p>
       )}
@@ -89,9 +89,7 @@ export function AiPictureSelector({ factId, selectedAiImageId, onPicture }: Prop
 
       {finished.length > 0 && (
         <div className="space-y-2" data-testid="ai-picture-finished">
-          <p className="text-sm font-medium">Your Overhypes of this fact</p>
-          {/* One note for every thumbnail below, in place of a pill on each, which covered the picture at this size (Issue #1424). */}
-          <p className="text-xs text-muted-foreground">All Overhypes are made with AI.</p>
+          <p className="text-sm font-medium">Your AI Images of this fact</p>
           <div className="flex flex-wrap gap-2">
             {finished.map((f) => {
               const url = `/api/memes/ai-user/image?storagePath=${encodeURIComponent(f.storagePath)}`;
@@ -101,7 +99,7 @@ export function AiPictureSelector({ factId, selectedAiImageId, onPicture }: Prop
                   key={f.id}
                   type="button"
                   aria-pressed={used}
-                  aria-label={used ? "Used as your background" : "Use this Overhype"}
+                  aria-label={used ? "Used as your background" : "Use this AI Image"}
                   onClick={() => onPicture({ aiImageId: f.id, imageUrl: url })}
                   className={`relative rounded border-2 ${used ? "border-primary" : "border-transparent"}`}
                 >

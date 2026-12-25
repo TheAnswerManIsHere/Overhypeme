@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { MissingItem, missingOf } from "@/components/MissingItem";
 import { pickVoiceLine } from "@/lib/voiceLines";
 import { useNoIndex } from "@/lib/useNoIndex";
@@ -27,6 +27,7 @@ import { ItemActionsPanel } from "@/components/itemPage/ItemActionsPanel";
 import { itemActions, makeYourOwnKind, memeKind, type ItemViewer } from "@/components/itemPage/itemActions";
 import { useDownloadPicture } from "@/hooks/use-download-picture";
 import { fetchMeme, type MemeResult } from "@/lib/fetchMeme";
+import { takeJustSaved } from "@/lib/justSaved";
 import { relistItem } from "@/lib/relistItem";
 import { formatShortDate } from "@/lib/formatDate";
 import { UnifiedUpgradeModal } from "@/components/upgrade/UnifiedUpgradeModal";
@@ -75,6 +76,16 @@ export default function MemePage() {
   const queryClient = useQueryClient();
   const { toast } = useToast();
 
+  // Straight from a save, the share window opens once, and only when this page's own read says it is its maker's and public.
+  const [justSaved, setJustSaved] = useState<string | null>(null);
+  useEffect(() => { if (takeJustSaved()) setJustSaved(slug); }, [slug]);
+  const makerHere = !!user && !!meme?.createdById && user.id === meme.createdById;
+  useEffect(() => {
+    if (!meme || !makerHere || justSaved !== slug) return;
+    setJustSaved(null);
+    if (meme.isPublic) askBefore(() => setShareOpen(true));
+  }, [meme, makerHere, justSaved, slug, askBefore]);
+
   if (isLoading) {
     return (
       <Layout>
@@ -119,7 +130,7 @@ export default function MemePage() {
   // maker is the signed-in account that made it, never a role: an admin who
   // can open someone else's private meme is not its maker.
   const kind = memeKind(meme.imageSource);
-  const viewer: ItemViewer = user && meme.createdById && user.id === meme.createdById ? "maker" : user ? "signed-in" : "signed-out";
+  const viewer: ItemViewer = makerHere ? "maker" : user ? "signed-in" : "signed-out";
   const actions = itemActions({ kind, viewer, isPublic: meme.isPublic });
 
   // Both ways to make something from this meme wait for its fact, so a fact

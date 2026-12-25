@@ -74,7 +74,7 @@ describe("MemeBuilderWizard", () => {
   // image and a video meme: the wizard now opens straight on the image builder.
   it("opens directly on the image builder, with no artifact-type step", async () => {
     renderWizard();
-    expect(await screen.findByRole("heading", { name: /build your meme/i }, S2)).toBeTruthy();
+    expect(await screen.findByRole("heading", { name: /build your overhype/i }, S2)).toBeTruthy();
     expect(screen.getByTestId("making-foot")).toBeTruthy();
     expect(screen.queryByRole("heading", { name: /what kind of meme/i })).toBeNull();
     expect(screen.queryByRole("button", { name: /^video$/i })).toBeNull();
@@ -84,15 +84,24 @@ describe("MemeBuilderWizard", () => {
 
   it("close button invokes onCancel", () => {
     const { onCancel } = renderWizard();
-    fireEvent.click(screen.getByLabelText("Close meme builder"));
+    fireEvent.click(screen.getByLabelText("Close Overhype builder"));
     expect(onCancel).toHaveBeenCalledTimes(1);
+  });
+
+  it("opened on an AI Image drawn of someone, keeps their name with it, so a reload still has both", async () => {
+    const picture = { aiImageId: 7, imageUrl: "/pic/7", aspectRatio: "portrait", caption: { name: "Rex", pronouns: "he/him" } } as const;
+    const { unmount } = renderWizard({ picture });
+    await waitFor(() => expect(storedDraft()).toMatchObject({ source: { kind: "ai-picture", aiImageId: 7 }, aspectRatio: "portrait", captionWho: "someone", friendName: "Rex" }), S2);
+    unmount();
+    renderWizard();
+    expect(((await screen.findByTestId("caption-someone-name", {}, S2)) as HTMLInputElement).value).toBe("Rex");
   });
 
   it("opens on neither another fact's draft nor another account's, and an untouched builder keeps nothing", async () => {
     keepDraft({ source: PHOTO, aspectRatio: "square" }, "fact-A");
     keepDraft({ source: PHOTO, aspectRatio: "square" }, "fact-B", "user-2");
     renderWizard({ factId: "fact-B" });
-    await screen.findByRole("heading", { name: /build your meme/i }, S2);
+    await screen.findByRole("heading", { name: /build your overhype/i }, S2);
     expect(screen.getByTestId("aspect-landscape").getAttribute("aria-checked")).toBe("true");
     expect(storedDraft("fact-B")).toEqual({});
     expect(storedDraft("fact-A").source).toEqual(PHOTO);
@@ -188,7 +197,7 @@ describe("MemeBuilderWizard", () => {
   it("comes back with every choice: shape, a friend not yet named, no watermark, Private and the open picker tab", async () => {
     const legendary = { ...VIEWER, tier: "legendary" as const, entitlements: { meme_private_visibility: { allowed: true, limit: null }, remove_watermark: { allowed: true, limit: null } } };
     const first = renderWizard({ viewerContext: legendary, factText: PRONOUN_FACT });
-    await screen.findByRole("heading", { name: /build your meme/i }, S2);
+    await screen.findByRole("heading", { name: /build your overhype/i }, S2);
     fireEvent.click(screen.getByTestId("aspect-square"));
     fireEvent.click(screen.getByTestId("caption-who-someone"));
     fireEvent.change(screen.getByTestId("caption-someone-pronouns"), { target: { value: "she/her" } });
@@ -197,7 +206,7 @@ describe("MemeBuilderWizard", () => {
     fireEvent.click(screen.getByRole("button", { name: "Upload new" }));
     first.unmount();
     renderWizard({ viewerContext: legendary, factText: PRONOUN_FACT });
-    await screen.findByRole("heading", { name: /build your meme/i }, S2);
+    await screen.findByRole("heading", { name: /build your overhype/i }, S2);
     expect(screen.getByTestId("aspect-square").getAttribute("aria-checked")).toBe("true");
     expect(screen.getByTestId("caption-who-someone").getAttribute("aria-checked")).toBe("true");
     expect((screen.getByTestId("caption-someone-name") as HTMLInputElement).value).toBe("");
@@ -222,7 +231,7 @@ describe("MemeBuilderWizard", () => {
           entitlements: { meme_private_visibility: { allowed: canSetPrivate, limit: null } },
         },
       });
-      await screen.findByRole("heading", { name: /build your meme/i }, S2);
+      await screen.findByRole("heading", { name: /build your overhype/i }, S2);
     }
 
     it("lets a legendary creator choose private before saving", async () => {
@@ -237,7 +246,7 @@ describe("MemeBuilderWizard", () => {
       await openImageStep("registered");
       fireEvent.click(screen.getByTestId("meme-visibility-private"));
       expect(screen.getByTestId("meme-visibility-private").getAttribute("aria-pressed")).toBe("false");
-      expect(await screen.findByText(/go legendary to keep memes private/i)).toBeTruthy();
+      expect(await screen.findByText(/go legendary to keep your overhypes private/i)).toBeTruthy();
     });
 
   });
@@ -296,8 +305,8 @@ describe("MemeBuilderWizard", () => {
     // goes only from a signed-in session; a selected photo is not proof of it.
     it("a selected-photo draft restored on a signed-out load sends nothing, and asks for sign-in", async () => {
       const { onSignedOut } = openStep2WithPhoto("unregistered", false);
-      await screen.findByRole("heading", { name: /build your meme/i }, S2);
-      const make = screen.getByRole("button", { name: "Make my meme" }) as HTMLButtonElement;
+      await screen.findByRole("heading", { name: /build your overhype/i }, S2);
+      const make = screen.getByRole("button", { name: "Make my Overhype" }) as HTMLButtonElement;
       expect(make.disabled).toBe(false);
       fireEvent.click(make);
       await waitFor(() => expect(onSignedOut).toHaveBeenCalled(), S2);
@@ -306,7 +315,7 @@ describe("MemeBuilderWizard", () => {
 
     it("a builder whose session ends while it is open sends nothing on save", async () => {
       const { onSignedOut, rerender } = openStep2WithPhoto("registered", false);
-      await screen.findByRole("heading", { name: /build your meme/i }, S2);
+      await screen.findByRole("heading", { name: /build your overhype/i }, S2);
       rerender(
         <MemeBuilderWizard
           factId="fact-42"
@@ -317,22 +326,22 @@ describe("MemeBuilderWizard", () => {
           onSignedOut={onSignedOut}
         />,
       );
-      fireEvent.click(screen.getByRole("button", { name: "Make my meme" }));
+      fireEvent.click(screen.getByRole("button", { name: "Make my Overhype" }));
       await waitFor(() => expect(onSignedOut).toHaveBeenCalled(), S2);
       expect(memeBodies).toHaveLength(0);
     });
 
-    it("saving with Private picked in the builder sends isPublic false and the browser lands on the returned permalink", async () => {
+    it("saving with Private picked in the builder sends isPublic false and hands back the returned permalink", async () => {
       const { onComplete } = openStep2WithPhoto("legendary", true);
-      await screen.findByRole("heading", { name: /build your meme/i }, S2);
+      await screen.findByRole("heading", { name: /build your overhype/i }, S2);
 
       fireEvent.click(screen.getByTestId("meme-visibility-private"));
       expect(screen.getByTestId("meme-visibility-private").getAttribute("aria-pressed")).toBe("true");
-      fireEvent.click(screen.getByRole("button", { name: "Make my meme" }));
+      fireEvent.click(screen.getByRole("button", { name: "Make my Overhype" }));
 
       await waitFor(() => expect(memeBodies).toHaveLength(1), S2);
       expect(memeBodies[0]!.isPublic).toBe(false);
-      await waitFor(() => expect(window.location.pathname).toBe(PERMALINK), S2);
+      await waitFor(() => expect(onComplete).toHaveBeenCalledTimes(1), S2);
       expect(onComplete).toHaveBeenCalledWith({ kind: "saved", memeId: "", permalinkUrl: PERMALINK });
       expect(track.mock.calls, "a made meme is counted once, with nothing about it").toEqual([["meme_made"]]);
     });
@@ -342,7 +351,7 @@ describe("MemeBuilderWizard", () => {
     // server refuses. The control shows Public, and the save sends Public.
     it("a Private choice made before the entitlement was revoked shows Public and saves public", async () => {
       const { rerender, onComplete } = openStep2WithPhoto("legendary", true);
-      await screen.findByRole("heading", { name: /build your meme/i }, S2);
+      await screen.findByRole("heading", { name: /build your overhype/i }, S2);
       fireEvent.click(screen.getByTestId("meme-visibility-private"));
       expect(screen.getByTestId("meme-visibility-private").getAttribute("aria-pressed")).toBe("true");
 
@@ -358,35 +367,35 @@ describe("MemeBuilderWizard", () => {
       );
       expect(screen.getByTestId("meme-visibility-private").getAttribute("aria-pressed")).toBe("false");
       expect(screen.getByTestId("meme-visibility-public").getAttribute("aria-pressed")).toBe("true");
-      fireEvent.click(screen.getByRole("button", { name: "Make my meme" }));
+      fireEvent.click(screen.getByRole("button", { name: "Make my Overhype" }));
 
       await waitFor(() => expect(memeBodies).toHaveLength(1), S2);
       expect(memeBodies[0]!.isPublic).toBe(true);
-      await waitFor(() => expect(window.location.pathname).toBe(PERMALINK), S2);
+      await waitFor(() => expect(onComplete).toHaveBeenCalledTimes(1), S2);
     });
 
-    it("saving with the control left on Public posts isPublic true to /api/memes and navigates to the returned permalink", async () => {
+    it("saving with the control left on Public posts isPublic true to /api/memes and hands back the returned permalink", async () => {
       const { onComplete } = openStep2WithPhoto("registered", false);
-      await screen.findByRole("heading", { name: /build your meme/i }, S2);
+      await screen.findByRole("heading", { name: /build your overhype/i }, S2);
 
       expect(screen.getByTestId("meme-visibility-public").getAttribute("aria-pressed")).toBe("true");
-      fireEvent.click(screen.getByRole("button", { name: "Make my meme" }));
+      fireEvent.click(screen.getByRole("button", { name: "Make my Overhype" }));
 
       await waitFor(() => expect(memeBodies).toHaveLength(1), S2);
       expect(memeBodies[0]!.isPublic).toBe(true);
-      await waitFor(() => expect(window.location.pathname).toBe(PERMALINK), S2);
+      await waitFor(() => expect(onComplete).toHaveBeenCalledTimes(1), S2);
       expect(onComplete).toHaveBeenCalledWith({ kind: "saved", memeId: "", permalinkUrl: PERMALINK });
     });
 
     it("saves the shape and the split on screen", async () => {
       openStep2WithPhoto("registered", false, "Firearms carry {NAME} for protection.");
-      await screen.findByRole("heading", { name: /build your meme/i }, S2);
+      await screen.findByRole("heading", { name: /build your overhype/i }, S2);
       fireEvent.click(screen.getByTestId("aspect-square"));
       fireEvent.click(screen.getByTestId("adjust-text-trigger"));
       const split = screen.getByRole("slider", { name: "Split position" });
       fireEvent.keyDown(split, { key: "Home" });
       fireEvent.keyDown(split, { key: "ArrowRight" });
-      fireEvent.click(screen.getByRole("button", { name: "Make my meme" }));
+      fireEvent.click(screen.getByRole("button", { name: "Make my Overhype" }));
       await waitFor(() => expect(memeBodies).toHaveLength(1), S2);
       expect(memeBodies[0]).toMatchObject({ aspectRatio: "square", textOptions: { topText: "Firearms carry", bottomText: "{NAME} for protection." } });
     });
@@ -394,18 +403,18 @@ describe("MemeBuilderWizard", () => {
     // Phase 17, increment 5: each offer is named for what is being made, and for the limit met.
     it("the watermark's lock offers memes without it, and a save refused at the daily limit offers more memes today", async () => {
       openStep2WithPhoto("registered", false);
-      await screen.findByRole("heading", { name: /build your meme/i }, S2);
+      await screen.findByRole("heading", { name: /build your overhype/i }, S2);
       fireEvent.click(screen.getByTestId("watermark-upgrade"));
-      expect(within(await screen.findByTestId("unified-upgrade-modal")).getByRole("heading").textContent).toMatch(/memes without the watermark/);
+      expect(within(await screen.findByTestId("unified-upgrade-modal")).getByRole("heading").textContent).toMatch(/Overhypes without the watermark/);
       fireEvent.click(screen.getByRole("button", { name: "Not now" }));
       await waitFor(() => expect(screen.queryByTestId("unified-upgrade-modal")).toBeNull(), S2);
 
       vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ error: "daily_cap_reached", code: "daily_cap_reached", limit: 30 }), { status: 429 })));
-      fireEvent.click(screen.getByRole("button", { name: "Make my meme" }));
+      fireEvent.click(screen.getByRole("button", { name: "Make my Overhype" }));
       const offer = await screen.findByTestId("limit-offer-meme-limit", {}, S2);
-      expect(offer.textContent).toContain("200 memes a day");
+      expect(offer.textContent).toContain("200 Overhypes a day");
       fireEvent.click(within(offer).getByTestId("limit-offer-cta"));
-      expect(within(await screen.findByTestId("unified-upgrade-modal")).getByRole("heading").textContent).toMatch(/save more memes today/);
+      expect(within(await screen.findByTestId("unified-upgrade-modal")).getByRole("heading").textContent).toMatch(/save more Overhypes today/);
     });
 
     // Launch Phase 6, increment 3 (Q15: "just like with the Overhype"): the
@@ -413,19 +422,19 @@ describe("MemeBuilderWizard", () => {
     describe("whose name the caption carries", () => {
       it("a signed-in builder opens on Me, and saves the account's name and pronouns", async () => {
         openStep2WithPhoto("registered", false);
-        await screen.findByRole("heading", { name: /build your meme/i }, S2);
+        await screen.findByRole("heading", { name: /build your overhype/i }, S2);
         expect(screen.getByTestId("caption-who-me").getAttribute("aria-checked")).toBe("true");
         expect(screen.queryByTestId("caption-someone")).toBeNull();
-        fireEvent.click(screen.getByRole("button", { name: "Make my meme" }));
+        fireEvent.click(screen.getByRole("button", { name: "Make my Overhype" }));
         await waitFor(() => expect(memeBodies).toHaveLength(1), S2);
         expect(memeBodies[0]).toMatchObject({ name: "Alex", pronouns: "they/them" });
       });
 
       it("Someone Else asks for their name before the meme can be made, then saves that name and pronouns", async () => {
         openStep2WithPhoto("registered", false, PRONOUN_FACT);
-        await screen.findByRole("heading", { name: /build your meme/i }, S2);
+        await screen.findByRole("heading", { name: /build your overhype/i }, S2);
         fireEvent.click(screen.getByTestId("caption-who-someone"));
-        const make = screen.getByRole("button", { name: "Make my meme" }) as HTMLButtonElement;
+        const make = screen.getByRole("button", { name: "Make my Overhype" }) as HTMLButtonElement;
         expect(make.disabled).toBe(true);
         expect(screen.getByTestId("caption-someone-needed").textContent).toMatch(/give their name/i);
         fireEvent.change(screen.getByTestId("caption-someone-name"), { target: { value: "Sam" } });
@@ -442,7 +451,7 @@ describe("MemeBuilderWizard", () => {
 
       it("switching back to Me restores the account's name, and Someone Else keeps what was typed", async () => {
         openStep2WithPhoto("registered", false);
-        await screen.findByRole("heading", { name: /build your meme/i }, S2);
+        await screen.findByRole("heading", { name: /build your overhype/i }, S2);
         fireEvent.click(screen.getByTestId("caption-who-someone"));
         fireEvent.change(screen.getByTestId("caption-someone-name"), { target: { value: "Sam" } });
         fireEvent.click(screen.getByTestId("caption-who-me"));
@@ -454,26 +463,26 @@ describe("MemeBuilderWizard", () => {
       it("a draft whose caption names someone else reopens on Someone Else with that name; pronouns it carries are kept and saved though the fact never asks for them", async () => {
         keepDraft({ source: PHOTO, captionWho: "someone", friendName: "Sam", friendPronouns: "she/her" });
         renderWizard({ viewerContext: { ...VIEWER, tier: "registered" } });
-        await screen.findByRole("heading", { name: /build your meme/i }, S2);
+        await screen.findByRole("heading", { name: /build your overhype/i }, S2);
         expect(screen.getByTestId("caption-who-someone").getAttribute("aria-checked")).toBe("true");
         expect((screen.getByTestId("caption-someone-name") as HTMLInputElement).value).toBe("Sam");
         expect(screen.queryByTestId("caption-someone-pronouns")).toBeNull();
         expect(storedDraft().friendPronouns).toBe("she/her");
-        fireEvent.click(screen.getByRole("button", { name: "Make my meme" }));
+        fireEvent.click(screen.getByRole("button", { name: "Make my Overhype" }));
         await waitFor(() => expect(memeBodies).toHaveLength(1), S2);
         expect(memeBodies[0]).toMatchObject({ name: "Sam", pronouns: "she/her" });
       });
 
       it("a signed-out builder offers no choice", async () => {
         renderWizard({ viewerContext: { ...VIEWER, tier: "unregistered" } });
-        await screen.findByRole("heading", { name: /build your meme/i }, S2);
+        await screen.findByRole("heading", { name: /build your overhype/i }, S2);
         expect(screen.queryByTestId("caption-who")).toBeNull();
       });
     });
 
     it("closing the upgrade modal leaves Public selected and the in-progress meme intact, and saving it then sends Public", async () => {
       const { onComplete } = openStep2WithPhoto("registered", false);
-      await screen.findByRole("heading", { name: /build your meme/i }, S2);
+      await screen.findByRole("heading", { name: /build your overhype/i }, S2);
 
       fireEvent.click(screen.getByTestId("meme-visibility-private"));
       expect(await screen.findByTestId("unified-upgrade-modal")).toBeTruthy();
@@ -485,9 +494,9 @@ describe("MemeBuilderWizard", () => {
       expect(screen.getByTestId("meme-visibility-public").getAttribute("aria-pressed")).toBe("true");
       expect(screen.getByTestId("meme-visibility-private").getAttribute("aria-pressed")).toBe("false");
       // The meme in progress is intact: still in the builder, photo still chosen
-      // (Make my meme enabled), and its draft is still held.
-      expect(screen.getByRole("heading", { name: /build your meme/i })).toBeTruthy();
-      expect((screen.getByRole("button", { name: "Make my meme" }) as HTMLButtonElement).disabled).toBe(false);
+      // (Make my Overhype enabled), and its draft is still held.
+      expect(screen.getByRole("heading", { name: /build your overhype/i })).toBeTruthy();
+      expect((screen.getByRole("button", { name: "Make my Overhype" }) as HTMLButtonElement).disabled).toBe(false);
       const draft = storedDraft();
       expect(draft.source).toEqual({ kind: "self-upload", image: { kind: "library", objectPath: "/objects/uploads/777.jpg" } });
       expect(draft.captionWho).toBe("me");
@@ -496,13 +505,13 @@ describe("MemeBuilderWizard", () => {
       expect(memeBodies).toHaveLength(0);
 
       // Saving that same draft after the upsell is dismissed still sends Public.
-      fireEvent.click(screen.getByRole("button", { name: "Make my meme" }));
+      fireEvent.click(screen.getByRole("button", { name: "Make my Overhype" }));
       await waitFor(() => expect(memeBodies).toHaveLength(1), S2);
       expect(memeBodies[0]!.isPublic).toBe(true);
-      await waitFor(() => expect(window.location.pathname).toBe(PERMALINK), S2);
+      await waitFor(() => expect(onComplete).toHaveBeenCalledTimes(1), S2);
     });
 
-    it("built with no draft: the library's first photo auto-picked, saved as an upload, public, lands on the permalink", async () => {
+    it("built with no draft: the library's first photo auto-picked, saved as an upload, public, handing back the permalink", async () => {
       uploads = [{
         objectPath: "/objects/uploads/555.jpg",
         width: 1200,
@@ -522,16 +531,16 @@ describe("MemeBuilderWizard", () => {
           entitlements: { meme_private_visibility: { allowed: false, limit: null } },
         },
       });
-      await screen.findByRole("heading", { name: /build your meme/i }, S2);
+      await screen.findByRole("heading", { name: /build your overhype/i }, S2);
       // The picker's own pick can be made at once, and is not unfinished work by itself.
-      await waitFor(() => expect((screen.getByRole("button", { name: "Make my meme" }) as HTMLButtonElement).disabled).toBe(false), S2);
+      await waitFor(() => expect((screen.getByRole("button", { name: "Make my Overhype" }) as HTMLButtonElement).disabled).toBe(false), S2);
       expect(storedDraft()).toEqual({});
 
-      fireEvent.click(screen.getByRole("button", { name: "Make my meme" }));
+      fireEvent.click(screen.getByRole("button", { name: "Make my Overhype" }));
       await waitFor(() => expect(memeBodies).toHaveLength(1), S2);
       expect(memeBodies[0]!.imageSource).toEqual({ type: "upload", uploadKey: "/objects/uploads/555.jpg" });
       expect(memeBodies[0]!.isPublic).toBe(true);
-      await waitFor(() => expect(window.location.pathname).toBe(PERMALINK), S2);
+      await waitFor(() => expect(onComplete).toHaveBeenCalledTimes(1), S2);
       expect(onComplete).toHaveBeenCalledWith({ kind: "saved", memeId: "", permalinkUrl: PERMALINK });
     });
 
@@ -544,8 +553,8 @@ describe("MemeBuilderWizard", () => {
         const id = keepDraft({ source: PHOTO })!;
         if (theirs !== "own") sessionStorage.clear();
         vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => { if (init?.method === "POST") await new Promise<void>((done) => { answer = done; }); return plain(url, init); }));
-        const { unmount } = renderWizard({ viewerContext: VIEWER });
-        const button = await screen.findByRole("button", { name: "Make my meme" }, S2) as HTMLButtonElement;
+        const { unmount, onComplete } = renderWizard({ viewerContext: VIEWER });
+        const button = await screen.findByRole("button", { name: "Make my Overhype" }, S2) as HTMLButtonElement;
         await waitFor(() => expect(button.disabled).toBe(false), S2);
         fireEvent.click(button);
         await waitFor(() => expect(answer).toBeTruthy(), S2);
@@ -553,7 +562,7 @@ describe("MemeBuilderWizard", () => {
         else fireEvent.click(screen.getByTestId("aspect-square"));
         await waitFor(() => expect(storedDraft().aspectRatio, theirs).toBe(theirs.endsWith("since") ? "portrait" : "square"), S2);
         await act(async () => answer());
-        await waitFor(() => expect(window.location.pathname, theirs).toBe(PERMALINK), S2);
+        await waitFor(() => expect(onComplete, theirs).toHaveBeenCalledTimes(1), S2);
         const left = Object.entries(localStorage).filter(([k]) => k.startsWith("overhype.making.draft")).map(([, v]) => JSON.parse(v as string).data.aspectRatio);
         expect(left, theirs).toEqual([theirs.endsWith("since") ? "portrait" : "square"]);
         unmount();
@@ -574,7 +583,7 @@ describe("MemeBuilderWizard", () => {
           await waitFor(() => expect(document.querySelector('img[src*="555.jpg"]')).toBeTruthy(), S2);
           await new Promise((done) => setTimeout(done, 100));
           expect(storedDraft().source, visit).toBeUndefined();
-          expect((screen.getByRole("button", { name: "Make my meme" }) as HTMLButtonElement).disabled).toBe(true);
+          expect((screen.getByRole("button", { name: "Make my Overhype" }) as HTMLButtonElement).disabled).toBe(true);
           unmount();
         }
       }
@@ -586,10 +595,10 @@ describe("MemeBuilderWizard", () => {
     it("a made meme does not come back, and another unfinished on the same fact does", async () => {
       const other = keepDraft({ source: PHOTO, aspectRatio: "portrait" });
       window.sessionStorage.clear();
-      openStep2WithPhoto("registered", false);
-      await screen.findByRole("heading", { name: /build your meme/i }, S2);
-      fireEvent.click(screen.getByRole("button", { name: "Make my meme" }));
-      await waitFor(() => expect(window.location.pathname).toBe(PERMALINK), S2);
+      const { onComplete } = openStep2WithPhoto("registered", false);
+      await screen.findByRole("heading", { name: /build your overhype/i }, S2);
+      fireEvent.click(screen.getByRole("button", { name: "Make my Overhype" }));
+      await waitFor(() => expect(onComplete).toHaveBeenCalledTimes(1), S2);
       expect(storedDraft().aspectRatio).toBe("portrait");
       finishDraft("meme", "user-1", "fact-42", other);
       expect(storedDraft()).toEqual({});

@@ -154,7 +154,7 @@ const ALLOWLIST = [
   },
   {
     file: "artifacts/overhype-me/src/components/ai-picture/pictureApi.ts",
-    text: "drawing: \"Drawing your Overhype…\",",
+    text: "drawing: \"Drawing your AI Image…\",",
     why: "STATUS_WORDS; both render sites (AiPictureFlow, AiPictureSelector) wrap it in <BusyLabel> while the picture is in flight.",
   },
   {
@@ -164,7 +164,7 @@ const ALLOWLIST = [
   },
   {
     file: "artifacts/overhype-me/src/components/ai-picture/AiPictureFlow.tsx",
-    text: "return \"Make it is disabled while this fact's Overhypes load…\";",
+    text: "return \"Make it is disabled while this fact's choices load…\";",
     why: "A blocker string; the blocker paragraph wraps any blocker ending in … in <BusyLabel>.",
   },
   {

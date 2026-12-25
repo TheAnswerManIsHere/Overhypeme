@@ -516,7 +516,7 @@
         "artifacts/overhype-me/src/hooks/use-sign-out.ts#useForgetThisBrowser"
       ]
     },
-    "help/making-memes.md#Who can see my meme?": {
+    "help/making-memes.md#Who can see my Overhype?": {
       "covers": [
         "artifacts/overhype-me/src/components/meme-builder/parts/VisibilityToggle.tsx",
         "artifacts/api-server/src/lib/createMemeRecord.ts#createMemeRecord",
@@ -638,7 +638,7 @@
         "artifacts/overhype-me/src/components/library/MemberPicturesSection.tsx"
       ]
     },
-    "help/overhypes.md#Who can see my Overhype?": {
+    "help/overhypes.md#Who can see my AI Image?": {
       "covers": [
         "artifacts/overhype-me/src/components/meme-builder/parts/VisibilityToggle.tsx",
         "artifacts/api-server/src/routes/overhypes.ts#GET /overhypes/:slug",

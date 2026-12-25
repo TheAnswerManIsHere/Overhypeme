@@ -127,12 +127,12 @@ describe("an Overhype's own page", () => {
     await waitFor(() => expect(calls.find((c) => c.init?.method === "PATCH")?.init?.body).toBe(JSON.stringify({ isPublic: true })));
   });
 
-  it("a public Overhype's owner without the entitlement: Private sells keeping Overhypes private, never memes (David, 2026-12-11)", async () => {
+  it("a public Overhype's owner without the entitlement: Private sells making AI Images private again, never memes (David, 2026-12-11)", async () => {
     renderAt("/o/rex01", () => ok({ ...owned, isPublic: true, canMakePrivate: false }));
     fireEvent.click(await screen.findByTestId("meme-visibility-private"));
     await screen.findByTestId("unified-upgrade-modal");
     const headline = screen.getByRole("heading").textContent ?? "";
-    expect(headline).toMatch(/go legendary to keep overhypes private/i);
+    expect(headline).toMatch(/go legendary to make your ai images private again/i);
     expect(headline).not.toMatch(/\bmemes?\b/i);
   });
 

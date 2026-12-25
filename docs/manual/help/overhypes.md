@@ -1,22 +1,24 @@
 <!-- support-category: content -->
 # Overhypes
 
-An Overhype is a picture of you, a friend or your pet acting out a fact, drawn from a photo. Each one gets its own page you can share.
+An Overhype is a finished picture with a fact's words on it, starring you, a friend or your pet. **Overhype me** makes one in two steps: AI draws the picture, called an AI Image, from a photo, then you add the words.
 
 ## How do I make an Overhype?
 
-Open a fact and tap **Overhype me**. Choose who's in it and a photo, pick how the fact is pictured, then tap **Make it**. You need to be signed in with a verified email.
+Open a fact and tap **Overhype me**. Choose who's in it and a photo, pick how the fact is pictured, then tap **Make it**. When your AI Image is drawn, it opens with the fact's words already on it. Change anything you like, then tap **Make my Overhype**. Your Overhype opens on its own page, ready to share. You need to be signed in with a verified email.
 
 The steps, in order:
 
-- **Who are we Overhyping?**: **Me** or **Someone Else**, and a clear photo of their face, at least 512 pixels on its shorter side. **My photos** shows only photos we can use: one clear face or pet, at least that size. The rest stay in your library, and you can still use them for a meme.
+- **Who are we Overhyping?**: **Me** or **Someone Else**, and a clear photo of their face, at least 512 pixels on its shorter side. **My photos** shows only photos we can use: one clear face or pet, at least that size. The rest stay in your library, and you can still put a fact's words on them yourself.
 - **Fact Visual Interpretations**: how the fact is pictured.
 - **Stylize it**: a realistic photo look or a drawn style. The drawn styles come with Legendary. Your free Overhype, the one your free Hy pays for, can use any of them.
-- **Layout**: **Horizontal**, **Square** or **Vertical**. The AI draws your Overhype in that shape, and an example of each is shown.
-- **Sharing**: who can see it and the watermark.
+- **Layout**: **Horizontal**, **Square** or **Vertical**. The AI draws your picture in that shape, your Overhype starts in it too, and an example of each is shown.
+- **Watermark**: whether the AI Image carries the Overhype.me watermark.
 - **Make it**: check the cost and start. The button stays at the bottom of the screen and shows the cost. When it can't be pressed, the line above it says why.
 
-If a fact can't be Overhyped yet, the page says so and offers a meme instead.
+If AI can't draw a fact yet, the page says so and offers your own photo instead.
+
+If you leave before you add the words, your AI Image waits in your Library. Open it and choose **Turn this into a meme** to finish: that costs no more Hy.
 
 ## Can I Overhype a friend or my pet?
 
@@ -50,17 +52,19 @@ The X at the top takes you back to the fact. Your choices are kept for a day, in
 
 ## What happens while it's drawing?
 
-You watch it being drawn, then it opens on its own page. You can leave while it draws: it keeps going and will be waiting in **My Overhypes** in your Library. If drawing fails, the Hypium it used is returned to you.
+You watch it being drawn, then you add the words. You can leave while it draws: it keeps going and will be waiting in your Library. If drawing fails, the Hypium it used is returned to you.
 
 While you wait, play with the animation: touch it, and tilt or shake your phone. It has its own music. If a button asks you to tap for sound or tilt, your phone needs that tap before it allows them. The speaker button in the corner mutes the sound, and it stays muted for your next pictures, and for the celebration when you buy something, until you turn it back on. Playing doesn't change how long the drawing takes.
 
 If your device is set to reduce motion, or can't run the animation smoothly, you see a still image instead.
 
-## Who can see my Overhype?
+## Who can see my AI Image?
 
-New Overhypes are public, so anyone with the link can see them and they can appear on your public page. Private Overhypes are only for you: their link won't open for anyone else. Making Overhypes private is a Legendary feature.
+New AI Images are private: only you can see one, and its link won't open for anyone else. Making an Overhype from it doesn't change that, even when the Overhype is public.
 
-You can change who can see an Overhype later from its page.
+You can make an AI Image public from its page or from your Library. Making it private again is a Legendary feature. AI Images made before December 2026 may already be public; each one's page shows who can see it.
+
+Who can see your finished Overhype is a separate choice, made when you add the words: see [Making memes](https://overhype.me/help/making-memes).
 
 ## What can I do on an Overhype's page?
 

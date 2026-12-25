@@ -23,12 +23,12 @@ Legendary adds Hypium: 20 Hy every month on Monthly, or 240 Hy up front on Annua
 It also gives the perks the pricing page lists:
 
 <!-- derived: legendary-perks -->
-- No Overhype.me watermark on your memes and Overhypes (“Made with AI” always stays)
-- Private memes and Overhypes, only you can see them
+- No Overhype.me watermark on your Overhypes and AI Images (“Made with AI” always stays)
+- Private Overhypes, only you can see them, and AI Images made private again after you publish them
 - Every look for your Overhypes: Anime, 3D Cartoon, Caricature, Retro Photo and Painting <!-- tuning-ok -->
 - One redo each membership month: return an Overhype you're not happy with and get its Hy back
-- Max it: a sharper version of your Overhypes and memes, up to three times as wide and tall, for full screen and downloads (20 a month) <!-- tuning-ok -->
-- Save up to 200 memes a day <!-- tuning-ok -->
+- Max it: a sharper version of your Overhypes and AI Images, up to three times as wide and tall, for full screen and downloads (20 a month) <!-- tuning-ok -->
+- Save up to 200 Overhypes a day <!-- tuning-ok -->
 - No ads
 <!-- /derived -->
 

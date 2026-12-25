@@ -14,7 +14,7 @@ export function OutOfCreditsOffer() {
   const legendary = useIsLegendaryMember();
   return (
     <div className="space-y-2 rounded-md border border-primary/40 bg-primary/5 p-3" data-testid="out-of-credits-offer">
-      <p className="font-display text-lg uppercase leading-tight">Get {HYPIUM} to make this Overhype</p>
+      <p className="font-display text-lg uppercase leading-tight">Get {HYPIUM} to make this AI Image</p>
       <p className="text-sm text-muted-foreground">
         {legendary
           ? `You have none left. Buy more to make this one now.`
