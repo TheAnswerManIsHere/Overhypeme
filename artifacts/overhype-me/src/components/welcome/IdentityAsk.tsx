@@ -2,6 +2,7 @@
  * @purpose The one place a visitor is asked for their name and pronouns (#719, Issue #1731; plan docs/plans/PLAN_WELCOME_SCREEN_HARDENING.md), mounted once in the already-loaded shell. On the front door it is the welcome screen, a page of its own; on any other page it is a dialog over the page; while a nameless visitor's sign-in check runs on the front door it says the site is loading. Which applies is the identity module's decision. One panel and one draft last the whole ask, so a change from one form to the other, another tab's save or a retried sign-in check loses nothing typed.
  * @subsystem public-site
  */
+import { ScreenFoot, type Foot } from "@/components/layout/StaysInView";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useAuth } from "@workspace/replit-auth-web";
 import { useUpdateMyProfile } from "@workspace/api-client-react";
@@ -81,6 +82,7 @@ function OpenAsk({ kind, onDone }: { kind: Kind; onDone: () => void }) {
   const rootRef = useRef<HTMLDivElement>(null);
   const scrollRef = useRef<HTMLElement>(null);
   const dialog = kind === "dialog";
+  const [foot, setFoot] = useState<Foot>(null);
 
   // Once the ordinary ask has shown a name nobody typed here, only the
   // pronouns are being asked for, and it keeps saying so.
@@ -221,8 +223,10 @@ function OpenAsk({ kind, onDone }: { kind: Kind; onDone: () => void }) {
         onSkip={dismiss}
         signInHref={isAuthenticated ? null : loginHrefHere()}
         ownPage={!dialog}
+        foot={foot}
       />
       </Scroller>
+      <ScreenFoot footRef={setFoot} page={!dialog} className="max-w-[560px] px-5" />
     </div>
   );
 }

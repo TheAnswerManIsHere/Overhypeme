@@ -7,6 +7,7 @@ import { Loader2, Minus, Plus, RotateCw } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { Slider } from "@/components/ui/slider";
 import { HeicPreparing } from "@/components/HeicPreparing";
+import { StaysInView, type Foot } from "@/components/layout/StaysInView";
 import { PausedWhenReadOnly } from "@/components/PausedWhenReadOnly";
 import { browserShows, imageTypeOf } from "@/lib/image-types";
 import { carryConfirmation } from "@/lib/prepareHeic";
@@ -27,7 +28,7 @@ import {
   type CropView,
 } from "@/lib/photo-crop";
 
-/** The stage's size on screen, in CSS pixels. */
+/** The stage's size on screen, in CSS pixels, where there is height for it. */
 const STAGE_PX = 256;
 const KEY_PAN_PX = 8;
 /** One press of +/− (key or button). */
@@ -68,6 +69,8 @@ export interface PhotoCropEditorProps {
    */
   refused?: boolean;
   onChooseAnother?: () => void;
+  /** The foot of the screen or window, where the main button stays while its own place is out of view. */
+  foot?: Foot;
 }
 
 export function PhotoCropEditor({
@@ -85,6 +88,7 @@ export function PhotoCropEditor({
   cancelLabel = "Pick a different one",
   refused = false,
   onChooseAnother,
+  foot = null,
 }: PhotoCropEditorProps) {
   const [snapshot, setSnapshot] = useState<HTMLCanvasElement | null>(null);
   const [original, setOriginal] = useState<Pick<CropSource, "original" | "originalSize"> | null>(null);
@@ -295,7 +299,7 @@ export function PhotoCropEditor({
         onPointerCancel={onPointerUp}
         onKeyDown={onKeyDown}
         className="relative mx-auto overflow-hidden rounded-sm bg-black select-none cursor-grab active:cursor-grabbing focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-        style={{ width: STAGE_PX, height: STAGE_PX, touchAction: "none" }}
+        style={{ width: `min(${STAGE_PX}px, 50svh)`, aspectRatio: "1", touchAction: "none" }}
       >
         <canvas
           ref={canvasRef}
@@ -352,7 +356,7 @@ export function PhotoCropEditor({
 
       {(error || exportFailed) && <p className="text-destructive text-sm font-medium text-center">{exportFailed ? "That didn't work. Try again, or choose a different photo." : error}</p>}
 
-      <PausedWhenReadOnly className="w-full">{confirmButton}</PausedWhenReadOnly>
+      <StaysInView foot={foot}><PausedWhenReadOnly className="w-full">{confirmButton}</PausedWhenReadOnly></StaysInView>
 
       <div className="flex justify-center">
         <button

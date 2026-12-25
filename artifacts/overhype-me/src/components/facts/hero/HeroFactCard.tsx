@@ -21,10 +21,14 @@ import { useIsMobile, useShortScreen } from "@/hooks/use-mobile";
 
 /** The action row's padding and borders around the cluster (py-2.5, its border-t, the card's border). */
 const ACTION_ROW_CHROME_PX = 23;
+/** Less room than this under the fact, and its picture goes beside it, where it is larger. */
+const LEAST_PICTURE_PX = 120;
 /** The least height a short screen's card body is given. */
-const SHORT_BODY_MIN_PX = 120;
+const SHORT_BODY_MIN_PX = 88;
 /** The portrait card's body height: about 44% of the upright screen, never under 300 px. */
 const HERO_BODY_H = "max(300px, calc(var(--upright-h, 100svh) * 0.44))";
+const heroBodyPx = () => Math.max(300, window.innerHeight * 0.44);
+const textPx = () => Math.max(165, window.innerHeight * 0.24);
 import { MaskedExampleImage } from "../example-mask/MaskedExample";
 import { sizedPictureUrl } from "@/lib/pictureSize";
 import { Scroller } from "@/components/ui/Scroller";
@@ -38,13 +42,15 @@ function Placeholder() {
   );
 }
 
-export function HeroFactCard({ fact, showRank, picture, upright = false, pictureOpensFull = false, onCommentClick }: {
+export function HeroFactCard({ fact, showRank, picture, upright = false, pictureOpensFull = false, onCommentClick, room = null }: {
   fact: FactSummary;
   /** In place of opening the card's short comment list: the fact page goes to its full comments section (Issue #1731, version 4). */
   onCommentClick?: () => void;
   /** On the fact's own page: a tap on the picture opens it large in a modal, not the page itself, and the card leaves its two make buttons to the page's own (Issue #1731, version 4). */
   pictureOpensFull?: boolean;
   showRank: boolean;
+  /** The height this card has between the page's bars, which it never exceeds: the picture gives way first. Null until measured, and in free mode. */
+  room?: number | null;
   /** The upright-phone layout whatever the viewport (the list's free mode, whose column sets --upright-h for the heights). */
   upright?: boolean;
   /** Undefined until its batch answers: the card draws the placeholder on the right meanwhile. */
@@ -66,13 +72,19 @@ export function HeroFactCard({ fact, showRank, picture, upright = false, picture
   // box: down the right side it was cropped to the column (David, 2026-12-17).
   const square = src != null && picture?.shape === "square";
   const wide = square || (src != null && picture?.shape === "landscape");
-  const short = useShortScreen() && !upright;
+  const actionsRef = useRef<HTMLDivElement>(null);
+  const [actionsH, setActionsH] = useState(44);
+  const bodyRoom = room === null || upright ? null : room - actionsH - ACTION_ROW_CHROME_PX;
+  // Too little room under the fact for a picture worth seeing: the short screen's arrangement.
+  const short = (useShortScreen() && !upright) || (wide && bodyRoom !== null && bodyRoom - textPx() < LEAST_PICTURE_PX);
+  const smaller = !wide && bodyRoom !== null && bodyRoom < heroBodyPx();
   // From tablet width up a portrait picture is shown whole at the
   // card's full height, its column as wide as the picture is at that height
   // and the fact taking the rest: no crop and no box around it (David,
   // 2026-12-10). The width waits for the picture's own proportions; until it
   // loads the column keeps the phone's share.
-  const hug = !useIsMobile() && !upright;
+  // One made smaller to fit its room is whole on a phone too.
+  const hug = (!useIsMobile() || smaller) && !upright;
   const [measured, setMeasured] = useState<{ src: string; aspect: number } | null>(null);
   const aspect = hug && src && measured?.src === src ? measured.aspect : null;
   const onPictureLoad = (e: React.SyntheticEvent<HTMLImageElement>) => {
@@ -92,19 +104,17 @@ export function HeroFactCard({ fact, showRank, picture, upright = false, picture
     if (e.key === "Escape" && expanded) expansion.collapse(fact.id);
   }, [expanded, expansion, fact.id]);
 
-  // On a short screen the collapsed card fills the room the list measured,
-  // less its action row, read from layout.
-  const actionsRef = useRef<HTMLDivElement>(null);
-  const [actionsH, setActionsH] = useState(44);
+  // The card fits the room it is given less its action row, read from layout.
   useLayoutEffect(() => {
     const el = actionsRef.current;
-    if (!el || !short) return;
+    if (!el) return;
     const read = () => setActionsH(el.offsetHeight);
     read();
     const ro = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(read);
     ro?.observe(el);
     return () => ro?.disconnect();
-  }, [short]);
+  }, []);
+  const bodyH = room === null ? HERO_BODY_H : `min(${HERO_BODY_H}, max(${SHORT_BODY_MIN_PX}px, ${room - actionsH - ACTION_ROW_CHROME_PX}px))`;
   const shortBodyStyle = { height: `max(${SHORT_BODY_MIN_PX}px, calc(var(--hero-room, 100svh) - ${actionsH + ACTION_ROW_CHROME_PX}px))` };
 
   // The picture opens the fact's page too. The fact's text is the same link
@@ -163,6 +173,7 @@ export function HeroFactCard({ fact, showRank, picture, upright = false, picture
     <div
       className="bg-card rounded-[20px] border border-primary/30 overflow-hidden shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]"
       data-testid="hero-fact-card"
+      style={room === null ? undefined : { "--hero-room": `${room}px` } as React.CSSProperties}
       data-fact-id={fact.id}
       data-picture-source={picture?.source ?? "placeholder"}
       data-picture-side={wide && !short ? "bottom" : "right"}
@@ -194,7 +205,7 @@ export function HeroFactCard({ fact, showRank, picture, upright = false, picture
           <div className="h-[max(165px,calc(var(--upright-h,100svh)*0.24))] flex flex-col p-3.5" data-testid="hero-text">{text}</div>
           <div
             className={cn("relative w-full", square ? "aspect-square" : "aspect-[16/9]")}
-            style={{ maxHeight: "calc(var(--hero-room, var(--upright-h, 100svh)) - max(calc(var(--upright-h, 100svh) * 0.24), 165px) - 96px)" }}
+            style={{ maxHeight: `calc(var(--hero-room, var(--upright-h, 100svh)) - max(calc(var(--upright-h, 100svh) * 0.24), 165px) - ${actionsH + ACTION_ROW_CHROME_PX}px)` }}
             data-testid="hero-picture"
           >
             {/* Pinned to the box's edges: Safari does not resolve a child's
@@ -209,11 +220,11 @@ export function HeroFactCard({ fact, showRank, picture, upright = false, picture
           </div>
         </>
       ) : (
-        <div className="flex flex-row" style={{ height: HERO_BODY_H }} data-testid="hero-body">
+        <div className="flex flex-row" style={{ height: bodyH }} data-testid="hero-body">
           <div className="flex-1 min-w-0 flex flex-col p-3.5">{text}</div>
           <div
             className={cn("flex-shrink-0 h-full", aspect ? "max-w-[60%]" : "w-[45%] bg-secondary")}
-            style={aspect ? { width: `calc(${HERO_BODY_H} * ${aspect})` } : undefined}
+            style={aspect ? { width: `calc(${bodyH} * ${aspect})` } : undefined}
             data-testid="hero-picture"
           >
             {pictureLink(!src ? <Placeholder />
