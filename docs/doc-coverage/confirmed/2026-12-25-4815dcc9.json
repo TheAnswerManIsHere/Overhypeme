@@ -1,0 +1,10 @@
+{
+  "sections": {
+    "manual/11-admin-console.md#How it works > Seed invites": {
+      "sources": {
+        "artifacts/overhype-me/src/pages/admin/invites.tsx": "0b9839d2714e48c5b97b20ba60dd87d8f8ff5ea49c36455ab84d83aa6a20b085",
+        "artifacts/overhype-me/src/pages/admin/invitesModel.ts": "cea6487b1d0d38f6a716817ac3e2a7a1a3bcf759e43d10baada40653625f674d"
+      }
+    }
+  }
+}

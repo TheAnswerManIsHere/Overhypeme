@@ -1,0 +1,189 @@
+{
+  "feature": "virtual-outfits-live",
+  "plan": "docs/plans/PLAN_VIRTUAL_OUTFITS_LIVE.md",
+  "digests": [
+    "eb85aef00c1a1b2062390b2095953d86008eecf4b1d2c2d2ef2b4b41c0510a3f"
+  ],
+  "builtThrough": 0,
+  "helpers": [
+    "artifacts/overhype-me/e2e/acceptance/oneBuilderKit.ts",
+    "artifacts/overhype-me/e2e/acceptance/purchaseKit.ts",
+    "artifacts/overhype-me/e2e/acceptance/virtualOutfitsKit.ts"
+  ],
+  "items": {
+    "PI-1": {
+      "increment": 1,
+      "state": "pending",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/virtualOutfits.spec.ts",
+          "title": "an eligible member is offered outfits in the builder, on the published site as here"
+        }
+      ]
+    },
+    "PI-2": {
+      "increment": 1,
+      "state": "pending",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/virtualOutfits.spec.ts",
+          "title": "the step opens as one short row on a phone, unfolds by type, and folds away on what was picked"
+        },
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/virtualOutfits.spec.ts",
+          "title": "the step opens as one short row on a computer, unfolds by type, and folds away on what was picked"
+        }
+      ]
+    },
+    "PI-3": {
+      "increment": 1,
+      "state": "required",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/virtualOutfits.spec.ts",
+          "title": "a Legendary member makes a picture in an outfit, of themselves and of a friend, for the ordinary 1 Hy"
+        },
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/virtualOutfits.spec.ts",
+          "title": "a pet is offered the pet outfits and wears one, and all fifty-three designs are there with their pictures"
+        }
+      ]
+    },
+    "PI-4": {
+      "increment": 1,
+      "state": "pending",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/virtualOutfits.spec.ts",
+          "title": "a standard member can look at every outfit, and pressing one opens the offer that names it and changes nothing"
+        }
+      ]
+    },
+    "PI-5": {
+      "increment": 1,
+      "state": "pending",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/virtualOutfits.spec.ts",
+          "title": "going Legendary from an outfit comes back to that outfit, open to them, with the work as it was"
+        },
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/virtualOutfits.spec.ts",
+          "title": "a bank that finishes the payment in another tab leads back to the same outfit there"
+        },
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/virtualOutfits.spec.ts",
+          "title": "the step's own Go Legendary comes back to the unfolded step"
+        }
+      ]
+    },
+    "PI-6": {
+      "increment": 1,
+      "state": "pending",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/virtualOutfits.spec.ts",
+          "title": "a member's one free picture may wear any outfit, the step says so, and the next one may not"
+        }
+      ]
+    },
+    "PI-7": {
+      "increment": 1,
+      "state": "pending",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/virtualOutfits.spec.ts",
+          "title": "an outfit locked since it was chosen stays shown as Legendary's, and nothing is made until they choose"
+        },
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/virtualOutfits.spec.ts",
+          "title": "an outfit locked since it was chosen is open again, and still chosen, once they are Legendary"
+        }
+      ]
+    },
+    "PI-8": {
+      "increment": 1,
+      "state": "pending",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/virtualOutfits.spec.ts",
+          "title": "the server refuses an outfit the member may not wear, with nothing spent and nothing started"
+        },
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/virtualOutfits.spec.ts",
+          "title": "two requests at once cannot both ride one free Hy"
+        }
+      ]
+    },
+    "PI-9": {
+      "increment": 1,
+      "state": "pending",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/virtualOutfits.spec.ts",
+          "title": "outfits are named wherever the site lists what Legendary includes, and Help says how to use them"
+        }
+      ]
+    },
+    "PI-10": {
+      "increment": 1,
+      "state": "pending",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/virtualOutfits.spec.ts",
+          "title": "a scene near the longest there is can wear an outfit, with the whole scene and every rule still in its picture"
+        }
+      ]
+    },
+    "MNC-1": {
+      "increment": 1,
+      "state": "required",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/virtualOutfits.spec.ts",
+          "title": "a picture with no outfit is asked for exactly as before, and an outfit adds only itself"
+        }
+      ]
+    },
+    "MNC-2": {
+      "increment": 1,
+      "state": "required",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/virtualOutfits.spec.ts",
+          "title": "an outfit changes no price, no look's lock and no redo"
+        }
+      ]
+    },
+    "MNC-3": {
+      "increment": 1,
+      "state": "required",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/virtualOutfits.spec.ts",
+          "title": "when membership ends a picture being drawn finishes, a finished one stays, and a request sent again is that picture"
+        }
+      ]
+    },
+    "MNC-4": {
+      "increment": 1,
+      "state": "required",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/virtualOutfits.spec.ts",
+          "title": "the step sits between the look and the layout, and an unfinished picture keeps its outfit"
+        }
+      ]
+    },
+    "MNC-5": {
+      "increment": 1,
+      "state": "required",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/virtualOutfits.spec.ts",
+          "title": "permission and photo confirmation come before an outfit, and the photo is the engine's first picture with the face kept"
+        }
+      ]
+    }
+  }
+}

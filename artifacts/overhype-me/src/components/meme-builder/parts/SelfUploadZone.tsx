@@ -3,7 +3,7 @@ import { Button } from "@/components/ui/Button";
 import { cn } from "@/lib/utils";
 import { useUploadModeration, type UploadState } from "../hooks/useUploadModeration";
 import { useUploadUnderWay } from "@/lib/uploadsUnderWay";
-import { UPLOAD_ERROR_COPY } from "../copy";
+import { uploadErrorCopy } from "../copy";
 import { LimitOffer } from "@/components/upgrade/LimitOffer";
 import { RefusedPhotoRetry } from "@/components/upgrade/RefusedPhotoRetry";
 import { useRefusedPhoto } from "@/hooks/use-refused-photo";
@@ -121,13 +121,16 @@ export function SelfUploadZone({ photoFor, onUploaded, onUploadStart, allowRepla
 
       {status === "error" && error && (
         <div className="space-y-3">
-          <p className="text-sm text-destructive">{UPLOAD_ERROR_COPY[error]}</p>
+          <p className="text-sm text-destructive">{uploadErrorCopy(error, failure)}</p>
           <LimitOffer failure={failure} className="justify-center" />
-          <PausedWhenReadOnly>
-          <Button type="button" variant="secondary" onClick={() => { reset(); inputRef.current?.click(); }}>
-            Try another
-          </Button>
-          </PausedWhenReadOnly>
+          {/* The account was refused, not the photo: another would get the same answer (Issue #2318). */}
+          {failure?.status !== 403 && (
+            <PausedWhenReadOnly>
+            <Button type="button" variant="secondary" onClick={() => { reset(); inputRef.current?.click(); }}>
+              Try another
+            </Button>
+            </PausedWhenReadOnly>
+          )}
         </div>
       )}
 
