@@ -17,16 +17,16 @@ Workstream: #2295
    - Two choices only: an AI Image, or your own photo. The list of AI Images you already have is gone from this screen.
    - To use one you already have: Library, tap the AI Image, "Turn this into an Overhype". That works today and stays free.
 3. **The new words.**
-   - Pick your picture: AI draws you acting out this fact (1 Hy), or use your own photo (free).
+   - Pick your picture: AI draws you, a friend or your pet acting out this fact (1 Hy), or use your own photo (free). When your free AI Image is waiting, it says so instead of the price.
    - Add the words: the fact goes on your picture, and you can adjust how it looks.
-   - Share it: your finished Overhype is ready to send.
-   - Under them, on the AI choice: "An AI Image usually takes about 45 seconds. It's kept in your Library, private to you." The time shows only where it has been measured, as today.
+   - Share it: save your Overhype, and share it when it's public.
+   - Under them, on the AI choice: "An AI Image usually takes about 45 seconds. It's kept in your Library, private to you." The time is the one measured for the look chosen, and is left out where there is none, as today.
 4. **What it leaves out.** The Library itself does not change.
 5. **Questions for David.** None.
 6. **Answered on my recommendation.**
    - Does "My own photo" show "How it works" too? Yes, the same three lines in the same place, so the explanation does not vanish when you switch. Its fact text already stays in view, on the preview.
-   - What about a fact AI can't draw yet? The list goes from there too; the Library is the one way back to an old AI Image.
-   - What if a fact is very long? It is pinned in smaller type, so there is always room for the form.
+   - What about a fact AI can't draw yet? The list goes from there too, and "How it works" offers only your own photo. The Library is the one way back to an old AI Image.
+   - What if a fact is too long to stay readable above the form? Its opening lines stay pinned, with "Read the whole fact" to open the rest. Every fact on the dev site today (the longest is 119 characters) shows whole.
 7. **How you'll check it.** Open "Overhype me" on a fact, scroll, and see whether the screen explains itself.
 8. **Costs and risks that are yours.** Someone who drew an AI Image and left can pay for a second one without being reminded of the first. The Library is where they find it.
 
@@ -107,9 +107,9 @@ Vocabulary in these items: an **Overhype** is the finished thing, a picture with
 - PI-18 [increment 4]: on that step the text controls (the split, the size, the top and bottom positions) are in view without pressing anything to open them, and Advanced options starts closed.
 - PI-19 [increment 4]: choosing "My own photo" in the builder opens on the member's photo even when an AI Image of that fact is unfinished in the caption step, a fact with nothing to draw included. The unfinished caption is kept: choosing that AI Image again, from its own page (which the Library opens), opens it as it was left. An AI Image never opens with another picture's work (amended by increment 5; until then the drawing form listed them too).
 - PI-20 [increment 4]: on the drawing form, a pet's or friend's name takes no character a finished Overhype could not carry, and says so as it is typed.
-- PI-21 [increment 5]: on the drawing form the fact's text, with the name chosen, stays whole and in view under the top row while the form scrolls. With the top row and the button it leaves at least half of a 320 × 568 screen to the form, whatever the fact's length, and no control scrolled or tabbed to is hidden under it.
+- PI-21 [increment 5]: on the drawing form the fact's text, with the name chosen, stays pinned under the top row while the form scrolls. It is shown whole wherever it fits at a readable size (never under 14 px). Where that would leave too little room, its opening lines stay pinned with a way to read the whole fact and come back to the same place in the form. The top row, the pinned fact and the button leave at least half of a 320 × 568 screen to the form, and no control scrolled or tabbed to is hidden under them.
 - PI-22 [increment 5]: "How it works" is the first thing after the fact on the builder's first screen, above the choice of picture, with either choice selected.
-- PI-23 [increment 5]: "How it works" says, in order: pick an AI Image at its price for this member or their own photo free, add the words, share the finished Overhype. On the AI choice it also says that an AI Image is kept in the Library, private to its maker, and how long one usually takes where that is measured.
+- PI-23 [increment 5]: "How it works" says, in order: pick an AI Image at its price for this member or their own photo free, add the words, share the finished Overhype. Both choices give the same price, the free first one included, and nothing is said of a free one until that is known. Where AI cannot draw the fact it offers the member's own photo alone. On the AI choice it also says that an AI Image is kept in the Library, private to its maker, and how long one usually takes where that is measured.
 - PI-24 [increment 5]: the builder's first screen lists none of the AI Images the member already has, a fact with nothing to draw included.
 
 ## Must Not Change
@@ -151,7 +151,14 @@ Vocabulary in these items: an **Overhype** is the finished thing, a picture with
 - **Increment 5 replaces part of PI-19** (David, 2026-12-25, Issue #2376: "I would not show the use one you already have section with existing AI images because that's confusing... go to your library, find an AI image, and overhype it from there"). It also replaces the "How it works" words and place of `PLAN_OVERHYPE_GUIDANCE.md`; that plan's rule that a time is said only when measured stands.
 - **Increment 5's affected surface.** Class: every place that lists the member's AI Images inside the builder. Oracle, run at 25d09c0f9: `git grep -n 'AiPictureSelector' -- artifacts/overhype-me/src ':!*.test.*'`. Two uses: the drawing form (`AiPictureFlow`) and the photo builder of a fact with nothing to draw (`Step2Image`). Both go, and the component, its read and its cache key go with them where nothing else uses them.
 
+- **A fact too long to pin whole keeps its opening lines** (Claude's recommendation and Astra's, 2026-12-25, reported to David). The site accepts 2,000 characters, which cannot be both whole and readable above half a phone screen; the longest fact on the dev site is 119. A second scroll inside the page was ruled out by `PLAN_MAKING_PAGES.md` PI-3.
+- **How the pinned fact fits the page.** It is a measured sticky part of `MakingShell`, directly under the top row, and its height joins the document's one scroll padding as the other locked parts' do. It is pinned only while the drawing form is showing: progress, the reveal and Continue keep their layout (MNC-5, MNC-11), and so does the photo builder, whose preview already holds the fact in view.
+- **Drawings under way are not the list.** The status rows of the member's other drawings, with their Show action, stay on the drawing form, after "How it works". Only the picker of finished AI Images goes.
+
 ## Source-of-Truth Analysis
+
+- **The AI price on both choices (increment 5)** is the picture options' own answer (`nextIsFree`, `routes/memberPictures.ts`), read by the explanation and the choice alike, never worked out from a balance or a membership. The photo choice can be opened directly, so it reads the answer itself; a read that is slow or fails never holds up choosing or saving a photo.
+
 
 - **Who the Overhype is about, on an AI Image**: the name and pronouns the picture was drawn with, read from its record on the server (`drawnAs`) every time the caption step opens, and used for both the preview and the save. Nothing about it is kept in the draft, and the account's current name is never read for it except where the picture recorded none. Its shape is read the same way.
 - **Which picture the caption step is on**: its address, `/facts/:id/meme?picture=<slug>`, which now stays there. The plain address is the photo builder.
@@ -260,9 +267,10 @@ Increment 4, with negatives:
 
 Increment 5, with negatives:
 
-- With a short fact and the longest the site accepts, at 320 × 568 and 390 × 844, the fact is whole and in view at the top, the middle and the end of the form; each control tabbed to is clear of it.
-- "How it works" stands above the choice of picture on both choices, names both prices and all three steps in order, and says no time where none is measured. A member whose first is free is told so.
-- With two AI Images of a fact already drawn, neither choice lists them; the same on a fact with nothing to draw.
+- At 320 × 568 and 390 × 844, a fact of the longest length on the site today is whole, readable and in view at the top, the middle and the end of the form. One near the length the site accepts shows its opening lines, leaves half the screen, and opens whole and closes with the form where it was. Each control tabbed to is clear of the pinned fact's own bottom edge, after a short name is changed for a long one while scrolled too.
+- A drawing in progress still shows its status and Show, under "How it works"; the reveal and Continue are laid out as before.
+- "How it works" stands above the choice of picture on both choices, names both prices and all three steps in order, and says no time where none is measured. A member whose first is free is told so on both, a direct arrival on the photo choice included. With the options read refused, the photo choice still makes an Overhype and nothing claims a free one. A fact with nothing to draw offers the photo alone.
+- With two AI Images of a fact already drawn, neither choice lists them, checked after the page has settled and long enough for a list to have appeared; the same on a fact with nothing to draw.
 - From the Library, one of those opens and is saved as an Overhype with the balance unchanged, and an unfinished caption comes back as it was left.
 
 **The acceptance PR runs against today's product.** New behaviour enters as `pending`, with its failure inside the obligation step; a protection already true today (most MNC items) enters as `required`; each item has one starting state, shared by all its mapped tests. Where a protection already passes and new behaviour still fails, they are separate numbered items (as MNC-11 beside PI-8, and MNC-12 beside PI-2), or the existing locked coverage is kept for the protection and the new obligation tested separately. Each item's results are checked against its proposed state on the admission head and on every intermediate increment. Before admission the IDs `parsePlan` reads from this plan are checked against PI-1 to PI-24 and MNC-1 to MNC-15.
@@ -283,7 +291,7 @@ UAT, judgement only: whether the picture-source step reads as one obvious choice
 5. **Increment 4's acceptance PR**: this revision, PI-15 to PI-20 pending, MNC-13 and MNC-14 required.
 6. **Increment 4**: those items. It amends the locked tests that assert what it replaces: PI-1's test (name and shape changed on the caption step) and PI-12's (the text panel opened by pressing it) in `oneBuilder.spec.ts`, and the larger view of an interpretation in `makingPages.spec.ts` and `upgradeReturnMaking.spec.ts`. The overhypes and making-memes help pages change with it.
 7. **Increment 5's acceptance PR**: this revision, PI-21 to PI-24 pending, MNC-15 required.
-8. **Increment 5**: those items. It amends PI-19's two tests in `oneBuilderCaption.spec.ts` that reach an AI Image through the form's list, to reach it from the Library, keeping every other check. The help pages that mention the list change with it.
+8. **Increment 5**: those items. It amends PI-19's two tests in `oneBuilderCaption.spec.ts` that reach an AI Image through the form's list, to reach that particular image from the Library, keeping every other check. The help pages that mention the list change with it.
 
 ## Risks and Mitigations
 
