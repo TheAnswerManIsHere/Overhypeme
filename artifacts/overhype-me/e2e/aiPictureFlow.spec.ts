@@ -73,7 +73,7 @@ test("fact page → Overhype me → Continue: the builder opens on the picture j
 
   // Its own page is the other way in.
   await page.goto(`/o/${SLUG}`);
-  await page.getByTestId("overhype-turn-into-meme").click();
+  await page.getByTestId("overhype-turn-into-overhype").click();
   await expect(page).toHaveURL(new RegExp(`/facts/${FACT_ID}/meme$`));
   await expect(page.getByTestId("picture-source-ai")).toHaveAttribute("aria-checked", "true");
 });
