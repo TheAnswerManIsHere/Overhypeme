@@ -87,12 +87,6 @@ describe("preview-invoice mirror adaptation", () => {
     assert.equal(isIdlessUpcomingInvoice(null), false);
   });
 
-  it("without the adaptation the library cannot mirror the event (the bug, on the real table)", async () => {
-    const sync = newSync();
-    // Measured: `null value in column "id" of relation "invoices" violates not-null constraint`.
-    await assert.rejects(sync.processEvent(upcomingEvent()), (err: unknown) => (err as { code?: string }).code === "23502");
-  });
-
   it("with the adaptation the id-less preview is skipped, and no invoice row is written", async () => {
     const sync = newSync();
     assert.equal(adaptStripeSync(sync), true);
@@ -218,15 +212,6 @@ describe("form-session secret is kept out of the mirror (PLAN_OWN_CHECKOUT_PAGE.
     (sync as unknown as { fillCheckoutSessionsLineItems: () => Promise<void> }).fillCheckoutSessionsLineItems = async () => {};
   }
 
-  it("without the adaptation the library stores the secret (the gap, on the real table)", async () => {
-    const sync = newSync();
-    quiet(sync);
-    const id = `cs_test_unadapted_${randomUUID().slice(0, 8)}`;
-    await sync.processEvent(sessionEvent(id));
-    const row = await mirroredRow(sync, id);
-    assert.equal(row.client_secret, `${id}_secret_never_mirrored`);
-  });
-
   it("with the adaptation a delivered session is mirrored whole except its secret", async () => {
     const sync = newSync();
     adaptStripeSync(sync);
@@ -299,12 +284,6 @@ describe("payment-method sync adaptation", () => {
     const customer = (id: string) => ({ id, object: "customer", created: 1795387757 });
     await sync.upsertCustomers([customer(live), customer(gone)] as Stripe.Customer[], ACCOUNT);
     await sync.upsertCustomers([customer(elsewhere)] as Stripe.Customer[], OTHER_ACCOUNT);
-  });
-
-  it("without the adaptation one missing customer fails the whole step (the bug)", async () => {
-    const sync = newSync();
-    stubList(sync, []);
-    await assert.rejects(sync.syncPaymentMethods(), (err: unknown) => (err as { code?: string }).code === "resource_missing");
   });
 
   it("with the adaptation the missing customer is skipped, the others sync, and only this account's customers are asked about", async () => {

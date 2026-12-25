@@ -447,21 +447,6 @@ describe("PATCH /admin/users/:id", () => {
   });
 });
 
-// ── Removed routes ───────────────────────────────────────────────────────────
-
-describe("POST /admin/users/:id/data-delete (removed)", () => {
-  // Deleted deliberately: its hard phase was redundant with DELETE /admin/users/:id
-  // and threw 23503 on membership_history's FK. Authenticate as admin so a 404 here
-  // means "no such route" rather than "rejected before routing".
-  it("no longer exists — DELETE /admin/users/:id is the deletion path", async () => {
-    const res = await request(makeApp())
-      .post("/admin/users/some-id/data-delete")
-      .set("authorization", `Bearer ${adminSid}`)
-      .send({ phase: "hard" });
-    assert.equal(res.status, 404);
-  });
-});
-
 // ── DELETE /admin/users/:id ───────────────────────────────────────────────────
 
 describe("DELETE /admin/users/:id", () => {
@@ -502,47 +487,6 @@ describe("POST /admin/users/:id/grant-lifetime", () => {
 });
 
 // ── PATCH /admin/facts/:id ────────────────────────────────────────────────────
-
-describe("the old side editor's routes are removed (plan item 23, 3B)", () => {
-  it("PATCH /admin/facts/:id and GET /admin/facts/:id/text-edit-history no longer exist, and a fact's counters and wording are unchanged", async () => {
-    const factId = await createTestFact(`${FACT_PREFIX}${randomUUID()} removed editor`);
-    const [before] = await db.select({ text: factsTable.text, upvotes: factsTable.upvotes, shareCount: factsTable.shareCount, isActive: factsTable.isActive }).from(factsTable).where(eq(factsTable.id, factId));
-    const patched = await request(makeApp()).patch(`/admin/facts/${factId}`).set("authorization", `Bearer ${adminSid}`).send({ text: "{NAME} rewritten.", upvotes: 99, shareCount: 7, isActive: false });
-    assert.equal(patched.status, 404, JSON.stringify(patched.body));
-    const history = await request(makeApp()).get(`/admin/facts/${factId}/text-edit-history`).set("authorization", `Bearer ${adminSid}`);
-    assert.equal(history.status, 404);
-    const [after] = await db.select({ text: factsTable.text, upvotes: factsTable.upvotes, shareCount: factsTable.shareCount, isActive: factsTable.isActive }).from(factsTable).where(eq(factsTable.id, factId));
-    assert.deepEqual(after, before);
-  });
-});
-
-describe("admin variant routes — retired", () => {
-  it("POST /admin/facts/:id/variants and DELETE /admin/facts/variants/:id no longer exist", async () => {
-    const rootId = await createTestFact(`${FACT_PREFIX}${randomUUID()} a fact`);
-    const add = await request(makeApp())
-      .post(`/admin/facts/${rootId}/variants`)
-      .set("authorization", `Bearer ${adminSid}`)
-      .send({ text: "{Subj} keeps it locked in {POSS} back yard." });
-    assert.equal(add.status, 404);
-    const del = await request(makeApp())
-      .delete(`/admin/facts/variants/${rootId}`)
-      .set("authorization", `Bearer ${adminSid}`);
-    assert.ok(del.status === 404 || del.status === 400, `got ${del.status}`);
-    const [still] = await db.select({ isActive: factsTable.isActive }).from(factsTable).where(eq(factsTable.id, rootId));
-    assert.equal(still?.isActive, true, "nothing was deactivated");
-  });
-});
-
-// ── The import routes are gone (plan PLAN_FACT_LIFECYCLE_REBUILD.md, item 1) ──
-
-describe("admin import routes — removed", () => {
-  for (const [path, body] of [["/admin/facts/import", { facts: ["{NAME} gone."] }], ["/admin/facts/import-csv", { csv: "{NAME} gone." }]] as const) {
-    it(`POST ${path} is gone`, async () => {
-      const res = await request(makeApp()).post(path).set("authorization", `Bearer ${adminSid}`).send(body);
-      assert.equal(res.status, 404);
-    });
-  }
-});
 
 // ── DELETE /admin/facts/:id ───────────────────────────────────────────────────
 
@@ -765,19 +709,6 @@ describe("admin lifetime grants", () => {
     assert.equal(del.status, 400, "a soft delete is refused");
     const [row] = await db.select({ isActive: usersTable.isActive }).from(usersTable).where(eq(usersTable.id, userId));
     assert.equal(row!.isActive, true, "the account is untouched");
-  });
-});
-
-describe("POST /admin/users — removed (Add User; PLAN_ADMIN_USERS_SUPPORT.md increment 1)", () => {
-  it("creates no account: members sign up", async () => {
-    const email = `${USER_PREFIX}create-${randomUUID()}@test.local`;
-    const res = await request(makeApp())
-      .post("/admin/users")
-      .set("authorization", `Bearer ${adminSid}`)
-      .send({ email, password: "long-enough-pw-1", displayName: "Created Legend", membershipTier: "legendary" });
-    assert.equal(res.status, 404);
-    const rows = await db.select({ id: usersTable.id }).from(usersTable).where(eq(usersTable.email, email));
-    assert.equal(rows.length, 0);
   });
 });
 

@@ -11,7 +11,7 @@ import express, { type Express } from "express";
 import request from "supertest";
 import sharp from "sharp";
 import { db } from "@workspace/db";
-import { accountDeletionRequestsTable, legalAcceptancesTable, uploadImageMetadataTable, usersTable } from "@workspace/db/schema";
+import { accountDeletionRequestsTable, legalAcceptancesTable, sessionsTable, uploadImageMetadataTable, usersTable } from "@workspace/db/schema";
 import { eq, like } from "drizzle-orm";
 
 import { authMiddleware } from "../middlewares/authMiddleware.js";
@@ -24,6 +24,7 @@ import { __setClassifierUploadForTest } from "../lib/moderation/nsfwClassifier.j
 import { AiPausedError } from "../lib/costLedger/pause.js";
 import { acceptCurrentLegal } from "./helpers/legalAcceptance.js";
 import { joinBySeedInvite } from "./helpers/seedInvite.js";
+import { waitForLockWaiters } from "./helpers/lockWaiters.js";
 
 const PREFIX = "t_p14offer_";
 const GOOGLE = "https://lh3.googleusercontent.com/a/ACg8ocK=s96-c";
@@ -130,10 +131,17 @@ describe("the Google picture offer after sign-in (Q28 → 1)", () => {
     const id = await member();
     const sid = await signedIn(id);
     calls.length = 0;
-    const [a, b] = await Promise.all([
-      answer(sid, { accept: true, version: PHOTO_CONFIRMATION.version }),
-      answer(sid, { accept: true, version: PHOTO_CONFIRMATION.version }),
-    ]);
+    // Hold the session's row until both answers are waiting to take the offer, so they truly overlap.
+    const both = await db.transaction(async (tx) => {
+      await tx.select({ sid: sessionsTable.sid }).from(sessionsTable).where(eq(sessionsTable.sid, sid)).for("update");
+      const answers = Promise.all([
+        answer(sid, { accept: true, version: PHOTO_CONFIRMATION.version }),
+        answer(sid, { accept: true, version: PHOTO_CONFIRMATION.version }),
+      ]);
+      await waitForLockWaiters(2);
+      return { answers };
+    });
+    const [a, b] = await both.answers;
     assert.deepEqual([a.status, b.status].sort(), [200, 404]);
     assert.equal(calls.length, 1, "the picture is fetched once");
   });

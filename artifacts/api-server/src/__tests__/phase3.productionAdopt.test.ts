@@ -28,6 +28,7 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(here, "../../../..");
 const apiRoot = path.resolve(here, "../..");
 const suffix = crypto.randomBytes(3).toString("hex");
+const ownerRole = `adopt_owner_${suffix}`;
 const srcName = `p3_adopt_src_${suffix}`;
 const baseName = `p3_adopt_base_${suffix}`;
 const url = (db: string) => databaseUrl(process.env.DATABASE_URL!, db);
@@ -110,7 +111,7 @@ describe("adopting production's first database with proof", () => {
         [`p3_adopt_%${suffix}%`],
       );
       for (const { d } of rows) await control.query(`DROP DATABASE IF EXISTS "${d}" WITH (FORCE)`);
-      await control.query("DROP ROLE IF EXISTS adopt_owner_test").catch(() => {});
+      await control.query(`DROP ROLE IF EXISTS ${ownerRole}`).catch(() => {});
     }
     await control.end();
     fs.rmSync(workDir, { recursive: true, force: true });
@@ -404,8 +405,9 @@ describe("adopting production's first database with proof", () => {
   it("adopts as a non-superuser owner, with no privilege to change replication settings", async (t) => {
     if (!creatable) return t.skip("CREATE DATABASE is not permitted here");
     try {
-      await control.query("CREATE ROLE adopt_owner_test LOGIN PASSWORD 'adopt_owner_test' NOSUPERUSER NOCREATEDB NOCREATEROLE");
-    } catch {
+      await control.query(`CREATE ROLE ${ownerRole} LOGIN PASSWORD '${ownerRole}' NOSUPERUSER NOCREATEDB NOCREATEROLE`);
+    } catch (err) {
+      if ((err as { code?: string }).code !== "42501") throw err; // only a missing privilege skips
       return t.skip("CREATE ROLE is not permitted here");
     }
     const db = await newCase();
@@ -415,20 +417,20 @@ describe("adopting production's first database with proof", () => {
          FOR r IN SELECT n.nspname AS s, c.relname AS t FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
                   WHERE n.nspname IN ('public', 'drizzle') AND c.relkind IN ('r', 'p', 'v', 'm')
                     AND NOT EXISTS (SELECT 1 FROM pg_depend d WHERE d.objid = c.oid AND d.deptype = 'e') LOOP
-           EXECUTE format('ALTER TABLE %I.%I OWNER TO adopt_owner_test', r.s, r.t);
+           EXECUTE format('ALTER TABLE %I.%I OWNER TO ${ownerRole}', r.s, r.t);
          END LOOP;
          FOR r IN SELECT n.nspname AS s, c.relname AS t FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
                   WHERE n.nspname IN ('public', 'drizzle') AND c.relkind = 'S'
                     AND NOT EXISTS (SELECT 1 FROM pg_depend d WHERE d.objid = c.oid AND d.deptype IN ('a', 'i')) LOOP
-           EXECUTE format('ALTER SEQUENCE %I.%I OWNER TO adopt_owner_test', r.s, r.t);
+           EXECUTE format('ALTER SEQUENCE %I.%I OWNER TO ${ownerRole}', r.s, r.t);
          END LOOP;
        END $$;
-       GRANT USAGE ON SCHEMA public, drizzle TO adopt_owner_test;`,
+       GRANT USAGE ON SCHEMA public, drizzle TO ${ownerRole};`,
     );
     const owner = new URL(url(db));
-    owner.username = "adopt_owner_test";
-    owner.password = "adopt_owner_test";
-    const [{ su }] = await query<{ su: boolean }>(db, "SELECT rolsuper AS su FROM pg_roles WHERE rolname = 'adopt_owner_test'");
+    owner.username = ownerRole;
+    owner.password = ownerRole;
+    const [{ su }] = await query<{ su: boolean }>(db, `SELECT rolsuper AS su FROM pg_roles WHERE rolname = '${ownerRole}'`);
     assert.equal(su, false);
     const report = await adoptProduction({ productionUrl: owner.href, devUrl: url(srcName), migrate: (u) => restore(fullDump, u) });
     assert.deepEqual(report.reasons, []);

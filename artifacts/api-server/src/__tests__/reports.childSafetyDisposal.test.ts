@@ -17,6 +17,7 @@ import { insertLiveFact } from "@workspace/db/live-fact-fixture";
 import { buildPlaceholderFactEnrichment, buildPlaceholderGag } from "@workspace/api-zod";
 
 import { photoBackgrounds, solidJpeg } from "./helpers/photoBackground.js";
+import { waitForLockWaiters } from "./helpers/lockWaiters.js";
 import { ObjectStorageService } from "../lib/objectStorage.js";
 import { submitReport, type ReportSubmission } from "../lib/reports/intake.js";
 import { confirmChildSafety } from "../lib/reports/actions.js";
@@ -68,11 +69,12 @@ async function resetLimits(): Promise<void> {
 }
 
 /** A fake remover: records deletes, optionally failing on a path or waiting on a gate first. */
-function remover(opts: { failOn?: (p: string) => boolean; gate?: Promise<void> } = {}): Remover & { deleted: string[] } {
+function remover(opts: { failOn?: (p: string) => boolean; gate?: Promise<void>; onReached?: () => void } = {}): Remover & { deleted: string[] } {
   const deleted: string[] = [];
   return {
     deleted,
     async deleteObject(p: string) {
+      opts.onReached?.();
       if (opts.gate) await opts.gate;
       if (opts.failOn?.(p)) throw new Error(`storage refused ${p}`);
       deleted.push(p);
@@ -201,12 +203,12 @@ describe("child-safety disposal", () => {
     // An open copyright-style report whose copy claim is already satisfied.
     await resetLimits();
     await submitReport(legal({ kind: "meme", key: m.slug, category: "about_me" }), asReq(null));
-    assert.equal((await disposeChildSafetyMaterial({ storage: remover(), only: only(m.id) })).destroyed, 0, "an open report keeps it");
+    assert.deepEqual(await disposeChildSafetyMaterial({ storage: remover(), only: only(m.id) }), { destroyed: 0, failed: 0 }, "an open report keeps it");
     await db.update(contentReportsTable).set({ status: "closed", closedAt: new Date() })
       .where(and(eq(contentReportsTable.targetKind, "meme"), eq(contentReportsTable.targetKey, String(m.id))));
     // Another report's claim, not yet satisfied.
     await db.insert(preservationClaimsTable).values({ targetKind: "meme", targetKey: String(m.id), kind: "copy", material: { objectPaths: [m.filePath] } });
-    assert.equal((await disposeChildSafetyMaterial({ storage: remover(), only: only(m.id) })).destroyed, 0, "an unsatisfied claim keeps it");
+    assert.deepEqual(await disposeChildSafetyMaterial({ storage: remover(), only: only(m.id) }), { destroyed: 0, failed: 0 }, "an unsatisfied claim keeps it, never a failure to retry");
     assert.equal((await db.select().from(memesTable).where(eq(memesTable.id, m.id))).length, 1);
   });
 
@@ -257,11 +259,12 @@ describe("child-safety disposal", () => {
     let open!: () => void;
     const gate = new Promise<void>((resolve) => { open = resolve; });
     await resetLimits();
-    const disposal = disposeChildSafetyMaterial({ storage: remover({ gate }), only: only(m.id) });
-    await new Promise((r) => setTimeout(r, 150));
+    let deleting!: () => void;
+    const reached = new Promise<void>((resolve) => { deleting = resolve; });
+    const disposal = disposeChildSafetyMaterial({ storage: remover({ gate, onReached: deleting }), only: only(m.id) });
+    await reached;
     const intake = submitReport(legal({ kind: "meme", key: m.slug, category: "about_me" }), asReq(null));
-    await new Promise((r) => setTimeout(r, 150));
-    open();
+    await waitForLockWaiters(1).finally(open);
     const [out] = await Promise.all([disposal, intake]);
     assert.equal(out.destroyed, 1);
     const late = await db.select().from(contentReportsTable).where(and(eq(contentReportsTable.targetKind, "meme"), eq(contentReportsTable.category, "about_me"), sql`${contentReportsTable.targetSnapshot}->>'slug' = ${m.slug} OR ${contentReportsTable.targetKey} = ${m.slug}`));
