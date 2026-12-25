@@ -399,7 +399,7 @@ test("each Library collection filters, counts, deletes, restores, publishes and 
       await page.goto("/library?tab=deleted");
       const deleted = page.getByTestId("deleted-item-open");
       await expect(deleted).toHaveCount(1);
-      const label = (await page.getByRole("img", { name: /^deleted / }).getAttribute("alt"))!.replace(/^deleted /i, "");
+      const label = (await page.getByRole("img", { name: /^deleted /i }).getAttribute("alt"))!.replace(/^deleted /i, "");
       await page.getByTestId("list-filter").getByRole("textbox").fill(label);
       await expect(page.getByTestId("list-filter-count")).toHaveText(/\b1\b/);
       await expect(deleted).toHaveCount(1);
