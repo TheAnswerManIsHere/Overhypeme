@@ -14,7 +14,7 @@
  * layout (`captionLayout`) now decides all of it.
  *
  * @purpose Proves every line of a drawn caption lies inside the picture and the top and bottom blocks never overlap, for every aspect ratio, caption position, caption length and font size the builder can produce, on the shared drawing and on the server's rendered file, and that the position ranges the layout reports are exactly the positions it draws unchanged.
- * @subsystem Overhype-studio
+ * @subsystem overhype-studio
  */
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";

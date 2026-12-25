@@ -8,7 +8,7 @@
  * passes it (`LivePreview.tsx`), and pin the three decorations out.
  *
  * @purpose Proves the server's Overhype render is pixel-for-pixel the shared preview drawing for the same recipe (crop, framing, caption, name colour, watermark), and that no orange bar, wash or ghost letters are drawn.
- * @subsystem Overhype-studio
+ * @subsystem overhype-studio
  */
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";

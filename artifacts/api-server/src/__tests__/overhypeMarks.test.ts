@@ -1,6 +1,6 @@
 /**
  * @purpose Proves the drawn marks (plan docs/plans/PLAN_OVERHYPE_WHO_2.md, Q39–Q41): "Made with AI" is drawn lower left on every AI-drawn picture whatever the watermark choice, never overlaps "overhype.me", and keeps every caption clear of it however the caption is positioned; a photo Overhype draws no AI mark and is laid out exactly as before; and the server's rendered Overhype and marked AI Image carry the mark in their pixels.
- * @subsystem Overhype-studio
+ * @subsystem overhype-studio
  */
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";

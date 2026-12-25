@@ -18,7 +18,7 @@
 
 Overhype.me is a **personalized impossible-facts platform**: a community-driven
 database of exaggerated, Chuck-Norris-style boasts that render with *your* name
-and pronouns and turn into shareable image memes starring you. A fact
+and pronouns and turn into shareable image Overhypes starring you. A fact
 is authored once as a tokenized template — e.g.
 `When {NAME} {laughs|laugh}, the earth cries.` — and rendered on demand for any
 name/pronoun set, so the same fact reads naturally about "David" (he/him),
@@ -27,11 +27,11 @@ the site instantly becomes about you; no account required to browse.
 
 ## Core product loop
 
-**Personalize → submit → moderate & enrich → render a meme → share → new visitor
+**Personalize → submit → moderate & enrich → render an Overhype → share → new visitor
 personalizes.** A visitor sets a name and sees personalized facts; a registered
 user submits their own fact; a human moderator triages, enriches, and approves it
 into a live fact with an authored visual concept; the fact renders into an image
-meme; the shared meme pulls the next visitor back into the loop. A large
+Overhype; the shared Overhype pulls the next visitor back into the loop. A large
 catalogue of great-rendering, personalizable facts is the fuel the loop runs on.
 
 ## Brand and tone
@@ -59,16 +59,16 @@ the renderer substitutes tokens deterministically. See
 
 Facts become media through a multi-stage, human-supervised pipeline:
 
-- **Image memes** — a moderator authors or picks a **Visual Concept** (the
+- **Image Overhypes** — a moderator authors or picks a **Visual Concept** (the
   authoritative scene), a frontier-model **visual planner** realizes it, and a
   deterministic compiler produces the engine prompt for the current image engine.
-  Every user gets **photo memes** (their own photo under the caption; the
-  built-in gradient backgrounds went in launch Phase 4, removal 5). **AI image memes** (their face in impossible scenes) went
+  Every user gets **photo Overhypes** (their own photo under the caption; the
+  built-in gradient backgrounds went in launch Phase 4, removal 5). **AI image Overhypes** (their face in impossible scenes) went
   with PuLID in launch Phase 4 and return in launch Phase 7 on credits, with up
   to three approved gags per fact and the engine matched to the look
   ([product strategy](./product-strategy.md); ledger
   [`docs/retired/README.md`](../retired/README.md)).
-- **Video memes** were deleted in launch Phase 4, to be rebuilt after launch on
+- **Video Overhypes** were deleted in launch Phase 4, to be rebuilt after launch on
   the image pipeline (ledger [`docs/retired/README.md`](../retired/README.md)).
 
 See [`visual-pipeline.md`](./visual-pipeline.md). AI **classification**
@@ -94,10 +94,10 @@ monthly or annual membership that adds credits) and one free AI picture per
 verified account; this section describes the code until that ships.
 
 - **Free** — everything that doesn't cost per-render money: browse, personalize,
-  submit facts, comment, vote, and **photo** memes (your own photo behind the
+  submit facts, comment, vote, and **photo** Overhypes (your own photo behind the
   fact).
-- **Legendary** — private memes, higher limits and no ads (your
-  own photo as your picture is free for everyone, since 2026-11-23: [the rule](accounts-and-auth.md#a-members-picture)); the paid per-render surface (**AI image memes**) returns in
+- **Legendary** — private Overhypes, higher limits and no ads (your
+  own photo as your picture is free for everyone, since 2026-11-23: [the rule](accounts-and-auth.md#a-members-picture)); the paid per-render surface (**AI image Overhypes**) returns in
   launch Phase 7. Plans are monthly, annual, and a one-time lifetime ("Legendary for
   Life"), fetched live from Stripe. There are no consumer credits
   in the code yet; server-side budget/spend caps gate generation cost.

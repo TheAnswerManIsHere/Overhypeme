@@ -5,7 +5,7 @@
  * the wizard's save area through `CaptionFontStatus`).
  *
  * @purpose Lets the visitor pick one of the catalogue's caption fonts in either Overhype builder, and shows the chosen face's loading or failed state with a retry.
- * @subsystem Overhype-studio
+ * @subsystem overhype-studio
  */
 import { CAPTION_FONTS, type CaptionFontId } from "@workspace/api-zod";
 import { useCaptionFont } from "@/lib/captionFontLoader";

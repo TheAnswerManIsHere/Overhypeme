@@ -135,7 +135,7 @@
     "help/facts.md#How do reactions work?": {
       "covers": [
         "artifacts/overhype-me/src/components/reactions/ReactionRow.tsx",
-        "artifacts/api-server/src/routes/reactions.ts#PUT /reactions/:targetType/:targetId",
+        "artifacts/api-server/src/routes/reactions.ts#PUT /reactions/:target/:targetId",
         "artifacts/api-server/src/lib/reactions.ts#nextSet",
         "artifacts/api-server/src/lib/reactions.ts#ownsItem",
         "artifacts/api-server/src/lib/reactions.ts#reactionFields"
@@ -144,7 +144,7 @@
     "help/facts.md#What are the Community and Mine tabs?": {
       "covers": [
         "artifacts/overhype-me/src/pages/FactDetail.tsx",
-        "artifacts/api-server/src/routes/memes.ts#GET /facts/:factId/memes",
+        "artifacts/api-server/src/routes/overhypes.ts#GET /facts/:factId/overhypes",
         "artifacts/api-server/src/lib/featureAccess.ts#ENTITLEMENT_GRID"
       ]
     },
@@ -152,7 +152,7 @@
       "covers": [
         "artifacts/overhype-me/src/pages/FactDetail.tsx",
         "artifacts/overhype-me/src/components/ai-picture/AiPictureFlow.tsx#AiPictureFlow",
-        "artifacts/overhype-me/src/components/meme-builder/wizard/step2-image/Step2Image.tsx#Step2Image"
+        "artifacts/overhype-me/src/components/overhype-builder/wizard/step2-image/Step2Image.tsx#Step2Image"
       ]
     },
     "help/facts.md#_intro": {
@@ -185,7 +185,7 @@
         "artifacts/api-server/src/routes/users.ts#POST /users/me/recently-deleted/purge",
         "artifacts/api-server/src/routes/users.ts#POST /users/me/uploads/restore",
         "artifacts/api-server/src/routes/users.ts#POST /users/me/ai-images/:id/restore",
-        "artifacts/api-server/src/routes/memes.ts#POST /memes/:slug/restore"
+        "artifacts/api-server/src/routes/overhypes.ts#POST /overhypes/:slug/restore"
       ]
     },
     "help/finding-facts.md#What is the Activity feed?": {
@@ -203,7 +203,7 @@
       "covers": [
         "artifacts/overhype-me/src/pages/Library.tsx#Library",
         "artifacts/overhype-me/src/components/layout/PrimaryNav.tsx#PrimaryNav",
-        "artifacts/api-server/src/routes/users.ts#GET /users/me/memes",
+        "artifacts/api-server/src/routes/users.ts#GET /users/me/overhypes",
         "artifacts/api-server/src/routes/users.ts#GET /users/me/liked",
         "artifacts/api-server/src/routes/users.ts#GET /users/me/uploads",
         "artifacts/api-server/src/routes/users.ts#GET /users/me/ai-images"
@@ -302,7 +302,7 @@
         "artifacts/api-server/src/lib/heat.ts#decayedHeat",
         "artifacts/api-server/src/lib/reactions.ts#toggleReaction",
         "artifacts/api-server/src/routes/shareIntents.ts#POST /share-intents",
-        "artifacts/api-server/src/lib/createMemeRecord.ts#createMemeRecord",
+        "artifacts/api-server/src/lib/createOverhypeRecord.ts#createOverhypeRecord",
         "artifacts/api-server/src/lib/memberPictures/settlement.ts#deliverMemberPicture",
         "artifacts/api-server/src/lib/reactions.ts#computeWilsonScore"
       ]
@@ -389,7 +389,7 @@
         "artifacts/overhype-me/src/pages/Pricing.tsx",
         "artifacts/api-server/src/lib/credits/ledger.ts#nextPictureIsFree",
         "artifacts/api-server/src/lib/featureAccess.ts#ENTITLEMENT_GRID",
-        "artifacts/api-server/src/routes/memes.ts#POST /memes"
+        "artifacts/api-server/src/routes/overhypes.ts#POST /overhypes"
       ]
     },
     "help/hypium-and-membership.md#What does Legendary give me?": {
@@ -475,36 +475,36 @@
     },
     "help/making-memes.md#How do I change how the text looks?": {
       "covers": [
-        "artifacts/overhype-me/src/components/meme-builder/wizard/step2-image/AdjustTextSheet.tsx",
-        "artifacts/overhype-me/src/components/meme-builder/wizard/step2-image/AdvancedOptionsSheet.tsx",
-        "artifacts/overhype-me/src/components/meme-builder/wizard/step2-image/AspectRatioToggle.tsx",
-        "artifacts/overhype-me/src/components/meme-builder/wizard/step2-image/LockedPreview.tsx",
-        "lib/api-zod/src/memeAspectRatios.ts"
+        "artifacts/overhype-me/src/components/overhype-builder/wizard/step2-image/AdjustTextSheet.tsx",
+        "artifacts/overhype-me/src/components/overhype-builder/wizard/step2-image/AdvancedOptionsSheet.tsx",
+        "artifacts/overhype-me/src/components/overhype-builder/wizard/step2-image/AspectRatioToggle.tsx",
+        "artifacts/overhype-me/src/components/overhype-builder/wizard/step2-image/LockedPreview.tsx",
+        "lib/api-zod/src/overhypeAspectRatios.ts"
       ]
     },
     "help/making-memes.md#How do I use my own photo?": {
       "covers": [
         "artifacts/overhype-me/src/components/facts/FactActionCluster.tsx",
-        "artifacts/overhype-me/src/components/meme-builder/wizard/step2-image/Step2Image.tsx",
-        "artifacts/overhype-me/src/components/meme-builder/wizard/step2-image/AiPictureSelector.tsx",
-        "artifacts/overhype-me/src/components/meme-builder/wizard/step2-image/LockedPreview.tsx",
-        "artifacts/api-server/src/routes/memes.ts#POST /memes"
+        "artifacts/overhype-me/src/components/overhype-builder/wizard/step2-image/Step2Image.tsx",
+        "artifacts/overhype-me/src/components/overhype-builder/wizard/step2-image/AiPictureSelector.tsx",
+        "artifacts/overhype-me/src/components/overhype-builder/wizard/step2-image/LockedPreview.tsx",
+        "artifacts/api-server/src/routes/overhypes.ts#POST /overhypes"
       ]
     },
     "help/making-memes.md#What can I do on an Overhype's page?": {
       "covers": [
         "artifacts/overhype-me/src/components/itemPage/itemActions.ts",
         "artifacts/overhype-me/src/components/itemPage/ItemActionsPanel.tsx",
-        "artifacts/overhype-me/src/pages/MemePage.tsx",
-        "artifacts/api-server/src/routes/memes.ts#DELETE /memes/:slug",
-        "artifacts/api-server/src/routes/memes.ts#POST /memes/:slug/restore",
+        "artifacts/overhype-me/src/pages/OverhypePage.tsx",
+        "artifacts/api-server/src/routes/overhypes.ts#DELETE /overhypes/:slug",
+        "artifacts/api-server/src/routes/overhypes.ts#POST /overhypes/:slug/restore",
         "artifacts/overhype-me/src/pages/Library.tsx#RecentlyDeletedPanel"
       ]
     },
     "help/making-memes.md#What is the watermark?": {
       "covers": [
-        "artifacts/overhype-me/src/components/meme-builder/parts/WatermarkCheckbox.tsx",
-        "artifacts/api-server/src/lib/createMemeRecord.ts#createMemeRecord",
+        "artifacts/overhype-me/src/components/overhype-builder/parts/WatermarkCheckbox.tsx",
+        "artifacts/api-server/src/lib/createOverhypeRecord.ts#createOverhypeRecord",
         "artifacts/api-server/src/lib/featureAccess.ts#ENTITLEMENT_GRID",
         "artifacts/api-server/src/lib/madeWithAi.ts"
       ]
@@ -512,31 +512,31 @@
     "help/making-memes.md#What if I leave before I save it?": {
       "covers": [
         "artifacts/overhype-me/src/lib/makingDrafts.ts",
-        "artifacts/overhype-me/src/components/meme-builder/wizard/state/useWizardState.ts",
+        "artifacts/overhype-me/src/components/overhype-builder/wizard/state/useWizardState.ts",
         "artifacts/overhype-me/src/hooks/use-sign-out.ts#useForgetThisBrowser"
       ]
     },
     "help/making-memes.md#Who can see my Overhype?": {
       "covers": [
-        "artifacts/overhype-me/src/components/meme-builder/parts/VisibilityToggle.tsx",
-        "artifacts/api-server/src/lib/createMemeRecord.ts#createMemeRecord",
-        "artifacts/api-server/src/routes/memes.ts#GET /memes/:slug",
-        "artifacts/api-server/src/routes/memes.ts#GET /facts/:factId/memes",
-        "artifacts/api-server/src/routes/memes.ts#PATCH /memes/:slug/visibility",
+        "artifacts/overhype-me/src/components/overhype-builder/parts/VisibilityToggle.tsx",
+        "artifacts/api-server/src/lib/createOverhypeRecord.ts#createOverhypeRecord",
+        "artifacts/api-server/src/routes/overhypes.ts#GET /overhypes/:slug",
+        "artifacts/api-server/src/routes/overhypes.ts#GET /facts/:factId/overhypes",
+        "artifacts/api-server/src/routes/overhypes.ts#PATCH /overhypes/:slug/visibility",
         "artifacts/api-server/src/lib/featureAccess.ts#ENTITLEMENT_GRID",
         "artifacts/overhype-me/src/lib/cachedCopyNotice.ts"
       ]
     },
     "help/making-memes.md#Whose name goes in the caption?": {
       "covers": [
-        "artifacts/overhype-me/src/components/meme-builder/wizard/step2-image/CaptionWhoControl.tsx",
-        "artifacts/overhype-me/src/components/meme-builder/wizard/step2-image/Step2Image.tsx"
+        "artifacts/overhype-me/src/components/overhype-builder/wizard/step2-image/CaptionWhoControl.tsx",
+        "artifacts/overhype-me/src/components/overhype-builder/wizard/step2-image/Step2Image.tsx"
       ]
     },
     "help/making-memes.md#_intro": {
       "covers": [
-        "artifacts/overhype-me/src/components/meme-builder/wizard/step2-image/Step2Image.tsx",
-        "artifacts/overhype-me/src/pages/MemePage.tsx"
+        "artifacts/overhype-me/src/components/overhype-builder/wizard/step2-image/Step2Image.tsx",
+        "artifacts/overhype-me/src/pages/OverhypePage.tsx"
       ]
     },
     "help/ai-images.md#Can I Overhype a friend or my pet?": {
@@ -649,7 +649,7 @@
     },
     "help/ai-images.md#Who can see my AI Image?": {
       "covers": [
-        "artifacts/overhype-me/src/components/meme-builder/parts/VisibilityToggle.tsx",
+        "artifacts/overhype-me/src/components/overhype-builder/parts/VisibilityToggle.tsx",
         "artifacts/api-server/src/routes/aiImages.ts#GET /ai-images/:slug",
         "artifacts/api-server/src/routes/aiImages.ts#PATCH /ai-images/:slug/visibility",
         "artifacts/api-server/src/lib/creators.ts",
@@ -1433,7 +1433,7 @@
       "covers": [
         "artifacts/api-server/src/lib/membershipState.ts",
         "artifacts/overhype-me/src/components/pricing/legendaryPerks.ts",
-        "lib/api-zod/src/dailyLimits.ts#MEME_DAILY_SAVE_CAP_LEGENDARY",
+        "lib/api-zod/src/dailyLimits.ts#OVERHYPE_DAILY_SAVE_CAP_LEGENDARY",
         "artifacts/api-server/src/lib/credits/membership.ts#membershipCreditsOf",
         "artifacts/api-server/src/lib/credits/membership.ts#prepareMembershipGrant",
         "artifacts/api-server/src/lib/credits/membership.ts#MEMBERSHIP_CREDITS_KEYS",
@@ -1854,7 +1854,7 @@
         "artifacts/api-server/src/lib/objectStorage.ts#ObjectStorageService",
         "artifacts/api-server/src/lib/moderation/safetyCases.ts",
         "artifacts/api-server/src/lib/moderation/ncmec.ts",
-        "lib/db/src/schema/moderation.ts#quarantinedMemesTable",
+        "lib/db/src/schema/moderation.ts#quarantinedOverhypesTable",
         "lib/db/src/schema/moderation.ts#ncmecReportsTable",
         "lib/db/src/schema/moderation.ts#ncmecSafetyAuditLogTable"
       ]
@@ -2047,8 +2047,8 @@
     },
     "manual/6-meme-and-video-studio.md#Boundaries & known limitations": {
       "covers": [
-        "artifacts/api-server/src/lib/createMemeRecord.ts#createMemeRecord",
-        "artifacts/overhype-me/src/components/meme-builder/wizard/step2-image/Step2Image.tsx"
+        "artifacts/api-server/src/lib/createOverhypeRecord.ts#createOverhypeRecord",
+        "artifacts/overhype-me/src/components/overhype-builder/wizard/step2-image/Step2Image.tsx"
       ]
     },
     "manual/6-meme-and-video-studio.md#Going deeper": {
@@ -2062,46 +2062,46 @@
         "artifacts/overhype-me/src/lib/image-types.ts",
         "artifacts/overhype-me/src/lib/image-upload.ts#preProcessImageFile",
         "artifacts/overhype-me/src/lib/image-upload.ts#uploadUserImage",
-        "artifacts/overhype-me/src/components/meme-builder/parts/SelfUploadZone.tsx",
-        "artifacts/overhype-me/src/components/meme-builder/hooks/useUploadModeration.ts",
-        "artifacts/overhype-me/src/components/meme-builder/wizard/step2-image/Step2Image.tsx",
-        "artifacts/overhype-me/src/components/meme-builder/wizard/step2-image/AiPictureSelector.tsx",
+        "artifacts/overhype-me/src/components/overhype-builder/parts/SelfUploadZone.tsx",
+        "artifacts/overhype-me/src/components/overhype-builder/hooks/useUploadModeration.ts",
+        "artifacts/overhype-me/src/components/overhype-builder/wizard/step2-image/Step2Image.tsx",
+        "artifacts/overhype-me/src/components/overhype-builder/wizard/step2-image/AiPictureSelector.tsx",
         "artifacts/overhype-me/src/lib/loop-journey.ts",
         "artifacts/overhype-me/src/components/loop/MakeYourOwnButton.tsx",
-        "artifacts/api-server/src/routes/storage.ts#POST /storage/upload-meme",
+        "artifacts/api-server/src/routes/storage.ts#POST /storage/upload-overhype",
         "artifacts/overhype-me/src/pages/FactDetail.tsx"
       ]
     },
     "manual/6-meme-and-video-studio.md#How it works > What actually gets saved": {
       "covers": [
-        "artifacts/api-server/src/lib/createMemeRecord.ts#createMemeRecord",
-        "artifacts/api-server/src/lib/createMemeRecord.ts#resolveMemeDecisions",
-        "artifacts/api-server/src/lib/memeBake.ts#renderMemeRecipe",
-        "artifacts/api-server/src/lib/memeBake.ts#storeMemeFile",
-        "artifacts/api-server/src/routes/memes.ts#POST /memes",
-        "artifacts/api-server/src/routes/memes.ts#GET /memes/:slug/image"
+        "artifacts/api-server/src/lib/createOverhypeRecord.ts#createOverhypeRecord",
+        "artifacts/api-server/src/lib/createOverhypeRecord.ts#resolveOverhypeDecisions",
+        "artifacts/api-server/src/lib/overhypeBake.ts#renderOverhypeRecipe",
+        "artifacts/api-server/src/lib/overhypeBake.ts#storeOverhypeFile",
+        "artifacts/api-server/src/routes/overhypes.ts#POST /overhypes",
+        "artifacts/api-server/src/routes/overhypes.ts#GET /overhypes/:slug/image"
       ]
     },
     "manual/6-meme-and-video-studio.md#How it works > Where your media lives": {
       "covers": [
-        "artifacts/api-server/src/routes/storage.ts#POST /storage/upload-meme",
-        "artifacts/api-server/src/lib/storageKeys.ts#memeKey",
+        "artifacts/api-server/src/routes/storage.ts#POST /storage/upload-overhype",
+        "artifacts/api-server/src/lib/storageKeys.ts#overhypeKey",
         "artifacts/api-server/src/lib/storageKeys.ts#uploadKey",
-        "artifacts/api-server/src/lib/memeBake.ts#storeMemeFile"
+        "artifacts/api-server/src/lib/overhypeBake.ts#storeOverhypeFile"
       ]
     },
     "manual/6-meme-and-video-studio.md#What it does": {
       "covers": [
-        "artifacts/overhype-me/src/components/meme-builder/wizard/MemeBuilderWizard.tsx#MemeBuilderWizard",
-        "artifacts/api-server/src/lib/createMemeRecord.ts#createMemeRecord",
-        "artifacts/api-server/src/lib/memeBake.ts#renderMemeRecipe"
+        "artifacts/overhype-me/src/components/overhype-builder/wizard/OverhypeBuilderWizard.tsx#OverhypeBuilderWizard",
+        "artifacts/api-server/src/lib/createOverhypeRecord.ts#createOverhypeRecord",
+        "artifacts/api-server/src/lib/overhypeBake.ts#renderOverhypeRecipe"
       ]
     },
     "manual/6-meme-and-video-studio.md#Why it works this way": {
       "covers": [
-        "artifacts/api-server/src/lib/createMemeRecord.ts#createMemeRecord",
-        "artifacts/api-server/src/lib/memeBake.ts#renderMemeRecipe",
-        "artifacts/api-server/src/routes/memes.ts#GET /memes/:slug/image"
+        "artifacts/api-server/src/lib/createOverhypeRecord.ts#createOverhypeRecord",
+        "artifacts/api-server/src/lib/overhypeBake.ts#renderOverhypeRecipe",
+        "artifacts/api-server/src/routes/overhypes.ts#GET /overhypes/:slug/image"
       ]
     },
     "manual/6-meme-and-video-studio.md#_intro": {
@@ -2116,9 +2116,9 @@
         "artifacts/api-server/src/routes/og.ts#GET /og/facts/:factId",
         "artifacts/api-server/src/lib/shareOpens.ts",
         "artifacts/api-server/src/routes/share.ts#POST /share/opened",
-        "artifacts/overhype-me/src/pages/MemePage.tsx#MemePage",
+        "artifacts/overhype-me/src/pages/OverhypePage.tsx#OverhypePage",
         "artifacts/api-server/src/routes/og.ts#GET /og/m/:slug",
-        "artifacts/api-server/src/routes/reactions.ts#PUT /reactions/:targetType/:targetId",
+        "artifacts/api-server/src/routes/reactions.ts#PUT /reactions/:target/:targetId",
         "artifacts/overhype-me/src/pages/CreatorPage.tsx",
         "artifacts/api-server/src/routes/og.ts#factCardImage"
       ]
@@ -2171,11 +2171,11 @@
         "artifacts/api-server/src/routes/og.ts#GET /og/creators/:handle",
         "artifacts/api-server/src/routes/share.ts#POST /share/invite",
         "artifacts/api-server/src/routes/shareIntents.ts#POST /share-intents",
-        "artifacts/api-server/src/routes/shareCopy.ts#GET /share-copy/:memeId/:platform",
+        "artifacts/api-server/src/routes/shareCopy.ts#GET /share-copy/:overhypeId/:platform",
         "artifacts/overhype-me/src/components/share/ShareOptions.tsx#ShareOptions",
-        "artifacts/overhype-me/src/components/share/MemeShareModal.tsx",
+        "artifacts/overhype-me/src/components/share/OverhypeShareModal.tsx",
         "artifacts/overhype-me/src/components/share/factShareText.ts",
-        "artifacts/overhype-me/src/pages/MemePage.tsx#MemePage",
+        "artifacts/overhype-me/src/pages/OverhypePage.tsx#OverhypePage",
         "artifacts/api-server/src/routes/og.ts#GET /og/facts/:factId/image",
         "artifacts/api-server/src/routes/og.ts#factCardImage",
         "artifacts/api-server/src/lib/gags/exampleImage.ts"
@@ -2204,9 +2204,9 @@
         "artifacts/overhype-me/src/pages/Home.tsx#Home",
         "artifacts/overhype-me/src/pages/Search.tsx",
         "artifacts/overhype-me/src/components/share/ShareOptions.tsx#ShareOptions",
-        "artifacts/overhype-me/src/components/share/MemeShareModal.tsx",
+        "artifacts/overhype-me/src/components/share/OverhypeShareModal.tsx",
         "artifacts/api-server/src/routes/share.ts#POST /share/invite",
-        "artifacts/api-server/src/routes/reactions.ts#PUT /reactions/:targetType/:targetId"
+        "artifacts/api-server/src/routes/reactions.ts#PUT /reactions/:target/:targetId"
       ]
     },
     "manual/7-public-site-and-sharing.md#Why it works this way": {
@@ -2215,7 +2215,7 @@
         "artifacts/api-server/src/routes/facts.ts#GET /facts",
         "artifacts/api-server/src/lib/shareOpens.ts",
         "artifacts/api-server/src/routes/share.ts#POST /share/opened",
-        "artifacts/overhype-me/src/components/share/MemeShareModal.tsx"
+        "artifacts/overhype-me/src/components/share/OverhypeShareModal.tsx"
       ]
     },
     "manual/7-public-site-and-sharing.md#_intro": {
@@ -2237,7 +2237,7 @@
     },
     "manual/8-community-and-engagement.md#How it works > Hearting something": {
       "covers": [
-        "artifacts/api-server/src/routes/reactions.ts#PUT /reactions/:targetType/:targetId",
+        "artifacts/api-server/src/routes/reactions.ts#PUT /reactions/:target/:targetId",
         "artifacts/api-server/src/lib/reactions.ts#toggleReaction",
         "artifacts/api-server/src/lib/reactions.ts#nextSet",
         "artifacts/overhype-me/src/components/reactions/ReactionRow.tsx"
@@ -2255,7 +2255,7 @@
     },
     "manual/8-community-and-engagement.md#How it works > Rating a fact": {
       "covers": [
-        "artifacts/api-server/src/routes/reactions.ts#PUT /reactions/:targetType/:targetId",
+        "artifacts/api-server/src/routes/reactions.ts#PUT /reactions/:target/:targetId",
         "artifacts/api-server/src/lib/reactions.ts#toggleReaction",
         "artifacts/api-server/src/lib/reactions.ts#nextSet",
         "artifacts/api-server/src/lib/reactions.ts#refreshTargetCounts",
@@ -2276,7 +2276,7 @@
     },
     "manual/8-community-and-engagement.md#What it does": {
       "covers": [
-        "artifacts/api-server/src/routes/reactions.ts#PUT /reactions/:targetType/:targetId",
+        "artifacts/api-server/src/routes/reactions.ts#PUT /reactions/:target/:targetId",
         "artifacts/api-server/src/routes/facts.ts#POST /facts/:factId/comments",
         "artifacts/api-server/src/routes/activity.ts#GET /activity-feed",
         "artifacts/api-server/src/lib/activityFormat.ts#formatActivity"
@@ -2816,11 +2816,11 @@
           "artifacts/api-server/src/routes/facts.ts"
         ]
       },
-      "ai-context/glossary.md#Memes and the studio": {
+      "ai-context/glossary.md#Overhypes and the studio": {
         "covers": [
-          "artifacts/api-server/src/routes/memes.ts",
+          "artifacts/api-server/src/routes/overhypes.ts",
           "@subsystem:studio",
-          "@subsystem:meme-studio"
+          "@subsystem:overhype-studio"
         ]
       },
       "ai-context/glossary.md#Moderation and review": {
@@ -2930,7 +2930,7 @@
         "covers": [
           "artifacts/api-server/src/lib/adminIdentity.ts",
           "artifacts/api-server/src/lib/memberCosts.ts",
-          "artifacts/api-server/src/lib/createMemeRecord.ts",
+          "artifacts/api-server/src/lib/createOverhypeRecord.ts",
           "artifacts/api-server/src/lib/credits/historyFill.ts",
           "artifacts/api-server/src/lib/credits/lineFacts.ts",
           "artifacts/api-server/src/lib/credits/mode.ts",
@@ -2944,7 +2944,7 @@
           "artifacts/api-server/src/lib/membershipSchedules.ts",
           "artifacts/api-server/src/lib/membershipSources.ts",
           "artifacts/api-server/src/lib/membershipState.ts",
-          "artifacts/api-server/src/lib/memeVisibility.ts",
+          "artifacts/api-server/src/lib/overhypeVisibility.ts",
           "artifacts/api-server/src/lib/stripeAccountGuard.ts",
           "artifacts/api-server/src/lib/stripeCatalogue/definition.ts",
           "artifacts/api-server/src/lib/stripeCheck/endRecord.ts",
@@ -2994,36 +2994,36 @@
           "artifacts/api-server/src/routes/admin.ts#refuseUnverifiedStripeModeToggle"
         ]
       },
-      "ai-context/meme-and-video-studio.md": {
+      "ai-context/overhype-studio.md": {
         "covers": [
           "artifacts/api-server/src/lib/accountDeletion.ts",
-          "artifacts/api-server/src/lib/createMemeRecord.ts",
+          "artifacts/api-server/src/lib/createOverhypeRecord.ts",
           "artifacts/api-server/src/lib/featureAccess.ts",
           "artifacts/api-server/src/lib/heicToJpeg.ts",
           "artifacts/api-server/src/lib/jpegEmbeddedData.ts",
-          "artifacts/api-server/src/lib/memeBake.ts",
-          "artifacts/api-server/src/lib/memeGenerator.ts",
+          "artifacts/api-server/src/lib/overhypeBake.ts",
+          "artifacts/api-server/src/lib/overhypeGenerator.ts",
           "artifacts/api-server/src/lib/objectAccess.ts",
           "artifacts/api-server/src/lib/objectStorage.ts",
           "artifacts/api-server/src/lib/storageKeys.ts",
           "artifacts/api-server/src/lib/userImageUpload.ts",
-          "artifacts/api-server/src/lib/validators/memeBuilder.ts",
+          "artifacts/api-server/src/lib/validators/overhypeBuilder.ts",
           "artifacts/api-server/src/middlewares/tierMiddleware.ts",
           "artifacts/api-server/src/routes/ai.ts",
-          "artifacts/api-server/src/routes/memes.ts",
+          "artifacts/api-server/src/routes/overhypes.ts",
           "artifacts/api-server/src/routes/storage.ts",
           "artifacts/overhype-me/src/components/loop/MakeYourOwnButton.tsx",
-          "artifacts/overhype-me/src/components/meme-builder/parts/VisibilityToggle.tsx",
-          "artifacts/overhype-me/src/components/meme-builder/wizard/MemeBuilderWizard.tsx",
-          "artifacts/overhype-me/src/components/meme-builder/wizard/step2-image/CaptionWhoControl.tsx",
-          "artifacts/overhype-me/src/components/meme-builder/wizard/step2-image/Step2Image.tsx",
+          "artifacts/overhype-me/src/components/overhype-builder/parts/VisibilityToggle.tsx",
+          "artifacts/overhype-me/src/components/overhype-builder/wizard/OverhypeBuilderWizard.tsx",
+          "artifacts/overhype-me/src/components/overhype-builder/wizard/step2-image/CaptionWhoControl.tsx",
+          "artifacts/overhype-me/src/components/overhype-builder/wizard/step2-image/Step2Image.tsx",
           "artifacts/overhype-me/src/lib/loop-journey.ts",
           "artifacts/overhype-me/src/pages/FactDetail.tsx",
-          "artifacts/overhype-me/src/pages/MemePage.tsx",
+          "artifacts/overhype-me/src/pages/OverhypePage.tsx",
           "artifacts/overhype-me/src/pages/AiImagePage.tsx",
-          "lib/api-zod/src/memeCanvas.ts",
-          "lib/db/src/schema/memes.ts",
-          "@subsystem:meme-studio",
+          "lib/api-zod/src/overhypeCanvas.ts",
+          "lib/db/src/schema/overhypes.ts",
+          "@subsystem:overhype-studio",
           "@subsystem:studio"
         ]
       },
@@ -3063,7 +3063,7 @@
           "artifacts/api-server/src/lib/globalSearch.ts",
           "artifacts/api-server/src/lib/heat.ts",
           "artifacts/api-server/src/lib/heroPictures.ts",
-          "artifacts/api-server/src/lib/memeVisibility.ts",
+          "artifacts/api-server/src/lib/overhypeVisibility.ts",
           "artifacts/api-server/src/lib/myContent.ts",
           "artifacts/api-server/src/lib/myLiked.ts",
           "artifacts/api-server/src/lib/mySubmissions.ts",
@@ -3084,7 +3084,7 @@
           "artifacts/overhype-me/src/components/layout/PrimaryNav.tsx",
           "artifacts/overhype-me/src/components/library/SubmissionsPanel.tsx",
           "artifacts/overhype-me/src/components/search/GlobalSearchBox.tsx",
-          "artifacts/overhype-me/src/components/share/MemeShareModal.tsx",
+          "artifacts/overhype-me/src/components/share/OverhypeShareModal.tsx",
           "artifacts/overhype-me/src/components/ui/ListFilter.tsx",
           "artifacts/overhype-me/src/hooks/use-fact-pages.ts",
           "artifacts/overhype-me/src/hooks/use-identity-gate.ts",
@@ -3134,7 +3134,7 @@
           "artifacts/api-server/src/lib/jpegEmbeddedData.ts",
           "artifacts/api-server/src/lib/memberPictures/spend.ts",
           "artifacts/api-server/src/lib/membershipPricing.ts",
-          "artifacts/api-server/src/lib/memeVisibility.ts",
+          "artifacts/api-server/src/lib/overhypeVisibility.ts",
           "artifacts/api-server/src/lib/aiImages.ts",
           "artifacts/api-server/src/lib/rateLimit.ts",
           "artifacts/api-server/src/lib/securityHeaders.ts",
@@ -3143,7 +3143,7 @@
           "artifacts/api-server/src/routes/adminCosts.ts",
           "artifacts/api-server/src/routes/auth.ts",
           "artifacts/api-server/src/routes/localAuth.ts",
-          "artifacts/api-server/src/routes/memes.ts",
+          "artifacts/api-server/src/routes/overhypes.ts",
           "artifacts/api-server/src/routes/og.ts",
           "artifacts/api-server/src/routes/reviews.ts",
           "artifacts/api-server/src/routes/storage.ts",
@@ -3214,7 +3214,7 @@
           "artifacts/api-server/src/lib/comparison/layout.ts",
           "artifacts/api-server/src/lib/comparison/runs.ts",
           "artifacts/api-server/src/lib/comparison/transport.ts",
-          "artifacts/api-server/src/lib/createMemeRecord.ts",
+          "artifacts/api-server/src/lib/createOverhypeRecord.ts",
           "artifacts/api-server/src/lib/engineFallback.ts",
           "artifacts/api-server/src/lib/engines/catalogue.ts",
           "artifacts/api-server/src/lib/engines/types.ts",
@@ -3248,10 +3248,10 @@
           "artifacts/api-server/src/lib/imageRequestBuilder.ts",
           "artifacts/api-server/src/lib/lookSamples.ts",
           "artifacts/api-server/src/lib/memberPictures/settlement.ts",
-          "artifacts/api-server/src/lib/memeBake.ts",
-          "artifacts/api-server/src/lib/memeComposite.ts",
+          "artifacts/api-server/src/lib/overhypeBake.ts",
+          "artifacts/api-server/src/lib/overhypeComposite.ts",
           "artifacts/api-server/src/lib/provenance/attemptActor.ts",
-          "artifacts/api-server/src/lib/provenance/meme.ts",
+          "artifacts/api-server/src/lib/provenance/overhype.ts",
           "artifacts/api-server/src/lib/provenance/records.ts",
           "artifacts/api-server/src/lib/provenance/vendorContext.ts",
           "artifacts/api-server/src/lib/provenance/watermark.ts",

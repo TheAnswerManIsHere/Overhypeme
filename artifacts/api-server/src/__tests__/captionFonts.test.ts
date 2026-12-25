@@ -7,7 +7,7 @@
  * than saving an Overhype in a fallback face.
  *
  * @purpose Proves each caption font ships to the server build and the web app as one identical file, registers and renders distinctly, that requests accept catalogue ids only while stored legacy font strings render exactly as before, and that an unregistered face refuses to render.
- * @subsystem Overhype-studio
+ * @subsystem overhype-studio
  */
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";

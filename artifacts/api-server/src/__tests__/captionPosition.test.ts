@@ -7,7 +7,7 @@
  * at fixed top and bottom bands, so the slider moved only the preview.
  *
  * @purpose Proves the Overhype-save validator keeps topY/bottomY in 0–100 and refuses values outside it, and that a rendered Overhype draws its top caption where topY says rather than at the top band.
- * @subsystem Overhype-studio
+ * @subsystem overhype-studio
  */
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";

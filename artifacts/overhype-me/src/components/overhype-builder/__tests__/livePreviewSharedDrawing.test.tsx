@@ -5,7 +5,7 @@
  * inputs this component passes; this test pins those inputs.
  *
  * @purpose Proves LivePreview draws through the shared drawOverhype with the recipe's caption runs, aspect ratio, pan, style and catalogue font strings, and draws the caption once its face has loaded and the watermark once its own has, independently.
- * @subsystem Overhype-studio
+ * @subsystem overhype-studio
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, render } from "@testing-library/react";

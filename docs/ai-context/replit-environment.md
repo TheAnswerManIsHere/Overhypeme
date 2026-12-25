@@ -381,20 +381,23 @@ have been. PR #1245's build report found it.)
 What to check after a publish, and the ways back from a bad one, are
 [`deploy-and-rollback.md`](../engineering/deploy-and-rollback.md).
 
-### One-off: the first publish that carries migration 0253 (the AI Image rename)
+### One-off: the first publish that carries migrations 0253 and 0254 (the rename)
 
 *Delete this subsection once that publish has happened* (plan
 `docs/plans/PLAN_OVERHYPE_RENAME.md`, *Publishing*; Issue #2297). Migration 0253
 renames `share_intents.overhype_id` and converts the stored kind everywhere it
-is an identity. Replit applies its own structural change to production before
-the app's migrations run, and for a renamed column it offers a drop-and-add or
-a guessed rename, so **production is migrated first**. One publish may carry
+is an identity. Migration 0254 renames the tables `memes`, `meme_enlargements`
+and `quarantined_memes`, their columns, and the finished item's stored kind.
+Replit applies its own structural change to production before
+the app's migrations run, and for a renamed table or column it offers a
+drop-and-add or a guessed rename, which here would drop every Overhype, so
+**production is migrated first**. One publish may carry
 later steps of the same rename; the order is the same.
 
-**The one rule of this publish: a release older than 0253 never serves a
-database 0253 has converted.** The older release looks up holds by the old kind,
-so it would show an AI Image that was hidden after a report, and cached copies of
-it cannot be recalled. From step 3 on, production therefore **stays paused**
+**The one rule of this publish: a release older than 0253 or 0254 never serves a
+database that migration has converted.** The older release looks up holds by the
+old kind, so it would show an item that was hidden after a report, and cached
+copies of it cannot be recalled; past 0254 it also finds none of its tables. From step 3 on, production therefore **stays paused**
 until the release that is serving is confirmed to be the new one, and nothing
 resumes it "to get a publish through"
 ([`deploy-and-rollback.md`](../engineering/deploy-and-rollback.md) offers that
@@ -409,12 +412,13 @@ for other faults; it does not apply here).
    answers from the app.
 3. **Claude** runs the release's migrations against production with the
    migration-only command, `pnpm --filter @workspace/db run migrate` (not
-   `boot-database.ts`), and reads 0253's log: every line that reports a
-   remainder says `0 left`. It stops whole, changing nothing, on a kind or
+   `boot-database.ts`), and reads the log of 0253 and of 0254: every line that
+   reports a remainder says `0 left`. Each stops whole, changing nothing, on a kind or
    reference it cannot read.
 4. **David publishes.** Replit's comparison should offer no change to
-   `share_intents`, `picture_enlargements` or `activity_type`. If it offers to
-   drop or rename any of them, **Cancel** and go to *If the publish does not
+   `share_intents`, `picture_enlargements`, `activity_type`, `overhypes`,
+   `overhype_enlargements`, `quarantined_overhypes`, `facts` or `ncmec_reports`.
+   If it offers to create, drop or rename any of them, **Cancel** and go to *If the publish does not
    happen*, below.
 5. **Read which release is serving** before anything resumes it: the publish
    history shows this publish as the live one and its log shows the new
@@ -422,18 +426,24 @@ for other faults; it does not apply here).
    and only then.
 6. **Claude**, in the same sitting, deploys the Cloudflare worker
    (`pnpm run worker:deploy`) and runs `node scripts/check-cloudflare.mjs`: until
-   then `/i/…` links have no rich preview and AI Images are not edge-cached.
+   then `/i/…` and `/o/…` links have no right preview and neither item's pictures
+   are edge-cached.
    Then purge Cloudflare's cache of `/o/*`, `/api/overhypes/*` and
-   `/api/og/o/*`, because the next step of the rename gives `/o/` a new meaning.
+   `/api/og/o/*`, because `/o/` was an AI Image's address and is now an
+   Overhype's, and of `/m/*`, `/api/memes/*` and `/api/og/m/*`, which no longer
+   answer.
 
 **If the publish does not happen** (cancelled, refused because the deployment is
 paused, or failed), production stays paused, and which case it is decides:
 
 - **The new release never started** (its log shows no start): Claude runs the
-  reverse, `lib/db/migrations/reverse/0253_ai_image_kind.sql`, whole and in one
-  transaction. It gives back the old kinds and takes 0253 out of the migration
-  ledger, so a later attempt applies it again. If later migrations of the rename
-  went with it, their reverses run first, newest first. Then David resumes the old
+  reverses, newest first, each whole and in one transaction:
+  `lib/db/migrations/reverse/0254_overhype_kind.sql`, then
+  `lib/db/migrations/reverse/0253_ai_image_kind.sql`. Each gives back the old
+  names and kinds and takes its own migration out of the migration
+  ledger, so a later attempt applies it again. 0254's refuses, changing
+  nothing, if a finished item was made under the new names: that means the new
+  release did run, and the next case applies. Then David resumes the old
   release.
 - **It started, or that cannot be established**: no reverse and no resume. The
   fault is fixed forward and published.

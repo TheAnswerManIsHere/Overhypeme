@@ -5,7 +5,7 @@
  * which stored recipes still rely on.
  *
  * @purpose Resolves the builders' text options to a caption font id and stamps that id on every save and download request.
- * @subsystem Overhype-studio
+ * @subsystem overhype-studio
  */
 import { captionFontIdFromStored, type CaptionFontId } from "@workspace/api-zod";
 import type { OverhypeTextOptions } from "./types";

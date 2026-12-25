@@ -680,7 +680,7 @@ dispatched by hand, and run, never as a required check, on a pull request
 that changes the acceptance tooling or any server or shared-library source,
 since any of it can change a recorded AI request: Issue #1162) and this
 command run the same thing. Journeys 5 and 6 ran the legacy
-meme studio's user AI generate path and were removed on 2026-10-17
+Overhype studio's user AI generate path and were removed on 2026-10-17
 (`docs/ai-context/decisions.md`, *Acceptance journeys 5 and 6 are removed with
 the legacy studio*); the studio itself was deleted in launch Phase 4, and the
 generate route went with PuLID (removal 3; ledger `docs/retired/README.md`):
@@ -724,8 +724,8 @@ the exit code says whether the control failed in exactly the expected way):
 `forbidden-request` (a caught vendor request after the self-test, named by
 both observers), `render-failure` (the recorded vendor error reaches the
 render job's failed state), `corrupt-source` (a stored photo replaced by
-non-image bytes makes journey 4's save refuse it with `render_failed`, since a
-meme is rendered from its photo at save), and `upload-failure
+non-image bytes makes journey 4's save refuse it with `render_failed`, since an
+Overhype is rendered from its photo at save), and `upload-failure
 --variant fixture` (the photo's upload fails, journey 7 completes on the
 fail-open classifier, and the evaluator marks the upload and classification
 missing).
@@ -734,7 +734,7 @@ missing).
 the workflow uploads) names the commit, the recordings' listing hash, the
 fixture manifest digest, each journey's outcome and evidence, each expected
 operation's evidence, the detector's verdict, and the prompt pins. (It
-also listed deferrals, the fixture's Pexels-only stock memes; those memes are
+also listed deferrals, the fixture's Pexels-only stock Overhypes; those Overhypes are
 soft-deleted since Pexels went in launch Phase 4, removal 6, and the list is
 empty.)
 
@@ -742,7 +742,7 @@ empty.)
 Repl only, never in CI: before each launch stage and whenever a vendor client
 library is upgraded. Same-run reuse is off, so no recording stands in for a
 current answer, and the report must show a usable current answer for every
-expected operation. (It also read one Pexels-only legacy meme over the
+expected operation. (It also read one Pexels-only legacy Overhype over the
 fixture until Pexels went in launch Phase 4, removal 6.)
 Its `--allowance` defaults to $5 per invocation, separate from the recording
 ceiling, and any positive amount may be given. Like every paid AI run, it proceeds under the fleet's paid-run rule (`uat-doc-format.md`, *Lanes*): the allowance is its ceiling, set before it starts; a run or task of $1 or more reads the fleet ledger first and is logged on it; and a run whose worst case is $10 or more, a task past $10, or a run that would take the month past $100 across every product stops and asks David first.

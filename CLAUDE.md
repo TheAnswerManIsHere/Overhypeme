@@ -7,7 +7,7 @@
 A personalized impossible-facts platform: a community-driven catalogue of
 exaggerated, Chuck-Norris-style boasts, each authored once as a tokenized
 template and rendered on demand with the visitor's own name and pronouns, then
-turned into shareable image memes starring them, or a friend they send it to
+turned into shareable Overhypes, captioned pictures starring them, or a friend they send it to
 (AI pictures of a real person return before launch on credits, and video after
 it: [`product-strategy.md`](docs/ai-context/product-strategy.md); the cut
 record is [`docs/retired/README.md`](docs/retired/README.md)). David is the product
@@ -35,7 +35,7 @@ The documents below are the current truth, the product strategy first, and win o
 - **Settled decisions and why** — [`decisions.md`](docs/ai-context/decisions.md).
 - **Subsystems** — the visual pipeline, moderation, taxonomy and enrichment,
   legal-safety moderation, token rendering and grammar, security model,
-  accounts and auth, the meme and video studio, the public site, membership
+  accounts and auth, the Overhype studio, the public site, membership
   entitlements: all under `docs/ai-context/`, routed by kind of work from
   [`AGENTS.md`](AGENTS.md) *Project context*.
 - **The Manual** — [`docs/manual/`](docs/manual/README.md), the human-facing
@@ -47,7 +47,7 @@ The documents below are the current truth, the product strategy first, and win o
 
 ## Product-specific skills
 
-- `overhype-design` — frontend work: components, pages, fact cards, meme
+- `overhype-design` — frontend work: components, pages, fact cards, Overhype
   layouts; brand tokens.
 - `overhype-implementation` — building an approved Overhype.me plan.
 - `overhype-plan-review` — the product lens handed to the shared

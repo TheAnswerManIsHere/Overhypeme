@@ -226,13 +226,15 @@ If an older release must run on production, first, before its daily run:
 3. **No evidence is handed over** while the older release runs. The holds come
    off once a compatible release is back and each case's files are checked.
 
-**The third: holds on AI Images** (Issue #2297, migration 0253). That migration
-stores the bare AI picture's kind as `ai_image`; a release older than it looks
-for the old kind, finds no hold on any AI Image, and shows pictures hidden after
-a report, an intimate-image request or a child-safety finding. Forward repair is
-the rule, and a release older than 0253 is never started, or resumed, on a
-database 0253 has converted: the deployment stays paused instead, the last resort
-in route 3 included. The migration's reverse is only for a publish cancelled
+**The third: holds on AI Images and Overhypes** (Issue #2297, migrations 0253
+and 0254). They store the bare AI picture's kind as `ai_image` and the finished
+item's as `overhype`, and 0254 renames its tables; a release older than 0253
+looks for the old kind, finds no hold on any AI Image, and shows pictures hidden
+after a report, an intimate-image request or a child-safety finding, and one
+older than 0254 finds none of its tables. Forward repair is
+the rule, and a release older than either is never started, or resumed, on a
+database it has converted: the deployment stays paused instead, the last resort
+in route 3 included. The migrations' reverses are only for a publish cancelled
 before the new release started
 ([`replit-environment.md`](../ai-context/replit-environment.md) has those steps).
 
@@ -335,7 +337,7 @@ the restore point is in it, while Stripe keeps the money.
    would hand it the restored data. If the deployment is paused and Replit
    will not publish to it, resume it and republish at once, accepting the
    minutes the damaging release runs again (never when the release is older
-   than migration 0253 and the database is not: route 1, the third behaviour). `unable to verify: whether a
+   than migration 0253 or 0254 and the database is not: route 1, the third behaviour). `unable to verify: whether a
    paused deployment can be published to; one look at the Republish page
    while paused settles it, and the fault afternoon's pause (Issue #1029)
    is where it is looked at.` What the damaging release writes to the

@@ -15,7 +15,7 @@
 
 ## Reactions
 
-One mechanism for every kind of item: a fact, a meme, an AI Image or a
+One mechanism for every kind of item: a fact, an Overhype, an AI Image or a
 comment (Issue #1625; migrations 0199, 0223 and 0225). The old thumbs
 rating and the meme/comment hearts are gone; there is one write route,
 `PUT /reactions/:targetType/:targetId` (`routes/reactions.ts`), body
@@ -38,12 +38,12 @@ rating and the meme/comment hearts are gone; there is one write route,
   count, an item's total and a creator's "reactions received" add up the
   reactions in every set. What ranks counts rows: a fact's `upvotes` (rows
   holding any of the five) and `downvotes` (rows holding 👎), from which
-  `score` and `wilson_score` are computed; a meme's or comment's
+  `score` and `wilson_score` are computed; an Overhype's or comment's
   `reaction_people`. An AI Image stores no people count, since nothing
   ranks it.
 - **Counts are recomputed in the write's own transaction.**
   `toggleReaction` locks the target, changes the row, credits the fact's
-  heat for a counted reaction on a fact, meme or AI Image (heat's unique
+  heat for a counted reaction on a fact, Overhype or AI Image (heat's unique
   index keeps that to one credit per person per item; 👎 and comment
   reactions heat nothing), then `refreshTargetCounts` recounts from the
   rows. It returns the person's whole resulting set, so any write corrects a
@@ -167,9 +167,9 @@ row written before 0232 keeps its stored message.
   counted, unread again only when the count grows; reactor ids stay in
   metadata and never leave the server; 👎 and comment reactions write
   nothing);
-- a fact's submitter, when someone else's meme from it goes public
+- a fact's submitter, when someone else's Overhype from it goes public
   (`recordMadeFromFact`, at creation or on a switch to public, once per
-  meme).
+  Overhype).
 
 **Hidden, removed, back on the site (increment 6b).** Written by the item
 status record's own writer, `settleItemStatus` in
@@ -179,7 +179,7 @@ that changed the item, so every hiding, removing and restoring path
 deactivated or reactivated) tells through one place. The occurrence is the
 status record's stretch, from when the public item was first hidden
 (`recorded_at`) to when the complete access rule shows it again:
-- the owner of a public fact, meme or AI Image: `content_hidden` (with the
+- the owner of a public fact, Overhype or AI Image: `content_hidden` (with the
   earliest hold's report category) or `content_removed` (an upheld report's
   category; a takedown or a deactivated fact carries none: an admin's note
   is never the reason; it links to Library, since a removed item cannot be

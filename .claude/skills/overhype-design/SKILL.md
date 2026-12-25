@@ -1,13 +1,13 @@
 ---
 name: overhype-design
-description: Use when building, editing, or styling any frontend for overhype.me — React components, pages, fact cards, meme layouts, modals, navigation, or UI copy (admin pages included, for copy). Defines brand tokens (colors, typography, spacing), component patterns, and anti-patterns to avoid.
+description: Use when building, editing, or styling any frontend for overhype.me — React components, pages, fact cards, Overhype layouts, modals, navigation, or UI copy (admin pages included, for copy). Defines brand tokens (colors, typography, spacing), component patterns, and anti-patterns to avoid.
 ---
 
 # overhype.me Design System
 
 ## Brand identity
 
-overhype.me is a personalized "impossible facts" meme platform. The aesthetic is **dark, cinematic, hyperbolic** — movie poster meets locker-room legend, not SaaS dashboard. Tagline: *"Where legends are made up."*
+overhype.me is a personalized "impossible facts" platform whose facts become Overhypes, captioned pictures. The aesthetic is **dark, cinematic, hyperbolic** — movie poster meets locker-room legend, not SaaS dashboard. Tagline: *"Where legends are made up."*
 
 The visual language exists to support hyperbole. Type should feel oversized and confident. Layouts should feel composed, not utilitarian. Spacing should be generous. The interface should feel like it takes itself seriously enough to be funny.
 
@@ -34,13 +34,13 @@ Never mix these roles. Body copy in Bebas reads as shouting; headlines in DM San
 LEGEND is framed as **identity acquisition**, not feature unlock. Visual treatment should reflect that:
 - Subtle, not gaudy. No gold gradients, no crowns, no sparkles.
 - A small mark or badge near the user's name is more powerful than a colored border around their content.
-- LEGEND-only affordances (e.g., private memes) should feel earned, not stamped.
+- LEGEND-only affordances (e.g., private Overhypes) should feel earned, not stamped.
 
 ## Component patterns
 
 **Fact cards** — the atomic unit. Hierarchy: personalized fact text (Bebas, large, dominant) → attribution / personalization context → engagement row (vote, comment icon, share). Tapping the comment icon expands the card in place to show top 2–3 comments + quick reply. The detail page remains canonical for full threads.
 
-**Meme grid** — visual-first. Image dominates; text overlay is the meme. Default sort is Wilson-score ranking; sort controls visible but secondary.
+**Overhype grid** — visual-first. Image dominates; text overlay is the joke. Default sort is Wilson-score ranking; sort controls visible but secondary.
 
 **Pronoun tokens in admin/edit views** — the five tokens (`{SUBJ}`, `{OBJ}`, `{POSS}`, `{POSS_PRO}`, `{REFL}`) and verb-conjugation pairs (`{singular|plural}`) should render as styled inline pills, not raw text. Three-pronoun preview is the confirmation pattern.
 
@@ -71,6 +71,6 @@ LEGEND is framed as **identity acquisition**, not feature unlock. Visual treatme
 Before designing a new component, study the existing ones:
 - `tailwind.config.js` (or `.ts`) — authoritative source for tokens
 - Existing fact card component — pattern to extend, not reinvent
-- Existing meme grid — for image-first layout reference
+- Existing Overhype grid — for image-first layout reference
 
 **If a token, font, or pattern in this doc conflicts with the Tailwind config or an existing shipped component, the shipped code wins — update this doc rather than the code.**

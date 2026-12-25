@@ -116,7 +116,7 @@ export const MEMBER_HELP_SEARCH_INDEX: MemberHelpSearchEntry[] = [
     "doc": "finding-facts",
     "section": "whats-in-my-library",
     "sectionTitle": "What's in my Library?",
-    "text": "What's in my Library? Your Library holds everything you've made, liked and saved, with one tab for each kind of thing. Open your Library from the main menu. The tabs are: My AI Images : pictures of you, a friend or your pet drawn into a fact. My Memes : memes you've made. A Private label marks a private one. My Photos : photos you've uploaded, ready to reuse. The one marked Profile is your profile picture. Liked Facts , Submissions , Search History and Recently Deleted . You need to be signed in to see your Library. It also links to your public page, and has a Submit a Fact button."
+    "text": "What's in my Library? Your Library holds everything you've made, liked and saved, with one tab for each kind of thing. Open your Library from the main menu. The tabs are: My Overhypes : the Overhypes you've made: a fact's words on a picture. A Private label marks a private one. My AI Images : pictures of you, a friend or your pet drawn into a fact, before any words go on. My Photos : photos you've uploaded, ready to reuse. The one marked Profile is your profile picture. Liked Facts , Submissions , Search History and Recently Deleted . You need to be signed in to see your Library. It also links to your public page, and has a Submit a Fact button."
   },
   {
     "doc": "finding-facts",
@@ -128,13 +128,13 @@ export const MEMBER_HELP_SEARCH_INDEX: MemberHelpSearchEntry[] = [
     "doc": "finding-facts",
     "section": "what-is-recently-deleted",
     "sectionTitle": "What is Recently Deleted?",
-    "text": "What is Recently Deleted? When you delete a meme, photo or AI Image it moves here first, out of sight of everyone else. Choose Restore to bring it back, or Delete to remove it for good, which can't be undone."
+    "text": "What is Recently Deleted? When you delete an Overhype, photo or AI Image it moves here first, out of sight of everyone else. Choose Restore to bring it back, or Delete to remove it for good, which can't be undone."
   },
   {
     "doc": "finding-facts",
     "section": "what-is-the-activity-feed",
     "sectionTitle": "What is the Activity feed?",
-    "text": "What is the Activity feed? Your Activity feed tells you what happened to what you sent us and to the things you made: a fact or comment approved or declined (with any note from the team), a report you made received and decided, people reacting to your fact, meme or AI Image, someone commenting on your fact, someone making a meme from your fact, your fact, meme or AI Image hidden while we review a report about it, removed, or back on the site, and the fact behind your AI Image taken off the site or put back. Reactions are grouped per item per day and never say who reacted. Unread updates are marked, and Mark all read clears them. Open it from Activity in the main menu. Some items in your Library may say Hidden while we review a report . See Reporting something for what that means."
+    "text": "What is the Activity feed? Your Activity feed tells you what happened to what you sent us and to the things you made: a fact or comment approved or declined (with any note from the team), a report you made received and decided, people reacting to your fact, Overhype or AI Image, someone commenting on your fact, someone making an Overhype from your fact, your fact, Overhype or AI Image hidden while we review a report about it, removed, or back on the site, and the fact behind your AI Image taken off the site or put back. Reactions are grouped per item per day and never say who reacted. Unread updates are marked, and Mark all read clears them. Open it from Activity in the main menu. Some items in your Library may say Hidden while we review a report . See Reporting something for what that means."
   },
   {
     "doc": "facts",
@@ -590,7 +590,7 @@ export const MEMBER_HELP_SEARCH_INDEX: MemberHelpSearchEntry[] = [
     "doc": "contacting-us",
     "section": "which-topic-should-i-choose",
     "sectionTitle": "Which topic should I choose?",
-    "text": "Which topic should I choose? Pick the closest match: My account , Billing or membership , Something isn't working , A fact, meme or comment , or Something else . It helps your message reach the right person, and you can't get it wrong."
+    "text": "Which topic should I choose? Pick the closest match: My account , Billing or membership , Something isn't working , A fact, Overhype or comment , or Something else . It helps your message reach the right person, and you can't get it wrong."
   },
   {
     "doc": "contacting-us",

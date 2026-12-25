@@ -233,15 +233,15 @@ describe("account deletion, increment 5b", () => {
   it("the emails say what is hidden, and an unfinished sign-up is told why it is going", () => {
     const scheduled = buildAccountDeletionScheduledEmail(new Date(Date.now() + 14 * DAY), "https://example.test/account/deletion");
     assert.ok(!scheduled.text.includes("your content is hidden"));
-    assert.ok(scheduled.text.includes("Overhypes, photos and images are hidden"));
+    assert.ok(scheduled.text.includes("memes, photos and images are hidden"));
     const unfinished = buildUnfinishedAccountDeletionEmail(new Date(Date.now() + 14 * DAY), "https://example.test/account/deletion");
     assert.ok(unfinished.text.includes("never finished setting it up"));
     assert.match(unfinished.text, /^https:\/\/example\.test\/account\/deletion$/m, "the keep link stands on its own line");
     assert.ok(unfinished.html?.includes("Keep My Account"));
     const keptUnfinished = buildAccountDeletionCancelledEmail("https://example.test", { unfinished: true });
     assert.ok(keptUnfinished.text.includes("Finish setting up"), "a kept unfinished sign-up is sent to set-up");
-    assert.ok(!keptUnfinished.text.includes("Overhypes, photos and images are back"));
+    assert.ok(!keptUnfinished.text.includes("memes, photos and images are back"));
     assert.match(keptUnfinished.text, /^https:\/\/example\.test\/onboard$/m);
-    assert.ok(buildAccountDeletionCancelledEmail("https://example.test").text.includes("Overhypes, photos and images are back"));
+    assert.ok(buildAccountDeletionCancelledEmail("https://example.test").text.includes("memes, photos and images are back"));
   });
 });

@@ -3,7 +3,7 @@
 > How you actually turn a fact into a meme — with your own photo as its
 > background — and what's true underneath.
 >
-> Deep spec: [`meme-and-video-studio.md`](../ai-context/meme-and-video-studio.md).
+> Deep spec: [`overhype-studio.md`](../ai-context/overhype-studio.md).
 > Related: [`5-visual-pipeline.md`](./5-visual-pipeline.md) (the image
 > machinery moderation uses), [`10-payments-and-membership.md`](./10-payments-and-membership.md)
 > (what [Legendary](../ai-context/glossary.md#legendary) unlocks).
@@ -103,7 +103,7 @@ content on Overhype.me is stored, and the recipe points at it.
 
 ## Going deeper
 
-- Spec: [`meme-and-video-studio.md`](../ai-context/meme-and-video-studio.md)
+- Spec: [`overhype-studio.md`](../ai-context/overhype-studio.md)
   — the exact routes, the recipe/`imageSource` shape, tier-gate specifics,
   and the storage layout.
 - Related: [`5-visual-pipeline.md`](./5-visual-pipeline.md) (the image

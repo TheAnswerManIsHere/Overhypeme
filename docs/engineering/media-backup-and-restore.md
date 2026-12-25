@@ -11,7 +11,7 @@ The decision behind it is in
 | What | Primary protection | Portable copy |
 |---|---|---|
 | The database | Replit's point-in-time restore (7 days) and daily scheduled backups, both switched on by David in the Database tool | A `pg_dump` inside every pair |
-| Stored media (photos, meme images, AI images) | The **backup bucket**: every state a pair needs, plus every state destroyed by a delete or an access change | — |
+| Stored media (photos, Overhype images, AI images) | The **backup bucket**: every state a pair needs, plus every state destroyed by a delete or an access change | — |
 | Child-safety evidence (`restricted/`) | Its own preservation and retention ([`legal-safety-moderation.md`](../ai-context/legal-safety-moderation.md)) | **Never** copied to the backup |
 
 Dev and production share **one** storage bucket, so everything here that writes

@@ -14,7 +14,7 @@
  * font string is spelled for it.
  *
  * @purpose The shared Overhype drawing routine and its caption segmentation, called by the builder's live preview and the server's Overhype renderer so a saved Overhype is drawn exactly as its preview was.
- * @subsystem Overhype-studio
+ * @subsystem overhype-studio
  */
 import { BRAND_ORANGE } from "./brandTokens";
 import { DEFAULT_CAPTION_FONT_ID } from "./captionFonts";

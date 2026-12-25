@@ -11,7 +11,7 @@ path: `generateImagePromptPlan()` (OpenAI planner) + `compileForSubjectRenderMod
 
 - Fact page "Runtime Compiled Prompt Preview" → `POST /admin/image-prompt/preview`
   (adminImagePrompt.ts) → `assembleImagePromptForPreview()`.
-- Production meme generator → imagePromptJobs.ts → calls the two underlying
+- Production Overhype generator → imagePromptJobs.ts → calls the two underlying
   functions directly (uses the REAL user identity via `resolveAttemptIdentity`,
   not the test identity).
 

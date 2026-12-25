@@ -138,7 +138,7 @@ Dynamic redirect rules (`http_request_dynamic_redirect` phase), in order:
 
 | Setting | Value | Why |
 | --- | --- | --- |
-| Cache level | aggressive (standard) | Default. Google's front end rewrites every origin `public` to `private`, so Cloudflare's own caching never applies. The worker caches public meme images, Overhype images and OG shells itself, for five minutes, when the origin declares them public (below; Issue #596). |
+| Cache level | aggressive (standard) | Default. Google's front end rewrites every origin `public` to `private`, so Cloudflare's own caching never applies. The worker caches public Overhype images, AI Images' pictures and OG shells itself, for five minutes, when the origin declares them public (below; Issue #596). |
 | Browser cache TTL | 14400 s | Default, no dependency. |
 | Rocket Loader | off | It rewrites script tags; the web CSP would refuse it. |
 | Development mode | off | — |
@@ -162,13 +162,13 @@ Dynamic redirect rules (`http_request_dynamic_redirect` phase), in order:
 | --- | --- | --- |
 | Email Address Obfuscation | **off** (changed from on) | It injects a script into pages with an address in them, which the web CSP would refuse once enforced (increment 3f). |
 | Server-side excludes | on | Default, no dependency. |
-| Hotlink protection | off | Shared meme images must load anywhere. |
+| Hotlink protection | off | Shared Overhype images must load anywhere. |
 
 ## Workers: `overhype-og-router`
 
 Source `cloudflare/og-router/`, last deployed 2026-11-20.
 
-- **Routes:** `overhype.me/m/*`, `overhype.me/o/*`, `overhype.me/facts/*` and `overhype.me/@*` (a crawler gets the OG shell from `/api/og/m/:slug`, `/api/og/o/:slug`, `/api/og/facts/:id` or `/api/og/creators/:handle`, a fact's carrying the recipient its link names and never edge-cached, a creator's never cached at all; a person gets the app; `@*` since launch Phase 6, increment 5, and live only once the worker is redeployed), `overhype.me/api/memes/*`, `overhype.me/api/overhypes/*` and `overhype.me/api/og/*`. Meme images, Overhype images and OG shells are served without Google's `GAESA` cookie, from the worker's own five-minute edge cache when the origin declares them public in `X-Origin-Cache-Control` (`cloudflare/og-router/README.md`, *The edge cache*). Other paths under these routes pass through.
+- **Routes:** `overhype.me/o/*`, `overhype.me/i/*`, `overhype.me/facts/*` and `overhype.me/@*` (a crawler gets the OG shell from `/api/og/o/:slug`, `/api/og/i/:slug`, `/api/og/facts/:id` or `/api/og/creators/:handle`, a fact's carrying the recipient its link names and never edge-cached, a creator's never cached at all; a person gets the app; `@*` since launch Phase 6, increment 5, and live only once the worker is redeployed), `overhype.me/api/overhypes/*`, `overhype.me/api/overhypes/*` and `overhype.me/api/og/*`. Overhype images, Overhype images and OG shells are served without Google's `GAESA` cookie, from the worker's own five-minute edge cache when the origin declares them public in `X-Origin-Cache-Control` (`cloudflare/og-router/README.md`, *The edge cache*). Other paths under these routes pass through.
 - **Schedule:** `23 9 * * *`. Once a day the worker POSTs `MAINTENANCE_URL` = `https://overhypeme.replit.app/api/jobs/maintenance` with the `CRON_SECRET` secret in `x-cron-secret`. It calls Replit's own address on purpose, so the country rule and Cloudflare's origin timeout do not apply. That relies on the origin exposure below.
 - **Bindings:** `CRON_SECRET` (secret text), `MAINTENANCE_URL` (plain text).
 - **Observability:** logs on and persisted. Query strings are not redacted; the worker's routes carry no secrets in them.
@@ -228,7 +228,7 @@ Each setting the product depends on, proven from outside or on the origin
 | TLS 1.1 refused | `curl --tls-max 1.1 https://overhype.me/` | exit 35 (handshake refused); with TLS 1.2: 200 |
 | `CF-IPCountry` reaches the app | the edge's own view: `/cdn-cgi/trace` → `loc=US`; at the app, a signed-in `GET /api/auth/onboarding` reading `marketingDefault: true` from the US | edge proven; the app read is part of David's signed-in walk on the real origin (Issue #1306) |
 | The rate-limit rule refuses past its threshold, on every path spelling | `node scripts/check-cloudflare.mjs --burst`: GETs to `/api/render-download` every 250 ms until refused, then `/api/render-preview`, `/api/render-preview/`, `/api/render-download`, `/api/render-download/`, `/api/Render-Download` inside the block | each refused with Cloudflare's 429 (`retry-after: 10`; body `error code: 1015` to curl, Cloudflare's error-1015 page to Node); `check:cloudflare: Cloudflare matches docs/cloudflare-configuration.md.` |
-| A crawler is served the OG shell | `curl -A "Twitterbot/1.0" https://overhype.me/m/<slug>` | the shell (`<meta property="og:url" …>` and no `id="root"`); a Chrome user agent gets the app (`<div id="root">` and no `og:url`, 200). Not `og:site_name`: the app's own `index.html` carries it since launch Phase 17, increment 7 (Issue #1931) |
+| A crawler is served the OG shell | `curl -A "Twitterbot/1.0" https://overhype.me/o/<slug>` | the shell (`<meta property="og:url" …>` and no `id="root"`); a Chrome user agent gets the app (`<div id="root">` and no `og:url`, 200). Not `og:site_name`: the app's own `index.html` carries it since launch Phase 17, increment 7 (Issue #1931) |
 | HSTS counted on the apex | see *HSTS* | web path 1 (Replit's); API path 2 until the publish carrying 3e, then 1 |
 | A Turnstile challenge completes on `overhype.me` | the support page in a real browser | David's browser; a headless browser here cannot reach `challenges.cloudflare.com` (Issue #1306) |
 | The geography rule refuses a blocked country | `https://overhype.me/?geo-probe=gb` fetched from a UK address (Firecrawl, `location: GB`) | final URL `https://overhype.me/unavailable`, 200, "Overhype.me isn't available where you are" |

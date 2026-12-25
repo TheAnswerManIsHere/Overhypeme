@@ -7,7 +7,7 @@
  * tree, where tests run, found the font and looked fine.
  *
  * @purpose Proves the renderer's built-layout font path points at a file the build copies (under src/assets), that the source-tree path finds the same file, and that Anton actually registers so captions do not fall back to a system face.
- * @subsystem Overhype-studio
+ * @subsystem overhype-studio
  */
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";

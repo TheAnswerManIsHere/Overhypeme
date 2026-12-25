@@ -10,7 +10,7 @@
 ## Current product bet
 
 Overhype.me is **pre-launch**, betting on a **personalized impossible-facts →
-meme** loop. **Launch is now defined**, in checkable terms, in
+Overhype** loop. **Launch is now defined**, in checkable terms, in
 [`launch-definition.md`](./launch-definition.md): the feature set, the cuts,
 the readiness criteria and the four stages (Seed → Soft launch → Full launch
 US → Full launch Global). The phased programme that makes it true is #628.
@@ -149,20 +149,20 @@ being an admin. (The `tester` overlay was retired from the launch scope on
 
 **Tier privileges are an upsell surface, not just plumbing** (David,
 2026-08-11). Withholding a capability from lower tiers and unlocking it on
-upgrade is a deliberate conversion lever — private memes are the worked
+upgrade is a deliberate conversion lever — private Overhypes are the worked
 example (custom avatars were, until David made a member's own photo their
 picture for everyone on 2026-11-23, Issue #849; [the rule](accounts-and-auth.md#a-members-picture)). Such privileges must be **enforced
 server-side**, not merely hidden in the UI, or the incentive is decorative.
 
 **The client is told what it may do; it never derives it.** A client that
 re-derives permissions from a role will eventually disagree with the server —
-that divergence published a private meme (PR #402) and is the defect class
+that divergence published a private Overhype (PR #402) and is the defect class
 this direction exists to close.
 
 **Settled and not to be re-litigated per increment:** the union semantics
 above; "view as user" normalizing to `registered` so a preview is faithful,
 while console access ignores the toggle; admins may *view* any ordinary
-content (a meme, a fact, a comment) but not *act* on content they don't own
+content (an Overhype, a fact, a comment) but not *act* on content they don't own
 outside their granted moderation/operational privileges — this is about
 ownership on user-generated content, never a viewing right, and it does not
 touch or loosen the moderation privileges that already let an admin approve,
@@ -194,13 +194,13 @@ loop are launch-critical** (sharing polish was deferrable).
 - The scripted-verification build first; every later phase ships with its
   mechanical checks scripted.
 - The loop, rebuilt properly: personalisation, sharing by every modality,
-  "make this about you" on every shared meme page, Open Graph previews for
-  meme and fact pages, public creator pages, reactions and heat.
+  "make this about you" on every shared Overhype page, Open Graph previews for
+  Overhype and fact pages, public creator pages, reactions and heat.
 - Moderation speed & tooling (cut reviewer toil), with the required
   gate of a male example per gag (female and pet optional,
   [decision](./decisions.md#2026-11-28--overhypes-an-ai-picture-is-made-from-the-fact-page-has-its-own-shareable-page-and-a-gag-needs-only-its-male-example-issues-1345-1346)), up to three gags per fact, and finished speech
   bubbles.
-- Render/enrichment quality (memes that land the joke; robust versioned
+- Render/enrichment quality (Overhypes that land the joke; robust versioned
   refresh; clean stale-render handling); prompt tuning on the two settled
   engines ([decisions.md](./decisions.md#2026-11-11--the-engines-are-settled-prompts-are-tuned-not-engines-re-run)).
 - The safety, legal and compliance package; spend controls; security

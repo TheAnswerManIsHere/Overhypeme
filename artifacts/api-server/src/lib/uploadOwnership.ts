@@ -1,6 +1,6 @@
 /**
  * @purpose The one answer to "may this account build an image from this upload" (and, for an AI picture, "from this picture of theirs"): the upload's metadata row must exist, be live, and belong to the account. Used wherever the server reads a user-named upload into an image it makes, the render routes and saving an Overhype, so no route can pull bytes the caller does not own.
- * @subsystem Overhype-studio
+ * @subsystem overhype-studio
  */
 import { rowNotRestricted } from "./reports/restrictions";
 import { db } from "@workspace/db";

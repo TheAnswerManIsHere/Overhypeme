@@ -13,7 +13,7 @@
  *   missing-glyph box.
  *
  * @purpose Proves the name rule's letters equal those derived from the shipped caption fonts, and that every admitted character and its uppercase renders as a real glyph in every caption face.
- * @subsystem Overhype-studio
+ * @subsystem overhype-studio
  */
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";

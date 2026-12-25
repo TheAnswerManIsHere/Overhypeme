@@ -15,7 +15,7 @@
  * letters are derived from these files (`artifacts/api-server/scripts/derive-name-letters.ts`).
  *
  * @purpose The shared list of caption fonts — id, label, internal family, file and fixed weight — read by the Overhype builder's pickers and preview, the render request schema and the server renderer.
- * @subsystem Overhype-studio
+ * @subsystem overhype-studio
  */
 
 export interface CaptionFont {

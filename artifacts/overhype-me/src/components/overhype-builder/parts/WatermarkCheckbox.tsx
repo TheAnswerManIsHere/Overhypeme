@@ -1,6 +1,6 @@
 /**
  * @purpose "Include Overhype.me watermark" (decisions.md 2026-11-25; Q41, plan docs/plans/PLAN_OVERHYPE_WHO_2.md): ticked every time an Overhype or an AI Image is started; a member with `remove_watermark` may untick it; anyone else sees it ticked and locked, with a LEGENDARY button beside it that opens the offer for the thing being made (Phase 17, increment 5; F11, F47). The server decides; this only asks. "Made with AI" is not a choice and has no control.
- * @subsystem Overhype-studio
+ * @subsystem overhype-studio
  */
 import { Lock } from "lucide-react";
 import { HelpTip } from "@/components/help/HelpTip";

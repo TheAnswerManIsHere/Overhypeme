@@ -199,8 +199,8 @@ takes over half a second there. The draft's order is the visitor's own answer,
 then what the account or browser holds, then what the name suggests
 (`identityDraft.ts`). When to ask lives in
 `artifacts/overhype-me/src/lib/identity.ts`, read through
-`artifacts/overhype-me/src/hooks/use-identity-gate.ts` (#719). A shared meme
-(`/m/:slug`), a shared AI Image (`/i/:slug`, launch Phase 6, Q14) and a fact
+`artifacts/overhype-me/src/hooks/use-identity-gate.ts` (#719). A shared Overhype
+(`/o/:slug`), a shared AI Image (`/i/:slug`, launch Phase 6, Q14) and a fact
 page (`/facts/:id`, Issue #1731) are the content-first landings: the first
 landing shows the content before asking. A creator's page (`/@handle`) always
 shows first and asks only when the visitor acts there, and Pricing never asks
@@ -209,7 +209,7 @@ shows first and asks only when the visitor acts there, and Pricing never asks
 The page's `h1` is screen-reader only and names the open tab ("G.O.A.T
 facts"), so a tab switch's route focus lands on it.
 
-## The meme, Overhype and fact pages: main buttons always on screen
+## The Overhype, AI Image and fact pages: main buttons always on screen
 
 [`PLAN_BUTTONS_IN_VIEW.md`](../plans/PLAN_BUTTONS_IN_VIEW.md), Issue #2286.
 
@@ -258,20 +258,20 @@ facts"), so a tab switch's route focus lands on it.
 **Global search is one read, `GET /search`** (`artifacts/api-server/src/routes/search.ts`,
 `artifacts/api-server/src/lib/globalSearch.ts`; plan `docs/plans/PLAN_SEARCH_AND_FILTER.md` §4,
 increment 4): given `q` and optionally one `type` (`facts`, `creators`,
-`tags`, `memes`, `ai-images`), it returns per type a page of matches, the
+`tags`, `overhypes`, `ai-images`), it returns per type a page of matches, the
 total, and the offset of the next page (`limit` at most 24; any offset, so a type
 pages to its end). The nav's suggestions and the results page both call it, so a
 suggestion never shows what results would not. It is **public-only for every
 caller**, owners and admins included: facts pass `factPublic()`, creators
-`publicPageShown()`, memes `publiclyListable`, AI Images `aiImageListable()`
+`publicPageShown()`, Overhypes `publiclyListable`, AI Images `aiImageListable()`
 (which adds the fact's `factPublic()` and leaves out an AI Image once a finished
 Overhype has been made from it, `used_in_overhype_at`; as `artifacts/api-server/src/lib/creators.ts` does), and tags
 are those carried by at least one public fact — a total counts nothing its
-rows would not show. Memes and AI Images match their fact's words only, never
+rows would not show. Overhypes and AI Images match their fact's words only, never
 a saved caption or a subject's name (David, Q8 part 1). Order within a type,
 each ending on an id: facts where every word starts a word before a mid-word
 match, then Wilson; creators whose handle starts with the first word first,
-then by handle; tags by prefix, then public fact count; memes and AI Images
+then by handle; tags by prefix, then public fact count; Overhypes and AI Images
 newest first. A query with no words (blank, or only `#`) matches nothing.
 Unauthenticated, under the global limiter, `no-store`, `q` at most 100
 characters; `phase6.privacyRule.test.ts` covers it per kind, state and
@@ -312,19 +312,19 @@ history (`artifacts/api-server/src/lib/credits/statement.ts`, lines kept by the 
 only after the running balances are computed, so a kept line shows the same
 balance after it and the account balance never moves). Per list:
 - **Library** (`artifacts/api-server/src/lib/myContent.ts`, `artifacts/api-server/src/lib/myLiked.ts`, `artifacts/api-server/src/lib/mySubmissions.ts`):
-  AI Images match their fact's words and the subject's name; Memes their saved
-  caption, name included, or for a meme with none, the fallback caption (fact
+  AI Images match their fact's words and the subject's name; Overhypes their saved
+  caption, name included, or for an Overhype with none, the fallback caption (fact
   words, and the owner's name where the fact has a name placeholder); Liked is
   its own paged read (`GET /users/me/liked`, in the order the facts were first
   reacted to: a changed reaction keeps its place) over fact words and tags; Submissions match submitted words (placeholders dropped, every
   word counted), hashtags and the owner's comments; Recently deleted filters
   before its 200 cap on the kind label shown ("Photo", "Generated image",
-  "Meme") and each item's words, never a storage path or an id. These are the
+  "Overhype") and each item's words, never a storage path or an id. These are the
   owner's lists, so names match (David, Q8 part 2). An item hidden while a report is
   reviewed shows as a placeholder, so none of its words match; it stays in the
   unfiltered list, and in Recently deleted its kind label still matches.
 - **Creator pages** (`artifacts/api-server/src/lib/creators.ts`, `GET /creators/:handle/:kind?q=`):
-  a public surface, so memes and AI Images match their fact's words only, never
+  a public surface, so Overhypes and AI Images match their fact's words only, never
   the name of whoever they are about (Q8 part 1); facts their words and tags.
   Each list keeps `publiclyListable` / `aiImageListable` / `factPublic`; the filter only narrows.
 - **Activity** (`artifacts/api-server/src/routes/activity.ts`): exactly the words each card
@@ -394,9 +394,9 @@ Now, by heat.
 **The one public per-person page is the creator page, `/@handle`**
 (`pages/CreatorPage.tsx`, `api-server/src/lib/creators.ts`; launch Phase 6,
 increment 5): a header (name, chosen pronouns, member since, counts,
-reactions received) and lists of that person's **public** memes, AI Images
+reactions received) and lists of that person's **public** Overhypes, AI Images
 and approved facts. Nothing private appears there, and there is no
-`/u/:id` route. A public meme's permalink is also viewable by anyone who
+`/u/:id` route. A public Overhype's permalink is also viewable by anyone who
 has it. What exists only for the owner is the **whole** collection,
 private items included, via `/library`.
 
@@ -405,11 +405,11 @@ hard-gated to the signed-in owner (`Profile.tsx:748-754`) — identity,
 sign-in methods/password, Stripe checkout confirmation, the subscription
 panel. It is not a "what this user made" surface.
 
-**"What's visible" — submitted facts, memes, activity — lives on a
+**"What's visible" — submitted facts, Overhypes, activity — lives on a
 separate page, `/library`** (`Library.tsx`), also hard-gated to the
-signed-in owner. Tabs, in order: My AI Images (the default, opened by
-`/library` with no `?tab=`), My Memes, My
-Photos (`?tab=photos`; the old `?tab=images` still opens it), Liked Facts,
+signed-in owner. Tabs, in order: My Overhypes (the default, opened by
+`/library` with no `?tab=`; `?tab=overhypes`), My AI Images (`?tab=ai-images`), My
+Photos (`?tab=photos`), Liked Facts,
 Submissions, Search History, Recently Deleted (David, 2026-12-01). The
 Activity feed (`/activity`) is not a Library tab: it is the fourth link in
 the top navigation (`PrimaryNav.tsx`), right after Library (David, 2026-12-02). **This is entirely self-view; another person's public work is on their
@@ -428,32 +428,32 @@ A pending review's reason and note are a moderator's draft and are never
 returned (plan `PLAN_LIBRARY_SUBMISSIONS.md`).
 
 **`Profile.tsx` has no tabs.** The tab UI moved to `Library.tsx`; the
-dead tab state, the Images, AI-images and Memes queries it left behind and
-the never-shown Memes count were deleted in launch Phase 4, removal 7
+dead tab state, the Images, AI-images and Overhypes queries it left behind and
+the never-shown Overhypes count were deleted in launch Phase 4, removal 7
 (ledger [`docs/retired/README.md`](../retired/README.md)).
 
-**Private-meme visibility keeps a private item off the creator page**
+**Private-Overhype visibility keeps a private item off the creator page**
 (its lists use the same public-listing rule below) — it gates `/library`'s "My
-Memes" tab implicitly (a user only ever sees their own), and it's enforced
-via one rule for memes and AI Images alike, `artifacts/api-server/src/lib/memeVisibility.ts`
+Overhypes" tab implicitly (a user only ever sees their own), and it's enforced
+via one rule for Overhypes and AI Images alike, `artifacts/api-server/src/lib/overhypeVisibility.ts`
 (launch Phase 6, increment 1): `itemAccess()` decides per item (viewable,
-private, removed, not found) from its audience (`canViewMeme()`: public, or
-owner, or admin), its liveness and, for a meme, its moderation `status`
+private, removed, not found) from its audience (`canViewOverhype()`: public, or
+owner, or admin), its liveness and, for an Overhype, its moderation `status`
 (anything but `live` is not found to everyone, admins included, so a viewable public answer is the same for every viewer and safe to cache by address); `itemByteAccess()` is its form for the image and file paths (a removed item to its owner alone, uncached); `publiclyListable()` is the same
-rule as the WHERE clause every public listing uses. Every meme-resolving
-surface goes through it: the meme detail JSON, the rendered image, the file
-read straight from `/storage/objects` (a private or held meme's legacy file
+rule as the WHERE clause every public listing uses. Every Overhype-resolving
+surface goes through it: the Overhype detail JSON, the rendered image, the file
+read straight from `/storage/objects` (a private or held Overhype's legacy file
 included, whatever ACL it was written with), the OG shell,
 share-copy/share-intents, the heart toggle `POST /memes/:id/heart` (#375,
-PR #1143), and the fact's public meme listing. The suite
+PR #1143), and the fact's public Overhype listing. The suite
 `__tests__/phase6.privacyRule.test.ts` proves it on each, by kind, audience,
-state and viewer, and fails when a new route file reads memes or AI Images
-without being added to it. The meme detail JSON is the one surface
-that tells a non-viewer anything: a live private meme answers 403
-`{ private: true }`, and the meme page shows "This meme is private", with
-a Sign in button for a signed-out visitor in case the meme is theirs
+state and viewer, and fails when a new route file reads Overhypes or AI Images
+without being added to it. The Overhype detail JSON is the one surface
+that tells a non-viewer anything: a live private Overhype answers 403
+`{ private: true }`, and the Overhype page shows "This Overhype is private", with
+a Sign in button for a signed-out visitor in case the Overhype is theirs
 (#591; David, 2026-11-21). Every other surface still answers a non-viewer
-as if the meme did not exist.
+as if the Overhype did not exist.
 
 ## OG cards
 
@@ -461,30 +461,30 @@ Two-part system: a Cloudflare Worker for bot routing, an Express shell
 route for the actual HTML.
 
 - **Worker** (`cloudflare/og-router/src/index.ts`) — for
-  `GET/HEAD /m/:slug` and `/i/:slug`, checks the UA (`isbot` package);
+  `GET/HEAD /o/:slug` and `/i/:slug`, checks the UA (`isbot` package);
   non-bots pass through untouched to the SPA. Bot UAs get the shell from
-  `/api/og/m/:slug` or `/api/og/o/:slug` on the same origin, served through
-  the edge cache and marked `Vary: User-Agent`. Meme images, AI Images' pictures
+  `/api/og/o/:slug` or `/api/og/i/:slug` on the same origin, served through
+  the edge cache and marked `Vary: User-Agent`. Overhype images, AI Images' pictures
   and OG shells lose Google's `GAESA` cookie and are kept at the edge for
   five minutes when the origin declares them public (Issue #596;
   `cloudflare/og-router/README.md`, *The edge cache*).
-- **Shell route** `GET /og/m/:slug` (`og.ts:130-265`) emits `og:*`/
+- **Shell route** `GET /og/o/:slug` (`og.ts:130-265`) emits `og:*`/
   `twitter:*` meta tags plus a `<meta http-equiv="refresh">` redirect to
-  `/m/:slug` for a human who lands there directly.
+  `/o/:slug` for a human who lands there directly.
 
-**The OG image is the meme's own rendered image, not a separate
-asset** — `meme.imageUrl` is literally `/memes/${slug}/image`, the same
+**The OG image is the Overhype's own rendered image, not a separate
+asset** — `overhype.imageUrl` is literally `/overhypes/${slug}/image`, the same
 URL the SPA uses to display it (`app.ts:85-89`'s own comment: "the actual
 og:image").
 
 **Privacy is enforced before any OG content is built** —
-`itemAccess(meme, req)` answers a non-viewer before the removed branch
-specifically so a private meme's existence can't be inferred from
+`itemAccess(overhype, req)` answers a non-viewer before the removed branch
+specifically so a private Overhype's existence can't be inferred from
 404-vs-410, and the private-meme fallback is `Cache-Control: no-store` so
 Cloudflare never publicly caches a should-be-private card. An owner or admin
-who can view a private meme gets its rich card, also `no-store`, never
+who can view a private Overhype gets its rich card, also `no-store`, never
 declared public. A soft-deleted
-meme returns `410` with a generic card leaking none of the removed
+Overhype returns `410` with a generic card leaking none of the removed
 content.
 
 **AI Images too (plan `docs/plans/PLAN_PHASE7_OVERHYPES.md` §2).** The worker
@@ -492,11 +492,11 @@ sends crawlers of `/i/:slug` to `GET /api/og/o/:slug` (`cloudflare/og-router/src
 which gives a rich card only to a **public, live** AI Image and the generic
 not-found card, `no-store`, to everything else, the same whether private,
 deleted or missing. Its image is `/api/ai-images/:slug/image`, cookie-stripped
-and edge-cached by the worker like a meme's. Worker changes take effect at
+and edge-cached by the worker like an Overhype's. Worker changes take effect at
 the next production publish and `pnpm worker:deploy` (David's), in that
 order.
 
-**Scope is meme and AI Image permalinks only.** Neither the worker nor the shell route
+**Scope is Overhype and AI Image permalinks only.** Neither the worker nor the shell route
 handles `/facts/:id`, `/search`, or the
 homepage — `index.html` has zero `og:*`/`twitter:*` tags of any kind, so
 sharing any non-meme URL produces no rich preview at all, not even a
@@ -533,18 +533,18 @@ left with no writer, went in removal 11 (migration 0110; same ledger).
    Every share action also fires `POST /facts/:id/share` to bump
    `factsTable.shareCount` (rate-limited).
 
-2. **`MemeShareModal`, for a meme or an Overhype** (from its page and from
+2. **`OverhypeShareModal`, for an Overhype or an AI Image** (from its page and from
    its owner's tiles), separate by design: the item is the same for everyone,
    so nobody is named. Both dialogs draw the one set of choices,
    `components/share/ShareOptions.tsx`, and `shareChoices.ts` alone decides
    which and in what order, from the device and the browser
    ([`PLAN_SHARING.md`](../plans/PLAN_SHARING.md)).
-   - **On a phone or tablet with a share sheet**, a meme or an Overhype offers
+   - **On a phone or tablet with a share sheet**, an Overhype or an AI Image offers
      Send the link and Share the picture, each opening the phone's sheet, then
      Copy link and email; a fact offers the same without the picture. No
      network buttons.
    - **Everywhere else** the list is Copy link, the five networks, email,
-     Download for a meme or an Overhype, and last, where the browser has a
+     Download for an Overhype or an AI Image, and last, where the browser has a
      sheet, More options. An iPhone browser with no sheet gets no Facebook
      button: it opens an empty post there.
    - **Download in Share is for anyone who may share the item**, signed out
@@ -570,9 +570,9 @@ left with no writer, went in removal 11 (migration 0110; same ledger).
      Which app took it can't be known.
 
 3. **`PostCreateShareScreen`** — deleted in launch Phase 4 with the legacy
-   meme studio, its only mounter
+   Overhype studio, its only mounter
    ([`decisions.md`](./decisions.md#2026-10-22--the-legacy-meme-studio-is-deleted-the-user-generate-route-survives-photo-only-until-pulid-goes)). The
-   wizard sends a saved meme to its permalink, where `MemeShareModal` is the
+   wizard sends a saved Overhype to its permalink, where `OverhypeShareModal` is the
    share surface.
 
 **Tracking summary:** `factsTable.shareCount` and `shareIntentsTable` record
@@ -611,18 +611,18 @@ chapters*), built by `generate:help`'s second output into
 - `artifacts/overhype-me/src/pages/Home.tsx` (the Facts page), `Search.tsx`,
   `Profile.tsx`, `Library.tsx`; `hooks/use-fact-pages.ts`.
 - `artifacts/overhype-me/src/components/ShareModal.tsx`,
-  `components/share/MemeShareModal.tsx`.
+  `components/share/OverhypeShareModal.tsx`.
 - `artifacts/api-server/src/routes/facts.ts` (the list and its tabs, the
   opening tab, share count), `artifacts/api-server/src/lib/factTabs.ts`, `hashtags.ts`, `og.ts`, `share.ts`,
   `shareCopy.ts`, `shareIntents.ts`.
-- `artifacts/api-server/src/lib/memeVisibility.ts` (`canViewMeme`, the
+- `artifacts/api-server/src/lib/overhypeVisibility.ts` (`canViewOverhype`, the
   one shared gate behind OG/share/library-memes).
 - `cloudflare/og-router/src/index.ts` — bot routing, header handling.
 - `App.tsx` — the redirect routes (the old Top Facts addresses and the admin
   redirects) worth checking before assuming a page is live.
 - Tests: `__tests__/routes.facts.test.ts`,
   `routes.facts.tabs.test.ts`, `phase6.feedPaging.test.ts`, `routes.hashtags.test.ts`,
-  `phase5.og.routes.test.ts`, `memes.privacy-cache.test.ts`,
+  `phase5.og.routes.test.ts`, `overhypes.privacy-cache.test.ts`,
   `routes.shareCopy.test.ts`, `routes.shareIntents.test.ts`,
   `routes.share.test.ts`.
 - For what enrichment produces (classification):

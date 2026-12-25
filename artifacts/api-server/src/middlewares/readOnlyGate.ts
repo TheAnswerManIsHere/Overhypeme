@@ -108,6 +108,7 @@ export const READ_ONLY_ROUTES: Readonly<Record<RouteKey, { allowed: boolean; why
   "POST /users/me/ai-images/:id/restore": { allowed: false, why: "restores an image" },
   "POST /storage/upload-avatar": { allowed: false, why: "uploads a photo" },
   "POST /storage/upload-overhype": { allowed: false, why: "uploads a photo" },
+  "POST /storage/:address": { allowed: false, why: "a photo sent to an upload address of an earlier release" },
   "POST /storage/prepare-heic": { allowed: false, why: "makes a photo ready to be uploaded" },
   "POST /ai/check-duplicate": { allowed: false, why: "part of submitting a fact" },
   "POST /ai/tokenize-fact": { allowed: false, why: "part of submitting a fact" },

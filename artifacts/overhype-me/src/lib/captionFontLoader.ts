@@ -7,7 +7,7 @@
  * Only the selected face is fetched; the others load when picked.
  *
  * @purpose Loads one caption font in the browser on demand (FontFace from public/fonts/caption under the catalogue's internal family) and exposes its loading, ready or failed status, with a retry, to the preview and the builders' save and download controls.
- * @subsystem Overhype-studio
+ * @subsystem overhype-studio
  */
 import { useCallback, useEffect, useSyncExternalStore } from "react";
 import { captionFontById, type CaptionFontId } from "@workspace/api-zod";

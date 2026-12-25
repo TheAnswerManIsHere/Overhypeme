@@ -52,21 +52,19 @@ describe("the Library's tabs", () => {
     const labels = screen.getAllByRole("button").map((b) => b.textContent?.trim().replace(/\s*\(.*\)$/, ""))
       .filter((t) => t && !/submit a fact/i.test(t));
     expect(labels).toEqual([
-      "My AI Images", "My Overhypes", "My Photos", "Liked Facts", "Submissions", "Search History", "Recently Deleted",
+      "My Overhypes", "My AI Images", "My Photos", "Liked Facts", "Submissions", "Search History", "Recently Deleted",
     ]);
   });
 
-  it("opens on My AI Images, which has its own empty state", async () => {
+  it("opens on My Overhypes", () => {
     renderAt("/library");
-    expect(current()).toBe("My AI Images");
-    expect(await screen.findByTestId("my-ai-images-empty")).toBeTruthy();
+    expect(current()).toBe("My Overhypes");
   });
 
-  it("an old My Images link opens My Photos, which no longer holds the AI Images", async () => {
-    renderAt("/library?tab=images");
-    expect(current()).toBe("My Photos");
-    expect(await screen.findByText(/^No photos yet\./)).toBeTruthy();
-    expect(screen.queryByTestId("my-ai-images-empty")).toBeNull();
+  it("My AI Images opens by its own link, and has its own empty state", async () => {
+    renderAt("/library?tab=ai-images");
+    expect(current()).toBe("My AI Images");
+    expect(await screen.findByTestId("my-ai-images-empty")).toBeTruthy();
   });
 
   it("Liked Facts still opens by its own link", () => {

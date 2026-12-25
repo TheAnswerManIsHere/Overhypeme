@@ -338,7 +338,7 @@ export const HELP_SEARCH_INDEX: HelpSearchEntry[] = [
     "doc": "6-meme-and-video-studio",
     "section": "chapter-6--meme-studio",
     "sectionTitle": "Chapter 6 · Meme Studio",
-    "text": "Chapter 6 · Meme Studio How you actually turn a fact into a meme — with your own photo as its background — and what's true underneath. Deep spec: meme-and-video-studio.md . Related: 5-visual-pipeline.md (the image machinery moderation uses), 10-payments-and-membership.md (what Legendary unlocks)."
+    "text": "Chapter 6 · Meme Studio How you actually turn a fact into a meme — with your own photo as its background — and what's true underneath. Deep spec: overhype-studio.md . Related: 5-visual-pipeline.md (the image machinery moderation uses), 10-payments-and-membership.md (what Legendary unlocks)."
   },
   {
     "doc": "6-meme-and-video-studio",
@@ -386,7 +386,7 @@ export const HELP_SEARCH_INDEX: HelpSearchEntry[] = [
     "doc": "6-meme-and-video-studio",
     "section": "going-deeper",
     "sectionTitle": "Going deeper",
-    "text": "Going deeper Spec: meme-and-video-studio.md — the exact routes, the recipe/ imageSource shape, tier-gate specifics, and the storage layout. Related: 5-visual-pipeline.md (the image machinery moderation uses), 10-payments-and-membership.md (what Legendary unlocks generally). Rationale: the studio/media entries in decisions.md . Next: chapter 7 — 7-public-site-and-sharing.md , home, search, hashtags , leaderboard, profiles, OG cards, and sharing — the surfaces the loop closes through. Verified against e9669d2 (2026-08-09) · claim inventory in PR #371."
+    "text": "Going deeper Spec: overhype-studio.md — the exact routes, the recipe/ imageSource shape, tier-gate specifics, and the storage layout. Related: 5-visual-pipeline.md (the image machinery moderation uses), 10-payments-and-membership.md (what Legendary unlocks generally). Rationale: the studio/media entries in decisions.md . Next: chapter 7 — 7-public-site-and-sharing.md , home, search, hashtags , leaderboard, profiles, OG cards, and sharing — the surfaces the loop closes through. Verified against e9669d2 (2026-08-09) · claim inventory in PR #371."
   },
   {
     "doc": "7-public-site-and-sharing",

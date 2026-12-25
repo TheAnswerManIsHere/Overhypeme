@@ -397,7 +397,7 @@
 - **Decision:** A meme upload's JPEG is stored with its picture data byte for byte as sent and its embedded data cut out: EXIF (a phone's location and camera among it), XMP, IPTC, comments, extra embedded pictures and anything after the end of the image. The colour profile, JFIF and Adobe segments a decoder reads are kept, and so is the orientation tag, rewritten on its own, so the photo still shows the right way up. The moderation scans still see the JPEG as it arrived, and the admin trace finds a member's original by the hash it would be stored under. This replaces "the bytes are stored verbatim" for the meme route; "every available pixel survives" still holds exactly.
 - **Why:** Any meme upload can be made the public profile photo, so its location must never reach storage. Cutting the data out at upload closes every route to the public at once, keeps nothing private about a member that the product does not use, and costs no picture quality. Considered: a cleaned copy only when a photo becomes the profile photo (the launch session's pick), which keeps every location at rest and needs every future public path to repeat the fix; and re-encoding every meme photo, which loses quality.
 - **Ruled out:** keeping locations at rest in private storage; re-encoding meme photos.
-- **Reference:** `artifacts/api-server/src/lib/jpegEmbeddedData.ts`; `artifacts/api-server/src/lib/userImageUpload.ts`; [`meme-and-video-studio.md`](./meme-and-video-studio.md).
+- **Reference:** `artifacts/api-server/src/lib/jpegEmbeddedData.ts`; `artifacts/api-server/src/lib/userImageUpload.ts`; [`overhype-studio.md`](./overhype-studio.md).
 - **Revisit if:** a feature needs a photo's own metadata (its date or place), which would then be read at upload and kept as data, never left in the file.
 
 ### 2026-12-09 · The cut-out's label always reads "YOUR FACE HERE", in one colour a moderator picks (Issue #1780, Q13: 1, Q14)
@@ -1559,7 +1559,7 @@
   it,"* then *"Everything that is tied to the legacy builder that we're no
   longer using should be killed."*
 - **Why:** the flag that selects the legacy studio is pinned off in every
-  build (`meme-and-video-studio.md`), so a check on its paths protects no
+  build (`overhype-studio.md`), so a check on its paths protects no
   user and spends effort on code Phase 4 deletes.
 - **Reference:** #631 (7b part 2), #720; #686, closed not planned on the
   same ground.

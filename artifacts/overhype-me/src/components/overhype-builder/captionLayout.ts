@@ -8,7 +8,7 @@
  * text was not.
  *
  * @purpose Computes the caption layout the builder's preview is drawing (font size as drawn, each block's position and the range it can move in), measured on an offscreen canvas in the loaded caption face, for the position sliders.
- * @subsystem Overhype-studio
+ * @subsystem overhype-studio
  */
 import { useMemo } from "react";
 import {
