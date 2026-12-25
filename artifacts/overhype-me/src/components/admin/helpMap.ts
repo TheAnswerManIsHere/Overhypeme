@@ -52,6 +52,8 @@ export const ADMIN_HELP_MAP: Record<string, HelpTarget> = {
   // Type 2 pass); chapter 5 is the nearest neighbour, since the records start
   // in the visual pipeline.
   "/admin/trace": { chapter: "5-visual-pipeline" },
+  // PROTOTYPE (#2235), dev site only: no chapter covers it; the visual pipeline is the nearest.
+  "/admin/reels": { chapter: "5-visual-pipeline" },
   "/admin/email-queue": { chapter: "12-background-work", anchor: "email-the-most-consequential-rider" },
   // No chapter covers the Operations page yet (its Manual harvest is the
   // batched Type 2 pass); chapter 12's queue-health section is the nearest

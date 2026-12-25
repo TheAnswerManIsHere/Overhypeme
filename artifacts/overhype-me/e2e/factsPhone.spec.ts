@@ -669,8 +669,7 @@ test.describe("on a first visit", () => {
     await notice.getByRole("button", { name: "Got it" }).click();
     await expect(notice).toHaveCount(0);
     await page.waitForTimeout(400);
-    // Where it comes to rest: now and then it jumps and glides back first, for up to half a second (Issue #2337).
-    await expect.poll(async () => Math.abs((await boxOf(cards.nth(2))).y - before), { timeout: 3000 }).toBeLessThan(2);
+    expect(Math.abs((await boxOf(cards.nth(2))).y - before)).toBeLessThan(2);
   });
 });
 

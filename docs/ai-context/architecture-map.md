@@ -29,7 +29,7 @@ lib/
   db/                Drizzle schema (src/schema/*) + migrations
   api-spec/          OpenAPI spec + codegen (pnpm --filter @workspace/api-spec run codegen)
   api-client-react/  generated React Query client
-  api-zod/           generated Zod schemas + shared vocab (moderationWorkflow, taxonomy, renderScenarios, visualPromptStrategies)
+  api-zod/           generated Zod schemas + shared vocab (moderationWorkflow, taxonomy, renderScenarios)
   integrations*/     OpenAI / Anthropic / fal.ai / redact integration wrappers
   replit-auth-web/   the app's React auth context (`useAuth`); keeps its starter name, Replit Auth is retired
 cloudflare/og-router/  Cloudflare Worker (OG image routing); deploy: pnpm worker:deploy

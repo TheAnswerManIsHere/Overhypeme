@@ -74,6 +74,13 @@ export const CANDIDATE_SCENE_MAX_CHARS = 1500;
  */
 export const VISUAL_CONCEPTS_PROMPT_VERSION = 6 as const;
 
+/**
+ * The version of the authored strategy map, removed unused (Issue #2294). Its
+ * value is still part of every stored candidate's input hash
+ * (`visualConcepts/inputHash.ts`): changing or dropping it stales them all.
+ */
+export const VISUAL_STRATEGY_VERSION = "v2";
+
 /** The approved humor note's length cap (plain prose, never shown to end users). */
 export const HUMOR_NOTE_MAX_CHARS = 1500;
 

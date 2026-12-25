@@ -2669,6 +2669,16 @@
     {
       "doc": "manual/11-admin-console.md",
       "section": "How it works",
+      "text": "Reels",
+      "kind": "name",
+      "screen": "/admin",
+      "render": "artifacts/overhype-me/src/components/admin/AdminLayout.tsx",
+      "channel": "text",
+      "count": 1
+    },
+    {
+      "doc": "manual/11-admin-console.md",
+      "section": "How it works",
       "text": "A status strip",
       "kind": "not-a-name",
       "reason": "description"

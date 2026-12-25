@@ -3272,7 +3272,6 @@
           "lib/api-zod/src/renderPolicyEnums.ts",
           "lib/api-zod/src/resolvedIdentityForms.ts",
           "lib/api-zod/src/visualConcepts.ts",
-          "lib/api-zod/src/visualPromptStrategies.ts",
           "lib/api-zod/src/visualStrategyOverride.ts",
           "@subsystem:visual-pipeline"
         ]
