@@ -289,10 +289,10 @@ otherwise.
 29 faults, all noticed, and every test noticed at least one. 116 seconds of test
 time. The welcome-screen test was run alone against its one fault.
 
-#### Making pages, `makingPages`: 23 tests, two checks repaired
+#### Making pages, `makingPages`: 23 tests, three repaired
 
-77 faults. The old tests missed eight. Those of MNC-10 are noticed now, those of
-PI-12 are not, and one was harmless (another guard still held Escape; with every guard out, it is noticed).
+77 faults. The old tests missed eight. Those of MNC-10 and
+PI-12 are noticed now, and one was harmless (another guard still held Escape; with every guard out, it is noticed).
 Most faults were put in together, each aimed at a different test, and told apart
 by the check that failed. 411 seconds of test time before, 347 after: no set-up
 was removed, so read that as the machine, not a saving.
@@ -301,11 +301,14 @@ was removed, so read that as the machine, not a saving.
 |---|---|---|
 | MNC-10, reading order | the make button or Public/Private before the rest: Tab went round the page and found it anyway | going round the page again is a failure |
 | MNC-10, less motion | the arrow over the button bouncing: the page was only looked at from its foot, where the arrow is gone | looked at from the top as well, with the arrow there, and with no screenshot first, which would end a movement that ends by itself |
+| PI-12, side by side | nothing before; three refused repairs brought each picture into view first, which hid a row that has to be scrolled | measured as the page opens, before anything is scrolled: every card and picture on the screen at once, first to last. Measured again at the end, unmoved |
+| PI-12, each picture whole | a picture squashed, or cropped by its own box, by one around it or by a mask; the same in the larger view | read off the screen, place by place along all four edges, with the EXAMPLE band taken away for the look; only today's 4 px rounded corners may be missing |
+| PI-12, the rest | a band or words nobody can see, or only a word in the corner; the words under the pictures instead of over them; a "larger" view that is not | the place is looked at with its ink and without it, and must differ; each is measured, and the card and Select are tapped, not clicked |
 
-**PI-12 is not repaired.** Its test cannot fail on an example picture that is
-squashed, cropped or masked, on an EXAMPLE band nobody can see, on the words
-under the pictures, or on a larger view that is no larger. Three versions of a
-repair were refused, so whether to try again is David's (PR #2291).
+PI-12's fourth version was tried on David's word (2026-12-24). 27 faults on the
+third version, all noticed, and five more on this one: a row that scrolls
+sideways, the band behind the picture, the band's word in the band's own colour,
+the corners masked, and the words over the pictures not drawn.
 
 `makingPagesReal` is section L3's.
 
@@ -315,7 +318,7 @@ repair were refused, so whether to try again is David's (PR #2291).
 a small computer window, so the page never asked to be turned upright, and their
 step past that message never ran. They use a touch phone now, tapped, not clicked.
 
-Both items were then read clause by clause: 34 faults, all noticed. The version
+Both items were then read clause by clause: 40 faults, all noticed. The version
 that had only gained the touch phone missed 16 of the first 21.
 
 Words that only mention hashtags pass, as they should: eight cases on the real
@@ -326,9 +329,9 @@ takes more than a second to come once the filter box is used.
 
 | Item | Could not fail on | Repair |
 |---|---|---|
-| PI-2, no list of hashtags | a list made of links, plain words or a drop-down; one that arrives after the facts; one only on a phone held sideways, on its turn-upright message, on a computer, or in the opened filter panel | nothing outside the facts' cards may offer a hashtag: a control or link named by one or by "# Tags", an address that filters by one, or two or more side by side. Looked at for a second each time: on the message, on the list, with the filter box chosen, and once it has found something |
+| PI-2, no list of hashtags | a list made of links, plain words or a drop-down; one that arrives after the facts; one only on a phone held sideways, on its turn-upright message, on a computer, in the opened filter panel, or once a hashtag is chosen; buttons that show a hashtag and tell a screen reader something else | nothing outside the facts' cards may offer a hashtag: a control or link named by one or by "# Tags", an address that filters by one, or two or more side by side. Looked at for a second each time: on the message, on the list, with the filter box chosen, once it has found something, and with a hashtag chosen |
 | PI-3, tapped on a card | the card's own link lost while another on the page still worked; a finger's tap ignored | the link is the one in its card, tapped on the phones |
-| PI-3, shown under the filter and cleared there | the chosen hashtags above the filter box or down in the list, without their name, or invisible; a × that ignores a finger | each is read, seen, and measured right under the filter box, with its panel open on a sideways phone |
+| PI-3, shown under the filter and cleared there | the chosen hashtags above the filter box or down in the list, without their name, or with it hidden, cut short or in the button's own colour; a × that ignores a finger | each is read, seen, and measured right under the filter box, with its panel open on a sideways phone |
 
 The other 20 tests: 40 faults, all noticed, and every test noticed at least one.
 Most were put in two or three at a time.

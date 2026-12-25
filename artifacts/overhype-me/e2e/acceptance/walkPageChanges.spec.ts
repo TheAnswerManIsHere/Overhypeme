@@ -99,25 +99,32 @@ async function onEachScreen(browser: Browser, look: (page: Page, screen: Screen)
  * mention hashtags, in a sentence or a text box's hint, offer nothing and are not counted.
  */
 const hashtagsOffered = (page: Page) => page.evaluate(() => {
-  const outside = [...document.body.querySelectorAll<HTMLElement>("*")].filter((el) => !el.closest('[data-testid="hero-fact-card"], script, style, noscript')
+  // A hashtag already in force is shown to be cleared, not offered.
+  const inForce = (new URLSearchParams(location.search).get("tags") ?? "").split(",").filter(Boolean);
+  const clears = [...document.querySelectorAll("button")].filter((el) => inForce.some((tag) => el.getAttribute("aria-label") === `Clear #${tag}`));
+  const outside = [...document.body.querySelectorAll<HTMLElement>("*")].filter((el) => !el.closest('[data-testid="hero-fact-card"], script, style, noscript') && !clears.some((clear) => clear.contains(el))
     // A closed drop-down's choices are drawn by the browser: they count without being seen.
     && (el.matches("option") || el.checkVisibility({ visibilityProperty: true })));
   // One of the facts' hashtags, with its # or not, or any other with it; a count may follow. A number is a rank, not a hashtag.
   const isHashtag = (name: string) => /^(#?\s*(fire|water|space)|#\s*(?=\S*\p{L})[\p{L}\d_-]+)(\s*\(?\d+\)?(\s*facts?)?)?$/iu.test(name);
   // The # may be drawn as an icon.
   const isTagsButton = (name: string) => /^(#\s*|hash)?tags$/i.test(name);
-  const nameOf = (el: HTMLElement) => (el.getAttribute("aria-label") || el.textContent || el.getAttribute("value") || el.getAttribute("title") || "").replace(/\s+/g, " ").trim();
+  const words = (text: string | null) => (text ?? "").replace(/\s+/g, " ").trim();
+  // A control's names: what it shows and what a screen reader is told may differ, and either one offers.
+  const namesOf = (el: HTMLElement) => [el.textContent, ...["aria-label", "value", "title", "alt", "placeholder"].map((name) => el.getAttribute(name)), ...[...el.querySelectorAll("img, svg, [aria-label], [title]")].flatMap((inner) => ["alt", "aria-label", "title"].map((name) => inner.getAttribute(name)))].map(words).filter(Boolean);
   const CONTROL = 'a, button, summary, option, input[type="button"], input[type="submit"], input[type="checkbox"], input[type="radio"], label, ' +
     ["button", "link", "option", "checkbox", "radio", "switch", "tab", "menuitem", "menuitemcheckbox", "menuitemradio"].map((role) => `[role="${role}"]`).join(", ");
   const found = new Set<string>();
   const report = (el: HTMLElement) => found.add(el.outerHTML.slice(0, 120));
   for (const el of outside) {
     const control = el.matches(CONTROL) || getComputedStyle(el).cursor === "pointer";
-    if (control && (isHashtag(nameOf(el)) || isTagsButton(nameOf(el)))) report(el);
-    if (el instanceof HTMLAnchorElement && new URLSearchParams(el.search).has("tags")) report(el);
+    if (control && namesOf(el).some((name) => isHashtag(name) || isTagsButton(name))) report(el);
+    // A link that keeps what is already in force, such as another tab of the page, offers nothing new.
+    const filters = el instanceof HTMLAnchorElement ? (new URLSearchParams(el.search).get("tags") ?? "").split(",").filter(Boolean) : [];
+    if (filters.some((tag) => !inForce.includes(tag))) report(el);
   }
   // Side by side: nothing but spaces, marks and counts between one and the next.
-  const alone = outside.filter((el) => !el.matches("option") && isHashtag(nameOf(el)) && ![...el.children].some((child) => isHashtag(nameOf(child as HTMLElement))));
+  const alone = outside.filter((el) => !el.matches("option") && isHashtag(words(el.textContent)) && ![...el.children].some((child) => isHashtag(words(child.textContent))));
   for (const [i, el] of alone.entries()) {
     const next = alone[i + 1];
     if (!next) break;
@@ -244,18 +251,49 @@ test("the Facts page has no # Tags button and no list of hashtags, on a phone, a
     await expect(sea(page)).toHaveCount(0);
     await expect(sun(page)).toHaveCount(1);
     await none(page, "the filter box used");
+    await page.goto("/goat?tags=fire");
+    await expect(sea(page)).toHaveCount(0);
+    await expect(sun(page)).toHaveCount(1);
+    // Its own "Clear #fire" button is the one button that may name a hashtag here.
+    await obligation("PI-2", () => offersNoHashtags(page, "a hashtag chosen"));
   }, (page) => none(page, "the message to turn upright"));
 });
 
 test("a hashtag tapped on a card or named in a link filters the facts, shows under the filter and clears there", async ({ browser }) => {
   await onEachScreen(browser, async (page, { press, filterBox }) => {
     await expect(sea(page)).toHaveCount(1);
+    /**
+     * Which of a control's words a reader can see: drawn, inside whatever clips them, with nothing over them and in a
+     * colour that is not their background's. Its text and its name to a screen reader are there even when hidden.
+     */
+    const wordsSeen = (control: Locator) => control.evaluate((el) => {
+      let seen = "";
+      const texts = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+      for (let node = texts.nextNode(); node; node = texts.nextNode()) {
+        const holder = node.parentElement!;
+        const range = document.createRange();
+        range.selectNodeContents(node);
+        const { left, right, top, bottom, width, height } = range.getBoundingClientRect();
+        const whole = [left + 1, (left + right) / 2, right - 1].every((x) => el.contains(document.elementFromPoint(x, (top + bottom) / 2)));
+        let clipped = false;
+        for (let box: Element | null = holder; box && el.contains(box); box = box.parentElement) {
+          const b = box.getBoundingClientRect();
+          clipped ||= getComputedStyle(box).overflowX !== "visible" && (left < b.left - 1 || right > b.right + 1);
+        }
+        const style = getComputedStyle(holder);
+        const ink = style.webkitTextFillColor || style.color;
+        const drawn = width > 4 && height > 4 && holder.checkVisibility({ opacityProperty: true, visibilityProperty: true })
+          && !/, 0\)$|\/ 0\)$/.test(ink) && ink !== getComputedStyle(el).backgroundColor;
+        if (whole && !clipped && drawn) seen += node.textContent;
+      }
+      return seen;
+    });
     /** The chosen hashtag as it shows: its name, on screen, right under the filter box. */
     const shows = async (tag: string) => {
       const [box, chip] = [await filterBox(), page.getByRole("button", { name: `Clear #${tag}` })];
       await expect(chip).toHaveText(`#${tag}`);
       await expect(chip).toBeInViewport({ ratio: 1 });
-      expect(await chip.evaluate((el) => el.checkVisibility({ opacityProperty: true, visibilityProperty: true })), `#${tag} can be seen`).toBe(true);
+      await expect.poll(() => wordsSeen(chip), `#${tag} can be read`).toBe(`#${tag}`);
       const [b, c] = [await boxOf(box), await boxOf(chip)];
       expect(c.y, `#${tag} is under the filter box`).toBeGreaterThanOrEqual(b.y + b.height - 1);
       expect(c.y - (b.y + b.height), `#${tag} is right under it`).toBeLessThan(60);
