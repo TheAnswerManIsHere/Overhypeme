@@ -55,6 +55,10 @@ async function stillHalfMadeForSam(page: Page): Promise<void> {
   await expect(id(page, "aspect-square")).toHaveAttribute("aria-checked", "true");
 }
 const names = (page: Page) => expect(celebration(page)).toContainText("Casey Tester");
+/** The still's own large words, in order, those that are seen: the name may be broken over lines, and the line beneath the picture says it too. */
+const largeWords = (page: Page) => celebration(page).getByText("LEGENDARY", { exact: true }).evaluate((el) => [...el.parentElement!.children]
+  .filter((line) => line.checkVisibility({ opacityProperty: true, visibilityProperty: true }) && line.getBoundingClientRect().height > 20)
+  .map((line) => line.textContent!.trim()).join(" "));
 async function coversTheScreen(page: Page): Promise<void> {
   const box = await boxOf(celebration(page)), view = page.viewportSize()!;
   expect(box.x <= 0 && box.y <= 0 && box.x + box.width >= view.width && box.y + box.height >= view.height, `covers the screen: ${JSON.stringify(box)}`).toBe(true);
@@ -113,14 +117,22 @@ test("Pricing opened on its own celebrates over Pricing for a pack and over Prof
     await celebrating(page);
     expect(new URL(page.url()).pathname).toBe("/pricing");
     await coversTheScreen(page);
+    await expect(celebration(page)).toContainText("10 Hy added");
+    await names(page);
     await leaveBy(page).click();
-    await obligation("MNC-5", () => expect(id(page, "credit-pack-confirmed")).toContainText("10 Hy added", SOON));
+    await obligation("MNC-5", async () => {
+      await expect(id(page, "credit-pack-confirmed")).toBeVisible(SOON);
+      await expect(id(page, "credit-pack-confirmed")).toContainText("10 Hy added");
+    });
     await page.goto("/pricing");
     await choose(page, "monthly");
     await payUntouched(page);
     await celebrating(page);
     expect(new URL(page.url()).pathname).toBe("/profile");
     await coversTheScreen(page);
+    await expect(celebration(page)).toContainText(/you're legendary/i);
+    await expect(celebration(page)).toContainText("20 Hy every month");
+    await names(page);
     await leaveBy(page).click();
     await obligation("MNC-5", async () => {
       expect(new URL(page.url()).pathname).toBe("/profile");
@@ -380,7 +392,7 @@ for (const [who, phone] of [["with reduced motion", { reducedMotion: true }], ["
       await expect(celebration(page).locator("canvas")).toHaveCount(0);
       for (const word of [/you're legendary/i, /casey tester/i, /20 Hy every month/i]) await expect(celebration(page)).toContainText(word);
       await expect(celebration(page).getByText("LEGENDARY", { exact: true })).toBeVisible();
-      await expect(celebration(page).getByText(/^casey( tester)?$/i).first(), "their name as large, on one line or two").toBeVisible();
+      await expect.poll(() => largeWords(page), "their whole name as large, on however many lines").toMatch(/^casey tester legendary$/i);
       const mute = celebration(page).getByRole("button", { name: "Mute" });
       await heard(page);
       await mute.click();
