@@ -70,7 +70,7 @@ describe("the caption step opened on an AI Image", () => {
     expect(location.history.at(-1)).toBe("/facts/42/meme?picture=rex01");
     answers = [ok({}, 404)];
     act(() => props().onPictureGone!());
-    await waitFor(() => expect(location.history).toEqual(["/o/rex01"]));
+    await waitFor(() => expect(location.history).toEqual(["/i/rex01"]));
   });
 
   it("a read that fails offers it again, opening nothing else meanwhile", async () => {
