@@ -9,7 +9,7 @@ import type { Browser, Locator, Page } from "@playwright/test";
 import { boxOf } from "../helpers/box";
 import { expect, obligation, test } from "./fixture";
 import { FACT, OTHER_FACT, giveHypium, goBack, member, offerSomeoneElse, secondGag, sql, takeOffer, type Person } from "./purchaseKit";
-import { PHONE, SOON, carryOn, draw, drawPage, drawn, finishedOf, id, nothingToDraw, ownFact, photoPage, preview, readyToDraw, save, saveIt, source, turnInto, upload } from "./oneBuilderKit";
+import { PHONE, SOON, carryOn, draw, drawPage, drawn, finishedOf, id, inLibrary, nothingToDraw, ownFact, photoPage, preview, readyToDraw, save, saveIt, source, turnInto, upload } from "./oneBuilderKit";
 
 test.describe.configure({ mode: "parallel" });
 test.beforeAll(() => {
@@ -23,6 +23,11 @@ const onAPhone = async (browser: Browser, label: string, opts: Parameters<typeof
   await person.page.setViewportSize(PHONE);
   return person;
 };
+/** From the Library, the AI Image's own page and its button (PI-24: the builder lists none). */
+async function fromTheLibrary(page: Page, slug: string): Promise<void> {
+  await (await inLibrary(page, `/i/${slug}`)).locator(`a[href="/i/${slug}"]`).first().click();
+  await turnInto(page).click();
+}
 const SLIDERS = [/split position/i, /font size/i, /top position/i, /bottom position/i];
 const slider = (page: Page, name: RegExp): Locator => page.getByRole("slider", { name });
 const valueOf = async (s: Locator): Promise<number> => Math.round(Number(await s.getAttribute("aria-valuenow")));
@@ -198,18 +203,16 @@ test("My own photo opens on a photo, and choosing the AI Image again opens its c
       await expect(source(page, "photo")).toBeChecked(SOON);
       await expect(page.getByRole("button", { name: "Upload new" })).toBeVisible();
     };
-    /** Newest first on the drawing form: the one being captioned, then the other. */
-    const fromTheList = async (nth: number, sized: number) => {
-      await page.goto(drawPage());
-      await page.getByRole("button", { name: "Use this AI Image" }).nth(nth).click();
+    const opensAt = async (slug: string, sized: number) => {
+      await fromTheLibrary(page, slug);
       await textControls(page);
       await expect.poll(() => valueOf(slider(page, /font size/i)), SOON).toBe(sized);
     };
     await toMyPhoto();
     await page.reload();
     await expect(source(page, "photo")).toBeChecked(SOON);
-    await fromTheList(0, size);
-    await fromTheList(1, first);
+    await opensAt(image.slug, size);
+    await opensAt(other.slug, first);
     // One made on a photo in between is made on the photo, and takes nothing of the caption with it.
     await toMyPhoto();
     await upload(page);
@@ -240,7 +243,7 @@ test("a fact with nothing to draw opens on a photo with an AI Image's caption un
     await page.goto(drawPage(fact));
     await expect(source(page, "photo")).toBeChecked(SOON);
     await expect(page.getByRole("button", { name: "Upload new" })).toBeVisible();
-    await page.getByRole("button", { name: "Use this AI Image" }).click();
+    await fromTheLibrary(page, image.slug);
     await textControls(page);
     await expect.poll(() => valueOf(slider(page, /font size/i)), SOON).toBe(size);
     await saveIt(page);
