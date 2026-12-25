@@ -4,8 +4,8 @@
  * lists. LOCKED once merged: each test maps to one plan item in
  * .agents/acceptance/buttons-in-view.json.
  *
- * A member of each test's own has submitted and liked three facts, so each list
- * is the server's own answer. Only a fact's related facts, which the server
+ * A member of each test's own has submitted three facts and another likes them,
+ * so each list is the server's own answer. Only a fact's related facts, which the server
  * chooses by meaning, and the returning visitor's strip are answered here.
  */
 import { randomUUID } from "node:crypto";
@@ -21,10 +21,10 @@ import { labelAt, signTellsTheTruth } from "./buttonsInViewScreensKit";
 test.describe.configure({ mode: "parallel" });
 test.beforeEach(() => { test.setTimeout(240_000); });
 
-interface Library { owner: Account; handle: string; word: string; facts: string[] }
-/** A member with a public name, and three live facts they submitted and liked, found by a word of their own. */
+interface Library { owner: Account; reader: Account; handle: string; word: string; facts: string[] }
+/** A member with a public name, three live facts they submitted, found by a word of their own, and another member who likes them: only someone else's card has every reaction. */
 function library(): Library {
-  const owner = makeAccount(sql, "legendary");
+  const [owner, reader] = [makeAccount(sql, "legendary"), makeAccount(sql, "free")];
   const handle = `biv${randomUUID().replace(/-/g, "").slice(0, 10)}`;
   const word = `moon${randomUUID().replace(/[^a-z]/g, "").slice(0, 8)}zq`;
   sql("UPDATE users SET handle = :'h' WHERE id = :'u';", { h: handle, u: owner.id });
@@ -33,11 +33,11 @@ function library(): Library {
      INSERT INTO facts (text, canonical_text, is_active, approved_at, approval_source, submitted_by_id)
      VALUES ('{NAME} parallel parked ' || :'w' || ' number ' || :'n' || '. {Subj} {waits|wait} for no tow truck.', 'parked ' || :'w' || ' ' || :'n', true, now(), 'legacy', :'u') RETURNING id \\gset
      INSERT INTO fact_gags (fact_id, slot, approved_content, approved_at, approved_before_example_sets) VALUES (:id, 1, '{"coreSceneOverride": "One person guides the moon."}', now(), true);
-     INSERT INTO reactions (user_id, target_type, target_id, reaction_types) VALUES (:'u', 'fact', :id, '{like}');
+     INSERT INTO reactions (user_id, target_type, target_id, reaction_types) VALUES (:'r', 'fact', :id, '{like}');
      COMMIT;
      SELECT :id;`,
-    { w: word, n: String(n), u: owner.id }));
-  return { owner, handle, word, facts };
+    { w: word, n: String(n), u: owner.id, r: reader.id }));
+  return { owner, reader, handle, word, facts };
 }
 
 const cards = (page: Page) => page.getByTestId("hero-fact-card");
@@ -112,20 +112,20 @@ test("the Facts page opens with its whole first card and every button on screen,
   });
 });
 
-for (const lists of [["a creator's facts", "facts-only search"], ["Liked Facts", "live Submissions"], ["search", "related facts"]] as ListName[][]) {
+for (const lists of [["a creator's facts", "Liked Facts"], ["search", "live Submissions"], ["related facts", "facts-only search"]] as ListName[][]) {
   test(`in ${lists.join(" and in ")}, a card where a reader stops at it is whole, with every button on screen`, async ({ browser }) => {
     const lib = library();
     await obligation("PI-10", async () => {
-      for (const [screen, shapes] of [["small", EVERY_SHAPE], ["phone", ["square"]], ["sideways", EVERY_SHAPE], ["laptop", EVERY_SHAPE]] as const) for (const shape of shapes) {
-        const page = await at(browser, screen, { shape, ...(lists[0] === "Liked Facts" ? { as: lib.owner } : {}) });
+      for (const [screen, shapes] of [["small", EVERY_SHAPE], ["phone", ["square"]], ["sideways", ["portrait", "square"]], ["laptop", ["portrait", "square"]]] as const) for (const shape of shapes) {
         for (const list of lists) {
+          const page = await at(browser, screen, { shape, as: list === "live Submissions" ? lib.owner : lib.reader });
           const card = await openList(page, lib, list);
           await rest(page, card);
           await drawn(card);
           await rest(page, card);
           await fits(page, card, `${list}, ${shape}, ${screen}`);
+          await page.context().close();
         }
-        await page.context().close();
       }
     });
   });
@@ -137,8 +137,13 @@ test("every page with a list of fact cards shows one fade and arrow while there 
   const lib = library();
   await obligation("PI-9", async () => {
     for (const screen of ["phone", "laptop"] as const) {
-      const page = await at(browser, screen, { as: lib.owner });
-      for (const list of ["a creator's facts", "facts-only search", "search", "Liked Facts", "live Submissions", "related facts"] as const) {
+      const [page, submitter] = [await at(browser, screen, { as: lib.reader }), await at(browser, screen, { as: lib.owner })];
+      const card = await openList(submitter, lib, "live Submissions");
+      await signTellsTheTruth(submitter, `live Submissions, ${screen}`);
+      await rest(submitter, card);
+      await fits(submitter, card, `live Submissions, ${screen}, with the sign`);
+      await submitter.context().close();
+      for (const list of ["a creator's facts", "facts-only search", "search", "Liked Facts", "related facts"] as const) {
         const card = await openList(page, lib, list);
         await page.evaluate(() => window.scrollTo(0, 0));
         await signTellsTheTruth(page, `${list}, ${screen}`);

@@ -96,7 +96,7 @@
       "tests": [
         {
           "file": "artifacts/overhype-me/e2e/acceptance/buttonsInViewScreens.spec.ts",
-          "title": "the finished drawing opens with Continue on screen, and says when there is more"
+          "title": "the finished drawing opens with Continue on screen, whatever the picture's shape and however long the fact"
         },
         {
           "file": "artifacts/overhype-me/e2e/acceptance/buttonsInViewScreens.spec.ts",
@@ -132,21 +132,21 @@
         },
         {
           "file": "artifacts/overhype-me/e2e/acceptance/buttonsInViewLists.spec.ts",
-          "title": "in a creator's facts and in facts-only search, a card where a reader stops at it is whole, with every button on screen"
+          "title": "in a creator's facts and in Liked Facts, a card where a reader stops at it is whole, with every button on screen"
         },
         {
           "file": "artifacts/overhype-me/e2e/acceptance/buttonsInViewLists.spec.ts",
-          "title": "in Liked Facts and in live Submissions, a card where a reader stops at it is whole, with every button on screen"
+          "title": "in search and in live Submissions, a card where a reader stops at it is whole, with every button on screen"
         },
         {
           "file": "artifacts/overhype-me/e2e/acceptance/buttonsInViewLists.spec.ts",
-          "title": "in search and in related facts, a card where a reader stops at it is whole, with every button on screen"
+          "title": "in related facts and in facts-only search, a card where a reader stops at it is whole, with every button on screen"
         }
       ]
     },
     "MNC-1": {
       "increment": 1,
-      "state": "pending",
+      "state": "required",
       "tests": [
         {
           "file": "artifacts/overhype-me/e2e/acceptance/buttonsInView.spec.ts",
@@ -156,7 +156,7 @@
     },
     "MNC-2": {
       "increment": 1,
-      "state": "pending",
+      "state": "required",
       "tests": [
         {
           "file": "artifacts/overhype-me/e2e/acceptance/buttonsInView.spec.ts",
@@ -186,7 +186,7 @@
     },
     "MNC-5": {
       "increment": 2,
-      "state": "pending",
+      "state": "required",
       "tests": [
         {
           "file": "artifacts/overhype-me/e2e/acceptance/buttonsInViewLists.spec.ts",
@@ -196,7 +196,7 @@
     },
     "MNC-6": {
       "increment": 2,
-      "state": "pending",
+      "state": "required",
       "tests": [
         {
           "file": "artifacts/overhype-me/e2e/acceptance/buttonsInViewScreens.spec.ts",
