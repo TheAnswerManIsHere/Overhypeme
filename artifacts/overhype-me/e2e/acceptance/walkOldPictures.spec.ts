@@ -1,7 +1,7 @@
 /**
  * Acceptance tests for increment 2 of "Two removals from David's walk", and for
  * what it must leave alone (docs/plans/PLAN_WALK_REMOVALS.md, W24, Issue #1566):
- * the old AI pictures go for good, except the ones a meme needs. LOCKED once
+ * the old AI pictures go for good, except the ones an Overhype needs. LOCKED once
  * merged: each test maps to one plan item in .agents/acceptance/walk-removals.json.
  *
  * They run on the acceptance launcher's serve mode (the `acceptance-spend`
@@ -75,7 +75,12 @@ function writeFiles(): void {
 /** This plan's migration when there is one, then the product's file sweep. */
 function cleanUp(): void {
   for (const file of fs.readdirSync(MIGRATIONS).filter((f) => f.endsWith("_old_ai_pictures.sql"))) {
-    execFileSync("psql", [control("database-url"), "-q", "-1", "-v", "ON_ERROR_STOP=1", "-f", path.join(MIGRATIONS, file)], { encoding: "utf8" });
+    // Written before 0254 renamed the table it reads, so it is read in today's names, as the server's own tests read it.
+    product(`const { sqlAsOf0254 } = await import("./src/testing/namesAsOf0254.ts");
+      const { pool } = await import("@workspace/db");
+      const c = await pool.connect();
+      try { await c.query("BEGIN"); await c.query(sqlAsOf0254(input)); await c.query("COMMIT"); } finally { c.release(true); }`,
+    fs.readFileSync(path.join(MIGRATIONS, file), "utf8"));
   }
   product(`const { runStoredFileCleanup } = await import("./src/lib/storedFileDeletions.ts");
     while ((await runStoredFileCleanup()).deleted > 0) { /* until nothing is waiting */ }`);
@@ -96,12 +101,12 @@ function oldPicture(owner: Owner, type: "reference" | "generic"): string {
   return objectPath;
 }
 
-/** A meme made from that picture. `finish` draws its file. */
-function memeOf(owner: Owner, picture: string, state: "live" | "deleted"): string {
+/** An Overhype made from that picture. `finish` draws its file. */
+function overhypeOf(owner: Owner, picture: string, state: "live" | "deleted"): string {
   const slug = randomUUID().replace(/-/g, "").slice(0, 10);
   sql(
-    `INSERT INTO memes (fact_id, template_id, image_url, permalink_slug, text_options, created_by_id, image_source, original_width, original_height, rendered_fact_text, image_transform, deleted_at)
-     VALUES (:'f'::int, 'photo_upload', '/api/memes/' || :'s' || '/image', :'s', '{}', :'u', jsonb_build_object('type', 'upload', 'uploadKey', :'p'), 1024, 1024,
+    `INSERT INTO overhypes (fact_id, template_id, image_url, permalink_slug, text_options, created_by_id, image_source, original_width, original_height, rendered_fact_text, image_transform, deleted_at)
+     VALUES (:'f'::int, 'photo_upload', '/api/overhypes/' || :'s' || '/image', :'s', '{}', :'u', jsonb_build_object('type', 'upload', 'uploadKey', :'p'), 1024, 1024,
              'Casey parallel parked the moon.', 'pulid', CASE WHEN :'state' = 'deleted' THEN now() END);`,
     { f: owner.factId, s: slug, u: owner.id, p: picture, state },
   );
@@ -121,34 +126,34 @@ async function opens(page: Page, objectPath: string): Promise<{ asOwner: boolean
     return r.ok() && /^image\//.test(r.headers()["content-type"] ?? "");
   };
   return {
-    asOwner: await answers(`/api/memes/ai-user/image?storagePath=${encodeURIComponent(objectPath)}`),
+    asOwner: await answers(`/api/overhypes/ai-user/image?storagePath=${encodeURIComponent(objectPath)}`),
     atItsAddress: await answers(`/api/storage${objectPath}`),
   };
 }
 
-/** Draws and stores the finished file of each meme, as saving one does. */
+/** Draws and stores the finished file of each Overhype, as saving one does. */
 function finish(slugs: string[]): void {
-  const ids = sql(`SELECT id FROM memes WHERE permalink_slug = ANY(string_to_array(:'s', ','));`, { s: slugs.join(",") }).split("\n").map(Number);
-  product(`const { backfillMemeBakes } = await import("./src/lib/memeBake.ts");
-    const done = await backfillMemeBakes({ ids: input });
-    if (done.baked !== input.length) throw new Error("not every meme was drawn: " + JSON.stringify(done));`, ids);
+  const ids = sql(`SELECT id FROM overhypes WHERE permalink_slug = ANY(string_to_array(:'s', ','));`, { s: slugs.join(",") }).split("\n").map(Number);
+  product(`const { backfillOverhypeBakes } = await import("./src/lib/overhypeBake.ts");
+    const done = await backfillOverhypeBakes({ ids: input });
+    if (done.baked !== input.length) throw new Error("not every Overhype was drawn: " + JSON.stringify(done));`, ids);
 }
 
-/** Removes a meme's finished file, so it can only be drawn again from its picture. */
+/** Removes an Overhype's finished file, so it can only be drawn again from its picture. */
 function loseFinishedFile(slug: string): void {
-  const memes = path.join(control("storage-dir"), "data/acceptance-bucket/private/memes");
-  const found = (fs.readdirSync(memes, { recursive: true }) as string[]).filter((f) => path.basename(f) === `${slug}.jpg`);
+  const overhypes = path.join(control("storage-dir"), "data/acceptance-bucket/private/overhypes");
+  const found = (fs.readdirSync(overhypes, { recursive: true }) as string[]).filter((f) => path.basename(f) === `${slug}.jpg`);
   expect(found, "the finished file was there to lose").toHaveLength(1);
-  fs.rmSync(path.join(memes, found[0]!));
-  fs.rmSync(path.join(control("storage-dir"), "meta/acceptance-bucket/private/memes", `${found[0]}.json`));
+  fs.rmSync(path.join(overhypes, found[0]!));
+  fs.rmSync(path.join(control("storage-dir"), "meta/acceptance-bucket/private/overhypes", `${found[0]}.json`));
 }
 
-/** The meme's own page shows its picture. */
+/** The Overhype's own page shows its picture. */
 async function expectShown(page: Page, slug: string): Promise<void> {
-  await page.goto(`/m/${slug}`);
-  const shown = page.locator(`img[src*="/api/memes/${slug}/"]`).first();
+  await page.goto(`/o/${slug}`);
+  const shown = page.locator(`img[src*="/api/overhypes/${slug}/"]`).first();
   await expect(shown).toBeVisible();
-  await expect.poll(() => shown.evaluate((el) => (el as HTMLImageElement).naturalWidth), { message: "the meme's picture loaded" }).toBeGreaterThan(0);
+  await expect.poll(() => shown.evaluate((el) => (el as HTMLImageElement).naturalWidth), { message: "the Overhype's picture loaded" }).toBeGreaterThan(0);
 }
 
 /** An ordinary uploaded photo of the member's own. */
@@ -172,12 +177,12 @@ function aiImageOf(owner: Owner): string {
 
 /** What one member can own at once, so a clean-up that judges by the member and not by the picture is caught. */
 interface Collection {
-  /** Old pictures no meme names. */
+  /** Old pictures no Overhype names. */
   unneeded: { reference: string; generic: string };
-  /** Old pictures a live meme of theirs, or one they deleted, is made from. */
-  needed: { reference: string; generic: string; ofDeletedMeme: string };
-  /** The two live memes, one from each type of old picture. */
-  memes: string[];
+  /** Old pictures a live Overhype of theirs, or one they deleted, is made from. */
+  needed: { reference: string; generic: string; ofDeletedOverhype: string };
+  /** The two live Overhypes, one from each type of old picture. */
+  overhypes: string[];
   photo: string;
   aiImage: string;
 }
@@ -185,18 +190,18 @@ interface Collection {
 /** Prepares the whole collection for one member, files included. */
 function collectionOf(owner: Owner): Collection {
   const unneeded = { reference: oldPicture(owner, "reference"), generic: oldPicture(owner, "generic") };
-  const needed = { reference: oldPicture(owner, "reference"), generic: oldPicture(owner, "generic"), ofDeletedMeme: oldPicture(owner, "reference") };
-  const memes = [memeOf(owner, needed.reference, "live"), memeOf(owner, needed.generic, "live")];
-  memeOf(owner, needed.ofDeletedMeme, "deleted");
+  const needed = { reference: oldPicture(owner, "reference"), generic: oldPicture(owner, "generic"), ofDeletedOverhype: oldPicture(owner, "reference") };
+  const overhypes = [overhypeOf(owner, needed.reference, "live"), overhypeOf(owner, needed.generic, "live")];
+  overhypeOf(owner, needed.ofDeletedOverhype, "deleted");
   const photo = photoOf(owner);
   const aiImage = aiImageOf(owner);
   writeFiles();
-  return { unneeded, needed, memes, photo, aiImage };
+  return { unneeded, needed, overhypes, photo, aiImage };
 }
 
 test("My Photos shows the member's photos and no AI Reference Backgrounds, even for a member with an old picture a meme keeps", async ({ page }) => {
   const owner = await member(page);
-  memeOf(owner, oldPicture(owner, "reference"), "live");
+  overhypeOf(owner, oldPicture(owner, "reference"), "live");
   photoOf(owner);
   writeFiles();
   await page.goto("/library?tab=photos");
@@ -231,20 +236,20 @@ test("an old AI picture no meme names is gone for good: not listed, not opened a
 
 test("an old AI picture a meme names is kept, and the meme still shows and can be drawn from it again", async ({ page }) => {
   const owner = await member(page);
-  const { needed, memes } = collectionOf(owner);
-  finish(memes);
-  await expectShown(page, memes[0]!);
+  const { needed, overhypes } = collectionOf(owner);
+  finish(overhypes);
+  await expectShown(page, overhypes[0]!);
   cleanUp();
   await obligation("PI-6", async () => {
     for (const [which, picture] of Object.entries(needed)) {
       expect(stored(picture), `the needed picture is still stored (${which})`).toBe(true);
       expect(sql(`SELECT count(*) FROM user_ai_images WHERE storage_path = :'p';`, { p: picture }), `and so is its record (${which})`).toBe("1");
     }
-    for (const slug of memes) {
+    for (const slug of overhypes) {
       await expectShown(page, slug);
       loseFinishedFile(slug);
-      const again = await page.request.get(`/api/memes/${slug}/image`);
-      expect(again.status(), "the meme is drawn again from its picture").toBe(200);
+      const again = await page.request.get(`/api/overhypes/${slug}/image`);
+      expect(again.status(), "the Overhype is drawn again from its picture").toBe(200);
       expect(again.headers()["content-type"]).toMatch(/^image\//);
     }
   });

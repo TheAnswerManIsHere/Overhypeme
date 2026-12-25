@@ -27,7 +27,7 @@ export const COMPUTER = { width: 1440, height: 900 };
 
 export const id = (page: Page, testId: string): Locator => page.getByTestId(testId);
 export const drawPage = (fact: number | string = FACT): string => `/facts/${fact}/ai-image`;
-export const photoPage = (fact: number | string = FACT): string => `/facts/${fact}/meme`;
+export const photoPage = (fact: number | string = FACT): string => `/facts/${fact}/overhype`;
 export const pathOf = (page: Page): string => new URL(page.url()).pathname;
 
 // ── The builder ──────────────────────────────────────────────────────
@@ -90,21 +90,21 @@ export function finishedOf(email: string): Finished[] {
   return JSON.parse(sql(
     `SELECT coalesce(json_agg(json_build_object('id', m.id::text, 'slug', m.permalink_slug, 'isPublic', m.is_public, 'aiImageId', coalesce(m.image_source->>'aiImageId', ''),
         'shape', m.aspect_ratio, 'text', m.rendered_fact_text, 'watermark', coalesce(m.watermark::text, '')) ORDER BY m.id DESC), '[]')
-       FROM memes m JOIN users u ON u.id = m.created_by_id WHERE u.email = :'email' AND m.deleted_at IS NULL;`, { email })) as Finished[];
+       FROM overhypes m JOIN users u ON u.id = m.created_by_id WHERE u.email = :'email' AND m.deleted_at IS NULL;`, { email })) as Finished[];
 }
 
 /** Press the save button and be on the finished item's page. */
 export async function saveIt(page: Page): Promise<string> {
   await expect(save(page)).toBeEnabled(SOON);
   await save(page).click();
-  await page.waitForURL(/\/m\/[^/?#]+/);
+  await page.waitForURL(/\/o\/[^/?#]+/);
   return pathOf(page);
 }
 
 // ── The finished pages ───────────────────────────────────────────────
 
-export const shareWindow = (page: Page): Locator => id(page, "meme-share-modal");
-export const madePublic = (page: Page, kind: "meme" | "ai-image"): Locator => id(page, `${kind}-make-public`);
+export const shareWindow = (page: Page): Locator => id(page, "overhype-share-modal");
+export const madePublic = (page: Page, kind: "overhype" | "ai-image"): Locator => id(page, `${kind}-make-public`);
 /** An AI Image's step into the caption, by the old words or the new. */
 export const turnInto = (page: Page): Locator => page.getByRole("button", { name: /^turn this into (a meme|an overhype)$/i });
 
@@ -126,9 +126,9 @@ export async function inLibrary(page: Page, address: string): Promise<Locator> {
 /** What someone opening this address is given: the item, or a refusal. */
 export async function opensFor(page: Page, address: string): Promise<boolean> {
   const [, kind, slug] = address.split("/");
-  const res = await page.request.get(`/api/${kind === "i" ? "ai-images" : "memes"}/${slug}`);
+  const res = await page.request.get(`/api/${kind === "i" ? "ai-images" : "overhypes"}/${slug}`);
   await page.goto(address);
-  const shown = id(page, kind === "i" ? "ai-image-image" : "meme-image");
+  const shown = id(page, kind === "i" ? "ai-image-image" : "overhype-image");
   if (res.ok()) await expect(shown).toBeVisible(SOON);
   else { await expect(page.locator("main")).not.toBeEmpty(); await expect(shown).toHaveCount(0); }
   return res.ok();
@@ -147,7 +147,7 @@ export async function wordsOf(page: Page): Promise<string> {
   });
 }
 /** The screen never calls anything a meme. */
-export async function saysNoMeme(page: Page, where: string): Promise<void> {
+export async function saysNoOldWord(page: Page, where: string): Promise<void> {
   const lines = (await wordsOf(page)).split("\n").filter((l) => /\bmemes?\b/i.test(l));
   expect(lines, `${where} never says "meme"`).toEqual([]);
 }

@@ -351,7 +351,7 @@ export function PhotoCropEditor({
       </div>
 
       <p className="text-center text-xs text-muted-foreground">
-        Drag to move, pinch or slide to zoom. The whole square is saved: your picture shows the circle, and AI Images and memes use the square.
+        Drag to move, pinch or slide to zoom. The whole square is saved: your picture shows the circle, and AI Images and Overhypes use the square.
       </p>
 
       {(error || exportFailed) && <p className="text-destructive text-sm font-medium text-center">{exportFailed ? "That didn't work. Try again, or choose a different photo." : error}</p>}

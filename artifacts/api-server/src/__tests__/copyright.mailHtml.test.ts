@@ -46,7 +46,7 @@ describe("copyright mail bodies (Codex 4792920744)", () => {
 
   it("the removal mail shows the complainant's typed work literally, with the counter-notice link whole", async () => {
     const link = "https://overhype.me/copyright/counter-notice#t=abc123";
-    const m = removalMail("meme", "R-9", TYPED, link, true);
+    const m = removalMail("overhype", "R-9", TYPED, link, true);
     const to = `poster@${DOMAIN}`;
     await sendEmail({ to, kind: "report_owner_notice", subject: m.subject, text: m.text }, db);
     const p = await queued(to);

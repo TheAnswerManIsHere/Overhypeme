@@ -3,7 +3,7 @@
  * @subsystem public-site
  */
 import { expect, test, type Page } from "@playwright/test";
-import { factDetail, memeDetail, stubPublicFacts } from "./helpers/apiStubs";
+import { factDetail, overhypeDetail, stubPublicFacts } from "./helpers/apiStubs";
 import { FREE_ACCOUNT, TEST_ACCOUNT_PASSWORD, signInThroughForm } from "./helpers/testAccounts";
 import { stubInviteHeld } from "./helpers/seedInvite";
 import { wheelDownTo } from "./helpers/wheel";
@@ -204,14 +204,14 @@ test("on a shared fact, once the visitor has given a name, share opens the share
   await expect(sheet(page)).toHaveCount(0);
 });
 
-test("on a shared meme, a signed-out reaction goes straight to sign-up (Create account, Issue #1541) without asking (P3-1)", async ({ page }) => {
+test("on a shared Overhype, a signed-out reaction goes straight to sign-up (Create account, Issue #1541) without asking (P3-1)", async ({ page }) => {
   await stubPublicFacts(page, {
     facts: [factDetail({ id: 591, text: "{NAME} out-stared the sun." })],
-    memeDetails: [memeDetail({ id: 5911, factId: 591, permalinkSlug: "e2e-heart", factText: "Alex out-stared the sun." })],
-    images: ["/api/memes/e2e-heart/image"],
+    overhypeDetails: [overhypeDetail({ id: 5911, factId: 591, permalinkSlug: "e2e-heart", factText: "Alex out-stared the sun." })],
+    images: ["/api/overhypes/e2e-heart/image"],
   });
-  await page.goto("/m/e2e-heart");
-  await expect(page.getByTestId("meme-image")).toBeVisible();
+  await page.goto("/o/e2e-heart");
+  await expect(page.getByTestId("overhype-image")).toBeVisible();
   await page.getByRole("button", { name: /^Love/ }).filter({ visible: true }).first().click();
   await page.waitForURL((u) => u.pathname === "/signup");
   await expectNoSheet(page);

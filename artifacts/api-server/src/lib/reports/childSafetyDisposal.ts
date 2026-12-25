@@ -39,7 +39,7 @@ import { db } from "@workspace/db";
 import {
   adminActionsTable,
   handlingCopiesTable,
-  memesTable,
+  overhypesTable,
   preservationClaimsTable,
   reactionsTable,
   uploadImageMetadataTable,
@@ -61,7 +61,7 @@ import { originalPaths, positiveInt } from "./targets";
 type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
 /** The picture kinds child safety can hold a case for. */
-const PICTURE_KINDS = ["meme", "ai_image", "photo"] as const satisfies readonly ReportTargetKind[];
+const PICTURE_KINDS = ["overhype", "ai_image", "photo"] as const satisfies readonly ReportTargetKind[];
 type PictureKind = (typeof PICTURE_KINDS)[number];
 
 /** How many items one query selects; a run reads page after page until none is due. */
@@ -83,14 +83,14 @@ export type Remover = Pick<ObjectStorageService, "deleteObject">;
 /** Every quarantine linked to (kind, key) by any durable link. */
 function caseSetSql(kind: SQL, key: SQL): SQL {
   return sql`(
-    SELECT q.id FROM quarantined_memes q
+    SELECT q.id FROM quarantined_overhypes q
       WHERE q.source = 'human_report' AND q.request_metadata->>'targetKind' = ${kind} AND q.request_metadata->>'targetKey' = ${key}
     UNION SELECT h.child_safety_quarantine_id FROM handling_copies h
       WHERE h.target_kind = ${kind} AND h.target_key = ${key} AND h.child_safety_quarantine_id IS NOT NULL
     UNION SELECT r.quarantine_id FROM content_reports r
       WHERE r.target_kind = ${kind} AND r.target_key = ${key} AND r.quarantine_id IS NOT NULL
-    UNION SELECT q.id FROM quarantined_memes q
-      WHERE ${kind} = 'meme' AND q.meme_id IS NOT NULL AND q.meme_id::text = ${key}
+    UNION SELECT q.id FROM quarantined_overhypes q
+      WHERE ${kind} = 'overhype' AND q.overhype_id IS NOT NULL AND q.overhype_id::text = ${key}
   )`;
 }
 
@@ -115,7 +115,7 @@ export function eligibleSql(kind: SQL, key: SQL): SQL {
 /** The content row of (kind, key) still exists. */
 function rowExistsSql(kind: SQL, key: SQL): SQL {
   return sql`(
-    (${kind} = 'meme' AND EXISTS (SELECT 1 FROM memes m WHERE m.id::text = ${key}))
+    (${kind} = 'overhype' AND EXISTS (SELECT 1 FROM overhypes m WHERE m.id::text = ${key}))
     OR (${kind} = 'ai_image' AND EXISTS (SELECT 1 FROM user_ai_images a WHERE a.id::text = ${key}))
     OR (${kind} = 'photo' AND EXISTS (SELECT 1 FROM upload_image_metadata u WHERE u.object_path = ${key}))
   )`;
@@ -143,7 +143,7 @@ async function dueItems(after: Item | null, pageSize: number, only?: Item[]): Pr
   const r = await db.execute<Item>(sql`
     SELECT t.target_kind AS kind, t.target_key AS key FROM (
       SELECT DISTINCT target_kind, target_key FROM content_restrictions
-      WHERE cause = 'child_safety' AND lifted_at IS NULL AND target_kind IN ('meme', 'ai_image', 'photo')
+      WHERE cause = 'child_safety' AND lifted_at IS NULL AND target_kind IN ('overhype', 'ai_image', 'photo')
     ) t
     WHERE ${eligibleSql(k, key)} AND ${remainingSql(k, key)} ${scope} ${past}
     ORDER BY t.target_kind, t.target_key
@@ -160,8 +160,8 @@ async function ownerOf(kind: PictureKind, key: string, executor: Pick<typeof db,
   }
   const id = positiveInt(key);
   if (id === null) return null;
-  if (kind === "meme") {
-    const [m] = await executor.select({ o: memesTable.createdById }).from(memesTable).where(eq(memesTable.id, id)).limit(1);
+  if (kind === "overhype") {
+    const [m] = await executor.select({ o: overhypesTable.createdById }).from(overhypesTable).where(eq(overhypesTable.id, id)).limit(1);
     return m?.o ?? null;
   }
   const [a] = await executor.select({ o: userAiImagesTable.userId }).from(userAiImagesTable).where(eq(userAiImagesTable.id, id)).limit(1);
@@ -265,11 +265,11 @@ async function disposeOne(kind: PictureKind, key: string, storage: Remover): Pro
  * cleared if it was this photo.
  */
 async function removeRow(tx: Tx, kind: PictureKind, key: string): Promise<boolean> {
-  if (kind === "meme") {
+  if (kind === "overhype") {
     const id = positiveInt(key);
     if (id === null) return false;
-    await tx.delete(reactionsTable).where(and(eq(reactionsTable.targetType, "meme"), eq(reactionsTable.targetId, id)));
-    return (await tx.delete(memesTable).where(eq(memesTable.id, id)).returning({ id: memesTable.id })).length > 0;
+    await tx.delete(reactionsTable).where(and(eq(reactionsTable.targetType, "overhype"), eq(reactionsTable.targetId, id)));
+    return (await tx.delete(overhypesTable).where(eq(overhypesTable.id, id)).returning({ id: overhypesTable.id })).length > 0;
   }
   if (kind === "ai_image") {
     const id = positiveInt(key);

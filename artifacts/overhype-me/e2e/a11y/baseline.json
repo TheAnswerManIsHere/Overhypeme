@@ -253,28 +253,28 @@
       "deadline": "full-us"
     },
     {
-      "entry": "meme",
+      "entry": "overhype",
       "state": "default",
       "rule": "color-contrast",
       "element": "span \"about you or a friend\"",
       "deadline": "full-us"
     },
     {
-      "entry": "meme",
+      "entry": "overhype",
       "state": "default",
       "rule": "color-contrast",
       "element": "span \"Make your own\"",
       "deadline": "full-us"
     },
     {
-      "entry": "meme",
+      "entry": "overhype",
       "state": "default",
       "rule": "meta-viewport",
       "element": "meta[name=\"viewport\"]",
       "deadline": "full-us"
     },
     {
-      "entry": "meme-builder",
+      "entry": "overhype-builder",
       "state": "default",
       "rule": "meta-viewport",
       "element": "meta[name=\"viewport\"]",

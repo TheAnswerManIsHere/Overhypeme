@@ -1,5 +1,5 @@
 /**
- * @purpose Launch Phase 6, increment 1 (plan docs/plans/PLAN_PHASE6_THE_LOOP.md §1, Issue #1423): one privacy rule for memes and AI Images (lib/memeVisibility.ts), proven on every surface that can reach someone other than an item's owner. Table-driven: kind × audience × state × viewer, each surface's answer and cache intent derived from the rule's four outcomes. Plus the class detector: a route file that reads memes or AI Images is on this suite's surface list or named owner-only with its reason.
+ * @purpose Launch Phase 6, increment 1 (plan docs/plans/PLAN_PHASE6_THE_LOOP.md §1, Issue #1423): one privacy rule for Overhypes and AI Images (lib/overhypeVisibility.ts), proven on every surface that can reach someone other than an item's owner. Table-driven: kind × audience × state × viewer, each surface's answer and cache intent derived from the rule's four outcomes. Plus the class detector: a route file that reads Overhypes or AI Images is on this suite's surface list or named owner-only with its reason.
  * @subsystem studio
  */
 import { liftRestrictions, placeRestriction } from "../lib/reports/restrictions";
@@ -14,14 +14,14 @@ import request from "supertest";
 
 import { db } from "@workspace/db";
 import {
-  accountDeletionRequestsTable, activityFeedTable, factsTable, factGagsTable, imagePromptAttemptsTable, memesTable,
+  accountDeletionRequestsTable, activityFeedTable, factsTable, factGagsTable, imagePromptAttemptsTable, overhypesTable,
   reactionsTable, shareIntentsTable, userAiImagesTable, usersTable,
 } from "@workspace/db/schema";
 import { eq, inArray, like, sql } from "drizzle-orm";
 import { insertLiveFact } from "@workspace/db/live-fact-fixture";
 import { EMPTY_VISUAL_STRATEGY_OVERRIDE, buildPlaceholderFactEnrichment } from "@workspace/api-zod";
 
-import memesRouter from "../routes/memes.js";
+import overhypesRouter from "../routes/overhypes.js";
 import aiImagesRouter from "../routes/aiImages.js";
 import reactionsRouter from "../routes/reactions.js";
 import ogRouter from "../routes/og.js";
@@ -78,7 +78,7 @@ function app(viewer: Viewer | "leaver") {
   if (!a) {
     const userId = viewer === "leaver" ? leaver : ids[viewer];
     const auth = userId ? { kind: "authenticated" as const, userId } : { kind: "unauthenticated" as const };
-    a = buildTestApp(auth, express.Router().use(memesRouter, aiImagesRouter, reactionsRouter, ogRouter, shareCopyRouter, shareIntentsRouter, shareRouter, storageRouter, handlesRouter, searchRouter));
+    a = buildTestApp(auth, express.Router().use(overhypesRouter, aiImagesRouter, reactionsRouter, ogRouter, shareCopyRouter, shareIntentsRouter, shareRouter, storageRouter, handlesRouter, searchRouter));
     apps.set(viewer, a);
   }
   return a;
@@ -101,8 +101,8 @@ async function invite(a: ReturnType<typeof app>, path: string) {
   });
 }
 
-/** What each meme surface answers for each outcome of the rule. */
-const MEME_STATUS = { viewable: 200, private: 404, removed: 410, not_found: 404 } as const;
+/** What each Overhype surface answers for each outcome of the rule. */
+const OVERHYPE_STATUS = { viewable: 200, private: 404, removed: 410, not_found: 404 } as const;
 
 async function user(name: string, isAdmin = false): Promise<string> {
   const id = `${PREFIX}${randomUUID()}`;
@@ -116,25 +116,25 @@ async function user(name: string, isAdmin = false): Promise<string> {
 interface Item { slug: string; id: number; filePath?: string; storagePath?: string }
 
 /** The restriction a state names, written as the reports subsystem writes it. */
-async function restrictFor(kind: "meme" | "ai_image", id: number, state: State): Promise<void> {
+async function restrictFor(kind: "overhype" | "ai_image", id: number, state: State): Promise<void> {
   if (state !== "restricted" && state !== "lifted" && state !== "restricted_deleted") return;
   const restrictionId = await placeRestriction(db, { kind, key: id, cause: "report" });
   if (state === "lifted") await liftRestrictions(db, { id: restrictionId }, { liftedBy: null, reason: "test" });
 }
 
-/** A meme whose file sits where a legacy meme's does, written with the public ACL legacy memes carried. */
-async function meme(ownerId: string, isPublic: boolean, state: State): Promise<Item> {
+/** An Overhype whose file sits where a legacy Overhype's does, written with the public ACL legacy Overhypes carried. */
+async function overhype(ownerId: string, isPublic: boolean, state: State): Promise<Item> {
   const slug = `p6${randomUUID().replace(/-/g, "").slice(0, 10)}`;
   const storage = new ObjectStorageService();
   const filePath = await storage.uploadObjectBuffer({ subPath: `memes/${slug}.jpg`, buffer: solidJpeg(64, 64), contentType: "image/jpeg" });
   await storage.trySetObjectEntityAclPolicy(filePath, { owner: ownerId, visibility: "public" });
-  const [row] = await db.insert(memesTable).values({
-    factId, createdById: ownerId, templateId: "legacy", renderedFactText: `Owner Name lifts ${RUN}`, imageUrl: `/api/memes/${slug}/image`,
+  const [row] = await db.insert(overhypesTable).values({
+    factId, createdById: ownerId, templateId: "legacy", renderedFactText: `Owner Name lifts ${RUN}`, imageUrl: `/api/overhypes/${slug}/image`,
     permalinkSlug: slug, isPublic,
     ...(state === "deleted" || state === "restricted_deleted" ? await deletionStamp() : {}),
     ...(state === "quarantined" ? { status: "quarantined" } : {}),
-  } as never).returning({ id: memesTable.id });
-  await restrictFor("meme", row!.id, state);
+  } as never).returning({ id: overhypesTable.id });
+  await restrictFor("overhype", row!.id, state);
   return { slug, id: row!.id, filePath };
 }
 
@@ -188,7 +188,7 @@ after(async () => {
   await db.delete(reactionsTable).where(inArray(reactionsTable.userId, people));
   await db.delete(shareIntentsTable).where(inArray(shareIntentsTable.userId, people));
   await db.execute(sql`DELETE FROM async_jobs WHERE queue = 'email' AND payload->>'to' LIKE ${INVITE_RECIPIENT + "%"}`);
-  await db.delete(memesTable).where(inArray(memesTable.createdById, people));
+  await db.delete(overhypesTable).where(inArray(overhypesTable.createdById, people));
   await db.delete(userAiImagesTable).where(inArray(userAiImagesTable.userId, people));
   await db.delete(imagePromptAttemptsTable).where(inArray(imagePromptAttemptsTable.userId, people));
   await db.delete(accountDeletionRequestsTable).where(inArray(accountDeletionRequestsTable.userId, people));
@@ -210,7 +210,7 @@ after(async () => {
 function pageStatus(c: { isPublic: boolean; state: State }, want: string, v?: Viewer): number {
   if (want === "viewable") return 200;
   if (want === "private") return 403;
-  // A deleted meme with no status record (written straight to the row here) answers as not found to everyone,
+  // A deleted Overhype with no status record (written straight to the row here) answers as not found to everyone,
   // its owner included: nothing establishes who deleted it (round 1).
   void v;
   return c.isPublic && c.state === "restricted" ? 410 : 404;
@@ -225,12 +225,12 @@ const CASES: Array<{ isPublic: boolean; state: State }> = [
   { isPublic: true, state: "restricted_deleted" },
 ];
 
-describe("the privacy rule holds on every meme surface", () => {
+describe("the privacy rule holds on every Overhype surface", () => {
   for (const c of [...CASES, { isPublic: true, state: "quarantined" as State }, { isPublic: false, state: "quarantined" as State }]) {
-    const label = `${c.isPublic ? "public" : "private"} ${c.state} meme`;
+    const label = `${c.isPublic ? "public" : "private"} ${c.state} Overhype`;
     it(label, async () => {
       const owner = c.state === "leaving" ? leaver : ids.owner!;
-      const m = await meme(owner, c.isPublic, c.state);
+      const m = await overhype(owner, c.isPublic, c.state);
       /** Per byte or card surface, each viewer's status and whether it declared public cache intent. */
       const seen: Record<string, Array<{ v: Viewer; status: number; intent: boolean }>> = { image: [], file: [], card: [] };
       for (const v of VIEWERS) {
@@ -240,14 +240,14 @@ describe("the privacy rule holds on every meme surface", () => {
         const isOwner = v === "owner";
 
         // The page: the one place "private" is said, and nothing more.
-        const page = await request(a).get(`/api/memes/${m.slug}`);
+        const page = await request(a).get(`/api/overhypes/${m.slug}`);
         assert.equal(page.status, pageStatus(c, want, v), `page: ${who}`);
         if (page.status === 410) assert.equal(page.body.code, "ITEM_UNDER_REVIEW", `page says only why: ${who}`);
         if (want === "private") assert.deepEqual(Object.keys(page.body).sort(), ["error", "private"], `page says only "private": ${who}`);
         if (want !== "viewable" || !c.isPublic) assert.ok(!publicIntent(page), `page never publicly cached: ${who}`);
 
-        // The image: refused like a missing one, except its owner's deleted meme (Recently deleted, uncached).
-        const image = await request(a).get(`/api/memes/${m.slug}/image`);
+        // The image: refused like a missing one, except its owner's deleted Overhype (Recently deleted, uncached).
+        const image = await request(a).get(`/api/overhypes/${m.slug}/image`);
         const ownerSeesDeleted = want === "removed" && isOwner;
         assert.equal(image.status, want === "viewable" || ownerSeesDeleted ? 200 : 404, `image: ${who}`);
         if (image.status === 200 && (!c.isPublic || ownerSeesDeleted)) assert.ok(noStore(image), `image no-store: ${who}`);
@@ -260,9 +260,9 @@ describe("the privacy rule holds on every meme surface", () => {
         if (file.status === 200 && (!c.isPublic || ownerSeesDeleted)) assert.ok(/no-store/.test(String(file.headers["cache-control"])), `file no-store: ${who}`);
         seen.file!.push({ v, status: file.status, intent: publicIntent(file) });
 
-        // The preview card: rich only when viewable, never naming a hidden meme.
-        const card = await request(a).get(`/api/og/m/${m.slug}?noredirect=1`);
-        assert.equal(card.status, MEME_STATUS[want], `card: ${who}`);
+        // The preview card: rich only when viewable, never naming a hidden Overhype.
+        const card = await request(a).get(`/api/og/o/${m.slug}?noredirect=1`);
+        assert.equal(card.status, OVERHYPE_STATUS[want], `card: ${who}`);
         if (want !== "viewable") assert.doesNotMatch(card.text, new RegExp(RUN), `card hides it: ${who}`);
         if (want !== "viewable" || !c.isPublic) assert.ok(!publicIntent(card), `card never publicly cached: ${who}`);
         seen.card!.push({ v, status: card.status, intent: publicIntent(card) });
@@ -270,20 +270,20 @@ describe("the privacy rule holds on every meme surface", () => {
         // Anyone who can view it may share it, signed out included (Q13).
         __resetShareCopyRateLimitForTests();
         const copy = await request(a).get(`/api/share-copy/${m.slug}/copy_link`);
-        assert.equal(copy.status, MEME_STATUS[want], `share copy: ${who}`);
+        assert.equal(copy.status, OVERHYPE_STATUS[want], `share copy: ${who}`);
 
-        const mail = await invite(a, `/m/${m.slug}`);
+        const mail = await invite(a, `/o/${m.slug}`);
         assert.equal(mail.status, want === "viewable" ? 200 : 400, `invite: ${who} got ${mail.status}`);
 
         if (v === "anon") continue; // the rest need an account
 
-        for (const body of [{ memeId: m.slug, platform: "copy_link" }, { kind: "meme", id: m.slug, platform: "whatsapp" }]) {
+        for (const body of [{ kind: "overhype", id: m.slug, platform: "whatsapp" }]) {
           const intent = await request(a).post("/api/share-intents").send(body);
           assert.equal(intent.status < 300, want === "viewable", `share intent: ${who} got ${intent.status}`);
           if (want !== "viewable") assert.equal(intent.status, want === "removed" ? 410 : 404, `share intent: ${who}`);
         }
 
-        const reaction = await request(a).put(`/api/reactions/meme/${m.id}`).send({ reaction: "fire", on: true });
+        const reaction = await request(a).put(`/api/reactions/overhypes/${m.id}`).send({ reaction: "fire", on: true });
         // Nobody reacts to their own (Phase 17, increment 3): the owner of a viewable item is refused, not hidden from.
         assert.equal(reaction.status, want === "viewable" ? (v === "owner" ? 403 : 200) : 404, `reaction: ${who}`);
       }
@@ -298,10 +298,10 @@ describe("the privacy rule holds on every meme surface", () => {
         }
       }
 
-      // The fact's public listing holds exactly the public, live, unheld memes.
+      // The fact's public listing holds exactly the public, live, unheld Overhypes.
       for (const mode of ["public", "community"]) {
-        const listed = await request(app("other")).get(`/api/facts/${factId}/memes?visibility=${mode}`);
-        const slugs = (listed.body.memes as Array<{ permalinkSlug: string }>).map((x) => x.permalinkSlug);
+        const listed = await request(app("other")).get(`/api/facts/${factId}/overhypes?visibility=${mode}`);
+        const slugs = (listed.body.overhypes as Array<{ permalinkSlug: string }>).map((x) => x.permalinkSlug);
         assert.equal(slugs.includes(m.slug), c.isPublic && (c.state === "live" || c.state === "lifted"), `${mode} listing: ${label}`);
       }
     });
@@ -351,13 +351,13 @@ describe("the privacy rule holds on every AI Image surface", () => {
         // The owner-only byte route (Recently deleted, the picker): a
         // restricted AI Image is refused to its owner too (Q8: 1).
         if (v === "owner") {
-          const own = await request(a).get(`/api/memes/ai-user/image?storagePath=${encodeURIComponent(o.storagePath!)}`);
+          const own = await request(a).get(`/api/overhypes/ai-user/image?storagePath=${encodeURIComponent(o.storagePath!)}`);
           const restricted = c.state === "restricted" || c.state === "restricted_deleted";
           // The route answers anything not the caller's own as 403.
           if (restricted) assert.equal(own.status, 403, `owner byte route refuses a restricted AI Image: ${who}`);
           else assert.notEqual(own.status, 403, `owner byte route serves an unrestricted AI Image: ${who} got ${own.status}`);
         }
-        const reaction = await request(a).put(`/api/reactions/ai_image/${o.id}`).send({ reaction: "mindblown", on: true });
+        const reaction = await request(a).put(`/api/reactions/ai-images/${o.id}`).send({ reaction: "mindblown", on: true });
         // Nobody reacts to their own (Phase 17, increment 3): the owner of a viewable item is refused, not hidden from.
         assert.equal(reaction.status, want === "viewable" ? (v === "owner" ? 403 : 200) : 404, `reaction: ${who}`);
       }
@@ -388,7 +388,7 @@ describe("the privacy rule holds on every AI Image surface", () => {
         assert.equal(page.status, 404, v);
         assert.equal(image.status, 404, v);
       }
-      if (v !== "anon") assert.equal((await request(app(v)).put(`/api/reactions/ai_image/${o.id}`).send({ reaction: "like", on: true })).status, 404, `reaction: ${v}`);
+      if (v !== "anon") assert.equal((await request(app(v)).put(`/api/reactions/ai-images/${o.id}`).send({ reaction: "like", on: true })).status, 404, `reaction: ${v}`);
       // Nothing that puts it in front of anyone else, its owner included (Amendment 1, A): no invite, no share intent.
       assert.equal((await invite(app(v), `/i/${o.slug}`)).status, 400, `invite: ${v}`);
       if (v !== "anon") assert.equal((await request(app(v)).post("/api/share-intents").send({ kind: "ai_image", id: o.slug, platform: "telegram" })).status, 404, `share intent: ${v}`);
@@ -403,33 +403,33 @@ describe("the privacy rule holds on every AI Image surface", () => {
  * leaving account has no page at all.
  */
 describe("the creator page lists only what the rule calls listable", () => {
-  it("memes and AI Images in every audience and state; a leaving account's page is not found", async () => {
+  it("Overhypes and AI Images in every audience and state; a leaving account's page is not found", async () => {
     const handleOf = (id: string) => `p6${id.slice(-12).replace(/-/g, "")}`.toLowerCase();
     await db.update(usersTable).set({ handle: handleOf(ids.owner!) }).where(eq(usersTable.id, ids.owner!));
     await db.update(usersTable).set({ handle: handleOf(leaver) }).where(eq(usersTable.id, leaver));
-    const made: Array<{ kind: "meme" | "ai_image"; id: number; listed: boolean }> = [];
+    const made: Array<{ kind: "overhype" | "ai_image"; id: number; listed: boolean }> = [];
     for (const c of [...CASES, { isPublic: true, state: "quarantined" as State }]) {
       const owner = c.state === "leaving" ? leaver : ids.owner!;
       // Listable exactly when the rule shows it to a signed-out visitor.
       const listed = expected(c.isPublic, c.state, "anon") === "viewable";
-      made.push({ kind: "meme", id: (await meme(owner, c.isPublic, c.state)).id, listed });
+      made.push({ kind: "overhype", id: (await overhype(owner, c.isPublic, c.state)).id, listed });
       if (c.state !== "quarantined") made.push({ kind: "ai_image", id: (await aiImage(owner, c.isPublic, c.state)).id, listed });
     }
-    const want = (kind: "meme" | "ai_image") => made.filter((m) => m.kind === kind && m.listed).map((m) => m.id).sort();
+    const want = (kind: "overhype" | "ai_image") => made.filter((m) => m.kind === kind && m.listed).map((m) => m.id).sort();
     for (const v of VIEWERS) {
-      const memes = await request(app(v)).get(`/api/creators/${handleOf(ids.owner!)}/memes`);
-      assert.equal(memes.status, 200, v);
-      assert.ok(noStore(memes), `${v}: the creator page's data is never cached`);
-      const seenMemes = (memes.body.items as Array<{ id: number }>).map((i) => i.id).filter((id) => made.some((m) => m.id === id && m.kind === "meme"));
-      assert.deepEqual(seenMemes.sort(), want("meme"), `${v}: memes`);
+      const overhypes = await request(app(v)).get(`/api/creators/${handleOf(ids.owner!)}/overhypes`);
+      assert.equal(overhypes.status, 200, v);
+      assert.ok(noStore(overhypes), `${v}: the creator page's data is never cached`);
+      const seenOverhypes = (overhypes.body.items as Array<{ id: number }>).map((i) => i.id).filter((id) => made.some((m) => m.id === id && m.kind === "overhype"));
+      assert.deepEqual(seenOverhypes.sort(), want("overhype"), `${v}: Overhypes`);
       const ohs = await request(app(v)).get(`/api/creators/${handleOf(ids.owner!)}/ai-images`);
       const seenOhs = (ohs.body.items as Array<{ id: number }>).map((i) => i.id).filter((id) => made.some((m) => m.id === id && m.kind === "ai_image"));
       assert.deepEqual(seenOhs.sort(), want("ai_image"), `${v}: AI Images`);
       const header = await request(app(v)).get(`/api/creators/${handleOf(ids.owner!)}`);
       // The counts are the lists' lengths (earlier suites left the owner other public, live items).
-      assert.equal(header.body.creator.counts.memes, memes.body.items.length, `${v}: meme count`);
+      assert.equal(header.body.creator.counts.overhypes, overhypes.body.items.length, `${v}: Overhype count`);
       assert.equal(header.body.creator.counts["ai-images"], ohs.body.items.length, `${v}: AI Image count`);
-      for (const path of [`/api/creators/${handleOf(leaver)}`, `/api/creators/${handleOf(leaver)}/memes`, `/api/og/creators/${handleOf(leaver)}`]) {
+      for (const path of [`/api/creators/${handleOf(leaver)}`, `/api/creators/${handleOf(leaver)}/overhypes`, `/api/og/creators/${handleOf(leaver)}`]) {
         assert.equal((await request(app(v)).get(path)).status, 404, `${v}: ${path}`);
       }
     }
@@ -438,13 +438,13 @@ describe("the creator page lists only what the rule calls listable", () => {
 
 /**
  * Global search (plan docs/plans/PLAN_SEARCH_AND_FILTER.md, Security;
- * increment 4): public-only for every caller, owners and admins included. A
- * meme or AI Image is found, and counted, exactly when the rule lists it to a
+ * increment 4): public-only for every caller, owners and admins included. An
+ * Overhype or AI Image is found, and counted, exactly when the rule lists it to a
  * signed-out visitor; a fact only when it is public; and neither by the name
  * of whoever it is about (Q8 part 1).
  */
 describe("global search finds only what the rule calls listable", () => {
-  it("memes, AI Images and facts in every audience and state, for every viewer", async () => {
+  it("Overhypes, AI Images and facts in every audience and state, for every viewer", async () => {
     const f = await insertLiveFact(
       { text: `${PREFIX}{NAME} searches ${RUN} far.`, enrichment: buildPlaceholderFactEnrichment() },
       withCast({ ...EMPTY_VISUAL_STRATEGY_OVERRIDE, coreSceneOverride: "{NAME} searches." }),
@@ -452,12 +452,12 @@ describe("global search finds only what the rule calls listable", () => {
     factIds.push(f.id);
     const saved = factId;
     factId = f.id;
-    const made: Array<{ kind: "meme" | "ai_image"; id: number; listed: boolean }> = [];
+    const made: Array<{ kind: "overhype" | "ai_image"; id: number; listed: boolean }> = [];
     try {
       for (const c of [...CASES, { isPublic: true, state: "quarantined" as State }]) {
         const owner = c.state === "leaving" ? leaver : ids.owner!;
         const listed = expected(c.isPublic, c.state, "anon") === "viewable";
-        made.push({ kind: "meme", id: (await meme(owner, c.isPublic, c.state)).id, listed });
+        made.push({ kind: "overhype", id: (await overhype(owner, c.isPublic, c.state)).id, listed });
         if (c.state !== "quarantined") made.push({ kind: "ai_image", id: (await aiImage(owner, c.isPublic, c.state)).id, listed });
       }
     } finally {
@@ -476,18 +476,18 @@ describe("global search finds only what the rule calls listable", () => {
     await db.update(factsTable).set({ isActive: false }).where(eq(factsTable.id, off.id));
     await placeRestriction(db, { kind: "fact", key: held.id, cause: "report" });
 
-    const want = (kind: "meme" | "ai_image") => made.filter((m) => m.kind === kind && m.listed).map((m) => m.id).sort();
-    const mine = (kind: "meme" | "ai_image", items: Array<{ id: number }>) =>
+    const want = (kind: "overhype" | "ai_image") => made.filter((m) => m.kind === kind && m.listed).map((m) => m.id).sort();
+    const mine = (kind: "overhype" | "ai_image", items: Array<{ id: number }>) =>
       items.map((i) => i.id).filter((id) => made.some((m) => m.id === id && m.kind === kind)).sort();
     for (const v of VIEWERS) {
       const res = await request(app(v)).get("/api/search").query({ q: `searches ${RUN}`, limit: "24" });
       assert.equal(res.status, 200, v);
       assert.ok(noStore(res), `${v}: search is never cached`);
-      const { memes, "ai-images": aiImages, facts } = res.body.groups;
-      assert.deepEqual(mine("meme", memes.items), want("meme"), `${v}: memes`);
+      const { overhypes, "ai-images": aiImages, facts } = res.body.groups;
+      assert.deepEqual(mine("overhype", overhypes.items), want("overhype"), `${v}: Overhypes`);
       assert.deepEqual(mine("ai_image", aiImages.items), want("ai_image"), `${v}: AI Images`);
       // The totals count nothing the rows would not show (earlier cases left no other item on this fact).
-      assert.equal(memes.total, want("meme").length, `${v}: meme total`);
+      assert.equal(overhypes.total, want("overhype").length, `${v}: Overhype total`);
       assert.equal(aiImages.total, want("ai_image").length, `${v}: AI Image total`);
       assert.deepEqual(facts.items.map((x: { id: number }) => x.id), [f.id], `${v}: the public fact`);
 
@@ -496,35 +496,35 @@ describe("global search finds only what the rule calls listable", () => {
         assert.equal(g.total, 0, `${v}: a fact that is not public is found by no ${type}`);
       }
 
-      // The name of whoever it is about: a meme's caption ("Owner Name"), an AI Image's subject ("Rex").
+      // The name of whoever it is about: an Overhype's caption ("Owner Name"), an AI Image's subject ("Rex").
       for (const name of ["Owner", "Rex"]) {
         const byName = await request(app(v)).get("/api/search").query({ q: `${name} ${RUN}` });
-        assert.equal(byName.body.groups.memes.total + byName.body.groups["ai-images"].total, 0, `${v}: "${name}" finds nothing`);
+        assert.equal(byName.body.groups.overhypes.total + byName.body.groups["ai-images"].total, 0, `${v}: "${name}" finds nothing`);
       }
     }
   });
 });
 
 /**
- * The class detector (plan §1): every route file that reads memes or
+ * The class detector (plan §1): every route file that reads Overhypes or
  * AI Images is either a surface above or owner-only, with its reason. It
  * catches a route file nobody added here; it cannot catch a new route inside
  * a file already listed, which is why each surface above is a route, not a file.
  */
-describe("every route file that reads memes or AI Images is accounted for", () => {
-  const SURFACES = ["memes.ts", "aiImages.ts", "og.ts", "reactions.ts", "share.ts", "shareCopy.ts", "shareIntents.ts", "storage.ts", "handles.ts", "search.ts"];
+describe("every route file that reads Overhypes or AI Images is accounted for", () => {
+  const SURFACES = ["overhypes.ts", "aiImages.ts", "og.ts", "reactions.ts", "share.ts", "shareCopy.ts", "shareIntents.ts", "storage.ts", "handles.ts", "search.ts"];
   const OWNER_ONLY: Record<string, string> = {
     "memberPictures.ts": "an AI Image's making and its result, scoped to req.user.id",
     "adminReports.ts": "admin only (requireAdmin): the Reports page names an intimate-image report's copies, their pages and owners (#1635); no member reads it",
   };
-  it("no unlisted route file names a meme or AI Image table, or the rule", () => {
+  it("no unlisted route file names an Overhype or AI Image table, or the rule", () => {
     const dir = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "routes");
-    const pattern = /memesTable|userAiImagesTable|memeVisibility|lib\/ai-images|lib\/creators|lib\/globalSearch|contentRowOfObject/;
+    const pattern = /overhypesTable|userAiImagesTable|overhypeVisibility|lib\/ai-images|lib\/creators|lib\/globalSearch|contentRowOfObject/;
     const found = fs.readdirSync(dir).filter((f) => f.endsWith(".ts") && pattern.test(fs.readFileSync(path.join(dir, f), "utf8")));
     for (const f of found) {
-      assert.ok(SURFACES.includes(f) || f in OWNER_ONLY, `routes/${f} reads memes or AI Images: add its surfaces to this suite, or name it owner-only with the reason`);
+      assert.ok(SURFACES.includes(f) || f in OWNER_ONLY, `routes/${f} reads Overhypes or AI Images: add its surfaces to this suite, or name it owner-only with the reason`);
     }
-    assert.ok(found.includes("memes.ts") && found.includes("aiImages.ts") && found.includes("search.ts"), "the detector finds the files it is meant to find");
+    assert.ok(found.includes("overhypes.ts") && found.includes("aiImages.ts") && found.includes("search.ts"), "the detector finds the files it is meant to find");
   });
 });
 });

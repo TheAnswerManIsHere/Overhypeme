@@ -469,7 +469,7 @@ test("a picture that loads late still appears, and one that never loads holds no
     await s.pass(3_000, 200);
     await expect(s.continueButton).toBeVisible();
     await s.continueButton.click();
-    await s.until(async () => /\/meme(\?|$)/.test(page.url()));
+    await s.until(async () => /\/overhype(\?|$)/.test(page.url()));
   });
 });
 
@@ -740,11 +740,11 @@ test("Continue appears once the picture has opened, and moves on by itself after
     expect(page.url()).toMatch(/\/ai-image(\?|$)/);
     await expect(s.continueButton).toHaveText(/^Continue \([1-3]\)$/i);
     await s.pass(3_500, 500);
-    await expect.poll(() => went.some((u) => u.endsWith("/meme?picture=rexlift01")), "on to the caption step, with this picture").toBe(true);
+    await expect.poll(() => went.some((u) => u.endsWith("/overhype?picture=rexlift01")), "on to the caption step, with this picture").toBe(true);
     // And it stays there: the address lets the picture go once the builder holds it, and nothing moves the member on again.
     await s.until(() => page.getByRole("button", { name: "Make my Overhype" }).isVisible());
     await s.pass(3_000, 500);
-    expect(new URL(page.url()).pathname, "the caption step, still").toMatch(/^\/facts\/\d+\/meme$/);
+    expect(new URL(page.url()).pathname, "the caption step, still").toMatch(/^\/facts\/\d+\/overhype$/);
     await expect(page.getByRole("button", { name: "Make my Overhype" })).toBeVisible();
   });
 });

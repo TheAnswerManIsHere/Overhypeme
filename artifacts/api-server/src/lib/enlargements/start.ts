@@ -1,5 +1,5 @@
 /**
- * @purpose Starting a "Max it" run (Phase 17 plan 3, M1, M2; PLAN_PHASE17_MEME_MAXIT.md D1, D3): who may max which picture, decided on the server; the picture's size as the meme renderer draws it, read from the stored original before anything is reserved, which decides whether it is too small or not needed and fixes the output the run makes (at most 36 MP); and the reservation of the picture's one run and a place in the member's allowance under the account's lock, with the job enqueued in the same transaction. A resend of a press, or a second press with a new request id, answers the run that already exists and reserves nothing.
+ * @purpose Starting a "Max it" run (Phase 17 plan 3, M1, M2; PLAN_PHASE17_MEME_MAXIT.md D1, D3): who may max which picture, decided on the server; the picture's size as the Overhype renderer draws it, read from the stored original before anything is reserved, which decides whether it is too small or not needed and fixes the output the run makes (at most 36 MP); and the reservation of the picture's one run and a place in the member's allowance under the account's lock, with the job enqueued in the same transaction. A resend of a press, or a second press with a new request id, answers the run that already exists and reserves nothing.
  * @subsystem studio
  */
 import type { Request } from "express";
@@ -36,9 +36,9 @@ export type EnlargementRefusal =
   | "ai_paused"
   /** This account's own daily stop, or its AI work turned off (Issue #2071). */
   | AiAccountRefusalCode
-  /** A meme saved before its watermark choice was recorded: never redrawn, so never maxed from (Q2: 1). */
+  /** An Overhype saved before its watermark choice was recorded: never redrawn, so never maxed from (Q2: 1). */
   | "before_max_it"
-  /** A meme its source's enlargement could not make larger (a source far wider than the meme's frame; Q1: 1). */
+  /** An Overhype its source's enlargement could not make larger (a source far wider than the Overhype's frame; Q1: 1). */
   | "already_largest";
 
 export class EnlargementRefusedError extends Error {
@@ -59,7 +59,7 @@ export class EnlargementSourceUnreadableError extends Error {
 const storage = new ObjectStorageService();
 
 /**
- * A source's size as the meme renderer draws it, read from its stored file (D3): the one size
+ * A source's size as the Overhype renderer draws it, read from its stored file (D3): the one size
  * eligibility, the planned output and the run's checks use. A file verifiably gone, or one the renderer
  * cannot decode, is `not_available`; one unreadable now throws `EnlargementSourceUnreadableError`.
  */
@@ -197,7 +197,7 @@ export async function startEnlargement(input: { req: Request; slug: string; requ
 /**
  * The size rule, then the reservation of the source's one run and a place in the member's allowance under
  * the account's lock, with the job enqueued in the same transaction: the one tail every start shares, so an
- * AI Image's page and a meme's can never reserve two runs, or two places, for one source (D1).
+ * AI Image's page and an Overhype's can never reserve two runs, or two places, for one source (D1).
  */
 async function reserveRun(input: { userId: string; requestId: string; source: RunSource; factId: number | null; size: Size; override: boolean }, now: Date): Promise<StartedRun> {
   const { userId, requestId, source, size } = input;
@@ -240,8 +240,8 @@ async function reserveRun(input: { userId: string; requestId: string; source: Ru
 }
 
 /**
- * The photo a meme was made from, as Max it may enlarge it (D2, Q1: 1): the member's own live, unrestricted,
- * plain upload (never a friend's photo), carrying their confirmation. Null when it is not; the meme's own
+ * The photo an Overhype was made from, as Max it may enlarge it (D2, Q1: 1): the member's own live, unrestricted,
+ * plain upload (never a friend's photo), carrying their confirmation. Null when it is not; the Overhype's own
  * checks are the caller's.
  */
 export async function maxablePhotoRefusal(userId: string, photoPath: string): Promise<"not_available" | null> {
@@ -251,8 +251,8 @@ export async function maxablePhotoRefusal(userId: string, photoPath: string): Pr
 }
 
 /**
- * Start the run on the uploaded photo at `photoPath` a meme of `userId`'s was made from (D1, D2, D4), or
- * answer the run that already exists. The meme's own checks (owner, live, unrestricted, a recorded
+ * Start the run on the uploaded photo at `photoPath` an Overhype of `userId`'s was made from (D1, D2, D4), or
+ * answer the run that already exists. The Overhype's own checks (owner, live, unrestricted, a recorded
  * watermark choice) are the caller's; this checks the photo, the entitlement, the pause, the size and the
  * allowance, in the order an AI Image's start does. Throws `EnlargementRefusedError` when the rule refuses.
  */

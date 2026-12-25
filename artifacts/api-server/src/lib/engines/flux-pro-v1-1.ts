@@ -2,7 +2,7 @@ import type { EngineDefinition } from "./types";
 
 /**
  * FLUX Pro v1.1 — text-to-image. This is the model the legacy pipeline
- * (`aiMemePipeline.generateAndStoreImage`) has been calling all along for
+ * (`legacyAiImagePipeline.generateAndStoreImage`) has been calling all along for
  * prompt-only generation (scene backgrounds + the no-face standalone
  * fallback), but it was never represented in the engine catalogue. Cataloguing
  * it gives the workbench a text-to-image bench and a single source of truth.

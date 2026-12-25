@@ -7,7 +7,7 @@ import type { EngineDefinition } from "./types";
  *
  * Replaces PuLID as the default Stage-1 styler in the engine catalogue.
  * Google's headline strength for this model is likeness preservation
- * across outfit / scene / style swaps — exactly the meme use case.
+ * across outfit / scene / style swaps — exactly the Overhype use case.
  *
  * Notable contracts (from the fal docs):
  *   - `image_urls` is an ARRAY (up to 14). Our pipelineParams sends a
@@ -19,7 +19,7 @@ import type { EngineDefinition } from "./types";
  *     video engines). Default `1K`.
  *   - `safety_tolerance` is the only safety knob — there is no
  *     `enable_safety_checker` boolean. String "1" (strict) – "6" (loose).
- *     Default "4". For meme content with real likenesses, raising to
+ *     Default "4". For Overhype content with real likenesses, raising to
  *     "5" or "6" reduces `IMAGE_SAFETY` rejections.
  *   - NO `negative_prompt` / `guidance_scale` (Gemini doesn't expose them);
  *     `seed` and `limit_generations` ARE accepted and are declared below.
@@ -38,7 +38,7 @@ export const NANO_BANANA_PRO: EngineDefinition = {
   endpointId: "fal-ai/nano-banana-pro/edit",
   label: "Nano Banana Pro (edit)",
   description:
-    "Google Gemini 3 Pro Image. Best-in-class face preservation for selfie-to-meme stylization.",
+    "Google Gemini 3 Pro Image. Best-in-class face preservation for selfie-to-overhype stylization.",
   kind: "image",
   imageMode: "i2i",
   family: "nano-banana-pro",
@@ -112,7 +112,7 @@ export const NANO_BANANA_PRO: EngineDefinition = {
         enum: ["jpeg", "png", "webp"],
         default: "png",
       },
-      // String "1" (strictest) - "6" (most permissive). Meme prompts on
+      // String "1" (strictest) - "6" (most permissive). Overhype prompts on
       // real selfies tend to trip the filter at default "4"; raise to
       // "5" if IMAGE_SAFETY rejections become common.
       {

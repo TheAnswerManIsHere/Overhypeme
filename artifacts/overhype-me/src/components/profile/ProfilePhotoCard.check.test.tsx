@@ -29,7 +29,7 @@ vi.mock("@/components/PausedWhenReadOnly", () => ({
   PausedWhenReadOnly: ({ children }: { children: React.ReactNode }) => <>{children}</>,
 }));
 
-const REFUSAL = "Sorry, we can't use this as your profile picture: no clear subject. We've saved it in your Library, so you can still use it in a meme. Try a photo with one clear face, or a pet.";
+const REFUSAL = "Sorry, we can't use this as your profile picture: no clear subject. We've saved it in your Library, so you can still use it in an Overhype. Try a photo with one clear face, or a pet.";
 const UNUSABLE = { state: "checked", subject: "unusable", reason: "This photo cannot be used: no clear subject. Use a photo with one clear face or pet." };
 
 interface Served { uploads: Array<Record<string, unknown>>; choose: (body: Record<string, unknown>) => Promise<Response>; chosen: Array<Record<string, unknown>>; uploadReads: number }

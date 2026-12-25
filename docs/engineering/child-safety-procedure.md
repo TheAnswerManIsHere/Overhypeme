@@ -207,7 +207,7 @@ running: tell Claude. Phase 16 will alert on a missing run automatically.
 
 | What | Where |
 |---|---|
-| The case, its uploader details and request details | `ncmec_reports`, copied from `quarantined_memes` at preservation |
+| The case, its uploader details and request details | `ncmec_reports`, copied from `quarantined_overhypes` at preservation |
 | Filing date, NCMEC number, kept-until date | `ncmec_reports` |
 | Holds, filings, corrections, deletions, transfers | `ncmec_safety_audit_log`, append-only, with who did it |
 | Each daily run | `maintenance_runs` (90 days) |

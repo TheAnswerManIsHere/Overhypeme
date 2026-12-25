@@ -1,5 +1,5 @@
 /**
- * @purpose Proves Phase 17 plan 1, Amendment 1 (David's Q61: 1, Q92, Q93: 1; increment 5b): an AI Image whose fact is off the site — deactivated, held by a report, or removed by a decided report — stays its owner's (page, picture never shared-cached, statement link) and answers exactly as before to everyone else, admins included; a report-restricted fact's words are withheld from the owner too; while the fact is off, the visibility switch and the meme save are refused and the stored visibility is kept; a decided removal of the picture itself returns its credit once, to the spend's lot, in the removal's own transaction (an upheld report over a hold placed at intake, every AI Image restricted under it, a restriction placed under an already decided report, child safety, a takedown), and a hold, a dismissal, a fact's removal and the owner's own delete return nothing; the return is its own statement line; and delivery records what actually happened.
+ * @purpose Proves Phase 17 plan 1, Amendment 1 (David's Q61: 1, Q92, Q93: 1; increment 5b): an AI Image whose fact is off the site — deactivated, held by a report, or removed by a decided report — stays its owner's (page, picture never shared-cached, statement link) and answers exactly as before to everyone else, admins included; a report-restricted fact's words are withheld from the owner too; while the fact is off, the visibility switch and the Overhype save are refused and the stored visibility is kept; a decided removal of the picture itself returns its credit once, to the spend's lot, in the removal's own transaction (an upheld report over a hold placed at intake, every AI Image restricted under it, a restriction placed under an already decided report, child safety, a takedown), and a hold, a dismissal, a fact's removal and the owner's own delete return nothing; the return is its own statement line; and delivery records what actually happened.
  * @subsystem studio
  */
 import { describe, it, before, after } from "node:test";
@@ -11,7 +11,7 @@ import request from "supertest";
 import { db, pool } from "@workspace/db";
 import {
   accountDeletionRequestsTable, activityFeedTable, contentReportsTable, contentRestrictionsTable, creditLedgerTable, factsTable,
-  imagePromptAttemptsTable, itemStatusRecordsTable, memesTable, userAiImagesTable, usersTable,
+  imagePromptAttemptsTable, itemStatusRecordsTable, overhypesTable, userAiImagesTable, usersTable,
 } from "@workspace/db/schema";
 import { and, eq, inArray, like, sql } from "drizzle-orm";
 import { insertLiveFact } from "@workspace/db/live-fact-fixture";
@@ -32,13 +32,13 @@ import { settleFactStatus } from "../lib/itemStatus.js";
 import { takeDownContent } from "../lib/contentTakedown.js";
 import { memberCreditStatement } from "../lib/credits/statement.js";
 import { ownedAiImageServedPath } from "../lib/objectAccess.js";
-import { createMemeRecord, CreateMemeError, type MemeAuthorizationDecisions } from "../lib/createMemeRecord.js";
+import { createOverhypeRecord, CreateOverhypeError, type OverhypeAuthorizationDecisions } from "../lib/createOverhypeRecord.js";
 import { deleteAiImage } from "../lib/myContent.js";
 import { deliverMemberPicture } from "../lib/memberPictures/settlement.js";
 import { lockFactForChange } from "../lib/factWriteGuard.js";
 
 const PREFIX = "t-p17pulled-";
-const ALLOW_ALL: MemeAuthorizationDecisions = { meme_private_visibility: true, meme_rate_limit_high: true, remove_watermark: false };
+const ALLOW_ALL: OverhypeAuthorizationDecisions = { overhype_private_visibility: true, overhype_rate_limit_high: true, remove_watermark: false };
 const photos = photoBackgrounds();
 const factIds: number[] = [];
 const reportIds: number[] = [];
@@ -63,7 +63,7 @@ function app(userId: string | null): express.Express {
 }
 
 async function newFact(): Promise<number> {
-  const f = await insertLiveFact({ text: `${PREFIX}{NAME} outlasts the tide ${randomUUID().slice(0, 6)}`, enrichment: buildPlaceholderFactEnrichment(), canonicalText: `${PREFIX}They outlast the tide`, aiMemeImages: null }, buildPlaceholderGag());
+  const f = await insertLiveFact({ text: `${PREFIX}{NAME} outlasts the tide ${randomUUID().slice(0, 6)}`, enrichment: buildPlaceholderFactEnrichment(), canonicalText: `${PREFIX}They outlast the tide`, legacyAiImages: null }, buildPlaceholderGag());
   factIds.push(f!.id);
   return f!.id;
 }
@@ -130,7 +130,7 @@ describe("an Overhype whose fact was pulled", () => {
       await db.delete(itemStatusRecordsTable).where(and(eq(itemStatusRecordsTable.itemKind, "fact"), inArray(itemStatusRecordsTable.itemKey, factIds.map(String))));
     }
     if (reportIds.length) await db.delete(contentReportsTable).where(inArray(contentReportsTable.id, reportIds));
-    await db.delete(memesTable).where(like(memesTable.createdById, `${PREFIX}%`));
+    await db.delete(overhypesTable).where(like(overhypesTable.createdById, `${PREFIX}%`));
     if (aiImageIds.length) await db.delete(userAiImagesTable).where(inArray(userAiImagesTable.id, aiImageIds));
     await db.delete(imagePromptAttemptsTable).where(like(imagePromptAttemptsTable.userId, `${PREFIX}%`));
     if (factIds.length) await db.delete(factsTable).where(inArray(factsTable.id, factIds));
@@ -188,7 +188,7 @@ describe("an Overhype whose fact was pulled", () => {
       assert.deepEqual(await returns(o.attemptId), [], "a fact's removal is never the picture's");
     });
 
-    it("while its fact is off, the visibility switch and a meme from it are refused, and the stored choice is kept", async () => {
+    it("while its fact is off, the visibility switch and an Overhype from it are refused, and the stored choice is kept", async () => {
       const factId = await newFact();
       const o = await newAiImage(factId, true);
       await deactivateFact(factId, admin);
@@ -198,14 +198,14 @@ describe("an Overhype whose fact was pulled", () => {
       const [row] = await db.select({ isPublic: userAiImagesTable.isPublic }).from(userAiImagesTable).where(eq(userAiImagesTable.id, o.id));
       assert.equal(row!.isPublic, true);
       await assert.rejects(
-        createMemeRecord({ userId: owner, factId, imageSource: { type: "ai_picture", aiImageId: o.id } as never, textOptions: { topText: "{NAME}" }, aspectRatio: "square", decisions: ALLOW_ALL }),
-        (err: unknown) => err instanceof CreateMemeError && err.status === 404,
+        createOverhypeRecord({ userId: owner, factId, imageSource: { type: "ai_picture", aiImageId: o.id } as never, textOptions: { topText: "{NAME}" }, aspectRatio: "square", decisions: ALLOW_ALL }),
+        (err: unknown) => err instanceof CreateOverhypeError && err.status === 404,
       );
       await reactivate(factId);
       assert.equal((await request(app(owner)).patch(`/api/ai-images/${o.slug}/visibility`).send({ isPublic: false })).status, 200);
     });
 
-    it("a fact taken off while a visibility change or a meme save waits is refused at the write, for both ways a fact comes off", async () => {
+    it("a fact taken off while a visibility change or an Overhype save waits is refused at the write, for both ways a fact comes off", async () => {
       for (const how of ["deactivate", "restrict"] as const) {
         const factId = await newFact();
         const o = await newAiImage(factId, true);
@@ -221,15 +221,15 @@ describe("an Overhype whose fact was pulled", () => {
         });
         await new Promise((r) => setTimeout(r, 50));
         const patch = request(app(owner)).patch(`/api/ai-images/${o.slug}/visibility`).send({ isPublic: false }).then((r) => r);
-        // A meme save on the same fact reaches its final write behind the same lock.
+        // An Overhype save on the same fact reaches its final write behind the same lock.
         const uploadKey = await photos.seed(owner);
-        const save = createMemeRecord({ userId: owner, factId, imageSource: { type: "upload", uploadKey }, textOptions: { topText: "{NAME}" }, aspectRatio: "square", decisions: ALLOW_ALL })
-          .then(() => "saved", (err: unknown) => (err instanceof CreateMemeError ? err.status : String(err)));
+        const save = createOverhypeRecord({ userId: owner, factId, imageSource: { type: "upload", uploadKey }, textOptions: { topText: "{NAME}" }, aspectRatio: "square", decisions: ALLOW_ALL })
+          .then(() => "saved", (err: unknown) => (err instanceof CreateOverhypeError ? err.status : String(err)));
         await new Promise((r) => setTimeout(r, 300));
         release();
         await off;
         assert.equal((await patch).status, 409, how);
-        assert.equal(await save, 404, `meme save: ${how}`);
+        assert.equal(await save, 404, `Overhype save: ${how}`);
       }
     });
   });
@@ -257,8 +257,8 @@ describe("an Overhype whose fact was pulled", () => {
         await admission.query("SELECT 1 FROM users WHERE id = $1 FOR UPDATE", [owner]);
         const slug = randomUUID().replace(/-/g, "").slice(0, 10);
         await admission.query(
-          `INSERT INTO memes (fact_id, template_id, image_url, permalink_slug, created_by_id, rendered_fact_text) VALUES ($1, 'photo_upload', $2, $3, $4, 't')`,
-          [factId, `/api/memes/${slug}/image`, slug, owner],
+          `INSERT INTO overhypes (fact_id, template_id, image_url, permalink_slug, created_by_id, rendered_fact_text) VALUES ($1, 'photo_upload', $2, $3, $4, 't')`,
+          [factId, `/api/overhypes/${slug}/image`, slug, owner],
         );
         await admission.query("COMMIT");
       } finally {
@@ -267,7 +267,7 @@ describe("an Overhype whose fact was pulled", () => {
         release();
         await change;
       }
-      const rows = await db.select({ id: memesTable.id }).from(memesTable).where(eq(memesTable.factId, factId));
+      const rows = await db.select({ id: overhypesTable.id }).from(overhypesTable).where(eq(overhypesTable.factId, factId));
       assert.equal(rows.length, 1, "the insert went through while the fact was held");
     });
   });

@@ -1,5 +1,5 @@
 /**
- * @purpose A friend's photo, increment 4 (plan docs/plans/PLAN_FRIEND_PHOTO_PROTECTIONS.md, *Testing Plan*, intents 9 and 10; Issue #1650): a "that's me" report on a Someone Else AI Image hides it and its memes at once, a dismissal lifts them and places nothing, an uphold turns Someone Else off for the uploader, hides the uploader's other pictures from the same photo file (Q51: 1), refuses the file for any account and is restored by David alone; work finishing afterwards arrives hidden. Each invariant with its negative case.
+ * @purpose A friend's photo, increment 4 (plan docs/plans/PLAN_FRIEND_PHOTO_PROTECTIONS.md, *Testing Plan*, intents 9 and 10; Issue #1650): a "that's me" report on a Someone Else AI Image hides it and its Overhypes at once, a dismissal lifts them and places nothing, an uphold turns Someone Else off for the uploader, hides the uploader's other pictures from the same photo file (Q51: 1), refuses the file for any account and is restored by David alone; work finishing afterwards arrives hidden. Each invariant with its negative case.
  * @subsystem legal-safety
  */
 import { describe, it, before, after } from "node:test";
@@ -9,7 +9,7 @@ import type { Request } from "express";
 
 import { db } from "@workspace/db";
 import {
-  adminActionsTable, contentReportsTable, contentRestrictionsTable, factsTable, imagePromptAttemptsTable, memesTable,
+  adminActionsTable, contentReportsTable, contentRestrictionsTable, factsTable, imagePromptAttemptsTable, overhypesTable,
   someoneElseAccountRestrictionsTable, someoneElseRefusedPhotosTable, uploadImageMetadataTable, userAiImagesTable, usersTable, vendorFileCleanupsTable,
 } from "@workspace/db/schema";
 import { and, eq, inArray, isNull, like, sql } from "drizzle-orm";
@@ -56,14 +56,14 @@ async function aiImage(ownerId: string, sha256: string | null, kind: "someone" |
   return o!.id;
 }
 
-/** A meme built on an AI Image (or, with `uploadKey`, on a photo). */
-async function memeOn(ownerId: string, source: { aiImageId: number } | { uploadKey: string }, searchExcluded = "aiImageId" in source): Promise<{ id: number; slug: string }> {
+/** An Overhype built on an AI Image (or, with `uploadKey`, on a photo). */
+async function overhypeOn(ownerId: string, source: { aiImageId: number } | { uploadKey: string }, searchExcluded = "aiImageId" in source): Promise<{ id: number; slug: string }> {
   const slug = `se4m${randomUUID().replace(/-/g, "").slice(0, 10)}`;
   const imageSource = "aiImageId" in source ? { type: "ai_picture", aiImageId: source.aiImageId } : { type: "upload", uploadKey: source.uploadKey };
-  const [row] = await db.insert(memesTable).values({
-    factId, createdById: ownerId, templateId: "legacy", renderedFactText: "Someone lifts", imageUrl: `/api/memes/${slug}/image`,
+  const [row] = await db.insert(overhypesTable).values({
+    factId, createdById: ownerId, templateId: "legacy", renderedFactText: "Someone lifts", imageUrl: `/api/overhypes/${slug}/image`,
     permalinkSlug: slug, isPublic: true, imageSource, searchExcluded,
-  } as never).returning({ id: memesTable.id });
+  } as never).returning({ id: overhypesTable.id });
   return { id: row!.id, slug };
 }
 
@@ -74,7 +74,7 @@ async function slugOf(aiImageId: number): Promise<string> {
 
 const asReq = { user: undefined } as unknown as Request;
 
-function thatsMe(kind: "ai_image" | "meme", key: string, over: Partial<ReportSubmission> = {}): ReportSubmission {
+function thatsMe(kind: "ai_image" | "overhype", key: string, over: Partial<ReportSubmission> = {}): ReportSubmission {
   return {
     kind, key, category: "about_me", intimate: false, details: "This is me and I never agreed.", form: {}, intake: "legal",
     reporterUserId: null, reporterName: "Pat Friend", reporterEmail: "pat@test.local", addressHash: `addr-${randomUUID()}`, networkHash: null,
@@ -103,7 +103,7 @@ before(async () => {
 
 after(async () => {
   await someoneElseDefault();
-  await db.execute(sql`DELETE FROM memes WHERE created_by_id LIKE ${`${PREFIX}%`}`);
+  await db.execute(sql`DELETE FROM overhypes WHERE created_by_id LIKE ${`${PREFIX}%`}`);
   await db.execute(sql`DELETE FROM user_ai_images WHERE user_id LIKE ${`${PREFIX}%`}`);
   await db.execute(sql`DELETE FROM image_prompt_attempts WHERE user_id LIKE ${`${PREFIX}%`}`);
   await db.execute(sql`DELETE FROM upload_image_metadata WHERE user_id LIKE ${`${PREFIX}%`}`);
@@ -113,15 +113,15 @@ after(async () => {
 });
 
 describe("a \"that's me\" report on a Someone Else AI Image", () => {
-  it("hides the AI Image and every meme made from it at once; a report on a Me AI Image hides nothing", async () => {
+  it("hides the AI Image and every Overhype made from it at once; a report on a Me AI Image hides nothing", async () => {
     const owner = await user();
     const o = await aiImage(owner, hash());
-    const m1 = await memeOn(owner, { aiImageId: o });
-    const m2 = await memeOn(await user(), { aiImageId: o });
+    const m1 = await overhypeOn(owner, { aiImageId: o });
+    const m2 = await overhypeOn(await user(), { aiImageId: o });
     await submitReport(thatsMe("ai_image", await slugOf(o)), asReq);
     assert.equal(await isRestricted("ai_image", o), true);
-    assert.equal(await isRestricted("meme", m1.id), true, "a meme made from it, by its owner");
-    assert.equal(await isRestricted("meme", m2.id), true, "a meme made from it, by anyone");
+    assert.equal(await isRestricted("overhype", m1.id), true, "an Overhype made from it, by its owner");
+    assert.equal(await isRestricted("overhype", m2.id), true, "an Overhype made from it, by anyone");
     const r = await reportFor("ai_image", String(o));
     assert.ok(r.targetSnapshot["someoneElse"], "recorded as a Someone Else report");
 
@@ -130,27 +130,27 @@ describe("a \"that's me\" report on a Someone Else AI Image", () => {
     assert.equal(await isRestricted("ai_image", mine), false, "a non-intimate report on a Me AI Image waits for review");
   });
 
-  it("a report on a meme made from one hides the meme, the AI Image and its other memes", async () => {
+  it("a report on an Overhype made from one hides the Overhype, the AI Image and its other Overhypes", async () => {
     const owner = await user();
     const o = await aiImage(owner, hash());
-    const reported = await memeOn(await user(), { aiImageId: o });
-    const sibling = await memeOn(owner, { aiImageId: o });
-    await submitReport(thatsMe("meme", reported.slug), asReq);
-    for (const [kind, key] of [["meme", reported.id], ["ai_image", o], ["meme", sibling.id]] as const) {
+    const reported = await overhypeOn(await user(), { aiImageId: o });
+    const sibling = await overhypeOn(owner, { aiImageId: o });
+    await submitReport(thatsMe("overhype", reported.slug), asReq);
+    for (const [kind, key] of [["overhype", reported.id], ["ai_image", o], ["overhype", sibling.id]] as const) {
       assert.equal(await isRestricted(kind, key), true, `${kind} ${key}`);
     }
   });
 
-  it("a dismissal brings the AI Image and its memes back and places nothing on the account or the file", async () => {
+  it("a dismissal brings the AI Image and its Overhypes back and places nothing on the account or the file", async () => {
     const owner = await user();
     const sha = hash();
     const o = await aiImage(owner, sha);
-    const m = await memeOn(owner, { aiImageId: o });
+    const m = await overhypeOn(owner, { aiImageId: o });
     await submitReport(thatsMe("ai_image", await slugOf(o)), asReq);
     const r = await reportFor("ai_image", String(o));
     await dismissReport(r.id, admin, "not them");
     assert.equal(await isRestricted("ai_image", o), false);
-    assert.equal(await isRestricted("meme", m.id), false);
+    assert.equal(await isRestricted("overhype", m.id), false);
     assert.equal(await someoneElseRefusal(null, owner).then((x) => x === "account"), false);
     const refused = await db.select().from(someoneElseRefusedPhotosTable).where(eq(someoneElseRefusedPhotosTable.sha256, sha));
     assert.equal(refused.length, 0, "a dismissed report blocks nothing");
@@ -161,29 +161,29 @@ describe("round 1 corrections", () => {
   it("an earlier urgent report from the same address hid the item only; a \"that's me\" report still hides the lineage", async () => {
     const owner = await user();
     const o = await aiImage(owner, hash());
-    const m = await memeOn(owner, { aiImageId: o });
+    const m = await overhypeOn(owner, { aiImageId: o });
     const addressHash = `addr-${randomUUID()}`;
     await submitReport(thatsMe("ai_image", await slugOf(o), { category: "minor", addressHash }), asReq);
     assert.equal(await isRestricted("ai_image", o), true);
-    assert.equal(await isRestricted("meme", m.id), false, "a minor report hides the item only");
+    assert.equal(await isRestricted("overhype", m.id), false, "a minor report hides the item only");
     await submitReport(thatsMe("ai_image", await slugOf(o), { addressHash }), asReq);
-    assert.equal(await isRestricted("meme", m.id), true, "the lineage is hidden despite the address limit");
+    assert.equal(await isRestricted("overhype", m.id), true, "the lineage is hidden despite the address limit");
     const holds = await db.select().from(contentRestrictionsTable).where(and(
       eq(contentRestrictionsTable.targetKind, "ai_image"), eq(contentRestrictionsTable.targetKey, String(o)), isNull(contentRestrictionsTable.liftedAt)));
     assert.equal(holds.length, 1, "the item itself still takes one urgent hold per address");
   });
 
-  it("a report on a meme whose source AI Image is gone hides its siblings, and upholding it turns the uploader's Someone Else off", async () => {
+  it("a report on an Overhype whose source AI Image is gone hides its siblings, and upholding it turns the uploader's Someone Else off", async () => {
     await someoneElseOn();
     const owner = await user();
     const o = await aiImage(owner, hash());
-    const reported = await memeOn(owner, { aiImageId: o });
-    const sibling = await memeOn(owner, { aiImageId: o });
+    const reported = await overhypeOn(owner, { aiImageId: o });
+    const sibling = await overhypeOn(owner, { aiImageId: o });
     await db.delete(userAiImagesTable).where(eq(userAiImagesTable.id, o));
-    await submitReport(thatsMe("meme", reported.slug), asReq);
-    assert.equal(await isRestricted("meme", reported.id), true);
-    assert.equal(await isRestricted("meme", sibling.id), true, "a sibling found by the recorded source id");
-    await upholdReport((await reportFor("meme", String(reported.id))).id, admin, null);
+    await submitReport(thatsMe("overhype", reported.slug), asReq);
+    assert.equal(await isRestricted("overhype", reported.id), true);
+    assert.equal(await isRestricted("overhype", sibling.id), true, "a sibling found by the recorded source id");
+    await upholdReport((await reportFor("overhype", String(reported.id))).id, admin, null);
     assert.equal(await someoneElseRefusal(null, owner), "account");
     await someoneElseDefault();
   });
@@ -209,19 +209,19 @@ describe("round 2 corrections", () => {
     assert.equal(await isRestricted("ai_image", sameFile), true, "the uploader's other picture from the file is hidden");
   });
 
-  it("reports from one address on an AI Image and on its meme each keep their own hold when the other is dismissed", async () => {
-    for (const order of ["ai-image-first", "meme-first"] as const) {
+  it("reports from one address on an AI Image and on its Overhype each keep their own hold when the other is dismissed", async () => {
+    for (const order of ["ai-image-first", "overhype-first"] as const) {
       const owner = await user();
       const o = await aiImage(owner, hash());
-      const m = await memeOn(owner, { aiImageId: o });
+      const m = await overhypeOn(owner, { aiImageId: o });
       const addressHash = `addr-${randomUUID()}`;
-      const subs = [thatsMe("ai_image", await slugOf(o), { addressHash }), thatsMe("meme", m.slug, { addressHash })];
-      if (order === "meme-first") subs.reverse();
+      const subs = [thatsMe("ai_image", await slugOf(o), { addressHash }), thatsMe("overhype", m.slug, { addressHash })];
+      if (order === "overhype-first") subs.reverse();
       for (const sub of subs) await submitReport(sub, asReq);
-      const first = subs[0]!.kind === "ai_image" ? await reportFor("ai_image", String(o)) : await reportFor("meme", String(m.id));
+      const first = subs[0]!.kind === "ai_image" ? await reportFor("ai_image", String(o)) : await reportFor("overhype", String(m.id));
       await dismissReport(first.id, admin, "dismissed");
       assert.equal(await isRestricted("ai_image", o), true, `${order}: the AI Image stays hidden while a report on it waits`);
-      assert.equal(await isRestricted("meme", m.id), true, `${order}: the meme stays hidden while a report on it waits`);
+      assert.equal(await isRestricted("overhype", m.id), true, `${order}: the Overhype stays hidden while a report on it waits`);
     }
     const o = await aiImage(await user(), hash());
     const addressHash = `addr-${randomUUID()}`;
@@ -259,7 +259,7 @@ describe("upholding it", () => {
     assert.equal(row!.liftReason, "mistaken");
   });
 
-  it("hides every AI Image and meme that uploader made from the same photo file, never another member's, never another file's (Q51: 1)", async () => {
+  it("hides every AI Image and Overhype that uploader made from the same photo file, never another member's, never another file's (Q51: 1)", async () => {
     const owner = await user();
     const stranger = await user();
     const sha = hash();
@@ -268,17 +268,17 @@ describe("upholding it", () => {
     const sameFileMe = await aiImage(owner, sha, "me");
     const otherFile = await aiImage(owner, hash());
     const strangersSameFile = await aiImage(stranger, sha);
-    const memeOnSameFile = await memeOn(stranger, { aiImageId: sameFile });
+    const overhypeOnSameFile = await overhypeOn(stranger, { aiImageId: sameFile });
     const photoPath = `/objects/uploads/${PREFIX}${randomUUID()}.jpg`;
     await db.insert(uploadImageMetadataTable).values({ objectPath: photoPath, userId: owner, width: 10, height: 10, fileSizeBytes: 10, arachnidSha256Hex: sha } as never);
-    const directMeme = await memeOn(owner, { uploadKey: photoPath }, false);
+    const directOverhype = await overhypeOn(owner, { uploadKey: photoPath }, false);
     const copyUrl = `https://v3b.fal.media/files/test/${randomUUID()}.jpg`;
     await db.insert(vendorFileCleanupsTable).values({ fileUrl: copyUrl, userId: owner, uploadObjectPath: photoPath, kind: "member_photo", holdUntil: new Date(Date.now() + 86_400_000) } as never);
 
     await submitReport(thatsMe("ai_image", await slugOf(reported)), asReq);
     await upholdReport((await reportFor("ai_image", String(reported))).id, admin, null);
 
-    for (const [kind, key, label] of [["ai_image", sameFile, "Someone Else, same file"], ["ai_image", sameFileMe, "any AI Image from the same file"], ["meme", memeOnSameFile.id, "a meme built on one"], ["meme", directMeme.id, "a meme the uploader made from the photo itself"]] as const) {
+    for (const [kind, key, label] of [["ai_image", sameFile, "Someone Else, same file"], ["ai_image", sameFileMe, "any AI Image from the same file"], ["overhype", overhypeOnSameFile.id, "an Overhype built on one"], ["overhype", directOverhype.id, "an Overhype the uploader made from the photo itself"]] as const) {
       assert.equal(await isRestricted(kind, key), true, label);
     }
     assert.equal(await isRestricted("ai_image", otherFile), false, "another file of the uploader's");

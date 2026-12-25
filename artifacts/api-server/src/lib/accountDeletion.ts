@@ -1,5 +1,5 @@
 /**
- * @purpose The one account deletion engine (launch Phase 5, plan S14): accepts a request under the admin population lock (sessions revoked, content hidden by the live rule in the same commit), advances it stage by stage by compare-and-set — subscriptions cancelled, the person told, a billing dispute holding the purge — and at its date purges the account under the owner's content lock: their files through preserve, their memes, uploads and generations; their facts, comments, submissions and links kept and credited to a former member, and their reactions kept in the totals without their name — or, when an admin removed the account, those deleted and the surviving targets recounted; the user row last. Cancel wins any race it can win; every stage is idempotent and resumes where a crash left it.
+ * @purpose The one account deletion engine (launch Phase 5, plan S14): accepts a request under the admin population lock (sessions revoked, content hidden by the live rule in the same commit), advances it stage by stage by compare-and-set — subscriptions cancelled, the person told, a billing dispute holding the purge — and at its date purges the account under the owner's content lock: their files through preserve, their Overhypes, uploads and generations; their facts, comments, submissions and links kept and credited to a former member, and their reactions kept in the totals without their name — or, when an admin removed the account, those deleted and the surviving targets recounted; the user row last. Cancel wins any race it can win; every stage is idempotent and resumes where a crash left it.
  * @subsystem security
  */
 import { dropOnPurge } from "./itemStatus";
@@ -21,7 +21,7 @@ import {
   heatEventsTable,
   membershipEntitlementsTable,
   membershipHistoryTable,
-  memesTable,
+  overhypesTable,
   reactionsTable,
   stripeCheckoutRequestLedgerTable,
   supportRequestsTable,
@@ -52,7 +52,7 @@ import { holdHeatLock, recomputeHeat } from "./heat";
 import { getSiteBaseUrl } from "./siteUrl";
 import { aiImageObjectPaths, enlargedPathsSql } from "./objectAccess";
 import { photoEnlargedPathsSql, uploadObjectPaths } from "./enlargements/files";
-import { memeEnlargedPathsSql, memeFilePaths } from "./enlargements/memes";
+import { overhypeEnlargedPathsSql, overhypeFilePaths } from "./enlargements/overhypes";
 import { blankRequestIdsForAccount } from "./costLedger/record";
 import { keepReturnedSpendAtPurge } from "./costLedger/uncovered";
 import { BILLABLE_SUBSCRIPTION_STATUSES } from "./billableSubscriptions";
@@ -575,18 +575,18 @@ export async function advanceAccountDeletion(userId: string, now = new Date()): 
 
 // ── The purge ─────────────────────────────────────────────────────────
 
-/** Every storage object the person owns, collected by owner rather than only through their memes. */
+/** Every storage object the person owns, collected by owner rather than only through their Overhypes. */
 async function ownedObjects(userId: string): Promise<string[]> {
-  const [memes, uploads, generated] = await Promise.all([
-    // Each meme with its larger file (D5).
-    db.select({ slug: memesTable.permalinkSlug, enlargedPaths: memeEnlargedPathsSql }).from(memesTable).where(eq(memesTable.createdById, userId)),
+  const [overhypes, uploads, generated] = await Promise.all([
+    // Each Overhype with its larger file (D5).
+    db.select({ slug: overhypesTable.permalinkSlug, filePath: overhypesTable.filePath, enlargedPaths: overhypeEnlargedPathsSql }).from(overhypesTable).where(eq(overhypesTable.createdById, userId)),
     // Each photo with the larger copy "Max it" made of it (D4).
     db.select({ objectPath: uploadImageMetadataTable.objectPath, enlargedPaths: photoEnlargedPathsSql }).from(uploadImageMetadataTable).where(eq(uploadImageMetadataTable.userId, userId)),
     // A fact gallery's background is everyone's: never destroyed with the account it was filed under.
     db.select({ storagePath: userAiImagesTable.storagePath, markedPath: userAiImagesTable.markedPath, enlargedPaths: enlargedPathsSql }).from(userAiImagesTable).where(and(eq(userAiImagesTable.userId, userId), aiImageIsOwnersOwn(userAiImagesTable))),
   ]);
   return [
-    ...memes.flatMap(memeFilePaths),
+    ...overhypes.flatMap(overhypeFilePaths),
     ...uploads.flatMap(uploadObjectPaths),
     ...generated.flatMap(aiImageObjectPaths),
   ];
@@ -598,9 +598,9 @@ async function ownedObjects(userId: string): Promise<string[]> {
  * the request at `purging` with the error recorded, and the next run retries
  * (a key already gone counts as deleted). Then, in one transaction under the
  * owner's content lock (shared with the content purger), the rows, the
- * reaction recount and the user row. Never the photo a meme was made from
+ * reaction recount and the user row. Never the photo an Overhype was made from
  * unless it is the person's own upload, and never a quarantine record:
- * `quarantined_memes` and `ncmec_reports` keep their rows with the person set
+ * `quarantined_overhypes` and `ncmec_reports` keep their rows with the person set
  * null by their foreign keys.
  */
 /**
@@ -609,13 +609,13 @@ async function ownedObjects(userId: string): Promise<string[]> {
  * in every total without their name, and their comments, submissions awaiting
  * review and links stay, credited to a former member — like their facts. When
  * an admin removes the account, the likely-abuse case, those are deleted and
- * the totals recounted. Their memes, photos and images go either way.
+ * the totals recounted. Their Overhypes, photos and images go either way.
  */
 async function purgeAccount(userId: string): Promise<void> {
   const storage = new ObjectStorageService();
   const paths = await ownedObjects(userId);
   // A few at a time: each delete is a preserve-then-delete round trip, most
-  // of a meme's candidate keys are absent, and the admin purge-now waits on it.
+  // of an Overhype's candidate keys are absent, and the admin purge-now waits on it.
   // Through the preservation boundary (launch Phase 9, increment 2): a file an
   // unsatisfied claim protects is kept, and the claim still names it after
   // the rows below are gone.
@@ -639,19 +639,19 @@ async function purgeAccount(userId: string): Promise<void> {
     await queueStoredFileDeletions(tx, kept, "account_purge_preserved");
 
     // Material an unsatisfied preservation claim names (launch Phase 9,
-    // increment 2) is not destroyed with the account: its meme and photo rows
+    // increment 2) is not destroyed with the account: its Overhype and photo rows
     // are kept, without an owner, marked deleted so they stay off the site
     // and the content purger takes them once the claim is satisfied. Their
     // files were kept above.
     await holdBoundaryShared(tx);
-    const keptMemeIds = (await tx.select({ id: memesTable.id }).from(memesTable)
-      .where(and(eq(memesTable.createdById, userId), preservationBlockedSql("meme", keyOf.meme())))).map((m) => m.id);
+    const keptOverhypeIds = (await tx.select({ id: overhypesTable.id }).from(overhypesTable)
+      .where(and(eq(overhypesTable.createdById, userId), preservationBlockedSql("overhype", keyOf.overhype())))).map((m) => m.id);
     const keptPhotoPaths = (await tx.select({ p: uploadImageMetadataTable.objectPath }).from(uploadImageMetadataTable)
       .where(and(eq(uploadImageMetadataTable.userId, userId), preservationBlockedSql("photo", keyOf.photo())))).map((u) => u.p);
     const stamp = await deletionStamp();
-    if (keptMemeIds.length > 0) {
-      await tx.update(memesTable).set({ createdById: null, deletedAt: sql`COALESCE(${memesTable.deletedAt}, ${stamp.deletedAt})`, purgeAfter: stamp.deletedAt })
-        .where(inArray(memesTable.id, keptMemeIds));
+    if (keptOverhypeIds.length > 0) {
+      await tx.update(overhypesTable).set({ createdById: null, deletedAt: sql`COALESCE(${overhypesTable.deletedAt}, ${stamp.deletedAt})`, purgeAfter: stamp.deletedAt })
+        .where(inArray(overhypesTable.id, keptOverhypeIds));
     }
     if (keptPhotoPaths.length > 0) {
       await tx.update(uploadImageMetadataTable).set({ userId: null, deletedAt: sql`COALESCE(${uploadImageMetadataTable.deletedAt}, ${stamp.deletedAt})`, purgeAfter: stamp.deletedAt })
@@ -667,9 +667,9 @@ async function purgeAccount(userId: string): Promise<void> {
       ? (await tx.selectDistinct({ type: reactionsTable.targetType, id: reactionsTable.targetId }).from(reactionsTable).where(eq(reactionsTable.userId, userId)))
           .map((t) => ({ type: t.type as ReactionTargetType, id: t.id }))
       : [];
-    // The account's own memes and comments are held too, in the same one
+    // The account's own Overhypes and comments are held too, in the same one
     // order (launch Phase 9, increment 2): their reactions are deleted below.
-    const ownMemeIds = (await tx.select({ id: memesTable.id }).from(memesTable).where(eq(memesTable.createdById, userId))).map((m) => m.id);
+    const ownOverhypeIds = (await tx.select({ id: overhypesTable.id }).from(overhypesTable).where(eq(overhypesTable.createdById, userId))).map((m) => m.id);
     const ownCommentIds = removedByAdmin
       ? (await tx.select({ id: commentsTable.id }).from(commentsTable).where(eq(commentsTable.authorId, userId))).map((c) => c.id)
       : [];
@@ -677,7 +677,7 @@ async function purgeAccount(userId: string): Promise<void> {
     // events go and each fact is recomputed from what remains. When the person
     // leaves on their own the events stay, credited to no one (the foreign key
     // nulls the person with the user row), and no value moves. The facts are
-    // held with the reaction targets, in their one order (facts before memes
+    // held with the reaction targets, in their one order (facts before Overhypes
     // and AI Images, as every heat write holds them).
     const heatFacts = removedByAdmin
       ? (await tx.selectDistinct({ factId: heatEventsTable.factId }).from(heatEventsTable).where(eq(heatEventsTable.userId, userId))).map((r) => r.factId)
@@ -685,7 +685,7 @@ async function purgeAccount(userId: string): Promise<void> {
     await lockReactionTargets(tx, [
       ...targets,
       ...heatFacts.map((id) => ({ type: "fact" as const, id })),
-      ...ownMemeIds.map((id) => ({ type: "meme" as const, id })),
+      ...ownOverhypeIds.map((id) => ({ type: "overhype" as const, id })),
       ...ownCommentIds.map((id) => ({ type: "comment" as const, id })),
     ]);
     if (removedByAdmin) {
@@ -695,11 +695,11 @@ async function purgeAccount(userId: string): Promise<void> {
     if (removedByAdmin) await tx.delete(reactionsTable).where(eq(reactionsTable.userId, userId));
     else await tx.update(reactionsTable).set({ userId: null }).where(eq(reactionsTable.userId, userId));
 
-    const memeIds = (await tx.select({ id: memesTable.id }).from(memesTable).where(eq(memesTable.createdById, userId))).map((m) => m.id);
-    if (memeIds.length > 0) {
-      await tx.delete(reactionsTable).where(and(eq(reactionsTable.targetType, "meme"), inArray(reactionsTable.targetId, memeIds)));
-      await tx.delete(memesTable).where(inArray(memesTable.id, memeIds));
-      await dropOnPurge(tx, "meme", memeIds);
+    const overhypeIds = (await tx.select({ id: overhypesTable.id }).from(overhypesTable).where(eq(overhypesTable.createdById, userId))).map((m) => m.id);
+    if (overhypeIds.length > 0) {
+      await tx.delete(reactionsTable).where(and(eq(reactionsTable.targetType, "overhype"), inArray(reactionsTable.targetId, overhypeIds)));
+      await tx.delete(overhypesTable).where(inArray(overhypesTable.id, overhypeIds));
+      await dropOnPurge(tx, "overhype", overhypeIds);
     }
 
     // Comments, submissions awaiting review and links: credited to a former
@@ -744,7 +744,7 @@ async function purgeAccount(userId: string): Promise<void> {
     await tx.update(factsTable).set({ submittedById: null, submitterDeletedAt: new Date() }).where(eq(factsTable.submittedById, userId));
 
     for (const t of targets) {
-      if ((t.type === "meme" && memeIds.includes(t.id)) || (t.type === "comment" && commentIds.includes(t.id))) continue;
+      if ((t.type === "overhype" && overhypeIds.includes(t.id)) || (t.type === "comment" && commentIds.includes(t.id))) continue;
       await refreshTargetCounts(tx, t.type, t.id);
     }
 
@@ -818,7 +818,7 @@ async function purgeAccount(userId: string): Promise<void> {
 
     // Last: the user row. Its cascades take sessions, tokens, entitlements,
     // preferences, share intents and this request; `ncmec_reports` and
-    // `quarantined_memes` keep their rows with the person set null.
+    // `quarantined_overhypes` keep their rows with the person set null.
     await tx.delete(usersTable).where(eq(usersTable.id, userId));
   });
 }

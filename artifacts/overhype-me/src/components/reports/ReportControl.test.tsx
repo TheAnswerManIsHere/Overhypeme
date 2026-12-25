@@ -1,5 +1,5 @@
 /**
- * The Report control on each fact, meme, AI Image and comment (launch Phase 9, Issue #1634).
+ * The Report control on each fact, Overhype, AI Image and comment (launch Phase 9, Issue #1634).
  *
  * @purpose Proves a signed-out visitor is offered only the three legal categories and is sent to the fuller form with the item and category filled in; a member is offered all seven, sends an ordinary report from the window with the item's kind and key, and sees each outcome — received with its reference, already reported, rate-limited and failed — while a legal category never posts from the window.
  * @subsystem community
@@ -27,9 +27,9 @@ function answer(status: number, body: unknown) {
   return Promise.resolve(new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } }));
 }
 
-function openWindow(kind: "meme" | "comment" = "meme") {
-  render(kind === "meme"
-    ? <ReportControl kind="meme" targetKey="abc123" />
+function openWindow(kind: "overhype" | "comment" = "overhype") {
+  render(kind === "overhype"
+    ? <ReportControl kind="overhype" targetKey="abc123" />
     : <ReportControl kind="comment" targetKey="77" factId={5} />);
   fireEvent.click(screen.getByTestId(`report-${kind}`));
   return screen.getByTestId("report-window");
@@ -39,9 +39,9 @@ const choose = (label: RegExp) => fireEvent.click(screen.getByLabelText(label));
 
 describe("ReportControl", () => {
   it("names what it reports to assistive technology", () => {
-    render(<><ReportControl kind="ai_image" targetKey="o1" /><ReportControl kind="meme" targetKey="m1" /></>);
+    render(<><ReportControl kind="ai_image" targetKey="o1" /><ReportControl kind="overhype" targetKey="m1" /></>);
     expect(screen.getByTestId("report-ai-image").getAttribute("aria-label")).toBe("Report this AI Image");
-    expect(screen.getByTestId("report-meme").getAttribute("aria-label")).toBe("Report this Overhype");
+    expect(screen.getByTestId("report-overhype").getAttribute("aria-label")).toBe("Report this Overhype");
   });
 
   it("signed out: only the legal categories, and a legal choice continues to the fuller form with the item and category", () => {
@@ -82,7 +82,7 @@ describe("ReportControl", () => {
     expect(screen.getByText("R-2A")).toBeTruthy();
     const [url, init] = fetchMock.mock.calls[0]!;
     expect(url).toBe("/api/reports");
-    expect(JSON.parse(init.body)).toEqual({ kind: "meme", key: "abc123", category: "spam", details: "bot account" });
+    expect(JSON.parse(init.body)).toEqual({ kind: "overhype", key: "abc123", category: "spam", details: "bot account" });
   });
 
   it("already reported says so in place of the form", async () => {

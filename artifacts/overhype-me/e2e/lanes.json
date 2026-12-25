@@ -115,21 +115,21 @@
     },
     "acceptance/buttonsInView.spec.ts": {
       "lane": "parallel",
-      "reason": "Each test makes its own accounts, facts, memes and Overhypes in the stack's database and changes nothing else.",
+      "reason": "Each test makes its own accounts, facts, Overhypes and AI Images in the stack's database and changes nothing else.",
       "jobs": [
         "acceptance-buttons"
       ]
     },
     "acceptance/buttonsInViewLists.spec.ts": {
       "lane": "parallel",
-      "reason": "Each test makes its own accounts, facts, memes and Overhypes in the stack's database and changes nothing else.",
+      "reason": "Each test makes its own accounts, facts, Overhypes and AI Images in the stack's database and changes nothing else.",
       "jobs": [
         "acceptance-buttons"
       ]
     },
     "acceptance/buttonsInViewScreens.spec.ts": {
       "lane": "parallel",
-      "reason": "Each test makes its own accounts, facts, memes and Overhypes in the stack's database and changes nothing else.",
+      "reason": "Each test makes its own accounts, facts, Overhypes and AI Images in the stack's database and changes nothing else.",
       "jobs": [
         "acceptance-buttons"
       ]
@@ -243,7 +243,7 @@
     },
     "acceptance/sharing.spec.ts": {
       "lane": "parallel",
-      "reason": "Each test makes its own accounts, facts, memes and Overhypes in the stack's database and changes nothing else.",
+      "reason": "Each test makes its own accounts, facts, Overhypes and AI Images in the stack's database and changes nothing else.",
       "jobs": [
         "acceptance-auth"
       ]

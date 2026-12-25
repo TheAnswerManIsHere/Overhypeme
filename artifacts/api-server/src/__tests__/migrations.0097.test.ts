@@ -173,12 +173,12 @@ describe("the audit ledger and the report table (skipped when DATABASE_URL is un
     assert.deepEqual(rows.map((r) => r.column_name).sort(), [...expected].sort());
   });
 
-  it("adds the four quarantined_memes provenance columns", async (t) => {
+  it("adds the four quarantined_overhypes provenance columns", async (t) => {
     if (!pool) return t.skip("DATABASE_URL not set");
     const expected = QUARANTINE_COLUMNS_0097;
     const { rows } = await pool.query<{ column_name: string }>(
       `SELECT column_name FROM information_schema.columns
-        WHERE table_name = 'quarantined_memes' AND column_name = ANY($1)`,
+        WHERE table_name = 'quarantined_overhypes' AND column_name = ANY($1)`,
       [expected],
     );
     assert.deepEqual(rows.map((r) => r.column_name).sort(), [...expected].sort());
@@ -627,7 +627,7 @@ describe("the audit ledger and the report table (skipped when DATABASE_URL is un
     // would then create a second report for the same hit.
     await inRolledBackTx(async (client) => {
       const { rows: [q] } = await client.query<{ id: string }>(
-        `INSERT INTO quarantined_memes (evidence_object_path, source)
+        `INSERT INTO quarantined_overhypes (evidence_object_path, source)
          VALUES ('restricted/quarantine/rolling.jpg','arachnid') RETURNING id`,
       );
       const qid = Number(q!.id);
@@ -671,11 +671,11 @@ describe("the audit ledger and the report table (skipped when DATABASE_URL is un
     // that knows the linkage.
     await inRolledBackTx(async (client) => {
       const { rows: [a] } = await client.query<{ id: string }>(
-        `INSERT INTO quarantined_memes (evidence_object_path, source)
+        `INSERT INTO quarantined_overhypes (evidence_object_path, source)
          VALUES ('restricted/quarantine/a.jpg','arachnid') RETURNING id`,
       );
       const { rows: [b] } = await client.query<{ id: string }>(
-        `INSERT INTO quarantined_memes (evidence_object_path, source)
+        `INSERT INTO quarantined_overhypes (evidence_object_path, source)
          VALUES ('restricted/quarantine/b.jpg','arachnid') RETURNING id`,
       );
       const { rows: [row] } = await client.query<{ quarantine_id: string }>(

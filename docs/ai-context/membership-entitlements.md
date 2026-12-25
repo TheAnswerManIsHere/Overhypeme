@@ -550,7 +550,7 @@ generic "try again" message rather than "No active subscription found".
 
 Enumerated by searching the *column*, not the middleware — an earlier revision
 secured `authMiddleware`/`tierMiddleware` and reasoned as though those were all
-the readers. They weren't: `createMemeRecord.ts` (private-meme visibility, rate
+the readers. They weren't: `createOverhypeRecord.ts` (private-Overhype visibility, rate
 limits; its PuLID gate went with PuLID in launch Phase 4, ledger
 [`docs/retired/README.md`](../retired/README.md)) reads
 `users.membership_tier` directly and is easy to miss because its name does not
@@ -559,7 +559,7 @@ suggest "membership."
 | Site | Reads for |
 |---|---|
 | `artifacts/api-server/src/middlewares/authMiddleware.ts` | everything downstream (~20 sites) |
-| `artifacts/api-server/src/lib/createMemeRecord.ts` | private visibility, rate limit |
+| `artifacts/api-server/src/lib/createOverhypeRecord.ts` | private visibility, rate limit |
 | `artifacts/api-server/src/lib/stripeStorage.ts` | the fact-of-the-day mailing list, the revocation notice |
 | `artifacts/api-server/src/routes/admin.ts` | dashboard counts, the admin user list |
 | `artifacts/api-server/src/routes/users.ts`, `artifacts/api-server/src/routes/auth.ts`, `artifacts/api-server/src/routes/localAuth.ts` | login/profile payloads |
@@ -580,7 +580,7 @@ gate where an admin should qualify grew a hand-written exception, thirteen-plus
 of them in three different shapes, and two of those silently denied admins by
 accident. Getting it wrong is invisible: the admin simply doesn't get the
 feature, and because most legendary gates *are* role-based, the one that isn't
-looks like it works. It cost a private meme being published — see
+looks like it works. It cost a private Overhype being published — see
 [`known-failure-patterns.md`](known-failure-patterns.md).
 
 *What replaced it.* Resolution is a **union**, never an override:
@@ -722,7 +722,7 @@ other, save that a paid membership invoice will grant credits (increment 5).
   its own page, `/i/:slug`, only when its owner could open that page — the
   member's own AI Image for that exact attempt, live and of a live fact
   (`overhypeOpenableByOwner` in
-  `artifacts/api-server/src/lib/memeVisibility.ts`, the SQL form of what
+  `artifacts/api-server/src/lib/overhypeVisibility.ts`, the SQL form of what
   `itemAccess` answers an owner); otherwise it shows no link and never falls
   back to the fact (Issue #1491, Q8: 1).
 - **Credits follow the Stripe mode** (launch Phase 10, increment 2; plan
@@ -959,7 +959,7 @@ decoration on a finished purchase: it grants nothing, and nothing about the retu
 
 ### What was being done comes back too
 
-- **The two making pages' unfinished work:** [`meme-and-video-studio.md`](./meme-and-video-studio.md).
+- **The two making pages' unfinished work:** [`overhype-studio.md`](./overhype-studio.md).
 - **Words being written** are kept for a day under the account writing them (`src/lib/writing.ts`, `use-writing.ts`):
   facts and comments in the browser, everything private (support, reports, counter-notices, Profile's fields) in its own tab
   (Q1: 1). They are saved as they are typed and again on leaving. Written signed out, they follow the writer only through a

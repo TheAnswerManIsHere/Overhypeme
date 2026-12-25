@@ -6,7 +6,7 @@ export const SUPPORT_CATEGORIES = [
   { value: "account", label: "My account" },
   { value: "billing", label: "Billing or membership" },
   { value: "bug", label: "Something isn't working" },
-  { value: "content", label: "A fact, meme or comment" },
+  { value: "content", label: "A fact, Overhype or comment" },
   { value: "other", label: "Something else" },
 ] as const;
 

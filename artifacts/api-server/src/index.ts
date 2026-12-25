@@ -32,7 +32,7 @@ import { registerEnrichmentJobHandlers } from "./lib/enrichmentJobs.js";
 import { registerReadingJobHandlers } from "./lib/readingJobs.js";
 import { registerImagePromptHandlers } from "./lib/imagePromptJobs.js";
 import { registerEnlargementHandler } from "./lib/enlargements/job.js";
-import { registerMemeEnlargementHandler } from "./lib/enlargements/memes.js";
+import { registerOverhypeEnlargementHandler } from "./lib/enlargements/overhypes.js";
 import { ENLARGEMENT_ENDPOINTS } from "./lib/enlargements/recipe.js";
 import { registerComparisonHandlers } from "./lib/comparison/runs.js";
 import { registerGagFoldHandler } from "./lib/gags/foldJob.js";
@@ -215,15 +215,15 @@ function scheduleMemberPictureSettlement() {
         },
         failureMessage: "Max it settlement pass failed",
       },
-      // Every eligible meme of a maxed source gets its larger file (PLAN_PHASE17_MEME_MAXIT.md D5): stranded
-      // redraws end, and whatever a source's completion or a meme's save missed is scheduled.
+      // Every eligible Overhype of a maxed source gets its larger file (PLAN_PHASE17_MEME_MAXIT.md D5): stranded
+      // redraws end, and whatever a source's completion or an Overhype's save missed is scheduled.
       {
-        id: "meme_enlargement_pass",
+        id: "overhype_enlargement_pass",
         run: async () => {
-          const { runMemeEnlargementPass } = await import("./lib/enlargements/memes");
-          await runMemeEnlargementPass();
+          const { runOverhypeEnlargementPass } = await import("./lib/enlargements/overhypes");
+          await runOverhypeEnlargementPass();
         },
-        failureMessage: "larger meme pass failed",
+        failureMessage: "larger Overhype pass failed",
       },
       // A moderation render the queue gave up on, whose failure was never
       // written (a crash at that moment), ends instead of reading "Drawing…"
@@ -324,7 +324,7 @@ function scheduleCopyrightRestoration() {
   });
 }
 
-// Hourly: remove the photos, generated images and memes their owners deleted
+// Hourly: remove the photos, generated images and Overhypes their owners deleted
 // more than the restore window ago (jobs/contentPurger.ts). Safe on several
 // instances at once: each row is claimed under its owner's lock and re-read.
 function scheduleContentPurger() {
@@ -660,18 +660,18 @@ function scheduleDeliveryChecks() {
   }
 }
 
-// Once per boot, a couple of minutes in: bake every recipe meme saved before
-// memes were baked at save (launch Phase 5, plan S16; lib/memeBake.ts). A
-// no-op once every meme is a file, and safe on several instances at once: a
+// Once per boot, a couple of minutes in: bake every recipe Overhype saved before
+// Overhypes were baked at save (launch Phase 5, plan S16; lib/overhypeBake.ts). A
+// no-op once every Overhype is a file, and safe on several instances at once: a
 // file already stored counts as baked, and baked_at is set only when null.
-function scheduleMemeBakeBackfill() {
+function scheduleOverhypeBakeBackfill() {
   setTimeout(async () => {
     try {
-      const { backfillMemeBakes } = await import("./lib/memeBake");
-      const counts = await backfillMemeBakes();
-      if (counts.selected > 0) logger.info(counts, "[meme-bake] backfill");
+      const { backfillOverhypeBakes } = await import("./lib/overhypeBake");
+      const counts = await backfillOverhypeBakes();
+      if (counts.selected > 0) logger.info(counts, "[overhype-bake] backfill");
     } catch (err) {
-      logger.error({ err }, "[meme-bake] backfill failed");
+      logger.error({ err }, "[overhype-bake] backfill failed");
     }
   }, 2 * 60 * 1000).unref();
 }
@@ -737,7 +737,7 @@ await ensureSchema();
 void reportAuditBoundary();
 
 // Configure the fal.ai client once at boot. Every fal-calling code path
-// (videoPipelineRunner, falAutoSubtitle, aiMemePipeline, userImageUpload,
+// (videoPipelineRunner, falAutoSubtitle, legacyAiImagePipeline, userImageUpload,
 // the comparison runs, …) imports from lib/falClient.ts and
 // relies on this module-level config rather than calling fal.config()
 // individually. Boot fails loudly when the key is missing so we don't
@@ -777,8 +777,8 @@ const server = app.listen(port, (err) => {
     process.exit(1);
   }
   logger.info({ port }, "Server listening");
-  // Load the watermark marker now (under half a second) rather than on the first meme; a failure here is logged and
-  // the first meme retries the load, refusing to send the meme if it still fails (image tracing, #912).
+  // Load the watermark marker now (under half a second) rather than on the first Overhype; a failure here is logged and
+  // the first Overhype retries the load, refusing to send the Overhype if it still fails (image tracing, #912).
   void import("./lib/provenance/watermark")
     .then((m) => m.warmWatermarkMarker())
     .then(() => logger.info("[provenance] watermark marker loaded"))
@@ -913,7 +913,7 @@ void import("./lib/renderApprovalAudit").then((m) => m.markRenderApprovalAuditBo
 await prepareListMailAtStart();
 // Intimate-image match hashes (#1635): record every pending report, those
 // from before the migration included, before uploads are served. Uploads and
-// memes also catch up inside their own boundary, so a failure here only logs.
+// Overhypes also catch up inside their own boundary, so a failure here only logs.
 try {
   const { catchUpMatchHashes } = await import("./lib/reports/copyMatching");
   await catchUpMatchHashes();
@@ -935,7 +935,7 @@ scheduleSessionAndRetentionWindowJobs();
 scheduleMediaBackup();
 scheduleStripeCheck();
 scheduleDeliveryChecks();
-scheduleMemeBakeBackfill();
+scheduleOverhypeBakeBackfill();
 // Engines live in the code catalogue (decisions.md 2026-11-14); the pricing
 // cache warms from it directly.
 initPricingCache().catch((err: unknown) =>
@@ -948,7 +948,7 @@ registerEnrichmentJobHandlers();
 registerReadingJobHandlers();
 registerImagePromptHandlers();
 registerEnlargementHandler();
-registerMemeEnlargementHandler();
+registerOverhypeEnlargementHandler();
 registerGagFoldHandler();
 registerReelTakeHandler();
 registerFactBulkHandler();

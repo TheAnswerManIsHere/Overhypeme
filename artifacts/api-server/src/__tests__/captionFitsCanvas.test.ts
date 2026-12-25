@@ -1,5 +1,5 @@
 /**
- * #1254: in the portrait ratio a long top caption ran off the top of the meme
+ * #1254: in the portrait ratio a long top caption ran off the top of the Overhype
  * — "When David Franklin does pushups, he doesn't push himself up –" wrapped to
  * five lines, and its first line was cut by the top edge. A caption block is
  * centred on its position (`topY` / `bottomY`, a percentage of the height), and
@@ -14,23 +14,23 @@
  * layout (`captionLayout`) now decides all of it.
  *
  * @purpose Proves every line of a drawn caption lies inside the picture and the top and bottom blocks never overlap, for every aspect ratio, caption position, caption length and font size the builder can produce, on the shared drawing and on the server's rendered file, and that the position ranges the layout reports are exactly the positions it draws unchanged.
- * @subsystem meme-studio
+ * @subsystem overhype-studio
  */
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { createCanvas } from "@napi-rs/canvas";
 import sharp from "sharp";
 import {
-  MEME_CANVAS_DIMS,
+  OVERHYPE_CANVAS_DIMS,
   CAPTION_BASELINE_EM,
   captionLayout,
-  drawMeme,
-  memeCaption,
-  type MemeCanvasAspectRatio,
-  type MemeCanvasContext,
+  drawOverhype,
+  overhypeCaption,
+  type OverhypeCanvasAspectRatio,
+  type OverhypeCanvasContext,
 } from "@workspace/api-zod";
 
-import { generateMemeBuffer } from "../lib/memeGenerator.js";
+import { generateOverhypeBuffer } from "../lib/overhypeGenerator.js";
 
 /** How far ink reaches above and below the alphabetic baseline, in ems (the drawing's own figures). */
 const ASCENT_EM = 0.85;
@@ -52,13 +52,13 @@ function recordingContext() {
       return { width: text.length * size * 0.5 };
     },
   };
-  return { ctx: ctx as unknown as MemeCanvasContext, placed };
+  return { ctx: ctx as unknown as OverhypeCanvasContext, placed };
 }
 
 /** The recording canvas's widths, for `captionLayout` called directly: half an em per character. */
 const measure = (text: string, size: number) => text.length * size * 0.5;
 
-const RATIOS: MemeCanvasAspectRatio[] = ["portrait", "square", "landscape"];
+const RATIOS: OverhypeCanvasAspectRatio[] = ["portrait", "square", "landscape"];
 const POSITIONS = [0, 5, 17, 50, 88, 95, 100];
 const LENGTHS = [1, 4, 12, 30, 80, 200]; // words
 const FONT_SIZES: (number | undefined)[] = [undefined, 32, 64, 120]; // the recipe default, and the builder slider's range
@@ -67,7 +67,7 @@ describe("caption fits the canvas: the shared drawing", () => {
   it("keeps every line's ink inside the picture, whatever the ratio, position, length and font size", () => {
     let checked = 0;
     for (const aspectRatio of RATIOS) {
-      const { h } = MEME_CANVAS_DIMS[aspectRatio];
+      const { h } = OVERHYPE_CANVAS_DIMS[aspectRatio];
       for (const fontSize of FONT_SIZES) {
         for (const words of LENGTHS) {
           const text = "word ".repeat(words).trim();
@@ -75,9 +75,9 @@ describe("caption fits the canvas: the shared drawing", () => {
             for (const mode of ["top", "bottom", "single"] as const) {
               const { ctx, placed } = recordingContext();
               const caption = mode === "single"
-                ? memeCaption(text, null, "David", "he/him")
-                : memeCaption(text, mode === "top" ? { topText: text, bottomText: "" } : { topText: "", bottomText: text }, "David", "he/him");
-              drawMeme(ctx, {
+                ? overhypeCaption(text, null, "David", "he/him")
+                : overhypeCaption(text, mode === "top" ? { topText: text, bottomText: "" } : { topText: "", bottomText: text }, "David", "he/him");
+              drawOverhype(ctx, {
                 image: null, drawImage: () => {}, aspectRatio, caption,
                 style: { fontSize, topY: y, bottomY: y, textEffect: "none" },
                 captionFont: (s) => `cap:${s}`, watermarkFont: () => "wm", watermark: false,
@@ -102,7 +102,7 @@ describe("caption fits the canvas: the shared drawing", () => {
   it("never overlaps the top and bottom blocks, and keeps both inside the picture, whatever the positions, lengths and font size (#1260)", () => {
     let checked = 0;
     for (const aspectRatio of RATIOS) {
-      const { h } = MEME_CANVAS_DIMS[aspectRatio];
+      const { h } = OVERHYPE_CANVAS_DIMS[aspectRatio];
       for (const fontSize of FONT_SIZES) {
         for (const topWords of [1, 10, 30, 90]) {
           for (const bottomWords of [1, 5, 30, 90]) {
@@ -112,7 +112,7 @@ describe("caption fits the canvas: the shared drawing", () => {
                 const bottomText = "word ".repeat(bottomWords).trim();
                 const layout = captionLayout(measure, {
                   aspectRatio,
-                  caption: memeCaption(`${topText} ${bottomText}`, { topText, bottomText }, "David", "he/him"),
+                  caption: overhypeCaption(`${topText} ${bottomText}`, { topText, bottomText }, "David", "he/him"),
                   style: { fontSize, topY, bottomY },
                 });
                 const where = `${aspectRatio}, top ${topWords} words at ${topY}%, bottom ${bottomWords} words at ${bottomY}%, font ${fontSize ?? "default"}`;
@@ -138,7 +138,7 @@ describe("caption fits the canvas: the shared drawing", () => {
     for (const aspectRatio of RATIOS) {
       for (const words of LENGTHS) {
         const text = Array.from({ length: words }, (_, i) => `word${i}`).join(" ");
-        const caption = memeCaption(text, { topText: text, bottomText: text }, "David", "he/him");
+        const caption = overhypeCaption(text, { topText: text, bottomText: text }, "David", "he/him");
         const at = (fontSize: number) => captionLayout(measure, { aspectRatio, caption, style: { fontSize } });
         const where = `${aspectRatio}, ${words} words`;
         const fit = at(120).largestFit;
@@ -161,9 +161,9 @@ describe("caption fits the canvas: the shared drawing", () => {
   it("fits the two longest halves the save validator accepts, in every ratio", () => {
     const half = "wwww ".repeat(100).trim(); // 499 characters
     for (const aspectRatio of RATIOS) {
-      const { h } = MEME_CANVAS_DIMS[aspectRatio];
+      const { h } = OVERHYPE_CANVAS_DIMS[aspectRatio];
       const layout = captionLayout(measure, {
-        aspectRatio, caption: memeCaption(half, { topText: half, bottomText: half }, "David", "he/him"), style: { fontSize: 100 },
+        aspectRatio, caption: overhypeCaption(half, { topText: half, bottomText: half }, "David", "he/him"), style: { fontSize: 100 },
       });
       const [top, bottom] = layout.blocks;
       assert.ok(top!.inkTop >= 0 && bottom!.inkBottom <= h && top!.inkBottom < bottom!.inkTop, `${aspectRatio}: drawn at ${layout.fontSize} px`);
@@ -174,7 +174,7 @@ describe("caption fits the canvas: the shared drawing", () => {
     const topText = "When David Franklin does pushups, he doesn't push himself up –";
     const bottomText = "He pushes the Earth down.";
     const layout = captionLayout(measure, {
-      aspectRatio: "portrait", caption: memeCaption("", { topText, bottomText }, "David", "he/him"), style: { topY: 51, bottomY: 72 },
+      aspectRatio: "portrait", caption: overhypeCaption("", { topText, bottomText }, "David", "he/him"), style: { topY: 51, bottomY: 72 },
     });
     const [top, bottom] = layout.blocks;
     assert.ok(top!.inkBottom < bottom!.inkTop, `the blocks overlap by ${(top!.inkBottom - bottom!.inkTop).toFixed(1)} px`);
@@ -186,7 +186,7 @@ describe("caption fits the canvas: the shared drawing", () => {
         for (const [topWords, bottomWords] of [[10, 5], [3, 3], [30, 12]] as const) {
           const topText = "word ".repeat(topWords).trim();
           const bottomText = "word ".repeat(bottomWords).trim();
-          const caption = memeCaption("", { topText, bottomText }, "David", "he/him");
+          const caption = overhypeCaption("", { topText, bottomText }, "David", "he/him");
           const at = (topY: number, bottomY: number) => captionLayout(measure, { aspectRatio, caption, style: { fontSize, topY, bottomY } });
           const start = at(17, 88);
           const [top, bottom] = start.blocks;
@@ -216,9 +216,9 @@ describe("caption fits the canvas: the shared drawing", () => {
   it("leaves a caption that already fits exactly where its position puts it", () => {
     // One line, the top default, the portrait ratio: centred at 17% of the height, as before #1254.
     const { ctx, placed } = recordingContext();
-    drawMeme(ctx, {
+    drawOverhype(ctx, {
       image: null, drawImage: () => {}, aspectRatio: "portrait",
-      caption: memeCaption("Short", { topText: "Short", bottomText: "" }, "David", "he/him"),
+      caption: overhypeCaption("Short", { topText: "Short", bottomText: "" }, "David", "he/him"),
       style: { textEffect: "none" }, captionFont: (s) => `cap:${s}`, watermarkFont: () => "wm", watermark: false,
     });
     const size = Math.floor(1280 * 0.07);
@@ -256,11 +256,11 @@ async function inkRows(buf: Buffer): Promise<{ first: number; last: number; heig
   return { first, last, height: info.height };
 }
 
-describe("caption fits the canvas: the saved meme", () => {
+describe("caption fits the canvas: the saved Overhype", () => {
   it("draws David's five-line pushups top caption in portrait with its first line inside the picture", async () => {
     const photo = { type: "image" as const, imageData: blackJpeg(900, 1600) };
     const top = "When David Franklin does pushups, he doesn't push himself up –";
-    const buf = await generateMemeBuffer(
+    const buf = await generateOverhypeBuffer(
       photo, `${top} He pushes the Earth down.`,
       { topText: top, bottomText: "", textEffect: "none" }, "portrait",
     );

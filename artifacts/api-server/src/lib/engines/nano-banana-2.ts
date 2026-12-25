@@ -91,7 +91,7 @@ export const NANO_BANANA_2: EngineDefinition = {
         default: "png",
       },
       // String "1" (strictest) - "6" (most permissive). fal default is "4";
-      // raised to "5" because meme prompts on real likenesses tend to trip
+      // raised to "5" because Overhype prompts on real likenesses tend to trip
       // the filter at "4".
       {
         name: "safety_tolerance",

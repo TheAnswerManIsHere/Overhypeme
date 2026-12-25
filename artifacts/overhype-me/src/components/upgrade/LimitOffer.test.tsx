@@ -7,17 +7,17 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { LimitOffer, limitOfferFor } from "./LimitOffer";
 import { failureOf } from "@/lib/failure-copy";
 
-const memeCap = (limit: number) => failureOf(429, { error: "daily_cap_reached", code: "daily_cap_reached", limit });
+const overhypeCap = (limit: number) => failureOf(429, { error: "daily_cap_reached", code: "daily_cap_reached", limit });
 const uploadCap = (limit: number) => failureOf(429, { code: "upload_limit_reached", limit });
 
 describe("limitOfferFor", () => {
-  it("offers Legendary for a free member's meme limit and photo limit", () => {
-    expect(limitOfferFor(memeCap(30))?.context).toBe("meme-limit");
+  it("offers Legendary for a free member's Overhype limit and photo limit", () => {
+    expect(limitOfferFor(overhypeCap(30))?.context).toBe("overhype-limit");
     expect(limitOfferFor(uploadCap(20))?.context).toBe("upload-limit");
   });
 
   it("offers nothing at Legendary's own limit", () => {
-    expect(limitOfferFor(memeCap(200))).toBeNull();
+    expect(limitOfferFor(overhypeCap(200))).toBeNull();
     expect(limitOfferFor(uploadCap(200))).toBeNull();
   });
 
@@ -30,7 +30,7 @@ describe("limitOfferFor", () => {
 
 describe("LimitOffer", () => {
   it.each([
-    [memeCap(30), /save up to 200 Overhypes a day/i, /save more Overhypes today/i],
+    [overhypeCap(30), /save up to 200 Overhypes a day/i, /save more Overhypes today/i],
     [uploadCap(20), /upload up to 200 photos a day/i, /upload more photos today/i],
   ])("names the limit and its button opens the matching offer", (failure, line, headline) => {
     render(<LimitOffer failure={failure} />);
@@ -40,7 +40,7 @@ describe("LimitOffer", () => {
   });
 
   it("renders nothing for a Legendary member's limit", () => {
-    const { container } = render(<LimitOffer failure={memeCap(200)} />);
+    const { container } = render(<LimitOffer failure={overhypeCap(200)} />);
     expect(container.textContent).toBe("");
   });
 });

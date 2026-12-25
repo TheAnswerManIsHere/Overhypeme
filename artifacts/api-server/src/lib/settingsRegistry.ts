@@ -189,7 +189,7 @@ export const MOVED_SETTINGS: Readonly<Record<string, string>> = {
   email_reply_to: CODE_SETTINGS.emailReplyTo,
   name_denylist_patterns: JSON.stringify(CODE_SETTINGS.nameDenylistPatterns),
   name_validation_max_chars_per_word: String(CODE_SETTINGS.nameValidationMaxCharsPerWord),
-  max_memes_per_fact: String(CODE_SETTINGS.maxMemesPerFact),
+  max_memes_per_fact: String(CODE_SETTINGS.maxOverhypesPerFact),
   user_max_images: String(CODE_SETTINGS.userMaxImages),
   bg_display_limit_upload: String(CODE_SETTINGS.bgDisplayLimitUpload),
   heat_weight_reaction: String(HEAT_CONFIG.reaction),

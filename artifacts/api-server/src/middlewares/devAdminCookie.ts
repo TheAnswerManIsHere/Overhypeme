@@ -27,11 +27,11 @@ export const DEV_ADMIN_COOKIE_PATHS = [
   "/api/admin",
   "/api/facts/hero-pictures",
   "/api/member-pictures",
-  "/api/memes",
+  "/api/overhypes",
   "/api/ai-images",
   "/api/users/me/ai-images",
   "/api/users/me/liked",
-  "/api/users/me/memes",
+  "/api/users/me/overhypes",
   "/api/users/me/recently-deleted",
   "/api/users/me/uploads",
 ];

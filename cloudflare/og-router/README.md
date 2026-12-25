@@ -1,8 +1,8 @@
 # overhype-og-router
 
 Cloudflare Worker on overhype.me (routes in `wrangler.toml`). It routes social
-crawlers on `/m/*`, `/i/*`, `/facts/*` and `/@*` (creator pages) to the api-server's OG shell and passes people
-through to the SPA. It also serves meme images, Overhype images and OG shells
+crawlers on `/o/*`, `/i/*`, `/facts/*` and `/@*` (creator pages) to the api-server's OG shell and passes people
+through to the SPA. It also serves Overhype images, AI Images' pictures and OG shells
 without Google's `GAESA` cookie, from a five-minute edge cache when the origin
 declares them public (`src/edgeCache.ts`, Issue #596 Phase Two). Plus the daily
 maintenance call (below).
@@ -21,8 +21,8 @@ maintenance call (below).
 - **Five minutes at most** (`EDGE_TTL_SECONDS`; David, Q1, 2026-11-30): a
   picture made private, deleted or taken down may show from an edge copy for
   up to that long. The stored and returned `Cache-Control` is capped to it.
-- **Keys:** the request URL, with `rv` (`MEME_IMAGE_EDGE_CACHE_VERSION`,
-  `src/edgePaths.ts`) on meme images. A crawler's shell is keyed by its
+- **Keys:** the request URL, with `rv` (`OVERHYPE_IMAGE_EDGE_CACHE_VERSION`,
+  `src/edgePaths.ts`) on Overhype images. A crawler's shell is keyed by its
   `/api/og/...` URL, and the permalink response carries `Vary: User-Agent`.
 - **A fact card naming its recipient** (`/facts/:id?displayName=…&pronouns=…`,
   launch Phase 6) never touches the cache, read or write: its shell is fetched
@@ -36,7 +36,7 @@ maintenance call (below).
 - **A creator card** (`/@handle`, launch Phase 6 increment 5) is fetched from
   `/api/og/creators/<handle lowercased>`; the origin answers it no-store, so
   it is never kept at the edge and a suspended account's card goes with its page.
-- **`/api/memes/ai-user/image`** (a member's own reference picture) never
+- **`/api/overhypes/ai-user/image`** (a member's own reference picture) never
   enters this path.
 - **Diagnostics:** every response from this path carries `X-Edge-Cache: HIT |
   MISS-STORED | MISS-UNCACHEABLE | BYPASS`, and each logs one line (Worker Logs).
@@ -52,7 +52,7 @@ public, and the Worker would store it for up to five minutes.
 #    param makes each request a fresh key, so it reaches the origin.
 curl -sI "https://overhype.me/api/memes/<a public slug>/image?verify=$(date +%s)" | grep -i x-origin-cache-control
 #    → present, starting "public".
-#    A private meme's card fetched as its signed-in owner must carry no
+#    A private Overhype's card fetched as its signed-in owner must carry no
 #    x-origin-cache-control (the release check runs this with a test account).
 
 # 2. Deploy this Worker (David's go-ahead: a deploy is on the irreversible list):

@@ -1,6 +1,6 @@
 /**
  * Phase 17, increment 5: the Legendary mark. Wherever a member's name or
- * picture is public — a comment, the creator page, search, a meme's,
+ * picture is public — a comment, the creator page, search, an Overhype's,
  * an AI Image's and a fact's byline — the answer says whether that member is
  * Legendary, from their membership and never from the admin role, and says
  * nothing else about their billing.
@@ -13,13 +13,13 @@ import express, { type Express } from "express";
 import request from "supertest";
 
 import { db } from "@workspace/db";
-import { commentsTable, factsTable, membershipHistoryTable, memesTable, userAiImagesTable, usersTable } from "@workspace/db/schema";
+import { commentsTable, factsTable, membershipHistoryTable, overhypesTable, userAiImagesTable, usersTable } from "@workspace/db/schema";
 import { insertLiveFact } from "@workspace/db/live-fact-fixture";
 import { buildPlaceholderFactEnrichment, buildPlaceholderGag } from "@workspace/api-zod";
 import { inArray, like } from "drizzle-orm";
 
 import handlesRouter from "../routes/handles.js";
-import memesRouter from "../routes/memes.js";
+import overhypesRouter from "../routes/overhypes.js";
 import searchRouter from "../routes/search.js";
 import factsRouter from "../routes/facts.js";
 import { authMiddleware } from "../middlewares/authMiddleware.js";
@@ -35,7 +35,7 @@ function makeApp(): Express {
   const app = express();
   app.use(express.json());
   app.use(authMiddleware);
-  app.use(handlesRouter, memesRouter, searchRouter, factsRouter);
+  app.use(handlesRouter, overhypesRouter, searchRouter, factsRouter);
   return app;
 }
 
@@ -60,7 +60,7 @@ async function cleanup() {
   const ids = (await db.select({ id: usersTable.id }).from(usersTable).where(like(usersTable.id, `${USER_PREFIX}%`))).map((u) => u.id);
   if (ids.length) {
     await db.delete(commentsTable).where(inArray(commentsTable.authorId, ids));
-    await db.delete(memesTable).where(inArray(memesTable.createdById, ids));
+    await db.delete(overhypesTable).where(inArray(overhypesTable.createdById, ids));
     await db.delete(userAiImagesTable).where(inArray(userAiImagesTable.userId, ids));
     await db.delete(factsTable).where(inArray(factsTable.submittedById, ids));
   }
@@ -76,7 +76,7 @@ describe("phase17.legendaryMark", () => {
 after(cleanup);
 
 describe("The Legendary mark follows membership, never the admin role (Phase 17, increment 5)", () => {
-  it("on the creator page, search, a comment, and a meme's, an AI Image's and a fact's byline", async () => {
+  it("on the creator page, search, a comment, and an Overhype's, an AI Image's and a fact's byline", async () => {
     const app = makeApp();
     const legend = await member("l", "legendary");
     const admin = await member("a", "registered", true);
@@ -100,13 +100,13 @@ describe("The Legendary mark follows membership, never the admin role (Phase 17,
       const { comments } = await get(app, `/facts/${factId}/comments`);
       assert.equal(comments[0].authorLegendary, want, `comment: ${who.handle}`);
 
-      // A meme's maker.
+      // An Overhype's maker.
       const slug = generatePermalinkSlug();
-      await db.insert(memesTable).values({
-        factId, createdById: who.id, templateId: "legacy", renderedFactText: "caption", imageUrl: `/api/memes/${slug}/image`, permalinkSlug: slug, isPublic: true,
+      await db.insert(overhypesTable).values({
+        factId, createdById: who.id, templateId: "legacy", renderedFactText: "caption", imageUrl: `/api/overhypes/${slug}/image`, permalinkSlug: slug, isPublic: true,
       } as never);
-      const meme = await get(app, `/memes/${slug}`);
-      assert.equal(meme.createdByLegendary, want, `meme byline: ${who.handle}`);
+      const overhype = await get(app, `/overhypes/${slug}`);
+      assert.equal(overhype.createdByLegendary, want, `Overhype byline: ${who.handle}`);
 
       // An AI Image's owner.
       const oSlug = generatePermalinkSlug();

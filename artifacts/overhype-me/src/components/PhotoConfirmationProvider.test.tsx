@@ -34,7 +34,7 @@ function server(opts: { releaseOffer: Promise<void>; refuseStored?: boolean }) {
     if (url.endsWith("/api/photo-confirmation")) return json(WORDING);
     if (url.endsWith("/api/users/me/provider-picture-offer") && method === "GET") { await opts.releaseOffer; return json({ offer: true }); }
     if (url.endsWith("/api/users/me/provider-picture-offer")) return json({ outcome: (init?.body && JSON.parse(String(init.body)).accept) ? "copied" : "not_now" });
-    if (url.includes("/api/storage/upload-meme")) return json({ objectPath: "/objects/uploads/new" });
+    if (url.includes("/api/storage/upload-overhype")) return json({ objectPath: "/objects/uploads/new" });
     if (url.endsWith("/api/users/me/uploads/confirm")) return json({ confirmed: true });
     if (url.endsWith("/api/render-preview") && opts.refuseStored && !storedRefused) {
       storedRefused = true;
@@ -58,7 +58,7 @@ describe("PhotoConfirmationProvider: each question is answered only by its own d
     window.fetch = base as typeof fetch;
     render(withOffer());
 
-    const upload = window.fetch("/api/storage/upload-meme", { method: "POST", body: "\"bytes\"" });
+    const upload = window.fetch("/api/storage/upload-overhype", { method: "POST", body: "\"bytes\"" });
     expect(await screen.findByText("Confirm your photo")).toBeTruthy();
     await act(async () => { release(); await Promise.resolve(); });
     await screen.findByTestId("photo-confirmation-text");

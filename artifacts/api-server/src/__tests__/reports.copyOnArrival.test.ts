@@ -1,5 +1,5 @@
 /**
- * @purpose Issue #1635 (plan docs/plans/PLAN_PHASE9_COPY_ON_ARRIVAL.md, *Testing Plan*): an intimate image's identical copies are caught when they arrive. Uploads and memes go through the real upload route and the real meme save; each property has its negative case.
+ * @purpose Issue #1635 (plan docs/plans/PLAN_PHASE9_COPY_ON_ARRIVAL.md, *Testing Plan*): an intimate image's identical copies are caught when they arrive. Uploads and Overhypes go through the real upload route and the real Overhype save; each property has its negative case.
  * @subsystem community
  */
 import { PHOTO_CONFIRMATION, PHOTO_CONFIRMATION_HEADER } from "../lib/photoConfirmation.js";
@@ -14,7 +14,7 @@ import type { Request } from "express";
 
 import { db } from "@workspace/db";
 import {
-  adminActionsTable, contentReportsTable, contentRestrictionsTable, factsTable, imageProvenanceTable, memesTable, userAiImagesTable,
+  adminActionsTable, contentReportsTable, contentRestrictionsTable, factsTable, imageProvenanceTable, overhypesTable, userAiImagesTable,
   reportMatchHashesTable, uploadImageMetadataTable, usersTable, type ContentReport,
 } from "@workspace/db/schema";
 import { and, eq, isNull, like, sql } from "drizzle-orm";
@@ -23,18 +23,18 @@ import { buildPlaceholderFactEnrichment, buildPlaceholderGag } from "@workspace/
 
 import storageRouter from "../routes/storage.js";
 import adminReportsRouter from "../routes/adminReports.js";
-import { createMemeRecord, CreateMemeError, type MemeAuthorizationDecisions } from "../lib/createMemeRecord.js";
+import { createOverhypeRecord, CreateOverhypeError, type OverhypeAuthorizationDecisions } from "../lib/createOverhypeRecord.js";
 import { submitReport, type ReportSubmission } from "../lib/reports/intake.js";
 import { dismissReport, liftOneRestriction, upholdReport } from "../lib/reports/actions.js";
 import { isRestricted, placeRestriction } from "../lib/reports/restrictions.js";
-import { admitMeme, enterCopyBoundary, recordPendingHashes } from "../lib/reports/copyMatching.js";
+import { admitOverhype, enterCopyBoundary, recordPendingHashes } from "../lib/reports/copyMatching.js";
 import { logger } from "../lib/logger.js";
 import { buildTestApp } from "./helpers/buildTestApp.js";
 import { photoBackgrounds } from "./helpers/photoBackground.js";
 import { waitForLockWaiters } from "./helpers/lockWaiters.js";
 
 const PREFIX = "t-p9copy-";
-const ALLOW_ALL: MemeAuthorizationDecisions = { meme_private_visibility: true, meme_rate_limit_high: true, remove_watermark: false };
+const ALLOW_ALL: OverhypeAuthorizationDecisions = { overhype_private_visibility: true, overhype_rate_limit_high: true, remove_watermark: false };
 const FACE = fs.readFileSync(new URL("../assets/test-face.jpg", import.meta.url));
 const photos = photoBackgrounds();
 let factId = 0;
@@ -62,15 +62,15 @@ async function upload(userId: string, bytes: Buffer): Promise<string> {
   const app = express();
   app.use((req, _res, next) => { (req as unknown as { log: typeof logger }).log = logger; next(); });
   app.use(buildTestApp({ kind: "authenticated", userId }, storageRouter));
-  const res = await request(app).post("/api/storage/upload-meme").set("Content-Type", "image/jpeg")
+  const res = await request(app).post("/api/storage/upload-overhype").set("Content-Type", "image/jpeg")
     .set(PHOTO_CONFIRMATION_HEADER, PHOTO_CONFIRMATION.version).send(bytes);
   assert.equal(res.status, 200, JSON.stringify(res.body));
   return res.body.objectPath as string;
 }
 
-async function memeFrom(userId: string, uploadKey: string): Promise<number> {
-  const saved = await createMemeRecord({ userId, factId, imageSource: { type: "upload", uploadKey }, aspectRatio: "landscape", decisions: ALLOW_ALL });
-  return saved.memeId;
+async function overhypeFrom(userId: string, uploadKey: string): Promise<number> {
+  const saved = await createOverhypeRecord({ userId, factId, imageSource: { type: "upload", uploadKey }, aspectRatio: "landscape", decisions: ALLOW_ALL });
+  return saved.overhypeId;
 }
 
 const asReq = () => ({ user: undefined }) as unknown as Request;
@@ -93,7 +93,7 @@ async function reportRow(id: number): Promise<ContentReport> {
 
 const copyKeys = (r: ContentReport) => r.knownCopies.map((c) => `${c.kind}:${c.key}:${c.found ?? "receipt"}`).sort();
 
-async function activeCopyRestriction(kind: "photo" | "meme", key: string, reportId: number): Promise<number | null> {
+async function activeCopyRestriction(kind: "photo" | "overhype", key: string, reportId: number): Promise<number | null> {
   const [x] = await db.select({ id: contentRestrictionsTable.id }).from(contentRestrictionsTable).where(and(
     eq(contentRestrictionsTable.targetKind, kind), eq(contentRestrictionsTable.targetKey, key),
     eq(contentRestrictionsTable.reportId, reportId), eq(contentRestrictionsTable.cause, "known_copy"), isNull(contentRestrictionsTable.liftedAt),
@@ -121,7 +121,7 @@ describe("copy matching on arrival (Issue #1635)", () => {
   });
 
   after(async () => {
-    await db.execute(sql`DELETE FROM memes WHERE created_by_id LIKE ${`${PREFIX}%`}`);
+    await db.execute(sql`DELETE FROM overhypes WHERE created_by_id LIKE ${`${PREFIX}%`}`);
     await db.execute(sql`DELETE FROM image_provenance WHERE actor_user_id LIKE ${`${PREFIX}%`}`);
     await db.execute(sql`DELETE FROM upload_image_metadata WHERE user_id LIKE ${`${PREFIX}%`}`);
     await db.delete(usersTable).where(like(usersTable.id, `${PREFIX}%`)).catch(() => undefined);
@@ -141,15 +141,15 @@ describe("copy matching on arrival (Issue #1635)", () => {
       assert.equal(r.hashState, "recorded", "intake records the picture's hashes");
 
       const early = await upload(other, bytes);
-      const earlyMeme = await memeFrom(other, early);
+      const earlyOverhype = await overhypeFrom(other, early);
       let row = await reportRow(r.id);
-      assert.deepEqual(copyKeys(row), [`meme:${earlyMeme}:before_decision`, `photo:${early}:before_decision`].sort());
+      assert.deepEqual(copyKeys(row), [`overhype:${earlyOverhype}:before_decision`, `photo:${early}:before_decision`].sort());
       assert.equal(await isRestricted("photo", early), false, "a copy of an open report waits for the decision");
-      assert.equal(await isRestricted("meme", earlyMeme), false);
+      assert.equal(await isRestricted("overhype", earlyOverhype), false);
 
       await upholdReport(r.id, admin, "confirmed");
       assert.equal(await isRestricted("photo", early), true);
-      assert.equal(await isRestricted("meme", earlyMeme), true);
+      assert.equal(await isRestricted("overhype", earlyOverhype), true);
 
       const late = await upload(third, bytes);
       assert.equal(await isRestricted("photo", late), true, "hidden the moment it is stored (Q21: 1)");
@@ -185,7 +185,7 @@ describe("copy matching on arrival (Issue #1635)", () => {
   });
 
   describe("Q22: 1 — lifting", () => {
-    it("lifting a copy releases only it and tells nobody; it is not re-hidden; a new meme from it is hidden; lifting the reported picture stops matching", async () => {
+    it("lifting a copy releases only it and tells nobody; it is not re-hidden; a new Overhype from it is hidden; lifting the reported picture stops matching", async () => {
       await resetLimits();
       const bytes = await picture();
       const [owner, uploader] = [await user(), await user()];
@@ -202,8 +202,8 @@ describe("copy matching on arrival (Issue #1635)", () => {
       assert.equal(await isRestricted("photo", original), true, "the original stays hidden");
       assert.equal((await reportRow(r.id)).ownerNotifiedAt, null, "lifting a copy sends no restored mail");
 
-      const fromCopy = await memeFrom(uploader, copy);
-      assert.equal(await isRestricted("meme", fromCopy), true, "a new meme from a lifted copy is a new copy while the report stands");
+      const fromCopy = await overhypeFrom(uploader, copy);
+      assert.equal(await isRestricted("overhype", fromCopy), true, "a new Overhype from a lifted copy is a new copy while the report stands");
       assert.equal(await isRestricted("photo", copy), false, "the lifted copy is not hidden again");
 
       // Lifting the reported picture itself reverses the report: nothing new matches.
@@ -214,7 +214,7 @@ describe("copy matching on arrival (Issue #1635)", () => {
       await liftOneRestriction(own!.id, admin, "reversed");
       const afterReversal = await upload(uploader, bytes);
       assert.equal(await isRestricted("photo", afterReversal), false);
-      assert.equal(await isRestricted("meme", fromCopy), true, "copies already hidden stay hidden until lifted one by one");
+      assert.equal(await isRestricted("overhype", fromCopy), true, "copies already hidden stay hidden until lifted one by one");
     });
   });
 
@@ -294,27 +294,27 @@ describe("copy matching on arrival (Issue #1635)", () => {
       for (const p of [racedPath, p2, p3]) assert.ok(keys.some((k) => k.startsWith(`photo:${p}:`)), `${p} is listed`);
     });
 
-    it("a meme whose source is hidden between its checks and its insert is refused", async () => {
+    it("an Overhype whose source is hidden between its checks and its insert is refused", async () => {
       await resetLimits();
       const uploader = await user();
       const key = await upload(uploader, await picture());
       await db.transaction((tx) => placeRestriction(tx, { kind: "photo", key, cause: "report", reportId: null, placedBy: admin }));
       // userOwnsUpload refuses a restricted upload first; the insert's own re-check is the backstop for the window between.
-      await assert.rejects(memeFrom(uploader, key), (e: unknown) => e instanceof CreateMemeError && e.status === 403);
+      await assert.rejects(overhypeFrom(uploader, key), (e: unknown) => e instanceof CreateOverhypeError && e.status === 403);
     });
   });
 
   describe("a report about nothing (Codex, PR #1661 round 1)", () => {
-    it("a report whose key only collides with a real AI Image's id gains no meme while open and hides none on uphold", async () => {
+    it("a report whose key only collides with a real AI Image's id gains no Overhype while open and hides none on uphold", async () => {
       const owner = await user();
       const [o] = await db.insert(userAiImagesTable).values({
         userId: owner, factId, gender: "neutral", storagePath: `/objects/${randomUUID()}.png`, imageType: "member_picture", permalinkSlug: `p9c${randomUUID().slice(0, 8)}`,
       } as never).returning({ id: userAiImagesTable.id });
-      const memeOf = async () => (await db.insert(memesTable).values({
+      const overhypeOf = async () => (await db.insert(overhypesTable).values({
         factId, createdById: owner, templateId: "legacy", renderedFactText: "x", imageUrl: "/x", permalinkSlug: `p9m${randomUUID().replace(/-/g, "").slice(0, 10)}`,
         isPublic: true, imageSource: { type: "ai_picture", aiImageId: o!.id },
-      } as never).returning({ id: memesTable.id }))[0]!.id;
-      const before = await memeOf();
+      } as never).returning({ id: overhypesTable.id }))[0]!.id;
+      const before = await overhypeOf();
       // The reporter typed the AI Image's number, not its link: nothing by that link existed.
       await submitReport({
         kind: "ai_image", key: String(o!.id), category: "about_me", intimate: true, details: null, form: { signature: "x", goodFaith: true }, intake: "legal",
@@ -323,13 +323,13 @@ describe("copy matching on arrival (Issue #1635)", () => {
       const [r] = await db.select().from(contentReportsTable).where(and(eq(contentReportsTable.targetKind, "ai_image"), eq(contentReportsTable.targetKey, String(o!.id))));
       assert.equal(r!.targetSnapshot.existed, false);
 
-      const during = await memeOf();
-      await db.transaction(async (tx) => { await enterCopyBoundary(tx, "admission"); await admitMeme(tx, during, { kind: "ai_image", key: String(o!.id) }); });
+      const during = await overhypeOf();
+      await db.transaction(async (tx) => { await enterCopyBoundary(tx, "admission"); await admitOverhype(tx, during, { kind: "ai_image", key: String(o!.id) }); });
       assert.equal((await reportRow(r!.id)).knownCopies.length, 0, "an open report about nothing gains no copy");
 
       await upholdReport(r!.id, admin, "upheld anyway");
-      assert.equal(await isRestricted("meme", before), false);
-      assert.equal(await isRestricted("meme", during), false);
+      assert.equal(await isRestricted("overhype", before), false);
+      assert.equal(await isRestricted("overhype", during), false);
       assert.equal((await reportRow(r!.id)).knownCopies.length, 0);
     });
   });

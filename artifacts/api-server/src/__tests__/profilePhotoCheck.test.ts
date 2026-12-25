@@ -125,7 +125,7 @@ describe("choosing a profile photo applies the AI Image photo check (PLAN_PROFIL
     const res = await choose(path, true);
     assert.equal(res.status, 422);
     assert.equal(res.body.code, "photo_unusable");
-    assert.equal(res.body.error, "Sorry, we can't use this as your profile picture: no clear subject. We've saved it in your Library, so you can still use it in a meme. Try a photo with one clear face, or a pet.");
+    assert.equal(res.body.error, "Sorry, we can't use this as your profile picture: no clear subject. We've saved it in your Library, so you can still use it in an Overhype. Try a photo with one clear face, or a pet.");
     assert.equal(await profileImageUrl(), before);
     const [row] = await db.select({ isProfile: t.isProfile }).from(t).where(eq(t.objectPath, path));
     assert.equal(row?.isProfile, false);
@@ -145,7 +145,7 @@ describe("choosing a profile photo applies the AI Image photo check (PLAN_PROFIL
 
   it("the refusal with no reason given reads without one", () => {
     assert.equal(profilePhotoRefusal({ ...NOBODY, warnings: [] }, { justUploaded: true }),
-      "Sorry, we can't use this as your profile picture. We've saved it in your Library, so you can still use it in a meme. Try a photo with one clear face, or a pet.");
+      "Sorry, we can't use this as your profile picture. We've saved it in your Library, so you can still use it in an Overhype. Try a photo with one clear face, or a pet.");
   });
 
   it("failed, failed-lasting and never-checked photos are accepted without a verdict", async () => {

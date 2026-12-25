@@ -6,7 +6,7 @@
  *   1. Persist the bytes into the `restricted/quarantine/{yyyy}/{mm}/{uuid}.{ext}`
  *      prefix (private ACL, blocked from `/storage/objects/*` and
  *      `/storage/public-objects/*`).
- *   2. INSERT a `quarantined_memes` row (audit trail).
+ *   2. INSERT a `quarantined_overhypes` row (audit trail).
  *      Whether a report is owed, the uploader's details a report needs and
  *      the request context are written on that row, with the evidence and
  *      before any report row is attempted, so the daily recovery can rebuild
@@ -19,14 +19,14 @@
  * are deleted only by the evidence purge, once the case is filed and its
  * retention date has passed with no hold (`safetyCases.ts`).
  *
- * @purpose quarantineImage: stores rejected image bytes under the restricted quarantine prefix with a quarantined_memes case row carrying whether a report is owed, the uploader snapshot and the request context, then creates the report row when one is owed; throws if the storage or case write fails, while a report-row failure is only logged and left to the daily recovery.
+ * @purpose quarantineImage: stores rejected image bytes under the restricted quarantine prefix with a quarantined_overhypes case row carrying whether a report is owed, the uploader snapshot and the request context, then creates the report row when one is owed; throws if the storage or case write fails, while a report-row failure is only logged and left to the daily recovery.
  * @subsystem legal-safety
  */
 
 import { randomUUID } from "node:crypto";
 import { db, usersTable } from "@workspace/db";
 import { eq } from "drizzle-orm";
-import { quarantinedMemesTable, type ContentOrigin, type QuarantineSource } from "@workspace/db/schema";
+import { quarantinedOverhypesTable, type ContentOrigin, type QuarantineSource } from "@workspace/db/schema";
 import { ObjectStorageService } from "../objectStorage";
 import { logger } from "../logger";
 import { submitNcmecReport } from "./ncmec";
@@ -60,7 +60,7 @@ export interface QuarantineImageInput {
   bytes: Buffer;
   mimeType: string;
   userId?: string | null;
-  memeId?: number | null;
+  overhypeId?: number | null;
   evidence: ScanEvidence;
   /** When true (default for Arachnid), also writes an ncmec_reports row. */
   reportToNcmec?: boolean;
@@ -109,9 +109,9 @@ export async function quarantineImage(input: QuarantineImageInput): Promise<Quar
     : null;
 
   const [row] = await db
-    .insert(quarantinedMemesTable)
+    .insert(quarantinedOverhypesTable)
     .values({
-      memeId: input.memeId ?? null,
+      overhypeId: input.overhypeId ?? null,
       userId: input.userId ?? null,
       evidenceObjectPath,
       source: input.source,
@@ -126,7 +126,7 @@ export async function quarantineImage(input: QuarantineImageInput): Promise<Quar
       requestMetadata,
       contentOrigin: input.contentOrigin ?? null,
     })
-    .returning({ id: quarantinedMemesTable.id });
+    .returning({ id: quarantinedOverhypesTable.id });
 
   let ncmecReportId: number | undefined;
   if (shouldReport) {

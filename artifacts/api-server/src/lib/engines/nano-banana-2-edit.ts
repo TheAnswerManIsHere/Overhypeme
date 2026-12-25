@@ -5,7 +5,7 @@ import { NANO_BANANA_2_PRICE, NANO_BANANA_2_SIZES } from "./nano-banana-2";
  * Nano Banana 2 Edit (Google Gemini 3.1 Flash Image) — image-to-image.
  * Schema verified against fal's docs for `fal-ai/nano-banana-2/edit`.
  *
- * The recommended upgrade path from PuLID for selfie-to-meme stylization:
+ * The recommended upgrade path from PuLID for selfie-to-overhype stylization:
  * native multimodal identity means a normal prompt can describe the person's
  * appearance/pose/scene without the latent conflict that forced us to strip
  * descriptors for PuLID. Accepts up to 14 reference images.

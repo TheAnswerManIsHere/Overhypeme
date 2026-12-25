@@ -43,7 +43,7 @@ export const ADMIN_ACTION_VALUES = [
   "render_delete",
   // Imports
   "import",
-  // A member's meme or photo taken down (image-surface audit R9, #875)
+  // A member's Overhype or photo taken down (image-surface audit R9, #875)
   "content_takedown",
   // Launch Phase 9, increment 2: a report decided on the Reports page, a
   // restriction lifted, the one audited view of a minor report, and its

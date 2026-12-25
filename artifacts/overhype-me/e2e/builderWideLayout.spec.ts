@@ -1,5 +1,5 @@
 /**
- * Issue #850 — the meme builder uses the full screen on iPad and desktop.
+ * Issue #850 — the Overhype builder uses the full screen on iPad and desktop.
  *
  * The builder lays the preview and the controls side by side, or stacks the
  * preview above them, whichever shows the picture larger (amendment 1). A
@@ -29,7 +29,7 @@ async function openBuilder(page: Page, factId: number, viewport: { width: number
   await page.setViewportSize(viewport);
   await seedIdentity(page);
   await stubPublicFacts(page, { facts: [factDetail({ id: factId, text: FACT_TEXT })] });
-  await page.goto(`/facts/${factId}/meme`);
+  await page.goto(`/facts/${factId}/overhype`);
   await expect(page.getByRole("button", { name: "Make my Overhype" })).toBeVisible();
 }
 
@@ -40,7 +40,7 @@ async function choose(page: Page, shape: (typeof RATIOS)[number]): Promise<void>
 
 type Session = Awaited<ReturnType<BrowserContext["storageState"]>>;
 
-test.describe("Meme builder on wide screens (Issue #850)", () => {
+test.describe("Overhype builder on wide screens (Issue #850)", () => {
   // A builder is for members: signed out, it opens Create account (Issue
   // #1731, version 3). One form sign-in for the file, its session reused by
   // every test: an account may sign in 30 times in 15 minutes
@@ -83,7 +83,7 @@ test.describe("Meme builder on wide screens (Issue #850)", () => {
   // side, where David's T1b found no controls in view.
   test("side by side, the wheel moves the controls past the preview while Make my Overhype stays in view, and the last control clears it", async ({ page }) => {
     await openBuilder(page, 851, { width: 1180, height: 820 });
-    await page.getByTestId("meme-visibility-private").click();
+    await page.getByTestId("overhype-visibility-private").click();
     await page.getByTestId("adjust-text-trigger").click();
     await page.getByTestId("advanced-options-trigger").click();
     for (const viewport of [{ width: 1180, height: 820 }, { width: 667, height: 375 }]) {
@@ -182,10 +182,10 @@ test.describe("Meme builder on wide screens (Issue #850)", () => {
     // Every part of the hold, so none can be on the fact's page already and pass unnoticed.
     const inside = await held();
     for (const [i, what] of ["the top padding", "the bottom padding", "the measured heights"].entries()) expect(inside[i], what).not.toEqual(before[i]);
-    await page.getByTestId("meme-visibility-public").scrollIntoViewIfNeeded();
+    await page.getByTestId("overhype-visibility-public").scrollIntoViewIfNeeded();
     await page.getByRole("button", { name: /^Help: / }).first().click();
     await page.keyboard.press("Escape");
-    await expect(page.getByTestId("meme-builder-wizard"), "the tip's to close, not the page").toBeVisible();
+    await expect(page.getByTestId("overhype-builder-wizard"), "the tip's to close, not the page").toBeVisible();
     await page.keyboard.press("Escape");
     await expect(page).toHaveURL(/\/facts\/856$/);
     await expect(page.getByTestId("hero-fact-card").first()).toBeVisible();

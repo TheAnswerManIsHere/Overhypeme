@@ -1,5 +1,5 @@
 /**
- * The in-page actions on the fact and meme pages go through the identity module's one operation (identity-flow Phase 3). Only the meme page is a content-first landing page; a fact page asks on arrival (Phase 4), so there the operation runs at once for nearly every visitor.
+ * The in-page actions on the fact and Overhype pages go through the identity module's one operation (identity-flow Phase 3). Only the Overhype page is a content-first landing page; a fact page asks on arrival (Phase 4), so there the operation runs at once for nearly every visitor.
  *
  * @purpose Proves each wired action family hands its effect to `askBefore` and that the effect runs once when the operation runs it: the fact card's share opens the share modal only through it, its comment button and a signed-in vote likewise; a signed-out vote and a signed-out heart go straight to sign-in without asking (P3-1, David 2026-11-04); the gallery card's copy-link and open-full shortcuts copy or open at once when nothing must wait, and when it must, the deferred action opens the card's menu so the browser gesture is the visitor's next tap; the card menu's opener goes through it.
  * @subsystem public-site
@@ -139,9 +139,9 @@ describe("the fact card's actions", () => {
   });
 });
 
-describe("a meme's reaction row", () => {
+describe("an Overhype's reaction row", () => {
   it("a signed-out reaction goes straight to sign-up (a device with no sign-in history, Issue #1541) without asking (P3-1)", () => {
-    render(<ReactionRow ownContent={false} targetType="meme" targetId={3} initialCounts={EMPTY_COUNTS} initialViewerReactions={[]} />);
+    render(<ReactionRow ownContent={false} targetType="overhype" targetId={3} initialCounts={EMPTY_COUNTS} initialViewerReactions={[]} />);
     fireEvent.click(screen.getByTitle("Fire"));
     expect(setLocation).toHaveBeenCalledWith(expect.stringMatching(/^\/signup(\?from=|$)/));
     expect(takePendingActionForTest()).toBeNull();
@@ -151,43 +151,43 @@ describe("a meme's reaction row", () => {
   it("a signed-in reaction goes through askBefore", () => {
     isAuthenticated = true;
     mustWait(true);
-    render(<ReactionRow ownContent={false} targetType="meme" targetId={3} initialCounts={EMPTY_COUNTS} initialViewerReactions={[]} />);
+    render(<ReactionRow ownContent={false} targetType="overhype" targetId={3} initialCounts={EMPTY_COUNTS} initialViewerReactions={[]} />);
     fireEvent.click(screen.getByTitle("Fire"));
     expect(reactMutate).not.toHaveBeenCalled();
     runWaiting();
-    expect(reactMutate).toHaveBeenCalledWith({ targetType: "meme", targetId: 3, data: { reaction: "fire", on: true } }, expect.anything());
+    expect(reactMutate).toHaveBeenCalledWith({ target: "overhypes", targetId: 3, data: { reaction: "fire", on: true } }, expect.anything());
   });
 });
 
 describe("the gallery card", () => {
   function card(onShare = vi.fn()) {
-    render(<ImageCard src="/x.jpg" href="/m/x" noun="meme" onShare={onShare} onDownload={vi.fn()} askBefore={askBefore} />);
+    render(<ImageCard src="/x.jpg" href="/o/x" noun="Overhype" onShare={onShare} onDownload={vi.fn()} askBefore={askBefore} />);
     return onShare;
   }
 
   it("Share runs at once when nothing has to wait", () => {
     const onShare = card();
-    fireEvent.click(screen.getByLabelText("Share this meme"));
+    fireEvent.click(screen.getByLabelText("Share this Overhype"));
     expect(onShare).toHaveBeenCalledTimes(1);
   });
 
   it("a Share that must wait opens the card's menu instead, never sharing from the delayed callback", () => {
     mustWait(true);
     const onShare = card();
-    fireEvent.click(screen.getByLabelText("Share this meme"));
+    fireEvent.click(screen.getByLabelText("Share this Overhype"));
     expect(onShare).not.toHaveBeenCalled();
     expect(screen.queryByRole("menu")).toBeNull();
     runWaiting();
     expect(onShare).not.toHaveBeenCalled();
-    expect(screen.getByLabelText("More for this meme").getAttribute("aria-expanded")).toBe("true");
+    expect(screen.getByLabelText("More for this Overhype").getAttribute("aria-expanded")).toBe("true");
   });
 
   it("the menu opener goes through askBefore", () => {
     mustWait(true);
     card();
-    fireEvent.click(screen.getByLabelText("More for this meme"));
-    expect(screen.getByLabelText("More for this meme").getAttribute("aria-expanded")).toBe("false");
+    fireEvent.click(screen.getByLabelText("More for this Overhype"));
+    expect(screen.getByLabelText("More for this Overhype").getAttribute("aria-expanded")).toBe("false");
     runWaiting();
-    expect(screen.getByLabelText("More for this meme").getAttribute("aria-expanded")).toBe("true");
+    expect(screen.getByLabelText("More for this Overhype").getAttribute("aria-expanded")).toBe("true");
   });
 });

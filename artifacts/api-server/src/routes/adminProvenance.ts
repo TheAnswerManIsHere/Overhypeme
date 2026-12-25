@@ -4,7 +4,7 @@
  *   GET  /api/admin/provenance/trace?q=<id or link>  every matching record, its chain, the method that matched
  *   POST /api/admin/provenance/trace-image           the same, from a picture file (its stamp, its bytes, its watermark)
  *   GET  /api/admin/provenance/images/:id            the stored picture a record names
- *   POST /api/admin/content/takedown                 take down a member's meme or photo (audit R9, #875)
+ *   POST /api/admin/content/takedown                 take down a member's Overhype or photo (audit R9, #875)
  */
 import express, { Router, type IRouter, type Request, type Response } from "express";
 import { pipeline } from "node:stream/promises";
@@ -34,7 +34,7 @@ router.get("/admin/provenance/trace", requireAdmin, bounded({ query: z.strictObj
   res.json(await traceIdOrLink(q));
 });
 
-/** A screenshot or a downloaded meme: generous, since the file is only read, never stored. */
+/** A screenshot or a downloaded Overhype: generous, since the file is only read, never stored. */
 const MAX_TRACE_IMAGE_MB = 30;
 
 router.post(
@@ -93,21 +93,21 @@ router.get("/admin/provenance/images/:id", requireAdmin, bounded({ params: z.str
 });
 
 // POST /admin/content/takedown — body { kind, key, reason }. Takes down a
-// member's meme or AI Image (key: its slug) or photo (key: its object path): it leaves
+// member's Overhype or AI Image (key: its slug) or photo (key: its object path): it leaves
 // every surface now, its owner cannot restore it, and the purger removes it
 // within the hour. Quarantined content is never touched (it is evidence).
 const TakedownBody = z.object({
-  kind: z.enum(["meme", "photo", "ai_image"]),
+  kind: z.enum(["overhype", "photo", "ai_image"]),
   key: z.string().trim().min(1).max(512),
   reason: z.string().trim().min(3).max(500),
 }).strict();
-router.post("/admin/content/takedown", requireAdmin, bounded({ body: z.strictObject({ kind: z.enum(["meme", "photo", "ai_image"]).optional(), key: text(512).optional(), reason: text(500).optional() }) }), async (req: Request, res: Response) => {
+router.post("/admin/content/takedown", requireAdmin, bounded({ body: z.strictObject({ kind: z.enum(["overhype", "photo", "ai_image"]).optional(), key: text(512).optional(), reason: text(500).optional() }) }), async (req: Request, res: Response) => {
   const parsed = TakedownBody.safeParse(req.body);
   if (!parsed.success) { res.status(400).json({ error: "kind, key and a reason are required" }); return; }
   const { kind, key, reason } = parsed.data;
   const result = await takeDownContent({ kind, key }, (req as AuthenticatedRequest).user.id, reason);
   if (result.status === "not_found") {
-    res.status(404).json({ error: kind === "meme" ? "No live or restorable meme with that link"
+    res.status(404).json({ error: kind === "overhype" ? "No live or restorable meme with that link"
       : kind === "ai_image" ? "No live or restorable AI Image with that link" : "No live or restorable photo at that path" });
     return;
   }

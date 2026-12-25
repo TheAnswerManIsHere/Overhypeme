@@ -111,7 +111,7 @@ export async function submitReport(input: ReportSubmission, req: Request): Promi
       if (dup) return { duplicate: true as const };
     }
 
-    // A "that's me" report on a Someone Else AI Image, or a meme made from
+    // A "that's me" report on a Someone Else AI Image, or an Overhype made from
     // one, hides it and its lineage at once (plan
     // PLAN_FRIEND_PHOTO_PROTECTIONS.md, increment 4; Q45: 1).
     const someone = target.exists && input.category === "about_me" ? await someoneLineageOf(input.kind, target.key, tx) : null;

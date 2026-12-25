@@ -40,27 +40,23 @@ import { Scroller } from "@/components/ui/Scroller";
 
 const BASE_URL = import.meta.env.BASE_URL ?? "/";
 
-type LibraryTab = "ai-images" | "memes" | "photos" | "liked" | "submitted" | "history" | "deleted";
+type LibraryTab = "overhypes" | "ai-images" | "photos" | "liked" | "submitted" | "history" | "deleted";
 
-const LIBRARY_TABS: readonly LibraryTab[] = ["ai-images", "memes", "photos", "liked", "submitted", "history", "deleted"];
+const LIBRARY_TABS: readonly LibraryTab[] = ["overhypes", "ai-images", "photos", "liked", "submitted", "history", "deleted"];
 
 /** The tab `/library` opens on, with no `?tab=`: the first in the row. */
-const DEFAULT_TAB: LibraryTab = "ai-images";
-
-/** Earlier names of a tab, so an old link still opens it ("My Images" is now My Photos). */
-const TAB_ALIASES: Record<string, LibraryTab> = { images: "photos" };
+const DEFAULT_TAB: LibraryTab = "overhypes";
 
 /** The open tab is in the address (`?tab=`), so a link, a reload or Back returns to it. */
 function tabFrom(search: string): LibraryTab {
-  const raw = new URLSearchParams(search).get("tab") ?? "";
-  const tab = TAB_ALIASES[raw] ?? raw;
+  const tab = new URLSearchParams(search).get("tab") ?? "";
   return (LIBRARY_TABS as readonly string[]).includes(tab) ? (tab as LibraryTab) : DEFAULT_TAB;
 }
 
 /** The tabs whose items carry words, each with the shared filter (plan PLAN_SEARCH_AND_FILTER.md §2); Submissions has its own. */
 const FILTERED_TABS: Partial<Record<LibraryTab, string>> = {
   "ai-images": "your AI Images",
-  memes: "your memes",
+  overhypes: "your Overhypes",
   liked: "your liked facts",
   history: "your searches",
   deleted: "recently deleted",
@@ -108,7 +104,7 @@ interface AiImageItem {
 type DeletedItem =
   | { kind: "photo"; key: string; objectPath: string; deletedAt: string; purgeAfter: string }
   | { kind: "generated"; key: string; id: number; storagePath: string; deletedAt: string; purgeAfter: string }
-  | { kind: "meme"; key: string; slug: string; deletedAt: string; purgeAfter: string; madeWithAi?: boolean; imageUrl?: string };
+  | { kind: "overhype"; key: string; slug: string; deletedAt: string; purgeAfter: string; madeWithAi?: boolean; imageUrl?: string };
 
 interface RecentlyDeleted {
   items: DeletedItem[];
@@ -157,7 +153,7 @@ function usePagedList<T>(key: string, url: string, pick: (page: Record<string, u
   };
 }
 
-interface MyMemeItem {
+interface MyOverhypeItem {
   id: number;
   factId: number;
   templateId: string;
@@ -235,9 +231,9 @@ export default function Library() {
     wasDrawing.current = now;
     if (finished) void queryClient.invalidateQueries({ queryKey: ["my-member-pictures"] });
   }, [drawingData, queryClient]);
-  const myMemes = usePagedList<MyMemeItem>(
-    "profile-my-memes", withFilter(`${BASE_URL}api/users/me/memes`, filter),
-    (page) => page.memes as MyMemeItem[], isAuthenticated && activeTab === "memes",
+  const myOverhypes = usePagedList<MyOverhypeItem>(
+    "profile-my-overhypes", withFilter(`${BASE_URL}api/users/me/overhypes`, filter),
+    (page) => page.overhypes as MyOverhypeItem[], isAuthenticated && activeTab === "overhypes",
   );
   // Liked facts: their own paged, ordered read (plan PLAN_SEARCH_AND_FILTER.md §2).
   const liked = usePagedList<FactSummary>(
@@ -285,8 +281,8 @@ export default function Library() {
     await Promise.all([...lists, "my-recently-deleted"].map((key) => queryClient.invalidateQueries({ queryKey: [key] })));
   }
 
-  const deleteMeme = (slug: string) =>
-    change(`${BASE_URL}api/memes/${encodeURIComponent(slug)}`, "DELETE", ["profile-my-memes"]);
+  const deleteOverhype = (slug: string) =>
+    change(`${BASE_URL}api/overhypes/${encodeURIComponent(slug)}`, "DELETE", ["profile-my-overhypes"]);
   const deleteUpload = (objectPath: string) =>
     change(`${BASE_URL}api/users/me/uploads?path=${encodeURIComponent(objectPath)}`, "DELETE", ["my-uploads"]);
   const deleteAiImage = (id: number) =>
@@ -302,8 +298,8 @@ export default function Library() {
         return change(`${BASE_URL}api/users/me/uploads/restore`, "POST", ["my-uploads"], { path: item.objectPath });
       case "generated":
         return change(`${BASE_URL}api/users/me/ai-images/${item.id}/restore`, "POST", ["my-member-pictures"]);
-      case "meme":
-        return change(`${BASE_URL}api/memes/${encodeURIComponent(item.slug)}/restore`, "POST", ["profile-my-memes"]);
+      case "overhype":
+        return change(`${BASE_URL}api/overhypes/${encodeURIComponent(item.slug)}/restore`, "POST", ["profile-my-overhypes"]);
     }
   }
 
@@ -311,7 +307,7 @@ export default function Library() {
   const history = (profile?.searchHistory ?? []).filter((q) => matchesAllWords(filter, [q]));
   const filterMatches = !filter ? null : ({
     "ai-images": memberPictures.matches,
-    memes: myMemes.matches,
+    overhypes: myOverhypes.matches,
     liked: liked.matches,
     history: history.length,
     deleted: filteredDeleted ? filteredDeleted.items.length : null,
@@ -375,10 +371,10 @@ export default function Library() {
         </div>
 
         <Scroller axis="x" frame="mb-8 border-b-2 border-border" className="flex gap-2">
+            <TabButton active={activeTab === "overhypes"} onClick={() => setActiveTab("overhypes")}
+              icon={<ImageIcon className="w-5 h-5" />} label="My Overhypes" />
             <TabButton active={activeTab === "ai-images"} onClick={() => setActiveTab("ai-images")}
               icon={<Sparkles className="w-5 h-5" />} label="My AI Images" />
-            <TabButton active={activeTab === "memes"} onClick={() => setActiveTab("memes")}
-              icon={<ImageIcon className="w-5 h-5" />} label="My Memes" />
             <TabButton active={activeTab === "photos"} onClick={() => setActiveTab("photos")}
               icon={<Images className="w-5 h-5" />} label="My Photos" />
             <TabButton active={activeTab === "liked"} onClick={() => setActiveTab("liked")}
@@ -444,7 +440,7 @@ export default function Library() {
               <div className="text-center py-16 bg-card border-2 border-dashed border-border rounded-sm" data-testid="my-ai-images-empty">
                 <Sparkles className="w-16 h-16 text-muted-foreground/40 mx-auto mb-4" />
                 <p className="text-muted-foreground text-lg font-medium mb-2"><VoiceLine k="libraryNoAiImages" /></p>
-                <p className="text-muted-foreground text-sm mb-6">Open a fact and choose Overhype Me to draw yourself, or a friend, into it.</p>
+                <p className="text-muted-foreground text-sm mb-6">An AI Image is the picture an Overhype can be built on. Open a fact and choose Overhype Me to draw yourself, or a friend, into it.</p>
                 <Link href="/"><Button variant="outline">BROWSE FACTS</Button></Link>
               </div>
             }>
@@ -453,7 +449,7 @@ export default function Library() {
                   if (img.restricted) {
                     return <HiddenForReviewCard key={img.id} kind="ai_image" onDelete={() => deleteAiImage(img.id)} />;
                   }
-                  const imgUrl = `${BASE_URL}api/memes/ai-user/image?storagePath=${encodeURIComponent(img.storagePath)}`;
+                  const imgUrl = `${BASE_URL}api/overhypes/ai-user/image?storagePath=${encodeURIComponent(img.storagePath)}`;
                   const admin = <AdminMediaInfoForUrl url={imgUrl} fileName={getFileNameFromUrl(img.storagePath)} mimeType={getMimeTypeFromUrl(img.storagePath)} />;
                   // An AI Image with no page of its own (made before pages) keeps the picture and its delete.
                   if (!img.permalinkSlug) {
@@ -489,7 +485,7 @@ export default function Library() {
 
           {activeTab === "photos" && (
             <div>
-              <p className="text-sm text-muted-foreground mb-2">Photos you've uploaded for your memes and AI Images. Tap one to see it large.</p>
+              <p className="text-sm text-muted-foreground mb-2">Photos you've uploaded for your Overhypes and AI Images. Tap one to see it large.</p>
               <p className="text-sm text-muted-foreground mb-6" data-testid="library-photos-private">
                 Only you can see these, except the one marked Profile: that's your profile picture, which anyone can see. It can't be deleted; choose another on your Profile first.
               </p>
@@ -535,8 +531,8 @@ export default function Library() {
                               </span>
                             )}
                             {upload.isLowRes && (
-                              <span className="bg-amber-500 text-white text-[10px] font-bold px-1.5 py-0.5 rounded-sm" title="This photo is small, so a meme made with it may look soft.">
-                                LOW RES<span className="sr-only">: this photo is small, so a meme made with it may look soft.</span>
+                              <span className="bg-amber-500 text-white text-[10px] font-bold px-1.5 py-0.5 rounded-sm" title="This photo is small, so an Overhype made with it may look soft.">
+                                LOW RES<span className="sr-only">: this photo is small, so an Overhype made with it may look soft.</span>
                               </span>
                             )}
                           </>
@@ -552,61 +548,61 @@ export default function Library() {
                 <div className="text-center py-16 bg-card border-2 border-dashed border-border rounded-sm">
                   <Images className="w-16 h-16 text-muted-foreground/40 mx-auto mb-4" />
                   <p className="text-muted-foreground text-lg font-medium mb-2"><VoiceLine k="libraryNoPhotos" /></p>
-                  <p className="text-muted-foreground text-sm mb-6">Add one here, or upload one while making a meme or an AI Image. It's kept here, ready to use again.</p>
+                  <p className="text-muted-foreground text-sm mb-6">Add one here, or upload one while making an Overhype or an AI Image. It's kept here, ready to use again.</p>
                   <div className="mx-auto w-40"><AddPhotoTile /></div>
                 </div>
               )}
             </div>
           )}
 
-          {activeTab === "memes" && (
+          {activeTab === "overhypes" && (
             <div>
-              <p className="text-sm text-muted-foreground mb-6">Memes you've created.</p>
-              {myMemes.isLoading ? (
+              <p className="text-sm text-muted-foreground mb-6">Overhypes you've created.</p>
+              {myOverhypes.isLoading ? (
                 <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4">
                   {Array.from({ length: 6 }).map((_, i) => (
                     <div key={i} className="aspect-square bg-card border-2 border-border rounded-sm animate-pulse" />
                   ))}
                 </div>
-              ) : myMemes.items && myMemes.items.length > 0 ? (
+              ) : myOverhypes.items && myOverhypes.items.length > 0 ? (
                 <>
                 <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4">
-                  {myMemes.items.map(meme => {
-                    if (meme.restricted) {
-                      return <HiddenForReviewCard key={meme.id} kind="meme" onDelete={() => deleteMeme(meme.permalinkSlug)} />;
+                  {myOverhypes.items.map(overhype => {
+                    if (overhype.restricted) {
+                      return <HiddenForReviewCard key={overhype.id} kind="overhype" onDelete={() => deleteOverhype(overhype.permalinkSlug)} />;
                     }
                     // Dates and the fact sit behind the menu's Details (Q39).
                     return (
                       <OwnerItemTile
-                        key={meme.id}
-                        kind="meme"
-                        slug={meme.permalinkSlug}
-                        imageUrl={meme.imageUrl}
-                        isPublic={meme.isPublic}
-                        factId={meme.factId}
-                        createdAt={meme.createdAt}
-                        madeWithAi={meme.madeWithAi === true}
-                        maxed={meme.maxed === true}
-                        onDelete={() => deleteMeme(meme.permalinkSlug)}
+                        key={overhype.id}
+                        kind="overhype"
+                        slug={overhype.permalinkSlug}
+                        imageUrl={overhype.imageUrl}
+                        isPublic={overhype.isPublic}
+                        factId={overhype.factId}
+                        createdAt={overhype.createdAt}
+                        madeWithAi={overhype.madeWithAi === true}
+                        maxed={overhype.maxed === true}
+                        onDelete={() => deleteOverhype(overhype.permalinkSlug)}
                         footer={<>
-                          <OwnCounts targetType="meme" targetId={meme.id} counts={meme.reactionCounts} total={meme.reactionTotal} />
-                          <AdminMediaInfo fileName={getFileNameFromUrl(meme.imageUrl)} fileSizeBytes={meme.uploadFileSizeBytes} mimeType={getMimeTypeFromUrl(meme.imageUrl)} width={meme.originalWidth} height={meme.originalHeight} />
+                          <OwnCounts targetType="overhype" targetId={overhype.id} counts={overhype.reactionCounts} total={overhype.reactionTotal} />
+                          <AdminMediaInfo fileName={getFileNameFromUrl(overhype.imageUrl)} fileSizeBytes={overhype.uploadFileSizeBytes} mimeType={getMimeTypeFromUrl(overhype.imageUrl)} width={overhype.originalWidth} height={overhype.originalHeight} />
                         </>}
                       />
                     );
                   })}
                 </div>
-                <LoadMore list={myMemes} />
+                <LoadMore list={myOverhypes} />
                 </>
-              ) : myMemes.isError ? (
-                <LoadFailed what="your memes" />
+              ) : myOverhypes.isError ? (
+                <LoadFailed what="your Overhypes" />
               ) : filter ? (
                 <ListFilterEmpty q={filter} onClear={() => setFilter("")} />
               ) : (
                 <div className="text-center py-16 bg-card border-2 border-dashed border-border rounded-sm">
                   <ImageIcon className="w-16 h-16 text-muted-foreground/40 mx-auto mb-4" />
-                  <p className="text-muted-foreground text-lg font-medium mb-2"><VoiceLine k="libraryNoMemes" /></p>
-                  <p className="text-muted-foreground text-sm mb-6">Head to a fact page and build your first meme.</p>
+                  <p className="text-muted-foreground text-lg font-medium mb-2"><VoiceLine k="libraryNoOverhypes" /></p>
+                  <p className="text-muted-foreground text-sm mb-6">Head to a fact page and build your first Overhype.</p>
                   <Link href="/"><Button variant="outline">BROWSE FACTS</Button></Link>
                 </div>
               )}
@@ -671,19 +667,19 @@ function LoadMore({ list }: { list: { hasMore: boolean; loadingMore: boolean; mo
   );
 }
 
-const KIND_LABEL: Record<DeletedItem["kind"], string> = { photo: "Photo", generated: "AI Image", meme: "Meme" };
+const KIND_LABEL: Record<DeletedItem["kind"], string> = { photo: "Photo", generated: "AI Image", overhype: "Overhype" };
 /** The same names inside a sentence. */
-const KIND_NOUN: Record<DeletedItem["kind"], string> = { photo: "photo", generated: "AI Image", meme: "meme" };
+const KIND_NOUN: Record<DeletedItem["kind"], string> = { photo: "photo", generated: "AI Image", overhype: "Overhype" };
 
 /**
- * What a deleted item's picture view opens: a meme's or a generated picture's full representation, the
+ * What a deleted item's picture view opens: an Overhype's or a generated picture's full representation, the
  * larger file once Max it published one (PLAN_PHASE17_MEME_MAXIT.md D9; Issue #2022); a photo, itself.
  */
 function deletedItemFullSrc(item: DeletedItem): string {
   switch (item.kind) {
     case "photo": return deletedItemSrc(item);
     case "generated": return `${deletedItemSrc(item)}&full=1`;
-    case "meme": return `${BASE_URL}api/memes/${encodeURIComponent(item.slug)}/full`;
+    case "overhype": return `${BASE_URL}api/overhypes/${encodeURIComponent(item.slug)}/full`;
   }
 }
 
@@ -691,8 +687,8 @@ function deletedItemFullSrc(item: DeletedItem): string {
 function deletedItemSrc(item: DeletedItem): string {
   switch (item.kind) {
     case "photo": return `${BASE_URL}api/storage${item.objectPath}`;
-    case "generated": return `${BASE_URL}api/memes/ai-user/image?storagePath=${encodeURIComponent(item.storagePath)}`;
-    case "meme": return item.imageUrl ?? `${BASE_URL}api/memes/${encodeURIComponent(item.slug)}/image`;
+    case "generated": return `${BASE_URL}api/overhypes/ai-user/image?storagePath=${encodeURIComponent(item.storagePath)}`;
+    case "overhype": return item.imageUrl ?? `${BASE_URL}api/overhypes/${encodeURIComponent(item.slug)}/image`;
   }
 }
 
@@ -749,7 +745,7 @@ function RecentlyDeletedPanel({ data, isLoading, windowDays, onRestore, onPurge,
   return (
     <div>
       <p className="text-sm text-muted-foreground mb-6">
-        Photos, images and memes you deleted. Each stays here for {windowDays} days after you delete it,
+        Photos, images and Overhypes you deleted. Each stays here for {windowDays} days after you delete it,
         then it is removed from Overhype.me for good. Restore puts it back exactly as it was; Delete now
         removes it for good straight away. Tap a picture to see it large.
       </p>
@@ -770,7 +766,7 @@ function RecentlyDeletedPanel({ data, isLoading, windowDays, onRestore, onPurge,
                   {/* Tap: the picture whole, in the site's own modal (Phase 17, increment 4). */}
                   <ImageCard src={deletedItemSrc(item)} modalSrc={deletedItemFullSrc(item)} alt={`Deleted ${KIND_NOUN[item.kind]}`}
                     noun={KIND_NOUN[item.kind]} modalTitle={`Deleted ${KIND_NOUN[item.kind]}`}
-                    madeWithAi={item.kind === "generated" || (item.kind === "meme" && item.madeWithAi === true)}
+                    madeWithAi={item.kind === "generated" || (item.kind === "overhype" && item.madeWithAi === true)}
                     className="[&>div]:border-0 [&>div]:rounded-none" testId="deleted-item-open" />
                   <div className="p-3 flex flex-col gap-2">
                     <div className="flex items-center justify-between gap-2">
@@ -827,7 +823,7 @@ function RecentlyDeletedPanel({ data, isLoading, windowDays, onRestore, onPurge,
 
 /** The reactions on one of the member's own items: counts only, and only when there are some (Q38: 1). */
 function OwnCounts({ targetType, targetId, counts, total }: {
-  targetType: "meme" | "ai_image";
+  targetType: "overhype" | "ai_image";
   targetId: number;
   counts: ReactionCounts | undefined;
   total: number | undefined;

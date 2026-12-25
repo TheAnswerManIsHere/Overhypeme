@@ -1,5 +1,5 @@
 /**
- * @purpose The photo types a meme upload can be picked as, which of them /api/storage/upload-meme takes as sent (JPEG, PNG and HEIC, converted to JPEG on the server; plan PLAN_PHASE7_IMAGE_OFFERING.md §7), the one rule for when the browser's conversion fails, and a file's type read from its name when the browser reports none.
+ * @purpose The photo types an Overhype upload can be picked as, which of them /api/storage/upload-overhype takes as sent (JPEG, PNG and HEIC, converted to JPEG on the server; plan PLAN_PHASE7_IMAGE_OFFERING.md §7), the one rule for when the browser's conversion fails, and a file's type read from its name when the browser reports none.
  * @subsystem studio
  */
 
@@ -8,20 +8,20 @@
  * optimisation, so when it fails (Chrome and Firefox cannot read a HEIC) a file
  * of one of these types is sent unchanged and the server converts it.
  */
-export const MEME_SERVER_TYPES: ReadonlySet<string> = new Set(["image/jpeg", "image/png", "image/heic", "image/heif"]);
+export const OVERHYPE_SERVER_TYPES: ReadonlySet<string> = new Set(["image/jpeg", "image/png", "image/heic", "image/heif"]);
 
 /** What the photo pickers offer: the server's types, and a WebP, which only the browser converts. */
-export const MEME_PICKER_TYPES: ReadonlySet<string> = new Set([...MEME_SERVER_TYPES, "image/webp"]);
+export const OVERHYPE_PICKER_TYPES: ReadonlySet<string> = new Set([...OVERHYPE_SERVER_TYPES, "image/webp"]);
 
-/** The `accept` list for a meme photo input. The extensions cover browsers that report no type for a HEIC. */
-export const MEME_PICKER_ACCEPT = [...MEME_PICKER_TYPES, ".heic", ".heif"].join(",");
+/** The `accept` list for an Overhype photo input. The extensions cover browsers that report no type for a HEIC. */
+export const OVERHYPE_PICKER_ACCEPT = [...OVERHYPE_PICKER_TYPES, ".heic", ".heif"].join(",");
 
-/** The profile photo's `accept` list: every meme photo type, so one photo works in both places (W3, Issue #1566), and a GIF. */
-export const PROFILE_PICKER_ACCEPT = `${MEME_PICKER_ACCEPT},image/gif`;
+/** The profile photo's `accept` list: every Overhype photo type, so one photo works in both places (W3, Issue #1566), and a GIF. */
+export const PROFILE_PICKER_ACCEPT = `${OVERHYPE_PICKER_ACCEPT},image/gif`;
 
 /** Whether a file can be picked as a profile photo. */
 export function isProfilePhotoType(type: string): boolean {
-  return MEME_PICKER_TYPES.has(type) || type === "image/gif";
+  return OVERHYPE_PICKER_TYPES.has(type) || type === "image/gif";
 }
 
 const TYPE_BY_EXTENSION: Record<string, string> = {
@@ -53,7 +53,7 @@ export function browserShows(type: string): boolean {
 export async function convertOrSendAsIs<T extends { blob: Blob }>(
   file: File,
   convert: (file: File) => Promise<T>,
-  sendAsIs: ReadonlySet<string> = MEME_SERVER_TYPES,
+  sendAsIs: ReadonlySet<string> = OVERHYPE_SERVER_TYPES,
 ): Promise<{ body: Blob; contentType: string; converted: T | null }> {
   try {
     const converted = await convert(file);

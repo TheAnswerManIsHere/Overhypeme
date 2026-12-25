@@ -155,7 +155,7 @@ export const IdentityCard = forwardRef<HTMLInputElement, { profile: UserProfile 
             className={`${inputClass} max-w-md`}
           />
           <NameFieldHint hint={displayName.hint} />
-          <p className="text-xs text-muted-foreground mt-1">This is the name on your facts and memes, and the one people see.</p>
+          <p className="text-xs text-muted-foreground mt-1">This is the name on your facts and Overhypes, and the one people see.</p>
         </div>
 
         <div>

@@ -3,7 +3,7 @@
  *
  * A "staging fact" is an inactive (isActive=false) row in `facts` created at a
  * moderator's provisional approval. All production-prep tooling (enrichment,
- * CPP, test memes, override editing) runs against this real factId;
+ * CPP, test Overhypes, override editing) runs against this real factId;
  * production approval later flips it active. Keeping the prep target a fact —
  * not the review blob — lets the second stage reuse every existing fact-backed
  * system unchanged.

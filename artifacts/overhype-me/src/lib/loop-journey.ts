@@ -4,7 +4,7 @@
  */
 import { makingHref, type MakingKind } from "@/lib/makingAddress";
 
-/** What was shared: a meme leads to the meme builder, an AI Image to the fact's AI Image page. */
+/** What was shared: an Overhype leads to the Overhype builder, an AI Image to the fact's AI Image page. */
 export type SharedKind = MakingKind;
 
 /**

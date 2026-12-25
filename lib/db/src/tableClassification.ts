@@ -153,7 +153,7 @@ export const TABLE_CLASSIFICATION: Readonly<Record<string, TableEntry>> = {
   account_deletion_requests: { class: "excluded", excluded: "jobs" },
   ncmec_reports: { class: "excluded", excluded: "childSafety" },
   ncmec_safety_audit_log: { class: "excluded", excluded: "childSafety" },
-  quarantined_memes: { class: "excluded", excluded: "childSafety" },
+  quarantined_overhypes: { class: "excluded", excluded: "childSafety" },
   // Launch Phase 9, increment 2 (0202): reports (some about minors, with
   // legal reporters' contact details), what they keep hidden, the claims on
   // reported material and its handling copies. Never copied between
@@ -228,7 +228,7 @@ export const TABLE_CLASSIFICATION: Readonly<Record<string, TableEntry>> = {
   cost_ledger_changes: { class: "product" },
   image_prompt_attempts: { class: "product" },
   image_provenance: { class: "product" },
-  memes: { class: "product" },
+  overhypes: { class: "product" },
   pending_reviews: { class: "product" },
   // The prompt tuner (PLAN_PROMPT_TUNER.md): admin-authored prompt wording and
   // its promotions, product data like the comparison sets that test it. Not
@@ -256,7 +256,7 @@ export const TABLE_CLASSIFICATION: Readonly<Record<string, TableEntry>> = {
   upload_image_metadata: { class: "product" },
   user_ai_images: { class: "product" },
   picture_enlargements: { class: "product" },
-  meme_enlargements: { class: "product" },
+  overhype_enlargements: { class: "product" },
   // Screen-size copies of pictures (0241; Issue #2017): published copies are derived product data; attempts
   // and the per-kind conversion gate are this environment's own working state.
   picture_copies: { class: "product" },

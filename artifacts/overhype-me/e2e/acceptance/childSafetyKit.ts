@@ -94,7 +94,7 @@ export function breakReads(objectPath: string): () => void {
 // ── Pictures ─────────────────────────────────────────────────────────
 
 export interface Picture {
-  kind: "ai_image" | "meme" | "photo";
+  kind: "ai_image" | "overhype" | "photo";
   owner: Account;
   /** The item's row id, or a photo's address. */
   key: string;
@@ -134,14 +134,14 @@ export function max(picture: Picture): void {
     picture.maxed = marked;
     return;
   }
-  // A meme is made larger from its photo's own Max it run.
-  const file = `/objects/memes/ff/${randomUUID()}.jpg`;
+  // An Overhype is made larger from its photo's own Max it run.
+  const file = `/objects/overhypes/ff/${randomUUID()}.jpg`;
   const photoPath = `/objects/uploads/ff/${randomUUID()}.png`;
   store([{ path: file, side: 96, type: "jpeg", owner: picture.owner.id }]);
   sql(`INSERT INTO upload_image_metadata (object_path, width, height, file_size_bytes, user_id) VALUES (:'f', 48, 48, 0, :'u');
        WITH run AS (INSERT INTO picture_enlargements (source_kind, photo_path, user_id, request_id, state, period_ref, factor, enlarged_path, finished_at)
          VALUES ('photo', :'f', :'u', gen_random_uuid(), 'done', 'day:2026-01-01', 2, :'e', now()) RETURNING id)
-       INSERT INTO meme_enlargements (meme_id, enlargement_id, state, path, width, height, finished_at)
+       INSERT INTO overhype_enlargements (overhype_id, enlargement_id, state, path, width, height, finished_at)
        SELECT :'m'::int, id, 'done', :'p', 96, 96, now() FROM run;`, { f: photoPath, u: picture.owner.id, e: larger, m: picture.key, p: file });
   picture.maxed = file;
 }
@@ -163,19 +163,19 @@ export function aiImage(opts: { maxed?: boolean } = {}): Picture {
   return made;
 }
 
-/** A finished public meme of a member's own. */
-export function meme(opts: { maxed?: boolean } = {}): Picture {
+/** A finished public Overhype of a member's own. */
+export function overhype(opts: { maxed?: boolean } = {}): Picture {
   const owner = makeAccount(sql, "legendary");
   const factId = makeFact(sql);
   const slug = randomUUID().replace(/-/g, "").slice(0, 10);
-  const page = product<string>(`return (await import("./src/lib/storageKeys.ts")).memeObjectPaths(input)[0];`, slug);
+  const page = product<string>(`return (await import("./src/lib/storageKeys.ts")).overhypeObjectPaths(input)[0];`, slug);
   store([{ path: page, side: 48, type: "jpeg", owner: owner.id }]);
   const key = sql(
-    `INSERT INTO memes (fact_id, template_id, image_url, permalink_slug, text_options, created_by_id, original_width, original_height, rendered_fact_text, is_public, baked_at)
-     VALUES (:'f'::int, 'legacy', '/api/memes/' || :'s' || '/image', :'s', '{}', :'u', 48, 48, 'Casey parallel parked the moon.', true, now()) RETURNING id;`,
-    { f: factId, s: slug, u: owner.id },
+    `INSERT INTO overhypes (fact_id, template_id, image_url, permalink_slug, text_options, created_by_id, original_width, original_height, rendered_fact_text, is_public, baked_at, file_path)
+     VALUES (:'f'::int, 'legacy', '/api/overhypes/' || :'s' || '/image', :'s', '{}', :'u', 48, 48, 'Casey parallel parked the moon.', true, now(), :'p') RETURNING id;`,
+    { f: factId, s: slug, u: owner.id, p: page },
   );
-  const made: Picture = { kind: "meme", owner, key, link: `/m/${slug}`, page };
+  const made: Picture = { kind: "overhype", owner, key, link: `/o/${slug}`, page };
   if (opts.maxed) max(made);
   return made;
 }
@@ -250,12 +250,12 @@ export const caseOf = (reportId: string): string =>
 
 /** Every case about this picture. */
 export const casesAbout = (picture: Picture): string[] =>
-  sql(`SELECT id FROM quarantined_memes WHERE request_metadata->>'targetKind' = :'k' AND request_metadata->>'targetKey' = :'t' ORDER BY id;`, { k: picture.kind, t: picture.key }).split("\n").filter(Boolean);
+  sql(`SELECT id FROM quarantined_overhypes WHERE request_metadata->>'targetKind' = :'k' AND request_metadata->>'targetKey' = :'t' ORDER BY id;`, { k: picture.kind, t: picture.key }).split("\n").filter(Boolean);
 
 /** Whether a stranger still gets the picture's page picture. */
 export async function shownToAnyone(browser: Browser, picture: Picture): Promise<boolean> {
   const context = await browser.newContext();
-  const res = await context.request.get(picture.kind === "ai_image" ? `/api/ai-images/${picture.link.slice(3)}` : `/api/memes/${picture.link.slice(3)}`);
+  const res = await context.request.get(picture.kind === "ai_image" ? `/api/ai-images/${picture.link.slice(3)}` : `/api/overhypes/${picture.link.slice(3)}`);
   await context.close();
   return res.ok();
 }
@@ -334,7 +334,7 @@ export async function withCasesHeld(during: (waiting: () => number) => Promise<v
     held.stdout.on("data", (d: Buffer) => { if (d.toString().includes("held")) resolve(); });
     held.on("exit", () => reject(new Error("the holding session ended early")));
   });
-  held.stdin.write("BEGIN; LOCK TABLE quarantined_memes IN SHARE MODE; SELECT 'held';\n");
+  held.stdin.write("BEGIN; LOCK TABLE quarantined_overhypes IN SHARE MODE; SELECT 'held';\n");
   try {
     await ready;
     await during(() => Number(sql("SELECT count(DISTINCT pid) FROM pg_locks WHERE NOT granted;")));
@@ -417,7 +417,7 @@ export function earlierCase(of: Picture | null, opts: { fromReport?: string } = 
     store([{ path: file, side: 48, type: "png", owner: "system:quarantine" }]);
   }
   const caseId = sql(
-    `WITH q AS (INSERT INTO quarantined_memes (evidence_object_path, source, match_type, classification, report_intent, content_origin, request_metadata, reporter_snapshot)
+    `WITH q AS (INSERT INTO quarantined_overhypes (evidence_object_path, source, match_type, classification, report_intent, content_origin, request_metadata, reporter_snapshot)
        VALUES (:'f', :'s', CASE WHEN :'s' = 'arachnid' THEN 'exact' END, CASE WHEN :'s' = 'human_report' THEN 'human_confirmed' END, true, CASE WHEN :'s' = 'arachnid' THEN 'user_upload' END,
                jsonb_strip_nulls(jsonb_build_object('source', :'s', 'targetKind', NULLIF(:'k', ''), 'targetKey', NULLIF(:'t', ''), 'contentReportId', NULLIF(:'r', '')::int)), '{"email":"casey@example.test","espIdentifier":"earlier"}')
        RETURNING id, request_metadata, reporter_snapshot, content_origin)

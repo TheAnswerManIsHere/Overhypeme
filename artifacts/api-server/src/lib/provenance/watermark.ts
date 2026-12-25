@@ -1,5 +1,5 @@
 /**
- * @purpose The invisible watermark (plan docs/plans/PLAN_IMAGE_TRACING.md, increment 2): marks a composed picture's pixels with its provenance record id using Adobe's TrustMark Q, and reads an id back from any picture, so a meme traces to its record after its metadata has been stripped, it has been recompressed by a messaging app, resized by a social feed, or screenshotted.
+ * @purpose The invisible watermark (plan docs/plans/PLAN_IMAGE_TRACING.md, increment 2): marks a composed picture's pixels with its provenance record id using Adobe's TrustMark Q, and reads an id back from any picture, so an Overhype traces to its record after its metadata has been stripped, it has been recompressed by a messaging app, resized by a social feed, or screenshotted.
  *
  * Marking follows TrustMark's reference encoder: the picture (or, past a 2:1 aspect ratio, its centre square) is
  * shrunk to 256x256, the network proposes a marked version, and only the difference — centred per colour channel
@@ -71,7 +71,7 @@ function session(which: keyof typeof MODELS): Promise<InferenceSession> {
 }
 
 /**
- * Load the marker now rather than on the first meme (server start-up). The reader is loaded on the first trace
+ * Load the marker now rather than on the first Overhype (server start-up). The reader is loaded on the first trace
  * instead: only admins trace, and it is the larger of the two (measured for #912 with the memory arena off: the
  * marker adds about 140 MB to the server's memory, the reader about 200 MB more).
  */
@@ -220,7 +220,7 @@ const SAME_BOX = 6; // pixels within which two candidates are one read: the deco
  * a mark, so a wrong candidate costs one read and nothing else.
  *
  * A dark picture on a dark page has almost no step between neighbouring pixels at its border — measured on a real
- * iPad screenshot (#981): a night-sky meme's top edge differed from the page by under 16 levels everywhere — so an
+ * iPad screenshot (#981): a night-sky Overhype's top edge differed from the page by under 16 levels everywhere — so an
  * edge compares the mean of a few pixels on each side, at a low threshold, which also rides out the one- or
  * two-pixel blur a scaled picture's border gets. Candidates are ranked by their weakest side, so the rectangle
  * best outlined on all four sides is read first, whatever its size.

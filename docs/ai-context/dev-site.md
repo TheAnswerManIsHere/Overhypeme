@@ -14,7 +14,7 @@ here and nowhere else.
   `artifacts/overhype-me/src/App.tsx`, read there, with a real id or slug
   filled in from the data: `/`, `/hot`, `/goat`, `/fresh`, `/discover`
   (a filtered Facts list adds `?tags=a,b&q=words`), `/search?q=words`
-  (`&type=facts` for one type), `/facts/<id>`, `/m/<meme slug>`,
+  (`&type=facts` for one type), `/facts/<id>`, `/o/<overhype slug>`,
   `/i/<AI Image slug>`, `/@<handle>`, `/library`, `/profile`, `/activity`,
   `/pricing`, `/submit`, `/help`.
 - **An address built this way is known, so it carries no "unconfirmed"
@@ -23,13 +23,13 @@ here and nowhere else.
   and handed David a wrong link (David, 2026-12-06: "Do whatever it takes to
   know the proper URLs to give me at all times").
 - **A record in a link is checked before the link goes to David, at its data
-  address on the same host**: `/api/facts/<id>`, `/api/memes/<slug>`,
+  address on the same host**: `/api/facts/<id>`, `/api/overhypes/<slug>`,
   `/api/ai-images/<slug>`, `/api/creators/<handle>`, with the id or slug taken
   from the dev site's own answers, never from a local test database. The site
   answers from the cloud container. A page address answers 200 whatever is in
   it, a made-up slug included, so a page's 200 shows only that the site is up
   (measured 2026-12-06: `/i/` with a made-up slug and an unknown path both
-  answered 200, while `/api/ai-images/`, `/api/memes/`, `/api/facts/` and
+  answered 200, while `/api/ai-images/`, `/api/overhypes/`, `/api/facts/` and
   `/api/creators/` answered 404 for made-up keys).
 - **No answer at all means the dev app is stopped**, not that the address is
   in doubt: [`replit-environment.md`](replit-environment.md), *The dev app can

@@ -1,5 +1,5 @@
 /**
- * @purpose Remembers, for this browser tab, that the visit began on something shared — a shared meme (`/m/:slug`), a shared AI Image (`/i/:slug`) or a personalised share link — so an action that needs an account opens sign-up on Create account (Issue #1541, Q7: 1), surviving a refresh after the share parameters are stripped.
+ * @purpose Remembers, for this browser tab, that the visit began on something shared — a shared Overhype (`/o/:slug`), a shared AI Image (`/i/:slug`) or a personalised share link — so an action that needs an account opens sign-up on Create account (Issue #1541, Q7: 1), surviving a refresh after the share parameters are stripped.
  * @subsystem accounts-auth
  */
 

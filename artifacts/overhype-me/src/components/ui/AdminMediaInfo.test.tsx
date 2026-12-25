@@ -8,7 +8,7 @@ vi.mock("@workspace/replit-auth-web", () => ({ useAuth: () => ({ role }) }));
 
 import { AdminMediaInfo } from "./AdminMediaInfo";
 
-const props = { fileName: "meme.jpg", fileSizeBytes: 2048, mimeType: "image/jpeg", width: 800, height: 600 };
+const props = { fileName: "overhype.jpg", fileSizeBytes: 2048, mimeType: "image/jpeg", width: 800, height: 600 };
 
 describe("AdminMediaInfo", () => {
   beforeEach(() => { role = "registered"; });
@@ -25,7 +25,7 @@ describe("AdminMediaInfo", () => {
   it("shows the strip to an admin", () => {
     role = "admin";
     const { container } = render(<AdminMediaInfo {...props} />);
-    expect(container.textContent).toContain("meme.jpg");
+    expect(container.textContent).toContain("overhype.jpg");
     expect(container.textContent).toContain("800×600");
   });
 });

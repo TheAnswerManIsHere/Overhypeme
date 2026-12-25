@@ -49,7 +49,7 @@ async function fact(createdAt: Date): Promise<number> {
 }
 
 const credit = (userId: string, factId: number, kind: "reaction" | "share" | "made", itemId = factId) =>
-  db.transaction((tx) => creditHeat(tx, { userId, factId, kind, itemKind: kind === "made" ? "meme" : "fact", itemId }));
+  db.transaction((tx) => creditHeat(tx, { userId, factId, kind, itemKind: kind === "made" ? "overhype" : "fact", itemId }));
 
 const list = (query: string) => request(app).get(`/api/admin/facts?visibility=both&limit=100&search=${encodeURIComponent(RUN)}&${query}`);
 const ids = (query: string) => request(app).get(`/api/admin/facts/ids?visibility=both&search=${encodeURIComponent(RUN)}&${query}`);

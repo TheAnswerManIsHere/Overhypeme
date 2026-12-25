@@ -13,7 +13,7 @@
  *      These functions cannot resolve anything: they take a snapshot or they omit the
  *      element.
  *   2. **Annotations come from persisted provenance, never inferred from the caller.**
- *      `createMemeRecord()` is not exclusively a generation path — its image source accepts
+ *      `createOverhypeRecord()` is not exclusively a generation path — its image source accepts
  *      stock, upload and identity — so "quarantined from there, therefore AI"
  *      would assert to a federal clearinghouse that ordinary user-uploaded content is
  *      AI-generated. `<generativeAi>` is `content_origin === 'generated'`, computed here,
@@ -141,7 +141,7 @@ export interface BuildFileDetailsXmlInput {
    */
   contentOrigin: ContentOrigin | null;
   /**
-   * Whether this file is being reported as a meme shared out of mimicry rather than malice.
+   * Whether this file is being reported as an Overhype shared out of mimicry rather than malice.
    * Only meaningful on a `Reported` file, which is the only relevance this design emits.
    */
   potentialMeme?: boolean;
@@ -286,7 +286,7 @@ export function buildFileDetailsXml(input: BuildFileDetailsXmlInput): string {
     fileId: input.fileId,
     originalFileName: input.originalFileName ?? null,
     // "Reported" is the content that motivated the report. It is also the only relevance
-    // under which a potential-meme annotation or an industry classification is permitted,
+    // under which a potential-overhype annotation or an industry classification is permitted,
     // so emitting it is a precondition for the annotations above, not decoration.
     fileRelevance: "Reported",
     fileAnnotations: annotations,

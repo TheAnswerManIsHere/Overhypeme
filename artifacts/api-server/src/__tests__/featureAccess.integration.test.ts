@@ -60,10 +60,10 @@ describe("union semantics", () => {
   });
 
   it("the admin overlay ADDS rather than replaces", async () => {
-    // `meme_private_visibility` is off for registered and on for admin, so a
+    // `overhype_private_visibility` is off for registered and on for admin, so a
     // registered admin gets it purely from the overlay.
-    assert.equal(await can(registered, "meme_private_visibility"), false);
-    assert.equal(await can(registeredAdmin, "meme_private_visibility"), true);
+    assert.equal(await can(registered, "overhype_private_visibility"), false);
+    assert.equal(await can(registeredAdmin, "overhype_private_visibility"), true);
   });
 });
 
@@ -83,11 +83,11 @@ describe("own-tier monotonicity (PR #402)", () => {
     }
   });
 
-  it("PR #402 itself: an admin may set a meme private", async () => {
+  it("PR #402 itself: an admin may set an Overhype private", async () => {
     // The named regression case. The builder offered admins a Private pill and
-    // the save path resolved `meme_private_visibility` from the tier column,
-    // found `registered`, and coerced the meme public.
-    assert.equal(await can(registeredAdmin, "meme_private_visibility"), true);
+    // the save path resolved `overhype_private_visibility` from the tier column,
+    // found `registered`, and coerced the Overhype public.
+    assert.equal(await can(registeredAdmin, "overhype_private_visibility"), true);
   });
 });
 
@@ -107,7 +107,7 @@ describe("grid completeness", () => {
   });
 
   it("no grid key is unreachable — every feature except the declared exception is consulted", async () => {
-    // This is the test that would have caught `meme_upload_photo`, and it now
+    // This is the test that would have caught `overhype_upload_photo`, and it now
     // fails if a future migration reintroduces an unread row.
     const features = await db.select({ key: featureFlagsTable.key }).from(featureFlagsTable);
     const consulted = new Set<string>(FEATURE_KEYS);
@@ -124,7 +124,7 @@ describe("grid completeness", () => {
     }
   });
 
-  it("meme_upload_photo and its tier rows are gone", async () => {
+  it("overhype_upload_photo and its tier rows are gone", async () => {
     // Retired because no code read it AND no user action corresponded to it —
     // its values encoded only the registered-vs-unregistered distinction that
     // authentication already enforces. Re-deleting is a no-op; a second
@@ -132,21 +132,21 @@ describe("grid completeness", () => {
     const flags = await db
       .select({ key: featureFlagsTable.key })
       .from(featureFlagsTable)
-      .where(eq(featureFlagsTable.key, "meme_upload_photo"));
-    assert.equal(flags.length, 0, "meme_upload_photo should have been retired");
+      .where(eq(featureFlagsTable.key, "overhype_upload_photo"));
+    assert.equal(flags.length, 0, "overhype_upload_photo should have been retired");
 
     const perms = await db
       .select({ tier: tierFeaturePermissionsTable.tier })
       .from(tierFeaturePermissionsTable)
-      .where(eq(tierFeaturePermissionsTable.featureKey, "meme_upload_photo"));
-    assert.equal(perms.length, 0, "meme_upload_photo tier rows should have been retired");
+      .where(eq(tierFeaturePermissionsTable.featureKey, "overhype_upload_photo"));
+    assert.equal(perms.length, 0, "overhype_upload_photo tier rows should have been retired");
   });
 
-  it("meme_pulid_stylize and meme_ai_background are retired with PuLID", async () => {
-    // A dead reader is not a dead capability, which is why meme_ai_background
-    // once survived meme_upload_photo's retirement. Launch Phase 4 deleted the
+  it("overhype_pulid_stylize and overhype_ai_background are retired with PuLID", async () => {
+    // A dead reader is not a dead capability, which is why overhype_ai_background
+    // once survived overhype_upload_photo's retirement. Launch Phase 4 deleted the
     // capability itself (removals 1 and 3), so both rows go (migration 0104).
-    for (const key of ["meme_pulid_stylize", "meme_ai_background"]) {
+    for (const key of ["overhype_pulid_stylize", "overhype_ai_background"]) {
       const flags = await db
         .select({ key: featureFlagsTable.key })
         .from(featureFlagsTable)
@@ -197,7 +197,7 @@ describe("principal normalization", () => {
       isRealAdmin: true,
     });
     assert.deepEqual(previewing, { tier: "registered", isAdmin: false });
-    assert.equal(await can(previewing, "meme_private_visibility"), false);
+    assert.equal(await can(previewing, "overhype_private_visibility"), false);
   });
 
   it("an admin not previewing keeps their own tier and the overlay", async () => {

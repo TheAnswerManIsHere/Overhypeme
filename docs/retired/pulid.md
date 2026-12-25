@@ -3,7 +3,7 @@
 PuLID (face-in-scene stylising of the user's own photo) was deleted in launch
 Phase 4, removal 3 (#744). Its ledger row is in [`README.md`](README.md); the
 product definition and the architecture as they stood are at the tag
-`pre-cut/pulid`, in `docs/ai-context/meme-and-video-studio.md` (*AI image
+`pre-cut/pulid`, in `docs/ai-context/overhype-studio.md` (*AI image
 memes*, *Tier gates*) and `docs/manual/6-meme-and-video-studio.md`. Face-in-scene
 comes back in launch Phase 7 on a newer model, paid for in credits with one
 free picture per verified account

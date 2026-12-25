@@ -185,8 +185,8 @@ describe("who made it", () => {
 describe("the trace", () => {
   it("reads ids and the links an admin would paste", () => {
     assert.deepEqual(parseTraceInput(" 123456 "), { kind: "id", id: 123456 });
-    assert.deepEqual(parseTraceInput("https://overhype.me/m/abc123"), { kind: "meme", slug: "abc123" });
-    assert.deepEqual(parseTraceInput("https://overhype.me/api/memes/abc123/image"), { kind: "meme", slug: "abc123" });
+    assert.deepEqual(parseTraceInput("https://overhype.me/o/abc123"), { kind: "overhype", slug: "abc123" });
+    assert.deepEqual(parseTraceInput("https://overhype.me/api/overhypes/abc123/image"), { kind: "overhype", slug: "abc123" });
     assert.deepEqual(parseTraceInput("https://overhype.me/api/storage/objects/ai-bg-v2/5/9-1.png?x=1"), { kind: "object", objectPath: "/objects/ai-bg-v2/5/9-1.png" });
     assert.deepEqual(parseTraceInput("/api/admin/provenance/images/77"), { kind: "provenanceImage", id: 77 });
     assert.equal(parseTraceInput("hello there").kind, "unrecognised");
@@ -194,7 +194,7 @@ describe("the trace", () => {
     assert.deepEqual(parseTraceInput("https://overhype.me/api/admin/reviews/12/renders/abc-123/image"), { kind: "moderationRender", renderJobId: "abc-123" });
     assert.deepEqual(parseTraceInput("/api/admin/comparison/panels/7/images/0123456789abcdef"), { kind: "comparisonImage", panelId: 7, token: "0123456789abcdef" });
     assert.deepEqual(parseTraceInput("/api/admin/eval/attempts/44/image"), { kind: "attempt", attemptId: 44 });
-    assert.deepEqual(parseTraceInput("/api/memes/ai-user/image?storagePath=%2Fobjects%2Fai-bg-v2%2F5%2F9-1.png"), { kind: "object", objectPath: "/objects/ai-bg-v2/5/9-1.png" });
+    assert.deepEqual(parseTraceInput("/api/overhypes/ai-user/image?storagePath=%2Fobjects%2Fai-bg-v2%2F5%2F9-1.png"), { kind: "object", objectPath: "/objects/ai-bg-v2/5/9-1.png" });
   });
 
   it("returns every record a link matches, never picking one", async () => {
@@ -235,7 +235,7 @@ describe("the trace", () => {
   });
 
   it("reads a broken link as unrecognised rather than failing", async () => {
-    assert.equal(parseTraceInput("https://overhype.me/m/%E0%A4%A").kind, "unrecognised");
+    assert.equal(parseTraceInput("https://overhype.me/o/%E0%A4%A").kind, "unrecognised");
     const t = await traceIdOrLink("/api/storage/objects/%zz");
     assert.equal(t.matches.length, 0);
   });
@@ -278,14 +278,14 @@ describe("the producer inventory", () => {
   const SRC = new URL("../", import.meta.url).pathname;
   const EXEMPT: Record<string, string> = {
     "lib/objectStorage.ts": "the store itself, and the restricted (quarantine) wrapper, which moves existing bytes",
-    "lib/aiMemePipeline.ts": "the legacy FLUX path, labelled not instrumented; retired by #887 increment 4",
+    "lib/legacyAiImagePipeline.ts": "the legacy FLUX path, labelled not instrumented; retired by #887 increment 4",
     "lib/comparison/transport.ts": "the comparison's fal transport, behind comparison/runs.ts, which records",
     "lib/renderFalTransport.ts": "the render's fal transport, behind imagePromptJobs.ts (renderRequestRecovery.ts), which records",
     "lib/reels/takes.ts": "a prototype's test renders (#2235): our own example photos, shown only to admins on the dev site; its LEDGER.md holds the gap",
     "testing/legacyFixture/load.ts": "test fixture data",
   };
   const PRODUCES = /uploadObjectBuffer\(|fal\.subscribe\(|fal\.queue\.submit|fal\.queue\.result/;
-  const RECORDS = /finishAndStore\(|finishImage\(|recordGenerationRequest\(|finishMeme\(/;
+  const RECORDS = /finishAndStore\(|finishImage\(|recordGenerationRequest\(|finishOverhype\(/;
 
   it("every file that stores a picture or calls the image vendor records provenance, or is named as exempt", async () => {
     const { readdir, readFile } = await import("node:fs/promises");
@@ -299,18 +299,18 @@ describe("the producer inventory", () => {
     assert.deepEqual(unrecorded, [], "a new producer must call the finishing step (lib/provenance/records.ts) or be exempted here with a reason");
   });
 
-  // Increment 2: a meme is drawn by three functions that return an unmarked,
+  // Increment 2: an Overhype is drawn by three functions that return an unmarked,
   // unrecorded picture. Each may be called only by the traced wrapper beside
-  // it (composeTracedMeme, renderTracedMeme, which go through finishMeme), so
-  // a new route that draws a meme cannot send one without its record. Unlike
+  // it (composeTracedOverhype, renderTracedOverhype, which go through finishOverhype), so
+  // a new route that draws an Overhype cannot send one without its record. Unlike
   // the file-level check above, this one is per function: a file that already
   // records cannot quietly gain an untraced call.
-  it("the untraced meme-drawing functions are called only by the traced wrappers", async () => {
+  it("the untraced Overhype-drawing functions are called only by the traced wrappers", async () => {
     const { readdir, readFile } = await import("node:fs/promises");
     const ALLOWED: Record<string, string[]> = {
-      generateMemeBuffer: ["lib/memeGenerator.ts", "lib/memeComposite.ts", "lib/memeBake.ts", "lib/enlargements/memes.ts"],
-      composeMeme: ["lib/memeComposite.ts"],
-      renderMemeRecipe: ["lib/memeBake.ts"],
+      generateOverhypeBuffer: ["lib/overhypeGenerator.ts", "lib/overhypeComposite.ts", "lib/overhypeBake.ts", "lib/enlargements/overhypes.ts"],
+      composeOverhype: ["lib/overhypeComposite.ts"],
+      renderOverhypeRecipe: ["lib/overhypeBake.ts"],
     };
     const files = (await readdir(SRC, { recursive: true }))
       .filter((f) => f.endsWith(".ts") && !f.includes("__tests__") && !f.endsWith(".test.ts"));
@@ -321,7 +321,7 @@ describe("the producer inventory", () => {
         if (new RegExp(`\\b${fn}\\(`).test(text) && !allowed.includes(f)) strays.push(`${f} calls ${fn}`);
       }
     }
-    assert.deepEqual(strays, [], "draw a meme through composeTracedMeme or renderTracedMeme, which record and watermark it");
+    assert.deepEqual(strays, [], "draw an Overhype through composeTracedOverhype or renderTracedOverhype, which record and watermark it");
   });
 });
 });

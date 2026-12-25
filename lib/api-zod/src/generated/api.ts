@@ -752,7 +752,7 @@ export const GetFactResponse = zod
         )
         .optional()
         .describe(
-          'What each offered gag looks like drawn (Launch Phase 7, increment 3, "Examples in public"). One entry per offered gag that has its male example, default gag first. Public; never a meme background.',
+          'What each offered gag looks like drawn (Launch Phase 7, increment 3, "Examples in public"). One entry per offered gag that has its male example, default gag first. Public; never an Overhype background.',
         ),
     }),
   );
@@ -1606,18 +1606,18 @@ export const GetStorageObjectParams = zod.object({
 export const GetStorageObjectResponse = zod.unknown();
 
 /**
- * @summary Create a meme from a fact and a background image
+ * @summary Create an Overhype from a fact and a background image
  */
-export const createMemeBodyImageSourceOneUploadKeyMax = 500;
+export const createOverhypeBodyImageSourceOneUploadKeyMax = 500;
 
-export const createMemeBodyImageSourceOneUploadKeyRegExp = new RegExp(
+export const createOverhypeBodyImageSourceOneUploadKeyRegExp = new RegExp(
   "^/objects",
 );
 
-export const createMemeBodyTextOptionsFontSizeMin = 14;
-export const createMemeBodyTextOptionsFontSizeMax = 48;
+export const createOverhypeBodyTextOptionsFontSizeMin = 14;
+export const createOverhypeBodyTextOptionsFontSizeMax = 48;
 
-export const CreateMemeBody = zod.object({
+export const CreateOverhypeBody = zod.object({
   factId: zod.int(),
   imageSource: zod
     .union([
@@ -1625,8 +1625,8 @@ export const CreateMemeBody = zod.object({
         type: zod.enum(["upload"]),
         uploadKey: zod
           .string()
-          .max(createMemeBodyImageSourceOneUploadKeyMax)
-          .regex(createMemeBodyImageSourceOneUploadKeyRegExp),
+          .max(createOverhypeBodyImageSourceOneUploadKeyMax)
+          .regex(createOverhypeBodyImageSourceOneUploadKeyRegExp),
       }),
       zod.object({
         type: zod.enum(["identity"]),
@@ -1637,14 +1637,14 @@ export const CreateMemeBody = zod.object({
       }),
     ])
     .describe(
-      "The meme's background: an uploaded photo the caller owns, the caller's profile photo, or one of the caller's own AI pictures of the fact (launch Phase 7). (Stock photos and the gradient templates were deleted in launch Phase 4, removals 5 and 6.)",
+      "The Overhype's background: an uploaded photo the caller owns, the caller's profile photo, or one of the caller's own AI pictures of the fact (launch Phase 7). (Stock photos and the gradient templates were deleted in launch Phase 4, removals 5 and 6.)",
     ),
   textOptions: zod
     .object({
       fontSize: zod
         .int()
-        .min(createMemeBodyTextOptionsFontSizeMin)
-        .max(createMemeBodyTextOptionsFontSizeMax)
+        .min(createOverhypeBodyTextOptionsFontSizeMin)
+        .max(createOverhypeBodyTextOptionsFontSizeMax)
         .optional(),
       color: zod.string().optional(),
       align: zod.enum(["left", "center", "right"]).optional(),
@@ -1653,19 +1653,19 @@ export const CreateMemeBody = zod.object({
     .optional(),
 });
 
-export const createMemeResponseReactionCountsLikeMin = 0;
+export const createOverhypeResponseReactionCountsLikeMin = 0;
 
-export const createMemeResponseReactionCountsFireMin = 0;
+export const createOverhypeResponseReactionCountsFireMin = 0;
 
-export const createMemeResponseReactionCountsLaughMin = 0;
+export const createOverhypeResponseReactionCountsLaughMin = 0;
 
-export const createMemeResponseReactionCountsLoveMin = 0;
+export const createOverhypeResponseReactionCountsLoveMin = 0;
 
-export const createMemeResponseReactionCountsMindblownMin = 0;
+export const createOverhypeResponseReactionCountsMindblownMin = 0;
 
-export const createMemeResponseReactionTotalMin = 0;
+export const createOverhypeResponseReactionTotalMin = 0;
 
-export const CreateMemeResponse = zod.object({
+export const CreateOverhypeResponse = zod.object({
   id: zod.int(),
   factId: zod.int(),
   templateId: zod.string(),
@@ -1674,16 +1674,18 @@ export const CreateMemeResponse = zod.object({
   createdAt: zod.coerce.date(),
   reactionCounts: zod
     .object({
-      like: zod.int().min(createMemeResponseReactionCountsLikeMin),
-      fire: zod.int().min(createMemeResponseReactionCountsFireMin),
-      laugh: zod.int().min(createMemeResponseReactionCountsLaughMin),
-      love: zod.int().min(createMemeResponseReactionCountsLoveMin),
-      mindblown: zod.int().min(createMemeResponseReactionCountsMindblownMin),
+      like: zod.int().min(createOverhypeResponseReactionCountsLikeMin),
+      fire: zod.int().min(createOverhypeResponseReactionCountsFireMin),
+      laugh: zod.int().min(createOverhypeResponseReactionCountsLaughMin),
+      love: zod.int().min(createOverhypeResponseReactionCountsLoveMin),
+      mindblown: zod
+        .int()
+        .min(createOverhypeResponseReactionCountsMindblownMin),
     })
     .describe(
       "The five counted reactions' counts. The 👎 count is never sent.",
     ),
-  reactionTotal: zod.int().min(createMemeResponseReactionTotalMin),
+  reactionTotal: zod.int().min(createOverhypeResponseReactionTotalMin),
   viewerReactions: zod
     .array(
       zod
@@ -1703,25 +1705,25 @@ export const CreateMemeResponse = zod.object({
 });
 
 /**
- * @summary Get a meme by its permalink slug
+ * @summary Get an Overhype by its permalink slug
  */
-export const GetMemeBySlugParams = zod.object({
+export const GetOverhypeBySlugParams = zod.object({
   slug: zod.coerce.string(),
 });
 
-export const getMemeBySlugResponseReactionCountsLikeMin = 0;
+export const getOverhypeBySlugResponseReactionCountsLikeMin = 0;
 
-export const getMemeBySlugResponseReactionCountsFireMin = 0;
+export const getOverhypeBySlugResponseReactionCountsFireMin = 0;
 
-export const getMemeBySlugResponseReactionCountsLaughMin = 0;
+export const getOverhypeBySlugResponseReactionCountsLaughMin = 0;
 
-export const getMemeBySlugResponseReactionCountsLoveMin = 0;
+export const getOverhypeBySlugResponseReactionCountsLoveMin = 0;
 
-export const getMemeBySlugResponseReactionCountsMindblownMin = 0;
+export const getOverhypeBySlugResponseReactionCountsMindblownMin = 0;
 
-export const getMemeBySlugResponseReactionTotalMin = 0;
+export const getOverhypeBySlugResponseReactionTotalMin = 0;
 
-export const GetMemeBySlugResponse = zod.object({
+export const GetOverhypeBySlugResponse = zod.object({
   id: zod.int(),
   factId: zod.int(),
   templateId: zod.string(),
@@ -1744,16 +1746,18 @@ export const GetMemeBySlugResponse = zod.object({
     ),
   reactionCounts: zod
     .object({
-      like: zod.int().min(getMemeBySlugResponseReactionCountsLikeMin),
-      fire: zod.int().min(getMemeBySlugResponseReactionCountsFireMin),
-      laugh: zod.int().min(getMemeBySlugResponseReactionCountsLaughMin),
-      love: zod.int().min(getMemeBySlugResponseReactionCountsLoveMin),
-      mindblown: zod.int().min(getMemeBySlugResponseReactionCountsMindblownMin),
+      like: zod.int().min(getOverhypeBySlugResponseReactionCountsLikeMin),
+      fire: zod.int().min(getOverhypeBySlugResponseReactionCountsFireMin),
+      laugh: zod.int().min(getOverhypeBySlugResponseReactionCountsLaughMin),
+      love: zod.int().min(getOverhypeBySlugResponseReactionCountsLoveMin),
+      mindblown: zod
+        .int()
+        .min(getOverhypeBySlugResponseReactionCountsMindblownMin),
     })
     .describe(
       "The five counted reactions' counts. The 👎 count is never sent.",
     ),
-  reactionTotal: zod.int().min(getMemeBySlugResponseReactionTotalMin),
+  reactionTotal: zod.int().min(getOverhypeBySlugResponseReactionTotalMin),
   viewerReactions: zod
     .array(
       zod
@@ -1773,37 +1777,37 @@ export const GetMemeBySlugResponse = zod.object({
 });
 
 /**
- * @summary List memes generated for a specific fact
+ * @summary List Overhypes generated for a specific fact
  */
-export const ListFactMemesParams = zod.object({
+export const ListFactOverhypesParams = zod.object({
   factId: zod.coerce.number().int(),
 });
 
-export const listFactMemesQuerySortDefault = `top`;
+export const listFactOverhypesQuerySortDefault = `top`;
 
-export const ListFactMemesQueryParams = zod.object({
+export const ListFactOverhypesQueryParams = zod.object({
   sort: zod
     .enum(["top", "new"])
-    .default(listFactMemesQuerySortDefault)
+    .default(listFactOverhypesQuerySortDefault)
     .describe(
       "Result ordering. `top` (default) ranks by reaction total (the five counted reactions), then\ncreatedAt as tiebreak. `new` orders strictly by createdAt\ndescending.\n",
     ),
 });
 
-export const listFactMemesResponseMemesItemReactionCountsLikeMin = 0;
+export const listFactOverhypesResponseOverhypesItemReactionCountsLikeMin = 0;
 
-export const listFactMemesResponseMemesItemReactionCountsFireMin = 0;
+export const listFactOverhypesResponseOverhypesItemReactionCountsFireMin = 0;
 
-export const listFactMemesResponseMemesItemReactionCountsLaughMin = 0;
+export const listFactOverhypesResponseOverhypesItemReactionCountsLaughMin = 0;
 
-export const listFactMemesResponseMemesItemReactionCountsLoveMin = 0;
+export const listFactOverhypesResponseOverhypesItemReactionCountsLoveMin = 0;
 
-export const listFactMemesResponseMemesItemReactionCountsMindblownMin = 0;
+export const listFactOverhypesResponseOverhypesItemReactionCountsMindblownMin = 0;
 
-export const listFactMemesResponseMemesItemReactionTotalMin = 0;
+export const listFactOverhypesResponseOverhypesItemReactionTotalMin = 0;
 
-export const ListFactMemesResponse = zod.object({
-  memes: zod.array(
+export const ListFactOverhypesResponse = zod.object({
+  overhypes: zod.array(
     zod.object({
       id: zod.int(),
       factId: zod.int(),
@@ -1815,26 +1819,28 @@ export const ListFactMemesResponse = zod.object({
         .object({
           like: zod
             .int()
-            .min(listFactMemesResponseMemesItemReactionCountsLikeMin),
+            .min(listFactOverhypesResponseOverhypesItemReactionCountsLikeMin),
           fire: zod
             .int()
-            .min(listFactMemesResponseMemesItemReactionCountsFireMin),
+            .min(listFactOverhypesResponseOverhypesItemReactionCountsFireMin),
           laugh: zod
             .int()
-            .min(listFactMemesResponseMemesItemReactionCountsLaughMin),
+            .min(listFactOverhypesResponseOverhypesItemReactionCountsLaughMin),
           love: zod
             .int()
-            .min(listFactMemesResponseMemesItemReactionCountsLoveMin),
+            .min(listFactOverhypesResponseOverhypesItemReactionCountsLoveMin),
           mindblown: zod
             .int()
-            .min(listFactMemesResponseMemesItemReactionCountsMindblownMin),
+            .min(
+              listFactOverhypesResponseOverhypesItemReactionCountsMindblownMin,
+            ),
         })
         .describe(
           "The five counted reactions' counts. The 👎 count is never sent.",
         ),
       reactionTotal: zod
         .int()
-        .min(listFactMemesResponseMemesItemReactionTotalMin),
+        .min(listFactOverhypesResponseOverhypesItemReactionTotalMin),
       viewerReactions: zod
         .array(
           zod
@@ -1856,10 +1862,10 @@ export const ListFactMemesResponse = zod.object({
 });
 
 /**
- * @summary Turn one of the caller's reactions on or off on a fact, meme, AI Image or comment
+ * @summary Turn one of the caller's reactions on or off on a fact, Overhype, AI Image or comment
  */
 export const SetReactionParams = zod.object({
-  targetType: zod.enum(["fact", "meme", "ai_image", "comment"]),
+  target: zod.enum(["facts", "overhypes", "ai-images", "comments"]),
   targetId: zod.coerce.number().int(),
 });
 

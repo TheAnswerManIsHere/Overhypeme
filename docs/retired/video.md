@@ -2,7 +2,7 @@
 
 Video was deleted in launch Phase 4, removal 2 (#744). Its ledger row is in
 [`README.md`](README.md); the product definition and the architecture as they
-stood are at the tag `pre-cut/video`, in `docs/ai-context/meme-and-video-studio.md`
+stood are at the tag `pre-cut/video`, in `docs/ai-context/overhype-studio.md`
 (*AI video memes*) and `docs/manual/6-meme-and-video-studio.md`. This page holds
 only what those docs do not: vendor contracts learned the hard way, the design
 choices that held, and what failed. Read it before building video again; read

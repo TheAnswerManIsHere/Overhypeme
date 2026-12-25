@@ -1,5 +1,5 @@
 /**
- * @purpose The worker's shared edge cache for public meme images, AI Images and OG shells (Issue #596, Phase Two; plan docs/plans/PLAN_EDGE_CACHE_PHASE_TWO.md): store only a fresh 200 the origin declares public, for at most five minutes.
+ * @purpose The worker's shared edge cache for public Overhype images, AI Images and OG shells (Issue #596, Phase Two; plan docs/plans/PLAN_EDGE_CACHE_PHASE_TWO.md): store only a fresh 200 the origin declares public, for at most five minutes.
  * @subsystem worker
  *
  * Google's front end rewrites every origin `Cache-Control: public` to

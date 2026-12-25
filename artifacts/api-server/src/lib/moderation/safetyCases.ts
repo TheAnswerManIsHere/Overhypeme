@@ -3,7 +3,7 @@
  * @subsystem legal-safety
  *
  * A "case" is an `ncmec_reports` row. Its preserved bytes are referenced by the
- * row and by its `quarantined_memes` row; neither path is ever returned to a
+ * row and by its `quarantined_overhypes` row; neither path is ever returned to a
  * caller outside this module and the transfer script.
  *
  * Retention (Q8, David 2026-11-17): evidence is kept until the case is filed,
@@ -14,7 +14,7 @@ import { db, usersTable } from "@workspace/db";
 import {
   ncmecReportsTable,
   ncmecSafetyAuditLogTable,
-  quarantinedMemesTable,
+  quarantinedOverhypesTable,
   type EvidenceVersion,
   type NcmecAuditAction,
 } from "@workspace/db/schema";
@@ -63,7 +63,7 @@ export async function caseAlertRecipients(): Promise<string[]> {
  * during a rollout, and is read the way that release decided.
  */
 export function isReportOwedSql(): SQL {
-  return sql`(${quarantinedMemesTable.reportIntent} IS TRUE OR (${quarantinedMemesTable.reportIntent} IS NULL AND ${quarantinedMemesTable.source} = 'arachnid'))`;
+  return sql`(${quarantinedOverhypesTable.reportIntent} IS TRUE OR (${quarantinedOverhypesTable.reportIntent} IS NULL AND ${quarantinedOverhypesTable.source} = 'arachnid'))`;
 }
 
 /** A case nobody has filed yet, and which is still to be filed (7b, A12: either method). */
@@ -190,16 +190,16 @@ export async function recoverMissingCaseRows(ex: Executor = db, quarantineId?: n
     -- A human-confirmed case keeps its source and is recovered into manual
     -- handling, so recovery never makes it one automated filing would try
     -- (agreed with Phase 14 on Issue #1030, 2026-12-03).
-    SELECT CASE quarantined_memes.source WHEN 'arachnid' THEN 'arachnid' WHEN 'human_report' THEN 'human_report' ELSE 'classifier' END,
-           quarantined_memes.evidence_object_path, quarantined_memes.user_id, quarantined_memes.request_metadata,
-           quarantined_memes.reporter_snapshot, quarantined_memes.content_origin, quarantined_memes.id, 'pending',
+    SELECT CASE quarantined_overhypes.source WHEN 'arachnid' THEN 'arachnid' WHEN 'human_report' THEN 'human_report' ELSE 'classifier' END,
+           quarantined_overhypes.evidence_object_path, quarantined_overhypes.user_id, quarantined_overhypes.request_metadata,
+           quarantined_overhypes.reporter_snapshot, quarantined_overhypes.content_origin, quarantined_overhypes.id, 'pending',
            -- The case's time is the upload's, not the recovery's: the incident
            -- time NCMEC is given, the age the screen shows and the 90-day count.
-           quarantined_memes.created_at,
-           CASE WHEN quarantined_memes.source = 'human_report' THEN quarantined_memes.created_at END
-      FROM quarantined_memes
-     WHERE ${isReportOwedSql()} ${quarantineId === undefined ? sql`` : sql`AND quarantined_memes.id = ${quarantineId}`}
-       AND NOT EXISTS (SELECT 1 FROM ncmec_reports r WHERE r.quarantine_id = quarantined_memes.id)
+           quarantined_overhypes.created_at,
+           CASE WHEN quarantined_overhypes.source = 'human_report' THEN quarantined_overhypes.created_at END
+      FROM quarantined_overhypes
+     WHERE ${isReportOwedSql()} ${quarantineId === undefined ? sql`` : sql`AND quarantined_overhypes.id = ${quarantineId}`}
+       AND NOT EXISTS (SELECT 1 FROM ncmec_reports r WHERE r.quarantine_id = quarantined_overhypes.id)
     ON CONFLICT (quarantine_id) WHERE quarantine_id IS NOT NULL DO NOTHING
     RETURNING id`);
   const recovered = inserted.rows.length;
@@ -223,8 +223,8 @@ export interface PurgeResult {
  * the lock was granted could miss a file added meanwhile.
  */
 export async function readCaseEvidence(ex: Executor, row: Pick<CaseRow, "quarantineId" | "evidenceUri" | "evidenceDeletedAt">): Promise<CaseEvidence> {
-  const [q] = row.quarantineId == null ? [] : await ex.select({ versions: quarantinedMemesTable.evidenceVersions })
-    .from(quarantinedMemesTable).where(eq(quarantinedMemesTable.id, row.quarantineId));
+  const [q] = row.quarantineId == null ? [] : await ex.select({ versions: quarantinedOverhypesTable.evidenceVersions })
+    .from(quarantinedOverhypesTable).where(eq(quarantinedOverhypesTable.id, row.quarantineId));
   return { versions: q?.versions ?? null, primaryPath: row.evidenceUri, deletedAt: row.evidenceDeletedAt };
 }
 
@@ -296,9 +296,9 @@ async function purgeNextFile(id: number, deleter: EvidenceDeleter): Promise<"mor
     if (next) {
       await deleter(next.path!);
       if (evidence.versions) {
-        await tx.update(quarantinedMemesTable)
+        await tx.update(quarantinedOverhypesTable)
           .set({ evidenceVersions: evidence.versions.map((v) => (v === next.entry ? { ...v, deletedAt: now.toISOString() } : v)) })
-          .where(eq(quarantinedMemesTable.id, row.quarantineId!));
+          .where(eq(quarantinedOverhypesTable.id, row.quarantineId!));
       }
     }
     if (held.length > 1) return "more";
@@ -370,12 +370,12 @@ export async function readSafetyCases(ex: Executor = db): Promise<{ cases: Safet
   const read = await ex
     .select({
       row: ncmecReportsTable,
-      quarantineSnapshot: quarantinedMemesTable.reporterSnapshot,
-      quarantineMetadata: quarantinedMemesTable.requestMetadata,
-      evidenceVersions: quarantinedMemesTable.evidenceVersions,
+      quarantineSnapshot: quarantinedOverhypesTable.reporterSnapshot,
+      quarantineMetadata: quarantinedOverhypesTable.requestMetadata,
+      evidenceVersions: quarantinedOverhypesTable.evidenceVersions,
     })
     .from(ncmecReportsTable)
-    .leftJoin(quarantinedMemesTable, eq(quarantinedMemesTable.id, ncmecReportsTable.quarantineId))
+    .leftJoin(quarantinedOverhypesTable, eq(quarantinedOverhypesTable.id, ncmecReportsTable.quarantineId))
     .orderBy(desc(ncmecReportsTable.createdAt));
   const rows = read.map((x) => ({ ...x.row, quarantineSnapshot: x.quarantineSnapshot, quarantineMetadata: x.quarantineMetadata, evidenceVersions: x.evidenceVersions }));
   return { cases: rows.map(toSafetyCase), rows: read.map((x) => x.row) };

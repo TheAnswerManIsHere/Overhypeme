@@ -5,7 +5,7 @@ import { ObjectStorageService, ObjectNotFoundError } from "../lib/objectStorage"
 import { ObjectPermission } from "../lib/objectAcl";
 import { contentRowOfObject, userCanReadObject } from "../lib/objectAccess";
 import { byteAccess } from "../lib/contentVisibility";
-import { itemByteAccess } from "../lib/memeVisibility";
+import { itemByteAccess } from "../lib/overhypeVisibility";
 import { db } from "@workspace/db";
 import { sql } from "drizzle-orm";
 import { CACHE, setPublicCache, setPublicCors, setNoStore } from "../lib/cacheHeaders";
@@ -15,7 +15,7 @@ import {
   heicForFraming,
   processAndStoreUserUpload,
 } from "../lib/userImageUpload";
-import { confirmationFromRequest } from "../lib/photoConfirmation";
+import { checkConfirmationVersion, confirmationFromRequest, sendRefusal } from "../lib/photoConfirmation";
 import { refuseSomeoneElse } from "../lib/memberPictures/someoneElse";
 import { memberRefusal } from "../lib/memberRefusal";
 import { parseSizeParam } from "../lib/pictureCopies/sizes";
@@ -33,7 +33,7 @@ const objectStorageService = new ObjectStorageService();
  *
  * Server-side profile photo upload, available to every authenticated user.
  * The profile photo is treated as a free identity asset — it is reused as the
- * face/likeness reference for memes, AI image generation, and AI video memes.
+ * face/likeness reference for Overhypes, AI image generation, and AI video Overhypes.
  * Accepts the raw image binary as the request body (Content-Type: image/*),
  * capped at 5 MB.
  *
@@ -58,9 +58,9 @@ router.post(
 );
 
 /**
- * POST /storage/upload-meme
+ * POST /storage/upload-overhype
  *
- * Server-side upload for meme background images. The client always sends a
+ * Server-side upload for Overhype background images. The client always sends a
  * JPEG (Content-Type: image/jpeg) that has already been pre-processed
  * (oriented, capped at the client max dimension, and compressed to fit under
  * MAX_UPLOAD_SIZE_MB). The picture data is stored as sent — no resize, no
@@ -72,7 +72,7 @@ router.post(
  * processAndStoreUserUpload.
  */
 router.post(
-  "/storage/upload-meme",
+  "/storage/upload-overhype",
   express.raw({ type: "*/*", limit: `${MAX_UPLOAD_SIZE_MB}mb` }),
   async (req: Request, res: Response) => {
     const purpose = req.query["purpose"] === "friend" ? "friend" : undefined;
@@ -87,7 +87,7 @@ router.post(
       req.headers["content-type"],
       // `?purpose=friend`: a photo of someone else, for one AI Image (plan PLAN_OVERHYPE_WHO.md).
       {
-        variant: "meme",
+        variant: "overhype",
         purpose,
         confirmation: confirmationFromRequest(req),
       },
@@ -120,7 +120,20 @@ router.post(
   },
 );
 
-router.use(["/storage/upload-meme", "/storage/prepare-heic"], (
+/**
+ * An upload address of an earlier release (docs/plans/PLAN_OVERHYPE_RENAME.md, MNC-6): a form opened before the words
+ * last changed still posts there, with the words it showed. It is told to reload and confirm, as at today's address, and
+ * nothing it sent is read or kept. Anything else is not here.
+ */
+router.post("/storage/:address", (req: Request, res: Response, next: express.NextFunction) => {
+  const given = String(req.params["address"]).startsWith("upload-") ? confirmationFromRequest(req) : undefined;
+  const refusal = given ? checkConfirmationVersion(given) : null;
+  if (!refusal) { next(); return; }
+  req.resume();
+  sendRefusal(res, refusal);
+});
+
+router.use(["/storage/upload-overhype", "/storage/prepare-heic"], (
   err: Error & { type?: string; status?: number },
   _req: Request,
   res: Response,
@@ -204,10 +217,10 @@ router.get("/storage/objects/*path", async (req: AuthenticatedRequest, res: Resp
     // Content its owner deleted is refused like a missing object, before any
     // storage read, to everyone but that owner (plan S17). This runs before
     // userCanReadObject, whose legacy owner fallback does not ask.
-    // A meme's file follows the privacy rule whatever ACL a legacy file was
-    // written with (lib/memeVisibility.ts; plan PLAN_PHASE6_THE_LOOP.md §1).
+    // An Overhype's file follows the privacy rule whatever ACL a legacy file was
+    // written with (lib/overhypeVisibility.ts; plan PLAN_PHASE6_THE_LOOP.md §1).
     const row = await contentRowOfObject(objectPath);
-    const access = row?.kind === "meme" ? itemByteAccess(row.item, req) : byteAccess(row, req.user?.id);
+    const access = row?.kind === "overhype" ? itemByteAccess(row.item, req) : byteAccess(row, req.user?.id);
     if (access === "refuse") {
       res.status(404).json({ error: "Object not found" });
       return;
@@ -242,7 +255,7 @@ router.get("/storage/objects/*path", async (req: AuthenticatedRequest, res: Resp
         setNoStore(res);
         if (isPublic && access !== "serve-uncached") setPublicCors(res);
       } else if (access === "serve-uncached") {
-        // Its owner looking at it in Recently deleted, or a private meme's file: never into a shared cache.
+        // Its owner looking at it in Recently deleted, or a private Overhype's file: never into a shared cache.
         setNoStore(res);
       } else if (isPublic) {
         setPublicCache(res, CACHE.PUBLIC_OBJECT);

@@ -20,7 +20,7 @@ import { buildPlaceholderFactEnrichment, EMPTY_VISUAL_STRATEGY_OVERRIDE } from "
 
 import adminReportsRouter from "../routes/adminReports.js";
 import aiImagesRouter from "../routes/aiImages.js";
-import memesRouter from "../routes/memes.js";
+import overhypesRouter from "../routes/overhypes.js";
 import { recomputeMembership } from "../lib/membershipSources.js";
 import { ObjectStorageService } from "../lib/objectStorage.js";
 import { aiImageObjectPaths, contentRowOfObject, enlargedPathsSql } from "../lib/objectAccess.js";
@@ -717,7 +717,7 @@ describe('"Max it" (Phase 17 plan 3, increment 3)', () => {
     it("a deleted one's full view is the larger file to its owner, until it can no longer be restored (#2022)", async () => {
       const { id, pic } = await maxed();
       await db.update(userAiImagesTable).set({ deletedAt: new Date(), purgeAfter: new Date(Date.now() + 86_400_000) }).where(eq(userAiImagesTable.id, pic.id));
-      const read = (userId: string, extra = {}) => request(buildTestApp({ kind: "authenticated", userId }, memesRouter)).get("/api/memes/ai-user/image")
+      const read = (userId: string, extra = {}) => request(buildTestApp({ kind: "authenticated", userId }, overhypesRouter)).get("/api/overhypes/ai-user/image")
         .query({ storagePath: pic.storagePath, ...extra }).buffer(true)
         .parse((res, cb) => { const c: Buffer[] = []; res.on("data", (d: Buffer) => c.push(d)); res.on("end", () => cb(null, Buffer.concat(c))); });
       const full = await read(id, { full: "1" });
@@ -729,7 +729,7 @@ describe('"Max it" (Phase 17 plan 3, increment 3)', () => {
       await db.update(userAiImagesTable).set({ purgeAfter: new Date(Date.now() - 1000) }).where(eq(userAiImagesTable.id, pic.id));
       assert.equal((await read(id, { full: "1" })).status, 403, "past its restore window");
       const plain = await aiImage(id);
-      const unmaxed = await request(buildTestApp({ kind: "authenticated", userId: id }, memesRouter)).get("/api/memes/ai-user/image").query({ storagePath: plain.storagePath, full: "1" });
+      const unmaxed = await request(buildTestApp({ kind: "authenticated", userId: id }, overhypesRouter)).get("/api/overhypes/ai-user/image").query({ storagePath: plain.storagePath, full: "1" });
       assert.equal(unmaxed.status, 200, "one never maxed serves its own picture");
     });
 

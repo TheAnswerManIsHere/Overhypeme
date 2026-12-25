@@ -4,10 +4,10 @@ import { ogShellPath, ogShellUrl, namesRecipient } from "../src/ogShellPath.ts";
 
 const shell = (u: string) => ogShellUrl(new URL(u, "https://overhype.me"))?.toString() ?? null;
 
-test("a meme's and an AI Image's permalinks route crawlers to their own OG shells (plan PLAN_PHASE7_OVERHYPES.md §2)", () => {
-  assert.equal(ogShellPath("/m/AbC123xyz0"), "/api/og/m/AbC123xyz0");
+test("an Overhype's and an AI Image's permalinks route crawlers to their own OG shells (plan PLAN_PHASE7_OVERHYPES.md §2)", () => {
+  assert.equal(ogShellPath("/o/AbC123xyz0"), "/api/og/o/AbC123xyz0");
   assert.equal(ogShellPath("/i/AbC123xyz0/"), "/api/og/i/AbC123xyz0");
-  assert.equal(shell("/m/AbC123xyz0?x=1"), "https://overhype.me/api/og/m/AbC123xyz0");
+  assert.equal(shell("/o/AbC123xyz0?x=1"), "https://overhype.me/api/og/o/AbC123xyz0");
 });
 
 test("a fact's permalink routes to its shell, carrying the recipient and nothing else (launch Phase 6)", () => {

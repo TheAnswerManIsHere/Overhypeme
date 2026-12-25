@@ -29,11 +29,11 @@ export async function stubPictures(page: Page, shape: "portrait" | "landscape", 
   await page.route(/\/api\/facts\/hero-pictures\?/, (route) => {
     const ids = (new URL(route.request().url()).searchParams.get("ids") ?? "").split(",").map(Number);
     return json(route, { pictures: ids.map((factId) => (
-      factId === OWN ? { factId, imageUrl: "/api/memes/ai-user/image?storagePath=%2Fobjects%2Fmine.png", source: "own", shape: "portrait", faceMask: PLACEMENT }
+      factId === OWN ? { factId, imageUrl: "/api/overhypes/ai-user/image?storagePath=%2Fobjects%2Fmine.png", source: "own", shape: "portrait", faceMask: PLACEMENT }
         : factId === EXAMPLE ? { factId, imageUrl: "/api/member-pictures/examples/1/image", source: "example", shape, faceMask: placement }
           : { factId, imageUrl: null, source: null, shape: null, faceMask: null })) });
   });
   const [w, h] = shape === "landscape" ? [1200, 700] : [800, 1200];
-  await page.route(/\/api\/(memes\/ai-user\/image|member-pictures\/examples\/\d+\/image)/, (route) =>
+  await page.route(/\/api\/(overhypes\/ai-user\/image|member-pictures\/examples\/\d+\/image)/, (route) =>
     route.fulfill({ status: 200, contentType: "image/svg+xml", body: picture(w, h, ground) }));
 }

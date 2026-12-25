@@ -13,6 +13,6 @@ export type FactDetail = FactSummary & {
   links?: ExternalLink[];
   /** Whether the fact offers at least one gag a member can make an AI Image of (plan PLAN_PHASE7_OVERHYPES.md §5). Public, so a signed-out visitor sees "Overhype me" too. */
   canDrawAiImage?: boolean;
-  /** What each offered gag looks like drawn (Launch Phase 7, increment 3, "Examples in public"). One entry per offered gag that has its male example, default gag first. Public; never a meme background. */
+  /** What each offered gag looks like drawn (Launch Phase 7, increment 3, "Examples in public"). One entry per offered gag that has its male example, default gag first. Public; never an Overhype background. */
   aiImageExamples?: AiImageExample[];
 };

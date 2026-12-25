@@ -1,13 +1,11 @@
 /**
- * @purpose The share log's one write: `POST /api/share-intents` records that a signed-in member shared a fact, a meme or an AI Image, and by which of the eight ways (launch Phase 6, increment 2; plan docs/plans/PLAN_PHASE6_THE_LOOP.md, Proposed Design 2). Only what the member may view is recorded, by the privacy rule (`lib/memeVisibility`).
+ * @purpose The share log's one write: `POST /api/share-intents` records that a signed-in member shared a fact, an Overhype or an AI Image, and by which of the eight ways (launch Phase 6, increment 2; plan docs/plans/PLAN_PHASE6_THE_LOOP.md, Proposed Design 2). Only what the member may view is recorded, by the privacy rule (`lib/overhypeVisibility`).
  * @subsystem studio
  *
- *   POST /api/share-intents   { kind: "meme" | "ai_image" | "fact", id: string, platform }
+ *   POST /api/share-intents   { kind: "Overhype" | "ai_image" | "fact", id: string, platform }
  *
- * `id` is the item's address: a meme's or an AI Image's permalink slug (the
- * value in `/m/:slug` or `/i/:slug`), or a fact's number. The older body
- * `{ memeId, platform }` is still accepted as a meme, so a page the previous
- * release served keeps recording during a rollout.
+ * `id` is the item's address: an Overhype's or an AI Image's permalink slug (the
+ * value in `/o/:slug` or `/i/:slug`), or a fact's number.
  *
  * The client calls this when the share is handed off — after a successful
  * copy, after the share sheet resolves, on opening a platform's window, after
@@ -26,7 +24,7 @@ import {
 } from "@workspace/db/schema";
 import { and, eq } from "drizzle-orm";
 import { logger } from "../lib/logger";
-import { memeForRequest } from "../lib/memeVisibility";
+import { overhypeForRequest } from "../lib/overhypeVisibility";
 import { aiImageForRequest } from "../lib/aiImages";
 import { creditHeatBestEffort, factOfItem } from "../lib/heat";
 
@@ -40,19 +38,19 @@ function isShareItemKind(v: unknown): v is ShareItemKind {
 }
 
 type Target =
-  | { ok: true; values: { itemKind: ShareItemKind; memeId?: number; aiImageId?: number; factId?: number } }
+  | { ok: true; values: { itemKind: ShareItemKind; overhypeId?: number; aiImageId?: number; factId?: number } }
   | { ok: false; status: 404 | 410; error: string };
 
 /** The row the share names, if the caller may view it; otherwise what to answer. */
 async function resolveTarget(kind: ShareItemKind, id: string, req: Request): Promise<Target> {
-  if (kind === "meme") {
-    const { id: memeId, access } = await memeForRequest(id, req);
+  if (kind === "overhype") {
+    const { id: overhypeId, access } = await overhypeForRequest(id, req);
     // Private to someone else, or missing: the same 404, BEFORE the removed
-    // branch, so a deleted private meme does not leak through a 410.
-    if (access === "private" || access === "not_found") return { ok: false, status: 404, error: "Meme not found" };
+    // branch, so a deleted private Overhype does not leak through a 410.
+    if (access === "private" || access === "not_found") return { ok: false, status: 404, error: "Overhype not found" };
     // The client may race a soft-delete between opening the sheet and the tap.
-    if (access === "removed") return { ok: false, status: 410, error: "This meme has been removed." };
-    return { ok: true, values: { itemKind: "meme", memeId: memeId! } };
+    if (access === "removed") return { ok: false, status: 410, error: "This Overhype has been removed." };
+    return { ok: true, values: { itemKind: "overhype", overhypeId: overhypeId! } };
   }
   if (kind === "ai_image") {
     const access = await aiImageForRequest(id, req);
@@ -76,17 +74,15 @@ router.post("/share-intents", async (req: Request, res: Response) => {
     return;
   }
 
-  const body = req.body as { kind?: unknown; id?: unknown; memeId?: unknown; platform?: unknown };
-  const legacy = body.kind === undefined && body.memeId !== undefined;
-  const kind = legacy ? "meme" : body.kind;
-  const rawId = legacy ? body.memeId : body.id;
+  const body = req.body as { kind?: unknown; id?: unknown; platform?: unknown };
+  const { kind, id: rawId } = body;
   if (!isShareItemKind(kind)) {
     res.status(400).json({ error: `Invalid kind. Expected one of: ${SHARE_ITEM_KINDS.join(", ")}` });
     return;
   }
   const id = typeof rawId === "string" ? rawId.trim() : typeof rawId === "number" ? String(rawId) : "";
   if (!id) {
-    res.status(400).json({ error: legacy ? "memeId is required" : "id is required" });
+    res.status(400).json({ error: "id is required" });
     return;
   }
   if (!isShareIntentPlatform(body.platform)) {
@@ -111,8 +107,8 @@ router.post("/share-intents", async (req: Request, res: Response) => {
     // only verified members earn heat (Q9). A failed credit costs the credit
     // alone, never the record.
     await db.transaction(async (tx) => {
-      const { itemKind, memeId, aiImageId, factId } = target.values;
-      const itemId = (memeId ?? aiImageId ?? factId)!;
+      const { itemKind, overhypeId, aiImageId, factId } = target.values;
+      const itemId = (overhypeId ?? aiImageId ?? factId)!;
       const creditedFact = await factOfItem(tx, itemKind, itemId);
       if (creditedFact !== null) {
         await creditHeatBestEffort(tx, { userId, factId: creditedFact, kind: "share", itemKind, itemId },

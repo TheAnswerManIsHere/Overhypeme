@@ -3,7 +3,7 @@
  * @subsystem public-site
  *
  * Moved here from the site's `components/facts/example-mask/` (plan
- * docs/plans/PLAN_FOTD_PICTURE.md), the way `memeCanvas.ts` is shared. The
+ * docs/plans/PLAN_FOTD_PICTURE.md), the way `overhypeCanvas.ts` is shared. The
  * canvas is typed structurally (`CutoutContext`) so the same code runs on a
  * browser `CanvasRenderingContext2D` and on `@napi-rs/canvas`. Callers draw in
  * the picture's natural pixels under one canvas transform, never at reduced
@@ -285,7 +285,7 @@ export function drawHole(ctx: CutoutContext, o: Box, rotationDeg = 0): void {
  * label's Oswald 700, as a fraction of the font size: 0.3047 to 0.3051 across
  * 10 to 130 px (measured 2026-12-10 in Chromium with the site's @fontsource
  * file; Issue #1817). `@napi-rs/canvas` puts "middle" elsewhere (0.44 to 0.45
- * of the size), the same disagreement `memeCanvas.ts` records for captions, so
+ * of the size), the same disagreement `overhypeCanvas.ts` records for captions, so
  * a server drawing sets the label on the alphabetic baseline this far down,
  * which lands where the browser's "middle" does.
  */

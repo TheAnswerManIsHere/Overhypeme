@@ -1,5 +1,5 @@
 /**
- * @purpose Test helper: a photo a user owns, as saving a meme needs it — its upload_image_metadata row naming the owner (#804) and, when storage is pointed at the local double (`photoBackgrounds().setUp()`), the JPEG itself, since a meme is rendered from the photo's bytes at save (plan S16).
+ * @purpose Test helper: a photo a user owns, as saving an Overhype needs it — its upload_image_metadata row naming the owner (#804) and, when storage is pointed at the local double (`photoBackgrounds().setUp()`), the JPEG itself, since an Overhype is rendered from the photo's bytes at save (plan S16).
  * @subsystem tooling
  */
 import { db } from "@workspace/db";

@@ -17,8 +17,8 @@
 import type { Page, Route } from "@playwright/test";
 import type { FactDetail, FactSummary } from "@workspace/api-client-react";
 
-/** The AI meme background sets a fact carries, as GET /api/facts/:id returns them. */
-export interface AiMemeImages {
+/** The AI Overhype background sets a fact carries, as GET /api/facts/:id returns them. */
+export interface LegacyAiImages {
   male: string[];
   female: string[];
   neutral: string[];
@@ -27,11 +27,11 @@ export interface AiMemeImages {
 /** GET /api/facts/:id as the server sends it: the typed detail plus the image fields it adds. */
 export type FactDetailBody = FactDetail & {
   rank?: number;
-  aiMemeImages?: AiMemeImages | null;
+  legacyAiImages?: LegacyAiImages | null;
 };
 
-/** One row of GET /api/facts/:id/memes, field for field as `routes/memes.ts` serializes it. */
-export interface MemeListItem {
+/** One row of GET /api/facts/:id/overhypes, field for field as `routes/overhypes.ts` serializes it. */
+export interface OverhypeListItem {
   id: number;
   factId: number;
   templateId: string;
@@ -49,15 +49,15 @@ export interface MemeListItem {
   viewerReactions: string[];
 }
 
-/** GET /api/memes/:slug, field for field as `routes/memes.ts` serializes it. */
-export interface MemeDetailBody extends Omit<MemeListItem, "aspectRatio"> {
+/** GET /api/overhypes/:slug, field for field as `routes/overhypes.ts` serializes it. */
+export interface OverhypeDetailBody extends Omit<OverhypeListItem, "aspectRatio"> {
   permalinkUrl: string;
   factText: string;
   createdByName: string | null;
   isNsfw: boolean;
   imageTransform: string | null;
   imageSource: { type?: string } | null;
-  /** "Max it" for memes (PLAN_PHASE17_MEME_MAXIT.md D8, D9): the larger file is published, where it is served, and the viewer's answer. */
+  /** "Max it" for Overhypes (PLAN_PHASE17_MEME_MAXIT.md D8, D9): the larger file is published, where it is served, and the viewer's answer. */
   maxed?: boolean;
   fullImageUrl?: string;
   maxIt?: Record<string, unknown>;
@@ -65,7 +65,7 @@ export interface MemeDetailBody extends Omit<MemeListItem, "aspectRatio"> {
 
 const CREATED = "2026-10-01T12:00:00.000Z";
 
-/** The reaction fields every fact, meme, AI Image and comment response carries (launch Phase 6, increment 4), none yet. */
+/** The reaction fields every fact, Overhype, AI Image and comment response carries (launch Phase 6, increment 4), none yet. */
 export const NO_REACTIONS = {
   reactionCounts: { like: 0, fire: 0, laugh: 0, love: 0, mindblown: 0 },
   reactionTotal: 0,
@@ -92,15 +92,15 @@ export function factDetail(overrides: Partial<FactDetailBody> & Pick<FactDetailB
     ...factSummary(overrides),
     rank: 1,
     links: [],
-    aiMemeImages: null,
+    legacyAiImages: null,
     ...overrides,
   };
 }
 
-export function memeItem(overrides: Partial<MemeListItem> & Pick<MemeListItem, "id" | "factId" | "permalinkSlug">): MemeListItem {
+export function overhypeItem(overrides: Partial<OverhypeListItem> & Pick<OverhypeListItem, "id" | "factId" | "permalinkSlug">): OverhypeListItem {
   return {
     templateId: "classic",
-    imageUrl: `/api/memes/${overrides.permalinkSlug}/image`,
+    imageUrl: `/api/overhypes/${overrides.permalinkSlug}/image`,
     isPublic: true,
     createdById: null,
     createdAt: CREATED,
@@ -115,11 +115,11 @@ export function memeItem(overrides: Partial<MemeListItem> & Pick<MemeListItem, "
   };
 }
 
-export function memeDetail(overrides: Partial<MemeDetailBody> & Pick<MemeDetailBody, "id" | "factId" | "permalinkSlug" | "factText">): MemeDetailBody {
-  const { aspectRatio: _aspectRatio, ...base } = memeItem(overrides);
+export function overhypeDetail(overrides: Partial<OverhypeDetailBody> & Pick<OverhypeDetailBody, "id" | "factId" | "permalinkSlug" | "factText">): OverhypeDetailBody {
+  const { aspectRatio: _aspectRatio, ...base } = overhypeItem(overrides);
   return {
     ...base,
-    permalinkUrl: `/m/${overrides.permalinkSlug}`,
+    permalinkUrl: `/o/${overrides.permalinkSlug}`,
     createdByName: null,
     isNsfw: false,
     imageTransform: null,
@@ -140,9 +140,9 @@ export function json(route: Route, body: unknown, status = 200): Promise<void> {
 
 export interface PublicFactStubs {
   facts: FactDetailBody[];
-  /** Memes per fact id; split by the visibility query the fact page sends. */
-  memes?: Record<number, MemeListItem[]>;
-  memeDetails?: MemeDetailBody[];
+  /** Overhypes per fact id; split by the visibility query the fact page sends. */
+  overhypes?: Record<number, OverhypeListItem[]>;
+  overhypeDetails?: OverhypeDetailBody[];
   /** GET /api/facts/:id/related per fact id; empty when absent. */
   related?: Record<number, FactDetailBody[]>;
   /** Image URLs the page may load; each answers with a 1×1 PNG. */
@@ -150,7 +150,7 @@ export interface PublicFactStubs {
 }
 
 /**
- * Answer the public fact, meme and list endpoints from `stubs`. Every URL the
+ * Answer the public fact, Overhype and list endpoints from `stubs`. Every URL the
  * stub answers is recorded in the returned array, so a test can also assert
  * what the page asked for.
  */
@@ -180,22 +180,22 @@ export async function stubPublicFacts(page: Page, stubs: PublicFactStubs): Promi
     const fact = byId.get(id);
     if (!fact) return json(route, { error: "Fact not found" }, 404);
     if (sub === "") return json(route, fact);
-    if (sub === "/memes") {
+    if (sub === "/overhypes") {
       const visibility = url.searchParams.get("visibility");
-      const all = stubs.memes?.[id] ?? [];
-      // Logged out, the server returns only public memes for "community" and nothing for the viewer's own lists.
-      return json(route, { memes: visibility === "community" ? all.filter((mm) => mm.isPublic) : [] });
+      const all = stubs.overhypes?.[id] ?? [];
+      // Logged out, the server returns only public Overhypes for "community" and nothing for the viewer's own lists.
+      return json(route, { overhypes: visibility === "community" ? all.filter((mm) => mm.isPublic) : [] });
     }
     if (sub === "/related") return json(route, { facts: (stubs.related?.[id] ?? []).map((f) => factSummary(f)) });
     if (sub === "/comments") return json(route, { comments: [], total: 0 });
     return route.continue();
   });
-  await page.route(/\/api\/memes\/([^/?]+)(\?.*)?$/, (route) => {
+  await page.route(/\/api\/overhypes\/([^/?]+)(\?.*)?$/, (route) => {
     const url = new URL(route.request().url());
     requested.push(url.toString());
     const slug = decodeURIComponent(url.pathname.split("/").pop()!);
-    const meme = stubs.memeDetails?.find((mm) => mm.permalinkSlug === slug);
-    return meme ? json(route, meme) : json(route, { error: "Meme not found" }, 404);
+    const overhype = stubs.overhypeDetails?.find((mm) => mm.permalinkSlug === slug);
+    return overhype ? json(route, overhype) : json(route, { error: "Overhype not found" }, 404);
   });
   for (const image of stubs.images ?? []) {
     await page.route((url) => url.pathname === image, (route) => {

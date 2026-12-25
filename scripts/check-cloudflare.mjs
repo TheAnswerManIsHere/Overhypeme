@@ -69,7 +69,7 @@ export const MIN_HSTS_MAX_AGE = 31_536_000;
 export const RATE_LIMIT_EXPRESSION =
   '(lower(http.request.uri.path) in {"/api/render-preview" "/api/render-preview/" "/api/render-download" "/api/render-download/"})';
 /** The worker's routes; cloudflare/og-router/wrangler.toml deploys exactly these (a test holds them together). */
-export const WORKER_ROUTES = ["overhype.me/@*", "overhype.me/api/memes/*", "overhype.me/api/og/*", "overhype.me/api/ai-images/*", "overhype.me/facts/*", "overhype.me/m/*", "overhype.me/i/*"];
+export const WORKER_ROUTES = ["overhype.me/@*", "overhype.me/api/overhypes/*", "overhype.me/api/og/*", "overhype.me/api/ai-images/*", "overhype.me/facts/*", "overhype.me/o/*", "overhype.me/i/*"];
 export const WORKER_CRON = "23 9 * * *";
 export const MAINTENANCE_URL = "https://overhypeme.replit.app/api/jobs/maintenance";
 /**
@@ -239,11 +239,11 @@ async function outsideFailures() {
   failures.push(...hstsFailures("web", web.headers.get("strict-transport-security"), EXPECTED_HSTS.web));
   failures.push(...hstsFailures("api", api.headers.get("strict-transport-security"), EXPECTED_HSTS.api));
 
-  const bot = await fetch("https://overhype.me/m/zz-check-cloudflare", { headers: { "user-agent": "Twitterbot/1.0" } });
-  if (pageKind(await bot.text()) !== "shell") failures.push("a crawler on /m/:slug did not get the OG shell");
-  const human = await fetch("https://overhype.me/m/zz-check-cloudflare", { headers: { "user-agent": CHROME_UA } });
+  const bot = await fetch("https://overhype.me/o/zz-check-cloudflare", { headers: { "user-agent": "Twitterbot/1.0" } });
+  if (pageKind(await bot.text()) !== "shell") failures.push("a crawler on /o/:slug did not get the OG shell");
+  const human = await fetch("https://overhype.me/o/zz-check-cloudflare", { headers: { "user-agent": CHROME_UA } });
   const page = await human.text();
-  if (human.status !== 200 || pageKind(page) !== "app") failures.push("a browser on /m/:slug did not get the app");
+  if (human.status !== 200 || pageKind(page) !== "app") failures.push("a browser on /o/:slug did not get the app");
   if (page.includes("cloudflareinsights") || page.includes("email-decode")) failures.push("Cloudflare is injecting a script into the page");
 
   const originPage = await head("https://overhypeme.replit.app/");

@@ -1,5 +1,5 @@
 /**
- * @purpose The owner's tile for one of their memes or AI Images (Phase 17, increment 4; Issue #875; Q37: 1, Q38: 1, Q39): the one thumbnail with its owner's controls wired — a visible Share, the "Private" label when private, and the menu's Share, Download, make private or public (Legendary's offer for a member who may not), Details (when it was made, its fact, who can see it) and Delete through the one confirmation. The Library's My Memes and My AI Images and a fact page's Mine use it, so the three behave alike.
+ * @purpose The owner's tile for one of their Overhypes or AI Images (Phase 17, increment 4; Issue #875; Q37: 1, Q38: 1, Q39): the one thumbnail with its owner's controls wired — a visible Share, the "Private" label when private, and the menu's Share, Download, make private or public (Legendary's offer for a member who may not), Details (when it was made, its fact, who can see it) and Delete through the one confirmation. The Library's My Overhypes and My AI Images and a fact page's Mine use it, so the three behave alike.
  * @subsystem public-site
  */
 import { useState, type ReactNode } from "react";
@@ -8,7 +8,7 @@ import { useAuth } from "@workspace/replit-auth-web";
 import { ImageCard } from "@/components/ui/ImageCard";
 import { MaxedLabel } from "@/components/ai-picture/MaxedLabel";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { MemeShareModal } from "@/components/share/MemeShareModal";
+import { OverhypeShareModal } from "@/components/share/OverhypeShareModal";
 import { UnifiedUpgradeModal } from "@/components/upgrade/UnifiedUpgradeModal";
 import { useToast } from "@/hooks/use-toast";
 import type { AskBefore } from "@/hooks/use-identity-gate";
@@ -28,9 +28,9 @@ const KIND: Record<PicturedKind, {
   /** The item's own page and its API, by slug. */
   page: string;
   api: string;
-  upgrade: "private-meme" | "private-ai-image";
+  upgrade: "private-overhype" | "private-ai-image";
 }> = {
-  meme: { page: "/m/", api: "/api/memes/", upgrade: "private-meme" },
+  overhype: { page: "/o/", api: "/api/overhypes/", upgrade: "private-overhype" },
   ai_image: { page: "/i/", api: "/api/ai-images/", upgrade: "private-ai-image" },
 };
 
@@ -78,7 +78,7 @@ export function OwnerItemTile({
   const [busy, setBusy] = useState(false);
   const k = KIND[kind];
   const href = `${k.page}${slug}`;
-  const canMakePrivate = entitlements?.["meme_private_visibility"]?.allowed === true;
+  const canMakePrivate = entitlements?.["overhype_private_visibility"]?.allowed === true;
   const retained = factOff !== null;
 
   // As the item's own page does: a refusal is worded from its code, never the server's text; a dropped request says so.
@@ -136,7 +136,7 @@ export function OwnerItemTile({
       />
       {/* Mounted only while open: a grid of tiles keeps no closed dialogs. */}
       {shareOpen && (
-        <MemeShareModal
+        <OverhypeShareModal
           open
           onClose={() => setShareOpen(false)}
           slug={slug}

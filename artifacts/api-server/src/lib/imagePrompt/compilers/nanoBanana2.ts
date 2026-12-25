@@ -116,7 +116,7 @@ function fitSentences(text: string, budget: number): string {
 
 /**
  * The narrow OVERLAY-text exclusion, derived from MANDATORY_FORBIDDEN_TEXT_TYPES.
- * Always emitted: overlay/caption text (the meme caption, fact text, hashtags,
+ * Always emitted: overlay/caption text (the Overhype caption, fact text, hashtags,
  * watermarks, logos, brand marks) is composited separately and must never be
  * baked into the image. This is NOT a blanket "no readable text" ban: in-world
  * scene text a gag describes is fully compatible with this line.

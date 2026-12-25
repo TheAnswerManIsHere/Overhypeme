@@ -18,22 +18,23 @@ import express from "express";
 import request from "supertest";
 
 import { db } from "@workspace/db";
-import { activityFeedTable, factsTable, imagePromptAttemptsTable, memesTable, userAiImagesTable, usersTable } from "@workspace/db/schema";
+import { activityFeedTable, factsTable, imagePromptAttemptsTable, overhypesTable, userAiImagesTable, usersTable } from "@workspace/db/schema";
 import { insertLiveFact } from "@workspace/db/live-fact-fixture";
 import { buildPlaceholderFactEnrichment, buildPlaceholderGag } from "@workspace/api-zod";
 
-import { createMemeRecord, type MemeAuthorizationDecisions } from "../lib/createMemeRecord.js";
+import { createOverhypeRecord, type OverhypeAuthorizationDecisions } from "../lib/createOverhypeRecord.js";
 import { listCreatorAiImages, loadCreatorHeader } from "../lib/creators.js";
 import { reconcileUsedInOverhype } from "../lib/memberPictures/usedInOverhype.js";
 import { runContentPurger } from "../jobs/contentPurger.js";
 import aiImagesRouter from "../routes/aiImages.js";
 import usersRouter from "../routes/users.js";
 import { buildTestApp } from "./helpers/buildTestApp.js";
+import { sqlAsOf0254 } from "../testing/namesAsOf0254.js";
 import { photoBackgrounds } from "./helpers/photoBackground.js";
 
 const PREFIX = "t-usedin-";
-const ALLOW: MemeAuthorizationDecisions = { meme_private_visibility: true, meme_rate_limit_high: true, remove_watermark: false };
-const BACKFILL = readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), "../../../../lib/db/migrations/0250_ai_image_used_in_overhype.sql"), "utf8")
+const ALLOW: OverhypeAuthorizationDecisions = { overhype_private_visibility: true, overhype_rate_limit_high: true, remove_watermark: false };
+const BACKFILL = sqlAsOf0254(readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), "../../../../lib/db/migrations/0250_ai_image_used_in_overhype.sql"), "utf8"))
   .split("--> statement-breakpoint");
 const photos = photoBackgrounds();
 const factIds: number[] = [];
@@ -53,7 +54,7 @@ async function aiImage(isPublic = true): Promise<{ id: number; slug: string }> {
   return { id: row!.id, slug };
 }
 
-const save = (aiImageId: number) => createMemeRecord({
+const save = (aiImageId: number) => createOverhypeRecord({
   userId: owner, factId, imageSource: { type: "ai_picture", aiImageId }, textOptions: { topText: "{NAME}" }, aspectRatio: "square", decisions: ALLOW,
 } as never);
 const usedAt = async (id: number) => (await db.select({ at: userAiImagesTable.usedInOverhypeAt }).from(userAiImagesTable).where(eq(userAiImagesTable.id, id)))[0]!.at;
@@ -72,7 +73,7 @@ describe("an AI Image made into an Overhype", () => {
     factIds.push(f.id);
   });
   after(async () => {
-    await db.delete(memesTable).where(like(memesTable.createdById, `${PREFIX}%`));
+    await db.delete(overhypesTable).where(like(overhypesTable.createdById, `${PREFIX}%`));
     await db.delete(userAiImagesTable).where(like(userAiImagesTable.userId, `${PREFIX}%`));
     await db.delete(imagePromptAttemptsTable).where(like(imagePromptAttemptsTable.userId, `${PREFIX}%`));
     await db.delete(activityFeedTable).where(like(activityFeedTable.userId, `${PREFIX}%`));
@@ -87,7 +88,7 @@ describe("an AI Image made into an Overhype", () => {
     assert.deepEqual((await listed()).sort(), [pic.id, other.id].sort());
     assert.equal((await loadCreatorHeader(owner))!.counts["ai-images"], 2);
 
-    const { memeId } = await save(pic.id);
+    const { overhypeId } = await save(pic.id);
     const first = await usedAt(pic.id);
     assert.ok(first, "marked by the save");
     assert.equal(await usedAt(other.id), null, "only the picture used");
@@ -102,10 +103,10 @@ describe("an AI Image made into an Overhype", () => {
     await save(pic.id);
     assert.deepEqual(await usedAt(pic.id), first, "a second Overhype leaves the first time as it was");
 
-    await db.update(memesTable).set({ deletedAt: new Date(Date.now() - 60_000), purgeAfter: new Date(Date.now() - 1_000) }).where(eq(memesTable.createdById, owner));
+    await db.update(overhypesTable).set({ deletedAt: new Date(Date.now() - 60_000), purgeAfter: new Date(Date.now() - 1_000) }).where(eq(overhypesTable.createdById, owner));
     assert.deepEqual(await listed(), [other.id], "deleting the Overhype does not bring it back");
-    await runContentPurger({ memeIds: (await db.select({ id: memesTable.id }).from(memesTable).where(eq(memesTable.createdById, owner))).map((m) => m.id), generatedIds: [], photoPaths: [] });
-    assert.equal((await db.select().from(memesTable).where(eq(memesTable.id, memeId))).length, 0, "purged");
+    await runContentPurger({ overhypeIds: (await db.select({ id: overhypesTable.id }).from(overhypesTable).where(eq(overhypesTable.createdById, owner))).map((m) => m.id), generatedIds: [], photoPaths: [] });
+    assert.equal((await db.select().from(overhypesTable).where(eq(overhypesTable.id, overhypeId))).length, 0, "purged");
     assert.deepEqual(await listed(), [other.id], "nor does purging it");
   });
 
@@ -115,8 +116,8 @@ describe("an AI Image made into an Overhype", () => {
     const a = await save(used.id);
     const b = await save(used.id);
     const early = new Date("2026-01-02T03:04:05Z");
-    await db.update(memesTable).set({ createdAt: early, isPublic: false, deletedAt: new Date() }).where(eq(memesTable.id, a.memeId));
-    await db.update(memesTable).set({ isPublic: false }).where(eq(memesTable.id, b.memeId));
+    await db.update(overhypesTable).set({ createdAt: early, isPublic: false, deletedAt: new Date() }).where(eq(overhypesTable.id, a.overhypeId));
+    await db.update(overhypesTable).set({ isPublic: false }).where(eq(overhypesTable.id, b.overhypeId));
     await unmark(used.id);
     for (let run = 1; run <= 2; run++) {
       for (const statement of BACKFILL) await db.execute(sql.raw(statement));
@@ -127,11 +128,11 @@ describe("an AI Image made into an Overhype", () => {
 
   it("the purger marks a picture its save did not, before it erases the Overhype that says so", async () => {
     const pic = await aiImage();
-    const { memeId } = await save(pic.id);
+    const { overhypeId } = await save(pic.id);
     await unmark(pic.id); // as the previous release leaves it
-    await db.update(memesTable).set({ deletedAt: new Date(Date.now() - 60_000), purgeAfter: new Date(Date.now() - 1_000) }).where(eq(memesTable.id, memeId));
-    await runContentPurger({ memeIds: [memeId], generatedIds: [], photoPaths: [] });
-    assert.equal((await db.select().from(memesTable).where(eq(memesTable.id, memeId))).length, 0);
+    await db.update(overhypesTable).set({ deletedAt: new Date(Date.now() - 60_000), purgeAfter: new Date(Date.now() - 1_000) }).where(eq(overhypesTable.id, overhypeId));
+    await runContentPurger({ overhypeIds: [overhypeId], generatedIds: [], photoPaths: [] });
+    assert.equal((await db.select().from(overhypesTable).where(eq(overhypesTable.id, overhypeId))).length, 0);
     assert.ok(await usedAt(pic.id));
     await reconcileUsedInOverhype();
     assert.ok(!(await listed()).includes(pic.id));

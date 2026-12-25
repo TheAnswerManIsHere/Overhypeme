@@ -13,9 +13,9 @@
  * rendering.
  */
 import { and, eq, sql } from "drizzle-orm";
-import { db, factsTable, memesTable } from "@workspace/db";
+import { db, factsTable, overhypesTable } from "@workspace/db";
 import { logger } from "./logger";
-import { publiclyListable } from "./memeVisibility";
+import { publiclyListable } from "./overhypeVisibility";
 
 import { memberStillHere, recordActivity, type ActivityKind, type ActivityOccurrence } from "./activityRecord";
 
@@ -42,7 +42,7 @@ export function utcDay(at: Date): string {
 }
 
 /**
- * Someone else added a counted reaction to a member's fact, meme or AI Image (Q59: 1): one entry per item per
+ * Someone else added a counted reaction to a member's fact, Overhype or AI Image (Q59: 1): one entry per item per
  * UTC day, counting the distinct people who added one that day. A later removal never reduces it; the entry
  * is unread again, and moves to the latest addition's time, only when the number grows. Who reacted is kept
  * only to count them once and never leaves the server.
@@ -50,7 +50,7 @@ export function utcDay(at: Date): string {
 export async function recordReaction(exec: Executor, r: {
   ownerId: string;
   reactorId: string;
-  item: { kind: "fact" | "meme" | "ai_image"; id: number; href: string };
+  item: { kind: "fact" | "overhype" | "ai_image"; id: number; href: string };
   at?: Date;
 }): Promise<void> {
   const at = r.at ?? new Date();
@@ -68,7 +68,7 @@ export async function recordReaction(exec: Executor, r: {
 }
 
 /**
- * Someone else's meme or AI Image on a member's fact went live publicly (Phase 17 plan 1, increment 6): the
+ * Someone else's Overhype or AI Image on a member's fact went live publicly (Phase 17 plan 1, increment 6): the
  * fact's submitter is told once per item. The caller has already established that the item is genuinely
  * public (its requested visibility, its fact, any restriction on arrival); a private item is never told.
  * Returns whether an entry was written now.
@@ -76,7 +76,7 @@ export async function recordReaction(exec: Executor, r: {
 export async function recordMadeFromFact(exec: Executor & Pick<typeof db, "select">, m: {
   factId: number;
   makerId: string | null;
-  item: { kind: "meme" | "ai_image"; id: number; href: string };
+  item: { kind: "overhype" | "ai_image"; id: number; href: string };
   at?: Date;
 }): Promise<boolean> {
   const [f] = await exec.select({ submitter: factsTable.submittedById }).from(factsTable).where(eq(factsTable.id, m.factId)).limit(1);
@@ -88,20 +88,20 @@ export async function recordMadeFromFact(exec: Executor & Pick<typeof db, "selec
 }
 
 /**
- * A meme just went live publicly, at creation or on a switch to public: its fact's submitter is told, once per
- * meme, when the meme is open to everyone by the meme's own public rule (`publiclyListable`: public, live, not
- * held, not restricted; a saved meme has its own life, whatever its fact's state) and its maker is someone
+ * An Overhype just went live publicly, at creation or on a switch to public: its fact's submitter is told, once per
+ * Overhype, when the Overhype is open to everyone by the Overhype's own public rule (`publiclyListable`: public, live, not
+ * held, not restricted; a saved Overhype has its own life, whatever its fact's state) and its maker is someone
  * else. The fact is read only to find the submitter. In the caller's transaction.
  */
-export async function recordMemeMadeFromFact(exec: Executor & Pick<typeof db, "select">, memeId: number): Promise<void> {
+export async function recordOverhypeMadeFromFact(exec: Executor & Pick<typeof db, "select">, overhypeId: number): Promise<void> {
   const [m] = await exec
-    .select({ factId: memesTable.factId, makerId: memesTable.createdById, slug: memesTable.permalinkSlug, submitter: factsTable.submittedById })
-    .from(memesTable).innerJoin(factsTable, eq(factsTable.id, memesTable.factId))
-    .where(and(eq(memesTable.id, memeId), publiclyListable(memesTable)))
+    .select({ factId: overhypesTable.factId, makerId: overhypesTable.createdById, slug: overhypesTable.permalinkSlug, submitter: factsTable.submittedById })
+    .from(overhypesTable).innerJoin(factsTable, eq(factsTable.id, overhypesTable.factId))
+    .where(and(eq(overhypesTable.id, overhypeId), publiclyListable(overhypesTable)))
     .limit(1);
   if (!m?.submitter || m.submitter === m.makerId) return;
   await recordActivity(exec, {
-    userId: m.submitter, kind: "made_from_your_fact", key: `made:meme:${memeId}`,
-    data: { itemKind: "meme", itemId: memeId, href: `/m/${m.slug}`, factId: m.factId },
+    userId: m.submitter, kind: "made_from_your_fact", key: `made:overhype:${overhypeId}`,
+    data: { itemKind: "overhype", itemId: overhypeId, href: `/o/${m.slug}`, factId: m.factId },
   });
 }

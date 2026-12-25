@@ -11,7 +11,7 @@ import { db, usersTable } from "@workspace/db";
 import { eq } from "drizzle-orm";
 import { checkPersonalName } from "@workspace/api-zod";
 import { recipientPronouns, recipientQuery } from "../lib/recipientLink";
-import { memeForRequest } from "../lib/memeVisibility";
+import { overhypeForRequest } from "../lib/overhypeVisibility";
 import { aiImageForRequest } from "../lib/aiImages";
 import { recordShareOpen, withShareMarker } from "../lib/shareOpens";
 import { ipFromRequest } from "../lib/transientRenderLog";
@@ -24,13 +24,13 @@ const RECIPIENT_LIMIT_PER_WINDOW = 3;
 const ORIGIN_LIMIT_PER_WINDOW = 10;
 const MIN_REQUEST_AGE_MS = 1200;
 const RECENT_FINGERPRINT_WINDOW_MS = 10 * 60 * 1000;
-// The pages a share invite may point at: the home page, a fact page, a meme
-// (`/m/<slug>`) and an AI Image (`/i/<slug>`; launch Phase 6, increment 2). The
+// The pages a share invite may point at: the home page, a fact page, an Overhype
+// (`/o/<slug>`) and an AI Image (`/i/<slug>`; launch Phase 6, increment 2). The
 // link the email carries is rebuilt on our own address from these, never sent
 // as the client wrote it (#374): the old allowlist named a placeholder host and
 // a /share/ path no page has, so every real invite was refused.
 const SHARE_PATH = /^\/(?:facts\/[1-9][0-9]{0,9})?$/;
-const ITEM_PATH = /^\/(m|i)\/([A-Za-z0-9]{1,16})$/;
+const ITEM_PATH = /^\/(o|i)\/([A-Za-z0-9]{1,16})$/;
 
 type Bucket = { count: number; resetAt: number };
 const routeRateLimiter = new Map<string, Bucket>();
@@ -63,10 +63,10 @@ function getClientIp(req: Request): string {
   return ipFromRequest(req);
 }
 
-/** What an invite links to: a page personalised for the recipient, or a meme or an AI Image, which is the same for everyone. */
+/** What an invite links to: a page personalised for the recipient, or an Overhype or an AI Image, which is the same for everyone. */
 export type ShareTarget =
   | { kind: "page"; path: string; pronouns: string | null }
-  | { kind: "meme" | "ai_image"; path: string; slug: string };
+  | { kind: "overhype" | "ai_image"; path: string; slug: string };
 
 /**
  * The page the client's link names, or null when it is not one a share may
@@ -84,7 +84,7 @@ export function shareTargetOf(value: string): ShareTarget | null {
   if (parsed.protocol !== "https:" && parsed.protocol !== "http:") return null;
   const path = parsed.pathname.length > 1 ? parsed.pathname.replace(/\/+$/, "") : parsed.pathname;
   const item = ITEM_PATH.exec(path);
-  if (item) return { kind: item[1] === "m" ? "meme" : "ai_image", path, slug: item[2]! };
+  if (item) return { kind: item[1] === "o" ? "overhype" : "ai_image", path, slug: item[2]! };
   if (!SHARE_PATH.test(path)) return null;
   return { kind: "page", path, pronouns: recipientPronouns(parsed.searchParams.get("pronouns")) };
 }
@@ -93,7 +93,7 @@ export function shareTargetOf(value: string): ShareTarget | null {
  * The link an invite email carries, rebuilt on the site's own address
  * (`getSiteBaseUrl`) from the page the client named (`shareTargetOf`), or null
  * for a page with no recipient name. A page carries the validated recipient name
- * (not whatever the URL held) and the pronouns; a meme's or an AI Image's link
+ * (not whatever the URL held) and the pronouns; an Overhype's or an AI Image's link
  * carries nothing, since it shows the same thing to everyone.
  */
 export function canonicalShareUrl(target: ShareTarget, recipientName: string | null): string | null {
@@ -109,14 +109,14 @@ function pageUrl(target: Extract<ShareTarget, { kind: "page" }>, recipientName: 
 }
 
 /**
- * Whether the sender may view the meme or AI Image the invite names, by the
+ * Whether the sender may view the Overhype or AI Image the invite names, by the
  * one privacy rule: a private item is its owner's (and an admin's) to send, a
  * removed or missing one nobody's. A refusal answers like a bad path, so it
  * says nothing of whether a private item exists.
  */
-async function senderMayView(target: Extract<ShareTarget, { kind: "meme" | "ai_image" }>, req: Request): Promise<boolean> {
+async function senderMayView(target: Extract<ShareTarget, { kind: "overhype" | "ai_image" }>, req: Request): Promise<boolean> {
   if (target.kind === "ai_image") return (await aiImageForRequest(target.slug, req)).status === "viewable";
-  return (await memeForRequest(target.slug, req)).access === "viewable";
+  return (await overhypeForRequest(target.slug, req)).access === "viewable";
 }
 
 function audit(event: Record<string, unknown>): void {
@@ -176,7 +176,7 @@ router.post("/share/invite", async (req: Request, res: Response) => {
     return;
   }
   const target = shareTargetOf(shareUrl.trim());
-  // A page is personalised for the recipient, so it needs their name; a meme
+  // A page is personalised for the recipient, so it needs their name; an Overhype
   // or an AI Image is the same for everyone, so the name is optional there.
   const nameGiven = typeof recipientName === "string" && recipientName.trim().length > 0;
   if (!nameGiven && (!target || target.kind === "page")) {

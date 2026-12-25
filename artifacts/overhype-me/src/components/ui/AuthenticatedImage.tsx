@@ -11,7 +11,7 @@ interface AuthenticatedImageProps {
 /**
  * Renders an auth-protected image URL by fetching it via the global auth
  * interceptor (which injects the Authorization header) and returning a blob URL.
- * Use this instead of a plain <img> for any /api/memes/ai-user/image URLs.
+ * Use this instead of a plain <img> for any /api/overhypes/ai-user/image URLs.
  */
 export function AuthenticatedImage({ src, alt, className, loading, onError }: AuthenticatedImageProps) {
   const [blobUrl, setBlobUrl] = useState<string | null>(null);

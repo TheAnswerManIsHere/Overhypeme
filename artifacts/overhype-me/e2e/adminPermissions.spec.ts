@@ -20,8 +20,8 @@ import { expect, test, type Page } from "@playwright/test";
 import { csrfToken } from "./helpers/testAccounts";
 import { factDetail, stubPublicFacts } from "./helpers/apiStubs";
 
-/** The feature the server's answer is read by: the meme builder's Private option. */
-const FEATURE = "meme_private_visibility";
+/** The feature the server's answer is read by: the Overhype builder's Private option. */
+const FEATURE = "overhype_private_visibility";
 
 /** The server's answer for this session, through the context's own client: a page's fetch is aborted by a reload. */
 async function session(page: Page): Promise<{ tier: string; allowed: boolean }> {
@@ -31,8 +31,8 @@ async function session(page: Page): Promise<{ tier: string; allowed: boolean }> 
 
 /** The builder's Private option. The fact is stubbed, so the check needs no fact row. */
 async function builderPrivateOption(page: Page) {
-  await page.goto("/facts/551/meme");
-  const option = page.getByTestId("meme-visibility-private");
+  await page.goto("/facts/551/overhype");
+  const option = page.getByTestId("overhype-visibility-private");
   // Gate on the control itself, so an unrendered page cannot read as "not greyed".
   await expect(option).toBeVisible();
   return option;

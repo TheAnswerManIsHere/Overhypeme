@@ -27,7 +27,7 @@ const SLIDERS = [/split position/i, /font size/i, /top position/i, /bottom posit
 const slider = (page: Page, name: RegExp): Locator => page.getByRole("slider", { name });
 const valueOf = async (s: Locator): Promise<number> => Math.round(Number(await s.getAttribute("aria-valuenow")));
 const textSaved = (email: string): { fontSize?: number } =>
-  JSON.parse(sql("SELECT coalesce(m.text_options::text, '{}') FROM memes m JOIN users u ON u.id = m.created_by_id WHERE u.email = :'email' ORDER BY m.id DESC LIMIT 1;", { email })) as { fontSize?: number };
+  JSON.parse(sql("SELECT coalesce(m.text_options::text, '{}') FROM overhypes m JOIN users u ON u.id = m.created_by_id WHERE u.email = :'email' ORDER BY m.id DESC LIMIT 1;", { email })) as { fontSize?: number };
 /** The text controls, opened first where they start closed. */
 async function textControls(page: Page): Promise<void> {
   await expect(save(page)).toBeEnabled(SOON);
@@ -79,7 +79,7 @@ test("after an AI Image the caption step asks for no picture, person or layout, 
       await asksNoPictureOrShape(page);
       await expect(asksWho(page)).toHaveCount(0);
       // What is asked here and nowhere else stays.
-      await expect(id(page, "meme-visibility-public")).toHaveAttribute("aria-pressed", "true");
+      await expect(id(page, "overhype-visibility-public")).toHaveAttribute("aria-pressed", "true");
       await expect(id(page, "watermark-checkbox-input")).toBeChecked();
     };
     await asksOnlyForWords();
@@ -319,11 +319,11 @@ test("an AI Image's audience and watermark come back as a Legendary member left 
   await obligation("MNC-13", async () => {
     await carryOn(page).click();
     await expect(save(page)).toBeEnabled(SOON);
-    await id(page, "meme-visibility-private").click();
+    await id(page, "overhype-visibility-private").click();
     await id(page, "watermark-checkbox-input").uncheck();
     await aMoment(page);
     await page.reload();
-    await expect(id(page, "meme-visibility-private")).toHaveAttribute("aria-pressed", "true", SOON);
+    await expect(id(page, "overhype-visibility-private")).toHaveAttribute("aria-pressed", "true", SOON);
     await expect(id(page, "watermark-checkbox-input")).not.toBeChecked();
     await saveIt(page);
     expect(finishedOf(email)).toMatchObject([{ isPublic: false, watermark: "false" }]);

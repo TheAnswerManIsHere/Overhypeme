@@ -17,7 +17,7 @@ import {
   factReadingsTable,
   factsTable,
   imagePromptAttemptsTable,
-  memesTable,
+  overhypesTable,
   membershipEntitlementsTable,
   membershipHistoryTable,
   ncmecReportsTable,
@@ -487,7 +487,7 @@ export function weekWindows(now: Date): { current: Window; previous: Window } {
 const startOf = (d: string) => new Date(`${d}T00:00:00.000Z`);
 const endOf = (d: string) => new Date(startOf(d).getTime() + 86_400_000);
 
-async function countBetween(table: typeof usersTable | typeof pendingReviewsTable | typeof memesTable | typeof shareIntentsTable, w: Window): Promise<number> {
+async function countBetween(table: typeof usersTable | typeof pendingReviewsTable | typeof overhypesTable | typeof shareIntentsTable, w: Window): Promise<number> {
   const col = table.createdAt;
   const [row] = await db.select({ n: count() }).from(table).where(and(gte(col, startOf(w.from)), lt(col, endOf(w.to))));
   return Number(row?.n ?? 0);
@@ -511,7 +511,7 @@ export interface Numbers {
   windows: { current: Window; previous: Window; timeZone: "UTC" };
   newMembers: Section<Pair>;
   factsSubmitted: Section<Pair>;
-  memesMade: Section<Pair>;
+  overhypesMade: Section<Pair>;
   shares: Section<Pair>;
   /** Null for a window not fully collected yet: shown as "not yet collected", never zero. */
   linkOpens: Section<{ current: number | null; previous: number | null }>;
@@ -598,10 +598,10 @@ export async function dashboardNumbers(now = new Date()): Promise<Numbers> {
   const reportsP = Promise.all([buildCostsReport(w.current, now), buildCostsReport(w.previous, now)]);
   reportsP.catch(() => undefined);
 
-  const [newMembers, factsSubmitted, memesMade, shares, linkOpens, aiImages, payingMembers, money] = await Promise.all([
+  const [newMembers, factsSubmitted, overhypesMade, shares, linkOpens, aiImages, payingMembers, money] = await Promise.all([
     section("newMembers", pair((win) => countNewMembers(win))),
     section("factsSubmitted", pair((win) => countBetween(pendingReviewsTable, win))),
-    section("memesMade", pair((win) => countBetween(memesTable, win))),
+    section("overhypesMade", pair((win) => countBetween(overhypesTable, win))),
     section("shares", pair((win) => countBetween(shareIntentsTable, win))),
     section("linkOpens", async () => {
       const first = await firstCountedDay();
@@ -618,7 +618,7 @@ export async function dashboardNumbers(now = new Date()): Promise<Numbers> {
       return { current: moneyOf(cur), previous: moneyOf(prev) };
     }),
   ]);
-  return { windows: { ...w, timeZone: "UTC" }, newMembers, factsSubmitted, memesMade, shares, linkOpens, aiImages, payingMembers, money };
+  return { windows: { ...w, timeZone: "UTC" }, newMembers, factsSubmitted, overhypesMade, shares, linkOpens, aiImages, payingMembers, money };
 }
 
 // ─── The menu's counts ──────────────────────────────────────────────────────

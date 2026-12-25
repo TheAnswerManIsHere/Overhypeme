@@ -100,8 +100,8 @@ export function answerConditional(req: Request, res: ExpressResponse, representa
 
 /**
  * Serve a sized request for a picture route that has already run its own decision on the source, unchanged,
- * and found it may be served (plan, *Serving*): `/memes/:slug/image`, `/ai-images/:slug/image` and
- * `/memes/ai-user/image`. `cache` is the decision that route makes for its source: `public` (shared caching,
+ * and found it may be served (plan, *Serving*): `/overhypes/:slug/image`, `/ai-images/:slug/image` and
+ * `/overhypes/ai-user/image`. `cache` is the decision that route makes for its source: `public` (shared caching,
  * as the source's public answer), `private` (the browser alone, an hour) or `no-store`. A ready copy gets that
  * decision; a fallback is always no-store. The validator is the served representation's own, answered after
  * the selection; a source that cannot be read is a 404, as the unsized route answers.
@@ -119,7 +119,7 @@ export async function sendSized(
       setNoStore(res);
       if (a.cache === "public") setPublicCors(res);
     } else if (a.cache === "public") {
-      setPublicCache(res, CACHE.MEME_IMAGE);
+      setPublicCache(res, CACHE.OVERHYPE_IMAGE);
       setPublicCors(res);
     } else {
       res.setHeader("Cache-Control", CACHE.PRIVATE_OBJECT);

@@ -130,7 +130,7 @@ describe("closing the sheet", () => {
   it("never asks a signed-out visitor on a creation route, which goes to Create account (Issue #1731, version 3)", () => {
     const { result } = setup();
     act(() => dismissIdentitySheet());
-    go("/facts/7/meme");
+    go("/facts/7/overhype");
     expect(result.current.asks).toBe(false);
     go("/facts/7");
     expect(result.current.asks).toBe(false);

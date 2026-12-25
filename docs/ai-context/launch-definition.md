@@ -29,9 +29,9 @@ readiness bar holds before Seed** (David, 2026-10-06: *"There's no reason to
 seed prior"*); later stages add evidence, never relax a requirement.
 
 - **Seed.** The full launch build on a **fresh production database**, behind an
-  invite gate on registration and participation. Public meme pages and
+  invite gate on registration and participation. Public Overhype pages and
   previews stay public, so the share loop can be rehearsed. A small trusted
-  group submits facts **and makes memes from them** ("part of the testing to
+  group submits facts **and makes Overhypes from them** ("part of the testing to
   see how their submitted facts end up looking"); David moderates every fact
   through the full pipeline. Target **50 approved facts**, every one submitted
   by a real user who is not David: no CSV seeding (*"I really want every fact
@@ -61,17 +61,17 @@ Both are David's, recorded in `decisions.md`:
   launch-critical. The video pipeline, legacy one-shot path, PuLID stage and
   video engines are **deleted** and video is rebuilt post-launch on top of the
   image pipeline.
-- **Open Graph previews are launch-critical**, for meme pages *and* fact
+- **Open Graph previews are launch-critical**, for Overhype pages *and* fact
   pages. The direction had filed sharing polish under deferrable.
 
 ## What ships
 
 **The loop (rebuilt properly, "as much time as necessary"):** name and
 pronoun personalisation; share-link personalisation; **"make this about you"
-on every shared meme page**; share by every modality including email (#374
+on every shared Overhype page**; share by every modality including email (#374
 fixed: *"Sharing by email is critical. Any modality for sharing should be
 supported because growth is what will make the site valuable"*); working Open
-Graph previews for meme pages (#592) and fact pages; public creator pages;
+Graph previews for Overhype pages (#592) and fact pages; public creator pages;
 reactions (👍 🔥 😂 ❤️ 🤯, several per person per item since #1625, 👎 alone) with a time-decayed "heat"
 driving Trending and the hero pick, while the Wilson score on thumbs stays the
 all-time ranking (the heat weighting is David's sign-off in the loop phase's
@@ -96,14 +96,14 @@ and share-by-email; marketing consent at sign-up; account suspension.
 hashtag suggestions; thumbs rating; **comments rebuilt** as the hybrid
 (verified email, first comments held behind a trust gate, per-account rate
 limit, report button, AI pre-screen wired in, AI-assisted moderation);
-report/takedown on facts, memes and comments (*"my defense against any type of
+report/takedown on facts, Overhypes and comments (*"my defense against any type of
 litigation is that I'm the platform. Takedown is part of that"*); author
 notifications; library tabs.
 
-**Image memes:** the builder wizard (legacy builders deleted). Free tier =
+**Image Overhypes:** the builder wizard (legacy builders deleted). Free tier =
 **text facts personalised to anyone, your own uploaded photo behind a fact,
 and one AI picture per verified account**; no templates, no stock photos, no
-user-facing text-to-image, and no pictures of generic people as meme
+user-facing text-to-image, and no pictures of generic people as Overhype
 backgrounds. **AI pictures of a real person** (yourself or a friend) cost
 Hypium, from the engine matched to the look
 ([product strategy](./product-strategy.md#pictures-and-engines)). Each
@@ -125,7 +125,7 @@ every protection that can reasonably be built ([2026-12-03 decision](./decisions
 are their own workstream; there is no switch today, so the US limit and the
 protections are built before launch, not switched on. Photo upload accepts PNG and HEIC; caption and split
 caption; speech bubbles **finished** on the moderation side; style presets
-reviewed against the engines chosen by look; private memes read from the entitlement
+reviewed against the engines chosen by look; private Overhypes read from the entitlement
 grid (#395 fixed); hearts respect visibility (#375 fixed); only a user's own
 uploads or creations are offered to them as personal media; a fact's example
 pictures are shown, not offered as backgrounds (generic, no faces by
@@ -137,8 +137,8 @@ share need a verified account; budget-reached states.
 expires (Hy after a number; the code calls it a credit); a **Hypium pack**
 anyone can buy, $2.99 for 10 Hy, several in one checkout; and **membership**,
 $4.99 a month with 20 Hy or $39.99 a year with 240 Hy up front, which carries
-the perks: private memes, the branded watermark removed (free downloads carry
-one), no ads, the meme limit lifted and a monthly redo. The balance is shown
+the perks: private Overhypes, the branded watermark removed (free downloads carry
+one), no ads, the Overhype limit lifted and a monthly redo. The balance is shown
 wherever Hypium is spent. These are the launch prices adopted on 2026-12-12
 (Q48: 1), built by Phase 17 plan 2
 ([product strategy](./product-strategy.md#what-is-paid)); the Seed buys them
@@ -263,7 +263,7 @@ approved hero images. Without them, the fact cannot go live"*; reshaped by the
 [product strategy](./product-strategy.md#gags-and-examples), 2026-11-11, to one
 unstyled example per approved gag, and on 2026-11-15 to three, male, female and
 pet; styled ones are optional, and examples are not re-rendered across the
-catalogue or used as meme backgrounds). The render-approval waiver is gone.
+catalogue or used as Overhype backgrounds). The render-approval waiver is gone.
 **Built (plans `docs/plans/PLAN_THREE_GAGS.md` and `PLAN_GAG_EXAMPLES.md`):** a
 gag is offered only once a moderator approves its **male** test render as its
 example (female and pet ones are optional since 2026-11-28), the database

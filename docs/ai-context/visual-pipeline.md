@@ -330,27 +330,27 @@ came to exist. The rules a change here must keep:
 - **Producers today:** the render worker (`imagePromptJobs.ts`: product,
   moderation and eval renders), the engine comparison (`comparison/runs.ts`),
 and member uploads (`userImageUpload.ts`,
-  recorded unstamped), and every composed meme — the bake on save and the
-  backfill bake (`memeBake.ts` `renderTracedMeme`), the live render of an
-  unbaked meme, and the builder's preview and download (`memeComposite.ts`
-  `composeTracedMeme`) — through `artifacts/api-server/src/lib/provenance/meme.ts` `finishMeme`, which
-  chains the meme's record to the record of the photo it was drawn on. A new
+  recorded unstamped), and every composed Overhype — the bake on save and the
+  backfill bake (`overhypeBake.ts` `renderTracedOverhype`), the live render of an
+  unbaked Overhype, and the builder's preview and download (`overhypeComposite.ts`
+  `composeTracedOverhype`) — through `artifacts/api-server/src/lib/provenance/overhype.ts` `finishOverhype`, which
+  chains the Overhype's record to the record of the photo it was drawn on. A new
   producer joins by calling `finishImage`; the inventory oracles are in the
   plan's Settled Decision 10, and `imageProvenance.test.ts` fails a file that
   stores or calls the vendor without recording, or that calls one of the
-  untraced meme-drawing functions (`generateMemeBuffer`, `composeMeme`,
-  `renderMemeRecipe`) outside the two traced wrappers.
-- **Every meme carries an invisible watermark of its record id**
+  untraced Overhype-drawing functions (`generateOverhypeBuffer`, `composeOverhype`,
+  `renderOverhypeRecipe`) outside the two traced wrappers.
+- **Every Overhype carries an invisible watermark of its record id**
   (`artifacts/api-server/src/lib/provenance/watermark.ts`): Adobe's TrustMark Q, run in the API process with
   `onnxruntime-node` from Adobe's own ONNX exports, committed under
   `artifacts/api-server/src/assets/trustmark/` and refused unless they match their pinned hashes. The
   100-bit payload (`watermarkPayload.ts`) is TrustMark's BCH_5 packet bit for bit — a 9-bit tag and the
-  52-bit id — so Adobe's reference decoder reads our marks too. The id is drawn before the meme
+  52-bit id — so Adobe's reference decoder reads our marks too. The id is drawn before the Overhype
   (`finishImage` takes it), marked into the canvas pixels before the JPEG is encoded, and then stamped
   in the metadata like any other picture. Two renders of one recipe are therefore the same drawing
-  with different marks; the live render of an unbaked meme reuses its earlier record when the bytes
-  come out identical, so a meme viewed a thousand times has one record. Measured for #912: the mark
-  is invisible (43.7 dB PSNR, largest change 20 of 255), costs about 0.2–0.5 s per meme, and survives
+  with different marks; the live render of an unbaked Overhype reuses its earlier record when the bytes
+  come out identical, so an Overhype viewed a thousand times has one record. Measured for #912: the mark
+  is invisible (43.7 dB PSNR, largest change 20 of 255), costs about 0.2–0.5 s per Overhype, and survives
   recompression, resizing to a thumbnail, WebP, repeated forwarding, an 8% trim, losing a quarter of
   one side, a blur, and a screenshot (bars are cut away); it does not survive losing the bottom third.
   The marker loads at start-up (about 140 MB of memory); the reader loads on the first trace (about
@@ -369,7 +369,7 @@ and member uploads (`userImageUpload.ts`,
   returned, its seed and safety flags (`snapshot.vendorResponse`); and a content fingerprint of every
   reference picture the request named, since the request names one only by a link that expires
   (`snapshot.referenceImages`, `artifacts/api-server/src/lib/provenance/vendorContext.ts`; one that could not be read says why).
-  A meme: the words drawn and which of them in the name's colour (`captionRuns`), the fact template
+  An Overhype: the words drawn and which of them in the name's colour (`captionRuns`), the fact template
   they came from, the identity, the style options, the layout, and its photo as the source record.
   Everything else that shapes a picture is code at the recorded commit — fonts, the drawing, the
   JPEG quality, the watermark models (pinned by hash), the library versions (the lockfile). What no
@@ -390,7 +390,7 @@ and member uploads (`userImageUpload.ts`,
   in dev; an unversioned run says so.
 - **Engine output is saved and served under its true format** — the
   `ai-bg-v2/` and `comparison/` keys take the sniffed extension, and
-  `/memes/ai-user/image` serves the stored content type.
+  `/overhypes/ai-user/image` serves the stored content type.
 - **The trace:** admin **Trace an image** (`/admin/trace`, API
   `/api/admin/provenance/trace`, `/trace-image` and `/images/:id`, admin-only) reads only
   records (a live row only finds a record), resolves the image links the admin
@@ -398,7 +398,7 @@ and member uploads (`userImageUpload.ts`,
   "legacy path, settings not recorded". Given the picture itself (a file, dropped or pasted),
   it tries all three of the id stamped in the metadata, the exact hash of the bytes, and the
   watermark, and shows every record any of them found and what each said — so a stamp and a
-  watermark that disagree are both on screen. A record of a member's meme or
+  watermark that disagree are both on screen. A record of a member's Overhype or
   upload offers **Take down**, the admin takedown described in
   `accounts-and-auth.md`, *Content a member deletes from My content*.
 
@@ -434,8 +434,8 @@ Runtime Compiled Prompt Preview reduces its sample name the same way, so it
 shows the prompt a render sends (#693). The engine-comparison panels
 (`comparison/runs.ts`) still compile with the full sample name. This is a **render-time reducer only**,
 not a new profile storage bound: `validators/personalName.ts` remains the
-sole source of truth for what a user may store, and the composited meme
-**caption** (`createMemeRecord.ts`) independently uses the full stored
+sole source of truth for what a user may store, and the composited Overhype
+**caption** (`createOverhypeRecord.ts`) independently uses the full stored
 display name, untouched.
 
 **An invalid/inactive/over-budget style is a typed rejection, never a silent
@@ -673,7 +673,7 @@ legacy AI-background generator (`fact_ai_meme_backfill`) is removed: its
 route, its queue, its handler and its scheduling lane are gone (fact lifecycle
 3.2d), and migration 0169 (3.2e) deleted the jobs left on its queue and
 dropped its scene prompts (`facts.ai_scene_prompts`) and status column. The
-pictures it stored stay in `facts.ai_meme_images`, which nothing writes or
+pictures it stored stay in `facts.legacy_ai_images`, which nothing writes or
 serves since launch Phase 7, increment 2: a member's AI picture is delivered as
 their own `user_ai_images` row (`lib/memberPictures/settlement.ts`) and is
 never added to a fact's gallery.
@@ -995,7 +995,7 @@ out of the schema. A gag with a blank scene can't be
 saved (`fact_gags_*_scene_nonempty`), and a fact can't go live, or stay live,
 without an approved gag (`CONCEPT_MISSING` on first-time production approval;
 `GAG_REQUIRED` on a refresh promotion that would leave none). Rationale: the
-image engines need a concrete scene to make a meme.
+image engines need a concrete scene to make an Overhype.
 
 ## Candidate Visual Concepts
 
@@ -1274,7 +1274,7 @@ single-channel:
 ## Render policy and readable text
 
 **There is NO blanket "no readable text" rule** — do not reintroduce one. The
-compiler always emits only the **narrow** overlay-text exclusion (no baked meme
+compiler always emits only the **narrow** overlay-text exclusion (no baked Overhype
 captions, fact text, hashtags, watermarks, real logos/brand marks — the mandatory
 forbidden set). In-world text (signs, TV titles, scoreboards, UI, numbers/symbols)
 is governed by the `supportingText` policy mode

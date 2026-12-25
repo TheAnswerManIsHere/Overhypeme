@@ -1,5 +1,5 @@
 /**
- * @purpose Server upload pipeline (processAndStoreUserUpload) for the meme and avatar variants. In order: the body must be the photo's bytes; the type, size, header and photo-confirmation checks cost nothing to fail; a HEIC then takes one of the converter's two slots or is refused at once as busy; the daily allowance is counted once; a meme's PNG or HEIC is converted to JPEG (a PNG turned upright, a HEIC in a worker thread) and every meme is stored as JPEG with its embedded data cut out and its picture data kept as sent, while an avatar, opened at the type check like a meme, is re-encoded in its own format so nothing embedded in it is kept; then the moderation scans run on the stored bytes (an avatar's on the bytes as sent), and the stored bytes are stored (avatar public, meme private) and recorded in upload_image_metadata. On any refusal it has already written the response.
+ * @purpose Server upload pipeline (processAndStoreUserUpload) for the Overhype and avatar variants. In order: the body must be the photo's bytes; the type, size, header and photo-confirmation checks cost nothing to fail; a HEIC then takes one of the converter's two slots or is refused at once as busy; the daily allowance is counted once; an Overhype's PNG or HEIC is converted to JPEG (a PNG turned upright, a HEIC in a worker thread) and every Overhype is stored as JPEG with its embedded data cut out and its picture data kept as sent, while an avatar, opened at the type check like an Overhype, is re-encoded in its own format so nothing embedded in it is kept; then the moderation scans run on the stored bytes (an avatar's on the bytes as sent), and the stored bytes are stored (avatar public, Overhype private) and recorded in upload_image_metadata. On any refusal it has already written the response.
  * @subsystem studio
  */
 import { ipFromRequest } from "./transientRenderLog";
@@ -34,7 +34,7 @@ import { displayedSize, isUnderMinimum, measureImageBytes, photoTooSmallBody } f
 /**
  * Unified user-image upload pipeline.
  *
- * All user image uploads (meme backgrounds, profile photos, AI reference photos,
+ * All user image uploads (Overhype backgrounds, profile photos, AI reference photos,
  * video frames, …) flow through `processAndStoreUserUpload` so CSAM/NSFW
  * scanning, rate limiting, GCS storage, ACL, and metadata persistence are
  * applied identically every time. Future upload surfaces should call this
@@ -56,13 +56,13 @@ export const LOW_RES_THRESHOLD_PX = parseEnvInt("LOW_RES_THRESHOLD_PX", 1500, 1)
 const MAX_UPLOAD_BYTES = MAX_UPLOAD_SIZE_MB * 1024 * 1024;
 
 /**
- * What a meme upload may claim to be, and the format `sharp` must read in its
+ * What an Overhype upload may claim to be, and the format `sharp` must read in its
  * bytes for that claim to hold. Whatever arrives is stored as JPEG: a PNG or a
  * HEIC is converted on this server, so the browser's own conversion is an
  * optimisation, not a requirement (plan PLAN_PHASE7_IMAGE_OFFERING.md §7).
  */
 type ConvertedFormat = { format: "png" | "heif"; label: string };
-const MEME_ACCEPTED_TYPES = new Map<string, { format: "jpeg"; label: string } | ConvertedFormat>([
+const OVERHYPE_ACCEPTED_TYPES = new Map<string, { format: "jpeg"; label: string } | ConvertedFormat>([
   ["image/jpeg", { format: "jpeg", label: "JPEG" }],
   ["image/png", { format: "png", label: "PNG" }],
   ["image/heic", { format: "heif", label: "HEIC" }],
@@ -100,7 +100,7 @@ const EXT_BY_CONTENT_TYPE: Record<string, string> = {
   "image/gif": "gif",
 };
 
-export type UploadVariant = "meme" | "avatar";
+export type UploadVariant = "overhype" | "avatar";
 
 export interface ProcessAndStoreUploadOptions {
   variant: UploadVariant;
@@ -147,15 +147,15 @@ function tooLarge(res: Response): null {
 
 /**
  * What the cheap checks decided about an upload, before anything is counted
- * or converted: a meme's claimed type (and, for a PNG or HEIC, that its header
+ * or converted: an Overhype's claimed type (and, for a PNG or HEIC, that its header
  * reads as that type within the pixel cap), or an avatar's declared type.
  */
 type ScreenedUpload =
-  | { variant: "meme"; claimed: { format: "jpeg"; label: string } | ConvertedFormat }
+  | { variant: "overhype"; claimed: { format: "jpeg"; label: string } | ConvertedFormat }
   | { variant: "avatar"; format: AvatarFormat; animated: boolean };
 
 /**
- * The checks that cost nothing to fail: the type, the size, and for a meme
+ * The checks that cost nothing to fail: the type, the size, and for an Overhype
  * that its header reads as the type it claims. They run before the daily
  * allowance is counted, so a file refused here does not use one up. Sends the
  * response and returns null on refusal.
@@ -173,7 +173,7 @@ async function screenUpload(
       res.status(400).json(memberRefusal("Only JPEG, PNG, WebP, or GIF images are accepted"));
       return null;
     }
-    // The bytes are opened, as a meme photo's are: a file that is not the
+    // The bytes are opened, as an Overhype photo's are: a file that is not the
     // image its type claims is refused here, before anything is counted.
     const label = format === "jpeg" ? "JPEG" : format === "webp" ? "WebP" : format.toUpperCase();
     let meta: Awaited<ReturnType<ReturnType<typeof sharp>["metadata"]>>;
@@ -198,7 +198,7 @@ async function screenUpload(
     if (tooSmall(res, meta)) return null;
     return { variant: "avatar", format, animated: pages > 1 };
   }
-  const claimed = MEME_ACCEPTED_TYPES.get(contentType);
+  const claimed = OVERHYPE_ACCEPTED_TYPES.get(contentType);
   if (!claimed) {
     res.status(415).json(memberRefusal("Only JPEG, PNG or HEIC uploads are accepted."));
     return null;
@@ -217,7 +217,7 @@ async function screenUpload(
     return null;
   }
   if (tooSmall(res, meta)) return null;
-  return { variant: "meme", claimed };
+  return { variant: "overhype", claimed };
 }
 
 /** Refuse a photo under the minimum, from the header already read; true when refused. */
@@ -306,7 +306,7 @@ async function reencodeAvatar(
 }
 
 /**
- * Cut a meme JPEG's embedded data out, keeping its picture data as sent
+ * Cut an Overhype JPEG's embedded data out, keeping its picture data as sent
  * (#1744). Returns null, with the response written, when its segments
  * cannot be walked.
  */
@@ -320,7 +320,7 @@ function stripEmbeddedData(req: Request, res: Response, jpeg: Buffer): Buffer | 
 }
 
 /**
- * Read the width and height of the JPEG every meme upload is stored as,
+ * Read the width and height of the JPEG every Overhype upload is stored as,
  * converted or not. Sends the response and returns null on refusal.
  */
 async function probeStoredJpeg(
@@ -631,7 +631,7 @@ export async function processAndStoreUserUpload(
     sendRefusal(res, refusal);
     return null;
   }
-  const claimed = screened.variant === "meme" ? screened.claimed : null;
+  const claimed = screened.variant === "overhype" ? screened.claimed : null;
 
   // Every upload needs a safety check. One that cannot run is refused here,
   // before the photo uses a place in the daily allowance (Issue #2071).
@@ -653,10 +653,10 @@ export async function processAndStoreUserUpload(
 
   let storedBytes: Buffer;
   let storedContentType: string;
-  let convertedMeme = false;
-  // A meme is scanned as the JPEG it arrived as, or was converted to, before
+  let convertedOverhype = false;
+  // An Overhype is scanned as the JPEG it arrived as, or was converted to, before
   // its embedded data is cut out (#1744), as before that change.
-  let memeScanBytes: Buffer | null = null;
+  let overhypeScanBytes: Buffer | null = null;
   let probed: UploadImageMetadata;
   try {
     // Counted once, here, for every upload that reaches it.
@@ -684,16 +684,16 @@ export async function processAndStoreUserUpload(
         if (converted.length > MAX_UPLOAD_BYTES) return tooLarge(res);
         jpeg = converted;
       }
-      // Nothing embedded in a meme photo is kept (#1744): its location, camera
+      // Nothing embedded in an Overhype photo is kept (#1744): its location, camera
       // data and the rest are cut out, while the picture data is copied as
       // sent, so every pixel survives; only the orientation tag stays.
       const stripped = stripEmbeddedData(req, res, jpeg);
       if (!stripped) return null;
-      // Every meme upload, converted or not, passes the same JPEG check.
+      // Every Overhype upload, converted or not, passes the same JPEG check.
       const meta = await probeStoredJpeg(req, res, stripped);
       if (!meta) return null;
-      convertedMeme = jpeg !== buffer;
-      memeScanBytes = jpeg;
+      convertedOverhype = jpeg !== buffer;
+      overhypeScanBytes = jpeg;
       storedBytes = stripped;
       storedContentType = "image/jpeg";
       probed = meta;
@@ -701,7 +701,7 @@ export async function processAndStoreUserUpload(
   } finally {
     heicSlot?.release();
   }
-  const converted = screened.variant === "avatar" ? storedBytes !== buffer : convertedMeme;
+  const converted = screened.variant === "avatar" ? storedBytes !== buffer : convertedOverhype;
 
   // The photo's address is chosen now, so its confirmation can be recorded
   // against it before the moderation scans send the bytes anywhere: an upload
@@ -720,10 +720,10 @@ export async function processAndStoreUserUpload(
   // A profile photo is scanned as the member sent it, as it always was: the
   // known-file match, the scan hash that intimate-image copy matching and the
   // refused-photo identity read, and the classifier all see the original,
-  // while only its re-encoding is stored (#1716). A meme is scanned as the
+  // while only its re-encoding is stored (#1716). An Overhype is scanned as the
   // JPEG it arrived as or was converted to, while only that JPEG with its
   // embedded data cut out is stored (#1744).
-  const scannedBytes = screened.variant === "avatar" ? buffer : memeScanBytes ?? storedBytes;
+  const scannedBytes = screened.variant === "avatar" ? buffer : overhypeScanBytes ?? storedBytes;
   const layer1 = await runLayer1Moderation(req, res, scannedBytes, storedContentType);
   if (layer1.state === "rejected") return null;
 
@@ -805,13 +805,13 @@ export async function heicForFraming(
     return null;
   }
   const claimedType = (typeof contentType === "string" ? contentType : "").split(";")[0]!.trim().toLowerCase();
-  if (MEME_ACCEPTED_TYPES.get(claimedType)?.format !== "heif") {
+  if (OVERHYPE_ACCEPTED_TYPES.get(claimedType)?.format !== "heif") {
     res.status(415).json(memberRefusal("Only HEIC photos are accepted."));
     return null;
   }
   // The same type, size, pixel and minimum-size checks as an upload.
-  const screened = await screenUpload(req, res, body, claimedType, "meme");
-  if (!screened || screened.variant !== "meme" || screened.claimed.format === "jpeg") return null;
+  const screened = await screenUpload(req, res, body, claimedType, "overhype");
+  if (!screened || screened.variant !== "overhype" || screened.claimed.format === "jpeg") return null;
 
   // The slot before the count, so a member told "busy" loses nothing.
   const slot = reserveOrRefuse(res);

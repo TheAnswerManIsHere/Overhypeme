@@ -21,9 +21,9 @@ import { insertLiveFact } from "@workspace/db/live-fact-fixture";
 import { buildPlaceholderFactEnrichment, buildPlaceholderGag } from "@workspace/api-zod";
 
 import renderRouter from "../routes/render.js";
-import { composeMeme } from "../lib/memeComposite.js";
+import { composeOverhype } from "../lib/overhypeComposite.js";
 import { stampImage } from "../lib/provenance/imageFile.js";
-import memesRouter from "../routes/memes.js";
+import overhypesRouter from "../routes/overhypes.js";
 import { authMiddleware } from "../middlewares/authMiddleware.js";
 import { createSession, type SessionData } from "../lib/auth.js";
 import { photoBackgrounds } from "./helpers/photoBackground.js";
@@ -37,7 +37,7 @@ function makeApp(): Express {
   app.use(express.json());
   app.use(authMiddleware);
   app.use(renderRouter);
-  app.use(memesRouter);
+  app.use(overhypesRouter);
   return app;
 }
 
@@ -384,7 +384,7 @@ describe("Phase 4 — composite identity across endpoints", () => {
       imageSource: photo, aspectRatio: "landscape" as const, framingTransform: null,
     };
     for (const [res, rec] of [[previewRes, preview], [downloadRes, download]] as const) {
-      const drawn = await composeMeme(input, { watermarkId: rec.id });
+      const drawn = await composeOverhype(input, { watermarkId: rec.id });
       assert.ok((res.body as Buffer).equals(stampImage(drawn.buffer, { id: rec.id, engine: null })!), `the ${rec.kind} is the composition marked with record ${rec.id}`);
     }
   });

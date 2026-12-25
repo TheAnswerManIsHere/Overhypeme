@@ -1,5 +1,5 @@
 /**
- * @purpose The buttons of a meme's page and an AI Image's page (plan docs/plans/PLAN_ITEM_PAGES.md), drawn from the one decision in `itemActions`: one primary, at most one next step under it, and, for its maker only, Download, a "What now?" box, the public/private switch and Delete as a quiet link with one in-place confirmation. Each page supplies its own operations.
+ * @purpose The buttons of an Overhype's page and an AI Image's page (plan docs/plans/PLAN_ITEM_PAGES.md), drawn from the one decision in `itemActions`: one primary, at most one next step under it, and, for its maker only, Download, a "What now?" box, the public/private switch and Delete as a quiet link with one in-place confirmation. Each page supplies its own operations.
  * @subsystem public-site
  */
 import { useState, type ReactNode } from "react";
@@ -9,8 +9,8 @@ import { Button } from "@/components/ui/Button";
 import { PausedWhenReadOnly } from "@/components/PausedWhenReadOnly";
 import { FREE_SIGN_UP_LINE } from "@/lib/makeSignup";
 import { MakeYourOwnButton } from "@/components/loop/MakeYourOwnButton";
-import { VisibilityToggle } from "@/components/meme-builder/parts/VisibilityToggle";
-import type { VisibilityCopy } from "@/components/meme-builder/copy";
+import { VisibilityToggle } from "@/components/overhype-builder/parts/VisibilityToggle";
+import type { VisibilityCopy } from "@/components/overhype-builder/copy";
 import { DeleteConfirmDialog } from "@/components/ui/DeleteConfirmDialog";
 import { ITEM_NOUN } from "@/lib/itemNoun";
 import { MainButtons } from "@/components/layout/MainButtons";
@@ -36,15 +36,15 @@ export interface MakerControls {
 }
 
 interface Props {
-  prefix: "meme" | "ai-image";
+  prefix: "overhype" | "ai-image";
   actions: ItemActions;
-  /** Make your own's destination; null while it is not known (the meme's fact still loading, or gone). */
+  /** Make your own's destination; null while it is not known (the Overhype's fact still loading, or gone). */
   makeHref: string | null;
   onShare: () => void;
   /** The maker's "Make it public to share": the visibility change, nothing else. */
   onMakePublic: () => void;
   onTurnIntoOverhype?: () => void;
-  /** "Overhype it"'s destination; null hides it (the meme's fact is not available). */
+  /** "Overhype it"'s destination; null hides it (the Overhype's fact is not available). */
   overhypeItHref?: string | null;
   busy: boolean;
   maker?: MakerControls;
@@ -123,9 +123,9 @@ export function ItemActionsPanel({ prefix, actions, makeHref, onShare, onMakePub
 }
 
 /** The stored kind behind each page's test-id prefix. */
-const KIND_OF = { meme: "meme", "ai-image": "ai_image" } as const;
+const KIND_OF = { overhype: "overhype", "ai-image": "ai_image" } as const;
 
-function MakerExtras({ prefix, busy, visibilitySwitch, whatNow, onDownload, isPublic, canMakePrivate, onSetPublic, onRequestUpgrade, visibilityCopy, onDelete, moreControls }: MakerControls & { prefix: "meme" | "ai-image"; busy: boolean; visibilitySwitch: boolean }) {
+function MakerExtras({ prefix, busy, visibilitySwitch, whatNow, onDownload, isPublic, canMakePrivate, onSetPublic, onRequestUpgrade, visibilityCopy, onDelete, moreControls }: MakerControls & { prefix: "overhype" | "ai-image"; busy: boolean; visibilitySwitch: boolean }) {
   const [confirming, setConfirming] = useState(false);
   return (
     <div className="space-y-4 pt-2 md:pt-0" data-testid={`${prefix}-owner`}>

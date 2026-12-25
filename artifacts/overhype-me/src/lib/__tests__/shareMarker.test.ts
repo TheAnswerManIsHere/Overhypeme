@@ -21,7 +21,7 @@ describe("reportShareOpen", () => {
   afterEach(() => { vi.unstubAllGlobals(); });
 
   it("sends one beacon per session and removes the marker", () => {
-    window.history.replaceState(null, "", "/m/abc?s=1");
+    window.history.replaceState(null, "", "/o/abc?s=1");
     reportShareOpen();
     expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(window.location.search).toBe("");

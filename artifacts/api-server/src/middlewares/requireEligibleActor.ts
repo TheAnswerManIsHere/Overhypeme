@@ -171,7 +171,7 @@ export const MUTATING_GETS: readonly RouteKey[] = [
 /** Routes that take a member's photo, which also require an adult date of birth (plan S12). */
 export const ADULT_ONLY: readonly RouteKey[] = [
   "POST /storage/upload-avatar",
-  "POST /storage/upload-meme",
+  "POST /storage/upload-overhype",
   "POST /storage/prepare-heic",
 ];
 

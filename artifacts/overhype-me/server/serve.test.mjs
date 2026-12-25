@@ -52,7 +52,7 @@ describe("the published web server", () => {
   });
 
   it("answers an in-app address with index.html, so navigation and deep links work", async () => {
-    for (const p of ["/facts/12", "/facts/12/memes", "/m/some-slug", "/admin/help/rate-limits", "/profile/"]) {
+    for (const p of ["/facts/12", "/facts/12/overhypes", "/o/some-slug", "/admin/help/rate-limits", "/profile/"]) {
       const res = await fetch(`${base}${p}`);
       expect(res.status, p).toBe(200);
       expect(await res.text(), p).toContain("<title>app</title>");
@@ -88,7 +88,7 @@ describe("the published web server", () => {
   });
 
   it("never gives the page, an unhashed file, or a missing file a lifetime, so a new build shows on the next load", async () => {
-    for (const p of ["/", "/index.html", "/m/some-slug", "/assets/index-abc.js", "/fonts/inter.woff2", "/favicon.svg", "/unavailable"]) {
+    for (const p of ["/", "/index.html", "/o/some-slug", "/assets/index-abc.js", "/fonts/inter.woff2", "/favicon.svg", "/unavailable"]) {
       const res = await fetch(`${base}${p}`);
       expect(res.headers.get("cache-control"), p).toBe("private");
     }

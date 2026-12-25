@@ -21,7 +21,7 @@ import express, { type Express } from "express";
 import request from "supertest";
 
 import { db } from "@workspace/db";
-import { usersTable, asyncJobsTable, memesTable, factsTable, emailAddressTokensTable, emailSuppressionsTable } from "@workspace/db/schema";
+import { usersTable, asyncJobsTable, overhypesTable, factsTable, emailAddressTokensTable, emailSuppressionsTable } from "@workspace/db/schema";
 import { eq, like, sql, and } from "drizzle-orm";
 
 type EmailJobPayload = { to: string; subject: string; text: string; html?: string | null; kind?: string | null };
@@ -317,37 +317,37 @@ describe("POST /share/invite", () => {
   });
 });
 
-describe("POST /share/invite — a meme's or an AI Image's link (launch Phase 6, increment 2)", () => {
-  const MEME_SLUG = `trsm${randomUUID().replace(/-/g, "").slice(0, 10)}`;
+describe("POST /share/invite — an Overhype's or an AI Image's link (launch Phase 6, increment 2)", () => {
+  const OVERHYPE_SLUG = `trsm${randomUUID().replace(/-/g, "").slice(0, 10)}`;
   const PRIVATE_SLUG = `trsp${randomUUID().replace(/-/g, "").slice(0, 10)}`;
   let factId = 0;
   before(async () => {
     factId = (await insertLiveFact({ text: `${USER_PREFIX}invite fact ${randomUUID()}`, enrichment: buildPlaceholderFactEnrichment() }, buildPlaceholderGag())).id;
     const owner = await createTestUser("Owner");
-    for (const [slug, isPublic] of [[MEME_SLUG, true], [PRIVATE_SLUG, false]] as const) {
-      await db.insert(memesTable).values({ factId, templateId: "action", imageUrl: `/api/memes/${slug}/image`, permalinkSlug: slug, createdById: owner, isPublic, renderedFactText: "x", aspectRatio: "square" });
+    for (const [slug, isPublic] of [[OVERHYPE_SLUG, true], [PRIVATE_SLUG, false]] as const) {
+      await db.insert(overhypesTable).values({ factId, templateId: "action", imageUrl: `/api/overhypes/${slug}/image`, permalinkSlug: slug, createdById: owner, isPublic, renderedFactText: "x", aspectRatio: "square" });
     }
   });
   after(async () => {
-    await db.delete(memesTable).where(eq(memesTable.factId, factId));
+    await db.delete(overhypesTable).where(eq(overhypesTable.factId, factId));
     await db.delete(factsTable).where(eq(factsTable.id, factId));
   });
   beforeEach(() => __resetShareInviteGuardsForTests());
 
-  it("sends a public meme with no recipient name, on our own address, with no personalisation", async () => {
+  it("sends a public Overhype with no recipient name, on our own address, with no personalisation", async () => {
     const { recipientName: _omit, ...body } = validBody();
-    const res = await request(makeApp()).post("/share/invite").send({ ...body, shareUrl: `https://evil.example/m/${MEME_SLUG}?displayName=X#frag` });
+    const res = await request(makeApp()).post("/share/invite").send({ ...body, shareUrl: `https://evil.example/o/${OVERHYPE_SLUG}?displayName=X#frag` });
     assert.equal(res.status, 200);
     const [row] = await db.select().from(asyncJobsTable).where(whereEmailTo(body.recipientEmail));
     const mail = emailPayload(row!);
     assert.match(mail.subject, /sent you a meme on Overhype\.me/);
-    assert.match(mail.text, new RegExp(`https://[^/\\s]+/m/${MEME_SLUG}\\?s=1&utm_source=email`), "the permalink on our address, only the share marker and the mail tagging added");
+    assert.match(mail.text, new RegExp(`https://[^/\\s]+/o/${OVERHYPE_SLUG}\\?s=1&utm_source=email`), "the permalink on our address, only the share marker and the mail tagging added");
     assert.doesNotMatch(mail.text, /evil\.example|displayName|#frag/);
   });
 
-  it("refuses someone else's private meme exactly as it refuses a link to no page", async () => {
-    const res = await request(makeApp()).post("/share/invite").send({ ...validBody(), shareUrl: `https://x.example/m/${PRIVATE_SLUG}` });
-    const missing = await request(makeApp()).post("/share/invite").send({ ...validBody(), shareUrl: `https://x.example/m/trsnothere` });
+  it("refuses someone else's private Overhype exactly as it refuses a link to no page", async () => {
+    const res = await request(makeApp()).post("/share/invite").send({ ...validBody(), shareUrl: `https://x.example/o/${PRIVATE_SLUG}` });
+    const missing = await request(makeApp()).post("/share/invite").send({ ...validBody(), shareUrl: `https://x.example/o/trsnothere` });
     assert.equal(res.status, 400);
     assert.deepEqual(res.body, missing.body);
   });

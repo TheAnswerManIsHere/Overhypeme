@@ -29,7 +29,7 @@ function answer(status: number, body: unknown) {
   return Promise.resolve(new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } }));
 }
 
-const OPEN = { reference: "R-2A", kind: "meme", removedOn: "2026-12-03T20:00:00Z", what: "https://overhype.me/m/abc", work: "My lighthouse photograph", open: true };
+const OPEN = { reference: "R-2A", kind: "overhype", removedOn: "2026-12-03T20:00:00Z", what: "https://overhype.me/o/abc", work: "My lighthouse photograph", open: true };
 
 describe("CounterNotice", () => {
   it("takes the token from the fragment only", () => {
@@ -83,7 +83,7 @@ describe("CounterNotice", () => {
     const sent = JSON.parse(String(fetchMock.mock.calls[1][1].body));
     expect(sent).toEqual({
       token: "tok-123", name: "Poster Person", email: "poster@example.com", address: "2 Side St, Shelbyville", phone: "555-0199",
-      signature: "Poster Person", material: "https://overhype.me/m/abc", mistake: true, jurisdiction: true, service: true,
+      signature: "Poster Person", material: "https://overhype.me/o/abc", mistake: true, jurisdiction: true, service: true,
     });
   });
 });

@@ -226,11 +226,11 @@ describe("GET /facts/:factId", () => {
   it("a fact's detail no longer sends the fact's shared AI gallery (launch Phase 7, increment 2: a member's picture is their own)", async () => {
     const userId = await createTestUser();
     const rootId = await insertFact("root-no-ai-gallery", { submittedById: userId });
-    await db.update(factsTable).set({ aiMemeImages: { neutral: ["n1.png"], male: [], female: [] } }).where(eq(factsTable.id, rootId));
+    await db.update(factsTable).set({ legacyAiImages: { neutral: ["n1.png"], male: [], female: [] } }).where(eq(factsTable.id, rootId));
 
     const res = await request(makeApp()).get(`/facts/${rootId}`);
     assert.equal(res.status, 200);
-    assert.equal(res.body.aiMemeImages, undefined);
+    assert.equal(res.body.legacyAiImages, undefined);
   });
 });
 

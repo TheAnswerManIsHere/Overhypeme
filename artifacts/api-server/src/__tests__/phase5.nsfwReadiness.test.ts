@@ -17,7 +17,7 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 
 describe("the NSFW opt-in is withdrawn (T8)", () => {
   it("every classifier call is told false, whatever an account's old column holds", () => {
-    // Every caller (the upload; the legacy meme generator's call went with it,
+    // Every caller (the upload; the legacy Overhype generator's call went with it,
     // compiler review, Phase 2) passes a literal false; no code outside the
     // classifier module reads the column any more.
     const src = path.resolve(here, "..");
@@ -40,7 +40,7 @@ describe("the NSFW opt-in is withdrawn (T8)", () => {
 
 describe("0121: audience, adult verification and the beta overlay, all dormant", () => {
   it("content defaults to the general audience, and only general or adult is accepted", async () => {
-    for (const table of ["facts", "memes", "user_ai_images"]) {
+    for (const table of ["facts", "overhypes", "user_ai_images"]) {
       const { rows } = await db.execute<{ column_default: string; is_nullable: string }>(sql`
         SELECT column_default, is_nullable FROM information_schema.columns
         WHERE table_schema = 'public' AND table_name = ${table} AND column_name = 'audience'`);

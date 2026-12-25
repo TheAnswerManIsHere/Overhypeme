@@ -26,15 +26,15 @@ test("on a phone, a tile's Made with AI is whole and readable, and its Private i
     const shape = /e2e-tile-(landscape|portrait|square)/.exec(route.request().url())![1]!;
     return route.fulfill({ status: 200, contentType: "image/png", body: fs.readFileSync(path.join(FIXTURES, `tile-${shape}.png`)) });
   });
-  await page.route(/\/api\/users\/me\/memes(\?.*)?$/, (route) => route.fulfill({ json: {
-    memes: SHAPES.map((shape, i) => ({
-      id: 99100 + i, factId: 1, templateId: "t", imageUrl: `/api/memes/e2e-tile-${shape}/image`, permalinkSlug: `e2e-tile-${shape}`, isPublic: shape !== "portrait",
+  await page.route(/\/api\/users\/me\/overhypes(\?.*)?$/, (route) => route.fulfill({ json: {
+    overhypes: SHAPES.map((shape, i) => ({
+      id: 99100 + i, factId: 1, templateId: "t", imageUrl: `/api/overhypes/e2e-tile-${shape}/image`, permalinkSlug: `e2e-tile-${shape}`, isPublic: shape !== "portrait",
       createdAt: NOW, originalWidth: 1, originalHeight: 1, uploadFileSizeBytes: 1, madeWithAi: true, ...NO_REACTIONS, viewerOwns: true,
     })),
     nextCursor: null,
   } }));
-  await page.goto("/library?tab=memes");
-  const tiles = page.getByTestId("owner-tile-meme");
+  await page.goto("/library?tab=overhypes");
+  const tiles = page.getByTestId("owner-tile-overhype");
   await expect(tiles).toHaveCount(3);
   await expect.poll(() => page.getByTestId("tile-picture").evaluateAll((imgs) => imgs.every((img) => (img as HTMLImageElement).naturalWidth > 0)), "the pictures load").toBe(true);
 
@@ -48,7 +48,7 @@ test("on a phone, a tile's Made with AI is whole and readable, and its Private i
   const [mark, menu] = [await boxOf(hidden), await boxOf(tiles.filter({ has: hidden }).getByTestId("tile-menu"))];
   expect(mark.x + mark.width, "Private ends before the menu button").toBeLessThanOrEqual(menu.x);
 
-  saveShot("tiles-memes-phone", await page.screenshot({ fullPage: true }), {
-    doc: DOC, step: "capture", shows: "My Memes at phone width: three shapes drawn whole (orange edges uncut), Share and Made with AI on each, Private on the private one, clear of its menu button",
+  saveShot("tiles-overhypes-phone", await page.screenshot({ fullPage: true }), {
+    doc: DOC, step: "capture", shows: "My Overhypes at phone width: three shapes drawn whole (orange edges uncut), Share and Made with AI on each, Private on the private one, clear of its menu button",
   });
 });

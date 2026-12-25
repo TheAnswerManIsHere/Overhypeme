@@ -131,7 +131,7 @@ describe("one failed run never makes a task overdue", () => {
     // Every other task there runs on the shared scheduler, whose rules the
     // tests below drive; a hand-rolled timer would carry its own copy of them.
     const index = readFileSync(join(SRC, "index.ts"), "utf8");
-    assert.equal(index.match(/\bsetTimeout\(/g)?.length, 2, "index.ts: the meme-bake backfill and the exit safety timer only");
+    assert.equal(index.match(/\bsetTimeout\(/g)?.length, 2, "index.ts: the Overhype-bake backfill and the exit safety timer only");
     assert.ok(!/setInterval\(/.test(index));
     const membership = readFileSync(join(SRC, "lib/membershipSchedules.ts"), "utf8");
     assert.ok(!/set(?:Timeout|Interval)\(/.test(membership), "the grace sweep must run on the shared scheduler");

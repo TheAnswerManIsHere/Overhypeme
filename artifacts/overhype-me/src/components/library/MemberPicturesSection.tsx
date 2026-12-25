@@ -31,7 +31,7 @@ export function MemberPicturesSection({ drawing, recentlyFailed, list, empty, ch
   if (drawing.length === 0 && recentlyFailed.length === 0 && !list.isLoading && !list.isError && !hasItems) return <>{empty ?? null}</>;
   return (
     <div data-testid="my-ai-pictures">
-      <p className="text-sm text-muted-foreground mb-6">You, a friend or your pet, drawn into a fact by AI. Open one to turn it into a meme, or share it from its tile.</p>
+      <p className="text-sm text-muted-foreground mb-6">You, a friend or your pet, drawn into a fact by AI. Open one to turn it into an Overhype, or share it from its tile.</p>
       {(drawing.length > 0 || recentlyFailed.length > 0) && (
         // Each one still drawing, or failed, is a tile that opens its progress page (F12; Phase 17, increment 4).
         <ul className="mb-4 grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4" aria-live="polite" data-testid="my-ai-pictures-in-progress">

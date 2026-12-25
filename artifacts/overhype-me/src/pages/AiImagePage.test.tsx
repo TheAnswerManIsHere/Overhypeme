@@ -14,7 +14,7 @@ import AiImagePage from "./AiImagePage";
 let user: { id: string } | null = { id: "owner-1" };
 vi.mock("@workspace/replit-auth-web", () => ({ useAuth: () => ({ user, isAuthenticated: !!user, status: "resolved" }) }));
 vi.mock("@/components/layout/Layout", () => ({ Layout: ({ children }: { children: React.ReactNode }) => <>{children}</> }));
-vi.mock("@/components/share/MemeShareModal", () => ({ MemeShareModal: () => null }));
+vi.mock("@/components/share/OverhypeShareModal", () => ({ OverhypeShareModal: () => null }));
 const { toastSpy } = vi.hoisted(() => ({ toastSpy: vi.fn() }));
 vi.mock("@/hooks/use-toast", () => ({ useToast: () => ({ toast: toastSpy }) }));
 vi.mock("@/components/reactions/ReactionRow", () => ({ ReactionRow: () => <div data-testid="reaction-row" /> }));
@@ -109,7 +109,7 @@ describe("an AI Image's own page", () => {
     const { invalidated } = renderAt("/i/rex01", (url, init) =>
       init?.method === "PATCH" ? ok({ isPublic: JSON.parse(String(init.body)).isPublic }) : ok({ ...owned, isPublic, canMakePrivate }));
     void invalidated;
-    const privateBtn = await screen.findByTestId("meme-visibility-private");
+    const privateBtn = await screen.findByTestId("overhype-visibility-private");
     expect(privateBtn.getAttribute("aria-pressed")).toBe(privatePressed);
     expect(!!screen.queryByText(/only you/i)).toBe(helper);
   });
@@ -120,16 +120,16 @@ describe("an AI Image's own page", () => {
       calls.push({ url, init });
       return init?.method === "PATCH" ? ok({ isPublic: true }) : ok({ ...owned, isPublic: false, canMakePrivate: false });
     });
-    fireEvent.click(await screen.findByTestId("meme-visibility-private"));
+    fireEvent.click(await screen.findByTestId("overhype-visibility-private"));
     expect(screen.queryByTestId("unified-upgrade-modal")).toBeNull();
     expect(calls.some((c) => c.init?.method === "PATCH")).toBe(false);
-    fireEvent.click(screen.getByTestId("meme-visibility-public"));
+    fireEvent.click(screen.getByTestId("overhype-visibility-public"));
     await waitFor(() => expect(calls.find((c) => c.init?.method === "PATCH")?.init?.body).toBe(JSON.stringify({ isPublic: true })));
   });
 
-  it("a public Overhype's owner without the entitlement: Private sells making AI Images private again, never memes (David, 2026-12-11)", async () => {
+  it("a public Overhype's owner without the entitlement: Private sells making AI Images private again, never Overhypes (David, 2026-12-11)", async () => {
     renderAt("/i/rex01", () => ok({ ...owned, isPublic: true, canMakePrivate: false }));
-    fireEvent.click(await screen.findByTestId("meme-visibility-private"));
+    fireEvent.click(await screen.findByTestId("overhype-visibility-private"));
     await screen.findByTestId("unified-upgrade-modal");
     const headline = screen.getByRole("heading").textContent ?? "";
     expect(headline).toMatch(/go legendary to make your ai images private again/i);
@@ -208,7 +208,7 @@ describe("an AI Image's page — who sees which buttons", () => {
     const share = await screen.findByTestId("ai-image-share");
     const turn = screen.getByTestId("ai-image-turn-into-overhype");
     expect(turn.compareDocumentPosition(share) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    for (const id of ["ai-image-download", "meme-visibility", "ai-image-delete", "ai-image-what-now"]) expect(screen.getByTestId(id)).toBeTruthy();
+    for (const id of ["ai-image-download", "overhype-visibility", "ai-image-delete", "ai-image-what-now"]) expect(screen.getByTestId(id)).toBeTruthy();
     expect(screen.queryByTestId("ai-image-make-public")).toBeNull();
   });
 

@@ -5,7 +5,7 @@ import { usersTable } from "./auth";
 import { factsTable } from "./facts";
 
 /**
- * Tracks every AI-generated meme background image per user.
+ * Tracks every AI-generated Overhype background image per user.
  * Used to enforce the paid storage limit (1000 images total per user,
  * combining both AI-generated images and uploaded photos).
  */
@@ -35,7 +35,7 @@ export const userAiImagesTable = pgTable("user_ai_images", {
   /**
    * An AI Image's permalink, `/i/:slug` (migration 0177, plan
    * PLAN_PHASE7_OVERHYPES.md §2): set on every member picture, NULL on other
-   * image types. Same alphabet and length as a meme's.
+   * image types. Same alphabet and length as an Overhype's.
    */
   permalinkSlug: varchar("permalink_slug", { length: 16 }),
   /** Whether others may open the AI Image (migration 0177). Private unless chosen otherwise (Q23: 1). */
@@ -44,7 +44,7 @@ export const userAiImagesTable = pgTable("user_ai_images", {
    * The marked copy every member and public read serves (migration 0181, plan
    * PLAN_OVERHYPE_WHO_2.md): "Made with AI" and, unless removed (Q41),
    * "overhype.me", drawn in. `storagePath` stays the untouched engine original,
-   * read only by the meme renderer and admin provenance. NULL on rows made
+   * read only by the Overhype renderer and admin provenance. NULL on rows made
    * before it, which serve the original.
    */
   markedPath: text("marked_path"),

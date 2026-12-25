@@ -12,7 +12,7 @@ export type AskPhotoConfirmation = (kind: PhotoConfirmationKind) => Promise<stri
 
 export const PHOTO_CONFIRMATION_HEADER = "X-Photo-Confirmation";
 
-const UPLOAD_PATH = /\/api\/storage\/upload-(meme|avatar)(\?|$)/;
+const UPLOAD_PATH = /\/api\/storage\/upload-(overhype|avatar)(\?|$)/;
 const CONFIRM_PATH = "/api/users/me/uploads/confirm";
 
 function urlOf(input: RequestInfo | URL): string {

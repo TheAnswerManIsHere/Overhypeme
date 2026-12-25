@@ -55,7 +55,7 @@ const redrawn = (page: Page) => page.evaluate(() => new Promise<void>((done) => 
 
 type Session = Awaited<ReturnType<BrowserContext["storageState"]>>;
 
-test.describe("Meme builder caption position sliders (Issue #1260)", () => {
+test.describe("Overhype builder caption position sliders (Issue #1260)", () => {
   // A builder is for members: signed out, it opens Create account (Issue
   // #1731, version 3). One sign-in for the file, its session reused: an
   // account may sign in 30 times in 15 minutes, and the shard's other specs
@@ -74,7 +74,7 @@ test.describe("Meme builder caption position sliders (Issue #1260)", () => {
     await page.setViewportSize({ width: 1180, height: 820 });
     await seedIdentity(page, "David Franklin", "he/him");
     await stubPublicFacts(page, { facts: [factDetail({ id: 1260, text: FACT_TEXT })] });
-    await page.goto("/facts/1260/meme");
+    await page.goto("/facts/1260/overhype");
     await expect(page.locator('canvas[aria-label="Overhype preview"]')).toHaveAttribute("data-caption-font-status", "ready");
     await page.getByTestId("aspect-portrait").click();
     await page.getByTestId("adjust-text-trigger").click();

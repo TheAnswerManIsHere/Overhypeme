@@ -3,9 +3,9 @@
  * docs/plans/PLAN_PHASE18_SEED.md, "The Seed progress report";
  * lib/seedProgress.ts). A fact counts only when it is approved, by an account
  * that joined through a roster invite and is not an admin, with every offered
- * gag's male example approved and at least one meme. Fixtures prove that none
+ * gag's male example approved and at least one Overhype. Fixtures prove that none
  * of these counts: a fact by an admin; by an uninvited account; by an invited
- * account not on the roster; without its example; without a meme.
+ * account not on the roster; without its example; without an Overhype.
  */
 import { describe, it, before, after } from "node:test";
 import assert from "node:assert/strict";
@@ -20,7 +20,7 @@ import {
   factGagsTable,
   factsTable,
   imagePromptAttemptsTable,
-  memesTable,
+  overhypesTable,
   seedInvitesTable,
   usersTable,
 } from "@workspace/db/schema";
@@ -57,17 +57,17 @@ async function joinedInvite(userId: string): Promise<number> {
   return row!.id;
 }
 
-/** A live fact by `submitter`, with its male example approved and a meme, unless told otherwise. */
-async function fact(submitter: string, opts: { example?: boolean; meme?: boolean } = {}): Promise<number> {
+/** A live fact by `submitter`, with its male example approved and an Overhype, unless told otherwise. */
+async function fact(submitter: string, opts: { example?: boolean; overhype?: boolean } = {}): Promise<number> {
   const content = scene("{NAME} poses.");
   const f = await insertLiveFact({ text: `{NAME} counts ${randomUUID().slice(0, 6)}`, submittedById: submitter, enrichment: buildPlaceholderFactEnrichment() }, content);
   factIds.push(f.id);
   if (opts.example !== false) await giveExampleSet(f.id, f.gags[0]!.id, content, "approved");
-  if (opts.meme !== false) {
+  if (opts.overhype !== false) {
     const slug = `${PREFIX}${randomUUID().slice(0, 8)}`;
-    await db.insert(memesTable).values({
+    await db.insert(overhypesTable).values({
       factId: f.id, templateId: "photo_upload", renderedFactText: "t", createdById: submitter,
-      permalinkSlug: slug, imageUrl: `/api/memes/${slug}/image`, isPublic: true,
+      permalinkSlug: slug, imageUrl: `/api/overhypes/${slug}/image`, isPublic: true,
     });
   }
   return f.id;
@@ -79,7 +79,7 @@ describe("the Seed progress report", () => {
   let byUninvited: number;
   let offRoster: number;
   let noExample: number;
-  let noMeme: number;
+  let noOverhype: number;
   let notApproved: number;
   let roster: number[];
   let member: string;
@@ -96,7 +96,7 @@ describe("the Seed progress report", () => {
 
     counted = await fact(member);
     noExample = await fact(member, { example: false });
-    noMeme = await fact(member, { meme: false });
+    noOverhype = await fact(member, { overhype: false });
     byAdmin = await fact(admin);
     byUninvited = await fact(uninvited);
     offRoster = await fact(invitedElsewhere);
@@ -109,7 +109,7 @@ describe("the Seed progress report", () => {
     if (factIds.length) {
       const attempts = db.select({ id: imagePromptAttemptsTable.id }).from(imagePromptAttemptsTable).where(inArray(imagePromptAttemptsTable.factId, factIds));
       await db.delete(exampleFaceMasksTable).where(inArray(exampleFaceMasksTable.attemptId, attempts));
-      await db.delete(memesTable).where(inArray(memesTable.factId, factIds));
+      await db.delete(overhypesTable).where(inArray(overhypesTable.factId, factIds));
       await db.update(factsTable).set({ isActive: false }).where(inArray(factsTable.id, factIds));
       const gags = db.select({ id: factGagsTable.id }).from(factGagsTable).where(inArray(factGagsTable.factId, factIds));
       await db.update(factGagsTable).set({ removedAt: new Date() }).where(inArray(factGagsTable.factId, factIds));
@@ -139,33 +139,33 @@ describe("the Seed progress report", () => {
     assert.ok(!all.includes(offRoster), "an invited account off the roster is not the roster's");
   });
 
-  it("says what a roster member's fact still lacks: the example, the meme, the approval", async () => {
+  it("says what a roster member's fact still lacks: the example, the Overhype, the approval", async () => {
     const report = await seedProgress(roster);
     const missing = (id: number) => report.notYet.find((f) => f.factId === id)?.missing;
     assert.deepEqual(missing(noExample), ["gag_example"]);
-    assert.deepEqual(missing(noMeme), ["meme"]);
-    assert.deepEqual(missing(notApproved), ["not_approved", "gag_example", "meme"]);
+    assert.deepEqual(missing(noOverhype), ["overhype"]);
+    assert.deepEqual(missing(notApproved), ["not_approved", "gag_example", "overhype"]);
   });
 
-  it("a deleted meme does not count", async () => {
-    await db.update(memesTable).set({ deletedAt: new Date() }).where(inArray(memesTable.factId, [counted]));
+  it("a deleted Overhype does not count", async () => {
+    await db.update(overhypesTable).set({ deletedAt: new Date() }).where(inArray(overhypesTable.factId, [counted]));
     try {
       const report = await seedProgress(roster);
       assert.equal(report.counted, 0);
-      assert.deepEqual(report.notYet.find((f) => f.factId === counted)?.missing, ["meme"]);
+      assert.deepEqual(report.notYet.find((f) => f.factId === counted)?.missing, ["overhype"]);
     } finally {
-      await db.update(memesTable).set({ deletedAt: null }).where(inArray(memesTable.factId, [counted]));
+      await db.update(overhypesTable).set({ deletedAt: null }).where(inArray(overhypesTable.factId, [counted]));
     }
   });
 
-  it("a meme whose maker's account is being deleted does not count, and cancelling the deletion restores it (PR #1810 round 1)", async () => {
+  it("an Overhype whose maker's account is being deleted does not count, and cancelling the deletion restores it (PR #1810 round 1)", async () => {
     await db.execute(sql`
       INSERT INTO account_deletion_requests (user_id, requested_at, purge_after, requested_by, stage)
       VALUES (${member}, now(), now() + interval '14 days', 'self', 'accepted')`);
     try {
       const leaving = await seedProgress(roster);
       assert.equal(leaving.counted, 0);
-      assert.deepEqual(leaving.notYet.find((f) => f.factId === counted)?.missing, ["meme"]);
+      assert.deepEqual(leaving.notYet.find((f) => f.factId === counted)?.missing, ["overhype"]);
       await db.execute(sql`UPDATE account_deletion_requests SET cancelled_at = now() WHERE user_id = ${member}`);
       const kept = await seedProgress(roster);
       assert.deepEqual(kept.facts.map((f) => f.factId), [counted]);

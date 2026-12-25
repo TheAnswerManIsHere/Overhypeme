@@ -65,7 +65,7 @@ beforeEach(() => {
   localStorage.clear();
   sessionStorage.clear();
   vi.stubGlobal("ResizeObserver", class { observe() {} disconnect() {} });
-  vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ memes: [], images: [], uploads: [], nextCursor: null }))));
+  vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ overhypes: [], images: [], uploads: [], nextCursor: null }))));
 });
 afterEach(() => { cleanup(); __resetReadOnlyNoticeForTests(); vi.unstubAllGlobals(); });
 
@@ -88,8 +88,8 @@ describe("while the site is read-only", () => {
 
   it("a making page's button is grayed out", () => {
     pause(true);
-    show(<MakeBar label="Make my meme" onPress={() => {}} reason={null} />);
-    expect(paused(screen.getByText("Make my meme"))).toBe(true);
+    show(<MakeBar label="Make my Overhype" onPress={() => {}} reason={null} />);
+    expect(paused(screen.getByText("Make my Overhype"))).toBe(true);
   });
 
   it("the Library's Submit a fact is grayed out", async () => {
@@ -101,7 +101,7 @@ describe("while the site is read-only", () => {
   it.each([["wide", false], ["phone", true]])("a picture's menu grays out Delete and not Download, on a %s screen", (_name, phone) => {
     vi.stubGlobal("matchMedia", () => ({ matches: phone, addEventListener() {}, removeEventListener() {} }));
     pause(true);
-    show(<ImageCard src="/x.png" alt="Meme" onDownload={() => {}} onDelete={() => {}} deleteKind="meme" />);
+    show(<ImageCard src="/x.png" alt="Overhype" onDownload={() => {}} onDelete={() => {}} deleteKind="overhype" />);
     fireEvent.click(screen.getByTestId("tile-menu"));
     // Only the phone's sheet has a Cancel of its own.
     expect(screen.queryByRole("menuitem", { name: /cancel/i }) !== null).toBe(phone);

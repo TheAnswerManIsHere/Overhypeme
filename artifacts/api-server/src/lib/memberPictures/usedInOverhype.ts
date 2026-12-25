@@ -24,7 +24,7 @@ export async function reconcileUsedInOverhype(): Promise<number> {
   const set = await db.execute(sql`
     UPDATE user_ai_images i SET used_in_overhype_at = m.first_at
       FROM (SELECT image_source->>'aiImageId' AS image_id, min(created_at) AS first_at
-              FROM memes WHERE image_source->>'type' = 'ai_picture' GROUP BY 1) m
+              FROM overhypes WHERE image_source->>'type' = 'ai_picture' GROUP BY 1) m
      WHERE m.image_id = i.id::text AND i.image_type = ${MEMBER_PICTURE_IMAGE_TYPE} AND i.used_in_overhype_at IS NULL`);
   return set.rowCount ?? 0;
 }

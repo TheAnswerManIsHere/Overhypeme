@@ -156,8 +156,8 @@ export const QUEUE_COST_KIND: Record<string, CostKind | null> = {
   image_generation: "review_render",
   photo_subject_check: "photo_check",
   picture_enlargement: "picture_enlargement",
-  // Redrawing a meme from its maxed source (PLAN_PHASE17_MEME_MAXIT.md D5) makes no AI call.
-  meme_enlargement: null,
+  // Redrawing an Overhype from its maxed source (PLAN_PHASE17_MEME_MAXIT.md D5) makes no AI call.
+  overhype_enlargement: null,
   comparison_prepare: "engine_comparison",
   comparison_render: "engine_comparison",
   fact_visual_concepts: "visual_concepts",

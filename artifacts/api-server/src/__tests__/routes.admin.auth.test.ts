@@ -283,8 +283,8 @@ describe("admin bulk backfill routes", () => {
     adminApp = buildTestApp({ kind: "authenticated", userId: id }, adminRouter);
   });
 
-  it("the retired AI-meme backfill route is gone", async () => {
-    const res = await request(adminApp).post("/api/admin/facts/backfill-ai-memes");
+  it("the retired AI-overhype backfill route is gone", async () => {
+    const res = await request(adminApp).post("/api/admin/facts/backfill-ai-overhypes");
     assert.equal(res.status, 404);
   });
 });

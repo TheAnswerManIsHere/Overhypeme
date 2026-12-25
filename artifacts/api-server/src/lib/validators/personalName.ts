@@ -181,8 +181,8 @@ export async function sanitizeAndValidatePronouns(raw: unknown): Promise<NameVal
 export const PRONOUN_WORD_CAP_UPPER_BOUND = 80;
 
 /**
- * The pronoun pipeline with an explicit per-word cap, synchronous. The meme
- * request schema uses it with `PRONOUN_WORD_CAP_UPPER_BOUND`, so a meme accepts
+ * The pronoun pipeline with an explicit per-word cap, synchronous. The Overhype
+ * request schema uses it with `PRONOUN_WORD_CAP_UPPER_BOUND`, so an Overhype accepts
  * any pronouns the account accepts (identity-flow Phase 2).
  */
 export function sanitizePronounsWithCap(raw: unknown, maxCharsPerWord: number): NameValidationResult {

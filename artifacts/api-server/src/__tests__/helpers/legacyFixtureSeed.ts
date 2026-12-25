@@ -119,7 +119,7 @@ const [duplicateReview] = await db.insert(t.pendingReviewsTable).values({
 
 // Both image pipelines' shared references (Astra rounds 2–3).
 const legacyBackground = `/objects/${aiBackgroundKey(activeFact!.id, "male", "zqxkey1", "png")}`;
-await db.update(t.factsTable).set({ aiMemeImages: { male: [legacyBackground, ""], female: [], neutral: [] } }).where(sql`id = ${activeFact!.id}`);
+await db.update(t.factsTable).set({ legacyAiImages: { male: [legacyBackground, ""], female: [], neutral: [] } }).where(sql`id = ${activeFact!.id}`);
 
 const [hashtag] = await db.insert(t.hashtagsTable).values({ name: "zqxprivatetag", factCount: 1 }).returning({ id: t.hashtagsTable.id });
 const [keptTag] = await db.insert(t.hashtagsTable).values({ name: "infinity", factCount: 1 }).returning({ id: t.hashtagsTable.id });
@@ -192,7 +192,7 @@ const [userAttempt] = await db.insert(t.imagePromptAttemptsTable).values({
 }).returning({ id: t.imagePromptAttemptsTable.id });
 const newerPath = `/objects/ai-bg-v2/${activeFact!.id}/${userAttempt!.id}-1767000000000.png`;
 await db.update(t.imagePromptAttemptsTable).set({ generatedImageObjectPath: newerPath }).where(sql`id = ${userAttempt!.id}`);
-await db.update(t.factsTable).set({ aiMemeImages: { male: [legacyBackground, "", newerPath], female: [], neutral: [] } }).where(sql`id = ${activeFact!.id}`);
+await db.update(t.factsTable).set({ legacyAiImages: { male: [legacyBackground, "", newerPath], female: [], neutral: [] } }).where(sql`id = ${activeFact!.id}`);
 await db.insert(t.userAiImagesTable).values([
   { userId, factId: activeFact!.id, gender: "male", storagePath: legacyBackground, imageType: "generic" },
   { userId, factId: activeFact!.id, gender: "male", storagePath: newerPath, imageType: "reference" },
@@ -213,7 +213,7 @@ const [staleRender] = await db.insert(t.imagePromptAttemptsTable).values(reviewR
 const reviewRenderPath = `/objects/ai-bg-v2/${activeFact!.id}/${currentRender!.id}-1767000000001.png`;
 await db.update(t.imagePromptAttemptsTable).set({ generatedImageObjectPath: reviewRenderPath }).where(sql`id = ${currentRender!.id}`);
 
-// Uploads: a meme upload, a profile photo, an Arachnid match (excluded), and the newer pipeline's lineage row.
+// Uploads: an Overhype upload, a profile photo, an Arachnid match (excluded), and the newer pipeline's lineage row.
 const uploadPath = `/objects/${uploadKey(randomUUID(), "jpg")}`;
 const profilePath = `/objects/${uploadKey(randomUUID(), "jpg")}`;
 const matchedPath = `/objects/${uploadKey(randomUUID(), "jpg")}`;
@@ -227,24 +227,24 @@ await db.insert(t.uploadImageMetadataTable).values([
 // The form the product stores (routes/users.ts:326 strips it back off).
 await db.update(t.usersTable).set({ profileImageUrl: `/api/storage${profilePath}` }).where(sql`id = ${userId}`);
 
-// Memes: a legacy composite, an upload recipe, a stock recipe, a quarantined one (excluded).
-const meme = (slug: string, extra: Record<string, unknown>) => ({
-  factId: activeFact!.id, templateId: "classic", imageUrl: `/api/memes/${slug}/image`, permalinkSlug: slug, createdById: userId,
+// Overhypes: a legacy composite, an upload recipe, a stock recipe, a quarantined one (excluded).
+const overhype = (slug: string, extra: Record<string, unknown>) => ({
+  factId: activeFact!.id, templateId: "classic", imageUrl: `/api/overhypes/${slug}/image`, permalinkSlug: slug, createdById: userId,
   textOptions: { topText: S.caption, bottomText: "", fontSize: 40, color: "#ffffff" },
   renderedFactText: `${S.userFirstName} counted to infinity, twice, and the second time it was backwards.`,
   ...extra,
 });
-const [legacyMeme] = await db.insert(t.memesTable).values(meme("LegacySlug01", {})).returning({ id: t.memesTable.id });
-await db.insert(t.memesTable).values(meme("UploadSlug01", { imageSource: { type: "upload", uploadKey: uploadPath }, isPublic: false }));
-await db.insert(t.memesTable).values(meme("StockSlug001", { imageSource: { type: "stock", pexelsPhotoId: 777, photoUrl: S.photoUrl, photographerName: S.stockPhotographer } }));
-const [quarantined] = await db.insert(t.memesTable).values(meme("QuarantSlug1", { status: "quarantined", quarantineReason: S.quarantineReason })).returning({ id: t.memesTable.id });
-await db.insert(t.quarantinedMemesTable).values({ memeId: quarantined!.id, userId, evidenceObjectPath: S.quarantineEvidence, source: "arachnid" });
+const [legacyOverhype] = await db.insert(t.overhypesTable).values(overhype("LegacySlug01", {})).returning({ id: t.overhypesTable.id });
+await db.insert(t.overhypesTable).values(overhype("UploadSlug01", { imageSource: { type: "upload", uploadKey: uploadPath }, isPublic: false }));
+await db.insert(t.overhypesTable).values(overhype("StockSlug001", { imageSource: { type: "stock", pexelsPhotoId: 777, photoUrl: S.photoUrl, photographerName: S.stockPhotographer } }));
+const [quarantined] = await db.insert(t.overhypesTable).values(overhype("QuarantSlug1", { status: "quarantined", quarantineReason: S.quarantineReason })).returning({ id: t.overhypesTable.id });
+await db.insert(t.quarantinedOverhypesTable).values({ overhypeId: quarantined!.id, userId, evidenceObjectPath: S.quarantineEvidence, source: "arachnid" });
 await db.insert(t.ncmecReportsTable).values({ matchSource: "arachnid", evidenceUri: S.ncmecEvidence, userId });
 // As the current schema holds them: a set (0223). The committed fixture's older
 // single reaction_type is the loader's other path (load.ts).
 await db.insert(t.reactionsTable).values([
-  { userId, targetType: "meme", targetId: legacyMeme!.id, reactionTypes: ["love"] },
-  { userId, targetType: "meme", targetId: quarantined!.id, reactionTypes: ["love"] },
+  { userId, targetType: "overhype", targetId: legacyOverhype!.id, reactionTypes: ["love"] },
+  { userId, targetType: "overhype", targetId: quarantined!.id, reactionTypes: ["love"] },
 ]);
 
 await db.insert(t.commentsTable).values({ factId: activeFact!.id, authorId: userId, text: S.comment, status: "rejected", flagReason: S.flagReason });

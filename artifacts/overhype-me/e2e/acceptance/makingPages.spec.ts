@@ -11,12 +11,12 @@
  */
 import type { Page } from "@playwright/test";
 import { expect as baseExpect, obligation, test } from "./fixture";
-import { factDetail, factSummary, json, memeDetail, stubPublicFacts } from "../helpers/apiStubs";
+import { factDetail, factSummary, json, overhypeDetail, stubPublicFacts } from "../helpers/apiStubs";
 import { boxOf } from "../helpers/box";
 import { seedIdentity } from "../helpers/identity";
 import { navigateInApp, startSentryFeedback } from "../helpers/sentryFeedback";
 import {
-  COMPUTER, FACT, PAGES, PHONE, SIDEWAYS, SMALL_PHONE, SOON, closePage, expectCueAllAlong, expectCues, footCue, gag, makeIt, makeMeme, memePage, open, aiImagePage, pageY,
+  COMPUTER, FACT, PAGES, PHONE, SIDEWAYS, SMALL_PHONE, SOON, closePage, expectCueAllAlong, expectCues, footCue, gag, makeIt, makeOverhype, overhypePage, open, aiImagePage, pageY,
   picture, preview, scrollerOf, serveMaking, signIn, swipe, swipeAt, tappableAcross, toFoot,
 } from "./makingPagesKit";
 
@@ -187,7 +187,7 @@ test("each making page has one scroll, the page's own, with none of the fact pag
         await open(page, address);
         await furniture(page, false, `${name} at ${screen.width}`);
         await page.waitForTimeout(1_500); // the fact page starts its own reads when idle
-        expect(stubs.asked.filter((a) => /\/(memes|related|comments)\?/.test(a)), `${name}: nothing of the fact page runs`).toEqual([]);
+        expect(stubs.asked.filter((a) => /\/(overhypes|related|comments)\?/.test(a)), `${name}: nothing of the fact page runs`).toEqual([]);
         await expect(id(page, "hero-fact-card"), `${name}: no fact card behind it`).toHaveCount(0);
         if (screen === COMPUTER) {
           await closePage(page).click();
@@ -220,7 +220,7 @@ const atRest = (page: Page) => page.evaluate(() => new Promise<void>((done) => {
 test("in the meme builder a swipe up or down moves the page even when it starts on a slider or on a preview that cannot move that way", async ({ page }) => {
   await signIn(page);
   await serveMaking(page, { photos: [[1280, 720]] });
-  await open(page, memePage);
+  await open(page, overhypePage);
   await photo(page).click();
   await adjustText(page).click();
   const slider = page.getByRole("slider").nth(1);
@@ -259,7 +259,7 @@ test("X on either page goes to the fact, and the unfinished work is there on com
   test.setTimeout(90_000);
   await signIn(page);
   await serveMaking(page);
-  // The Overhype page first: the lock reads a test's first obligation step, and the meme builder has an X already.
+  // The Overhype page first: the lock reads a test's first obligation step, and the Overhype builder has an X already.
   for (const { name, address } of [...PAGES].reverse()) {
     await open(page, address);
     await id(page, "aspect-square").click();
@@ -280,12 +280,12 @@ test("the top row, the preview and the make button stay put while everything els
   await obligation("PI-5", async () => {
     for (const { name, address, make } of PAGES) {
       await open(page, address);
-      const meme = address === memePage;
-      const locked = [closePage(page), make(page), ...(meme ? [preview(page)] : [])];
+      const overhype = address === overhypePage;
+      const locked = [closePage(page), make(page), ...(overhype ? [preview(page)] : [])];
       const at = async () => Promise.all(locked.map(async (l) => { const b = await boxOf(l); return [Math.round(b.x), Math.round(b.y)]; }));
       const before = await at();
       // Who can see it is asked once, in the caption step (PLAN_ONE_BUILDER.md, PI-3).
-      const visibility = meme ? await boxOf(id(page, "meme-visibility-public")) : null;
+      const visibility = overhype ? await boxOf(id(page, "overhype-visibility-public")) : null;
       const watermark = await boxOf(id(page, "watermark-checkbox-input"));
       // More below: a fade and an arrow over the button.
       await expect.poll(() => footCue(page, make(page)), `${name}: there is more below`).toEqual({ arrow: true, fade: true });
@@ -293,11 +293,11 @@ test("the top row, the preview and the make button stay put while everything els
       const moved = await pageY(page);
       expect(moved).toBeGreaterThan(50);
       expect(await at(), `${name}: the locked parts have not moved`).toEqual(before);
-      if (visibility) expect(Math.round((await boxOf(id(page, "meme-visibility-public"))).y), "Public or Private scrolls").toBeLessThan(Math.round(visibility.y));
+      if (visibility) expect(Math.round((await boxOf(id(page, "overhype-visibility-public"))).y), "Public or Private scrolls").toBeLessThan(Math.round(visibility.y));
       expect(Math.round((await boxOf(id(page, "watermark-checkbox-input"))).y), "the watermark scrolls").toBeLessThan(Math.round(watermark.y));
 await expect.poll(() => footCue(page, make(page)), `${name}: nothing more at the end`).toEqual({ arrow: false, fade: false });
       // Every control, reached by Tab from the top, is between the locked parts, and has a name.
-      if (meme) await adjustText(page).click();
+      if (overhype) await adjustText(page).click();
       const roof = Math.max(...(await Promise.all(locked.filter((l) => l !== locked[1]).map((l) => boxOf(l)))).map((x) => x.y + x.height));
       const floor = (await boxOf(make(page))).y;
       // From the page's first stop: with nothing focused, a browser goes on from what was last clicked.
@@ -320,12 +320,12 @@ await expect.poll(() => footCue(page, make(page)), `${name}: nothing more at the
         if (f.top < roof - 1 || f.bottom > floor + 1) hidden.push(`${f.what} (${Math.round(f.top)} to ${Math.round(f.bottom)}, open space ${Math.round(roof)} to ${Math.round(floor)})`);
       }
       // Down the whole form, not a part of it.
-      for (const must of [meme ? "caption-who-me" : "ai-picture-who-me", "aspect-landscape", ...(meme ? ["meme-visibility-public"] : []), "watermark-checkbox-input"]) {
+      for (const must of [overhype ? "caption-who-me" : "ai-picture-who-me", "aspect-landscape", ...(overhype ? ["overhype-visibility-public"] : []), "watermark-checkbox-input"]) {
         const there = [...visited].some((v) => v === must || (must === "aspect-landscape" && v.startsWith("aspect-")));
         expect(there, `${name}: Tab reaches ${must} (it went: ${[...visited].join(", ")})`).toBe(true);
       }
       expect(hidden, `${name}: controls under a locked part`).toEqual([]);
-      if (meme) for (const label of [/split position/i, /font size/i, /top position/i, /bottom position/i]) {
+      if (overhype) for (const label of [/split position/i, /font size/i, /top position/i, /bottom position/i]) {
         const slider = page.getByRole("slider", { name: label });
         await expect(slider, `the ${label.source} slider has its name`).toHaveCount(1);
         await slider.focus();
@@ -342,7 +342,7 @@ await expect.poll(() => footCue(page, make(page)), `${name}: nothing more at the
 
 /** The button's own explanation, as a screen reader is given it, seen beside it. */
 async function reasonOf(page: Page, words: RegExp): Promise<void> {
-  const button = makeMeme(page);
+  const button = makeOverhype(page);
   await expect(button).toBeDisabled();
   const text = await button.evaluateHandle((el) => {
     const holder = el.closest("[aria-describedby]") ?? el;
@@ -360,17 +360,17 @@ async function reasonOf(page: Page, words: RegExp): Promise<void> {
 test("while Make my meme cannot be pressed one line beside it says why, and the line goes when it can", async ({ page }) => {
   await signIn(page);
   const stubs = await serveMaking(page, { photos: [] });
-  await page.goto(memePage);
-  await expect(makeMeme(page)).toBeVisible();
+  await page.goto(overhypePage);
+  await expect(makeOverhype(page)).toBeVisible();
   await obligation("PI-6", async () => {
     await reasonOf(page, /photo/i);
     stubs.set({ photos: [[800, 1200]] });
     await page.reload();
-    await expect(makeMeme(page)).toBeEnabled();
+    await expect(makeOverhype(page)).toBeEnabled();
     await id(page, "caption-who-someone").click();
     await reasonOf(page, /name/i);
     await id(page, "caption-someone-name").fill("Sam");
-    await expect(makeMeme(page)).toBeEnabled();
+    await expect(makeOverhype(page)).toBeEnabled();
     await expect(page.getByText(/to make (your|the) (meme|overhype)/i)).toHaveCount(0);
   });
 });
@@ -439,7 +439,7 @@ test.describe("on a first visit", () => {
 test("Drag the photo to reposition shows only when the photo can move in the chosen layout", async ({ page }) => {
   await signIn(page);
   await serveMaking(page, { photos: [[1280, 720], [1000, 1000], [900, 1600]] });
-  await open(page, memePage);
+  await open(page, overhypePage);
   const line = page.getByText(/drag the photo to reposition/i);
   const canMove: Array<[number, string, boolean]> = [
     [0, "landscape", false], [0, "square", true], [1, "square", false], [1, "landscape", true], [2, "portrait", false], [2, "square", true], [2, "landscape", true],
@@ -488,14 +488,14 @@ test("signed out, every make button goes to Create account without passing throu
   await seedIdentity(page);
   const seen = await watchAddresses(page);
   await serveMaking(page);
-  await page.route(/\/api\/memes\/shared-one(\?.*)?$/, (r) => json(r, memeDetail({ id: 1, factId: FACT, permalinkSlug: "shared-one", factText: "Alex out-lifted the forklift." })));
-  await page.route(/\/api\/memes\/shared-one\/image/, (r) => r.fulfill({ status: 200, contentType: "image/svg+xml", body: picture(1200, 630) }));
+  await page.route(/\/api\/overhypes\/shared-one(\?.*)?$/, (r) => json(r, overhypeDetail({ id: 1, factId: FACT, permalinkSlug: "shared-one", factText: "Alex out-lifted the forklift." })));
+  await page.route(/\/api\/overhypes\/shared-one\/image/, (r) => r.fulfill({ status: 200, contentType: "image/svg+xml", body: picture(1200, 630) }));
   const card = page.locator(`[data-testid="hero-fact-card"][data-fact-id="${FACT}"]`);
-  const ways: Array<[string, string, "meme" | "ai-image", () => Promise<void>]> = [
+  const ways: Array<[string, string, "overhype" | "ai-image", () => Promise<void>]> = [
     ["a card's Overhype me", "/goat", "ai-image", async () => { await id(page, "fact-card-overhype").first().click(); }],
     ["the button under a card's comments", "/goat", "ai-image", async () => { await card.getByTitle("Comments").click(); await page.getByRole("button", { name: /make an overhype of this/i }).click(); }],
     ["the fact page's Overhype me", `/facts/${FACT}`, "ai-image", async () => { await id(page, "fact-overhype-me").click(); }],
-    ["a shared meme's Make your own", "/m/shared-one", "meme", async () => { await page.getByRole("link", { name: /make your own/i }).first().click(); }],
+    ["a shared Overhype's Make your own", "/o/shared-one", "overhype", async () => { await page.getByRole("link", { name: /make your own/i }).first().click(); }],
   ];
   await obligation("PI-10", async () => {
     for (const [what, from, kind, press] of ways) {
@@ -523,21 +523,21 @@ test("the making pages' own addresses still work, with what they name, and signe
     await expect(id(page, "ai-picture-who-someone")).toHaveAttribute("aria-checked", "true");
     await page.goto(`${aiImagePage}?attempt=5`);
     await expect(id(page, "ai-picture-drawing-progress")).toBeVisible();
-    for (const [address, reason] of [[memePage, /to make your own meme/i], [`${aiImagePage}?who=someone`, /to create an overhype/i]] as const) {
+    for (const [address, reason] of [[overhypePage, /to make your own overhype/i], [`${aiImagePage}?who=someone`, /to create an overhype/i]] as const) {
       await visitor.goto(address);
       await visitor.waitForURL((u) => u.pathname === "/signup" && u.searchParams.get("from") === address);
       await expect(visitor.getByText(reason)).toBeVisible();
     }
     // Signing in there returns to it.
-    await visitor.goto(memePage);
+    await visitor.goto(overhypePage);
     await visitor.waitForURL((u) => u.pathname === "/signup");
     const { FREE_ACCOUNT, TEST_ACCOUNT_PASSWORD } = await import("../helpers/testAccounts");
     await visitor.getByRole("tab", { name: /sign in/i }).click();
     await visitor.getByPlaceholder("your@email.com").fill(FREE_ACCOUNT.email);
     await visitor.getByPlaceholder("Enter your password").fill(TEST_ACCOUNT_PASSWORD);
     await visitor.locator('[type="submit"]').click();
-    await visitor.waitForURL((u) => u.pathname === memePage);
-    await expect(makeMeme(visitor)).toBeVisible();
+    await visitor.waitForURL((u) => u.pathname === overhypePage);
+    await expect(makeOverhype(visitor)).toBeVisible();
   });
   await other.close();
 });
@@ -550,8 +550,8 @@ test("signed out, asking to Overhype a fact with nothing to draw says so and off
       await page.goto(from);
       await id(page, button).first().click();
       await expect(id(page, "ai-picture-not-ready"), `from ${from}`).toBeVisible();
-      await id(page, "ai-picture-not-ready-make-meme").click();
-      await page.waitForURL((u) => u.pathname === "/signup" && u.searchParams.get("from") === memePage);
+      await id(page, "ai-picture-not-ready-make-overhype").click();
+      await page.waitForURL((u) => u.pathname === "/signup" && u.searchParams.get("from") === overhypePage);
     }
   });
 });
@@ -565,12 +565,12 @@ test("the preview is beside the controls where it was, stays in view as the page
   await obligation("MNC-5", async () => {
     for (const [screen, layout] of [[COMPUTER, "wide"], [SIDEWAYS, "wide"], [PHONE, "stacked"], [{ width: 820, height: 1180 }, "stacked"]] as const) {
       await page.setViewportSize(screen);
-      await open(page, memePage);
+      await open(page, overhypePage);
       await expect(page.locator(`[data-layout="${layout}"]`), `${screen.width} by ${screen.height}`).toBeVisible();
       if (layout !== "wide") continue;
       await adjustText(page).click();
       const before = await boxOf(preview(page));
-      const make = await boxOf(makeMeme(page));
+      const make = await boxOf(makeOverhype(page));
       expect(before.x + before.width, "the preview is beside the button").toBeLessThanOrEqual(make.x + 1);
       // The wheel, over the controls.
       await page.mouse.move(make.x + make.width / 2, screen.height / 2);
@@ -578,10 +578,10 @@ test("the preview is beside the controls where it was, stays in view as the page
       await page.mouse.wheel(0, 260);
       await expect.poll(async () => (await boxOf(id(page, "aspect-square"))).y, "the controls scroll").toBeLessThan(row.y - 100);
       expect(Math.round((await boxOf(preview(page))).y), "the preview has not moved").toBe(Math.round(before.y));
-      await expect(makeMeme(page)).toBeInViewport({ ratio: 1 });
+      await expect(makeOverhype(page)).toBeInViewport({ ratio: 1 });
     }
     await page.setViewportSize(PHONE);
-    await open(page, memePage);
+    await open(page, overhypePage);
     await id(page, "aspect-square").click();
     await adjustText(page).click();
     await id(page, "caption-who-someone").click();
@@ -611,7 +611,7 @@ test("Someone Else in the meme builder asks for pronouns only when the fact's wo
       ["{NAME} {doesn't|don't} sleep.", true],
     ] as const) {
       text = words;
-      await page.goto(memePage);
+      await page.goto(overhypePage);
       await id(page, "caption-who-someone").click();
       await expect(id(page, "caption-someone-name")).toBeVisible();
       await expect(id(page, "caption-someone-pronouns"), words).toHaveCount(asks ? 1 : 0);
@@ -693,7 +693,7 @@ test("two tabs keep their own name and photo, and going on to another fact witho
   const chosen = async (p: Page, n: number) => { await expect(photo(p, n), `photo ${n + 1} is the one chosen`).toHaveClass(/border-primary/); };
   await obligation("MNC-8", async () => {
     for (const { address } of PAGES) {
-      const [who, name, me] = address === memePage ? ["caption-who-someone", "caption-someone-name", "caption-who-me"] : ["ai-picture-who-someone", "ai-picture-someone-name", "ai-picture-who-me"];
+      const [who, name, me] = address === overhypePage ? ["caption-who-someone", "caption-someone-name", "caption-who-me"] : ["ai-picture-who-someone", "ai-picture-someone-name", "ai-picture-who-me"];
       await page.goto(address);
       await two.goto(address);
       for (const [p, words, n] of [[page, "Ana", 2], [two, "Bo", 3]] as const) {
@@ -752,9 +752,9 @@ test("both making pages work by keyboard alone, in reading order, and nothing mo
   // page, never by footCue: its screenshot ends every animation that would end by itself, before it could be looked at.
   const moreBelow = (make: ReturnType<Page["locator"]>) => expect(id(page, "making-foot").filter({ has: make }).locator('[data-scroll-cue="bottom"] svg'), "the arrow is there to look at").toBeInViewport();
   await obligation("MNC-10", async () => {
-    await open(page, memePage);
-    await moreBelow(makeMeme(page));
-    await still("the meme builder, with more below");
+    await open(page, overhypePage);
+    await moreBelow(makeOverhype(page));
+    await still("the Overhype builder, with more below");
     const layouts = page.getByRole("radiogroup", { name: "Layout" });
     await reach(layouts, "the layouts");
     await page.keyboard.press("ArrowRight");
@@ -762,11 +762,11 @@ test("both making pages work by keyboard alone, in reading order, and nothing mo
     await reach(adjustText(page), "Adjust the text");
     await page.keyboard.press("Enter");
     await expect(page.getByRole("slider").first()).toBeVisible();
-    await reach(id(page, "meme-visibility-public"), "Public or Private, after what is above it");
-    await reach(makeMeme(page), "Make my Overhype, after everything else");
-    await still("the meme builder");
+    await reach(id(page, "overhype-visibility-public"), "Public or Private, after what is above it");
+    await reach(makeOverhype(page), "Make my Overhype, after everything else");
+    await still("the Overhype builder");
     await page.keyboard.press("Enter");
-    await expect.poll(() => stubs.memes.length, "Enter makes it").toBe(1);
+    await expect.poll(() => stubs.overhypes.length, "Enter makes it").toBe(1);
     await open(page, aiImagePage);
     begun = false;
     await moreBelow(makeIt(page));

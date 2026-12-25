@@ -4,7 +4,7 @@
  */
 import { signupHrefFrom } from "@/lib/safe-return-to";
 
-export type MakingKind = "meme" | "ai-image";
+export type MakingKind = "overhype" | "ai-image";
 
 /** The page that makes one of these from this fact. */
 export function makingPath(kind: MakingKind, factId: number | string): string {
@@ -13,7 +13,7 @@ export function makingPath(kind: MakingKind, factId: number | string): string {
 
 /** The caption step opened on an AI Image of this fact: the server's read of that picture says what the builder starts with. */
 export function captionPath(factId: number | string, pictureSlug: string): string {
-  return `${makingPath("meme", factId)}?${new URLSearchParams({ picture: pictureSlug })}`;
+  return `${makingPath("overhype", factId)}?${new URLSearchParams({ picture: pictureSlug })}`;
 }
 
 export interface MakingVisit {

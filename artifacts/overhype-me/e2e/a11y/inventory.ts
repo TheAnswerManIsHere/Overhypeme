@@ -3,7 +3,7 @@
  * @subsystem public-site
  */
 import { expect, type Page } from "@playwright/test";
-import { factDetail, json, memeDetail, memeItem, stubPublicFacts, NO_REACTIONS, PIXEL } from "../helpers/apiStubs";
+import { factDetail, json, overhypeDetail, overhypeItem, stubPublicFacts, NO_REACTIONS, PIXEL } from "../helpers/apiStubs";
 import { LEGAL_SLUGS } from "../../src/generated/legal/index";
 import { stubInviteHeld } from "../helpers/seedInvite";
 import { stubCheckoutPurchase, stubStripeJs } from "../helpers/checkoutStubs";
@@ -48,15 +48,15 @@ export interface ScanEntry {
 
 const FACT = factDetail({ id: 501, text: "{NAME} counted to infinity. Twice.", hashtags: ["math"], canDrawAiImage: true });
 const OTHER = factDetail({ id: 502, text: "{NAME} can slam a revolving door.", hashtags: ["doors"] });
-const MEME_SLUG = "a11y-meme";
+const OVERHYPE_SLUG = "a11y-overhype";
 const AI_IMAGE_SLUG = "a11yover1";
 
 async function publicFacts(page: Page): Promise<void> {
   await stubPublicFacts(page, {
     facts: [FACT, OTHER],
-    memes: { 501: [memeItem({ id: 9001, factId: 501, permalinkSlug: MEME_SLUG })] },
-    memeDetails: [memeDetail({ id: 9001, factId: 501, permalinkSlug: MEME_SLUG, factText: "David Franklin counted to infinity. Twice." })],
-    images: [`/api/memes/${MEME_SLUG}/image`],
+    overhypes: { 501: [overhypeItem({ id: 9001, factId: 501, permalinkSlug: OVERHYPE_SLUG })] },
+    overhypeDetails: [overhypeDetail({ id: 9001, factId: 501, permalinkSlug: OVERHYPE_SLUG, factText: "David Franklin counted to infinity. Twice." })],
+    images: [`/api/overhypes/${OVERHYPE_SLUG}/image`],
   });
 }
 
@@ -73,7 +73,7 @@ async function searchResults(page: Page): Promise<void> {
       facts: group([FACT, OTHER]),
       creators: group([{ handle: "a11ymaker", displayName: "Ada Maker", avatarUrl: null }]),
       tags: group([{ name: "math", factCount: 1 }]),
-      memes: group([{ id: 9001, permalinkSlug: MEME_SLUG, imageUrl: `/api/memes/${MEME_SLUG}/image`, factId: 501, aspectRatio: "square", createdAt: "2026-12-01T00:00:00Z", reactionCounts: NO_REACTIONS, reactionTotal: 0 }]),
+      overhypes: group([{ id: 9001, permalinkSlug: OVERHYPE_SLUG, imageUrl: `/api/overhypes/${OVERHYPE_SLUG}/image`, factId: 501, aspectRatio: "square", createdAt: "2026-12-01T00:00:00Z", reactionCounts: NO_REACTIONS, reactionTotal: 0 }]),
       "ai-images": group([]),
     },
   }));
@@ -102,14 +102,14 @@ async function creatorStubs(page: Page): Promise<void> {
   await page.route(/\/api\/creators\/chuck$/, (r) => json(r, {
     creator: {
       handle: "chuck", displayName: "Chuck Norris", avatarUrl: null, pronouns: "he/him", memberSince: "2026-10-01T00:00:00Z",
-      counts: { memes: 1, "ai-images": 0, facts: 0 }, reactionsReceived: 3, isYou: false,
+      counts: { overhypes: 1, "ai-images": 0, facts: 0 }, reactionsReceived: 3, isYou: false,
     },
   }));
-  await page.route(/\/api\/creators\/chuck\/memes(\?.*)?$/, (r) => json(r, {
-    kind: "memes", next: null,
-    items: [{ id: 9001, permalinkSlug: MEME_SLUG, imageUrl: `/api/memes/${MEME_SLUG}/image`, factId: 501, aspectRatio: "landscape", createdAt: "2026-11-01T00:00:00Z", ...NO_REACTIONS }],
+  await page.route(/\/api\/creators\/chuck\/overhypes(\?.*)?$/, (r) => json(r, {
+    kind: "overhypes", next: null,
+    items: [{ id: 9001, permalinkSlug: OVERHYPE_SLUG, imageUrl: `/api/overhypes/${OVERHYPE_SLUG}/image`, factId: 501, aspectRatio: "landscape", createdAt: "2026-11-01T00:00:00Z", ...NO_REACTIONS }],
   }));
-  await page.route((url) => url.pathname === `/api/memes/${MEME_SLUG}/image`, (r) => r.fulfill({ status: 200, contentType: "image/png", body: PIXEL }));
+  await page.route((url) => url.pathname === `/api/overhypes/${OVERHYPE_SLUG}/image`, (r) => r.fulfill({ status: 200, contentType: "image/png", body: PIXEL }));
 }
 
 /** The signed-in account as the server describes it, with `patch` applied — for a state the seeded accounts are not in. */
@@ -174,7 +174,7 @@ const customer: ScanEntry[] = [
   { id: "fact", declaration: "/facts/:id/:sub?", audience: "customer", url: "/facts/501", account: "visitor", prepare: publicFacts, ready: h1(/counted to infinity/i) },
   {
     // A builder is for members: signed out, it opens Create account (Issue #1731, version 3).
-    id: "meme-builder", declaration: "/facts/:id/:sub?", audience: "customer", url: "/facts/501/meme", account: "free", prepare: publicFacts,
+    id: "overhype-builder", declaration: "/facts/:id/:sub?", audience: "customer", url: "/facts/501/overhype", account: "free", prepare: publicFacts,
     ready: async (page) => {
       await expect(page.getByText("Build your Overhype", { exact: false })).toBeVisible();
       await expect(page.getByRole("button", { name: "Make my Overhype" })).toBeVisible();
@@ -224,8 +224,8 @@ const customer: ScanEntry[] = [
   { id: "library", declaration: "/library", audience: "customer", url: "/library", account: "free", ready: heading(/your library/i) },
   { id: "activity", declaration: "/activity", audience: "customer", url: "/activity", account: "free", ready: heading(/activity feed/i) },
   {
-    id: "meme", declaration: "/m/:slug", audience: "customer", url: `/m/${MEME_SLUG}`, account: "visitor", prepare: publicFacts,
-    ready: async (page) => { await expect(page.locator(`img[src*="/api/memes/${MEME_SLUG}/image"]`).first()).toBeVisible(); },
+    id: "overhype", declaration: "/o/:slug", audience: "customer", url: `/o/${OVERHYPE_SLUG}`, account: "visitor", prepare: publicFacts,
+    ready: async (page) => { await expect(page.locator(`img[src*="/api/overhypes/${OVERHYPE_SLUG}/image"]`).first()).toBeVisible(); },
   },
   {
     id: "ai-image", declaration: "/i/:slug", audience: "customer", url: `/i/${AI_IMAGE_SLUG}`, account: "visitor",
@@ -298,7 +298,7 @@ const customer: ScanEntry[] = [
     // The form a removal email's link opens; without a link's token the page only says it names no removal.
     id: "counter-notice", declaration: "/copyright/counter-notice", audience: "customer", url: "/copyright/counter-notice#t=a11y-scan-token", account: "visitor",
     prepare: async (page) => {
-      await page.route("**/api/copyright/counter-notice/lookup", (r) => json(r, { reference: "CN-A11Y", kind: "meme", removedOn: "2026-12-01", what: "A meme", work: "A photo", open: true }));
+      await page.route("**/api/copyright/counter-notice/lookup", (r) => json(r, { reference: "CN-A11Y", kind: "overhype", removedOn: "2026-12-01", what: "An Overhype", work: "A photo", open: true }));
     },
     ready: testId("counter-submit"),
   },

@@ -1,5 +1,5 @@
 /**
- * @purpose An admin's takedown of a member's meme, AI Image or photo (image-surface audit R9, Issue #875; AI Images: plan PLAN_PHASE7_OVERHYPES.md §2): the content leaves every surface at once, its owner cannot restore it, and the content purger removes it from storage on its next hourly run. Quarantined content (a moderation-scan match, held as evidence) is never taken down here: it is already off every surface and must not be purged. Each takedown is recorded as an admin action. Taking down a member's profile photo also ends Google's automatic picture for them (plan PLAN_AVATAR_TAKEDOWN_AND_REMOVE.md, Q16).
+ * @purpose An admin's takedown of a member's Overhype, AI Image or photo (image-surface audit R9, Issue #875; AI Images: plan PLAN_PHASE7_OVERHYPES.md §2): the content leaves every surface at once, its owner cannot restore it, and the content purger removes it from storage on its next hourly run. Quarantined content (a moderation-scan match, held as evidence) is never taken down here: it is already off every surface and must not be purged. Each takedown is recorded as an admin action. Taking down a member's profile photo also ends Google's automatic picture for them (plan PLAN_AVATAR_TAKEDOWN_AND_REMOVE.md, Q16).
  * @subsystem studio
  */
 import { returnRemovedPictureCredit } from "./credits/pictures";
@@ -8,7 +8,7 @@ import { resolveTarget } from "./reports/targets";
 import { releaseVendorCopiesForUploads } from "./vendorCleanup";
 import { MEMBER_PICTURE_IMAGE_TYPE } from "./memberPictures/settlement";
 import { db } from "@workspace/db";
-import { adminActionsTable, memesTable, uploadImageMetadataTable, userAiImagesTable, usersTable } from "@workspace/db/schema";
+import { adminActionsTable, overhypesTable, uploadImageMetadataTable, userAiImagesTable, usersTable } from "@workspace/db/schema";
 import { and, eq, isNull, ne, or, sql } from "drizzle-orm";
 import type { AdminAction } from "@workspace/api-zod";
 
@@ -17,7 +17,7 @@ import { lockPictureOwner } from "./profilePhoto";
 
 type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
-export type TakedownKind = "meme" | "photo" | "ai_image";
+export type TakedownKind = "overhype" | "photo" | "ai_image";
 
 export type TakedownResult =
   | { status: "ok"; ownerId: string | null; factId: number | null; wasProfile: boolean }
@@ -29,7 +29,7 @@ export type TakedownResult =
  * (`purge_after` null) is not touched, and content of an account being
  * deleted is already on its way out with the account.
  */
-function takeable(table: typeof memesTable | typeof uploadImageMetadataTable | typeof userAiImagesTable, now: Date) {
+function takeable(table: typeof overhypesTable | typeof uploadImageMetadataTable | typeof userAiImagesTable, now: Date) {
   return or(liveContent(table), restorable(table, now));
 }
 
@@ -42,12 +42,12 @@ export async function takeDownContent(
   const ended = { deletedAt: sql`coalesce(deleted_at, ${now.toISOString()}::timestamptz)`, purgeAfter: now };
 
   return db.transaction(async (tx): Promise<TakedownResult> => {
-    // A meme's or an AI Image's status record says it was removed (Phase 17, increment 2), when it was public.
+    // An Overhype's or an AI Image's status record says it was removed (Phase 17, increment 2), when it was public.
     const target = item.kind === "photo" ? null : await resolveTarget(item.kind, item.key, tx);
     const statusKey = target?.exists ? target.key : null;
     const result = statusKey === null
       ? await takeDown(tx)
-      : await withItemStatus(tx, item.kind as "meme" | "ai_image", statusKey, () => takeDown(tx), { deletedBy: "takedown", changed: (r) => r.status === "ok" });
+      : await withItemStatus(tx, item.kind as "overhype" | "ai_image", statusKey, () => takeDown(tx), { deletedBy: "takedown", changed: (r) => r.status === "ok" });
     if (result.status === "ok") {
       // The record commits with the takedown. A photo belongs to no fact, so its
       // row names neither a fact nor a review; the detail says what it was.
@@ -65,8 +65,8 @@ export async function takeDownContent(
   });
 
   async function takeDown(tx: Tx): Promise<TakedownResult> {
-    if (item.kind === "meme") {
-      const m = memesTable;
+    if (item.kind === "overhype") {
+      const m = overhypesTable;
       const [row] = await tx
         .update(m)
         .set(ended)

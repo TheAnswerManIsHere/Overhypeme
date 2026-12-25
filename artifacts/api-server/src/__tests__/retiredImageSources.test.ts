@@ -1,5 +1,5 @@
 /**
- * Pictures a meme can no longer be made from (launch Phase 4,
+ * Pictures an Overhype can no longer be made from (launch Phase 4,
  * docs/plans/PLAN_PHASE4_CUT_AND_PRUNE.md): a stock photo and a gradient
  * template are refused by save and by both render routes, and a visitor who is
  * not signed in can render nothing.
@@ -11,7 +11,7 @@ import { randomUUID } from "node:crypto";
 import request from "supertest";
 import { eq } from "drizzle-orm";
 import { db } from "@workspace/db";
-import { factsTable, memesTable, usersTable } from "@workspace/db/schema";
+import { factsTable, overhypesTable, usersTable } from "@workspace/db/schema";
 import { insertLiveFact } from "@workspace/db/live-fact-fixture";
 import { buildPlaceholderFactEnrichment, buildPlaceholderGag } from "@workspace/api-zod";
 
@@ -39,18 +39,18 @@ before(async () => {
   factId = (await insertLiveFact({ text: `${userId} fact`, enrichment: buildPlaceholderFactEnrichment() }, buildPlaceholderGag())).id;
 });
 after(async () => {
-  await db.delete(memesTable).where(eq(memesTable.createdById, userId));
+  await db.delete(overhypesTable).where(eq(overhypesTable.createdById, userId));
   await db.delete(factsTable).where(eq(factsTable.id, factId));
   await db.delete(usersTable).where(eq(usersTable.id, userId));
 });
 
 describe("retired picture sources", () => {
   for (const [name, imageSource] of Object.entries(SOURCES)) {
-    it(`a ${name} picture is refused by save, which writes no meme, and by both render routes`, async () => {
-      const save = await request(app).post("/api/memes").set("Authorization", `Bearer ${sid}`).send({ factId, imageSource });
+    it(`a ${name} picture is refused by save, which writes no Overhype, and by both render routes`, async () => {
+      const save = await request(app).post("/api/overhypes").set("Authorization", `Bearer ${sid}`).send({ factId, imageSource });
       assert.equal(save.status, 400);
       assert.equal(save.body.error, "Invalid input");
-      assert.deepEqual(await db.select({ id: memesTable.id }).from(memesTable).where(eq(memesTable.createdById, userId)), []);
+      assert.deepEqual(await db.select({ id: overhypesTable.id }).from(overhypesTable).where(eq(overhypesTable.createdById, userId)), []);
       for (const route of ["/api/render-preview", "/api/render-download"]) {
         const res = await request(app).post(route).set("Authorization", `Bearer ${sid}`).send({ factId, imageSource, name: "Alex", pronouns: "they/them" });
         assert.equal(res.status, 400, route);

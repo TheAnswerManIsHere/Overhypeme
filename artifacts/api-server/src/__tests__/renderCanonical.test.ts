@@ -209,13 +209,13 @@ describe("renderPersonalized — they/them (plural)", () => {
 
 // ── PRONOUN_ALLOWLIST's neopronoun sets (ze/zir, xe/xem) ──────────────────────
 // Regression for PR #398 round 1: these are first-class, selectable options on
-// the meme-builder endpoints (validators/memeBuilder.ts's PRONOUN_ALLOWLIST),
+// the Overhype-builder endpoints (validators/overhypeBuilder.ts's PRONOUN_ALLOWLIST),
 // not an obscure edge case. Before this fix, resolveIdentityForms only
 // special-cased he/she and fell through to the they/them possessive/reflexive
 // forms for everything else — so a "ze/zir" or "xe/xem" user's {POSS}/{POSS_PRO}/
 // {REFL} silently rendered "their"/"theirs"/"themselves" instead of their own
 // pronoun's forms, on any surface that calls renderPersonalized — including,
-// as of this PR, the split-caption halves baked into a saved meme image.
+// as of this PR, the split-caption halves baked into a saved Overhype image.
 describe("renderPersonalized — ze/zir (singular, zir-family forms)", () => {
   it("renders SUBJ/OBJ from the input, POSS/POSS_PRO/REFL from the zir family", () => {
     assert.equal(renderPersonalized("{SUBJ}", "Alex", "ze/zir"), "ze");

@@ -60,7 +60,7 @@ export function DeleteAccountSection({ hasPassword, linkedProviders }: { hasPass
       ) : (
         <div className="space-y-3">
           <p className="text-sm text-muted-foreground">
-            Remove your account, your memes, photos and images from Overhype.me. You get 14 days to change your mind.
+            Remove your account, your Overhypes, photos and images from Overhype.me. You get 14 days to change your mind.
           </p>
           <Button variant="outline" size="sm" onClick={() => setOpen(true)} className="gap-2 border-destructive/50 text-destructive hover:bg-destructive/10">
             <Trash2 className="w-4 h-4" /> Delete my account…
@@ -149,13 +149,13 @@ function DeleteForm({ hasPassword, providers, returned, onCancel }: { hasPasswor
         <p className="font-bold text-foreground">What happens</p>
         <ul className="list-disc pl-5 space-y-1">
           <li>You're signed out everywhere, at once.</li>
-          <li>Your memes, photos and images are hidden at once.</li>
+          <li>Your Overhypes, photos and images are hidden at once.</li>
           <li>A paid membership is cancelled at once.</li>
           <li>For 14 days you can sign in and choose Keep my account to bring everything back.</li>
-          <li>After that your account, memes, photos and images are removed for good.</li>
+          <li>After that your account, Overhypes, photos and images are removed for good.</li>
           <li>Facts, comments and suggestions you submitted stay on the site, credited to a former member.</li>
           <li>Your reactions stay in the totals, without your name.</li>
-          <li>Someone who already loaded one of your memes may still see it for up to a day.</li>
+          <li>Someone who already loaded one of your Overhypes may still see it for up to a day.</li>
         </ul>
         {unspentPaidCredits != null && unspentPaidCredits > 0 && (
           <p className="text-foreground font-medium flex items-start gap-2" data-testid="delete-unspent-credits">

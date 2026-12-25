@@ -57,7 +57,7 @@ describe("derived regions", () => {
   });
 
   it("marks exactly the lines holding a generated value with the tuning exception", () => {
-    expect(renderRegion(["- No ads", "- Save up to 200 memes a day"])).toEqual(["- No ads", `- Save up to 200 memes a day ${TUNING_OK}`]);
+    expect(renderRegion(["- No ads", "- Save up to 200 Overhypes a day"])).toEqual(["- No ads", `- Save up to 200 Overhypes a day ${TUNING_OK}`]);
   });
 
   it("fails a hand-edited region", () => {

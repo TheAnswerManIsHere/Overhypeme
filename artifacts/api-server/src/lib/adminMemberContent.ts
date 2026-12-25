@@ -1,5 +1,5 @@
 /**
- * @purpose What a member's Content and safety tab shows (plan PLAN_ADMIN_USERS_SUPPORT.md, increment 4, "Pictures and memes"): their pictures, uploads and memes, read-only and newest first, each with its state — live items with an address the console reads through an admin route, and every other state (deleted, quarantined, held or preserved, restricted, rejected, a friend's temporary upload) as a line without one; picture attempts that are in progress or failed, each with what happened to its credit; counts of what they have made and done; and the safety records about them — reports about their content and by them, copyright strikes, quarantine records and child-safety cases — each linking to the page that owns it. Every list pages with a total; reads only.
+ * @purpose What a member's Content and safety tab shows (plan PLAN_ADMIN_USERS_SUPPORT.md, increment 4, "Pictures and Overhypes"): their pictures, uploads and Overhypes, read-only and newest first, each with its state — live items with an address the console reads through an admin route, and every other state (deleted, quarantined, held or preserved, restricted, rejected, a friend's temporary upload) as a line without one; picture attempts that are in progress or failed, each with what happened to its credit; counts of what they have made and done; and the safety records about them — reports about their content and by them, copyright strikes, quarantine records and child-safety cases — each linking to the page that owns it. Every list pages with a total; reads only.
  * @subsystem legal-safety
  *
  * The image boundary (plan, "Two boundaries") is decided here, once: an item
@@ -23,7 +23,7 @@ export const CONTENT_LIST_PAGE = 25;
 type Reader<T> = (userId: string, offset: number, limit: number) => Promise<Page<T>>;
 
 /** The three kinds of stored picture a member owns, by their report-target kind. */
-export const CONTENT_KINDS = ["ai_image", "photo", "meme"] as const;
+export const CONTENT_KINDS = ["ai_image", "photo", "overhype"] as const;
 export type ContentKind = (typeof CONTENT_KINDS)[number];
 
 export function isContentKind(v: string): v is ContentKind {
@@ -48,8 +48,8 @@ const KIND_SQL: Record<ContentKind, { from: SQL; owner: SQL; key: SQL; quarantin
     // A known-material match quarantines an upload (lib/myContent.ts, uploadNotQuarantined).
     quarantined: sql`t.arachnid_match_type IS NOT NULL`, rejected: sql`false`, friend: sql`t.purpose IS NOT NULL`,
   },
-  meme: {
-    from: sql`memes t`, owner: sql`t.created_by_id`, key: sql`t.id::text`,
+  overhype: {
+    from: sql`overhypes t`, owner: sql`t.created_by_id`, key: sql`t.id::text`,
     quarantined: sql`t.status = 'quarantined'`, rejected: sql`t.status = 'rejected'`, friend: sql`false`,
   },
 };
@@ -92,7 +92,7 @@ export interface ContentItem {
   /** The public page, when it has one and is live. */
   slug: string | null;
   isPublic: boolean | null;
-  /** What it is: an AI Image's type, an upload's role, a meme's template. */
+  /** What it is: an AI Image's type, an upload's role, an Overhype's template. */
   note: string | null;
   /** The report holding or hiding it, when one does: the Reports page's own link. */
   reportId: number | null;
@@ -107,7 +107,7 @@ const EXTRA: Record<ContentKind, { slug: SQL; isPublic: SQL; note: SQL; where: S
     note: sql`CASE WHEN t.is_profile THEN 'profile' WHEN t.purpose = 'friend' THEN 'friend' ELSE NULL END`,
     where: sql`t.transform IS NULL`,
   },
-  meme: { slug: sql`t.permalink_slug`, isPublic: sql`t.is_public`, note: sql`t.template_id`, where: sql`true` },
+  overhype: { slug: sql`t.permalink_slug`, isPublic: sql`t.is_public`, note: sql`t.template_id`, where: sql`true` },
 };
 
 function itemsReader(kind: ContentKind): Reader<ContentItem> {
@@ -234,7 +234,7 @@ export interface QuarantineLine { id: number; source: string; classification: st
 const quarantines: Reader<QuarantineLine> = (userId, offset, limit) => pagedRows<{ id: string | number; source: string; classification: string | null; content_origin: string | null; created_at: Date | string; deleted_at: Date | string | null; case_id: string | number | null }, QuarantineLine>({
   select: sql`q.id, q.source, q.classification, q.content_origin, q.created_at, q.deleted_at,
     (SELECT min(n.id) FROM ncmec_reports n WHERE n.quarantine_id = q.id) AS case_id`,
-  from: sql`quarantined_memes q`, where: sql`q.user_id = ${userId}`, order: sql`q.created_at DESC, q.id DESC`,
+  from: sql`quarantined_overhypes q`, where: sql`q.user_id = ${userId}`, order: sql`q.created_at DESC, q.id DESC`,
 }, offset, limit, (r) => ({
   id: Number(r.id), source: r.source, classification: r.classification, contentOrigin: r.content_origin,
   createdAt: iso(r.created_at)!, deletedAt: iso(r.deleted_at), caseId: r.case_id == null ? null : Number(r.case_id),
@@ -280,19 +280,19 @@ async function counts(userId: string): Promise<ContentCounts> {
 
 const pictures = itemsReader("ai_image");
 const uploads = itemsReader("photo");
-const memes = itemsReader("meme");
+const overhypes = itemsReader("overhype");
 
 /** Every paged list of the Content and safety tab, by the name its route takes. */
 export const CONTENT_LISTS = {
-  pictures, uploads, memes, attempts,
+  pictures, uploads, overhypes, attempts,
   "reports-about": reportsAbout, "reports-by": reportsBy, strikes, quarantines, cases,
 } satisfies Record<string, Reader<unknown>>;
 
 export async function readMemberContent(userId: string) {
   const first = <T>(r: Reader<T>) => r(userId, 0, CONTENT_LIST_PAGE);
   const [p, u, m, a, about, by, s, q, c, n] = await Promise.all([
-    first(pictures), first(uploads), first(memes), first(attempts),
+    first(pictures), first(uploads), first(overhypes), first(attempts),
     first(reportsAbout), first(reportsBy), first(strikes), first(quarantines), first(cases), counts(userId),
   ]);
-  return { pictures: p, uploads: u, memes: m, attempts: a, reportsAbout: about, reportsBy: by, strikes: s, quarantines: q, cases: c, counts: n };
+  return { pictures: p, uploads: u, overhypes: m, attempts: a, reportsAbout: about, reportsBy: by, strikes: s, quarantines: q, cases: c, counts: n };
 }

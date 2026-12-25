@@ -17,14 +17,14 @@ import { promptRecipeVersionsTable } from "./promptRecipes";
  * chained image_generation job completes) the path of the generated image.
  *
  * Lifecycle:
- *   1. `/memes/ai/:factId/generate-v2` inserts a row with `render_job_id`
+ *   1. `/overhypes/ai/:factId/generate-v2` inserts a row with `render_job_id`
  *      populated and `visual_plan` / `compiled_prompt` NULL.
  *   2. `image_prompt_generation` handler fills `visual_plan` +
  *      `compiled_prompt` + `subject_fact_compatibility` on success
  *      (or `error` on failure).
  *   3. `image_generation` handler (chained) fills
  *      `generated_image_object_path` once fal returns.
- *   4. The client polls `/memes/ai/renders/:render_job_id` which reads this
+ *   4. The client polls `/overhypes/ai/renders/:render_job_id` which reads this
  *      row to surface status.
  *
  * See migration 0065.
@@ -43,7 +43,7 @@ export const imagePromptAttemptsTable = pgTable("image_prompt_attempts", {
   /** A hash of what that command asked for: a request id reused for a different picture is refused (migration 0173). */
   memberRequestFingerprint: varchar("member_request_fingerprint", { length: 64 }),
   /**
-   * The name and pronouns a member's picture's meme caption was meant to carry
+   * The name and pronouns a member's picture's Overhype caption was meant to carry
    * (migration 0176, plan PLAN_PHASE7_AI_PICTURE_FLOW.md): read back by the
    * picture's state so a picture returned to later hands the builder the right
    * name. NULL on every other attempt and on member pictures made before it.

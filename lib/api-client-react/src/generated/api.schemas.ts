@@ -181,7 +181,7 @@ export const ItemUnavailableReason = {
 } as const;
 
 /**
- * A fact, meme or AI Image that was publicly available and no longer is (Phase 17, increment 2), from its
+ * A fact, Overhype or AI Image that was publicly available and no longer is (Phase 17, increment 2), from its
  * item status record. Answered only for an item that was public immediately before it was first hidden;
  * anything else answers as one that never existed. The client words it; `error` is never shown.
  */
@@ -342,7 +342,7 @@ export type FactDetail = FactSummary & {
   links?: ExternalLink[];
   /** Whether the fact offers at least one gag a member can make an AI Image of (plan PLAN_PHASE7_OVERHYPES.md §5). Public, so a signed-out visitor sees "Overhype me" too. */
   canDrawAiImage?: boolean;
-  /** What each offered gag looks like drawn (Launch Phase 7, increment 3, "Examples in public"). One entry per offered gag that has its male example, default gag first. Public; never a meme background. */
+  /** What each offered gag looks like drawn (Launch Phase 7, increment 3, "Examples in public"). One entry per offered gag that has its male example, default gag first. Public; never an Overhype background. */
   aiImageExamples?: AiImageExample[];
 };
 
@@ -513,14 +513,17 @@ export interface Comment {
   holdReason?: CommentHoldReason;
 }
 
-export type ReactionTargetType =
-  (typeof ReactionTargetType)[keyof typeof ReactionTargetType];
+/**
+ * What is reacted to, in the words of its address. Never the stored kind: "overhype" was the bare picture's kind before the finished thing took the word, so a page opened back then is refused, not misread.
+ */
+export type ReactionTarget =
+  (typeof ReactionTarget)[keyof typeof ReactionTarget];
 
-export const ReactionTargetType = {
-  fact: "fact",
-  meme: "meme",
-  ai_image: "ai_image",
-  comment: "comment",
+export const ReactionTarget = {
+  facts: "facts",
+  overhypes: "overhypes",
+  "ai-images": "ai-images",
+  comments: "comments",
 } as const;
 
 export interface SetReactionRequest {
@@ -747,39 +750,39 @@ export interface RecordSearchRequest {
   query: string;
 }
 
-export type MemeTextOptionsAlign =
-  (typeof MemeTextOptionsAlign)[keyof typeof MemeTextOptionsAlign];
+export type OverhypeTextOptionsAlign =
+  (typeof OverhypeTextOptionsAlign)[keyof typeof OverhypeTextOptionsAlign];
 
-export const MemeTextOptionsAlign = {
+export const OverhypeTextOptionsAlign = {
   left: "left",
   center: "center",
   right: "right",
 } as const;
 
-export type MemeTextOptionsVerticalPosition =
-  (typeof MemeTextOptionsVerticalPosition)[keyof typeof MemeTextOptionsVerticalPosition];
+export type OverhypeTextOptionsVerticalPosition =
+  (typeof OverhypeTextOptionsVerticalPosition)[keyof typeof OverhypeTextOptionsVerticalPosition];
 
-export const MemeTextOptionsVerticalPosition = {
+export const OverhypeTextOptionsVerticalPosition = {
   top: "top",
   middle: "middle",
   bottom: "bottom",
 } as const;
 
-export interface MemeTextOptions {
+export interface OverhypeTextOptions {
   /**
    * @minimum 14
    * @maximum 48
    */
   fontSize?: number;
   color?: string;
-  align?: MemeTextOptionsAlign;
-  verticalPosition?: MemeTextOptionsVerticalPosition;
+  align?: OverhypeTextOptionsAlign;
+  verticalPosition?: OverhypeTextOptionsVerticalPosition;
 }
 
 /**
- * The meme's background: an uploaded photo the caller owns, the caller's profile photo, or one of the caller's own AI pictures of the fact (launch Phase 7). (Stock photos and the gradient templates were deleted in launch Phase 4, removals 5 and 6.)
+ * The Overhype's background: an uploaded photo the caller owns, the caller's profile photo, or one of the caller's own AI pictures of the fact (launch Phase 7). (Stock photos and the gradient templates were deleted in launch Phase 4, removals 5 and 6.)
  */
-export type MemeImageSource =
+export type OverhypeImageSource =
   | {
       type: "upload";
       /**
@@ -797,13 +800,13 @@ export type MemeImageSource =
       aiImageId: number;
     };
 
-export interface CreateMemeRequest {
+export interface CreateOverhypeRequest {
   factId: number;
-  imageSource: MemeImageSource;
-  textOptions?: MemeTextOptions;
+  imageSource: OverhypeImageSource;
+  textOptions?: OverhypeTextOptions;
 }
 
-export interface MemeRecord {
+export interface OverhypeRecord {
   id: number;
   factId: number;
   templateId: string;
@@ -822,7 +825,7 @@ export interface MemeRecord {
   viewerOwns: boolean;
 }
 
-export interface MemeDetail {
+export interface OverhypeDetail {
   id: number;
   factId: number;
   templateId: string;
@@ -851,8 +854,8 @@ export interface MemeDetail {
   viewerOwns: boolean;
 }
 
-export interface MemeListResponse {
-  memes: MemeRecord[];
+export interface OverhypeListResponse {
+  overhypes: OverhypeRecord[];
 }
 
 /**
@@ -1031,19 +1034,19 @@ export type CheckDuplicate200 = {
   matchingReviewId?: number | null;
 };
 
-export type ListFactMemesParams = {
+export type ListFactOverhypesParams = {
   /**
    * Result ordering. `top` (default) ranks by reaction total (the five counted reactions), then
    * createdAt as tiebreak. `new` orders strictly by createdAt
    * descending.
    */
-  sort?: ListFactMemesSort;
+  sort?: ListFactOverhypesSort;
 };
 
-export type ListFactMemesSort =
-  (typeof ListFactMemesSort)[keyof typeof ListFactMemesSort];
+export type ListFactOverhypesSort =
+  (typeof ListFactOverhypesSort)[keyof typeof ListFactOverhypesSort];
 
-export const ListFactMemesSort = {
+export const ListFactOverhypesSort = {
   top: "top",
   new: "new",
 } as const;

@@ -90,12 +90,12 @@ describe("the dev admin shortcut's cookie follows its token", () => {
     "/api/facts/hero-pictures?ids=1",
     "/api/member-pictures",
     "/api/users/me/ai-images?imageType=member_picture",
-    "/api/users/me/memes",
+    "/api/users/me/overhypes",
     "/api/users/me/uploads",
     "/api/users/me/liked",
     "/api/users/me/recently-deleted",
     "/api/ai-images/no-such-slug",
-    "/api/memes/no-such-slug",
+    "/api/overhypes/no-such-slug",
   ]) {
     it(`a member page's read restores it too: ${path}`, async () => {
       for (const cookie of [undefined, memberSid]) {
@@ -108,7 +108,7 @@ describe("the dev admin shortcut's cookie follows its token", () => {
   }
 
   it("after the Facts page's read, the administrator's own picture route answers its picture tag as them", async () => {
-    const picture = "/api/memes/ai-user/image?storagePath=%2Fobjects%2Fnone.png&size=screen";
+    const picture = "/api/overhypes/ai-user/image?storagePath=%2Fobjects%2Fnone.png&size=screen";
     assert.equal((await get(picture, {})).status, 401, "refused as signed out before");
     const sid = cookieSet(await get("/api/facts/hero-pictures?ids=1", { bearer: adminSid }))?.slice(`${SESSION_COOKIE}=`.length).split(";")[0];
     assert.equal((await get(picture, { cookie: sid })).status, 403, "past the sign-in check: this made-up file is nobody's");

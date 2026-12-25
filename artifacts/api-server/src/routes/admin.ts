@@ -1005,10 +1005,10 @@ router.post("/admin/facts/:id/reactivate", requireAdmin, bounded({
   params: idParams,
 }), lifecycleRoute("reactivate", reactivateFact));
 
-/** The delete refusal in words: "Members have 2 memes and 1 comment on this fact, so it can't be deleted. Deactivating keeps it off the site." */
+/** The delete refusal in words: "Members have 2 Overhypes and 1 comment on this fact, so it can't be deleted. Deactivating keeps it off the site." */
 function attachedSentence(a: AttachedContent): string {
   const parts = [
-    a.memes ? `${a.memes} meme${a.memes === 1 ? "" : "s"}` : null,
+    a.overhypes ? `${a.overhypes} Overhype${a.overhypes === 1 ? "" : "s"}` : null,
     a.aiPictures ? `${a.aiPictures} AI picture${a.aiPictures === 1 ? "" : "s"}` : null,
     a.comments ? `${a.comments} comment${a.comments === 1 ? "" : "s"}` : null,
   ].filter((p): p is string => p != null);
@@ -1017,7 +1017,7 @@ function attachedSentence(a: AttachedContent): string {
 }
 
 // DELETE /admin/facts/:id — the guarded permanent delete (plan 3B, oracle
-// item 21): a deactivated fact only, refused while any member's meme, AI
+// item 21): a deactivated fact only, refused while any member's Overhype, AI
 // picture or comment is attached, the check and the delete one protected
 // operation (lib/factLifecycle.ts, deleteFact).
 router.delete("/admin/facts/:id", requireAdmin, bounded({
@@ -1033,7 +1033,7 @@ router.delete("/admin/facts/:id", requireAdmin, bounded({
 // GET /admin/facts/:id — admin detail shape for the Facts editor. Intentionally
 // trimmed: includes the editable scalars + the enrichment blob and
 // enrichmentStatus, but omits the embedding vector and the large generation
-// blob (aiMemeImages) the editor never touches. `:id` must be a positive
+// blob (legacyAiImages) the editor never touches. `:id` must be a positive
 // integer (a non-numeric segment is a 400, never a silent match against a
 // static subpath like /import).
 router.get("/admin/facts/:id", requireAdmin, bounded({

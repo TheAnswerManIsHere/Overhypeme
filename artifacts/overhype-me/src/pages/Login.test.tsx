@@ -215,9 +215,9 @@ describe("Login — one page, two sides (Issue #1541, Q7: 1)", () => {
 
   it("says why it is open when it was opened to make something, on either side (Issue #1731, version 3)", () => {
     for (const [path, from, says] of [
-      ["/signup", "/facts/7/meme", "To make your own meme, you'll need to create an account first."],
+      ["/signup", "/facts/7/overhype", "To make your own Overhype, you'll need to create an account first."],
       ["/signup", "/facts/7/ai-image", "To create an Overhype, you'll need to create an account first."],
-      ["/login", "/facts/7/meme", "Sign in to make your own meme."],
+      ["/login", "/facts/7/overhype", "Sign in to make your own Overhype."],
     ] as const) {
       route.path = path;
       window.history.replaceState(null, "", `${path}?from=${encodeURIComponent(from)}`);
@@ -228,10 +228,10 @@ describe("Login — one page, two sides (Issue #1541, Q7: 1)", () => {
   });
 
   it("switching sides replaces the address and keeps `from`", () => {
-    window.history.replaceState(null, "", "/login?from=%2Ffacts%2F7%2Fmeme");
+    window.history.replaceState(null, "", "/login?from=%2Ffacts%2F7%2Foverhype");
     render(<Login />);
     fireEvent.click(screen.getByRole("tab", { name: "Create account" }));
-    expect(route.navigate).toHaveBeenCalledWith("/signup?from=%2Ffacts%2F7%2Fmeme", { replace: true });
+    expect(route.navigate).toHaveBeenCalledWith("/signup?from=%2Ffacts%2F7%2Foverhype", { replace: true });
   });
 
   it("keeps the reset and sign-in notices on /login", () => {

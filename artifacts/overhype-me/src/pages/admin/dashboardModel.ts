@@ -58,7 +58,7 @@ export interface NumbersData {
   windows: { current: { from: string; to: string }; previous: { from: string; to: string }; timeZone: "UTC" };
   newMembers: Section<Pair>;
   factsSubmitted: Section<Pair>;
-  memesMade: Section<Pair>;
+  overhypesMade: Section<Pair>;
   shares: Section<Pair>;
   linkOpens: Section<{ current: number | null; previous: number | null }>;
   aiImages: Section<Pair>;
@@ -280,7 +280,7 @@ export function pipelineColumns(p: { stages: Record<"triage" | "reading" | "gags
 
 // ─── The eight numbers ──────────────────────────────────────────────────────
 
-/** `href`: the screen holding what the number counts; a number with no such screen (memes, shares, link opens, AI Images) has none. */
+/** `href`: the screen holding what the number counts; a number with no such screen (Overhypes, shares, link opens, AI Images) has none. */
 export interface NumberTile { key: string; label: string; value: string; sub: string; href?: string }
 
 function revenueWords(m: MoneyWindow): string {
@@ -311,7 +311,7 @@ export function numberTiles(d: NumbersData): NumberTile[] {
   return [
     { ...pairTile("newMembers", "New members", d.newMembers), href: "/admin/users" },
     { ...pairTile("factsSubmitted", "Facts submitted", d.factsSubmitted), href: "/admin/moderation" },
-    pairTile("memesMade", "Memes made", d.memesMade),
+    pairTile("overhypesMade", "Memes made", d.overhypesMade),
     pairTile("shares", "Shared with a friend", d.shares),
     opens,
     pairTile("ai-images", "AI Images made", d.aiImages),

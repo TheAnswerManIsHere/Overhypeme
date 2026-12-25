@@ -10,7 +10,7 @@
  * etc.). Falls back to the exact midpoint when no punctuation break is found.
  *
  * This mirrors the client-side `intelligentSplit` in
- * `overhype-me/src/components/meme-builder/wizard/step2-image/sliders/splitLogic.ts`
+ * `overhype-me/src/components/overhype-builder/wizard/step2-image/sliders/splitLogic.ts`
  * but is kept server-side so the value can be persisted on the facts row at
  * insert time and served back to the wizard without client-side computation.
  *

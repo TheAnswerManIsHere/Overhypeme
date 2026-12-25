@@ -12,7 +12,7 @@ import { db } from "@workspace/db";
 import {
   contentReportsTable,
   ncmecReportsTable,
-  quarantinedMemesTable,
+  quarantinedOverhypesTable,
   type ContentReport,
   type EvidenceVersion,
   type ReportTargetKind,
@@ -94,10 +94,10 @@ export class HandoffFiles {
 
 /** Of these restricted files, the ones a case names. */
 async function namedByCases(tx: Tx, paths: string[]): Promise<Set<string>> {
-  const rows = await tx.select({ path: quarantinedMemesTable.evidenceObjectPath, versions: quarantinedMemesTable.evidenceVersions })
-    .from(quarantinedMemesTable)
-    .where(sql`${inArray(quarantinedMemesTable.evidenceObjectPath, paths)} OR EXISTS (
-      SELECT 1 FROM jsonb_array_elements(${quarantinedMemesTable.evidenceVersions}) AS v WHERE v->>'path' IN (${sql.join(paths.map((p) => sql`${p}`), sql`, `)}))`);
+  const rows = await tx.select({ path: quarantinedOverhypesTable.evidenceObjectPath, versions: quarantinedOverhypesTable.evidenceVersions })
+    .from(quarantinedOverhypesTable)
+    .where(sql`${inArray(quarantinedOverhypesTable.evidenceObjectPath, paths)} OR EXISTS (
+      SELECT 1 FROM jsonb_array_elements(${quarantinedOverhypesTable.evidenceVersions}) AS v WHERE v->>'path' IN (${sql.join(paths.map((p) => sql`${p}`), sql`, `)}))`);
   return new Set(rows.flatMap((r) => [r.path, ...(r.versions ?? []).map((v) => v.path)]).filter((p): p is string => p !== null));
 }
 
@@ -124,7 +124,7 @@ export interface NewCase {
   single: () => Promise<Stored | "missing" | null>;
   ownerId: string | null;
   formerOwnerId: string | null;
-  memeId: number | null;
+  overhypeId: number | null;
   actor: SafetyActor;
 }
 
@@ -164,10 +164,10 @@ export async function makeCase(tx: Tx, input: NewCase, files: HandoffFiles): Pro
     contentReportId: report.id, targetKind: report.targetKind, targetKey: report.targetKey, formerOwnerId: input.formerOwnerId,
     source: "human_report", classification: "human_confirmed", matchType: null, classifierScore: null, classifierModel: null,
   };
-  const [q] = await tx.insert(quarantinedMemesTable).values({
-    memeId: input.memeId, userId: input.ownerId, evidenceObjectPath: primary, evidenceVersions: versions,
+  const [q] = await tx.insert(quarantinedOverhypesTable).values({
+    overhypeId: input.overhypeId, userId: input.ownerId, evidenceObjectPath: primary, evidenceVersions: versions,
     source: "human_report", classification: "human_confirmed", reportIntent: true, reporterSnapshot, requestMetadata,
-  }).returning({ id: quarantinedMemesTable.id });
+  }).returning({ id: quarantinedOverhypesTable.id });
   const quarantineId = q!.id;
 
   let caseId: number | null = null;
@@ -185,11 +185,11 @@ export async function makeCase(tx: Tx, input: NewCase, files: HandoffFiles): Pro
 
 /** The case already made for this item, whichever report made it. Read under the item's lock. */
 export async function existingCase(tx: Tx, kind: ReportTargetKind, key: string): Promise<number | null> {
-  const [q] = await tx.select({ id: quarantinedMemesTable.id }).from(quarantinedMemesTable).where(and(
-    eq(quarantinedMemesTable.source, "human_report"),
-    sql`${quarantinedMemesTable.requestMetadata}->>'targetKind' = ${kind}`,
-    sql`${quarantinedMemesTable.requestMetadata}->>'targetKey' = ${key}`,
-  )).orderBy(quarantinedMemesTable.id).limit(1);
+  const [q] = await tx.select({ id: quarantinedOverhypesTable.id }).from(quarantinedOverhypesTable).where(and(
+    eq(quarantinedOverhypesTable.source, "human_report"),
+    sql`${quarantinedOverhypesTable.requestMetadata}->>'targetKind' = ${kind}`,
+    sql`${quarantinedOverhypesTable.requestMetadata}->>'targetKey' = ${key}`,
+  )).orderBy(quarantinedOverhypesTable.id).limit(1);
   return q?.id ?? null;
 }
 
@@ -203,7 +203,7 @@ export async function existingCase(tx: Tx, kind: ReportTargetKind, key: string):
 export async function addToCase(tx: Tx, quarantineId: number, report: ContentReport, actor: SafetyActor, files: HandoffFiles): Promise<void> {
   const recorded = recordedVersions(report);
   if (!recorded) return;
-  const [made] = await tx.select({ metadata: quarantinedMemesTable.requestMetadata }).from(quarantinedMemesTable).where(eq(quarantinedMemesTable.id, quarantineId));
+  const [made] = await tx.select({ metadata: quarantinedOverhypesTable.requestMetadata }).from(quarantinedOverhypesTable).where(eq(quarantinedOverhypesTable.id, quarantineId));
   const madeBy = Number((made?.metadata as { contentReportId?: unknown } | null)?.contentReportId) || null;
   if (madeBy === report.id) return;
 
@@ -236,7 +236,7 @@ export async function addToCase(tx: Tx, quarantineId: number, report: ContentRep
     stored.push({ file: (at >= 0 ? at : after.length - 1) + 1, version: v.version });
   }
   if (reads.length === 0 && evidence.versions) return;
-  await tx.update(quarantinedMemesTable).set({ evidenceVersions: after }).where(eq(quarantinedMemesTable.id, quarantineId));
+  await tx.update(quarantinedOverhypesTable).set({ evidenceVersions: after }).where(eq(quarantinedOverhypesTable.id, quarantineId));
   for (const s of stored) {
     await audit(tx, row.id, actor, "evidence_added", `Recorded by report ${referenceFor(report.id)}, confirmed for the same item.`,
       { files: before.length }, { ...s, reportId: report.id, afterFiling: filed });

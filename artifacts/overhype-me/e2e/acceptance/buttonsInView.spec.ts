@@ -69,9 +69,9 @@ test("the same for whoever is looking: another member, and its maker with it pub
   const items = KINDS.flatMap((k) => [item(k, { owner }), item(k, { owner, isPublic: false })]);
   const withdrawn = item("ai_image", { owner });
   withdrawFact(withdrawn);
-  const noFact = item("meme", { owner });
+  const noFact = item("overhype", { owner });
   withdrawFact(noFact);
-  const alone = [["a meme built on an Overhype", builtOnAnAiImage(item("meme", { owner }))], ["a meme whose fact is gone", noFact]] as const;
+  const alone = [["an Overhype built on an AI Image", builtOnAnAiImage(item("overhype", { owner }))], ["an Overhype whose fact is gone", noFact]] as const;
   await obligation("PI-1", async () => {
     for (const screen of ["phone", "small"] as const) {
       const [mine, theirs] = [await at(browser, screen, { as: owner }), await at(browser, screen, { as: other })];
@@ -87,7 +87,7 @@ test("the same for whoever is looking: another member, and its maker with it pub
       for (const [which, i] of alone) {
         const what = `${which}, its maker, ${screen}`;
         await opens(mine, i.link);
-        await sitOnTheTabBar(mine, await allInView(mine, OFFERS.maker.meme.public, what), what);
+        await sitOnTheTabBar(mine, await allInView(mine, OFFERS.maker.overhype.public, what), what);
       }
       await opens(mine, withdrawn.link);
       await expect(mainButtons(mine), "nothing to share or make").toHaveCount(0);
@@ -415,7 +415,7 @@ test("tabbing reaches the buttons in the page's order, and what has focus is nev
         const what = `${link.split("/")[1]}, ${screen}`;
         await opens(page, link);
         const onFact = link.startsWith("/facts");
-        const buttons = await offers(page, onFact ? OFFERS.fact : OFFERS.maker[link.startsWith("/m/") ? "meme" : "ai_image"].public, what);
+        const buttons = await offers(page, onFact ? OFFERS.fact : OFFERS.maker[link.startsWith("/o/") ? "overhype" : "ai_image"].public, what);
         // What a reader meets before the buttons and after them, down the page.
         const [before, after] = [page.locator("main").getByRole("button", { name: /full screen|picture large/i }).first(), page.locator("main").getByRole("button", { name: onFact ? /^community/i : /^download$/i }).first()];
         await expect(after).toBeAttached();

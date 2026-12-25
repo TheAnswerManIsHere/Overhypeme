@@ -65,15 +65,15 @@ export type SyntheticKind =
  * - `fact-derived` — `split_token_index` / `has_pronouns`: kept for a kept-text
  *   fact, recomputed from the placeholder otherwise (the real normaliser).
  * - `prose` — free text: a content-keyed placeholder; blank stays blank (D4).
- * - `rendered:meme` / `rendered:attempt` — personalised text, re-rendered from
+ * - `rendered:overhype` / `rendered:attempt` — personalised text, re-rendered from
  *   the row's scrubbed template and its synthetic identity (D4).
  * - `embedding-if-kept` — kept for a kept-text fact, null otherwise.
  * - `rekey` — a hash of private bytes, re-keyed so equal inputs stay equal.
  * - `predicate-hash` — written by the exporter as a re-key, restored by the
  *   loader so the reader's freshness predicate answers as it did on the source.
  * - `media` — a storage reference, rewritten through the run's media map (D5).
- * - `meme-route-url` — `/api/memes/<slug>/image`, built from the kept slug
- *   (createMemeRecord.ts:410); kept, and refused when it is anything else.
+ * - `overhype-route-url` — `/api/overhypes/<slug>/image`, built from the kept slug
+ *   (createOverhypeRecord.ts:410); kept, and refused when it is anything else.
  * - `admin-label` — a human-readable actor label, rewritten to the mapped
  *   admin's synthetic name (D3).
  * - `synthetic:<kind>` — a generated value (scrub.ts).
@@ -87,13 +87,13 @@ export type ScalarRule =
   | "fact-text"
   | "fact-derived"
   | "prose"
-  | "rendered:meme"
+  | "rendered:overhype"
   | "rendered:attempt"
   | "embedding-if-kept"
   | "rekey"
   | "predicate-hash"
   | "media"
-  | "meme-route-url"
+  | "overhype-route-url"
   | "admin-label"
   | `synthetic:${SyntheticKind}`
   | "null"
@@ -267,7 +267,7 @@ export const LEGACY_FIXTURE_ALLOWLIST: readonly TableClassification[] = [
     humorNote: "prose",
     humorNoteApprovedBy: "map-user",
     humorNoteApprovedAt: "keep",
-    aiMemeImages: "shape:aiMemeImages",
+    legacyAiImages: "shape:legacyAiImages",
     enrichment: "shape:factEnrichment",
     enrichmentAiDerived: "shape:factEnrichment",
     enrichmentStatus: "keep",
@@ -427,18 +427,18 @@ export const LEGACY_FIXTURE_ALLOWLIST: readonly TableClassification[] = [
 
   // ── What users made (D2, D5) ─────────────────────────────────────────────
   include(
-    s.memesTable,
+    s.overhypesTable,
     {
       id: "keep",
       factId: "ref:facts",
       templateId: "keep",
-      imageUrl: "meme-route-url",
+      imageUrl: "overhype-route-url",
       permalinkSlug: "keep",
       textOptions: "shape:textOptions",
       imageSource: "shape:imageSource",
-      // 0204: the fixture predates Someone Else, so every meme takes the default (false).
+      // 0204: the fixture predates Someone Else, so every Overhype takes the default (false).
       searchExcluded: "drop",
-      // 0240: the fixture predates the recorded watermark choice, so every meme takes null (Q2: 1).
+      // 0240: the fixture predates the recorded watermark choice, so every Overhype takes null (Q2: 1).
       watermark: "drop",
       framingTransform: "shape:framingTransform",
       isPublic: "keep",
@@ -451,11 +451,12 @@ export const LEGACY_FIXTURE_ALLOWLIST: readonly TableClassification[] = [
       deletedAt: "keep",
       purgeAfter: "keep",
       // Launch Phase 5 (0115, S16). The target has no baked files (its media
-      // are placeholders), so every recipe meme arrives unbaked and the
+      // are placeholders), so every recipe Overhype arrives unbaked and the
       // target's boot backfill bakes it from the placeholder photo.
       bakedAt: "null",
+      filePath: "null",
       aspectRatio: "keep",
-      renderedFactText: "rendered:meme",
+      renderedFactText: "rendered:overhype",
       // 0199, 0223: derived from the reaction rows, by their replay at load.
       reactionTotal: "drop", reactionPeople: "drop", reactionCounts: "drop",
       status: "keep",
@@ -468,7 +469,7 @@ export const LEGACY_FIXTURE_ALLOWLIST: readonly TableClassification[] = [
     },
     {
       rowFilter: "t.status <> 'quarantined' AND t.artifact_type <> 'video'",
-      reason: "a quarantined meme is child-safety-adjacent; a video meme is a soft-deleted row of a feature cut in launch Phase 4 (migration 0103)",
+      reason: "a quarantined Overhype is child-safety-adjacent; a video one is a soft-deleted row of a feature cut in launch Phase 4 (migration 0103)",
     },
   ),
   include(
@@ -540,8 +541,8 @@ export const LEGACY_FIXTURE_ALLOWLIST: readonly TableClassification[] = [
     { id: "keep", userId: "map-user", targetType: "keep", targetId: "keep", reactionTypes: "keep", createdAt: "keep" },
     {
       rowFilter:
-        "(t.target_type <> 'meme' OR EXISTS (SELECT 1 FROM public.memes m WHERE m.id = t.target_id AND m.status <> 'quarantined' AND m.artifact_type <> 'video'))",
-      reason: "a reaction on a meme the export leaves out would point at nothing",
+        "(t.target_type <> 'overhype' OR EXISTS (SELECT 1 FROM public.overhypes m WHERE m.id = t.target_id AND m.status <> 'quarantined' AND m.artifact_type <> 'video'))",
+      reason: "a reaction on an Overhype the export leaves out would point at nothing",
     },
   ),
   include(s.externalLinksTable, {
@@ -633,7 +634,7 @@ export const LEGACY_FIXTURE_ALLOWLIST: readonly TableClassification[] = [
   exclude(s.storedFileDeletionsTable, "job-state", "outstanding work: picture files still to delete, written from 0174 on; they name paths in the source's own storage"),
   exclude(s.membershipLeasesTable, "job-state", "fenced leases held by running workers"),
   exclude(s.accountDeletionRequestsTable, "job-state", "a deletion request is scheduled destructive work: loaded elsewhere, it would purge an account"),
-  exclude(s.quarantinedMemesTable, "child-safety", "the child-safety boundary"),
+  exclude(s.quarantinedOverhypesTable, "child-safety", "the child-safety boundary"),
   exclude(s.ncmecReportsTable, "child-safety", "the child-safety boundary"),
   exclude(s.ncmecSafetyAuditLogTable, "child-safety", "the child-safety boundary"),
   // Launch Phase 9, increment 2 (0202): reports name people and hold legal
@@ -665,7 +666,7 @@ export const LEGACY_FIXTURE_ALLOWLIST: readonly TableClassification[] = [
   exclude(s.shareIntentsTable, "telemetry", "per-visitor share events"),
   exclude(s.heatEventsTable, "telemetry", "who reacted to, shared or made what, written from 0200 on; the committed fixture predates it, so its facts start at zero heat"),
   exclude(s.shareLinkOpenDaysTable, "telemetry", "per-day counts of opened share links, written from 0201 on"),
-  exclude(s.memeEnlargementsTable, "not-catalogue", "the larger files of members' memes (\"Max it\" for memes, migration 0242): they name paths in storage, and the fixture predates them"),
+  exclude(s.overhypeEnlargementsTable, "not-catalogue", "the larger files of members' Overhypes (\"Max it\" for Overhypes, migration 0242): they name paths in storage, and the fixture predates them"),
   exclude(s.pictureCopiesTable, "not-catalogue", "screen-size copies of stored pictures (Issue #2017, migration 0241): they name paths in the source's own storage and are rebuilt from their sources"),
   exclude(s.pictureCopyAttemptsTable, "not-catalogue", "attempts to make a screen-size copy (migration 0241): this environment's working state"),
   exclude(s.pictureCopyConversionTable, "not-catalogue", "when this environment's screen-size copy conversion started (migration 0241): per-environment state"),

@@ -1,11 +1,11 @@
 /**
- * @purpose The one sign-out operation every sign-out control calls (#719), and the one statement of what "forget this browser" means: the visitor's identity and meme-builder drafts are cleared before the auth sign-out, whose redirect would otherwise pre-empt any clear that waits to observe the signed-out state. Deleting an account forgets the browser the same way before it leaves for its confirmation page.
+ * @purpose The one sign-out operation every sign-out control calls (#719), and the one statement of what "forget this browser" means: the visitor's identity and Overhype-builder drafts are cleared before the auth sign-out, whose redirect would otherwise pre-empt any clear that waits to observe the signed-out state. Deleting an account forgets the browser the same way before it leaves for its confirmation page.
  * @subsystem accounts-auth
  */
 import { useCallback, useEffect } from "react";
 import { useAuth } from "@workspace/replit-auth-web";
 import { usePersonName } from "@/hooks/use-person-name";
-import { clearOldBuilderStorage } from "@/components/meme-builder/wizard/state/wizardStorage";
+import { clearOldBuilderStorage } from "@/components/overhype-builder/wizard/state/wizardStorage";
 import { forgetPersonalise, resetIdentity } from "@/lib/analytics";
 import { hypiumArrived } from "@/lib/hypiumArrival";
 import { stopKeeping, tellOtherTabsSignedOut, whenSignedOutElsewhere } from "@/lib/keeping";
@@ -15,7 +15,7 @@ import { clearWriting } from "@/lib/writing";
 import { forgetPurchases } from "@/lib/purchaseMemory";
 import { clearIdentityDismissal } from "@/hooks/use-identity-gate";
 
-/** Clears this browser's copy of who the person is (name, pronouns, a closed name sheet), their meme-builder drafts and the analytics identity. */
+/** Clears this browser's copy of who the person is (name, pronouns, a closed name sheet), their Overhype-builder drafts and the analytics identity. */
 export function useForgetThisBrowser(): () => Promise<void> {
   const { reset } = usePersonName();
   return useCallback(() => {

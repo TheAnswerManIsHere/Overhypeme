@@ -58,7 +58,7 @@ Do not blur these layers.
 ## Every fact stands alone
 
 **Each fact owns its own metadata, and nothing links one fact to another.** A
-fact's enrichment and taxonomy, gags, AI images and memes are its own, and
+fact's enrichment and taxonomy, gags, AI images and Overhypes are its own, and
 enrichment classifies a fact on its own wording only. A near-duplicate wording
 is either rejected at triage as a duplicate or accepted as a fact of its own
 ([`moderation-workflow.md`](./moderation-workflow.md)). The link between facts

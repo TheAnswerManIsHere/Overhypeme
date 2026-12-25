@@ -20,9 +20,9 @@ const CONTENT: MemberContent = {
     item({ key: "12", state: "deleted", deletedAt: "2026-12-03T00:00:00Z" }),
   ]),
   uploads: page([item({ key: "/objects/uploads/f.jpg", state: "friend", isPublic: null, note: "friend" })]),
-  memes: page([item({ key: "5", state: "quarantined" })]),
+  overhypes: page([item({ key: "5", state: "quarantined" })]),
   attempts: page([{ id: 42, status: "failed", reason: "The picture couldn't be drawn.", errorCode: "engine_error", credit: "spent", createdAt: "2026-12-04T00:00:00Z", updatedAt: "2026-12-04T00:00:00Z" }]),
-  reportsAbout: page([{ id: 9, category: "spam", targetKind: "meme", status: "closed", resolution: "upheld", createdAt: "2026-12-02T00:00:00Z", closedAt: "2026-12-03T00:00:00Z" }]),
+  reportsAbout: page([{ id: 9, category: "spam", targetKind: "overhype", status: "closed", resolution: "upheld", createdAt: "2026-12-02T00:00:00Z", closedAt: "2026-12-03T00:00:00Z" }]),
   reportsBy: page([]),
   strikes: page([{ id: 1, reportId: 9, struckAt: "2026-12-03T00:00:00Z", voidedAt: null, voidReason: null }]),
   quarantines: page([{ id: 3, source: "arachnid", classification: "csam", contentOrigin: "user_upload", createdAt: "2026-12-01T00:00:00Z", deletedAt: null, caseId: 8 }]),
@@ -54,10 +54,10 @@ describe("Content and safety", () => {
     expect(within(pictures).getByText("Report #77").closest("a")?.getAttribute("href")).toBe("/admin/reports?report=77");
     expect(within(pictures).getByText(/^Deleted/)).toBeTruthy();
     expect(within(screen.getByTestId("member-uploads")).getByText(/A friend's photo/)).toBeTruthy();
-    const memes = screen.getByTestId("member-memes");
-    expect(memes.querySelectorAll("img")).toHaveLength(0);
-    expect(within(memes).getByText(/Quarantined/)).toBeTruthy();
-    expect(within(memes).getByText("Safety").closest("a")?.getAttribute("href")).toBe("/admin/safety");
+    const overhypes = screen.getByTestId("member-overhypes");
+    expect(overhypes.querySelectorAll("img")).toHaveLength(0);
+    expect(within(overhypes).getByText(/Quarantined/)).toBeTruthy();
+    expect(within(overhypes).getByText("Safety").closest("a")?.getAttribute("href")).toBe("/admin/safety");
   });
 
   it("says what happened to a failed attempt's Hy and links to its trace", async () => {

@@ -1,13 +1,13 @@
 /**
  * Trace an image — /admin/trace (image tracing, plan
  * `docs/plans/PLAN_IMAGE_TRACING.md`). An admin pastes a record id or a link
- * (a meme link, a stored image link), or gives the picture itself — a file,
+ * (an Overhype link, a stored image link), or gives the picture itself — a file,
  * dropped or pasted — which is traced by the id stamped in its metadata, its
  * exact bytes, and the id in its invisible watermark; they see every matching provenance
  * record: what the picture is, who made it and when, the engine and the exact
  * request it received, the code version it was made under (the commit, its
  * date and pull-request title), the picture it was made from, which lookup
- * matched, and whether the meme, the picture and the account still exist.
+ * matched, and whether the Overhype, the picture and the account still exist.
  * When nothing matches it says what it tried.
  */
 import { useEffect, useRef, useState, type ClipboardEvent, type DragEvent, type FormEvent } from "react";
@@ -28,7 +28,7 @@ interface ProvenanceRecord {
   actorKind: string;
   actorUserId: string | null;
   actorEmail: string | null;
-  memeSlug: string | null;
+  overhypeSlug: string | null;
   objectPath: string | null;
   attemptId: number | null;
   comparisonCellId: number | null;
@@ -68,7 +68,7 @@ interface TracedRecord {
   record: ProvenanceRecord;
   generationRequest: GenerationRequest | null;
   source: ProvenanceRecord | null;
-  stillExists: { account: boolean | null; meme: boolean | null };
+  stillExists: { account: boolean | null; overhype: boolean | null };
   /** Set when the routed engine refused this render and the fallback engine drew it. */
   engineFallback?: {
     record: { routedEngineId: string; fallbackEngineId: string; reason: string; refusedVendorRequestId: string | null; at: string };
@@ -131,8 +131,8 @@ const KIND_LABEL: Record<string, string> = {
   comparison_cell: "Engine comparison picture",
   workbench: "Engine workbench test",
   upload: "Member upload",
-  meme_bake: "Saved meme",
-  meme_live: "Meme (rendered live)",
+  overhype_bake: "Saved meme",
+  overhype_live: "Meme (rendered live)",
   preview: "Meme preview",
   download: "Meme download",
 };
@@ -203,16 +203,16 @@ function promptOf(t: TracedRecord): string | null {
 }
 
 /**
- * Take down a member's meme or photo (image-surface audit R9, #875): it leaves
+ * Take down a member's Overhype or photo (image-surface audit R9, #875): it leaves
  * every surface now, its owner cannot restore it, and the hourly purger
  * removes it. Asks for a reason, which is recorded with the takedown.
  */
-function TakedownControl({ kind, itemKey }: { kind: "meme" | "photo"; itemKey: string }) {
+function TakedownControl({ kind, itemKey }: { kind: "overhype" | "photo"; itemKey: string }) {
   const [open, setOpen] = useState(false);
   const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
   const [outcome, setOutcome] = useState<{ ok: boolean; text: string } | null>(null);
-  const label = kind === "meme" ? "meme" : "photo";
+  const label = kind === "overhype" ? "overhype" : "photo";
 
   async function submit() {
     setBusy(true);
@@ -269,10 +269,10 @@ function RecordCard({ t }: { t: TracedRecord }) {
           <Row label="Code version"><CodeVersion commit={r.sourceCommit} at={r.sourceCommitAt} title={r.sourceCommitTitle} /></Row>
           {r.engineId && <Row label="Engine"><span className="font-mono">{r.engineId}</span></Row>}
           {r.factId != null && <Row label="Fact"><Link href={`/facts/${r.factId}`} className="underline">fact {r.factId}</Link></Row>}
-          {r.memeSlug && (
+          {r.overhypeSlug && (
             <Row label="Meme">
-              <Link href={`/m/${r.memeSlug}`} className="underline font-mono">{r.memeSlug}</Link>
-              {t.stillExists.meme === false && <span className="text-amber-600 dark:text-amber-400 font-semibold"> · meme since deleted</span>}
+              <Link href={`/o/${r.overhypeSlug}`} className="underline font-mono">{r.overhypeSlug}</Link>
+              {t.stillExists.overhype === false && <span className="text-amber-600 dark:text-amber-400 font-semibold"> · meme since deleted</span>}
             </Row>
           )}
           {r.attemptId != null && <Row label="Render attempt">{r.attemptId}</Row>}
@@ -285,8 +285,8 @@ function RecordCard({ t }: { t: TracedRecord }) {
           {isIdentity(r.snapshot?.["identity"]) && (
             <Row label="Personalised as">{r.snapshot["identity"].name ?? "—"} ({r.snapshot["identity"].pronouns ?? "—"})</Row>
           )}
-          {r.memeSlug && t.stillExists.meme !== false && (
-            <div className="pt-2"><TakedownControl kind="meme" itemKey={r.memeSlug} /></div>
+          {r.overhypeSlug && t.stillExists.overhype !== false && (
+            <div className="pt-2"><TakedownControl kind="overhype" itemKey={r.overhypeSlug} /></div>
           )}
           {r.kind === "upload" && r.objectPath && (
             <div className="pt-2"><TakedownControl kind="photo" itemKey={r.objectPath} /></div>
@@ -438,7 +438,7 @@ export default function AdminTrace() {
             <Input
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="e.g. 1234567890123 or https://overhype.me/m/abc123"
+              placeholder="e.g. 1234567890123 or https://overhype.me/o/abc123"
               aria-label="Record id or link"
               icon={<Search className="h-4 w-4" />}
             />

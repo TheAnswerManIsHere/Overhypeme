@@ -26,7 +26,7 @@ import { makeCopy, makeCopiesOf, __setCopyStoreForTest } from "../lib/pictureCop
 import { __setCopyFileForTest } from "../lib/pictureCopies/serve.js";
 import { destroyStoredFiles } from "../lib/reports/preservation.js";
 import { recoverCopyAttempts, dryRun, backfill, inAutomaticScope, } from "../lib/pictureCopies/work.js";
-import { __setObjectExistsForTest } from "../lib/pictureCopies/memeFile.js";
+import { __setObjectExistsForTest } from "../lib/pictureCopies/overhypeFile.js";
 import { parseSizeParam, resizeForSize, withinBound } from "../lib/pictureCopies/sizes.js";
 import { copySourceOf } from "../lib/pictureCopies/paths.js";
 import { destroyFiles, childSafetyRefusesPath } from "../lib/reports/preservation.js";

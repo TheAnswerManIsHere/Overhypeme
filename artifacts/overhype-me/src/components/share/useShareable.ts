@@ -1,11 +1,11 @@
 /**
- * @purpose Whether a meme or an Overhype may be shared now, asked of the server each time its Share window opens: the page or tile it was opened from may have been drawn before the item was made private, and its owner can fetch a private picture, so neither proves anything (docs/plans/PLAN_SHARING.md, PI-4).
+ * @purpose Whether an Overhype or an AI Image may be shared now, asked of the server each time its Share window opens: the page or tile it was opened from may have been drawn before the item was made private, and its owner can fetch a private picture, so neither proves anything (docs/plans/PLAN_SHARING.md, PI-4).
  * @subsystem studio
  */
 import { useCallback, useEffect, useState } from "react";
 import { fetchAiImage } from "@/components/ai-picture/pictureApi";
 import { readFailure } from "@/lib/failure-copy";
-import { fetchMeme } from "@/lib/fetchMeme";
+import { fetchOverhype } from "@/lib/fetchOverhype";
 import type { PicturedKind } from "@/lib/relistItem";
 
 export interface SharedPicture {
@@ -23,8 +23,8 @@ interface ItemRead { isPublic: boolean; imageUrl: string; fullImageUrl?: string;
 
 async function read(kind: PicturedKind, slug: string): Promise<ItemRead | "private" | null> {
   if (kind === "ai_image") return fetchAiImage(slug);
-  const answer = await fetchMeme(slug);
-  return answer.private ? "private" : answer.meme;
+  const answer = await fetchOverhype(slug);
+  return answer.private ? "private" : answer.overhype;
 }
 
 export function useShareable(open: boolean, kind: PicturedKind, slug: string): { answer: Shareable; again: () => void } {

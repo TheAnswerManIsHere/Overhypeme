@@ -1,5 +1,5 @@
 /**
- * @purpose Proves increment 6b of the Activity feed (launch Phase 17, plan 1; plan docs/plans/PLAN_PHASE17_UX_POLISH.md, *Increment 6* and Amendment 1, D): an owner is told when their public fact, meme or AI Image is hidden for review, removed, or back on the site, and when an AI Image's fact is taken off the site and put back — once per occurrence, with "back" only when the item is visible again under its page's own rule (overlapping holds tell nothing early), and nothing for a private item, the owner's own delete or restore, or a child-safety matter.
+ * @purpose Proves increment 6b of the Activity feed (launch Phase 17, plan 1; plan docs/plans/PLAN_PHASE17_UX_POLISH.md, *Increment 6* and Amendment 1, D): an owner is told when their public fact, Overhype or AI Image is hidden for review, removed, or back on the site, and when an AI Image's fact is taken off the site and put back — once per occurrence, with "back" only when the item is visible again under its page's own rule (overlapping holds tell nothing early), and nothing for a private item, the owner's own delete or restore, or a child-safety matter.
  * @subsystem community
  */
 import { describe, it, before, after } from "node:test";
@@ -9,7 +9,7 @@ import { randomUUID } from "node:crypto";
 import { db } from "@workspace/db";
 import {
   activityFeedTable, contentReportsTable, contentRestrictionsTable, factsTable, imagePromptAttemptsTable,
-  itemStatusRecordsTable, memesTable, userAiImagesTable, usersTable,
+  itemStatusRecordsTable, overhypesTable, userAiImagesTable, usersTable,
 } from "@workspace/db/schema";
 import { and, eq, inArray, like } from "drizzle-orm";
 import { insertLiveFact } from "@workspace/db/live-fact-fixture";
@@ -25,7 +25,7 @@ import { formatActivity } from "../lib/activityFormat.js";
 const PREFIX = "t-p17status-";
 const factIds: number[] = [];
 const reportIds: number[] = [];
-const memeIds: number[] = [];
+const overhypeIds: number[] = [];
 const aiImageIds: number[] = [];
 let admin = "";
 
@@ -41,18 +41,18 @@ async function user(name: string, isAdmin = false): Promise<string> {
 async function newFact(submitter: string | null = null): Promise<number> {
   const u = randomUUID();
   // Shaped as the item status suite's fact is, so a reactivation meets the go-live rule.
-  const f = await insertLiveFact({ text: `${PREFIX}{NAME} vanishes ${u}`, enrichment: buildPlaceholderFactEnrichment(), canonicalText: `${PREFIX}They vanish ${u}`, aiMemeImages: null, submittedById: submitter }, buildPlaceholderGag());
+  const f = await insertLiveFact({ text: `${PREFIX}{NAME} vanishes ${u}`, enrichment: buildPlaceholderFactEnrichment(), canonicalText: `${PREFIX}They vanish ${u}`, legacyAiImages: null, submittedById: submitter }, buildPlaceholderGag());
   factIds.push(f!.id);
   return f!.id;
 }
 
-async function newMeme(owner: string, factId: number, isPublic = true): Promise<{ id: number; slug: string }> {
+async function newOverhype(owner: string, factId: number, isPublic = true): Promise<{ id: number; slug: string }> {
   const slug = `ps${randomUUID().replace(/-/g, "").slice(0, 10)}`;
-  const [m] = await db.insert(memesTable).values({
+  const [m] = await db.insert(overhypesTable).values({
     factId, templateId: "photo_upload", renderedFactText: "t", createdById: owner,
-    permalinkSlug: slug, imageUrl: `/api/memes/${slug}/image`, isPublic,
-  } as never).returning({ id: memesTable.id });
-  memeIds.push(m!.id);
+    permalinkSlug: slug, imageUrl: `/api/overhypes/${slug}/image`, isPublic,
+  } as never).returning({ id: overhypesTable.id });
+  overhypeIds.push(m!.id);
   return { id: m!.id, slug };
 }
 
@@ -70,7 +70,7 @@ async function newAiImage(owner: string, factId: number, isPublic = true): Promi
   return { id: img!.id, slug };
 }
 
-async function openReport(kind: "meme" | "fact" | "ai_image", key: number, category: string): Promise<number> {
+async function openReport(kind: "overhype" | "fact" | "ai_image", key: number, category: string): Promise<number> {
   const [r] = await db.insert(contentReportsTable).values({
     targetKind: kind, targetKey: String(key), targetSnapshot: { existed: true } as never, category, intimate: false,
     intake: "member", status: "open", reporterEmail: "r@test.local", addressHash: `addr-${randomUUID()}`,
@@ -99,13 +99,13 @@ before(async () => {
 
 after(async () => {
   await db.delete(activityFeedTable).where(like(activityFeedTable.userId, `${PREFIX}%`));
-  for (const [kind, ids] of [["meme", memeIds], ["ai_image", aiImageIds], ["fact", factIds]] as const) {
+  for (const [kind, ids] of [["overhype", overhypeIds], ["ai_image", aiImageIds], ["fact", factIds]] as const) {
     if (!ids.length) continue;
     await db.delete(contentRestrictionsTable).where(and(eq(contentRestrictionsTable.targetKind, kind), inArray(contentRestrictionsTable.targetKey, ids.map(String))));
     await db.delete(itemStatusRecordsTable).where(and(eq(itemStatusRecordsTable.itemKind, kind), inArray(itemStatusRecordsTable.itemKey, ids.map(String))));
   }
   if (reportIds.length) await db.delete(contentReportsTable).where(inArray(contentReportsTable.id, reportIds));
-  await db.delete(memesTable).where(like(memesTable.createdById, `${PREFIX}%`));
+  await db.delete(overhypesTable).where(like(overhypesTable.createdById, `${PREFIX}%`));
   if (aiImageIds.length) await db.delete(userAiImagesTable).where(inArray(userAiImagesTable.id, aiImageIds));
   await db.delete(imagePromptAttemptsTable).where(like(imagePromptAttemptsTable.userId, `${PREFIX}%`));
   if (factIds.length) await db.delete(factsTable).where(inArray(factsTable.id, factIds));
@@ -115,12 +115,12 @@ after(async () => {
 describe("Activity: hidden, removed, back on the site (Phase 17, increment 6b)", () => {
   it("hidden tells once with the report's category; an overlapping hold tells nothing; back only when nothing hides it", async () => {
     const owner = await user("Owner");
-    const m = await newMeme(owner, await newFact());
-    const first = await openReport("meme", m.id, "harassment");
-    const second = await openReport("meme", m.id, "spam");
-    await placeRestriction(db, { kind: "meme", key: m.id, cause: "report", reportId: first });
-    await placeRestriction(db, { kind: "meme", key: m.id, cause: "member_threshold", reportId: second });
-    await placeRestriction(db, { kind: "meme", key: m.id, cause: "report", reportId: first }); // a repeat delivery
+    const m = await newOverhype(owner, await newFact());
+    const first = await openReport("overhype", m.id, "harassment");
+    const second = await openReport("overhype", m.id, "spam");
+    await placeRestriction(db, { kind: "overhype", key: m.id, cause: "report", reportId: first });
+    await placeRestriction(db, { kind: "overhype", key: m.id, cause: "member_threshold", reportId: second });
+    await placeRestriction(db, { kind: "overhype", key: m.id, cause: "report", reportId: first }); // a repeat delivery
     let e = await told(owner);
     assert.deepEqual(e.map((x) => x.kind), ["content_hidden"], "one stretch hidden, one entry");
     assert.equal(e[0]!.category, "harassment", "the earliest hold's reason");
@@ -131,8 +131,8 @@ describe("Activity: hidden, removed, back on the site (Phase 17, increment 6b)",
     assert.deepEqual(await kinds(owner), ["content_hidden", "content_restored"]);
 
     // A second hiding is a second occurrence.
-    const third = await openReport("meme", m.id, "spam");
-    await placeRestriction(db, { kind: "meme", key: m.id, cause: "report", reportId: third });
+    const third = await openReport("overhype", m.id, "spam");
+    await placeRestriction(db, { kind: "overhype", key: m.id, cause: "report", reportId: third });
     e = await told(owner);
     assert.deepEqual(e.map((x) => x.kind), ["content_hidden", "content_restored", "content_hidden"]);
     assert.notEqual(e[2]!.key, e[0]!.key, "its own identity");
@@ -140,9 +140,9 @@ describe("Activity: hidden, removed, back on the site (Phase 17, increment 6b)",
 
   it("an upheld report tells \"removed\" with its category, after \"hidden\"", async () => {
     const owner = await user("Owner");
-    const m = await newMeme(owner, await newFact());
-    const r = await openReport("meme", m.id, "sexual_violent");
-    await placeRestriction(db, { kind: "meme", key: m.id, cause: "report", reportId: r });
+    const m = await newOverhype(owner, await newFact());
+    const r = await openReport("overhype", m.id, "sexual_violent");
+    await placeRestriction(db, { kind: "overhype", key: m.id, cause: "report", reportId: r });
     await upholdReport(r, admin, null);
     const e = await told(owner);
     assert.deepEqual(e.map((x) => x.kind), ["content_hidden", "content_removed"]);
@@ -151,8 +151,8 @@ describe("Activity: hidden, removed, back on the site (Phase 17, increment 6b)",
 
   it("a takedown tells \"removed\", once, with no reason", async () => {
     const owner = await user("Owner");
-    const m = await newMeme(owner, await newFact());
-    assert.equal((await takeDownContent({ kind: "meme", key: m.slug }, admin, "private admin note")).status, "ok");
+    const m = await newOverhype(owner, await newFact());
+    assert.equal((await takeDownContent({ kind: "overhype", key: m.slug }, admin, "private admin note")).status, "ok");
     const e = await told(owner);
     assert.deepEqual(e.map((x) => x.kind), ["content_removed"]);
     assert.equal(e[0]!.category, undefined, "the admin's own note is never the owner's reason");
@@ -161,21 +161,21 @@ describe("Activity: hidden, removed, back on the site (Phase 17, increment 6b)",
   it("nothing for a private item, the owner's own delete and restore, or a child-safety matter", async () => {
     const owner = await user("Owner");
     const f = await newFact();
-    const priv = await newMeme(owner, f, false);
-    const r1 = await openReport("meme", priv.id, "harassment");
-    await placeRestriction(db, { kind: "meme", key: priv.id, cause: "report", reportId: r1 });
+    const priv = await newOverhype(owner, f, false);
+    const r1 = await openReport("overhype", priv.id, "harassment");
+    await placeRestriction(db, { kind: "overhype", key: priv.id, cause: "report", reportId: r1 });
     await dismissReport(r1, admin, null);
 
     // The owner's own delete and restore, through the status writer the routes use.
-    const mine = await newMeme(owner, f);
-    await db.transaction((tx) => withItemStatus(tx, "meme", mine.id, () => tx.update(memesTable).set({ deletedAt: new Date(), purgeAfter: new Date(Date.now() + 86_400_000) }).where(eq(memesTable.id, mine.id)), { deletedBy: "maker" }));
-    await db.transaction((tx) => withItemStatus(tx, "meme", mine.id, () => tx.update(memesTable).set({ deletedAt: null, purgeAfter: null }).where(eq(memesTable.id, mine.id))));
+    const mine = await newOverhype(owner, f);
+    await db.transaction((tx) => withItemStatus(tx, "overhype", mine.id, () => tx.update(overhypesTable).set({ deletedAt: new Date(), purgeAfter: new Date(Date.now() + 86_400_000) }).where(eq(overhypesTable.id, mine.id)), { deletedBy: "maker" }));
+    await db.transaction((tx) => withItemStatus(tx, "overhype", mine.id, () => tx.update(overhypesTable).set({ deletedAt: null, purgeAfter: null }).where(eq(overhypesTable.id, mine.id))));
 
     // A report about a minor: its uploader is never told.
-    const child = await newMeme(owner, f);
-    const r2 = await openReport("meme", child.id, "minor");
-    await placeRestriction(db, { kind: "meme", key: child.id, cause: "report", reportId: r2 });
-    await placeRestriction(db, { kind: "meme", key: child.id, cause: "child_safety", reportId: r2 });
+    const child = await newOverhype(owner, f);
+    const r2 = await openReport("overhype", child.id, "minor");
+    await placeRestriction(db, { kind: "overhype", key: child.id, cause: "report", reportId: r2 });
+    await placeRestriction(db, { kind: "overhype", key: child.id, cause: "child_safety", reportId: r2 });
 
     assert.deepEqual(await kinds(owner), []);
   });
@@ -284,10 +284,10 @@ describe("Activity: the wording of the status entries", () => {
     formatActivity({ id: 1, actionType: actionType as never, message: null, metadata, read: false, createdAt: new Date() });
 
   it("words each kind plainly, with the report's category as its reason", () => {
-    const hidden = row("content_hidden", { itemKind: "meme", itemId: 1, href: "/m/x", category: "harassment" });
-    assert.equal(hidden.text, "Your meme is hidden while we review a report about it.");
+    const hidden = row("content_hidden", { itemKind: "overhype", itemId: 1, href: "/o/x", category: "harassment" });
+    assert.equal(hidden.text, "Your Overhype is hidden while we review a report about it.");
     assert.deepEqual(hidden.details, [{ label: "Reported as", value: "harassment or hate" }]);
-    assert.deepEqual(hidden.link, { href: "/m/x", text: "See your meme" });
+    assert.deepEqual(hidden.link, { href: "/o/x", text: "See your Overhype" });
     const removed = row("content_removed", { itemKind: "ai_image", itemId: 1, href: "/i/x" });
     assert.equal(removed.text, "We removed your AI Image from the site.");
     assert.deepEqual(removed.details, []);

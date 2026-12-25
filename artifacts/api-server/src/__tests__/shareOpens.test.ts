@@ -1,7 +1,7 @@
 /**
  * Friend-link opens (launch Phase 13, increment 1):
  *  - every link a share route hands out carries the share marker: a fact page,
- *    a meme and an AI Image;
+ *    an Overhype and an AI Image;
  *  - POST /share/opened adds one to today's count and stores nothing else;
  *  - it is rate-limited per address;
  *  - a window that starts before the first counted day reads null ("not yet
@@ -25,7 +25,7 @@ describe("the share marker", () => {
   it("is on every link a share hands out", () => {
     for (const target of [
       { kind: "page" as const, path: "/facts/12", pronouns: "she/her" },
-      { kind: "meme" as const, path: "/m/abc", slug: "abc" },
+      { kind: "overhype" as const, path: "/o/abc", slug: "abc" },
       { kind: "ai_image" as const, path: "/i/xyz", slug: "xyz" },
     ]) {
       const url = canonicalShareUrl(target, "Dana");

@@ -239,7 +239,7 @@ router.post("/admin/copyright/notices", requireAdmin, bounded({
   }, req);
   if (result.outcome !== "received") { res.status(409).json({ error: "That notice was not recorded." }); return; }
   await insertReportAudit(db, {
-    // The notice names the item as entered (a meme by its link); the member is read from the item it resolves to.
+    // The notice names the item as entered (an Overhype by its link); the member is read from the item it resolves to.
     kind: b.kind, key: (await resolveTarget(b.kind, b.key)).key,
     actorId: adminId(req), action: "copyright_notice_entered",
     detail: { reference: result.reference, kind: b.kind, key: b.key, channel: b.channel, receivedAt: b.receivedAt.toISOString() },

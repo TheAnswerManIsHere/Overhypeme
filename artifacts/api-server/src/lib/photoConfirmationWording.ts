@@ -9,9 +9,9 @@
  * digest of each version's text and fails a text change that keeps it).
  */
 export const PHOTO_CONFIRMATION = {
-  version: "2026-11-30",
+  version: "2026-12-25",
   photo:
-    "This photo shows me, or a pet of mine, and I agree to Overhype.me using it as the Privacy Policy describes: checking it for safety, and making the pictures and memes I ask for from it.",
+    "This photo shows me, or a pet of mine, and I agree to Overhype.me using it as the Privacy Policy describes: checking it for safety, and making the pictures and Overhypes I ask for from it.",
   friend_photo:
     "I have permission from the person in this photo (or from the pet's owner) to upload it, and to Overhype.me using it as the Privacy Policy describes, for this one Overhype.",
 } as const;

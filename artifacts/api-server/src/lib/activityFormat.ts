@@ -35,8 +35,11 @@ const str = (d: Data, k: string): string | null => (typeof d[k] === "string" && 
 const num = (d: Data, k: string): number | null => (typeof d[k] === "number" && Number.isFinite(d[k]) ? (d[k] as number) : null);
 
 /** What a member calls each kind of thing an entry can be about. */
-const NOUN: Record<string, string> = { fact: "fact", meme: "meme", ai_image: "AI Image", photo: "photo", comment: "comment" };
+const NOUN: Record<string, string> = { fact: "fact", overhype: "Overhype", ai_image: "AI Image", photo: "photo", comment: "comment" };
 const nounOf = (d: Data, k: string): string => NOUN[str(d, k) ?? ""] ?? "post";
+
+/** The noun with its article: "an Overhype", "a comment". */
+const aNoun = (d: Data, k: string): string => { const noun = nounOf(d, k); return `${/^[aeiou]/i.test(noun) ? "an" : "a"} ${noun}`; };
 
 function people(n: number): string {
   return n === 1 ? "1 person" : `${n} people`;
@@ -103,12 +106,12 @@ export function formatActivity(row: Pick<ActivityFeedEntry, "id" | "actionType" 
     case "comment_rejected":
       return v(LABEL.comment_rejected!, "Your comment wasn't approved.", { details: detail("Note", str(d, "note")) });
     case "report_received":
-      return v("Report received", `We got your report about a ${nounOf(d, "itemKind")}. We'll look at it and tell you here what we decided.`,
+      return v("Report received", `We got your report about ${aNoun(d, "itemKind")}. We'll look at it and tell you here what we decided.`,
         { link: reportLink });
     case "report_outcome":
       return v("Report decided", d["actionTaken"] === true
-        ? `We looked at your report about a ${nounOf(d, "itemKind")} and took action. Thank you for telling us.`
-        : `We looked at your report about a ${nounOf(d, "itemKind")} and didn't find a reason to act on it.`,
+        ? `We looked at your report about ${aNoun(d, "itemKind")} and took action. Thank you for telling us.`
+        : `We looked at your report about ${aNoun(d, "itemKind")} and didn't find a reason to act on it.`,
         { link: reportLink });
     case "reactions_received": {
       const n = Array.isArray(d["reactors"]) ? (d["reactors"] as unknown[]).length : 0;
@@ -117,7 +120,7 @@ export function formatActivity(row: Pick<ActivityFeedEntry, "id" | "actionType" 
     case "comment_on_your_fact":
       return v("New comment", "Someone commented on your fact.", { link: commentLink });
     case "made_from_your_fact":
-      return v("Made from your fact", `Someone made ${str(d, "itemKind") === "ai_image" ? "an AI Image" : "a meme"} from your fact.`,
+      return v("Made from your fact", `Someone made ${str(d, "itemKind") === "ai_image" ? "an AI Image" : "an Overhype"} from your fact.`,
         { link: href ? { href, text: "See it" } : null });
     case "content_hidden":
       return v("Hidden for review", `Your ${noun} is hidden while we review a report about it.`,

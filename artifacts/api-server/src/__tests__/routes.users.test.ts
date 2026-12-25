@@ -26,7 +26,7 @@ import {
   searchHistoryTable,
   commentsTable,
   pendingReviewsTable,
-  memesTable,
+  overhypesTable,
   emailVerificationTokensTable,
   uploadImageMetadataTable,
   userAiImagesTable,
@@ -101,7 +101,7 @@ async function cleanupUsers() {
     .where(like(usersTable.id, `${USER_PREFIX}%`));
   for (const u of users) {
     await db.delete(commentsTable).where(eq(commentsTable.authorId, u.id));
-    await db.delete(memesTable).where(eq(memesTable.createdById, u.id));
+    await db.delete(overhypesTable).where(eq(overhypesTable.createdById, u.id));
     await db.delete(pendingReviewsTable).where(eq(pendingReviewsTable.submittedById, u.id));
     await deleteFactsBy(u.id);
     await db.delete(userGenerationCostsTable).where(eq(userGenerationCostsTable.userId, u.id));
@@ -946,25 +946,25 @@ describe("POST /users/me/profile-image — task #507", () => {
   });
 });
 
-describe("GET /users/me/memes", () => {
+describe("GET /users/me/overhypes", () => {
 
   it("returns 401 when unauthenticated", async () => {
-    const res = await request(makeApp()).get("/users/me/memes");
+    const res = await request(makeApp()).get("/users/me/overhypes");
     assert.equal(res.status, 401);
   });
 
-  it("returns the user's non-deleted memes newest-first", async () => {
+  it("returns the user's non-deleted Overhypes newest-first", async () => {
     const userId = await createTestUser();
     const sid = await bearerForUser(userId);
 
-    // Need a fact to attach the memes to (factId is non-null in schema).
+    // Need a fact to attach the Overhypes to (factId is non-null in schema).
     const [fact] = await db.insert(factsTable).values({
       text: "test fact",
       submittedById: userId,
     }).returning();
 
     const slug = () => randomUUID().replace(/-/g, "").slice(0, 12);
-    await db.insert(memesTable).values([
+    await db.insert(overhypesTable).values([
       { factId: fact.id, templateId: "tpl", imageUrl: "https://e/a.jpg",
         permalinkSlug: slug(), createdById: userId, createdAt: new Date(Date.now() - 5000) },
       { factId: fact.id, templateId: "tpl", imageUrl: "https://e/b.jpg",
@@ -975,11 +975,11 @@ describe("GET /users/me/memes", () => {
     ]);
 
     const res = await request(makeApp())
-      .get("/users/me/memes")
+      .get("/users/me/overhypes")
       .set("authorization", `Bearer ${sid}`);
     assert.equal(res.status, 200);
-    assert.equal(res.body.memes.length, 2);
-    assert.match(res.body.memes[0].imageUrl, /b\.jpg$/);
+    assert.equal(res.body.overhypes.length, 2);
+    assert.match(res.body.overhypes[0].imageUrl, /b\.jpg$/);
   });
 });
 

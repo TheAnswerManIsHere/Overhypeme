@@ -42,7 +42,7 @@ export const SENTINELS = {
   sourceDescription: "zqx description of a real photo",
   sourceWarning: "zqx source warning",
   vendorError: "fal error at https://queue.fal.run/zqx/requests/abc",
-  caption: "zqx meme caption",
+  caption: "zqx Overhype caption",
   photoUrl: "https://images.pexels.com/photos/777/zqx-stock.jpeg",
   stockPhotographer: "Zqx Stock Photographer",
   arachnidHash: "zqxarachnid00000000000000000000000000000000000000000000000000000",

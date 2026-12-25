@@ -13,7 +13,7 @@
  * CI's dev servers run without a Sentry DSN, so monitoring never mounts the
  * widget by itself: each test starts Sentry's real widget from the app's own
  * Sentry module, so what is tested is our CSS and our bar button acting on it.
- * Which pages have the help button is `memberHelpMap.test.ts`'s. The meme
+ * Which pages have the help button is `memberHelpMap.test.ts`'s. The Overhype
  * builder stands for both making pages: `MakingShell` draws their one bar.
  *
  * What each test was seen to notice: docs/tests/BROWSER_TEST_PROOF.md.
@@ -94,7 +94,7 @@ test("on a phone, a making page has Report a Bug in its bar and nothing over its
   const notice = page.getByTestId("analytics-notice");
   await expect(notice).toBeVisible();
   const { actor } = await startSentryFeedback(page);
-  await navigateInApp(page, `/facts/${factId}/meme`);
+  await navigateInApp(page, `/facts/${factId}/overhype`);
   const inBar = page.getByTestId("wizard-report-bug");
   await expect(inBar, "Report a Bug is in the builder's top bar").toBeVisible();
 
@@ -113,7 +113,7 @@ test("on a phone, a making page has Report a Bug in its bar and nothing over its
   }
   expect(seen.at(-1), `Tab reaches Send Bug Report (${seen.join(" → ")})`).toMatch(/send bug report/i);
   await page.keyboard.press("Escape");
-  await expect(page.getByTestId("meme-builder-wizard"), "Escape in the form never closes the builder").toBeVisible();
+  await expect(page.getByTestId("overhype-builder-wizard"), "Escape in the form never closes the builder").toBeVisible();
   if (await form.isVisible()) {
     await page.locator("#sentry-feedback").getByRole("button", { name: "Cancel" }).focus();
     await page.keyboard.press("Enter");

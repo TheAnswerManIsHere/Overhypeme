@@ -5,12 +5,12 @@
 import { useEffect, useRef } from "react";
 import { ImagePlus } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
-import { useUploadModeration } from "@/components/meme-builder/hooks/useUploadModeration";
-import { uploadErrorCopy } from "@/components/meme-builder/copy";
+import { useUploadModeration } from "@/components/overhype-builder/hooks/useUploadModeration";
+import { uploadErrorCopy } from "@/components/overhype-builder/copy";
 import { LimitOffer } from "@/components/upgrade/LimitOffer";
 import { RefusedPhotoRetry } from "@/components/upgrade/RefusedPhotoRetry";
 import { useRefusedPhoto } from "@/hooks/use-refused-photo";
-import { MEME_PICKER_ACCEPT } from "@/lib/image-types";
+import { OVERHYPE_PICKER_ACCEPT } from "@/lib/image-types";
 import { isReadOnlyNow, noteReadOnlyRefusal } from "@/lib/readOnlyNotice";
 import { PausedWhenReadOnly } from "@/components/PausedWhenReadOnly";
 import { BusyLabel } from "@/components/ui/BusyLabel";
@@ -47,7 +47,7 @@ export function AddPhotoTile() {
 
   return (
     <div className="flex aspect-square flex-col items-center justify-center gap-2 rounded-sm border-2 border-dashed border-border bg-card p-3 text-center" data-testid="library-add-photo">
-      <input ref={inputRef} type="file" accept={MEME_PICKER_ACCEPT} className="hidden" onChange={(e) => void onChange(e)} data-testid="library-add-photo-input" />
+      <input ref={inputRef} type="file" accept={OVERHYPE_PICKER_ACCEPT} className="hidden" onChange={(e) => void onChange(e)} data-testid="library-add-photo-input" />
       {busy ? (
         <p className="text-sm text-muted-foreground" role="status"><BusyLabel>Uploading…</BusyLabel></p>
       ) : (

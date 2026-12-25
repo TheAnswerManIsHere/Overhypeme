@@ -171,7 +171,7 @@ the server enforces it:
   gate and reads its target's state itself, before any write** — as
   forgot-password, reset-password and the OAuth callback do for
   suspension. Photo uploads
-  (`POST /storage/upload-avatar`, `/storage/upload-meme`) also need
+  (`POST /storage/upload-avatar`, `/storage/upload-overhype`) also need
   `is18Plus` (`ADULT_REQUIRED`). The test
   that drives every declared unsafe route through the real app is
   `phase5.verifiedActorGate.test.ts`.
@@ -723,7 +723,7 @@ only authenticate, rate-limit and answer. Who asked is recorded in
 - **Accepting a request** writes the row and revokes every session in one
   transaction, under the admin population lock: removing access can never
   remove the last administrator. From that commit the person's own media —
-  memes, uploads and generated images — is no longer live
+  Overhypes, uploads and generated images — is no longer live
   (`liveContent`/`ownerLeaving` in `artifacts/api-server/src/lib/contentVisibility.ts`,
   the only spellings of "this account is being deleted"); their facts and
   approved comments stay readable until the purge decides them, and a copy
@@ -751,12 +751,12 @@ only authenticate, rate-limit and answer. Who asked is recorded in
   itself. Lock order: population lock → owner content lock → user row. Any
   other order deadlocks, because the purge holds the owner lock while it
   deletes the user row. It deletes the person's files through preserve (the
-  7-day backup, `decisions.md` 2026-10-29), their memes and baked files,
+  7-day backup, `decisions.md` 2026-10-29), their Overhypes and baked files,
   uploads (the profile photo included) and generations. A fact gallery's
   background is never destroyed with the account it was filed under
   (`aiImageIsOwnersOwn`). The user row goes last, and its cascades take
   sessions, tokens, entitlements and preferences. `ncmec_reports` and
-  `quarantined_memes` keep their rows with the person set null. **Who
+  `quarantined_overhypes` keep their rows with the person set null. **Who
   asked is read under the owner lock, inside the final transaction**,
   never from the worker's earlier read, because an admin's takeover can
   land mid-purge.
@@ -817,7 +817,7 @@ The callers:
 ### Content a member deletes from My content
 
 Separate from account deletion: deleting an upload, a generated image, a
-derivative or a meme from the Library moves it to **Recently deleted** for
+derivative or an Overhype from the Library moves it to **Recently deleted** for
 30 days, restorable in one click, after which an hourly purge removes it
 (`decisions.md`, 2026-10-30; Increment 4b). `liveContent(table)` in
 `artifacts/api-server/src/lib/contentVisibility.ts` is the only statement of "live", and
@@ -825,8 +825,8 @@ derivative or a meme from the Library moves it to **Recently deleted** for
 a not-live one goes only to its owner and is never cached (so Recently
 deleted can show thumbnails), and anything else is 404. A class-guard test
 fails if any file outside `contentVisibility.ts` spells `deleted_at IS
-NULL`. The current profile photo cannot be deleted (it is the member's picture: [*A member's picture*](#a-members-picture)). A deleted meme's page
-keeps its "removed" 410, which says only "This meme has been removed.":
+NULL`. The current profile photo cannot be deleted (it is the member's picture: [*A member's picture*](#a-members-picture)). A deleted Overhype's page
+keeps its "removed" 410, which says only "This Overhype has been removed.":
 the same page answers a creator's delete, an account deletion and an admin
 takedown, so it never names who removed it.
 
@@ -836,7 +836,7 @@ owner can end an item's window at once (`POST
 leaves the list, can no longer be restored, and the next hourly purge
 removes it. **Admin takedown** (R9): `POST /admin/content/takedown` with a
 recorded reason (`artifacts/api-server/src/lib/contentTakedown.ts`) does the same to any member's
-meme or photo, live or still restorable, clears a taken-down profile photo
+Overhype or photo, live or still restorable, clears a taken-down profile photo
 from the account, never touches quarantined content (it is evidence), and
 writes a `content_takedown` admin action. Its control is on Image Trace and, for a profile photo, the member sheet's Account tab.
 
@@ -910,7 +910,7 @@ a forward migration ([`docs/retired/README.md`](../retired/README.md)).
   rows), which only the Google copy reads: it is skipped from then on, and a
   copy already in flight loses under the lock. Nothing clears the flag; a photo
   the member chooses afterwards works as normal. Removing changes nothing about
-  meme making: the builder still offers the member's saved photos.
+  Overhype making: the builder still offers the member's saved photos.
 - **Every picture write takes one lock order**: the owner's content lock, then
   the account row, then the upload rows — `makeProfilePhoto`,
   `removeProfilePhoto` and a photo takedown alike. `makeProfilePhoto` re-checks
@@ -988,7 +988,7 @@ There is no edit mode. Its rules:
   else as itself. 18+ (`is18Plus`) is still checked at every photo-upload
   route, which now catches only an onboarded account with no date.
 - **The data model is ready for adult content without shipping it**
-  (Increment 6b, 0121). `facts`, `memes` and `user_ai_images` carry an
+  (Increment 6b, 0121). `facts`, `overhypes` and `user_ai_images` carry an
   `audience` marker (`general|adult`, CHECK, default `general`), and
   `users.adult_verified_at` is kept apart from the date-derived 18+. Nothing
   reads either yet. The `beta_overlay` feature-grid row exists and is off
@@ -998,12 +998,12 @@ There is no edit mode. Its rules:
 - **The NSFW opt-in is withdrawn** (plan S13). `nsfwModeEnabled` left the
   profile PATCH, the admin editor, the API and the auth middleware; a body
   that still sends it is ignored. Both NSFW-classifier callers (photo
-  upload and the AI meme pipeline) pass a literal `false`, so a photo over
+  upload and the AI meme pipeline, since deleted) pass a literal `false`, so a photo over
   the threshold is rejected and quarantined for everyone. The classifier
   keeps the parameter for when adult content ships. The
   `users.nsfw_mode_enabled` column left the Drizzle model in Increment 7b
-  and was dropped by migration 0122 once that release was published. Meme generation always passed "off", so the
-  withdrawal changed photo uploads only. Scoring a baked meme as a whole is
+  and was dropped by migration 0122 once that release was published. Overhype generation always passed "off", so the
+  withdrawal changed photo uploads only. Scoring a baked Overhype as a whole is
   carried to Phase 9 (moderation).
 
 ## Terms and Privacy acceptance

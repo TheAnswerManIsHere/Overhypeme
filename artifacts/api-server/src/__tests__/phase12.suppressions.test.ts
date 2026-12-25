@@ -365,7 +365,7 @@ describe("suppressed addresses", () => {
     it("every share invite carries the block link, in its HTML and text", () => {
       const url = inviteBlockUrl("https://overhype.me", "T".repeat(32));
       assert.equal(url, `https://overhype.me/stop-invites#t=${"T".repeat(32)}`);
-      for (const kind of ["page", "meme", "ai_image"] as const) {
+      for (const kind of ["page", "overhype", "ai_image"] as const) {
         const e = buildShareInviteEmail("Alex", "https://overhype.me/facts/1", "Sam", kind, url);
         assert.ok(e.html!.includes(`href="${url}"`), kind);
         assert.ok(e.html!.includes("Don&#39;t send me these"), kind);
