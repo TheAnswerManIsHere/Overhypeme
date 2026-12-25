@@ -4,35 +4,39 @@
  * The builder lays the preview and the controls side by side, or stacks the
  * preview above them, whichever shows the picture larger (amendment 1). A
  * short sideways screen is always side by side, there is no resize handle, and
- * turning the screen chooses afresh (amendment 2). Side by side, the preview
- * fills everything left of a scrolling controls column and "Make my meme" sits
- * at the column's foot. Geometry and reachability are checked here; whether it
- * feels right is David's UAT.
+ * turning the screen chooses afresh (amendment 2). Which arrangement each
+ * screen and shape gets is `builderLayout.test.ts`'s and how the picture is
+ * fitted `LockedPreview.test.tsx`'s; here is what only a laid-out page shows
+ * (Issue #1971): the picture filling its area, the parts that stay put while
+ * the controls scroll by hand, nothing off the side, and a turn that rebuilds
+ * nothing. Whether it feels right is David's UAT.
  */
-import { expect, test, type BrowserContext, type Locator, type Page } from "@playwright/test";
+import { expect, test, type BrowserContext, type Page } from "@playwright/test";
 import { factDetail, stubPublicFacts } from "./helpers/apiStubs";
 import { seedIdentity } from "./helpers/identity";
 import { PAID_ACCOUNT, TEST_ACCOUNT_PASSWORD, signInThroughForm } from "./helpers/testAccounts";
 import { boxOf } from "./helpers/box";
 
-const WIDE_VIEWPORTS = [
-  { name: "iPad landscape", width: 1180, height: 820 },
-  { name: "desktop", width: 1440, height: 900 },
-];
-const NARROW_VIEWPORTS = [
-  { name: "phone", width: 390, height: 844 },
-  { name: "iPad portrait", width: 820, height: 1180 },
-];
+const SHAPES = { landscape: 1280 / 720, square: 1, portrait: 720 / 1280 } as const;
 const RATIOS = ["landscape", "square", "portrait"] as const;
 const FACT_TEXT = "{NAME} out-ran the weekend.";
 
-async function openBuilder(page: Page, factId: number): Promise<void> {
+const canvasOf = (page: Page) => page.locator('canvas[aria-label="Overhype preview"]');
+const arrangement = (page: Page, layout: "wide" | "stacked") => expect(page.locator(`[data-layout="${layout}"]`)).toBeVisible();
+const pageWidth = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth);
+
+async function openBuilder(page: Page, factId: number, viewport: { width: number; height: number }): Promise<void> {
+  await page.setViewportSize(viewport);
+  await seedIdentity(page);
   await stubPublicFacts(page, { facts: [factDetail({ id: factId, text: FACT_TEXT })] });
   await page.goto(`/facts/${factId}/meme`);
-  await expect(page.getByRole("button", { name: "Make my meme" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Make my Overhype" })).toBeVisible();
 }
 
-const box = (locator: Locator) => boxOf(locator);
+async function choose(page: Page, shape: (typeof RATIOS)[number]): Promise<void> {
+  await page.getByTestId(`aspect-${shape}`).click();
+  await expect(page.getByTestId(`aspect-${shape}`)).toHaveAttribute("aria-checked", "true");
+}
 
 type Session = Awaited<ReturnType<BrowserContext["storageState"]>>;
 
@@ -52,245 +56,132 @@ test.describe("Meme builder on wide screens (Issue #850)", () => {
   });
   test.use({ storageState: async ({}, use) => { await use(session); } });
 
-  for (const vp of WIDE_VIEWPORTS) {
-    test(`${vp.name} (${vp.width}x${vp.height}): preview beside the controls, filling its area for every ratio`, async ({ page }) => {
-      await page.setViewportSize({ width: vp.width, height: vp.height });
-      await seedIdentity(page);
-      await openBuilder(page, 850);
-
-      await expect(page.locator('[data-layout="wide"]')).toBeVisible();
-      const previewCol = await box(page.getByTestId("builder-preview-column"));
-      const controlsCol = await box(page.getByTestId("builder-controls-column"));
-      expect(previewCol.x + previewCol.width).toBeLessThanOrEqual(controlsCol.x + 1);
-      // The wide layout has no resize handle (Q25: 1).
-      await expect(page.getByTestId("locked-preview-resize-handle")).toHaveCount(0);
-
-      const area = page.getByTestId("locked-preview-area");
-      const canvas = page.locator('canvas[aria-label="Meme preview"]');
-      for (const ratio of RATIOS) {
-        await page.getByTestId(`aspect-${ratio}`).click();
-        await expect(page.getByTestId(`aspect-${ratio}`)).toHaveAttribute("aria-checked", "true");
-        await expect.poll(async () => (await canvas.boundingBox())?.width ?? 0).toBeGreaterThan(100);
-        const a = await box(area);
-        const c = await box(canvas);
-        // Inside its area…
-        expect(c.x).toBeGreaterThanOrEqual(a.x - 1);
-        expect(c.y).toBeGreaterThanOrEqual(a.y - 1);
-        expect(c.x + c.width).toBeLessThanOrEqual(a.x + a.width + 1);
-        expect(c.y + c.height).toBeLessThanOrEqual(a.y + a.height + 1);
-        // …and reaching its full width or its full height (2px border, 2px rounding).
-        const fillsWidth = a.width - c.width <= 4;
-        const fillsHeight = a.height - c.height <= 4;
-        expect(fillsWidth || fillsHeight, `${ratio}: canvas ${c.width}x${c.height} in area ${a.width}x${a.height}`).toBe(true);
-        // …in proportion.
-        const expected = ratio === "landscape" ? 1280 / 720 : ratio === "square" ? 1 : 720 / 1280;
-        expect(Math.abs(c.width / c.height - expected)).toBeLessThan(0.03);
+  test("side by side, the picture fills its area for every shape, on a computer and an iPad, beside a column no wider than its own", async ({ page }) => {
+    await openBuilder(page, 850, { width: 1440, height: 900 });
+    for (const viewport of [{ width: 1440, height: 900 }, { width: 1180, height: 820 }]) {
+      await page.setViewportSize(viewport);
+      await arrangement(page, "wide");
+      for (const shape of RATIOS) {
+        await choose(page, shape);
+        const where = `${shape} at ${viewport.width}x${viewport.height}`;
+        // Inside its area, reaching its full width or height (2px border, 2px rounding), in proportion.
+        await expect.poll(async () => {
+          const [a, c] = [await boxOf(page.getByTestId("locked-preview-area")), await boxOf(canvasOf(page))];
+          const inside = c.x >= a.x - 1 && c.y >= a.y - 1 && c.x + c.width <= a.x + a.width + 1 && c.y + c.height <= a.y + a.height + 1;
+          const full = a.width - c.width <= 4 || a.height - c.height <= 4;
+          return inside && full && Math.abs(c.width / c.height - SHAPES[shape]) < 0.03 ? "fills it" : `canvas ${JSON.stringify(c)} in area ${JSON.stringify(a)}`;
+        }, where).toBe("fills it");
       }
-    });
-  }
+      const [preview, controls] = [await boxOf(page.getByTestId("builder-preview-column")), await boxOf(page.getByTestId("builder-controls-column"))];
+      expect(preview.x + preview.width, "the preview ends where the controls begin").toBeLessThanOrEqual(controls.x + 1);
+      expect(preview.y + preview.height, "the preview reaches the foot of the screen").toBeCloseTo(viewport.height, 0);
+      expect(controls.width, "the controls' own width, which the choice of arrangement counts on").toBe(420);
+    }
+  });
 
   // Issue #850, amendment 2 (Astra C8): the same reach on a small phone on its
   // side, where David's T1b found no controls in view.
-  for (const vp of [
-    { name: "iPad on its side", width: 1180, height: 820, factId: 851 },
-    { name: "small phone on its side", width: 667, height: 375, factId: 861 },
-  ]) {
-    test(`${vp.name} (${vp.width}x${vp.height}): the page scrolls the controls past the preview, and Make my meme stays in view with Advanced options open and Private chosen`, async ({ page }) => {
-      await page.setViewportSize(vp);
-      await openBuilder(page, vp.factId);
-      await expect(page.locator('[data-layout="wide"]')).toBeVisible();
+  test("side by side, the wheel moves the controls past the preview while Make my Overhype stays in view, and the last control clears it", async ({ page }) => {
+    await openBuilder(page, 851, { width: 1180, height: 820 });
+    await page.getByTestId("meme-visibility-private").click();
+    await page.getByTestId("adjust-text-trigger").click();
+    await page.getByTestId("advanced-options-trigger").click();
+    for (const viewport of [{ width: 1180, height: 820 }, { width: 667, height: 375 }]) {
+      await page.setViewportSize(viewport);
+      await arrangement(page, "wide");
+      await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
+      const make = page.getByRole("button", { name: "Make my Overhype" });
+      const [preview, controls] = [await boxOf(canvasOf(page)), await boxOf(page.getByTestId("builder-controls-column"))];
+      // Before the end is reached the button is in view because it is held there, not because the page has ended.
+      await expect(make, "in view with the controls at their top").toBeInViewport({ ratio: 1 });
+      await page.mouse.move(controls.x + controls.width / 2, viewport.height / 2);
+      await expect.poll(async () => {
+        await page.mouse.wheel(0, 2000);
+        return page.evaluate(() => Math.ceil(window.scrollY + window.innerHeight) >= document.documentElement.scrollHeight - 1);
+      }, "the controls scroll to their end").toBe(true);
+      expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
 
-      await page.getByTestId("meme-visibility-private").click();
-      await page.getByTestId("adjust-text-trigger").click();
-      await page.getByTestId("advanced-options-trigger").click();
-
-      const canvas = page.locator('canvas[aria-label="Meme preview"]');
-      const before = await box(canvas);
-      await page.evaluate(() => window.scrollTo({ top: document.documentElement.scrollHeight, behavior: "instant" }));
-      await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
-
-      // The preview did not move with the controls.
-      const after = await box(canvas);
-      expect(after.y).toBeCloseTo(before.y, 0);
-      expect(after.height).toBeCloseTo(before.height, 0);
-
-      // Make my meme is fully on screen, and the last control clears it.
-      const action = page.getByTestId("making-foot");
-      const actionBox = await box(action);
-      expect(actionBox.y + actionBox.height).toBeLessThanOrEqual(vp.height + 1);
-      await expect(page.getByRole("button", { name: "Make my meme" })).toBeInViewport();
-      const lastBox = await box(page.getByTestId("watermark-checkbox"));
-      expect(lastBox.y + lastBox.height).toBeLessThanOrEqual(actionBox.y + 1);
-      // The action spans the controls column only, never the preview.
-      const controlsCol = await box(page.getByTestId("builder-controls-column"));
-      expect(actionBox.x).toBeGreaterThanOrEqual(controlsCol.x - 1);
-    });
-  }
-
-  for (const vp of NARROW_VIEWPORTS) {
-    test(`${vp.name} (${vp.width}x${vp.height}) keeps the stacked layout, with no resize handle`, async ({ page }) => {
-      await page.setViewportSize({ width: vp.width, height: vp.height });
-      await seedIdentity(page);
-      await openBuilder(page, 852);
-      await expect(page.locator('[data-layout="stacked"]')).toBeVisible();
-      await expect(page.getByTestId("locked-preview-resize-handle")).toHaveCount(0);
-      await expect(page.getByTestId("builder-controls-column")).toHaveCount(0);
-      // The preview sits above the controls.
-      const canvas = await box(page.locator('canvas[aria-label="Meme preview"]'));
-      const controls = await box(page.getByTestId("caption-who-me"));
-      expect(canvas.y + canvas.height).toBeLessThanOrEqual(controls.y + 1);
-    });
-  }
-
-  // Issue #850, amendment 1 (Q31: 1): whichever arrangement shows the picture
-  // larger wins. A big iPad held upright stacks a landscape picture (much
-  // wider there) and puts a portrait one beside the controls.
-  test("big iPad upright: a landscape picture stacks and spans the width, a portrait one goes side by side", async ({ page }) => {
-    await page.setViewportSize({ width: 1024, height: 1366 });
-    await seedIdentity(page);
-    await openBuilder(page, 856);
-    const canvas = page.locator('canvas[aria-label="Meme preview"]');
-
-    await page.getByTestId("aspect-landscape").click();
-    await expect(page.locator('[data-layout="stacked"]')).toBeVisible();
-    await expect.poll(async () => (await canvas.boundingBox())?.width ?? 0).toBeGreaterThan(900);
-
-    await page.getByTestId("aspect-portrait").click();
-    await expect(page.locator('[data-layout="wide"]')).toBeVisible();
-    // Side by side, it fills its area's width or its height.
-    await expect.poll(async () => {
-      const a = await page.getByTestId("locked-preview-area").boundingBox();
-      const c = await canvas.boundingBox();
-      if (!a || !c) return false;
-      return a.width - c.width <= 4 || a.height - c.height <= 4;
-    }).toBe(true);
+      const after = await boxOf(canvasOf(page));
+      expect(after.y, "the preview has not moved").toBeCloseTo(preview.y, 0);
+      expect(after.height).toBeCloseTo(preview.height, 0);
+      await expect(make).toBeInViewport({ ratio: 1 });
+      const [foot, last] = [await boxOf(page.getByTestId("making-foot")), await boxOf(page.getByTestId("watermark-checkbox"))];
+      expect(last.y + last.height, "the last control clears the button").toBeLessThanOrEqual(foot.y + 1);
+      expect(foot.x, "the button spans the controls only, never the preview").toBeGreaterThanOrEqual(controls.x - 1);
+    }
   });
 
-  // Codex F2 on PR #1258: the stacked canvas stops at its own 1280 px, so
-  // the layout choice counts that ceiling. Where it binds, side by side wins.
-  test("on a very large upright screen the stacked picture stops at 1280 px, and the choice counts that", async ({ page }) => {
-    await seedIdentity(page);
+  // Issue #850, amendment 1 (Q31: 1) and Codex F2 on PR #1258: whichever
+  // arrangement shows the picture larger wins, and the stacked one stops at the
+  // canvas's own 1280 px. The rule is a unit test's; that each arrangement
+  // draws the size the rule counts on is this one's.
+  test("the picture is drawn as large as the choice of arrangement counts on, and a narrow window has nothing off its side", async ({ page }) => {
+    await openBuilder(page, 856, { width: 1024, height: 1366 });
+    const width = async () => Math.round((await canvasOf(page).boundingBox())?.width ?? 0);
+    await arrangement(page, "stacked");
+    await expect.poll(width, "a big iPad upright: stacked, across the screen").toBeGreaterThan(900);
+    await choose(page, "portrait");
+    await arrangement(page, "wide");
+    await choose(page, "landscape");
+
     await page.setViewportSize({ width: 1600, height: 2400 });
-    await openBuilder(page, 860);
-    const canvas = page.locator('canvas[aria-label="Meme preview"]');
-    await page.getByTestId("aspect-landscape").click();
-    // Side by side would be 1130 px; stacked is capped at the canvas's 1280.
-    await expect(page.locator('[data-layout="stacked"]')).toBeVisible();
-    await expect.poll(async () => Math.round((await canvas.boundingBox())?.width ?? 0)).toBe(1280);
-
-    // At 1920 wide, stacked would still be 1280 but side by side gives 1450.
+    await arrangement(page, "stacked");
+    await expect.poll(width, "stacked stops at the canvas's own width").toBe(1280);
     await page.setViewportSize({ width: 1920, height: 2400 });
-    await expect(page.locator('[data-layout="wide"]')).toBeVisible();
-    await expect.poll(async () => (await canvas.boundingBox())?.width ?? 0).toBeGreaterThan(1400);
-  });
+    await arrangement(page, "wide");
+    await expect.poll(width, "side by side is larger there").toBeGreaterThan(1400);
 
-  // Issue #850, amendment 2: David's T1b. Opened upright with a tall preview
-  // height left by the old resize handle, then turned, the phone stayed
-  // stacked. Now the stored height is deleted and a turn chooses afresh.
-  test("a phone opened upright and turned sideways goes side by side, even with a height the old handle left behind", async ({ page }) => {
-    await page.setViewportSize({ width: 393, height: 852 });
-    await seedIdentity(page);
-    await page.addInitScript(() => window.localStorage.setItem("mbfo_locked_preview_max_h", "400"));
-    await openBuilder(page, 862);
-    for (const r of RATIOS) {
-      await page.setViewportSize({ width: 393, height: 852 });
-      await page.getByTestId(`aspect-${r}`).click();
-      await expect(page.locator('[data-layout="stacked"]')).toBeVisible();
-      await page.setViewportSize({ width: 852, height: 393 });
-      await expect(page.locator('[data-layout="wide"]'), r).toBeVisible();
-    }
-    expect(await page.evaluate(() => window.localStorage.getItem("mbfo_locked_preview_max_h"))).toBeNull();
-  });
-
-  // Astra C8: a desktop window too narrow for both columns stacks, with the
-  // picture visible and nothing wider than the window.
-  test("a short window too narrow for two columns stacks, with the picture visible and nothing off the side", async ({ page }) => {
-    await page.setViewportSize({ width: 390, height: 480 });
-    await seedIdentity(page);
-    await openBuilder(page, 863);
-    for (const r of RATIOS) {
-      await page.getByTestId(`aspect-${r}`).click();
-      await expect(page.locator('[data-layout="stacked"]')).toBeVisible();
-      await expect.poll(async () => (await page.locator('canvas[aria-label="Meme preview"]').boundingBox())?.width ?? 0).toBeGreaterThan(50);
-      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+    for (const [viewport, shapes] of [[{ width: 820, height: 1180 }, ["landscape", "square"]], [{ width: 390, height: 480 }, RATIOS]] as const) {
+      await page.setViewportSize(viewport);
+      for (const shape of shapes) {
+        await choose(page, shape);
+        await arrangement(page, "stacked");
+        await expect.poll(width).toBeGreaterThan(50);
+        const picture = await boxOf(canvasOf(page));
+        expect(picture.height, `${shape} at ${viewport.width}x${viewport.height}: at most 38% of the screen's height`).toBeLessThanOrEqual(viewport.height * 0.38 + 1);
+        expect(await pageWidth(page), `${shape} at ${viewport.width}x${viewport.height}`).toBeLessThanOrEqual(viewport.width);
+      }
     }
   });
 
-  // David, 2026-11-24: a phone held sideways is too short to stack; the
-  // picture goes beside the controls, for every shape.
-  test("a phone on its side puts the picture beside the controls for every shape", async ({ page }) => {
-    await page.setViewportSize({ width: 844, height: 390 });
-    await seedIdentity(page);
-    await openBuilder(page, 858);
-    for (const r of ["landscape", "square", "portrait"]) {
-      await page.getByTestId(`aspect-${r}`).click();
-      await expect(page.locator('[data-layout="wide"]')).toBeVisible();
-    }
-    await expect(page.getByRole("button", { name: "Make my meme" })).toBeInViewport();
-  });
-
-  test("turning the screen keeps the choices made", async ({ page }) => {
-    await page.setViewportSize({ width: 1180, height: 820 });
-    await seedIdentity(page);
-    await openBuilder(page, 853);
-
-    await page.getByTestId("aspect-square").click();
+  // David's T1b, and PR #1252's build report: turning the screen chooses afresh
+  // and rebuilds nothing, or a photo still uploading would be lost with its panel.
+  test("turning a phone goes side by side and back, rebuilding nothing: an open panel, the colour and shape chosen, and the photo panel are the same", async ({ page }) => {
+    const [UPRIGHT, SIDEWAYS] = [{ width: 393, height: 852 }, { width: 852, height: 393 }];
+    await openBuilder(page, 862, UPRIGHT);
+    await choose(page, "square");
     await page.getByTestId("advanced-options-trigger").click();
-    const colorButtons = page.getByRole("button", { name: /^Text color / });
-    const chosen = colorButtons.nth(2);
-    const chosenLabel = await chosen.getAttribute("aria-label");
-    await chosen.click();
-    await expect(chosen).toHaveClass(/border-\[#ff6b35\]/);
-
-    await page.setViewportSize({ width: 820, height: 1180 });
-    await expect(page.locator('[data-layout="stacked"]')).toBeVisible();
-    await expect(page.getByTestId("aspect-square")).toHaveAttribute("aria-checked", "true");
-
-    await page.setViewportSize({ width: 1180, height: 820 });
-    await expect(page.locator('[data-layout="wide"]')).toBeVisible();
-    await expect(page.getByTestId("aspect-square")).toHaveAttribute("aria-checked", "true");
-    // The Advanced options panel stayed open through both turns, and the colour is still the one chosen.
-    await expect(page.getByTestId("advanced-options-trigger")).toHaveAttribute("aria-expanded", "true");
-    await expect(page.getByRole("button", { name: chosenLabel! })).toHaveClass(/border-\[#ff6b35\]/);
-  });
-
-  // PR #1252's build report: turning the screen must not rebuild the builder's
-  // parts, or a photo still uploading would be lost with its panel.
-  test("turning the screen rebuilds nothing: the photo panel and an open options panel are the same elements", async ({ page }) => {
-    await page.setViewportSize({ width: 1180, height: 820 });
-    await seedIdentity(page);
-    await openBuilder(page, 855);
-    await page.getByTestId("advanced-options-trigger").click();
-
+    const colour = page.getByRole("button", { name: /^Text color / }).nth(2);
+    await colour.click();
     // The member's photo picker (a builder is for members, Issue #1731, version 3).
-    const photoPanel = await page.locator('[data-testid^="picker-tab-"]').first().elementHandle();
-    const optionsTrigger = await page.getByTestId("advanced-options-trigger").elementHandle();
-    const captionWho = await page.getByTestId("caption-who-me").elementHandle();
-    expect(photoPanel && optionsTrigger && captionWho).toBeTruthy();
+    const parts = await Promise.all([page.getByTestId("picture-source-photo"), page.getByTestId("advanced-options-trigger"), page.getByTestId("caption-who-me")].map((l) => l.elementHandle()));
 
-    await page.setViewportSize({ width: 820, height: 1180 });
-    await expect(page.locator('[data-layout="stacked"]')).toBeVisible();
-    await page.setViewportSize({ width: 1180, height: 820 });
-    await expect(page.locator('[data-layout="wide"]')).toBeVisible();
-
-    for (const el of [photoPanel!, optionsTrigger!, captionWho!]) {
-      expect(await el.evaluate((node) => node.isConnected)).toBe(true);
+    for (const [turned, layout] of [[SIDEWAYS, "wide"], [UPRIGHT, "stacked"]] as const) {
+      await page.setViewportSize(turned);
+      await arrangement(page, layout);
+      for (const part of parts) expect(await part!.evaluate((node) => node.isConnected), layout).toBe(true);
+      await expect(page.getByTestId("aspect-square")).toHaveAttribute("aria-checked", "true");
+      await expect(page.getByTestId("advanced-options-trigger")).toHaveAttribute("aria-expanded", "true");
+      await expect(colour).toHaveClass(/border-\[#ff6b35\]/);
     }
-    await expect(page.getByTestId("advanced-options-trigger")).toHaveAttribute("aria-expanded", "true");
   });
 
   // docs/plans/PLAN_MAKING_PAGES.md: the page's own Escape, and nothing of it left behind on the next page.
   test("Escape closes an open tip first and then the builder, whose hold on the document goes with it", async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await seedIdentity(page);
-    await stubPublicFacts(page, { facts: [factDetail({ id: 856, text: FACT_TEXT })] });
+    await stubPublicFacts(page, { facts: [factDetail({ id: 856, text: FACT_TEXT, canOverhype: false })] });
     await page.goto("/facts/856");
-    const held = () => page.evaluate(() => { const s = getComputedStyle(document.documentElement); return [s.scrollPaddingTop, s.scrollPaddingBottom, getComputedStyle(document.body).paddingBottom, document.documentElement.style.cssText.includes("--making")]; });
+    const held = () => page.evaluate(() => { const s = getComputedStyle(document.documentElement); return [s.scrollPaddingTop, s.scrollPaddingBottom, document.documentElement.style.cssText.includes("--making")]; });
     await expect(page.getByTestId("hero-fact-card").first()).toBeVisible();
     const before = await held();
-    await page.getByTestId("fact-make-meme").click();
-    await expect(page.getByRole("button", { name: "Make my meme" })).toBeVisible();
-    expect(await held()).not.toEqual(before);
+    expect(before[2], "nothing of the builder's on another page").toBe(false);
+    // Nothing for AI to draw: the button opens the builder on the member's own photo.
+    await page.getByTestId("fact-overhype-me").click();
+    await expect(page.getByRole("button", { name: "Make my Overhype" })).toBeVisible();
+    // Every part of the hold, so none can be on the fact's page already and pass unnoticed.
+    const inside = await held();
+    for (const [i, what] of ["the top padding", "the bottom padding", "the measured heights"].entries()) expect(inside[i], what).not.toEqual(before[i]);
     await page.getByTestId("meme-visibility-public").scrollIntoViewIfNeeded();
     await page.getByRole("button", { name: /^Help: / }).first().click();
     await page.keyboard.press("Escape");

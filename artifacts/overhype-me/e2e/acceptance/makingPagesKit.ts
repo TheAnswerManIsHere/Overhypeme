@@ -244,10 +244,10 @@ export const overhypePage = `/facts/${FACT}/overhype`;
 /** A template whose words change with the pronouns, so every control is there. */
 export const TEXT = "{NAME} out-lifted the forklift. {Subj} {was|were} not even trying.";
 
-export const makeMeme = (page: Page): Locator => page.getByRole("button", { name: "Make my meme" });
+export const makeMeme = (page: Page): Locator => page.getByRole("button", { name: "Make my Overhype" });
 export const makeIt = (page: Page): Locator => page.getByTestId("ai-picture-confirm");
 export const closePage = (page: Page): Locator => page.getByRole("button", { name: /^close/i }).filter({ visible: true }).first();
-export const preview = (page: Page): Locator => page.locator('canvas[aria-label="Meme preview"]');
+export const preview = (page: Page): Locator => page.locator('canvas[aria-label="Overhype preview"]');
 
 /** One page of the two, by what is on it. */
 export const PAGES = [

@@ -21,7 +21,7 @@ Change it on the **Your picture** card under **You**: upload a new one or pick a
 
 ## What is my handle and public page?
 
-Your handle is the address of your public page, which shows your name, pronouns and the memes, Overhypes and facts you've made public. Anyone can see it. Nothing private ever appears there.
+Your handle is the address of your public page, which shows your name, pronouns and the memes, Overhypes and facts you've made public. Anyone can see it. Nothing private ever appears there, and once you've turned an AI Image into an Overhype, the Overhype appears in its place.
 
 Change it on the **Your handle** card. How often you can change it is limited, and the card shows when you can next change it. Links to your old handle still lead to your page for a while.
 

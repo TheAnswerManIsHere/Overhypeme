@@ -11,6 +11,7 @@
  *   arrive <clip> <file>          measure a clip and make its contact sheet
  *   edit <clip> <file> <voice.wav> <beats.json>
  *   page <clips dir> <new dir>    the blind viewing page from real clips (below)
+ *   compare <clips dir> <new dir> the tuned clips beside the first ones, named, not blind
  *   dry-run <dir>                 the whole path on stand-in clips; nothing is paid
  *
  * `page` reads, from one folder, `<clip>.mp4` as it arrived, `voice-<gag>.mp3`,
@@ -23,7 +24,7 @@ import { availableParallelism } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs, promisify } from "node:util";
-import { BUDGET_USD, ROUND_ONE, prepare, totalOf } from "./plan.mjs";
+import { BUDGET_USD, COMPARE, PLANNED, ROUND_ONE, prepare, totalOf } from "./plan.mjs";
 import { blocks } from "./checks.mjs";
 import { committedUsd, hold, readLedger, settle } from "./ledger.mjs";
 import { markerPackage, readerPackage, saveReadings } from "./coldread.mjs";
@@ -41,7 +42,7 @@ const now = () => new Date().toISOString();
 const writeJson = (file, value) => writeFileSync(file, `${JSON.stringify(value, null, 2)}\n`);
 const usd = (n) => `$${n.toFixed(2)}`;
 
-const planned = () => ROUND_ONE.map((item) => prepare(item, { readingsDir: READINGS }));
+const planned = () => PLANNED.map((item) => prepare(item, { readingsDir: READINGS }));
 function clipById(id) {
   const clip = planned().find((c) => c.clip === id);
   if (!clip) throw new Error(`"${id}" is not in the plan`);
@@ -90,11 +91,14 @@ function viewClip(jobFile) {
   writeJson(`${jobFile}.done`, { id: clipId(secret, readFileSync(file)), beats: plan.beats });
 }
 
-/** The blind page from clips that were paid for. The key goes beside the page's folder, never in it. */
-async function buildPage(from, dir) {
+/**
+ * A page from clips that were paid for. Blind, the clips are lettered and the key
+ * goes beside the page's folder, never in it. Not blind, `labelOf` names them.
+ */
+async function buildPage(from, dir, items, labelOf = null) {
   if (existsSync(dir)) throw new Error(`${dir} already exists; give a new folder`);
   const beats = readJson(join(from, "beats.json"));
-  const here = planned().filter((c) => existsSync(join(from, `${c.clip}.mp4`)));
+  const here = items.map((item) => ({ ...prepare(item, { readingsDir: READINGS }), item })).filter((c) => existsSync(join(from, `${c.clip}.mp4`)));
   const unmarked = here.filter((c) => !beats[c.clip]).map((c) => c.clip);
   if (unmarked.length) throw new Error(`no beats marked for ${unmarked.join(", ")}`);
   const view = join(dir, "viewing");
@@ -103,30 +107,32 @@ async function buildPage(from, dir) {
   const secret = randomBytes(8).toString("hex");
   const key = {};
   const jobs = [];
-  const gags = [...new Set(here.map((c) => c.gag))].map((gag) => {
-    const mine = here.filter((c) => c.gag === gag);
-    const label = letters(gag.id, mine.map((c) => c.engine.id), secret);
+  const gags = [...new Set(here.map((c) => c.gag.id))].map((id) => {
+    const mine = here.filter((c) => c.gag.id === id);
+    const { gag } = mine[0];
+    const label = labelOf ? null : letters(id, mine.map((c) => c.engine.id), secret);
     const clips = mine.map((c) => {
-      const name = `${gag.id}-${label[c.engine.id]}`;
+      const letter = labelOf ? labelOf(c.item) : label[c.engine.id];
+      const name = labelOf ? c.clip : `${id}-${letter}`;
       key[name] = c.engine.name;
       const job = join(work, `${c.clip}.json`);
       writeJson(job, { id: c.clip, file: join(from, `${c.clip}.mp4`), voice: join(from, `voice-${gag.id.replace(/[ab]$/, "")}.mp3`), beats: beats[c.clip], out: join(view, "clips", `${name}.mp4`), stillBase: join(view, "clips", name), secret });
       jobs.push(job);
-      return { job, letter: label[c.engine.id], src: `clips/${name}.mp4`, stills: Object.fromEntries(["setup", "proof", "reaction"].map((b) => [b, `clips/${name}-${b}.jpg`])) };
+      return { job, letter, src: `clips/${name}.mp4`, stills: Object.fromEntries(["setup", "proof", "reaction"].map((b) => [b, `clips/${name}-${b}.jpg`])) };
     });
     const words = mine[0].timing.voice.words;
     return {
       id: gag.id, title: gag.card.title, shape: gag.brief.shape, proof: gag.card.proof,
       fact: gag.brief.speech.length ? `${words} “${gag.brief.speech[0].line}”` : words,
-      clips: clips.sort((a, b) => a.letter.localeCompare(b.letter)),
+      clips: labelOf ? clips : clips.sort((a, b) => a.letter.localeCompare(b.letter)),
     };
   });
   await inParallel("view-clip", jobs);
   for (const gag of gags) gag.clips = gag.clips.map(({ job, ...clip }) => ({ ...clip, ...readJson(`${job}.done`) }));
-  writeFileSync(join(view, "index.html"), viewingPage(gags, { standIns: false }));
-  writeJson(join(dir, "key.json"), { secret, key });
+  writeFileSync(join(view, "index.html"), viewingPage(gags, { standIns: false, blind: !labelOf }));
+  if (!labelOf) writeJson(join(dir, "key.json"), { secret, key });
   rmSync(work, { recursive: true });
-  console.log(`${jobs.length} clips on ${join(view, "index.html")}; the key is ${join(dir, "key.json")}`);
+  console.log(`${jobs.length} clips on ${join(view, "index.html")}${labelOf ? "" : `; the key is ${join(dir, "key.json")}`}`);
 }
 
 /** One stand-in clip, start to finish: made, measured against its known fault, edited. Runs in its own process. */
@@ -286,7 +292,8 @@ const COMMANDS = {
   },
   "dry-run"(dir) { return dryRun(resolve(dir)); },
   "stand-in"(job) { standInClip(job); },
-  page(from, dir) { return buildPage(resolve(from), resolve(dir)); },
+  page(from, dir) { return buildPage(resolve(from), resolve(dir), ROUND_ONE); },
+  compare(from, dir) { return buildPage(resolve(from), resolve(dir), COMPARE, (item) => item.label); },
   "view-clip"(job) { viewClip(job); },
 };
 

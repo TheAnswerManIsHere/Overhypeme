@@ -1,5 +1,5 @@
 /**
- * @purpose The one screen a fact, meme or Overhype page shows when its item cannot be shown (Phase 17, increment 2; David's Q18–Q20, Q60: 1; F34, F40): it tells apart a load that failed (try again), a malformed address, no such item, deleted by its maker, under review, and removed after a decision with one of the two public reasons. Plain wording where something is at stake; the maker's own meme delete keeps David's rotating lines. Every screen offers a way back that works.
+ * @purpose The one screen a fact, meme or Overhype page, or a builder opened on an AI Image, shows when its item cannot be shown (Phase 17, increment 2; David's Q18–Q20, Q60: 1; F34, F40): it tells apart a load that failed (try again), a malformed address, no such item, deleted by its maker, under review, and removed after a decision with one of the two public reasons. Plain wording where something is at stake; the maker's own meme delete keeps David's rotating lines. Every screen offers a way back that works.
  * @subsystem public-site
  */
 import { useDeadEndScreen } from "@/hooks/use-identity-gate";
@@ -20,7 +20,7 @@ export type Missing =
   | { kind: "under_review" }
   | { kind: "removed"; reason: "copyright" | "guidelines" | null };
 
-export type MissingItemKind = "fact" | "meme" | "Overhype";
+export type MissingItemKind = "fact" | "Overhype" | "AI Image";
 
 /**
  * Recognises why from a failed request: the server's item-status codes (410), a malformed address (400),
@@ -46,10 +46,10 @@ function Title({ children }: { children: ReactNode }) {
   return <h1 className="font-display text-3xl uppercase mb-3 text-foreground">{children}</h1>;
 }
 
-/** The words for each case. A fact keeps David's own lines (Q18); a meme or an Overhype removed is plain, never a joke (Q19: 1). */
+/** The words for each case. A fact keeps David's own lines (Q18); an Overhype or an AI Image removed is plain, never a joke (Q19: 1). */
 function Words({ item, missing }: { item: MissingItemKind; missing: Missing }) {
-  const a = item === "Overhype" ? "an Overhype" : `a ${item}`;
-  const The = item === "Overhype" ? "This Overhype" : `This ${item}`;
+  const a = `${/^[AO]/.test(item) ? "an" : "a"} ${item}`;
+  const The = `This ${item}`;
   switch (missing.kind) {
     case "load_failed":
       return <><Title>Didn't load</Title><p>{The} didn't load. Check your connection and try again.</p></>;
@@ -68,7 +68,7 @@ function Words({ item, missing }: { item: MissingItemKind; missing: Missing }) {
       return (
         <>
           <Title>Deleted by its maker</Title>
-          {item === "meme" ? <p><VoiceLine k="memeGone" /></p> : <p>{The} was deleted by the person who made it.</p>}
+          {item === "Overhype" ? <p><VoiceLine k="memeGone" /></p> : <p>{The} was deleted by the person who made it.</p>}
         </>
       );
     case "removed": {

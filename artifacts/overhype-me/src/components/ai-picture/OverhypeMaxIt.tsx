@@ -2,6 +2,7 @@
  * @purpose "Max it" on its owner's Overhype page (launch Phase 17, plan 3, increment 3, M10; PLAN_PHASE17_LOOKS_MAXIT.md): a button beside Download that, after a confirmation saying the full-screen view and the download change for everyone who can see the picture with no way back (and that the current one can be downloaded first, Q85: 1), starts the server's run; then "Maxing…" read from the server, so it survives leaving and returning; done; failed, in member words, with a way to try again; over the limit or paused, one plain line. For a member without it, the button stays, greyed and not clickable; the page's one Legendary offer (`OverhypeLegendaryOffer`) names it (#1995). Whether a picture can be maxed is the server's one rule (`lib/enlargements`); this shows what it says.
  * @subsystem studio
  */
+import { ITEM_NOUN } from "@/lib/itemNoun";
 import { UnifiedUpgradeModal } from "@/components/upgrade/UnifiedUpgradeModal";
 import { HelpTip } from "@/components/help/HelpTip";
 import { useRef, useState } from "react";
@@ -21,16 +22,16 @@ import { MaxItRefusedError, pictureKeys, startMaxIt, type MaxItReason, type Over
 /** The words for a "Max it" the rule refuses, by its reason, on an Overhype's page or a meme's. Null: say nothing. */
 export function maxItUnavailableLine(reason: MaxItReason | null, renewsAt: string | null, allowance: MaxIt["allowance"], on: "overhype" | "meme" = "overhype"): string | null {
   const when = renewsAt ? formatShortDate(renewsAt) : null;
-  const item = on === "meme" ? "meme" : "Overhype";
+  const item = ITEM_NOUN[on];
   switch (reason) {
     case "over_limit":
-      return `You've maxed ${allowance?.limit ?? "your"} ${on === "meme" ? "pictures" : "Overhypes"} this ${allowance?.per ?? "month"}.${when ? ` You can max more on ${when}.` : ""}`;
+      return `You've maxed ${allowance?.limit ?? "your"} ${on === "meme" ? "pictures" : "AI Images"} this ${allowance?.per ?? "month"}.${when ? ` You can max more on ${when}.` : ""}`;
     case "ai_paused": return "Max it is paused for a moment. Please try again later.";
     case AI_ACCOUNT_STOPPED_CODE:
     case AI_ACCOUNT_OFF_CODE: return AI_ACCOUNT_REFUSALS[reason];
     case "not_available": return on === "meme"
-      ? "This meme's picture can't be maxed: it's no longer available to use."
-      : "This Overhype can't be maxed while its fact is off the site.";
+      ? "This Overhype's picture can't be maxed: it's no longer available to use."
+      : "This AI Image can't be maxed while its fact is off the site.";
     case "off":
     case "location":
     case "account": return `This ${item} is of someone else, and pictures of someone else can't be maxed here right now.`;
@@ -38,9 +39,9 @@ export function maxItUnavailableLine(reason: MaxItReason | null, renewsAt: strin
     case "too_small": return "This picture is too small to max.";
     case "not_needed": return "This picture is already large, so maxing it isn't needed. You can still max it if you like.";
     case "not_needed_final": return "This picture is already large, so maxing it isn't needed.";
-    case "before_max_it": return "This meme was made before Max it for memes, so it can't be maxed.";
+    case "before_max_it": return "This Overhype was made before Max it, so it can't be maxed.";
     // A picture far wider than the meme's frame cannot make the meme larger (Q1: 1): said before any Max it is spent.
-    case "already_largest": return "This meme is already as large as its picture allows.";
+    case "already_largest": return "This Overhype is already as large as its picture allows.";
     default: return null;
   }
 }
@@ -85,7 +86,7 @@ export function OverhypeMaxIt({ slug, maxIt, onDownloadCurrent }: { slug: string
       requestId.current = null;
     } catch (err) {
       if (err instanceof MaxItRefusedError) {
-        toast({ variant: "destructive", title: "This Overhype can't be maxed now", description: maxItUnavailableLine(err.reason, err.renewsAt, maxIt.allowance) ?? "Nothing was changed." });
+        toast({ variant: "destructive", title: "This AI Image can't be maxed now", description: maxItUnavailableLine(err.reason, err.renewsAt, maxIt.allowance) ?? "Nothing was changed." });
         setConfirming(false);
         requestId.current = null;
       } else {
@@ -146,7 +147,7 @@ export function OverhypeMaxIt({ slug, maxIt, onDownloadCurrent }: { slug: string
       <Dialog open={confirming} onOpenChange={(next) => { if (!busy) setConfirming(next); }}>
         <DialogContent className="sm:max-w-lg" data-testid="overhype-max-it-confirm">
           <DialogHeader>
-            <DialogTitle className="font-display text-2xl uppercase tracking-wide">Max this Overhype?</DialogTitle>
+            <DialogTitle className="font-display text-2xl uppercase tracking-wide">Max this AI Image?</DialogTitle>
             <DialogDescription asChild>
               <div className="space-y-2 text-sm text-muted-foreground">
                 <p>{override

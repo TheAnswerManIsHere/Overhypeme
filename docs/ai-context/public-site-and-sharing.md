@@ -209,6 +209,50 @@ shows first and asks only when the visitor acts there, and Pricing never asks
 The page's `h1` is screen-reader only and names the open tab ("G.O.A.T
 facts"), so a tab switch's route focus lands on it.
 
+## The meme, Overhype and fact pages: main buttons always on screen
+
+[`PLAN_BUTTONS_IN_VIEW.md`](../plans/PLAN_BUTTONS_IN_VIEW.md), Issue #2286.
+
+- **`layout/MainButtons.tsx` is the one place the main buttons sit.** On a
+  phone they are fixed above the tab bar. On a larger screen `beside` keeps
+  them in their column next to the picture (sticky, under the header; the
+  column reaches the page's end, over what follows `main`, so the footer never
+  carries them off) and
+  `foot` along the foot of the window. They are the same elements in every
+  case, in their place in the document, so there is one of each and tab order
+  is the reading order. Which buttons they are is still `itemActions`' answer,
+  or `FactDetail`'s.
+- **What is fixed at the foot publishes its height** as a CSS variable
+  (`use-height-var.ts`): the tab bar, the main buttons, the first-visit notice
+  and the sign-in-failed notice. `index.css`, *What is fixed at the foot of the
+  screen*, adds them up as `--foot-h` and `--foot-notices-h`, and everything
+  above (notices, Help, Report a Bug, messages, scroll padding, the footer's
+  last line) stands on the sum. No height is written as a constant.
+- **`PageMoreBelow` is the page's own sign that there is more**, over all of
+  that, gone at the page's end; `Scroller` draws the same for an area that
+  scrolls inside a page. One page draws it once.
+- **The picture gives way.** The item pages' picture is sized by the window
+  less `--item-chrome`, which on a phone includes `--foot-h`. On a larger
+  screen, where a long fact would push the buttons out of view,
+  `useRoomForButtons.ts` limits the fact and it scrolls.
+- **A fact card fits the room its list gives it** (`HeroFactCard`'s `room`):
+  the list measures the height between the bars at rest and the card's picture
+  gives way first, so its buttons are always on screen. With under 120px left
+  for a wide picture it goes beside the fact instead. The Facts page also
+  counts the notices, which a first visit opens with, and gives its first card
+  less when the returning strip is above it. A fact's own card on a computer
+  is given its room by `useRoomForCard.ts`. Free mode (a phone held sideways,
+  shown anyway) has no room, so nothing is made to fit.
+- **A screen with one button to move it on** (`layout/StaysInView.tsx`: the
+  welcome screen, the name window, and the photo crop at sign-up and in
+  Profile) keeps that button in its own place while it is on screen there as
+  the screen opens, and otherwise in the screen's foot (`ScreenFoot`), the rest
+  scrolling behind. It decides from where the button *would* sit, so moving it
+  never changes the answer. A drawing's Continue goes to the making page's
+  locked foot, and the drawing's frame gives way on a short screen.
+- **The notices are read in one place**, `noticesHeight()` in
+  `artifacts/overhype-me/src/lib/pageBars.ts`: count both, never the first-visit one alone.
+
 ## Search
 
 **Global search is one read, `GET /search`** (`artifacts/api-server/src/routes/search.ts`,
@@ -220,7 +264,8 @@ pages to its end). The nav's suggestions and the results page both call it, so a
 suggestion never shows what results would not. It is **public-only for every
 caller**, owners and admins included: facts pass `factPublic()`, creators
 `publicPageShown()`, memes `publiclyListable`, Overhypes `overhypeListable()`
-(which adds the fact's `factPublic()`, as `artifacts/api-server/src/lib/creators.ts` does), and tags
+(which adds the fact's `factPublic()` and leaves out an AI Image once a finished
+Overhype has been made from it, `used_in_overhype_at`; as `artifacts/api-server/src/lib/creators.ts` does), and tags
 are those carried by at least one public fact — a total counts nothing its
 rows would not show. Memes and Overhypes match their fact's words only, never
 a saved caption or a subject's name (David, Q8 part 1). Order within a type,
@@ -281,7 +326,7 @@ balance after it and the account balance never moves). Per list:
 - **Creator pages** (`artifacts/api-server/src/lib/creators.ts`, `GET /creators/:handle/:kind?q=`):
   a public surface, so memes and Overhypes match their fact's words only, never
   the name of whoever they are about (Q8 part 1); facts their words and tags.
-  Each list keeps `publiclyListable` / `factPublic`; the filter only narrows.
+  Each list keeps `publiclyListable` / `overhypeListable` / `factPublic`; the filter only narrows.
 - **Activity** (`artifacts/api-server/src/routes/activity.ts`): exactly the words each card
   shows, as the one formatter words them (`artifacts/api-server/src/lib/activityFormat.ts`, `activityWords`): its
   label, text, excerpt and details. The retired kinds (a member's own just-done actions)

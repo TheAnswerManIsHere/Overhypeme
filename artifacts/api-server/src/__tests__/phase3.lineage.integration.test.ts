@@ -1,10 +1,9 @@
 /**
  * Phase-3 lineage integration tests.
  *
- * Verifies the /users/me/uploads filters added in Phase 3 work end-to-end
- * against the real test DB, and that the new lineage columns
- * (transform / source_object_path / fact_id / transform_params_hash) on
- * upload_image_metadata persist and round-trip correctly.
+ * Verifies that /users/me/uploads lists only a member's own photos, never a
+ * picture made from one, that it answers the lineage fields, and that the
+ * database refuses an unknown transform on an upload or a meme.
  *
  * Test rows are prefixed with USER_PREFIX so they don't collide with
  * other suites running against the same DB.
@@ -24,7 +23,7 @@ import {
   uploadImageMetadataTable,
   memesTable,
 } from "@workspace/db/schema";
-import { eq, like, sql } from "drizzle-orm";
+import { eq, like } from "drizzle-orm";
 
 import usersRouter from "../routes/users.js";
 import { authMiddleware } from "../middlewares/authMiddleware.js";
@@ -88,86 +87,6 @@ before(cleanup);
 after(cleanup);
 
 describe("Phase 3 — lineage columns on upload_image_metadata", () => {
-  it("the migration added image_transform to memes", async () => {
-    const rows = await db.execute(sql`
-      SELECT column_name, data_type, character_maximum_length
-      FROM information_schema.columns
-      WHERE table_schema = current_schema()
-        AND table_name = 'memes' AND column_name = 'image_transform'
-    `);
-    assert.equal(rows.rows.length, 1);
-    const col = rows.rows[0] as { data_type: string; character_maximum_length: number | null };
-    assert.equal(col.data_type, "character varying");
-    assert.equal(col.character_maximum_length, 24);
-  });
-
-  it("the migration added all four lineage columns to upload_image_metadata", async () => {
-    const rows = await db.execute<{ column_name: string }>(sql`
-      SELECT column_name
-      FROM information_schema.columns
-      WHERE table_schema = current_schema()
-        AND table_name = 'upload_image_metadata'
-        AND column_name IN ('transform','source_object_path','fact_id','transform_params_hash')
-      ORDER BY column_name
-    `);
-    const names = rows.rows.map((r) => r.column_name);
-    assert.deepEqual(names, ["fact_id", "source_object_path", "transform", "transform_params_hash"]);
-  });
-
-  it("the dedup index exists with the expected predicate", async () => {
-    const rows = await db.execute<{ indexdef: string }>(sql`
-      SELECT indexdef FROM pg_indexes
-      WHERE schemaname = current_schema()
-        AND tablename = 'upload_image_metadata' AND indexname = 'IDX_uim_pulid_dedup'
-    `);
-    assert.equal(rows.rows.length, 1);
-    // Postgres normalizes the predicate; just confirm the discriminating bit.
-    assert.match(rows.rows[0]!.indexdef, /transform/);
-    assert.match(rows.rows[0]!.indexdef, /'pulid'/);
-  });
-
-  it("inserts a raw upload then a PuLID derivative; both round-trip with correct lineage", async () => {
-    const userId = await createTestUser();
-    const factId = await createTestFact(userId);
-
-    const sourcePath = `t/${randomUUID()}/source.jpg`;
-    await db.insert(uploadImageMetadataTable).values({
-      objectPath: sourcePath,
-      width: 1024,
-      height: 1024,
-      fileSizeBytes: 12345,
-      userId,
-      // No lineage fields → raw upload
-    });
-
-    const stylingPath = `t/${randomUUID()}/styled.jpg`;
-    await db.insert(uploadImageMetadataTable).values({
-      objectPath: stylingPath,
-      width: 1024,
-      height: 1024,
-      fileSizeBytes: 23456,
-      userId,
-      transform: "pulid",
-      sourceObjectPath: sourcePath,
-      factId,
-      transformParamsHash: "deadbeef",
-    });
-
-    const rows = await db
-      .select()
-      .from(uploadImageMetadataTable)
-      .where(eq(uploadImageMetadataTable.userId, userId));
-
-    const raw = rows.find((r) => r.objectPath === sourcePath)!;
-    const styled = rows.find((r) => r.objectPath === stylingPath)!;
-    assert.equal(raw.transform, null);
-    assert.equal(raw.factId, null);
-    assert.equal(styled.transform, "pulid");
-    assert.equal(styled.factId, factId);
-    assert.equal(styled.sourceObjectPath, sourcePath);
-    assert.equal(styled.transformParamsHash, "deadbeef");
-  });
-
   it("rejects an invalid transform value via CHECK constraint", async () => {
     const userId = await createTestUser();
     await assert.rejects(

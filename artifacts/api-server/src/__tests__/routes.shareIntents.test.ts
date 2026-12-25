@@ -129,12 +129,17 @@ describe("POST /api/share-intents — validation", () => {
     assert.equal(res.status, 400);
   });
 
-  it("returns 400 when memeId is missing", async () => {
+  it("returns 400 when nothing says what was shared, naming what is missing", async () => {
     const app = buildTestApp({ kind: "authenticated", userId: testerUserId }, shareIntentsRouter);
-    const res = await request(app)
-      .post("/api/share-intents")
-      .send({ platform: "twitter" });
-    assert.equal(res.status, 400);
+    for (const [body, error] of [
+      [{}, /^Invalid kind/],
+      [{ memeId: "  " }, /^memeId is required$/],
+      [{ kind: "meme" }, /^id is required$/],
+    ] as const) {
+      const res = await request(app).post("/api/share-intents").send({ ...body, platform: "twitter" });
+      assert.equal(res.status, 400);
+      assert.match(res.body.error, error);
+    }
   });
 
   it("returns 404 for an unknown slug", async () => {

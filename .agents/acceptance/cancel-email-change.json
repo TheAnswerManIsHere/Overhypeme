@@ -5,7 +5,9 @@
     "e75e42fe3e53b2c7157952164044388f2dad8e9e77764964d117c7c911bbf024"
   ],
   "builtThrough": 1,
-  "helpers": [],
+  "helpers": [
+    "artifacts/overhype-me/e2e/acceptance/walkRemovalsKit.ts"
+  ],
   "items": {
     "PI-1": {
       "increment": 1,

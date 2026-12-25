@@ -1,0 +1,113 @@
+{
+  "sections": {
+    "help/facts.md#What are the Community and Mine tabs?": {
+      "sources": {
+        "artifacts/overhype-me/src/pages/FactDetail.tsx": "e2ebe539343afbb6212e7fd294e49cadb9fff48d1c5c93c142af14616b9cba42"
+      }
+    },
+    "help/facts.md#What's the difference between Overhype me and Make a meme?": {
+      "sources": {
+        "artifacts/overhype-me/src/pages/FactDetail.tsx": "e2ebe539343afbb6212e7fd294e49cadb9fff48d1c5c93c142af14616b9cba42"
+      }
+    },
+    "help/facts.md#_intro": {
+      "sources": {
+        "artifacts/overhype-me/src/components/facts/FactActionCluster.tsx#FactActionCluster": "024b4e039001ed32b6ccd25cddbce992a0315faee2ad6b685d4e7d74046c4d4c",
+        "artifacts/overhype-me/src/pages/FactDetail.tsx": "e2ebe539343afbb6212e7fd294e49cadb9fff48d1c5c93c142af14616b9cba42"
+      }
+    },
+    "help/getting-started.md#Should I add a photo?": {
+      "sources": {
+        "artifacts/overhype-me/src/pages/Onboard.tsx#Onboard": "f146fec813c3b43d4c60602c24f2462859e83da525439b3620851babc3102133"
+      }
+    },
+    "help/getting-started.md#What am I agreeing to?": {
+      "sources": {
+        "artifacts/overhype-me/src/pages/Onboard.tsx#Onboard": "f146fec813c3b43d4c60602c24f2462859e83da525439b3620851babc3102133"
+      }
+    },
+    "help/getting-started.md#What name and pronouns should I give?": {
+      "sources": {
+        "artifacts/overhype-me/src/pages/Onboard.tsx#Onboard": "f146fec813c3b43d4c60602c24f2462859e83da525439b3620851babc3102133"
+      }
+    },
+    "help/getting-started.md#Why do you ask for my date of birth?": {
+      "sources": {
+        "artifacts/overhype-me/src/pages/Onboard.tsx#Onboard": "f146fec813c3b43d4c60602c24f2462859e83da525439b3620851babc3102133"
+      }
+    },
+    "help/getting-started.md#_intro": {
+      "sources": {
+        "artifacts/overhype-me/src/pages/Onboard.tsx#Onboard": "f146fec813c3b43d4c60602c24f2462859e83da525439b3620851babc3102133"
+      }
+    },
+    "help/home.md#What can I do with a fact in the list?": {
+      "sources": {
+        "artifacts/overhype-me/src/components/facts/FactActionCluster.tsx#FactActionCluster": "024b4e039001ed32b6ccd25cddbce992a0315faee2ad6b685d4e7d74046c4d4c",
+        "artifacts/overhype-me/src/components/facts/hero/HeroFactCard.tsx#HeroFactCard": "d81607968747e82d9ca8b948463aa83fedcbb1c4ead319961f70b6fc564e17bf",
+        "artifacts/overhype-me/src/components/facts/hero/HeroFactList.tsx#HeroFactList": "2dbc9047ab2af43c2c3bc7bf32c9c4bcecadf439395c12187e0ad1d47d5c974b"
+      }
+    },
+    "help/home.md#What does the number on a fact mean?": {
+      "sources": {
+        "artifacts/overhype-me/src/components/facts/hero/HeroFactCard.tsx#HeroFactCard": "d81607968747e82d9ca8b948463aa83fedcbb1c4ead319961f70b6fc564e17bf"
+      }
+    },
+    "help/making-memes.md#How do I make a meme?": {
+      "sources": {
+        "artifacts/overhype-me/src/components/facts/FactActionCluster.tsx": "7073c4896d6b9ef4f29b9c5f03008f5fd4100a1ad4536d2968b4c59ee493a7ab"
+      }
+    },
+    "help/overhypes.md#Can I Overhype a friend or my pet?": {
+      "sources": {
+        "artifacts/overhype-me/src/components/ai-picture/AiPictureFlow.tsx": "62392b855b24c4dd73211ecef310c932bc7336547917ade1fd83c1652cc76f98"
+      }
+    },
+    "help/overhypes.md#How do I make an Overhype?": {
+      "sources": {
+        "artifacts/overhype-me/src/components/ai-picture/AiPictureFlow.tsx": "62392b855b24c4dd73211ecef310c932bc7336547917ade1fd83c1652cc76f98",
+        "artifacts/overhype-me/src/components/facts/FactActionCluster.tsx": "7073c4896d6b9ef4f29b9c5f03008f5fd4100a1ad4536d2968b4c59ee493a7ab"
+      }
+    },
+    "help/overhypes.md#What does it cost?": {
+      "sources": {
+        "artifacts/overhype-me/src/components/ai-picture/AiPictureFlow.tsx": "62392b855b24c4dd73211ecef310c932bc7336547917ade1fd83c1652cc76f98"
+      }
+    },
+    "help/overhypes.md#What happens while it's drawing?": {
+      "sources": {
+        "artifacts/overhype-me/src/components/ai-picture/DrawingProgress.tsx": "cad3119132f128c01b603601f3a5b90a680074abbaa762a6e9facac90d409862"
+      }
+    },
+    "help/overhypes.md#Why do I have to tick a permission box?": {
+      "sources": {
+        "artifacts/overhype-me/src/components/ai-picture/AiPictureFlow.tsx": "62392b855b24c4dd73211ecef310c932bc7336547917ade1fd83c1652cc76f98"
+      }
+    },
+    "help/overhypes.md#_intro": {
+      "sources": {
+        "artifacts/overhype-me/src/components/ai-picture/AiPictureFlow.tsx": "62392b855b24c4dd73211ecef310c932bc7336547917ade1fd83c1652cc76f98"
+      }
+    },
+    "help/your-profile.md#What is my profile picture for?": {
+      "sources": {
+        "artifacts/overhype-me/src/components/profile/ProfilePhotoCard.tsx": "4f778dc5c3df2eed3017c9e032ee2f42360f245e75076bc4c0415300961bfe1d"
+      }
+    },
+    "manual/6-meme-and-video-studio.md#How it works > Building a background": {
+      "sources": {
+        "artifacts/overhype-me/src/pages/FactDetail.tsx": "e2ebe539343afbb6212e7fd294e49cadb9fff48d1c5c93c142af14616b9cba42"
+      }
+    },
+    "manual/7-public-site-and-sharing.md#How it works > Search": {
+      "sources": {
+        "artifacts/overhype-me/src/components/facts/hero/FactCardList.tsx": "fbc024db643b88384321666d55e93a398121ae105468acded0112a34b202d9dd"
+      }
+    },
+    "manual/9-accounts-and-auth.md#How it works > Verify, then onboard, then act": {
+      "sources": {
+        "artifacts/overhype-me/src/pages/Onboard.tsx": "351c8d1c9be10ed1d037acc7077668f092f16b3ce1ff652528258c732685166e"
+      }
+    }
+  }
+}

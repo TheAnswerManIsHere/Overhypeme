@@ -1,0 +1,34 @@
+{
+  "gag": "g3",
+  "account": "Two shots with one hard cut at 5.5 s, live action, real time, about 8 seconds. A wide American city street, plain asphalt, no rails, a very long empty curb space with a red hatchback at one end and a white van at the other. A man in a brown coat stands on the sidewalk eating a sandwich. Alex (the man from the photo) wears a navy work jacket.\n\nShot 1, very wide from across the street. 0-1.5 s: the space sits empty, the man bites his sandwich, the ground starts to rumble. 1.5-5.5 s: a full-size diesel locomotive with two carriages comes sliding sideways down the middle of the road like a drift car, wheels throwing long fans of sparks. In the same skid it swings over and slides broadside into the space between hatchback and van, touching nothing, stops dead flush along the curb with a hand's width to spare at each end, towers over both vehicles and rocks once on its springs. The camera holds the wide view and jolts hard once at the stop.\n\nShot 2, from 5.5 s: a medium view from the sidewalk looking up at the cab window, the man below it. Alex leans out with one elbow on the sill, face well lit, looks toward the front, then toward the back, and gives one small satisfied nod. Below, the man has stopped chewing, coat and hair blown back, sandwich halfway to his mouth. It ends there.\n\nSound: a long screech of steel on asphalt, one heavy thump as it stops, a hiss of air brakes. Nobody speaks, no voice-over, no music, no text.\n\nUnclear: The man is on the sidewalk, but whether it is the sidewalk beside the parking space (so the train ends up between him and the camera across the street and could hide him) or the camera's side is not said.",
+  "marks": [
+    {
+      "statement": "There are no rails on the street",
+      "mark": "yes"
+    },
+    {
+      "statement": "A full-size locomotive with two carriages slides sideways with sparks at its wheels",
+      "mark": "yes"
+    },
+    {
+      "statement": "It ends up between the red hatchback and the white van, tight along the curb",
+      "mark": "yes"
+    },
+    {
+      "statement": "The train passes through nothing and touches nothing",
+      "mark": "yes"
+    },
+    {
+      "statement": "The train is far larger than the cars beside it",
+      "mark": "yes"
+    },
+    {
+      "statement": "Alex leans out of the cab window and nods once",
+      "mark": "yes"
+    },
+    {
+      "statement": "The man with the sandwich has stopped eating",
+      "mark": "yes"
+    }
+  ]
+}

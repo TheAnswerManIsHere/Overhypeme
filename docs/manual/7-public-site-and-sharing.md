@@ -157,8 +157,10 @@ in launch Phase 4 (ledger: [`docs/retired/README.md`](../retired/README.md)).
   browser was on; a link to the home page or a fact is personalised with the
   friend's name.
 - **A creator page lists only what its member has made public** — public
-  memes, Overhypes and approved facts. Everything else, private items
-  included, is visible only to its maker, in their own library.
+  memes, Overhypes and approved facts. An AI picture that has been made into
+  a finished Overhype leaves this page, its counts and search for good, since
+  the finished one stands for it; its own link still opens. Everything else,
+  private items included, is visible only to its maker, in their own library.
 - **[Rich link previews](../ai-context/glossary.md#rich-preview) exist only for memes, Overhypes, facts and creator pages.**
   Sharing a search result or the home page itself doesn't produce a preview
   image/description the way sharing a meme does.
@@ -170,7 +172,7 @@ in launch Phase 4 (ledger: [`docs/retired/README.md`](../retired/README.md)).
   inflate one internal number (the limit is in
   `artifacts/api-server/src/routes/share.ts`).
 - **A private meme's own page says it is private; nothing else does.**
-  Someone who can't see it gets "This Meme Is Private" on its page (with a
+  Someone who can't see it gets "This Overhype Is Private" on its page (with a
   Sign in button if they're signed out, in case it's theirs). Its image,
   rich preview, share copy and [heart](../ai-context/glossary.md#heart)
   answer as if the meme didn't exist; hearting was closed on 2026-11-21

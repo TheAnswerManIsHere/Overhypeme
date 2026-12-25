@@ -38,13 +38,13 @@ export const VOICE = {
     "This page was last seen leaving quickly when it heard you were coming.",
     "Nothing here. Even you can't find what was never made. Yet.",
   ]),
-  /** A meme its own maker deleted (Q19: 1 — never a takedown, which is plain). */
+  /** An Overhype its own maker deleted (Q19: 1 — never a takedown, which is plain). */
   memeGone: rotating("deadEnd", [
-    "This meme is gone. It did not go quietly.",
-    "This meme is gone. The fact that made it is still standing.",
-    "This meme is gone. You can make a better one. You were going to anyway.",
-    "This meme has left. Legends move on. So do their memes.",
-    "This meme is gone. Nothing lasts, except you.",
+    "This Overhype is gone. It did not go quietly.",
+    "This Overhype is gone. The fact that made it is still standing.",
+    "This Overhype is gone. You can make a better one. You were going to anyway.",
+    "This Overhype has left. Legends move on. So do their Overhypes.",
+    "This Overhype is gone. Nothing lasts, except you.",
   ]),
   creatorNotFound: rotating("deadEnd", [
     "There's no creator page at @{handle}. Check the spelling. Even legends mistype.",
@@ -126,9 +126,9 @@ export const VOICE = {
     "You haven't made one yet. The fact is ready. It was born ready; so were you.",
   ]),
   factNoMemesAtAll: rotating("empty", [
-    "No memes of this fact yet. Someone has to go first. It may as well be the best.",
-    "No memes yet. This fact has never been done justice. Until now.",
-    "No memes of this fact yet. First place is still open.",
+    "No Overhypes of this fact yet. Someone has to go first. It may as well be the best.",
+    "No Overhypes yet. This fact has never been done justice. Until now.",
+    "No Overhypes of this fact yet. First place is still open.",
     "Untouched. Be the original. Everyone after you is a tribute.",
   ]),
   creatorNothingPublic: rotating("empty", [
@@ -209,7 +209,7 @@ export const VOICE = {
     "Sent. Good taste should be shared.",
     "Sent.",
   ]),
-  /** `{noun}` is "meme" or "Overhype" (the Overhype reuses the meme's lines with the noun swapped). */
+  /** `{noun}` is what the item is called where it is shown. */
   madePublic: rotating("popup", [
     "Your {noun} is public. The world was not ready. Too late.",
     "Your {noun} is public. Let them look.",
@@ -242,18 +242,18 @@ export const VOICE = {
   /** F41: the one joke on an error David kept; its serious line is `factsListDownSerious`. */
   factsListDownSerious: plain("error", "But seriously, there's something wrong with the server and we're working on getting it back up shortly."),
   /**
-   * An Overhype whose fact is off the site, to its owner (Phase 17 plan 1, Amendment 1, B; David's Q61: 1):
+   * An AI Image whose fact is off the site, to its owner (Phase 17 plan 1, Amendment 1, B; David's Q61: 1):
    * the fact pulled or removed after a report, or held while a report is looked at. Plain: a report and the
    * member's paid picture are at stake.
    */
-  overhypeFactPulled: plain("report", "The fact this Overhype was drawn on was taken off the site. Your Overhype is still yours, and only you can see it now."),
-  overhypeFactRemoved: plain("report", "The fact this Overhype was drawn on was taken off the site after a report, so we've hidden it here. Your Overhype is still yours, and only you can see it now."),
-  overhypeFactHeld: plain("report", "The fact this Overhype was drawn on is being looked at after a report, so we've hidden it here for now. Your Overhype is still yours, and only you can see it until that's settled."),
+  overhypeFactPulled: plain("report", "The fact this AI Image was drawn on was taken off the site. Your AI Image is still yours, and only you can see it now."),
+  overhypeFactRemoved: plain("report", "The fact this AI Image was drawn on was taken off the site after a report, so we've hidden it here. Your AI Image is still yours, and only you can see it now."),
+  overhypeFactHeld: plain("report", "The fact this AI Image was drawn on is being looked at after a report, so we've hidden it here for now. Your AI Image is still yours, and only you can see it until that's settled."),
 } as const satisfies Record<string, VoiceMessage>;
 
 export type VoiceKey = keyof typeof VOICE;
 
-/** The plain line an Overhype's owner reads while its fact is off the site, by why (the page and the tile). */
+/** The plain line an AI Image's owner reads while its fact is off the site, by why (the page and the tile). */
 export const RETAINED_LINE = { pulled: "overhypeFactPulled", removed: "overhypeFactRemoved", held: "overhypeFactHeld" } as const satisfies Record<string, VoiceKey>;
 
 /** Fills `{name}`-style holes. A hole with no value is left as written, so a missing value is visible in a test. */

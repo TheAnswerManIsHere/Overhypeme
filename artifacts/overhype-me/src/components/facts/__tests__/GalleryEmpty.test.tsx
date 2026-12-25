@@ -27,7 +27,7 @@ describe("communityEmptyState", () => {
 describe("CommunityGalleryEmpty", () => {
   it("points at Mine, and never says the fact has no memes, when the only ones are yours", () => {
     render(<CommunityGalleryEmpty state="only-yours" onRetry={() => {}} />);
-    expect(screen.getByTestId("fact-gallery-empty").textContent).toBe("No memes from anyone else yet. What you made is under Mine.");
+    expect(screen.getByTestId("fact-gallery-empty").textContent).toBe("No Overhypes from anyone else yet. What you made is under Mine.");
   });
 
   it("offers a retry when a list failed", () => {

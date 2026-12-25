@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useLocation } from "wouter";
 import type { AspectRatio, MemeTextOptions, MyImageSource, ViewerContext } from "../../types";
 import {
   UnifiedUpgradeModal,
   type UpgradeModalContext,
 } from "../../../upgrade/UnifiedUpgradeModal";
 import { VisibilityToggle } from "../../parts/VisibilityToggle";
+import { PictureSource, type PictureSourceKind } from "@/components/making/PictureSource";
 import { MakeBar, MakingShell, useShownWhenSaid } from "@/components/making/MakingShell";
 import type { MemeDraft, MemeSource } from "../state/wizardStorage";
 import type { WizardAction, WizardRuntimeState } from "../state/useWizardState";
@@ -33,7 +33,6 @@ import { useStillThere } from "@/hooks/use-still-there";
 import { track } from "@/lib/analytics";
 import { useBuilderLayout } from "../../hooks/useWideBuilderLayout";
 import { WatermarkCheckbox } from "../../parts/WatermarkCheckbox";
-import { rovingKeys, rovingTabIndex } from "@/lib/rovingFocus";
 import { letUploadGo, memePhotoFor } from "@/lib/uploadsUnderWay";
 
 /** The Layout step's three fixed examples (plan PLAN_LAYOUT_STEP.md). */
@@ -59,6 +58,10 @@ interface Props {
   onRequestSignup: () => void;
   /** X, or Escape: back to the fact. */
   onClose: () => void;
+  /** An AI Image instead of a photo: the drawing page. */
+  onDraw: () => void;
+  /** Whether AI has anything to draw for this fact. */
+  drawable: boolean;
 }
 
 interface SaveMemeResponse {
@@ -69,11 +72,11 @@ interface SaveMemeResponse {
 
 /**
  * The meme builder's form, on its own page (`MakingShell`). Owns:
- *   - photo selection (the user's own photo is the only source)
+ *   - the picture: the member's own photo, or an AI Image they already have
  *   - aspect ratio, framing drag
  *   - name/pronouns inline fields
  *   - the collapsible panels (adjust text, advanced)
- *   - "Make my meme" save flow (saved directly)
+ *   - "Make my Overhype" save flow (saved directly)
  *
  * Live re-renders flow directly into `LockedPreview` — `LivePreview` coalesces
  * rapid prop changes via `requestAnimationFrame` so the canvas stays at 60fps
@@ -92,8 +95,9 @@ export function Step2Image({
   onSaved,
   onRequestSignup,
   onClose,
+  onDraw,
+  drawable,
 }: Props) {
-  const [, navigate] = useLocation();
   // The tier comes from the live auth state on every render (the builder's
   // host passes `roleToIdentity(role)`), and the builder mounts only once auth
   // has resolved, so "unregistered" here means signed out now, including a
@@ -119,7 +123,7 @@ export function Step2Image({
   );
   // The caption the builder opened with: the wizard state's name/pronouns
   // (seeded from `initialName`/`initialPronouns`, which callers wire up from
-  // the identity, or restored from a draft or an Overhype's hand-off) over
+  // the identity, or restored from a draft or an AI Image) over
   // viewerContext, which carries only a signed-in account's.
   const [opened] = useState(() => ({
     name: state.name ?? viewerContext.name ?? "",
@@ -158,7 +162,7 @@ export function Step2Image({
   const [aiPicture, setAiPicture] = useState<{ aiImageId: number; imageUrl: string } | null>(
     state.source?.kind === "ai-picture" ? { aiImageId: state.source.aiImageId, imageUrl: state.source.imageUrl } : null,
   );
-  // A builder opened on an Overhype ("Turn this into a meme") opens on that tab.
+  // Which source is chosen; a builder opened on an AI Image opens on that.
   const [pickerTab, setPickerTab] = useState<"photos" | "overhypes">(state.pickerTab ?? (state.source?.kind === "ai-picture" ? "overhypes" : "photos"));
   const [photoTab, setPhotoTab] = useState(state.photoTab ?? "library");
   const [saveError, setSaveError] = useState<string | null>(null);
@@ -200,7 +204,7 @@ export function Step2Image({
 
   // Background URL for the live preview. An Overhype is drawn here from its
   // unmarked picture, served to its owner only, like a photo; the marks are
-  // drawn into the file only when Make my meme saves it (Issue #1399).
+  // drawn into the file only when Make my Overhype saves it (Issue #1399).
   // `aiPicture.imageUrl`, the marked copy, stays the picker's thumbnail.
   const backgroundUrl = useMemo(() => {
     if (aiPicture) return `/api/memes/ai-picture/${aiPicture.aiImageId}/original?factId=${encodeURIComponent(String(factId))}`;
@@ -233,8 +237,14 @@ export function Step2Image({
   const captionFontStatus = useCaptionFont(captionFontId).status;
   const captionFontReady = captionFontStatus === "ready";
 
-  // Choosing a photo makes it the background again.
+  // Choosing a photo makes it the background again. One still uploading when they went back to their AI Image is
+  // their photo once it arrives, but the AI Image, chosen since, stays the background, on this page and in the draft.
   const handleSelfUploadImageSelect = (next: MyImageSource) => {
+    if (pickerTab === "overhypes" && aiPicture) {
+      setSelfUploadImage(next);
+      setPhotoIsDefault(false);
+      return;
+    }
     if (!mounted.current) { onLate({ source: { kind: "self-upload", image: next }, sourceIsDefault: false, sourceGone: false }); return; }
     setAiPicture(null);
     setSelfUploadImage(next);
@@ -245,6 +255,26 @@ export function Step2Image({
   const handleSelfUploadImageAutoSelect = (next: MyImageSource) => {
     setSelfUploadImage(next);
     setPhotoIsDefault(true);
+  };
+  // Where the picture comes from. An AI Image already here is set aside for a photo and comes back; with none, AI means drawing one.
+  const setAside = useRef<typeof aiPicture>(null);
+  const chooseSource = (next: PictureSourceKind) => {
+    if (next === "photo") {
+      setAside.current = aiPicture;
+      setAiPicture(null);
+    } else {
+      if (!setAside.current) { onDraw(); return; }
+      setAiPicture(setAside.current);
+    }
+    setPickerTab(next === "photo" ? "photos" : "overhypes");
+    setChosenGone(false);
+  };
+  const aiHere = !!aiPicture || !!setAside.current;
+  const pickAiImage = (p: { aiImageId: number; imageUrl: string }) => {
+    letUploadGo(memePhotoFor(factId));
+    setAiPicture({ aiImageId: p.aiImageId, imageUrl: p.imageUrl });
+    setPickerTab("overhypes");
+    setChosenGone(false);
   };
   // A background brought back that has since gone is asked for again.
   const [broughtBack] = useState(restored ? backgroundUrl : null);
@@ -318,7 +348,6 @@ export function Step2Image({
         memeId: String(body.memeId),
         permalinkUrl: body.permalinkUrl,
       });
-      navigate(body.permalinkUrl);
     } catch (err) {
       setSaving(false);
       setSaveError(saveFailureText(err));
@@ -353,6 +382,10 @@ export function Step2Image({
 
   const controls = (
     <>
+      <PictureSource value={pickerTab === "photos" ? "photo" : "ai"} onChange={chooseSource} drawable={drawable || aiHere} alreadyDrawn={aiHere} />
+      {/* With nothing to draw, the AI choice is off, and the AI Images they already have of this fact are offered here. */}
+      {signedIn && !drawable && !aiHere && <AiPictureSelector factId={factId} selectedAiImageId={null} onPicture={pickAiImage} drawnOnly />}
+
       {signedIn && (
         <CaptionWhoControl
           who={who}
@@ -373,25 +406,7 @@ export function Step2Image({
         <AspectRatioToggle value={aspectRatio} onChange={setAspectRatio} examples={MEME_LAYOUT_EXAMPLES} descriptionId="layout-meme-line" />
       </section>
 
-      {/* The picker's two tabs (plan PLAN_PHASE7_OVERHYPES.md §8): your
-          photos, or the Overhypes you made of this fact. */}
-      <div role="tablist" onKeyDown={rovingKeys} aria-label="Background" className="flex gap-1 rounded-xl border border-border/60 bg-secondary p-1">
-        {(["photos", "overhypes"] as const).map((t) => (
-          <button
-            key={t}
-            type="button"
-            role="tab"
-            aria-selected={pickerTab === t}
-            tabIndex={rovingTabIndex(pickerTab === t)}
-            onClick={() => setPickerTab(t)}
-            className={`h-9 flex-1 rounded-[10px] font-display text-xs font-bold uppercase tracking-widest ${pickerTab === t ? "border border-border/40 bg-card text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"}`}
-            data-testid={`picker-tab-${t}`}
-          >
-            {t === "photos" ? "Photos" : "Overhypes"}
-          </button>
-        ))}
-      </div>
-      <div hidden={pickerTab !== "photos"} role="tabpanel">
+      <div hidden={pickerTab !== "photos"}>
         <SelfUploadSourcePanel
           factId={factId}
           selected={selfUploadImage}
@@ -402,12 +417,13 @@ export function Step2Image({
         />
       </div>
       {pickerTab === "overhypes" && (
-        <div role="tabpanel">
+        <div className="space-y-3">
           <AiPictureSelector
             factId={factId}
             selectedAiImageId={aiPicture?.aiImageId ?? null}
-            onPicture={(p) => { letUploadGo(memePhotoFor(factId)); setAiPicture(p); setChosenGone(false); }}
+            onPicture={pickAiImage}
           />
+          {drawable && <button type="button" onClick={onDraw} className="text-sm underline" data-testid="builder-draw-new">Draw a new one, 1 Hy</button>}
         </div>
       )}
 
@@ -464,9 +480,9 @@ export function Step2Image({
     </>
   );
 
-  // Why Make my meme cannot be pressed, in one line beside it (walk item W5).
-  const reason = !sourceSelected ? "Choose a photo to make your meme."
-    : captionNameMissing ? "Give their name to make the meme."
+  // Why Make my Overhype cannot be pressed, in one line beside it (walk item W5).
+  const reason = !sourceSelected ? "Choose a photo to make your Overhype."
+    : captionNameMissing ? "Give their name to make the Overhype."
     : captionFontStatus === "loading" ? <BusyLabel>Loading this caption style…</BusyLabel>
     : captionFontStatus === "failed" ? "This caption style didn't load. Try again, or pick another under Advanced options."
     : null;
@@ -477,8 +493,8 @@ export function Step2Image({
   return (
     <>
       <MakingShell
-        title="Build your meme"
-        closeLabel="Close meme builder"
+        title="Build your Overhype"
+        closeLabel="Close Overhype builder"
         onClose={onClose}
         signedIn={signedIn}
         testId="meme-builder-wizard"
@@ -486,7 +502,7 @@ export function Step2Image({
         reportTestId="wizard-report-bug"
         preview={preview}
         wide={wide}
-        foot={<MakeBar label="Make my meme" onPress={() => void handleMakeMyMeme()} reason={reason} busy={saving && <BusyLabel>Working…</BusyLabel>} />}
+        foot={<MakeBar label="Make my Overhype" onPress={() => void handleMakeMyMeme()} reason={reason} busy={saving && <BusyLabel>Working…</BusyLabel>} />}
       >
         {controls}
       </MakingShell>

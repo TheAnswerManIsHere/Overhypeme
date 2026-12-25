@@ -31,20 +31,26 @@ export function shotsOf(brief) {
   return shots;
 }
 
-function parts(gag, star, engine) {
+/** The engine's name for a second photo: `@Image1` → `@Image2`. */
+const secondRef = (engine) => engine.ref.replace("1", "2");
+
+function parts(gag, star, engine, face) {
   const { brief } = gag;
   const s = STARS[star];
   const f = (t) => fill(t, star);
   const shots = shotsOf(brief);
   const cuts = shots.slice(1).map((shot) => shot.start);
   const body = star === "cat" ? "face, fur and markings" : "face, hair and build";
+  const bound = face
+    ? `${s.name} is the ${s.noun} in ${engine.ref} and ${secondRef(engine)}. ${secondRef(engine)} is a close view of ${s.their} face: match that face exactly in every shot. Take ${s.their} hair and build from ${engine.ref}. Ignore the photos' clothes`
+    : `${s.name} is the ${s.noun} in ${engine.ref}. Take ${s.their} ${body} from that photo and keep them the same throughout. Ignore the photo's clothes`;
   return {
     brief, f, shots, cuts,
-    bind: `${s.name} is the ${s.noun} in ${engine.ref}. Take ${s.their} ${body} from that photo and keep them the same throughout. Ignore the photo's clothes, pose and background.${star === "cat" ? "" : ` Here ${s.name} wears ${f(brief.wardrobe)}.`}`,
+    bind: `${bound}, pose and background.${star === "cat" ? "" : ` Here ${s.name} wears ${f(brief.wardrobe)}.`}`,
     takes: cuts.length === 0
       ? "One continuous take with no cuts."
       : `${shots.length} shots, with ${cuts.length === 1 ? "one hard cut" : "hard cuts"} at ${cuts.map((c) => `${num(c)} s`).join(" and ")} and nowhere else.`,
-    camera: "The camera is locked off and does not move within a shot.",
+    camera: brief.camera.move === "locked" ? "The camera is locked off and does not move within a shot." : f(brief.camera.move),
     look: "Live action, photorealistic, natural light, real time with no slow motion.",
     cast: `Also present: ${brief.cast.map(f).join("; ")}.`,
     sound: `Sound: ${brief.sounds.map(f).join("; ")}.`,
@@ -136,15 +142,17 @@ export function vary(gag, patch) {
 
 /**
  * The whole request for one clip. `photoUrl` is filled in at send time; until
- * then the request holds a placeholder, so a dry run uploads nothing.
+ * then the request holds a placeholder, so a dry run uploads nothing. `face`
+ * adds a second photo, cropped close to the face, for a star who is small in
+ * the first.
  */
-export function compile(gag, engine, { star = gag.brief.star, detail = "full", seed = null } = {}) {
+export function compile(gag, engine, { star = gag.brief.star, detail = "full", seed = null, face = false } = {}) {
   const source = detail === "lean" ? lean(gag) : gag;
-  const prompt = LAYOUTS[engine.layout](parts(source, star, engine));
+  const prompt = LAYOUTS[engine.layout](parts(source, star, engine, face));
   const seconds = gag.brief.seconds;
   const input = {
     prompt,
-    [engine.imageField]: [`photo:${STARS[star].photo}`],
+    [engine.imageField]: [`photo:${STARS[star].photo}`, ...(face ? [`face:${STARS[star].photo}`] : [])],
     aspect_ratio: gag.brief.shape,
     duration: engine.secondsAsText ? String(seconds) : seconds,
     ...engine.settings,
@@ -169,7 +177,7 @@ export function compile(gag, engine, { star = gag.brief.star, detail = "full", s
  * so one cold reading covers every engine that is sent the same words.
  */
 export function readable(request, engine) {
-  return request.input.prompt.replaceAll(engine.ref, "the reference photo");
+  return request.input.prompt.replaceAll(engine.ref, "the reference photo").replaceAll(secondRef(engine), "the second reference photo");
 }
 export function readingHash(request, engine) {
   return createHash("sha256").update(readable(request, engine)).digest("hex").slice(0, 12);

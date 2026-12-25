@@ -140,8 +140,8 @@ export const MEMBER_HELP_PAGES: MemberHelpPageMeta[] = [
         "depth": 2
       },
       {
-        "id": "whats-the-difference-between-overhype-me-and-make-a-meme",
-        "title": "What's the difference between Overhype me and Make a meme?",
+        "id": "what-does-overhype-me-do",
+        "title": "What does Overhype me do?",
         "depth": 2
       },
       {
@@ -172,8 +172,8 @@ export const MEMBER_HELP_PAGES: MemberHelpPageMeta[] = [
     "supportCategory": "content",
     "sections": [
       {
-        "id": "how-do-i-make-a-meme",
-        "title": "How do I make a meme?",
+        "id": "how-do-i-use-my-own-photo",
+        "title": "How do I use my own photo?",
         "depth": 2
       },
       {
@@ -192,8 +192,8 @@ export const MEMBER_HELP_PAGES: MemberHelpPageMeta[] = [
         "depth": 2
       },
       {
-        "id": "who-can-see-my-meme",
-        "title": "Who can see my meme?",
+        "id": "who-can-see-my-overhype",
+        "title": "Who can see my Overhype?",
         "depth": 2
       },
       {
@@ -202,8 +202,8 @@ export const MEMBER_HELP_PAGES: MemberHelpPageMeta[] = [
         "depth": 2
       },
       {
-        "id": "what-can-i-do-on-a-memes-page",
-        "title": "What can I do on a meme's page?",
+        "id": "what-can-i-do-on-an-overhypes-page",
+        "title": "What can I do on an Overhype's page?",
         "depth": 2
       }
     ]
@@ -249,18 +249,18 @@ export const MEMBER_HELP_PAGES: MemberHelpPageMeta[] = [
         "depth": 2
       },
       {
-        "id": "who-can-see-my-overhype",
-        "title": "Who can see my Overhype?",
+        "id": "who-can-see-my-ai-image",
+        "title": "Who can see my AI Image?",
         "depth": 2
       },
       {
-        "id": "what-can-i-do-on-an-overhypes-page",
-        "title": "What can I do on an Overhype's page?",
+        "id": "what-can-i-do-on-an-ai-images-page",
+        "title": "What can I do on an AI Image's page?",
         "depth": 2
       },
       {
-        "id": "can-i-return-an-overhype-im-not-happy-with",
-        "title": "Can I return an Overhype I'm not happy with?",
+        "id": "can-i-return-an-ai-image-im-not-happy-with",
+        "title": "Can I return an AI Image I'm not happy with?",
         "depth": 2
       },
       {
@@ -274,13 +274,13 @@ export const MEMBER_HELP_PAGES: MemberHelpPageMeta[] = [
         "depth": 2
       },
       {
-        "id": "what-happens-to-my-overhype-if-its-fact-is-taken-off-the-site",
-        "title": "What happens to my Overhype if its fact is taken off the site?",
+        "id": "what-happens-to-my-ai-image-if-its-fact-is-taken-off-the-site",
+        "title": "What happens to my AI Image if its fact is taken off the site?",
         "depth": 2
       },
       {
-        "id": "do-i-get-my-hypium-back-if-my-overhype-is-removed",
-        "title": "Do I get my Hypium back if my Overhype is removed?",
+        "id": "do-i-get-my-hypium-back-if-my-ai-image-is-removed",
+        "title": "Do I get my Hypium back if my AI Image is removed?",
         "depth": 2
       }
     ]

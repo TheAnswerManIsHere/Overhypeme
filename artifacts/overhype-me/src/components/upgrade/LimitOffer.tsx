@@ -14,7 +14,7 @@ const LIMITS: Readonly<Record<string, { context: LimitContext; legendary: number
   daily_cap_reached: {
     context: "meme-limit",
     legendary: MEME_DAILY_SAVE_CAP_LEGENDARY,
-    line: `Legendary members can save up to ${MEME_DAILY_SAVE_CAP_LEGENDARY} memes a day.`,
+    line: `Legendary members can save up to ${MEME_DAILY_SAVE_CAP_LEGENDARY} Overhypes a day.`,
   },
   upload_limit_reached: {
     context: "upload-limit",

@@ -414,6 +414,8 @@ describe("GET /api/callback/google", () => {
     const restoreEnv = applyFakeGoogleEnv();
     _setClientDiscoveryForTest(makeFakeDiscovery());
     const testEmail = `${USER_PREFIX}${randomUUID()}@test.local`;
+    // An existing account, so the popup is sent to `returnTo`; a first sign-in goes to the "Already have an account?" step instead.
+    await db.insert(usersTable).values({ email: testEmail, emailVerifiedAt: new Date(), onboardingCompletedAt: new Date() });
     _setAuthCodeGrantForTest(async () => makeFakeTokens(testEmail));
     const state = randomUUID();
     // Stored directly, so this bypasses safeReturnTo: the page's own escaping
@@ -463,6 +465,7 @@ describe("GET /api/callback/google", () => {
   it("cannot be broken out of: a destination carrying markup never closes the script early", async () => {
     const res = await popupCallback("/x</script><script>alert(1)</script>");
     assert.equal(res.status, 200);
+    assert.ok(res.text.includes("\\u003cscript>alert(1)"), `the destination reached the page: ${res.text}`);
     assert.equal((res.text.match(/<\/script>/gi) ?? []).length, 1, "only the page's own closing tag");
     assert.equal((res.text.match(/<script\b/gi) ?? []).length, 1, "no second script element");
     assert.ok(!res.text.includes("</script><script>"), "the injected markup never appears raw");

@@ -34,11 +34,14 @@ import { assertCanSpendPicture, lockAccountForSpend, pictureFunding, pictureHasL
 import { withCostContext } from "./costLedger/context";
 import { lookIsMembersOnly, StyledLookRefusedError } from "./memberPictures/looks";
 import { lotIsFree } from "./credits/ledger";
+import type { FrozenOutfit } from "./imagePrompt/outfitRule";
 
 /** RenderControls plus the route-attached fields `imagePromptJobs` reads. */
 export type RenderControlsWithRefs = RenderControls & {
   styleId?: string | null;
   referenceImageUrl?: string | null;
+  /** PROTOTYPE (#2281): the outfit the star wears, frozen at queue time. Absent when none was chosen. */
+  outfit?: FrozenOutfit;
   /** The look, resolved once and frozen at queue time (`styleResolution.ts`); the worker reads it, never the look's row. */
   resolvedRenderStyle?: ResolvedRenderStyleSnapshot;
   /**

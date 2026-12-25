@@ -1,27 +1,37 @@
 /**
- * @purpose The two making pages' addresses (docs/plans/PLAN_MAKING_PAGES.md): `/facts/:id/meme`, the meme builder, and `/facts/:id/overhype`, the Overhype page. Each is a page of its own, with nothing of the fact page running behind it. It reads the fact, waits for the member's identity, sends a signed-out visitor to Create account and back, and mounts the form for someone signed in alone; a signed-out visitor sees one thing here, that a fact has nothing to draw and can be made into a meme.
+ * @purpose The two making pages' addresses (docs/plans/PLAN_MAKING_PAGES.md): `/facts/:id/meme`, the meme builder, and `/facts/:id/overhype`, the Overhype page. Each is a page of its own, with nothing of the fact page running behind it. It reads the fact, waits for the member's identity, sends a signed-out visitor to Create account and back, and mounts the form for someone signed in alone; a signed-out visitor sees one thing here, that a fact has nothing to draw and can be made from their own photo. A drawing just finished opens the caption step on itself (`?picture=<slug>`), once the server's owner read of that picture says it can be used (plan docs/plans/PLAN_ONE_BUILDER.md).
  * @subsystem studio
  */
-import { Suspense, useEffect } from "react";
+import { Suspense, useEffect, useRef } from "react";
 import { useLocation, useSearch } from "wouter";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@workspace/replit-auth-web";
-import { overhypePagePath } from "@/components/ai-picture/pictureApi";
+import { overhypePagePath, overhypeQuery, type OverhypeView } from "@/components/ai-picture/pictureApi";
 import { MakingLoading } from "@/components/making/MakingShell";
 import { roleToIdentity } from "@/components/meme-builder/integration/studioAdapter";
+import type { OpeningPicture } from "@/components/meme-builder/wizard/state/wizardStorage";
 import { MissingItem, missingOf } from "@/components/MissingItem";
 import { useFactAddress } from "@/hooks/use-fact-address";
 import { useIdentityGate, useRenderIdentity } from "@/hooks/use-identity-gate";
 import { useSignedIn } from "@/hooks/use-make";
 import { useWriter } from "@/hooks/use-writer";
-import { makingHref, makingPath } from "@/lib/makingAddress";
+import { JUST_SAVED } from "@/lib/justSaved";
+import { captionPath, makingHref, makingPath } from "@/lib/makingAddress";
 import { lazyWithRetry } from "@/lib/lazy-retry";
 import { signupHrefFrom } from "@/lib/safe-return-to";
 
 const loadOverhype = () => import("@/components/ai-picture/AiPictureFlow");
 const loadMeme = () => import("@/components/meme-builder/wizard");
+/** The caption step's file, asked for early; one that fails is asked for again as it opens. */
+const captionStepSoon = () => { loadMeme().catch(() => undefined); };
 const AiPictureFlow = lazyWithRetry(() => loadOverhype().then(m => ({ default: m.AiPictureFlow })));
 const MemeBuilderWizard = lazyWithRetry(() => loadMeme().then(m => ({ default: m.MemeBuilderWizard })));
+
+/** What a builder opens with from its maker's own usable picture of this fact; null when it is not one. */
+function openingOn(read: OverhypeView | "private" | null | undefined, factId: number): OpeningPicture | null {
+  if (!read || read === "private" || !read.isOwner || read.factId !== factId || read.factOff || !read.aiImageId) return null;
+  return { aiImageId: read.aiImageId, imageUrl: read.imageUrl, aspectRatio: read.aspectRatio, caption: read.drawnAs ?? null };
+}
 
 export default function MakingPage() {
   const { sub, addressOk, factId, fact, factLoading, factError, refetchFact } = useFactAddress();
@@ -40,6 +50,27 @@ export default function MakingPage() {
   // The Overhype page's old address.
   const old = sub === "picture";
 
+  // The picture this builder was opened on. Its address goes once a draft holds it, so it is remembered for as long as this builder is.
+  const askedPicture = making === "meme" ? asked.get("picture") : null;
+  const at = `${making}/${factId}`;
+  const opened = useRef<{ at: string; slug: string | null }>({ at: "", slug: null });
+  if (opened.current.at !== at || (askedPicture && askedPicture !== opened.current.slug)) opened.current = { at, slug: askedPicture };
+  const pictureSlug = opened.current.slug;
+  // Read once: a builder that is open is never replaced by a later answer, and the save checks the picture again.
+  const pictureRead = useQuery({
+    ...overhypeQuery(pictureSlug ?? ""),
+    enabled: !!pictureSlug && signedIn === true,
+    staleTime: Infinity,
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
+  });
+  const picture = pictureSlug ? openingOn(pictureRead.data, factId) : null;
+  // One that cannot be used says why on its own page: private, gone, or its fact is off the site.
+  const unusable = pictureSlug && pictureRead.data !== undefined && !picture ? pictureSlug : null;
+  useEffect(() => {
+    if (unusable) setLocation(`/o/${unusable}`, { replace: true });
+  }, [unusable, setLocation]);
+
   // The form's file comes beside the fact, not after it; one that fails is asked for again as the form opens.
   useEffect(() => {
     if (signedIn) (making === "meme" ? loadMeme() : loadOverhype()).catch(() => undefined);
@@ -56,9 +87,15 @@ export default function MakingPage() {
     if (away) setLocation(signupHrefFrom(`${location}${search ? `?${search}` : ""}`), { replace: true });
   }, [away, location, search, setLocation]);
 
+  // With nothing for AI to draw, a member starts on their own photo (PI-5); following a drawing already made still opens it.
+  const photoOnly = signedIn === true && making === "overhype" && !old && !asked.get("attempt") && fact?.canOverhype === false;
+  useEffect(() => {
+    if (photoOnly) setLocation(makingPath("meme", factId), { replace: true });
+  }, [photoOnly, factId, setLocation]);
+
   if (!addressOk) return <MissingItem item="fact" missing={{ kind: "bad_address" }} />;
   if (!factLoading && factError) return <MissingItem item="fact" missing={missingOf(factError)} onRetry={() => void refetchFact()} />;
-  if (factLoading || away || old) return <MakingLoading />;
+  if (factLoading || away || old || photoOnly) return <MakingLoading />;
   if (!fact) return <MissingItem item="fact" missing={{ kind: "not_found" }} />;
   // Not known to be signed in, or the name still being asked for: nothing is mounted that could make anything.
   if (signedIn === null || (signedIn && !builderReady)) return <MakingLoading />;
@@ -82,19 +119,28 @@ export default function MakingPage() {
           initialWho={asked.get("who") === "someone" ? "someone" : "me"}
           // ?attempt=<id>: follow that Overhype of this fact from the start (a Library tile's progress page).
           initialAttemptId={Number(asked.get("attempt")) || null}
-          canSetPrivate={entitlements?.["meme_private_visibility"]?.allowed === true}
           canRemoveWatermark={entitlements?.["remove_watermark"]?.allowed === true}
           drawable={fact.canOverhype !== false}
-          onMakeMeme={() => setLocation(makingHref({ kind: "meme", factId, signedIn }))}
+          onMakeMeme={() => setLocation(makingHref({ kind: "meme", factId, signedIn }), { replace: signedIn })}
           onBack={toFact}
-          onFinished={(slug) => setLocation(`/o/${slug}`)}
+          onNearlyFinished={captionStepSoon}
+          onFinished={(slug) => setLocation(captionPath(factId, slug), { replace: true })}
         />
       </Suspense>
     );
   }
+  if (pictureSlug && !picture) {
+    // The picture is safe and paid for: only its read is tried again, never the drawing.
+    return pictureRead.isError
+      ? <MissingItem item="AI Image" missing={missingOf(pictureRead.error)} onRetry={() => void pictureRead.refetch()} />
+      : <MakingLoading />;
+  }
   return (
     <Suspense fallback={<MakingLoading />}>
     <MemeBuilderWizard
+      key={pictureSlug ?? "own-photo"}
+      picture={picture ?? undefined}
+      onPictureKept={() => { if (askedPicture) setLocation(makingPath("meme", factId), { replace: true }); }}
       factId={String(factId)}
       factText={fact.text}
       viewerContext={{
@@ -108,11 +154,13 @@ export default function MakingPage() {
       initialPronouns={builderSeed.pronouns || undefined}
       onComplete={(result) => {
         relist();
-        if (result.kind === "saved" && result.permalinkUrl) setLocation(result.permalinkUrl);
+        if (result.kind === "saved" && result.permalinkUrl) setLocation(result.permalinkUrl, { state: JUST_SAVED });
         else toFact();
       }}
+      onDraw={() => setLocation(makingPath("overhype", factId), { replace: true })}
+      drawable={fact.canOverhype !== false}
       onCancel={() => { relist(); toFact(); }}
-      onSignedOut={() => setLocation(signupHrefFrom(makingPath("meme", factId)))}
+      onSignedOut={() => setLocation(signupHrefFrom(askedPicture ? captionPath(factId, askedPicture) : makingPath("meme", factId)))}
     />
     </Suspense>
   );

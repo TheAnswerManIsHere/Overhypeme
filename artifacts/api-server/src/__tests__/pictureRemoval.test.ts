@@ -18,6 +18,7 @@ import adminProvenanceRouter from "../routes/adminProvenance.js";
 import { makeProfilePhoto, PhotoNotAvailableError, removeProfilePhoto } from "../lib/profilePhoto.js";
 import { copyProviderPictureIn, type PictureFetcher } from "../lib/providerPicture.js";
 import { buildTestApp } from "./helpers/buildTestApp.js";
+import { atOnceOnAccount } from "./helpers/lockWaiters.js";
 import { photoBackgrounds } from "./helpers/photoBackground.js";
 import { acceptCurrentLegal } from "./helpers/legalAcceptance.js";
 import { joinBySeedInvite } from "./helpers/seedInvite.js";
@@ -174,7 +175,8 @@ describe("removing a picture, and a takedown that is final (Q16, Q17)", () => {
     const id = await member();
     const photo = await withPicture(id);
     const other = await photos.seed(id);
-    await Promise.all([removeProfilePhoto(id), makeProfilePhoto(id, other)]);
+    const done = await atOnceOnAccount<unknown>(id, () => [removeProfilePhoto(id), makeProfilePhoto(id, other)]);
+    assert.deepEqual(done.map((d) => d.status), ["fulfilled", "fulfilled"]);
     const user = await userRow(id);
     const marked = (await db.select().from(uploadImageMetadataTable).where(eq(uploadImageMetadataTable.userId, id)))
       .filter((r) => r.isProfile).map((r) => r.objectPath);

@@ -1,7 +1,6 @@
 /**
  * The fact wording house style's rule table (plan
- * docs/plans/PLAN_FACT_HOUSE_STYLE.md, *The rule*), shared by the TypeScript
- * rule's tests and the SQL twin's parity test (migration 0165).
+ * docs/plans/PLAN_FACT_HOUSE_STYLE.md, *The rule*)).
  */
 /** [as written, in the house style] — the plan's rule table, row by row. */
 export const HOUSE_STYLE_TABLE: ReadonlyArray<readonly [string, string]> = [
@@ -58,6 +57,15 @@ export const HOUSE_STYLE_TABLE: ReadonlyArray<readonly [string, string]> = [
   ["don't say 'no'", "Don't say 'no.'"],
   ["the Joneses' dog said 'hi'", "The Joneses' dog said 'hi.'"],
   ["{NAME}'s dog", "{NAME}'s dog."],
+  // Start: every opening mark is stepped over
+  ["“chuck wins”", "“Chuck wins.”"],
+  ["«chuck wins»", "«Chuck wins.»"],
+  ["¿chuck wins?", "¿Chuck wins?"],
+  ["¡chuck wins!", "¡Chuck wins!"],
+  // End: which single quotes open and close a quotation
+  ["'chuck wins'", "'Chuck wins.'"],
+  ["'don't stop'", "'Don't stop.'"],
+  ["{NAME} said ' no'", "{NAME} said ' no'."],
   // End: a trailing bracket is matched to its own opener (PR #1213 round 1)
   ["(unlike others) {NAME} can divide by zero (really)", "(Unlike others) {NAME} can divide by zero (really)."],
   ["({NAME} wins) (really)", "({NAME} wins) (really)."],

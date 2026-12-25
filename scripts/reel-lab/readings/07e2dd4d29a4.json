@@ -1,0 +1,30 @@
+{
+  "gag": "g4",
+  "account": "Two shots, about 8 seconds, one hard cut at 2 s, live action, real time; the camera creeps slowly forward in each. A pine forest clearing at dusk in an American national park, a small campfire beside a fallen log. People and animals: Alex (the woman from the two reference photos, face matched to the close one; red checked shirt, jeans) and two full-size real brown bears.\n0-2 s: Medium view of Alex sitting relaxed on the log by the fire, turning one marshmallow on a stick.\n2-5.5 s: Hard cut to a wide view from the tree edge: two bears large in the foreground, Alex and fire small behind. The bears stand on their hind legs and haul together on one rope running over a branch, hoisting their own bulging sack of fish and berries high up where Alex cannot reach. Both glance back over their shoulders at her.\n5.5-8 s: In the background Alex looks up from her marshmallow toward the bears. Both bears freeze, the sack swinging, then both pull much faster. It ends on the sack going up as the bears haul frantically.\nSound: rope creaking over the branch, low bear huffs, small fire crackling. Nobody speaks, no voice-over, no music, no subtitles or on-screen text.\nNo \"Unclear:\" points of consequence.",
+  "marks": [
+    {
+      "statement": "There are exactly two bears",
+      "mark": "yes"
+    },
+    {
+      "statement": "The bears stand on their hind legs and pull a rope that goes over a branch",
+      "mark": "yes"
+    },
+    {
+      "statement": "A sack rises off the ground on the rope",
+      "mark": "yes"
+    },
+    {
+      "statement": "Alex and the campfire are visible behind the bears in the same frame",
+      "mark": "yes"
+    },
+    {
+      "statement": "Alex looks up, the bears freeze, then pull faster",
+      "mark": "yes"
+    },
+    {
+      "statement": "The bears look and move like real bears and do not talk",
+      "mark": "yes"
+    }
+  ]
+}

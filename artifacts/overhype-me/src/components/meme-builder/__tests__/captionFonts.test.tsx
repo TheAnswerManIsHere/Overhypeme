@@ -45,7 +45,7 @@ const preview = (fontFamily?: string) => (
   <LivePreview factText="{NAME} counted to infinity." name="Zoë" pronouns="she/her" backgroundUrl={null}
     textOptions={fontFamily === undefined ? {} : { fontFamily }} aspectRatio="square" />
 );
-const canvas = () => screen.getByLabelText("Meme preview");
+const canvas = () => screen.getByLabelText("Overhype preview");
 
 describe("caption fonts in the browser", () => {
   it("loads each face from the server's file, under its family and weight", () => {
@@ -111,7 +111,7 @@ describe("caption fonts in the browser", () => {
     render(
       <MemeBuilderWizard factId="fact-fonts" factText="{NAME} counted to infinity."
         viewerContext={{ tier: "registered", userId: "u1", name: "Zoë", pronouns: "she/her" }}
-        onComplete={() => {}} onCancel={() => {}} onSignedOut={() => {}} />,
+        onComplete={() => {}} onCancel={() => {}} onSignedOut={() => {}} onDraw={() => {}} drawable />,
       { wrapper: ({ children }) => <QueryClientProvider client={new QueryClient()}>{children}</QueryClientProvider> },
     );
     await screen.findByTestId("advanced-options-trigger", {}, { timeout: 5000 });

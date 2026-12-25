@@ -19,7 +19,7 @@ From the 2026-11-21 → 11-29 harvest notes (#1326, #1306, #1295, #1018,
   `'public'`.** The tests run in `heliumdb_test`.
 - **Write a CHECK constraint in `pg_dump`'s printed form**
   (`((col)::text = ANY (ARRAY[…]))`, as 0156 and 0159 do). Otherwise the
-  dump/restore round trip in `phase3.productionAdopt.test.ts` sees a
+  dump/restore round trip in `phase18.structureCheck.test.ts` sees a
   difference.
 - **Drizzle wraps pg errors.** `code` and `constraint` are on `.cause`
   (`DrizzleQueryError`). Two payment checks read the top level and never

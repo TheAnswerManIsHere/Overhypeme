@@ -145,7 +145,7 @@
     },
     {
       "doc": "help/facts.md",
-      "section": "What's the difference between Overhype me and Make a meme?",
+      "section": "What does Overhype me do?",
       "text": "Overhype me",
       "kind": "name",
       "screen": "/facts/:id",
@@ -153,17 +153,6 @@
       "channel": "text",
       "count": 1,
       "testid": "fact-overhype-me"
-    },
-    {
-      "doc": "help/facts.md",
-      "section": "What's the difference between Overhype me and Make a meme?",
-      "text": "Make a meme",
-      "kind": "name",
-      "screen": "/facts/:id",
-      "render": "artifacts/overhype-me/src/pages/FactDetail.tsx",
-      "channel": "text",
-      "count": 1,
-      "testid": "fact-make-meme"
     },
     {
       "doc": "help/facts.md",
@@ -711,17 +700,6 @@
     {
       "doc": "help/home.md",
       "section": "What can I do with a fact in the list?",
-      "text": "Make a meme",
-      "kind": "name",
-      "screen": "/goat",
-      "render": "artifacts/overhype-me/src/components/facts/FactActionCluster.tsx",
-      "channel": "text",
-      "count": 1,
-      "testid": "fact-card-make-meme"
-    },
-    {
-      "doc": "help/home.md",
-      "section": "What can I do with a fact in the list?",
       "text": "Hot Now",
       "kind": "name",
       "screen": "/goat",
@@ -897,19 +875,19 @@
     },
     {
       "doc": "help/making-memes.md",
-      "section": "How do I make a meme?",
-      "text": "Make a meme",
+      "section": "How do I use my own photo?",
+      "text": "Overhype me",
       "kind": "name",
       "screen": "/facts/:id",
       "render": "artifacts/overhype-me/src/pages/FactDetail.tsx",
       "channel": "text",
       "count": 1,
-      "testid": "fact-make-meme"
+      "testid": "fact-overhype-me"
     },
     {
       "doc": "help/making-memes.md",
-      "section": "How do I make a meme?",
-      "text": "Make my meme",
+      "section": "How do I use my own photo?",
+      "text": "Make my Overhype",
       "kind": "name",
       "screen": "/facts/:id/meme",
       "render": "artifacts/overhype-me/src/components/meme-builder/wizard/step2-image/Step2Image.tsx",
@@ -922,21 +900,21 @@
     },
     {
       "doc": "help/making-memes.md",
-      "section": "How do I make a meme?",
-      "text": "Photos",
+      "section": "How do I use my own photo?",
+      "text": "My own photo",
       "kind": "name",
       "screen": "/facts/:id/meme",
-      "render": "artifacts/overhype-me/src/components/meme-builder/wizard/step2-image/Step2Image.tsx",
+      "render": "artifacts/overhype-me/src/components/making/PictureSource.tsx",
       "channel": "text",
       "count": 1
     },
     {
       "doc": "help/making-memes.md",
-      "section": "How do I make a meme?",
-      "text": "Overhypes",
+      "section": "How do I use my own photo?",
+      "text": "AI Image",
       "kind": "name",
       "screen": "/facts/:id/meme",
-      "render": "artifacts/overhype-me/src/components/meme-builder/wizard/step2-image/Step2Image.tsx",
+      "render": "artifacts/overhype-me/src/components/making/PictureSource.tsx",
       "channel": "text",
       "count": 1
     },
@@ -1057,7 +1035,7 @@
     },
     {
       "doc": "help/making-memes.md",
-      "section": "What can I do on a meme's page?",
+      "section": "What can I do on an Overhype's page?",
       "text": "Share",
       "kind": "name",
       "screen": "/m/:slug",
@@ -1067,7 +1045,7 @@
     },
     {
       "doc": "help/making-memes.md",
-      "section": "What can I do on a meme's page?",
+      "section": "What can I do on an Overhype's page?",
       "text": "Make it public to share",
       "kind": "name",
       "screen": "/m/:slug",
@@ -1077,7 +1055,7 @@
     },
     {
       "doc": "help/making-memes.md",
-      "section": "What can I do on a meme's page?",
+      "section": "What can I do on an Overhype's page?",
       "text": "Download",
       "kind": "name",
       "screen": "/m/:slug",
@@ -1087,7 +1065,7 @@
     },
     {
       "doc": "help/making-memes.md",
-      "section": "What can I do on a meme's page?",
+      "section": "What can I do on an Overhype's page?",
       "text": "Delete",
       "kind": "name",
       "screen": "/m/:slug",
@@ -1097,7 +1075,7 @@
     },
     {
       "doc": "help/making-memes.md",
-      "section": "What can I do on a meme's page?",
+      "section": "What can I do on an Overhype's page?",
       "text": "Overhype it",
       "kind": "name",
       "screen": "/m/:slug",
@@ -1107,7 +1085,7 @@
     },
     {
       "doc": "help/making-memes.md",
-      "section": "What can I do on a meme's page?",
+      "section": "What can I do on an Overhype's page?",
       "text": "Send the link",
       "kind": "name",
       "screen": "/m/:slug",
@@ -1121,7 +1099,7 @@
     },
     {
       "doc": "help/making-memes.md",
-      "section": "What can I do on a meme's page?",
+      "section": "What can I do on an Overhype's page?",
       "text": "Share the picture",
       "kind": "name",
       "screen": "/m/:slug",
@@ -1135,7 +1113,7 @@
     },
     {
       "doc": "help/making-memes.md",
-      "section": "What can I do on a meme's page?",
+      "section": "What can I do on an Overhype's page?",
       "text": "Make your own",
       "kind": "name",
       "screen": "/m/:slug",
@@ -1145,7 +1123,7 @@
     },
     {
       "doc": "help/making-memes.md",
-      "section": "What can I do on a meme's page?",
+      "section": "What can I do on an Overhype's page?",
       "text": "Recently Deleted",
       "kind": "name",
       "screen": "/library",
@@ -1159,6 +1137,17 @@
     },
     {
       "doc": "help/overhypes.md",
+      "section": "_intro",
+      "text": "Overhype me",
+      "kind": "name",
+      "screen": "/facts/:id",
+      "render": "artifacts/overhype-me/src/pages/FactDetail.tsx",
+      "channel": "text",
+      "count": 1,
+      "testid": "fact-overhype-me"
+    },
+    {
+      "doc": "help/overhypes.md",
       "section": "How do I make an Overhype?",
       "text": "Overhype me",
       "kind": "name",
@@ -1167,6 +1156,30 @@
       "channel": "text",
       "count": 1,
       "testid": "fact-overhype-me"
+    },
+    {
+      "doc": "help/overhypes.md",
+      "section": "How do I make an Overhype?",
+      "text": "Make my Overhype",
+      "kind": "name",
+      "screen": "/facts/:id/meme",
+      "render": "artifacts/overhype-me/src/components/meme-builder/wizard/step2-image/Step2Image.tsx",
+      "channel": "prop",
+      "prop": {
+        "component": "MakeBar",
+        "name": "label"
+      },
+      "count": 1
+    },
+    {
+      "doc": "help/overhypes.md",
+      "section": "How do I make an Overhype?",
+      "text": "Turn this into an Overhype",
+      "kind": "name",
+      "screen": "/o/:slug",
+      "render": "artifacts/overhype-me/src/components/itemPage/ItemActionsPanel.tsx",
+      "channel": "text",
+      "count": 1
     },
     {
       "doc": "help/overhypes.md",
@@ -1271,7 +1284,7 @@
     {
       "doc": "help/overhypes.md",
       "section": "How do I make an Overhype?",
-      "text": "Sharing",
+      "text": "Watermark",
       "kind": "name",
       "screen": "/facts/:id/overhype",
       "render": "artifacts/overhype-me/src/components/ai-picture/AiPictureFlow.tsx",
@@ -1374,21 +1387,7 @@
     },
     {
       "doc": "help/overhypes.md",
-      "section": "What happens while it's drawing?",
-      "text": "My Overhypes",
-      "kind": "name",
-      "screen": "/library",
-      "render": "artifacts/overhype-me/src/pages/Library.tsx",
-      "channel": "prop",
-      "prop": {
-        "component": "TabButton",
-        "name": "label"
-      },
-      "count": 1
-    },
-    {
-      "doc": "help/overhypes.md",
-      "section": "What can I do on an Overhype's page?",
+      "section": "What can I do on an AI Image's page?",
       "text": "Share",
       "kind": "name",
       "screen": "/o/:slug",
@@ -1398,7 +1397,7 @@
     },
     {
       "doc": "help/overhypes.md",
-      "section": "What can I do on an Overhype's page?",
+      "section": "What can I do on an AI Image's page?",
       "text": "Make it public to share",
       "kind": "name",
       "screen": "/o/:slug",
@@ -1408,8 +1407,8 @@
     },
     {
       "doc": "help/overhypes.md",
-      "section": "What can I do on an Overhype's page?",
-      "text": "Turn this into a meme",
+      "section": "What can I do on an AI Image's page?",
+      "text": "Turn this into an Overhype",
       "kind": "name",
       "screen": "/o/:slug",
       "render": "artifacts/overhype-me/src/components/itemPage/ItemActionsPanel.tsx",
@@ -1418,7 +1417,7 @@
     },
     {
       "doc": "help/overhypes.md",
-      "section": "What can I do on an Overhype's page?",
+      "section": "What can I do on an AI Image's page?",
       "text": "Download",
       "kind": "name",
       "screen": "/o/:slug",
@@ -1428,7 +1427,7 @@
     },
     {
       "doc": "help/overhypes.md",
-      "section": "What can I do on an Overhype's page?",
+      "section": "What can I do on an AI Image's page?",
       "text": "Delete",
       "kind": "name",
       "screen": "/o/:slug",
@@ -1438,7 +1437,7 @@
     },
     {
       "doc": "help/overhypes.md",
-      "section": "What can I do on an Overhype's page?",
+      "section": "What can I do on an AI Image's page?",
       "text": "Recently Deleted",
       "kind": "name",
       "screen": "/library",
@@ -1452,7 +1451,7 @@
     },
     {
       "doc": "help/overhypes.md",
-      "section": "What can I do on an Overhype's page?",
+      "section": "What can I do on an AI Image's page?",
       "text": "Send the link",
       "kind": "name",
       "screen": "/o/:slug",
@@ -1466,7 +1465,7 @@
     },
     {
       "doc": "help/overhypes.md",
-      "section": "What can I do on an Overhype's page?",
+      "section": "What can I do on an AI Image's page?",
       "text": "Share the picture",
       "kind": "name",
       "screen": "/o/:slug",
@@ -1480,7 +1479,7 @@
     },
     {
       "doc": "help/overhypes.md",
-      "section": "What can I do on an Overhype's page?",
+      "section": "What can I do on an AI Image's page?",
       "text": "Make your own",
       "kind": "name",
       "screen": "/o/:slug",
@@ -1490,7 +1489,7 @@
     },
     {
       "doc": "help/overhypes.md",
-      "section": "What happens to my Overhype if its fact is taken off the site?",
+      "section": "What happens to my AI Image if its fact is taken off the site?",
       "text": "My Overhypes",
       "kind": "name",
       "screen": "/library",
@@ -1504,7 +1503,7 @@
     },
     {
       "doc": "help/overhypes.md",
-      "section": "What can I do on an Overhype's page?",
+      "section": "What can I do on an AI Image's page?",
       "text": "Return for 1 Hy",
       "kind": "name",
       "screen": "/o/:slug",
@@ -1514,7 +1513,7 @@
     },
     {
       "doc": "help/overhypes.md",
-      "section": "What can I do on an Overhype's page?",
+      "section": "What can I do on an AI Image's page?",
       "text": "Something wrong with this picture?",
       "kind": "name",
       "screen": "/o/:slug",
@@ -1524,7 +1523,7 @@
     },
     {
       "doc": "help/overhypes.md",
-      "section": "Can I return an Overhype I'm not happy with?",
+      "section": "Can I return an AI Image I'm not happy with?",
       "text": "My Overhypes",
       "kind": "name",
       "screen": "/library",
@@ -1538,7 +1537,7 @@
     },
     {
       "doc": "help/overhypes.md",
-      "section": "Can I return an Overhype I'm not happy with?",
+      "section": "Can I return an AI Image I'm not happy with?",
       "text": "Return for 1 Hy",
       "kind": "name",
       "screen": "/o/:slug",
@@ -4216,7 +4215,7 @@
     {
       "doc": "manual/7-public-site-and-sharing.md",
       "section": "Boundaries & known limitations",
-      "text": "This Meme Is Private",
+      "text": "This Overhype Is Private",
       "plain": true,
       "kind": "name",
       "screen": "/m/:slug",
@@ -5092,7 +5091,7 @@
     },
     {
       "doc": "help/overhypes.md",
-      "section": "What can I do on an Overhype's page?",
+      "section": "What can I do on an AI Image's page?",
       "text": "Max it",
       "kind": "name",
       "screen": "/o/:slug",
@@ -5102,7 +5101,7 @@
     },
     {
       "doc": "help/overhypes.md",
-      "section": "What can I do on an Overhype's page?",
+      "section": "What can I do on an AI Image's page?",
       "text": "Copy link",
       "kind": "name",
       "screen": "/o/:slug",
@@ -5126,7 +5125,7 @@
     },
     {
       "doc": "help/making-memes.md",
-      "section": "What can I do on a meme's page?",
+      "section": "What can I do on an Overhype's page?",
       "text": "Max it",
       "kind": "name",
       "screen": "/m/:slug",
@@ -5136,7 +5135,7 @@
     },
     {
       "doc": "help/making-memes.md",
-      "section": "What can I do on a meme's page?",
+      "section": "What can I do on an Overhype's page?",
       "text": "Maxed",
       "kind": "name",
       "screen": "/m/:slug",
@@ -5146,7 +5145,7 @@
     },
     {
       "doc": "help/making-memes.md",
-      "section": "What can I do on a meme's page?",
+      "section": "What can I do on an Overhype's page?",
       "text": "Copy link",
       "kind": "name",
       "screen": "/m/:slug",

@@ -182,6 +182,7 @@ test("each making page has one scroll, the page's own, with none of the fact pag
     for (const { name, address } of PAGES) {
       for (const screen of [PHONE, COMPUTER]) {
         await page.setViewportSize(screen);
+        await page.goto("about:blank"); // the page before has gone, and with it any read of its own still to come
         stubs.asked.length = 0;
         await open(page, address);
         await furniture(page, false, `${name} at ${screen.width}`);
@@ -283,7 +284,8 @@ test("the top row, the preview and the make button stay put while everything els
       const locked = [closePage(page), make(page), ...(meme ? [preview(page)] : [])];
       const at = async () => Promise.all(locked.map(async (l) => { const b = await boxOf(l); return [Math.round(b.x), Math.round(b.y)]; }));
       const before = await at();
-      const visibility = await boxOf(id(page, "meme-visibility-public"));
+      // Who can see it is asked once, in the caption step (PLAN_ONE_BUILDER.md, PI-3).
+      const visibility = meme ? await boxOf(id(page, "meme-visibility-public")) : null;
       const watermark = await boxOf(id(page, "watermark-checkbox-input"));
       // More below: a fade and an arrow over the button.
       await expect.poll(() => footCue(page, make(page)), `${name}: there is more below`).toEqual({ arrow: true, fade: true });
@@ -291,7 +293,7 @@ test("the top row, the preview and the make button stay put while everything els
       const moved = await pageY(page);
       expect(moved).toBeGreaterThan(50);
       expect(await at(), `${name}: the locked parts have not moved`).toEqual(before);
-      expect(Math.round((await boxOf(id(page, "meme-visibility-public"))).y), "Public or Private scrolls").toBeLessThan(Math.round(visibility.y));
+      if (visibility) expect(Math.round((await boxOf(id(page, "meme-visibility-public"))).y), "Public or Private scrolls").toBeLessThan(Math.round(visibility.y));
       expect(Math.round((await boxOf(id(page, "watermark-checkbox-input"))).y), "the watermark scrolls").toBeLessThan(Math.round(watermark.y));
 await expect.poll(() => footCue(page, make(page)), `${name}: nothing more at the end`).toEqual({ arrow: false, fade: false });
       // Every control, reached by Tab from the top, is between the locked parts, and has a name.
@@ -318,7 +320,7 @@ await expect.poll(() => footCue(page, make(page)), `${name}: nothing more at the
         if (f.top < roof - 1 || f.bottom > floor + 1) hidden.push(`${f.what} (${Math.round(f.top)} to ${Math.round(f.bottom)}, open space ${Math.round(roof)} to ${Math.round(floor)})`);
       }
       // Down the whole form, not a part of it.
-      for (const must of [meme ? "caption-who-me" : "ai-picture-who-me", "aspect-landscape", "meme-visibility-public", "watermark-checkbox-input"]) {
+      for (const must of [meme ? "caption-who-me" : "ai-picture-who-me", "aspect-landscape", ...(meme ? ["meme-visibility-public"] : []), "watermark-checkbox-input"]) {
         const there = [...visited].some((v) => v === must || (must === "aspect-landscape" && v.startsWith("aspect-")));
         expect(there, `${name}: Tab reaches ${must} (it went: ${[...visited].join(", ")})`).toBe(true);
       }
@@ -369,7 +371,7 @@ test("while Make my meme cannot be pressed one line beside it says why, and the 
     await reasonOf(page, /name/i);
     await id(page, "caption-someone-name").fill("Sam");
     await expect(makeMeme(page)).toBeEnabled();
-    await expect(page.getByText(/to make (your|the) meme/i)).toHaveCount(0);
+    await expect(page.getByText(/to make (your|the) (meme|overhype)/i)).toHaveCount(0);
   });
 });
 
@@ -405,7 +407,7 @@ test.describe("on a first visit", () => {
       for (const { name, address, make } of PAGES) {
         // Monitoring is off here, and Report a Bug shows only with it: started, then into the page without a reload.
         await page.goto(`/facts/${FACT}`);
-        await expect(id(page, "fact-make-meme")).toBeVisible();
+        await expect(id(page, "fact-overhype-me")).toBeVisible();
         await startSentryFeedback(page);
         await navigateInApp(page, address);
         await expect(make(page)).toBeEnabled();
@@ -490,10 +492,8 @@ test("signed out, every make button goes to Create account without passing throu
   await page.route(/\/api\/memes\/shared-one\/image/, (r) => r.fulfill({ status: 200, contentType: "image/svg+xml", body: picture(1200, 630) }));
   const card = page.locator(`[data-testid="hero-fact-card"][data-fact-id="${FACT}"]`);
   const ways: Array<[string, string, "meme" | "overhype", () => Promise<void>]> = [
-    ["a card's Make a meme", "/goat", "meme", async () => { await id(page, "fact-card-make-meme").first().click(); }],
     ["a card's Overhype me", "/goat", "overhype", async () => { await id(page, "fact-card-overhype").first().click(); }],
-    ["the button under a card's comments", "/goat", "meme", async () => { await card.getByTitle("Comments").click(); await page.getByRole("button", { name: /make a meme of this/i }).click(); }],
-    ["the fact page's Make a meme", `/facts/${FACT}`, "meme", async () => { await id(page, "fact-make-meme").click(); }],
+    ["the button under a card's comments", "/goat", "overhype", async () => { await card.getByTitle("Comments").click(); await page.getByRole("button", { name: /make an overhype of this/i }).click(); }],
     ["the fact page's Overhype me", `/facts/${FACT}`, "overhype", async () => { await id(page, "fact-overhype-me").click(); }],
     ["a shared meme's Make your own", "/m/shared-one", "meme", async () => { await page.getByRole("link", { name: /make your own/i }).first().click(); }],
   ];
@@ -767,7 +767,7 @@ test("both making pages work by keyboard alone, in reading order, and nothing mo
     await page.keyboard.press("Enter");
     await expect(page.getByRole("slider").first()).toBeVisible();
     await reach(id(page, "meme-visibility-public"), "Public or Private, after what is above it");
-    await reach(makeMeme(page), "Make my meme, after everything else");
+    await reach(makeMeme(page), "Make my Overhype, after everything else");
     await still("the meme builder");
     await page.keyboard.press("Enter");
     await expect.poll(() => stubs.memes.length, "Enter makes it").toBe(1);
@@ -776,7 +776,7 @@ test("both making pages work by keyboard alone, in reading order, and nothing mo
     await moreBelow(makeIt(page));
     await still("the Overhype page, with more below");
     await reach(page.getByRole("radiogroup", { name: "Layout" }), "the layouts");
-    await reach(id(page, "meme-visibility-public"), "Public or Private, after the layouts");
+    await reach(id(page, "watermark-upgrade"), "the watermark, after the layouts");
     await reach(makeIt(page), "Make it");
     await still("the Overhype page");
     await page.keyboard.press("Enter");

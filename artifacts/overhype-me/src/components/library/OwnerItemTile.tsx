@@ -24,18 +24,19 @@ import { KIND_NOUN } from "@/lib/deleteConfirm";
 
 /** Everything that differs between the two kinds, in one place. */
 const KIND: Record<PicturedKind, {
-  alt: string;
   /** The item's own page and its API, by slug. */
   page: string;
   api: string;
   upgrade: "private-meme" | "private-overhype";
 }> = {
-  meme: { alt: "Meme", page: "/m/", api: "/api/memes/", upgrade: "private-meme" },
-  overhype: { alt: "Your Overhype", page: "/o/", api: "/api/overhypes/", upgrade: "private-overhype" },
+  meme: { page: "/m/", api: "/api/memes/", upgrade: "private-meme" },
+  overhype: { page: "/o/", api: "/api/overhypes/", upgrade: "private-overhype" },
 };
 
 export interface OwnerItemTileProps {
   kind: PicturedKind;
+  /** What this surface calls it, where that is not yet the kind's own word (docs/plans/PLAN_ONE_BUILDER.md, PI-13). */
+  noun?: string;
   slug: string;
   /** The picture the tile draws. */
   imageUrl: string;
@@ -63,7 +64,7 @@ export interface OwnerItemTileProps {
 }
 
 export function OwnerItemTile({
-  kind, slug, imageUrl, isAuthProtected, isPublic, factId, factOff = null, createdAt, madeWithAi, aiLabel = true, redoable = false, maxed = false, onDelete, askBefore, footer,
+  kind, noun = KIND_NOUN[kind], slug, imageUrl, isAuthProtected, isPublic, factId, factOff = null, createdAt, madeWithAi, aiLabel = true, redoable = false, maxed = false, onDelete, askBefore, footer,
 }: OwnerItemTileProps) {
   const [, setLocation] = useLocation();
   const queryClient = useQueryClient();
@@ -75,7 +76,6 @@ export function OwnerItemTile({
   const [detailsOpen, setDetailsOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const k = KIND[kind];
-  const noun = KIND_NOUN[kind];
   const href = `${k.page}${slug}`;
   const canMakePrivate = entitlements?.["meme_private_visibility"]?.allowed === true;
   const retained = factOff !== null;
@@ -113,7 +113,7 @@ export function OwnerItemTile({
     <>
       <ImageCard
         src={imageUrl}
-        alt={k.alt}
+        alt={`Your ${noun}`}
         isAuthProtected={isAuthProtected}
         href={href}
         noun={noun}

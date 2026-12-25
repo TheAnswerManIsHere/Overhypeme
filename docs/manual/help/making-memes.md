@@ -1,13 +1,13 @@
 <!-- support-category: content -->
 # Making memes
 
-The meme builder puts a fact over a picture to make a meme you can share. Every meme also gets its own page, with its own link.
+The builder puts a fact over a picture to make an Overhype you can share. Every Overhype also gets its own page, with its own link.
 
-## How do I make a meme?
+## How do I use my own photo?
 
-Open a fact and tap **Make a meme**. The preview and the make button stay in view while the choices scroll between them, and when the button can't be pressed, the line above it says why. Pick a picture, check the preview, and choose **Make my meme**. Your meme opens on its own page, ready to share.
+Open a fact, tap **Overhype me** and choose **My own photo**, which is free. The preview and the make button stay in view while the choices scroll between them, and when the button can't be pressed, the line above it says why. Pick or upload a photo, check the preview, and choose **Make my Overhype**. It opens on its own page, and if it's public, ready to share.
 
-For the picture, the **Photos** tab uses one of your photos or uploads a new one. The **Overhypes** tab uses an Overhype you made of this fact. You need to be signed in to use your own photo.
+To use an AI Image instead, choose **AI Image**. If you already have one of this fact, it's there to use again, for free. You need to be signed in to make an Overhype.
 
 ## Whose name goes in the caption?
 
@@ -17,26 +17,26 @@ Choose **Me** to use your own name and pronouns. Choose **Someone Else** and typ
 
 Open **Adjust the text** to choose where the fact splits between the top and bottom captions, change the text size, and move each caption up or down. **Advanced options** changes the text color, outline, effect and capitals.
 
-**Layout** sets the meme's shape: **Horizontal**, **Square** or **Vertical**, with an example of each. Your picture fills the shape you choose. If any edges are cropped, drag the picture in the preview, or press the arrows under it, to choose what shows. The line under the preview is there only when there is something to move.
+**Layout** sets the Overhype's shape: **Horizontal**, **Square** or **Vertical**, with an example of each. Your picture fills the shape you choose. If any edges are cropped, drag the picture in the preview, or press the arrows under it, to choose what shows. The line under the preview is there only when there is something to move.
 
 ## What if I leave before I save it?
 
-The X at the top takes you back to the fact. Your choices are kept for a day, in this browser. Come back to the same fact and your meme is as you left it. Signing out removes it.
+The X at the top takes you back to the fact. Your choices are kept for a day, in this browser. Come back to the same fact and everything is as you left it. Signing out removes it.
 
-## Who can see my meme?
+## Who can see my Overhype?
 
-New memes are public, so anyone with the link can see them and they can appear in the fact's gallery. Private memes are only for you: they stay out of the gallery and their link won't open for anyone else. Making memes private is a Legendary feature.
+New Overhypes are public, so anyone with the link can see them and they can appear in the fact's gallery. Private Overhypes are only for you: they stay out of the gallery and their link won't open for anyone else. Making Overhypes private is a Legendary feature.
 
-You can change who can see a meme later from its page. If you make a meme private, someone who already loaded it may still see their copy for a little while.
+You can change who can see an Overhype later from its page. If you make one private, someone who already loaded it may still see their copy for a little while.
 
 ## What is the watermark?
 
-The **Include Overhype.me watermark** box adds a small overhype.me mark to your meme. Legendary members can untick it; tap **LEGENDARY** beside the box to see what Legendary gives. A meme made from an Overhype always keeps its **Made with AI** mark.
+The **Include Overhype.me watermark** box adds a small overhype.me mark to your Overhype. Legendary members can untick it; tap **LEGENDARY** beside the box to see what Legendary gives. An Overhype made from an AI Image always keeps its **Made with AI** mark.
 
-## What can I do on a meme's page?
+## What can I do on an Overhype's page?
 
-If it's your meme, you'll see **Share** (or **Make it public to share** while it's private), **Download**, the public or private switch, **Max it** (Legendary; see *What is "Max it"?* in the Overhypes help) and **Delete**. A meme made on your photo also offers **Overhype it**. Tap the meme to see it full screen; once it's maxed, the full-screen view and the download are the larger version, with a **Maxed** label.
+If it's your Overhype, you'll see **Share** (or **Make it public to share** while it's private), **Download**, the public or private switch, **Max it** (Legendary; see *What is "Max it"?* in the Overhypes help) and **Delete**. One made on your photo also offers **Overhype it**. Tap the picture to see it full screen; once it's maxed, the full-screen view and the download are the larger version, with a **Maxed** label.
 
 On a phone or tablet, sharing starts with **Send the link** and **Share the picture**. Each opens your phone's own list of apps. A picture goes out without its link. On a computer you get **Copy link**, a button for each network, and a download. Anyone can share a public one or download it there, signed in or not.
 
-On someone else's meme, **Make your own** starts one of your own from the same fact. Deleted memes go to **Recently Deleted** in your [Library](https://overhype.me/library), where you can restore them.
+On someone else's Overhype, **Make your own** starts one of your own from the same fact. Deleted Overhypes go to **Recently Deleted** in your [Library](https://overhype.me/library), where you can restore them.

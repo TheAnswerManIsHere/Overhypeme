@@ -73,18 +73,18 @@ interface Offer {
 
 /** Each context's words: the thing being made and the thing being unlocked (the upsell-matches rule). */
 export const UPGRADE_OFFERS: Readonly<Record<UpgradeModalContext, Offer>> = {
-  "private-meme": { headline: "Go Legendary to keep memes private.", unlock: "private" },
-  "private-overhype": { headline: "Go Legendary to keep Overhypes private.", unlock: "private" },
-  "redo-overhype": { headline: "Go Legendary to return an Overhype you're not happy with.", unlock: "redo" },
+  "private-meme": { headline: "Go Legendary to keep your Overhypes private.", unlock: "private" },
+  "private-overhype": { headline: "Go Legendary to make your AI Images private again.", unlock: "private" },
+  "redo-overhype": { headline: "Go Legendary to return an AI Image you're not happy with.", unlock: "redo" },
   // "Max it" (Phase 17 plan 3, M10): the lock's offer names it, and its perk line says the allowance.
-  "max-it-overhype": { headline: "Go Legendary to max your Overhypes.", unlock: "maxIt" },
+  "max-it-overhype": { headline: "Go Legendary to max your AI Images.", unlock: "maxIt" },
   // "Max it" from a meme (PLAN_PHASE17_MEME_MAXIT.md D9): the meme page's one offer.
-  "max-it-meme": { headline: "Go Legendary to max your memes.", unlock: "maxIt" },
+  "max-it-meme": { headline: "Go Legendary to max your Overhypes.", unlock: "maxIt" },
   // A members-only look (Phase 17 plan 3, L5): the picker passes a headline naming the look (`lookOfferHeadline`).
   "look-overhype": { headline: "Go Legendary to make Overhypes in every look.", unlock: "looks" },
-  "watermark-meme": { headline: "Go Legendary to make memes without the watermark.", unlock: "watermark" },
+  "watermark-meme": { headline: "Go Legendary to make Overhypes without the watermark.", unlock: "watermark" },
   "watermark-overhype": { headline: "Go Legendary to make Overhypes without the watermark.", unlock: "watermark" },
-  "meme-limit": { headline: "Go Legendary to save more memes today.", unlock: "memeLimit" },
+  "meme-limit": { headline: "Go Legendary to save more Overhypes today.", unlock: "memeLimit" },
   // Not on the pricing list (Phase 17 plan, increment 5: the list gains no ads and the meme limit only).
   "upload-limit": {
     headline: "Go Legendary to upload more photos today.",

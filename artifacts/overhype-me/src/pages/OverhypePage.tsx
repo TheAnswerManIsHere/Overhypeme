@@ -1,11 +1,12 @@
 /**
- * @purpose An Overhype's own page, `/o/:slug` (plan docs/plans/PLAN_PHASE7_OVERHYPES.md §7), shown before any name is asked on a first landing (launch Phase 6, Q14), and built in the item-page frame a meme's page shares (plan docs/plans/PLAN_ITEM_PAGES.md): its maker gets Share (or "Make it public to share" while private), "Turn this into a meme", Download, the visibility switch and Delete; anyone else gets "Make your own" (to this fact's Overhype page, through sign-up when signed out) and Share; anyone may react; someone else's private one says only that it is private.
+ * @purpose An AI Image's own page, `/o/:slug` (the bare AI picture, stored as an `overhype`; plan docs/plans/PLAN_ONE_BUILDER.md) (plan docs/plans/PLAN_PHASE7_OVERHYPES.md §7), shown before any name is asked on a first landing (launch Phase 6, Q14), and built in the item-page frame a meme's page shares (plan docs/plans/PLAN_ITEM_PAGES.md): its maker gets "Turn this into an Overhype", then Share (or "Make it public to share" while private), Download, the visibility switch and Delete; anyone else gets "Make your own" (to this fact's Overhype page, through sign-up when signed out) and Share; anyone may react; someone else's private one says only that it is private.
  * @subsystem studio
  *
  * Who can see what is the server's (`GET /api/overhypes/:slug`, the meme
  * visibility rule): this page shows what it is given.
  */
-import { makingPath } from "@/lib/makingAddress";
+import { captionPath } from "@/lib/makingAddress";
+import { ITEM_NOUN } from "@/lib/itemNoun";
 import { MissingItem, missingOf } from "@/components/MissingItem";
 import { pickVoiceLine, RETAINED_LINE } from "@/lib/voiceLines";
 import { useNoIndex } from "@/lib/useNoIndex";
@@ -37,10 +38,9 @@ import { itemActions, makeYourOwnKind, type ItemViewer } from "@/components/item
 import { useDownloadPicture } from "@/hooks/use-download-picture";
 import { formatShortDate } from "@/lib/formatDate";
 import { useAuth } from "@workspace/replit-auth-web";
-import { writePictureHandoff } from "@/components/meme-builder/wizard/state/wizardStorage";
 import {
   deleteOverhype,
-  fetchOverhype,
+  overhypeQuery,
   OVERHYPE_VISIBILITY_COPY,
   pictureKeys,
   setOverhypeVisibility,
@@ -52,9 +52,8 @@ export default function OverhypePage() {
   const [, params] = useRoute("/o/:slug");
   const slug = params?.slug ?? "";
   const { user } = useAuth();
-  // A load that failed is retried once; an answer saying why it is missing is final (Phase 17, increment 2).
   const query = useQuery({
-    queryKey: pictureKeys.overhype(slug), queryFn: () => fetchOverhype(slug), enabled: !!slug, retry: (count, err) => count < 1 && missingOf(err).kind === "load_failed",
+    ...overhypeQuery(slug), enabled: !!slug,
     // While "Max it" is working, the page reads it again until it is done or has failed (async-ui-status.md).
     refetchInterval: (q) => {
       const run = (q.state.data as { maxIt?: { run?: string } } | null | "private" | undefined);
@@ -73,7 +72,7 @@ export default function OverhypePage() {
       <Layout>
         <div className="mx-auto mt-20 max-w-xl p-8 text-center" data-testid="overhype-private">
           <Lock className="mx-auto mb-4 h-12 w-12 text-muted-foreground" />
-          <h1 className="font-display text-3xl uppercase">This Overhype is private</h1>
+          <h1 className="font-display text-3xl uppercase">This AI Image is private</h1>
           <p className="mt-2 text-sm text-muted-foreground">Only the person who made it can see it.</p>
           {/* Sign in, only when signed out, and back here afterwards (plan §2; as the private meme page). */}
           {!user && (
@@ -84,7 +83,7 @@ export default function OverhypePage() {
     );
   }
   if (query.isError || !query.data) {
-    return <MissingItem item="Overhype" missing={query.isError ? missingOf(query.error) : { kind: "not_found" }} onRetry={() => void query.refetch()} />;
+    return <MissingItem item="AI Image" missing={query.isError ? missingOf(query.error) : { kind: "not_found" }} onRetry={() => void query.refetch()} />;
   }
   return <OverhypeView overhype={query.data} signedIn={!!user} />;
 }
@@ -105,10 +104,10 @@ function OverhypeView({ overhype: o, signedIn }: { overhype: OverhypeView; signe
     setBusy(true);
     try {
       await setOverhypeVisibility(o.slug, next);
-      toast(next ? { title: pickVoiceLine("madePublic", { noun: "Overhype" }) } : { title: "Your Overhype is private", description: CACHED_COPY_NOTICE });
+      toast(next ? { title: pickVoiceLine("madePublic", { noun: ITEM_NOUN.overhype }) } : { title: "Your AI Image is private", description: CACHED_COPY_NOTICE });
       await relistItem(queryClient, "overhype", o.slug);
     } catch (err) {
-      toast({ title: failureCopy(err, { fallback: "We couldn't change who can see this Overhype. Try again." }), variant: "destructive" });
+      toast({ title: failureCopy(err, { fallback: "We couldn't change who can see this AI Image. Try again." }), variant: "destructive" });
     } finally {
       setBusy(false);
     }
@@ -123,27 +122,17 @@ function OverhypeView({ overhype: o, signedIn }: { overhype: OverhypeView; signe
       await Promise.all([
         pictureKeys.finished(String(o.factId)), ["my-member-pictures"], ["my-recently-deleted"],
       ].map((queryKey) => queryClient.invalidateQueries({ queryKey })));
-      toast({ title: "Overhype deleted", description: "You can restore it from Recently deleted in your Library." });
+      toast({ title: "AI Image deleted", description: "You can restore it from Recently deleted in your Library." });
       setLocation("/library?tab=deleted");
     } catch (err) {
-      toast({ title: failureCopy(err, { fallback: "We couldn't delete this Overhype. Try again.", codes: DELETE_REFUSALS }), variant: "destructive" });
+      toast({ title: failureCopy(err, { fallback: "We couldn't delete this AI Image. Try again.", codes: DELETE_REFUSALS }), variant: "destructive" });
       setBusy(false);
     }
   };
 
   // A fresh builder for this fact, with this Overhype as its background, in
   // its shape, and the name and pronouns it was drawn with as the caption's.
-  const turnIntoMeme = () => {
-    if (!o.aiImageId) return;
-    writePictureHandoff({
-      factId: String(o.factId),
-      aiImageId: o.aiImageId,
-      imageUrl: o.imageUrl,
-      aspectRatio: o.aspectRatio,
-      caption: o.drawnAs ? { name: o.drawnAs.name, pronouns: o.drawnAs.pronouns } : null,
-    });
-    setLocation(makingPath("meme", o.factId));
-  };
+  const turnIntoOverhype = () => setLocation(captionPath(o.factId, o.slug));
 
   // The one decision both item pages render (plan PLAN_ITEM_PAGES.md).
   const viewer: ItemViewer = o.isOwner ? "maker" : signedIn ? "signed-in" : "signed-out";
@@ -163,7 +152,7 @@ function OverhypeView({ overhype: o, signedIn }: { overhype: OverhypeView; signe
         picture={{
           // The page keeps the screen-size picture; the full-screen view opens the larger one once maxed (Q81 as amended).
           src: o.imageUrl,
-          alt: o.factText ?? "Your Overhype",
+          alt: o.factText ?? "Your AI Image",
           onOpen: () => setFullOpen(true),
           // The picture carries "Made with AI" drawn in; the label only for an older one without it (#1398).
           overlay: <>
@@ -188,23 +177,23 @@ function OverhypeView({ overhype: o, signedIn }: { overhype: OverhypeView; signe
             makeHref={makeYourOwnHref(makeYourOwnKind("overhype"), o.factId, known)}
             onShare={() => setShareOpen(true)}
             onMakePublic={() => { void setPublic(true); }}
-            onTurnIntoMeme={turnIntoMeme}
+            onTurnIntoOverhype={turnIntoOverhype}
             busy={busy}
             retainedNotice={o.factOff ? pickVoiceLine(RETAINED_LINE[o.factOff]) : null}
             maker={{
               // What its maker can do now (plan PLAN_OVERHYPE_GUIDANCE.md): every visit, no first-run state.
               whatNow: retained ? [
                 "Download it, or delete it, below.",
-                <>It's kept in <Link href="/library" className="underline">Library → My Overhypes</Link>.</>,
+                <>It's kept in <Link href="/library?tab=overhypes" className="underline">your Library</Link>.</>,
               ] : [
+                "Turn it into an Overhype by adding the words. That's free.",
                 <span data-testid="overhype-what-now-share">
                   {o.isPublic
                     ? "Share it: anyone with the link can see it."
                     : "It's private, so its link opens for you alone. Make it public to share it."}
                 </span>,
-                "Turn it into a meme to add your own caption.",
                 "Change who can see it, or delete it, below.",
-                <>It's kept in <Link href="/library" className="underline">Library → My Overhypes</Link>.</>,
+                <>It's kept in <Link href="/library?tab=overhypes" className="underline">your Library</Link>.</>,
               ],
               // The picture as it is served: an older one without the drawn mark is not re-marked; a maxed one downloads larger.
               onDownload: download,
@@ -242,10 +231,10 @@ function OverhypeView({ overhype: o, signedIn }: { overhype: OverhypeView; signe
       <PictureModal
         open={fullOpen}
         onOpenChange={setFullOpen}
-        title={o.maxed ? "Your Overhype, maxed" : "Your Overhype"}
-        description={o.factText ?? "An Overhype made with AI"}
+        title={o.maxed ? "Your AI Image, maxed" : "Your AI Image"}
+        description={o.factText ?? "A picture made with AI"}
         src={o.fullImageUrl ?? o.imageUrl}
-        alt={o.factText ?? "An Overhype"}
+        alt={o.factText ?? "An AI Image"}
         testId="overhype-full-view"
       />
     </Layout>

@@ -73,7 +73,7 @@ describe("Pricing — offers come from the catalogue", () => {
     expect(screen.getByTestId("pricing-offer-legendary-terms").textContent).toBe("Billed monthly. Cancel any time.");
     expect(within(card("legendary")).getByText("Recommended")).toBeTruthy();
     // Perks first, then the Hy: 20 Hy is two packs' $5.98, so $4.99 saves 17%.
-    expect(card("legendary").textContent).toContain("Every look, no watermark, no ads, private memes and Overhypes. 20 Hy every month — twice a pack. One redo each membership month. Save 17% on included Hy versus packs. Hy never expire.");
+    expect(card("legendary").textContent).toContain("Every look, no watermark, no ads, private Overhypes. 20 Hy every month — twice a pack. One redo each membership month. Save 17% on included Hy versus packs. Hy never expire.");
 
     fireEvent.click(screen.getByTestId("pricing-interval-year"));
     expect(screen.getByTestId("pricing-offer-legendary-price").textContent).toBe("$39.99/yr");
@@ -347,8 +347,8 @@ describe("Pricing — the copy", () => {
     expect(text, "nobody signed in meets one, so it is no perk").not.toContain("CAPTCHA");
     // Advertised again since Q46 (Phase 17, increment 5): no ads, and the daily meme limit, stated from the enforced one.
     expect(text).toContain("No ads");
-    expect(text).toContain("Save up to 200 memes a day");
-    expect(text).toContain("on your memes and Overhypes");
+    expect(text).toContain("Save up to 200 Overhypes a day");
+    expect(text).toContain("on your Overhypes and AI Images");
     expect(text).toContain("“Made with AI” always stays");
   });
 

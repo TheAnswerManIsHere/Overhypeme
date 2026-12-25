@@ -26,8 +26,8 @@ export function redoUnavailableLine(reason: RedoReason | null, nextAt: string | 
   const next = nextAt ? formatShortDate(nextAt) : null;
   switch (reason) {
     case "used": return next ? `You've used this month's redo. Your next one arrives on ${next}.` : "You've used this month's redo.";
-    case "before_month": return `This Overhype was made before your current membership month, so it can't be returned. Your redo works on an Overhype made this month.`;
-    case "not_legendary": return `Legendary members can return one Overhype each membership month and get its ${HY} back.`;
+    case "before_month": return `This AI Image was made before your current membership month, so it can't be returned. Your redo works on an AI Image made this month.`;
+    case "not_legendary": return `Legendary members can return one AI Image each membership month and get its ${HY} back.`;
     default: return null;
   }
 }
@@ -70,12 +70,12 @@ export function OverhypeRedo({ slug, redo, openOnLoad = false }: { slug: string;
     try {
       const result = await returnOverhypeForRedo(slug, requestId.current);
       // A retry of a return already recorded says only that: the picture may have been deleted since (C3).
-      toast({ title: `${hy(1)} back`, description: result.applied ? "Your Overhype stays in your Library. Spend it on any picture." : REDO_ALREADY_RECORDED });
+      toast({ title: `${hy(1)} back`, description: result.applied ? "Your AI Image stays in your Library. Spend it on any picture." : REDO_ALREADY_RECORDED });
       setConfirming(false);
       requestId.current = null;
     } catch (err) {
       if (err instanceof RedoRefusedError) {
-        toast({ variant: "destructive", title: "This Overhype can't be returned", description: redoUnavailableLine(err.reason, err.nextAt) ?? "Nothing was changed." });
+        toast({ variant: "destructive", title: "This AI Image can't be returned", description: redoUnavailableLine(err.reason, err.nextAt) ?? "Nothing was changed." });
         setConfirming(false);
         requestId.current = null;
       } else {
@@ -101,13 +101,13 @@ export function OverhypeRedo({ slug, redo, openOnLoad = false }: { slug: string;
               <RotateCcw className="h-4 w-4" /> {RETURN_FOR_HY}
             </Button>
           </PausedWhenReadOnly>
-          <HelpTip passage="overhypes#can-i-return-an-overhype-im-not-happy-with" label="returning an Overhype" />
+          <HelpTip passage="overhypes#can-i-return-an-ai-image-im-not-happy-with" label="returning an AI Image" />
         </div>
       )}
       {redoLocked(redo) && (
         <div className="flex items-center gap-2">
           <LegendaryLockedButton icon={<RotateCcw className="h-4 w-4" aria-hidden="true" />} label={RETURN_FOR_HY} onRequestUpgrade={() => setUpgradeOpen(true)} testId="overhype-redo-locked" />
-          <HelpTip passage="overhypes#can-i-return-an-overhype-im-not-happy-with" label="returning an Overhype" />
+          <HelpTip passage="overhypes#can-i-return-an-ai-image-im-not-happy-with" label="returning an AI Image" />
         </div>
       )}
       {line && <p className="text-sm text-muted-foreground" data-testid="overhype-redo-unavailable">{line}</p>}
@@ -117,10 +117,10 @@ export function OverhypeRedo({ slug, redo, openOnLoad = false }: { slug: string;
       <Dialog open={confirming} onOpenChange={(next) => { if (!busy) setConfirming(next); }}>
         <DialogContent className="sm:max-w-md" data-testid="overhype-redo-confirm">
           <DialogHeader>
-            <DialogTitle className="font-display text-2xl uppercase tracking-wide">Return this Overhype for {hy(1)}?</DialogTitle>
+            <DialogTitle className="font-display text-2xl uppercase tracking-wide">Return this AI Image for {hy(1)}?</DialogTitle>
             <DialogDescription asChild>
               <div className="space-y-2 text-sm text-muted-foreground">
-                <p>Your Overhype stays: it's kept in your Library, and its links keep working.</p>
+                <p>Your AI Image stays: it's kept in your Library, and its links keep working.</p>
                 <p>{hy(1)} goes back to your balance, to spend on any picture. It never expires.</p>
                 <p>{redo?.nextAt ? `This uses this month's redo. Your next one arrives on ${formatShortDate(redo.nextAt)}.` : "This uses this month's redo."}</p>
               </div>

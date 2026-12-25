@@ -13,6 +13,48 @@
 
 ---
 
+### 2026-12-24 · Questions about tests are never David's (Issue #1971)
+
+- **Decision:** what a test checks, how, where, whether it is repaired, added or removed, and what to do when a reviewer refuses it are settled by the agent, with Astra as the second opinion. None of it is put to David, as a question, an option or a request for a waiver.
+- **Why:** David: *"Please stop asking me about tests. I really have no idea what the right answer is to any of your questions. These are all technical issues. You should be figuring this out. If you need a second opinion, feel free to ask Astra."*
+- **What it changes:** a third refusal over one requirement of a locked test used to go to him. It goes to Astra instead, as one focused question, and the agent decides and records any gap it leaves (KITT PR #383).
+- **What it does not change:** both assessors still have to agree before a locked test changes. What the product should do, and what a plan item promises, are still his.
+- **Reference:** [`agent-working-rules.md`](agent-working-rules.md), *Which question is his*; [`planning-contract.md`](planning-contract.md), section 9.
+- **Revisit if:** David asks to be consulted.
+
+### 2026-12-24 · The tools that reset and adopted production's database are retired (Issue #1971)
+
+- **Decision:** `production-reset.ts`, `production-adopt.ts`, their libraries, runbook and 28 tests are deleted. The check run after every publish stays, with the comparison they shared.
+- **Why:** David, answering Q6 of the test proof: *"Q6 1."* They did their one job on 2026-10-30, and their tests took about 77 seconds of every full run. What still protects something is kept: `phase18.structureCheck.test.ts` compares a build with its own dump and restore, which is how a CHECK written in a form PostgreSQL prints differently is noticed.
+- **Kept:** the case record and final capture in the backup bucket, under `cases/`, and `RESET_PRODUCTION_DATABASE_URL`, which the structure check reads production through.
+- **Reference:** [`migrations-and-backfills.md`](../engineering/migrations-and-backfills.md), *How a database receives a change*; the code at `15b6d68d`.
+- **Revisit if:** production's database is to be replaced again: a new one arrives refused, and the tools come back from history first.
+
+### 2026-12-24 · A page's main buttons are always on screen (Issue #2286)
+
+- **Decision:** on a meme's, an Overhype's and a fact's page the main buttons are on screen when the page opens and stay there however far it is scrolled, on every device: side by side above the tab bar on a phone, beside the picture on a computer's or a tablet's meme and Overhype pages, along the foot of the window on its fact page. The picture gives way to them, whole. A fade and an arrow show while there is more of the page below, and nothing floating (Help, Report a Bug, a notice) covers a button.
+- **Why:** David: *"it's unclear what the call to action is to share it or to create something new because the button is below the fold. So we need to adjust that such that the call to action buttons are not being hidden anywhere when we render a page."* And: *"Make sure it's clear that the screen is scrollable."*
+- **Computers too** (Q4: 1): the buttons stay in view while scrolling there as well.
+- **Everywhere else a screen has one thing to do** (increment 2): the finished drawing's Continue, Hype me, Use this photo, and every button of a fact card in a list, from a 320 × 568 phone up. A button that already fits where it is stays there; one that would not is held at the foot of the screen.
+- **On Claude's recommendation:** which buttons a page has is decided where it was (`itemActions`, `FactDetail`); a page with one button gives it the width, and one with none has no bar. Delete and the other lesser controls stay in the page.
+- **Reference:** [`PLAN_BUTTONS_IN_VIEW.md`](../plans/PLAN_BUTTONS_IN_VIEW.md); `artifacts/overhype-me/src/components/layout/MainButtons.tsx`.
+- **Revisit if:** a page needs a third main button: the strip is taken from the picture.
+
+### 2026-12-24 · Every making path ends in a finished Overhype, and an AI Image is an ingredient (Issue #2295)
+
+- **Decision:** David, in session chat; plan [`PLAN_ONE_BUILDER.md`](../plans/PLAN_ONE_BUILDER.md), approved 2026-12-24.
+  - **A finished drawing opens the caption step** with that picture and every default ready, still adjustable (Q2: 2). It no longer opens its own page.
+  - **One orange button, "Overhype me"**, starts every path (Q5: 1). The builder's first step asks whether to make an AI Image, which costs a Hypium, or to use the photo as it is, which is free.
+  - **A bare AI Image leaves its maker's public page once an Overhype is made from it** (Q3: 1), and with it the counts and reactions shown there and search. It stays out for good, that Overhype made private or deleted included; its own link still opens and it stays in the Library. The save marks the picture (`user_ai_images.used_in_overhype_at`), because a purged Overhype can no longer say what it was made from.
+  - **An AI Image's page leads its maker to "Turn this into an Overhype"**, with Share, or "Make it public to share", the quiet step under it.
+  - **A new AI Image starts private to its maker, free members included** (Q6: 1). Saving a public Overhype does not publish the AI Image under it. The maker can publish it from its page or the Library; making it private again takes Legendary, as before.
+- **Why:** David: *"We should treat the OHP as an ingredient, not a final result."* and *"The image of someone doing a fact without the text is going to be useless 99% of the time. Therefore the only real CTA is building a meme."* The picture is asked about once, where the finished thing's own visibility is chosen.
+- **On Claude's recommendation:** the drawing is handed to the caption step in the page's address (`/facts/<id>/meme?picture=<slug>`), not in the browser's storage, so a reload, a second tab or a purchase in between cannot lose it.
+- **Supersedes,** in the 2026-11-28 entry *Overhypes: an AI picture is made from the fact page*: "public by default" for a new AI Image, "Make a meme" beside "Overhype me", and "Turn this into a meme" as the way on.
+- **Built in three increments:** the finished drawing and its visibility; the one button and first step; the pages, the share window and the Library rule.
+- **Reference:** `artifacts/overhype-me/src/pages/MakingPage.tsx`; `artifacts/api-server/src/lib/memberPictures/command.ts`.
+- **Revisit if:** members publish bare AI Images often enough that they are wanted for their own sake.
+
 ### 2026-12-24 · The rename reaches the addresses and the system's own names (Issue #2297)
 
 - **Decision:** David, in session chat, after reading the plan built on his first answers. A finished Overhype's address is `/o/<slug>`; the AI Image moves to an address of its own; the Library's link keys follow the new names; and the system's own names (tables, routes, stored kinds, files, code) say "overhype" for the finished thing and "AI image" for the bare picture. Nothing has to stay compatible with the past: old `/m/` links, the old meaning of `/o/` and old Library keys may stop working.

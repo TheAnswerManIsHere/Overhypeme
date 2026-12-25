@@ -1,52 +1,33 @@
 /**
- * The member help "?" button and Sentry's "Report a Bug" button must both be
- * visible and tappable on every member page, at phone and desktop widths
- * (#1611: Sentry's button sat on top of the help button at both widths, so
- * members could not open help). Sentry's button now sits in the bottom-left
- * corner and the help button keeps the bottom-right one (David: "Can we move
- * the Sentry button the left side?"). On phones, Sentry's button stays hidden
- * while the first-visit analytics notice is open, so it never covers the
- * notice's "Got it" button (David's choice on #1611, Q1).
+ * The member help "?" button and Sentry's "Report a Bug" button, in a real
+ * browser (#1611: Sentry's button sat on top of the help button, so members
+ * could not open help; David: "Can we move the Sentry button the left side?").
+ * Help keeps the bottom-right corner and Sentry's button has the bottom-left
+ * one. On a phone Sentry's button is hidden while the first-visit analytics
+ * notice is open, so it never covers the notice's "Got it" (David's choice on
+ * #1611, Q1). While a making page is open the button is in that page's top
+ * bar and the floating one is gone, so nothing sits over the make button
+ * (launch Phase 17, increment 7; David's F49), and the form the bar opens can
+ * be filled in by keyboard alone (PR #1907 round 1).
  *
  * CI's dev servers run without a Sentry DSN, so monitoring never mounts the
- * widget on its own. The test mounts Sentry's real feedback widget from the
- * app's own Sentry module (the same `Sentry.feedbackIntegration` the app
- * starts), so the positioning under test is the shipped CSS in
- * src/index.css acting on the real widget, not a stand-in.
+ * widget by itself: each test starts Sentry's real widget from the app's own
+ * Sentry module, so what is tested is our CSS and our bar button acting on it.
+ * Which pages have the help button is `memberHelpMap.test.ts`'s. The meme
+ * builder stands for both making pages: `MakingShell` draws their one bar.
  *
- * Every test seeds a complete visitor identity first: the routes visited ask
- * a new visitor for their name with a full-screen sheet that would otherwise
- * cover both buttons part-way through a check.
- *
- * Runs in the `surfaces` shard against the dev servers, like its neighbours.
+ * What each test was seen to notice: docs/tests/BROWSER_TEST_PROOF.md.
  */
-import { expect, test, type Locator, type Page } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import { seedIdentity } from "./helpers/identity";
 import { factDetail, stubPublicFacts } from "./helpers/apiStubs";
 import { ANALYTICS_NOTICE_STORAGE } from "./helpers/dismissedNotices";
 import { PAID_ACCOUNT, TEST_ACCOUNT_PASSWORD, signInThroughForm } from "./helpers/testAccounts";
 import { focusInForm, navigateInApp, startSentryFeedback, tappableAcross } from "./helpers/sentryFeedback";
-import { FACT_ID, FACT_TEXT, stubOverhypes } from "./helpers/overhypeStubs";
 import { boxOf } from "./helpers/box";
 
-const WIDTHS = [
-  { name: "phone", viewport: { width: 390, height: 844 } },
-  { name: "desktop", viewport: { width: 1280, height: 800 } },
-] as const;
-
-const PATHS = ["/", "/pricing", "/facts/1"];
-
-/** Mounts Sentry's real feedback widget and returns its host and its button. */
-async function mountFeedbackWidget(page: Page): Promise<{ host: Locator; actor: Locator }> {
-  await page.evaluate(async () => {
-    if (document.getElementById("sentry-feedback")) return;
-    const { Sentry } = await import(/* @vite-ignore */ "/src/lib/sentry.ts");
-    Sentry.feedbackIntegration({ colorScheme: "system", autoInject: false }).createWidget();
-  });
-  const host = page.locator("#sentry-feedback");
-  await expect(host, "Sentry's feedback widget is mounted").toHaveCount(1);
-  return { host, actor: host.locator(".widget__actor") };
-}
+const PHONE = { width: 390, height: 844 };
+const DESKTOP = { width: 1280, height: 800 };
 
 /** Whether the element at the centre of `box` is `selector` (or inside it), i.e. nothing covers it there. */
 async function isOnTopAtCentre(page: Page, box: { x: number; y: number; width: number; height: number }, selector: string): Promise<boolean> {
@@ -60,226 +41,92 @@ async function isOnTopAtCentre(page: Page, box: { x: number; y: number; width: n
   );
 }
 
-for (const { name, viewport } of WIDTHS) {
-  test.describe(`help and feedback buttons at ${name} width`, () => {
-    test.use({ viewport });
-
-    for (const path of PATHS) {
-      test(`${path}: help bottom-right, Report a Bug bottom-left, neither covered`, async ({ page }) => {
-        await seedIdentity(page);
-        await page.goto(path);
-        const help = page.getByTestId("member-help-control");
-        await expect(help, `${path} shows the help control`).toBeVisible();
-        const { actor } = await mountFeedbackWidget(page);
-        await expect(actor, "Sentry's feedback button is shown").toBeVisible();
-
-        const helpBox = await boxOf(help, "the help button");
-        const actorBox = await boxOf(actor, "Sentry's feedback button");
-
-        expect(actorBox.x + actorBox.width, "Report a Bug is on the left half").toBeLessThanOrEqual(viewport.width / 2);
-        expect(helpBox.x, "help is on the right half").toBeGreaterThanOrEqual(viewport.width / 2);
-
-        const overlaps =
-          helpBox.x < actorBox.x + actorBox.width &&
-          actorBox.x < helpBox.x + helpBox.width &&
-          helpBox.y < actorBox.y + actorBox.height &&
-          actorBox.y < helpBox.y + helpBox.height;
-        expect(overlaps, `help ${JSON.stringify(helpBox)} and feedback ${JSON.stringify(actorBox)} overlap`).toBe(false);
-
-        for (const box of [helpBox, actorBox]) {
-          expect(box.y, "button is inside the viewport").toBeGreaterThanOrEqual(0);
-          expect(box.y + box.height, "button is inside the viewport").toBeLessThanOrEqual(viewport.height);
-        }
-
-        expect(await isOnTopAtCentre(page, helpBox, '[data-testid="member-help-control"]'), "the help button is tappable").toBe(true);
-        expect(await isOnTopAtCentre(page, actorBox, "#sentry-feedback"), "the feedback button is tappable").toBe(true);
-
-        await help.click();
-        await expect(page.getByTestId("member-help-panel"), "the help panel opens").toBeVisible();
-        await expect(page.getByTestId("identity-sheet"), "the name sheet never opened").toHaveCount(0);
-      });
-    }
-
-    test("the Report a Bug form still opens", async ({ page }) => {
-      await seedIdentity(page);
-      await page.goto("/");
-      await expect(page.getByTestId("member-help-control")).toBeVisible();
-      const { actor } = await mountFeedbackWidget(page);
-      await actor.click();
-      await expect(page.locator("#sentry-feedback form"), "the feedback form opens").toBeVisible();
-    });
-  });
-}
-
-test.describe("Report a Bug and the first-visit analytics notice", () => {
-  // A first visit: the analytics notice has not been dismissed.
+test.describe("on a first visit, with the analytics notice open", () => {
   test.use({ storageState: { cookies: [], origins: [] } });
 
-  test("on a phone, Report a Bug is hidden until the notice is dismissed, and never covers Got it", async ({ page }) => {
-    await page.setViewportSize(WIDTHS[0].viewport);
-    await seedIdentity(page);
-    await page.goto("/");
-    const notice = page.getByTestId("analytics-notice");
-    await expect(notice).toBeVisible();
-    const { actor } = await mountFeedbackWidget(page);
-    await expect(actor, "hidden while the notice is open").toBeHidden();
+  for (const { name, viewport, besideNotice } of [
+    { name: "phone", viewport: PHONE, besideNotice: false },
+    { name: "desktop", viewport: DESKTOP, besideNotice: true },
+  ]) {
+    test(`${name}: Report a Bug ${besideNotice ? "shows beside" : "waits for"} the notice, then help is bottom right and it is bottom left, both tappable`, async ({ page }) => {
+      await page.setViewportSize(viewport);
+      await seedIdentity(page);
+      await page.goto("/");
+      const notice = page.getByTestId("analytics-notice");
+      await expect(notice).toBeVisible();
+      const { actor } = await startSentryFeedback(page);
+      if (besideNotice) await expect(actor).toBeVisible();
+      else await expect(actor, "hidden while the notice is open").toBeHidden();
+      const gotIt = notice.getByRole("button", { name: "Got it" });
+      expect(await isOnTopAtCentre(page, await boxOf(gotIt, "Got it"), '[data-testid="analytics-notice"]'), "Got it is tappable").toBe(true);
+      await gotIt.click();
+      await expect(notice).toBeHidden();
+      await expect(actor, "shown once the notice is gone").toBeVisible();
 
-    const gotIt = notice.getByRole("button", { name: "Got it" });
-    const gotItBox = await boxOf(gotIt, "Got it");
-    expect(await isOnTopAtCentre(page, gotItBox, '[data-testid="analytics-notice"]'), "Got it is tappable").toBe(true);
-
-    await gotIt.click();
-    await expect(notice).toBeHidden();
-    await expect(actor, "shown once the notice is dismissed").toBeVisible();
-  });
-
-  test("on a desktop, Report a Bug stays shown beside the open notice", async ({ page }) => {
-    await page.setViewportSize(WIDTHS[1].viewport);
-    await seedIdentity(page);
-    await page.goto("/");
-    const notice = page.getByTestId("analytics-notice");
-    await expect(notice).toBeVisible();
-    const { actor } = await mountFeedbackWidget(page);
-    await expect(actor).toBeVisible();
-    const gotItBox = await boxOf(notice.getByRole("button", { name: "Got it" }), "Got it");
-    expect(await isOnTopAtCentre(page, gotItBox, '[data-testid="analytics-notice"]'), "Got it is tappable").toBe(true);
-  });
+      const help = page.getByTestId("member-help-control");
+      const helpBox = await boxOf(help, "the help button");
+      const actorBox = await boxOf(actor, "Sentry's feedback button");
+      expect(actorBox.x + actorBox.width, "Report a Bug is on the left half").toBeLessThanOrEqual(viewport.width / 2);
+      expect(helpBox.x, "help is on the right half").toBeGreaterThanOrEqual(viewport.width / 2);
+      // On a phone the tab bar is along the bottom, and neither button may sit on it.
+      const nav = page.locator("[data-bottom-nav]");
+      const floor = (await nav.isVisible()) ? (await boxOf(nav, "the tab bar")).y : viewport.height;
+      for (const [what, box] of [["help", helpBox], ["Report a Bug", actorBox]] as const) {
+        expect(box.y, `${what} is on the screen`).toBeGreaterThanOrEqual(0);
+        expect(box.y + box.height, `${what} is above the tab bar and the screen's end`).toBeLessThanOrEqual(floor + 0.5);
+      }
+      expect(await isOnTopAtCentre(page, actorBox, "#sentry-feedback"), "Report a Bug is tappable").toBe(true);
+      await help.click();
+      await expect(page.getByTestId("member-help-panel"), "the help panel opens").toBeVisible();
+    });
+  }
 });
 
-/**
- * The full-screen flows (launch Phase 17, increment 7; David's F49: Sentry's
- * round button sat over the left end of "Make it" on a phone). While the meme
- * builder is open, "Report a Bug" is a button in its top bar, Sentry's
- * floating one is hidden, and the main action is tappable end to end. The
- * Overhype page's twin of this check is at the end of this file.
- */
-test.describe("Report a Bug in the meme builder", () => {
-  test.use({ viewport: WIDTHS[0].viewport });
-
-  test("on a phone it moves into the top bar, never over Make my meme, and comes back when the builder closes", async ({ page }) => {
-    const factId = 4242;
-    await signInThroughForm(page, PAID_ACCOUNT.email, TEST_ACCOUNT_PASSWORD);
-    await seedIdentity(page);
-    await stubPublicFacts(page, { facts: [factDetail({ id: factId, text: "{NAME} out-ran the weekend." })] });
-    await page.goto(`/facts/${factId}`);
-    const { actor } = await startSentryFeedback(page);
-    await expect(actor, "the floating button shows on the fact page").toBeVisible();
-
-    await navigateInApp(page, `/facts/${factId}/meme`);
-    const make = page.getByRole("button", { name: "Make my meme" });
-    await expect(make).toBeVisible();
-    const inBar = page.getByTestId("wizard-report-bug");
-    await expect(inBar, "Report a Bug is in the builder's top bar").toBeVisible();
-    await expect(actor, "the floating button is hidden while the builder is open").toBeHidden();
-    expect(await tappableAcross(page, make), "nothing covers Make my meme").toBe(true);
-
-    await inBar.click();
-    await expect(page.locator("#sentry-feedback form"), "the top bar's button opens the report form").toBeVisible();
-    await page.locator("#sentry-feedback").getByRole("button", { name: "Cancel" }).click();
-    await expect(page.locator("#sentry-feedback form")).toBeHidden();
-
-    await page.getByRole("button", { name: "Close meme builder" }).click();
-    await expect(inBar).toHaveCount(0);
-    await expect(actor, "the floating button is back once the builder closes").toBeVisible();
-  });
-});
-
-/**
- * The Overhype page (launch Phase 17, increment 7; David's F49). Here, with
- * the meme builder's twin above, because both start Sentry from the app's own
- * source module, which only the dev server serves: the production-build CSP
- * shard runs aiPictureFlow.spec.ts and has no /src.
- */
-test("on a phone, Report a Bug sits in the Overhype page's top bar and never over Make it (launch Phase 17, increment 7; David's F49)", async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
+test("on a phone, a making page has Report a Bug in its bar and nothing over its button; the form works by keyboard, first visit or not", async ({ page }) => {
+  await page.setViewportSize(PHONE);
+  const factId = 4242;
   await signInThroughForm(page, PAID_ACCOUNT.email, TEST_ACCOUNT_PASSWORD);
-  await stubPublicFacts(page, { facts: [factDetail({ id: FACT_ID, text: FACT_TEXT, canOverhype: true })] });
-  await stubOverhypes(page);
-  await page.goto(`/facts/${FACT_ID}`);
+  await seedIdentity(page);
+  await stubPublicFacts(page, { facts: [factDetail({ id: factId, text: "{NAME} out-ran the weekend." })] });
+  // Signed in, then a first visit again: the notice's dismissal forgotten.
+  await page.evaluate((key) => localStorage.removeItem(key), ANALYTICS_NOTICE_STORAGE.name);
+  await page.goto(`/facts/${factId}`);
+  const notice = page.getByTestId("analytics-notice");
+  await expect(notice).toBeVisible();
   const { actor } = await startSentryFeedback(page);
-  await expect(actor, "the floating button shows on the fact page").toBeVisible();
+  await navigateInApp(page, `/facts/${factId}/meme`);
+  const inBar = page.getByTestId("wizard-report-bug");
+  await expect(inBar, "Report a Bug is in the builder's top bar").toBeVisible();
 
-  await navigateInApp(page, `/facts/${FACT_ID}/overhype`);
-  const flow = page.getByTestId("ai-picture-flow");
-  await expect(flow).toBeVisible();
-  const make = page.getByTestId("ai-picture-confirm");
-  await expect(make).toBeVisible();
-  await expect(page.getByTestId("ai-picture-report-bug"), "Report a Bug is in the top bar").toBeVisible();
-  await expect(actor, "the floating button is hidden while the page is open").toBeHidden();
-  expect(await tappableAcross(page, make), "nothing covers Make it").toBe(true);
-
-  await page.getByTestId("ai-picture-back").click();
-  await expect(flow).toHaveCount(0);
-  await expect(actor, "the floating button is back once the page closes").toBeVisible();
-});
-
-/**
- * The report form from a full-screen flow, by keyboard alone (PR #1907 round
- * 1, Codex 4925391562): Sentry's form is in a shadow root outside the flow's
- * window, so the flow's Tab containment and Escape used to act on keys typed
- * in it. Now focus goes in, Tab stays in, Escape leaves the flow open, and
- * Cancel gives focus back to the bar button.
- */
-test.describe("the Report a Bug form from the meme builder, by keyboard", () => {
-  test.use({ viewport: WIDTHS[0].viewport });
-
-  test("focus enters the form, Tab reaches Send without leaving it, Escape keeps the builder, Cancel returns focus", async ({ page }) => {
-    const factId = 4243;
-    await signInThroughForm(page, PAID_ACCOUNT.email, TEST_ACCOUNT_PASSWORD);
-    await seedIdentity(page);
-    await stubPublicFacts(page, { facts: [factDetail({ id: factId, text: "{NAME} out-ran the weekend." })] });
-    await page.goto(`/facts/${factId}`);
-    await startSentryFeedback(page);
-    await navigateInApp(page, `/facts/${factId}/meme`);
-    await expect(page.getByRole("button", { name: "Make my meme" })).toBeVisible();
-
-    const inBar = page.getByTestId("wizard-report-bug");
-    await inBar.focus();
+  // The form, by keyboard, with the notice still up.
+  const form = page.locator("#sentry-feedback form");
+  await inBar.focus();
+  await page.keyboard.press("Enter");
+  await expect(form, "the form shows").toBeVisible();
+  await expect.poll(() => focusInForm(page), { message: "focus is inside the form once it opens" }).not.toBeNull();
+  const seen: string[] = [];
+  for (let i = 0; i < 12 && !/send bug report/i.test(seen.at(-1) ?? ""); i++) {
+    await page.keyboard.press("Tab");
+    const at = await focusInForm(page);
+    expect(at, `Tab ${i + 1} keeps focus inside the form`).not.toBeNull();
+    seen.push(at!);
+  }
+  expect(seen.at(-1), `Tab reaches Send Bug Report (${seen.join(" → ")})`).toMatch(/send bug report/i);
+  await page.keyboard.press("Escape");
+  await expect(page.getByTestId("meme-builder-wizard"), "Escape in the form never closes the builder").toBeVisible();
+  if (await form.isVisible()) {
+    await page.locator("#sentry-feedback").getByRole("button", { name: "Cancel" }).focus();
     await page.keyboard.press("Enter");
-    await expect(page.locator("#sentry-feedback form")).toBeVisible();
-    await expect.poll(() => focusInForm(page), { message: "focus is inside the form once it opens" }).not.toBeNull();
+  }
+  await expect(form).toBeHidden();
+  await expect(inBar, "focus is back on the bar button").toBeFocused();
 
-    const seen: string[] = [];
-    for (let i = 0; i < 12; i++) {
-      await page.keyboard.press("Tab");
-      const at = await focusInForm(page);
-      expect(at, `Tab ${i + 1} keeps focus inside the form`).not.toBeNull();
-      seen.push(at!);
-      if (/send bug report/i.test(at!)) break;
-    }
-    expect(seen.some((s) => /send bug report/i.test(s)), `Tab reaches Send Bug Report (${seen.join(" → ")})`).toBe(true);
-
-    await page.keyboard.press("Escape");
-    await expect(page.getByTestId("meme-builder-wizard"), "Escape in the form never closes the builder").toBeVisible();
-
-    if (await page.locator("#sentry-feedback form").isVisible()) {
-      await page.locator("#sentry-feedback").getByRole("button", { name: "Cancel" }).focus();
-      await page.keyboard.press("Enter");
-    }
-    await expect(page.locator("#sentry-feedback form")).toBeHidden();
-    await expect(inBar, "focus is back on the bar button").toBeFocused();
-    await expect(page.getByTestId("meme-builder-wizard")).toBeVisible();
-  });
-});
-
-test.describe("the Report a Bug form from a flow on a first visit", () => {
-  test.use({ viewport: WIDTHS[0].viewport });
-
-  test("on a phone, the bar button opens a form you can see while the notice is still up (PR #1907 round 1)", async ({ page }) => {
-    const factId = 4244;
-    await signInThroughForm(page, PAID_ACCOUNT.email, TEST_ACCOUNT_PASSWORD);
-    await seedIdentity(page);
-    await stubPublicFacts(page, { facts: [factDetail({ id: factId, text: "{NAME} out-ran the weekend." })] });
-    // Signed in, then a first visit again: the notice's dismissal forgotten.
-    await page.goto(`/facts/${factId}`);
-    await page.evaluate((key) => localStorage.removeItem(key), ANALYTICS_NOTICE_STORAGE.name);
-    await page.reload();
-    await expect(page.getByTestId("analytics-notice")).toBeAttached();
-    await startSentryFeedback(page);
-    await navigateInApp(page, `/facts/${factId}/meme`);
-    await expect(page.getByRole("button", { name: "Make my meme" })).toBeVisible();
-    await expect(page.getByTestId("analytics-notice"), "the notice is still on the page").toBeAttached();
-    await page.getByTestId("wizard-report-bug").click();
-    await expect(page.locator("#sentry-feedback form"), "the form shows").toBeVisible();
-  });
+  // The notice gone, the floating button still stays away from the make button, until the builder closes.
+  await notice.getByRole("button", { name: "Got it" }).click();
+  await expect(notice).toHaveCount(0);
+  await expect(actor, "the floating button is hidden while the builder is open").toBeHidden();
+  expect(await tappableAcross(page, page.getByRole("button", { name: "Make my Overhype" })), "nothing covers Make my Overhype").toBe(true);
+  await page.getByRole("button", { name: "Close Overhype builder" }).click();
+  await expect(inBar).toHaveCount(0);
+  await expect(actor, "the floating button is back once the builder closes").toBeVisible();
 });

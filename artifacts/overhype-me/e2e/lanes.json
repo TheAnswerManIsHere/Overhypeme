@@ -25,24 +25,16 @@
       "runs": "build.yml, E2E Smoke (smoke): the dev stack",
       "ci": true
     },
-    "billing": {
-      "runs": "build.yml, E2E Smoke (billing-auth-capture): the dev stack, Stripe on the fake driver",
-      "ci": true
-    },
-    "auth": {
-      "runs": "build.yml, E2E Smoke (billing-auth-capture): the production-mode stack (5174/8081), mail captured to a directory",
-      "ci": true
-    },
     "capture": {
-      "runs": "build.yml, E2E Smoke (billing-auth-capture): the acceptance launcher's serve mode (5180/8090)",
+      "runs": "build.yml, E2E Smoke (screens-pages): the acceptance launcher's serve mode (5180/8090), before the photo test changes anything there",
       "ci": true
     },
     "csp": {
-      "runs": "build.yml, E2E Smoke (enforced-csp): the built site under the enforced web CSP in front of the dev stack (5175)",
+      "runs": "build.yml, E2E Smoke (enforced-csp): the built site under the enforced web CSP in front of the dev stack (5175), Stripe on the fake driver",
       "ci": true
     },
     "csp-auth": {
-      "runs": "build.yml, E2E Smoke (enforced-csp): the built site under the enforced web CSP in front of its own production-mode server (5176)",
+      "runs": "build.yml, E2E Smoke (enforced-csp): the built site under the enforced web CSP in front of its own production-mode server (5176), mail captured to a directory",
       "ci": true
     },
     "acceptance": {
@@ -55,6 +47,10 @@
     },
     "acceptance-auth": {
       "runs": "build.yml, E2E Smoke (acceptance): the production-mode stack (5174/8081), mail captured to a directory; its reports join the acceptance job's in the acceptance-results artifact",
+      "ci": true
+    },
+    "acceptance-buttons": {
+      "runs": "build.yml, E2E Smoke (acceptance-buttons): the production-mode stack (5174/8081), on a runner of its own; its report joins the acceptance job's in the acceptance-results artifact",
       "ci": true
     },
     "acceptance-spend": {
@@ -117,9 +113,30 @@
         "acceptance"
       ]
     },
+    "acceptance/buttonsInView.spec.ts": {
+      "lane": "parallel",
+      "reason": "Each test makes its own accounts, facts, memes and Overhypes in the stack's database and changes nothing else.",
+      "jobs": [
+        "acceptance-buttons"
+      ]
+    },
+    "acceptance/buttonsInViewLists.spec.ts": {
+      "lane": "parallel",
+      "reason": "Each test makes its own accounts, facts, memes and Overhypes in the stack's database and changes nothing else.",
+      "jobs": [
+        "acceptance-buttons"
+      ]
+    },
+    "acceptance/buttonsInViewScreens.spec.ts": {
+      "lane": "parallel",
+      "reason": "Each test makes its own accounts, facts, memes and Overhypes in the stack's database and changes nothing else.",
+      "jobs": [
+        "acceptance-buttons"
+      ]
+    },
     "acceptance/cancelEmailChange.spec.ts": {
       "lane": "parallel",
-      "reason": "Each test signs up its own new account with a unique address from its worker's part of the invite pool, and finds its mail by its own addresses.",
+      "reason": "Each test prepares its own member with a unique address in the stack's database, one signs up with an invite from its worker's part of the pool, and each finds its mail by its own addresses.",
       "jobs": [
         "acceptance-auth"
       ]
@@ -164,6 +181,20 @@
       "reason": "Each test signs in as its own seeded account copy, which no other spec in the job uses, and finds its mail by its own addresses.",
       "jobs": [
         "acceptance-auth"
+      ]
+    },
+    "acceptance/oneBuilder.spec.ts": {
+      "lane": "parallel",
+      "reason": "Every test makes its own members, facts and pictures on the purchase acceptance server, as the other purchase specs do.",
+      "jobs": [
+        "acceptance-purchase"
+      ]
+    },
+    "acceptance/oneBuilderRefused.spec.ts": {
+      "lane": "serial",
+      "reason": "Sets the AI's answers for the whole stack and starts each test on a new day, as the spending tests do.",
+      "jobs": [
+        "acceptance-spend"
       ]
     },
     "acceptance/purchaseCelebration.spec.ts": {
@@ -252,9 +283,8 @@
     },
     "adminBillingSync.spec.ts": {
       "lane": "serial",
-      "reason": "Runs the one global Stripe sync (a single flight, its status and stamps, and a failed sync it leaves recorded), and asserts the page's member counts equal the API's, which another spec's sign-ups and grants would move between the two reads.",
+      "reason": "Runs the one global Stripe sync (a single flight, its status and stamps), and asserts the page's member counts equal the API's, which another spec's sign-ups and grants would move between the two reads.",
       "jobs": [
-        "billing",
         "csp"
       ]
     },
@@ -290,23 +320,20 @@
       "lane": "parallel",
       "reason": "Writes nothing the server keeps: its data is stubbed in the browser, and the one save it sends is refused.",
       "jobs": [
-        "csp",
-        "screens-pages"
+        "csp"
       ]
     },
     "aiPictureFlow.spec.ts": {
       "lane": "parallel",
       "reason": "Signs in as its worker's own copy of the ordinary accounts and writes nothing the server keeps: the rest of its data is stubbed in the browser.",
       "jobs": [
-        "csp",
-        "screens-member"
+        "csp"
       ]
     },
     "analyticsOutbound.spec.ts": {
       "lane": "parallel",
       "reason": "Signs up its own new account with a unique address from its worker's part of the invite pool; what it checks is what this browser sends.",
       "jobs": [
-        "auth",
         "csp-auth"
       ]
     },
@@ -314,7 +341,6 @@
       "lane": "parallel",
       "reason": "Signs up its own new accounts with unique addresses from its worker's part of the invite pool, and finds its mail by its own address.",
       "jobs": [
-        "auth",
         "csp-auth"
       ]
     },
@@ -322,15 +348,7 @@
       "lane": "serial",
       "reason": "Drives the server-wide Fact of the Day clock through the stack's control port, sending the next day's mail to every subscribed member.",
       "jobs": [
-        "auth",
         "csp-auth"
-      ]
-    },
-    "bubbleSpeakers.spec.ts": {
-      "lane": "parallel",
-      "reason": "Writes nothing the server keeps: its data is stubbed in the browser or only read, as a visitor or the dev admin.",
-      "jobs": [
-        "surfaces"
       ]
     },
     "builderCaptionSliders.spec.ts": {
@@ -344,8 +362,7 @@
       "lane": "parallel",
       "reason": "Signs in as its worker's own copy of the ordinary accounts and writes nothing the server keeps: the rest of its data is stubbed in the browser.",
       "jobs": [
-        "csp",
-        "screens-member"
+        "csp"
       ]
     },
     "buttonLabels.spec.ts": {
@@ -381,13 +398,6 @@
       "reason": "Stand-in pages of its own; it asks the server for nothing.",
       "jobs": [
         "smoke"
-      ]
-    },
-    "comparisonJudging.spec.ts": {
-      "lane": "parallel",
-      "reason": "Writes nothing the server keeps: its data is stubbed in the browser or only read, as a visitor or the dev admin.",
-      "jobs": [
-        "surfaces"
       ]
     },
     "dashboardLinks.spec.ts": {
@@ -443,13 +453,12 @@
       "lane": "parallel",
       "reason": "Signs in as its worker's own copy of the ordinary accounts and writes nothing the server keeps: the rest of its data is stubbed in the browser.",
       "jobs": [
-        "csp",
-        "screens-member"
+        "csp"
       ]
     },
     "inviteOnly.spec.ts": {
       "lane": "parallel",
-      "reason": "Opens invites from its worker's part of the pool, uses one to sign up a new account with a unique address (#1600), and signs in as its worker's own free account.",
+      "reason": "Writes nothing the server keeps: its account and the refused write are stubbed in the browser.",
       "jobs": [
         "surfaces"
       ]
@@ -468,28 +477,7 @@
         "surfaces"
       ]
     },
-    "moderationHumorNote.spec.ts": {
-      "lane": "parallel",
-      "reason": "Writes nothing the server keeps: its data is stubbed in the browser or only read, as a visitor or the dev admin.",
-      "jobs": [
-        "surfaces"
-      ]
-    },
     "moderationKeyboard.spec.ts": {
-      "lane": "parallel",
-      "reason": "Writes nothing the server keeps: its data is stubbed in the browser or only read, as a visitor or the dev admin.",
-      "jobs": [
-        "surfaces"
-      ]
-    },
-    "moderationReading.spec.ts": {
-      "lane": "parallel",
-      "reason": "Writes nothing the server keeps: its data is stubbed in the browser or only read, as a visitor or the dev admin.",
-      "jobs": [
-        "surfaces"
-      ]
-    },
-    "moderationTestRenders.spec.ts": {
       "lane": "parallel",
       "reason": "Writes nothing the server keeps: its data is stubbed in the browser or only read, as a visitor or the dev admin.",
       "jobs": [
@@ -500,7 +488,6 @@
       "lane": "parallel",
       "reason": "Connects run-unique Google and Apple identities from the fake issuer to its worker's own free account, and creates none.",
       "jobs": [
-        "auth",
         "csp-auth"
       ]
     },
@@ -557,20 +544,12 @@
       "lane": "parallel",
       "reason": "Signs in as its worker's own copy of the ordinary accounts and writes nothing the server keeps: the rest of its data is stubbed in the browser.",
       "jobs": [
-        "csp",
-        "screens-pages"
-      ]
-    },
-    "readOnlyDisabledActions.spec.ts": {
-      "lane": "serial",
-      "reason": "Turns the server-wide read-only switch on and off in each of its four tests: while it is on, every other spec's writes are refused and every page shows the notice.",
-      "jobs": [
-        "surfaces"
+        "csp"
       ]
     },
     "readOnlyMode.spec.ts": {
       "lane": "serial",
-      "reason": "Turns the server-wide read-only switch on and off through Operations, and fires a real operations test alert: while it is on, every other spec's writes are refused and every page shows the notice.",
+      "reason": "Turns the server-wide read-only switch on and off through Operations: while it is on, every other spec's writes are refused and every page shows the notice.",
       "jobs": [
         "surfaces"
       ]

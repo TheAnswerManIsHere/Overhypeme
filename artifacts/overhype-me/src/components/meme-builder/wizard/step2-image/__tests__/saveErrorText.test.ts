@@ -5,7 +5,7 @@
 import { describe, expect, it } from "vitest";
 import { saveErrorText } from "../../util/saveErrorText";
 
-const FALLBACK = "We couldn't save your meme. Try saving again.";
+const FALLBACK = "We couldn't save your Overhype. Try saving again.";
 
 describe("a failed save's words (#1357)", () => {
   it("shows the refusal's member-facing text when it sends one", () => {
@@ -23,7 +23,7 @@ describe("a failed save's words (#1357)", () => {
 
   it("never shows the server's own error sentence", () => {
     expect(saveErrorText({ error: "Fact not found" }, 404)).toBe(FALLBACK);
-    expect(saveErrorText({ error: "Add a profile photo to create an identity meme.", code: "profile_photo_required" }, 400)).toBe("Add a profile photo to make a meme of yourself.");
+    expect(saveErrorText({ error: "Add a profile photo to create an identity meme.", code: "profile_photo_required" }, 400)).toBe("Add a profile photo to make an Overhype of yourself.");
   });
 
   it("says something when the body has nothing to say", () => {

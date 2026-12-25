@@ -79,7 +79,7 @@ it("a member who cannot keep a meme private is told what would, with its own off
   open();
   await mine();
   fireEvent.click(within(screen.getByTestId("fact-private-meme-hint")).getByTestId("fact-private-meme-upgrade"));
-  await waitFor(() => expect(within(screen.getByTestId("unified-upgrade-modal")).getByRole("heading").textContent).toMatch(/keep memes private/));
+  await waitFor(() => expect(within(screen.getByTestId("unified-upgrade-modal")).getByRole("heading").textContent).toMatch(/keep your Overhypes private/));
 });
 
 it("a member who can keep a meme private is offered nothing", async () => {

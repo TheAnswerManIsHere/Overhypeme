@@ -142,7 +142,7 @@ test.describe("keyboard journeys: first visit and the meme builder", () => {
     await page.keyboard.type("Zorblax");
     await tabTo(page, sheet.getByRole("button", { name: "they/them" }));
     await page.keyboard.press("Space");
-    await tabTo(page, sheet.getByTestId("identity-save"));
+    await tabTo(page, page.getByTestId("identity-save"));
     await page.keyboard.press("Enter");
     await expect(sheet).toBeHidden();
     await expectFocusKept(page, "the sheet closing");
@@ -156,8 +156,9 @@ test.describe("keyboard journeys: first visit and the meme builder", () => {
     await stubPublicFacts(page, { facts: [factDetail({ id: 802, text: "{NAME} out-ran the weekend." })] });
     await page.goto("/facts/802");
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
-    await page.getByTestId("fact-make-meme").click();
-    const builder = page.getByRole("main").filter({ has: page.getByRole("heading", { level: 1, name: "Build your meme" }) });
+    await page.getByTestId("fact-overhype-me").click();
+    await page.getByTestId("ai-picture-not-ready-make-meme").click();
+    const builder = page.getByRole("main").filter({ has: page.getByRole("heading", { level: 1, name: "Build your Overhype" }) });
     await expect(builder).toBeVisible();
     await expectFocusIn(builder, "the builder opening");
 

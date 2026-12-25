@@ -6,9 +6,8 @@
  * them nothing. The box at sign-up is `Onboard.test.tsx`'s and the server's
  * onboarding tests' (Issue #1971).
  *
- * Runs on the production-mode stack, like `authJourney.spec.ts`, and is named
- * after it so the `e2e:auth` (and `e2e:csp-auth`) filter runs it with no
- * change to the suite's configuration. Everything is the real server's: the
+ * Runs in front of the production-mode server, like `authJourney.spec.ts`
+ * (`e2e:csp-auth`). Everything is the real server's: the
  * member's choice, the daily job, the queue, the delivery gate, the token in
  * the link, the unsubscribe page and endpoint. The one thing driven from
  * outside is the clock: the launcher's Fact of the Day control

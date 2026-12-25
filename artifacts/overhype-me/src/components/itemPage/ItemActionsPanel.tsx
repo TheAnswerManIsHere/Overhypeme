@@ -12,6 +12,8 @@ import { MakeYourOwnButton } from "@/components/loop/MakeYourOwnButton";
 import { VisibilityToggle } from "@/components/meme-builder/parts/VisibilityToggle";
 import type { VisibilityCopy } from "@/components/meme-builder/copy";
 import { DeleteConfirmDialog } from "@/components/ui/DeleteConfirmDialog";
+import { ITEM_NOUN } from "@/lib/itemNoun";
+import { MainButtons } from "@/components/layout/MainButtons";
 import type { ItemActions } from "./itemActions";
 
 /** The outlined large button's look, for the one next step that is a link. */
@@ -41,7 +43,7 @@ interface Props {
   onShare: () => void;
   /** The maker's "Make it public to share": the visibility change, nothing else. */
   onMakePublic: () => void;
-  onTurnIntoMeme?: () => void;
+  onTurnIntoOverhype?: () => void;
   /** "Overhype it"'s destination; null hides it (the meme's fact is not available). */
   overhypeItHref?: string | null;
   busy: boolean;
@@ -50,11 +52,19 @@ interface Props {
   retainedNotice?: ReactNode;
 }
 
-export function ItemActionsPanel({ prefix, actions, makeHref, onShare, onMakePublic, onTurnIntoMeme, overhypeItHref, busy, maker, retainedNotice }: Props) {
+export function ItemActionsPanel({ prefix, actions, makeHref, onShare, onMakePublic, onTurnIntoOverhype, overhypeItHref, busy, maker, retainedNotice }: Props) {
   const share = (primary: boolean) => (
     <Button variant={primary ? "primary" : "outline"} size="lg" className="w-full gap-2" onClick={onShare} data-testid={`${prefix}-share`}>
       <Share2 className="h-4 w-4" /> Share
     </Button>
+  );
+
+  const makePublic = (primary: boolean) => (
+    <PausedWhenReadOnly className="w-full">
+      <Button variant={primary ? "primary" : "outline"} size="lg" className="w-full gap-2" onClick={onMakePublic} disabled={busy} data-testid={`${prefix}-make-public`}>
+        <Globe className="h-4 w-4" /> Make it public to share
+      </Button>
+    </PausedWhenReadOnly>
   );
 
   let primary: ReactNode;
@@ -65,11 +75,12 @@ export function ItemActionsPanel({ prefix, actions, makeHref, onShare, onMakePub
       </p>
     );
   } else if (actions.primary === "share") primary = share(true);
-  else if (actions.primary === "make-public") {
+  else if (actions.primary === "make-public") primary = makePublic(true);
+  else if (actions.primary === "turn-into-overhype") {
     primary = (
       <PausedWhenReadOnly className="w-full">
-        <Button variant="primary" size="lg" className="w-full gap-2" onClick={onMakePublic} disabled={busy} data-testid={`${prefix}-make-public`}>
-          <Globe className="h-4 w-4" /> Make it public to share
+        <Button variant="primary" size="lg" className="w-full gap-2" onClick={onTurnIntoOverhype} data-testid={`${prefix}-turn-into-overhype`}>
+          <Wand2 className="h-4 w-4" /> Turn this into an Overhype
         </Button>
       </PausedWhenReadOnly>
     );
@@ -80,24 +91,18 @@ export function ItemActionsPanel({ prefix, actions, makeHref, onShare, onMakePub
       </PausedWhenReadOnly>
     );
     primary = actions.signUpLine ? (
-      <div className="space-y-3 rounded-[16px] border border-primary/40 bg-card p-4" data-testid={`${prefix}-sign-up`}>
+      // A card with its line beside the picture; pinned on a phone, the button alone, the line staying in the page (below).
+      <div className="contents md:block md:space-y-3 md:rounded-[16px] md:border md:border-primary/40 md:bg-card md:p-4" data-testid={`${prefix}-sign-up`}>
         {make}
-        <p className="text-center text-sm leading-snug text-muted-foreground">{FREE_SIGN_UP_LINE}</p>
+        <p className="hidden text-center text-sm leading-snug text-muted-foreground md:block">{FREE_SIGN_UP_LINE}</p>
       </div>
     ) : make;
   }
 
   let next: ReactNode = null;
   if (actions.nextStep === "share") next = share(false);
-  else if (actions.nextStep === "turn-into-meme" && onTurnIntoMeme) {
-    next = (
-      <PausedWhenReadOnly className="w-full">
-        <Button variant="outline" size="lg" className="w-full gap-2" onClick={onTurnIntoMeme} data-testid={`${prefix}-turn-into-meme`}>
-          <Wand2 className="h-4 w-4" /> Turn this into a meme
-        </Button>
-      </PausedWhenReadOnly>
-    );
-  } else if (actions.nextStep === "overhype-it" && overhypeItHref) {
+  else if (actions.nextStep === "make-public") next = makePublic(false);
+  else if (actions.nextStep === "overhype-it" && overhypeItHref) {
     next = (
       <PausedWhenReadOnly className="w-full">
         <Link href={overhypeItHref} className={OUTLINE_LINK} data-testid={`${prefix}-overhype-it`}>
@@ -108,9 +113,10 @@ export function ItemActionsPanel({ prefix, actions, makeHref, onShare, onMakePub
   }
 
   return (
-    <div className="space-y-3">
-      {primary}
-      {next}
+    // Beside the picture its parts belong to the column itself, whose whole height the buttons may travel.
+    <div className="flex flex-col gap-3 md:contents">
+      {actions.primary === "retained" ? primary : <MainButtons place="beside">{primary}{next}</MainButtons>}
+      {actions.signUpLine && <p className="text-center text-sm leading-snug text-muted-foreground md:hidden">{FREE_SIGN_UP_LINE}</p>}
       {actions.makerExtras && maker && <MakerExtras prefix={prefix} busy={busy} visibilitySwitch={actions.visibilitySwitch} {...maker} />}
     </div>
   );
@@ -119,7 +125,7 @@ export function ItemActionsPanel({ prefix, actions, makeHref, onShare, onMakePub
 function MakerExtras({ prefix, busy, visibilitySwitch, whatNow, onDownload, isPublic, canMakePrivate, onSetPublic, onRequestUpgrade, visibilityCopy, onDelete, moreControls }: MakerControls & { prefix: "meme" | "overhype"; busy: boolean; visibilitySwitch: boolean }) {
   const [confirming, setConfirming] = useState(false);
   return (
-    <div className="space-y-4 pt-2" data-testid={`${prefix}-owner`}>
+    <div className="space-y-4 pt-2 md:pt-0" data-testid={`${prefix}-owner`}>
       <section className="space-y-1 rounded-md border border-white/10 bg-white/5 p-4 text-sm" aria-labelledby={`${prefix}-what-now`} data-testid={`${prefix}-what-now`}>
         <h2 id={`${prefix}-what-now`} className="font-display text-lg uppercase tracking-wide">What now?</h2>
         <ul className="list-disc space-y-1 pl-5">
@@ -152,7 +158,7 @@ function MakerExtras({ prefix, busy, visibilitySwitch, whatNow, onDownload, isPu
         </button>
       </PausedWhenReadOnly>
       {/* The one delete confirmation (Phase 17, increment 4). */}
-      <DeleteConfirmDialog open={confirming} onOpenChange={setConfirming} kind={prefix} onConfirm={onDelete} />
+      <DeleteConfirmDialog open={confirming} onOpenChange={setConfirming} kind={prefix} noun={ITEM_NOUN[prefix]} onConfirm={onDelete} />
     </div>
   );
 }

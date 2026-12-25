@@ -111,6 +111,16 @@ describe("one account's daily AI stop (Issue #2071)", () => {
     assert.equal(rung("ai_spend_account_stop", late).length, 0, "a day already over implies no refusal");
   });
 
+  it("the minute check rings the stop by itself at exactly $10, and not a cent before", async () => {
+    const id = await person();
+    await spend(id, 9.99);
+    await runAccountSpendCheck(at(DAY));
+    assert.equal(rung("ai_spend_account_stop", id).length, 0);
+    await spend(id, 0.01);
+    await runAccountSpendCheck(at(DAY));
+    assert.equal(rung("ai_spend_account_stop", id).length, 1);
+  });
+
   it("the stop rings once, for whichever comes first: a refusal or the minute check", async () => {
     const id = await person();
     await spend(id, 11);

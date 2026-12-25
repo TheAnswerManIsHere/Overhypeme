@@ -843,13 +843,13 @@
       }
     },
     "engineering/dev-rebuild.md": {
-      "text": "8d014137170717cb936ec15ea82a481842e2b4bff2e0d9e2d60dee02d636a6e6",
+      "text": "8374d3b71d0e28f86423a35932f1ef9676490e305643aebde81b22e5383d07d5",
       "sources": {
-        "@subsystem:data-lifecycle": "2d791312b80273d0fdfcf85580053600b67d43056e36437806dafcfad8198dba",
+        "@subsystem:data-lifecycle": "9ca4d9c5add28fff9a23a7fe7efc2634330b644c38ee22307462f36f55c618b9",
         "artifacts/api-server/scripts/boot-database.ts": "aeb77e08f7c7842e9c2150d9359536d970ec0b6c729d22cfa5a6e148e295f57e",
         "artifacts/api-server/scripts/rebuild-dev.ts": "0cceefa61fe747a599a60a72226dd19c58a891ccca1a1d444cd3d9d374ea66c1",
         "artifacts/api-server/src/lib/devRebuild.ts": "ed0b017a0782b05b8bba65b8108424311f8e8289266e9306a96977b96b06b31b",
-        "artifacts/api-server/src/lib/stripeInit.ts": "e887f6267b0e67e6fb3c3482ace98f0460f28c5b6c9a8a2f18d8058501cb2796"
+        "artifacts/api-server/src/lib/stripeInit.ts": "fd7c527ceeb59346f75d1e0a43ddc6744a5fc6c92988d6145ec17dc52f6b9e5a"
       }
     },
     "engineering/legal-registrations.md": {
@@ -892,14 +892,6 @@
         "artifacts/api-server/src/lib/operationalAlerts.ts": "6f4bd779e0b6affccdc6b7bf83ee0663021e4cef71626a9ec63ddfb9511212ab",
         "lib/db/runbooks/app-role-retire.sql": "fdae26fc93ed4700d9c4fb7f6817acacb1835693c7f7339942f90af895f81d22",
         "lib/db/src/index.ts": "acbb112c2fc6c254d5d84b6fc310b7793e0b49b0c4c30a62d474c174eb35f555"
-      }
-    },
-    "engineering/production-reset.md": {
-      "text": "d82920424c1eb8f5e7bbf5be9d643f01c2a630c7cf94f8d5da959ee95a7ec147",
-      "sources": {
-        "@subsystem:data-lifecycle": "2d791312b80273d0fdfcf85580053600b67d43056e36437806dafcfad8198dba",
-        "artifacts/api-server/scripts/production-reset.ts": "2f331bdcadbebc15ac746c05bd5e4e4e52dfb601c2440dcc8e8780dbb77cee6d",
-        "artifacts/api-server/src/lib/productionReset.ts": "49ea68b26f0b2307e138b0b807080bbdbb55862d2a940bdae56d10798fa732db"
       }
     },
     "help/README.md#Pages": {

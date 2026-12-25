@@ -52,7 +52,7 @@ import { finishAndStore, newProvenanceId, recordGenerationRequest } from "./prov
 import { vendorContext } from "./provenance/vendorContext";
 import { attemptProvenanceContext } from "./provenance/attemptActor";
 import { attemptImageEngineId, ImageEngineRoutingError, resolveImageEngine } from "./imageEngineRouting";
-import { ENGINE_REFUSED_ERROR_CODE, NoPhotoRenderRefusedError } from "./imagePromptAttempts";
+import { ENGINE_REFUSED_ERROR_CODE, NoPhotoRenderRefusedError, type RenderControlsWithRefs } from "./imagePromptAttempts";
 import { buildImageRequestSettings, ImageRequestBuildError, type ImageRequestPurpose, type ImageRequestSettings } from "./imageRequestBuilder";
 import { compileDirect, type DirectCompileArgs } from "./imagePrompt/compilers/nanoBanana2";
 import { directGagInput, DirectGagInputError } from "./imagePrompt/directInput";
@@ -386,6 +386,7 @@ export const imageGenerationHandler: JobHandler = {
       promptText,
       aspectRatio: renderControls.aspectRatio,
       referenceImageUrl: compiled.referenceImageUrl,
+      outfitImageUrl: (renderControls as RenderControlsWithRefs).outfit?.imageUrl,
     });
     // A Someone Else picture: each engine's safety control at its strictest,
     // decided from the stored attempt so every retry builds the same input
@@ -949,6 +950,7 @@ async function directArgsForAttempt(
     // A Someone Else picture carries the likeness rule on every compile,
     // first and fallback alike (plan PLAN_FRIEND_PHOTO_PROTECTIONS.md, intent 3).
     someone: isSomeoneSubject(attempt.memberSubject),
+    outfit: (renderControls as RenderControlsWithRefs).outfit ?? null,
   };
 }
 

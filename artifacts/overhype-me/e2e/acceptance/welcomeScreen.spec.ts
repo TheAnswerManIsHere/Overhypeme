@@ -677,7 +677,7 @@ for (const [screen, viewport] of [["a phone", PHONE], ["a desktop", DESKTOP]] as
     await expect(page.getByRole("link", { name: "Sign in", exact: true })).toBeVisible();
     await expect(page.getByRole("navigation", { name: "Legal" }).getByRole("link")).toHaveCount(4);
     // Off the standard card: nothing to react to, comment on or make.
-    await expect(page.getByRole("button", { name: /make a meme|overhype me|comment|share/i })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: /make a meme|make an overhype|overhype me|comment|share/i })).toHaveCount(0);
   });
 }
 
@@ -916,7 +916,6 @@ test("signed out with no name, every make button ends at Create account, which s
     new MutationObserver(() => { if (/just look around/i.test(document.body?.innerText ?? "")) w.asked = true; }).observe(document, { childList: true, subtree: true });
   });
   const journeys: [string, (p: Page) => Locator, string, string][] = [
-    ["/facts/8101", (p) => p.getByRole("button", { name: /make a meme/i }), "/facts/8101/meme", REASON_MEME],
     ["/facts/8101", (p) => p.getByRole("button", { name: /overhype me/i }), "/facts/8101/overhype", REASON_OVERHYPE],
     ["/m/acceptance-make", (p) => p.getByRole("link", { name: /make your own/i }), "/facts/8101/meme", REASON_MEME],
   ];

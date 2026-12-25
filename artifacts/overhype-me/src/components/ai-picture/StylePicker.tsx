@@ -28,7 +28,7 @@ import { StepHeading } from "./StepHeading";
  */
 
 /** The picker's line while the member's free Overhype opens every look (Q80: 3, the Summary's words). */
-export const FREE_LOOKS_LINE = "Your free Overhype can use any look. After that, looks come with Legendary.";
+export const FREE_LOOKS_LINE = "Your free AI Image can use any look. After that, looks come with Legendary.";
 
 /** The catalogue's no-style row, resolved by the server as the default (`resolveRenderStyle`). */
 const NO_STYLE_ID = "none";
@@ -51,7 +51,7 @@ interface Props {
 
 /** What the sample is, and is not: said under it and in its enlarged view. */
 export function sampleCaption(styleLabel: string, who: string): string {
-  return `This shows the ${styleLabel} style, not a preview of this fact. Your Overhype will show ${who} acting out this fact.`;
+  return `This shows the ${styleLabel} style, not a preview of this fact. Your AI Image will show ${who} acting out this fact.`;
 }
 
 export function StylePicker({ looks, value, onChange, step, who, locked, freePictureOpensLooks, onLockedLook }: Props) {
@@ -110,7 +110,7 @@ export function StylePicker({ looks, value, onChange, step, who, locked, freePic
             <Crown aria-hidden className="h-4 w-4 shrink-0 text-[#ff6b35]" />
             <span>
               {lockedShown.label} comes with Legendary.{" "}
-              {browsing ? `Your Overhype stays on ${selectedLabel}.` : "Pick another look to make this Overhype."}
+              {browsing ? `Your AI Image stays on ${selectedLabel}.` : "Pick another look to make this AI Image."}
             </span>
           </p>
           <Button type="button" variant="outlinePrimary" size="sm" onClick={() => onLockedLook?.(lockedShown)} data-testid="ai-picture-style-legendary">

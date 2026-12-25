@@ -21,8 +21,9 @@
 import { describe, it, before, after, beforeEach, afterEach } from "node:test";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
+import { access } from "node:fs/promises";
 import sharp from "sharp";
-import { ValidationError } from "@fal-ai/client";
+import { ApiError, ValidationError } from "@fal-ai/client";
 import { and, eq, inArray, like } from "drizzle-orm";
 
 import { db, factsTable, usersTable, factGagsTable, factGagExamplesTable, creditLedgerTable } from "@workspace/db";
@@ -36,6 +37,8 @@ import { EMPTY_VISUAL_STRATEGY_OVERRIDE, buildPlaceholderFactEnrichment } from "
 import { refuseIfPaused } from "../lib/costLedger/fetch.js";
 import { requestMemberPicture, MemberPictureError, type MemberPictureCommand } from "../lib/memberPictures/command.js";
 import { SOMEONE_TICK } from "../lib/photoConfirmationWording.js";
+import { outfitInstruction } from "../lib/imagePrompt/outfitRule.js";
+import { freezeOutfit, offeredOutfit, offeredOutfits } from "../lib/memberPictures/outfits.js";
 import { LIKENESS_RULE } from "../lib/imagePrompt/likenessRule.js";
 import { CHILD_PHOTO_REASON } from "../lib/photoSubjectCheck.js";
 import { runRetentionWindowJobs } from "../lib/dataLifecycle.js";
@@ -60,7 +63,7 @@ import { creditBalance } from "../lib/credits/ledger.js";
 import { createMemeRecord, CreateMemeError } from "../lib/createMemeRecord.js";
 import { deleteFact, attachedContent } from "../lib/factLifecycle.js";
 import { runContentPurger } from "../jobs/contentPurger.js";
-import { waitForLockWaiters } from "./helpers/lockWaiters.js";
+import { atOnceOnAccount } from "./helpers/lockWaiters.js";
 import { photoBackgrounds } from "./helpers/photoBackground.js";
 import { withCast } from "./helpers/gagCast.js";
 import { giveExampleSet } from "./helpers/gagExampleSets.js";
@@ -277,20 +280,20 @@ describe("Phase 7 inc 2: one command, one picture", () => {
     assert.equal(await creditBalance(userId), 1);
   });
 
+  /** The same command twice at once, both answered. */
+  async function sameTwiceAtOnce(userId: string, cmd: Parameters<typeof requestMemberPicture>[0]) {
+    const [a, b] = await atOnceOnAccount(userId, () => [requestMemberPicture(cmd), requestMemberPicture(cmd)]);
+    if (a!.status === "rejected") throw a!.reason;
+    if (b!.status === "rejected") throw b!.reason;
+    return [a!.value, b!.value] as const;
+  }
+
   it("two commands at once with one credit make one picture", async () => {
     const userId = await newMember(1);
     const { factId } = await liveFact();
     const key = await photos.seed(userId);
     const commands = [await command(userId, factId, { uploadKey: key }), await command(userId, factId, { uploadKey: key })];
-    // Held until both are waiting on the account, so they overlap every time.
-    let asked: Array<Promise<unknown>> = [];
-    await db.transaction(async (tx) => {
-      await tx.select({ id: usersTable.id }).from(usersTable).where(eq(usersTable.id, userId)).for("update");
-      asked = commands.map((c) => requestMemberPicture(c));
-      void Promise.allSettled(asked);
-      await waitForLockWaiters(2);
-    });
-    const results = await Promise.allSettled(asked);
+    const results = await atOnceOnAccount(userId, () => commands.map((c) => requestMemberPicture(c)));
     const made = results.filter((r) => r.status === "fulfilled");
     const refused = results.filter((r) => r.status === "rejected");
     assert.equal(made.length, 1, JSON.stringify(results.map((r) => r.status === "rejected" ? String(r.reason) : "ok")));
@@ -303,7 +306,7 @@ describe("Phase 7 inc 2: one command, one picture", () => {
     const userId = await newMember(1);
     const { factId } = await liveFact();
     const cmd = await command(userId, factId);
-    const [a, b] = await Promise.all([requestMemberPicture(cmd), requestMemberPicture(cmd)]);
+    const [a, b] = await sameTwiceAtOnce(userId, cmd);
     assert.equal(a.attemptId, b.attemptId);
     assert.equal([a, b].filter((h) => h.created).length, 1);
     assert.equal(await creditBalance(userId), 0);
@@ -316,7 +319,7 @@ describe("Phase 7 inc 2: one command, one picture", () => {
     await requestMemberPicture(await command(userId, factId));
     await requestMemberPicture(await command(userId, factId));
     const cmd = await command(userId, factId);
-    const [a, b] = await Promise.all([requestMemberPicture(cmd), requestMemberPicture(cmd)]);
+    const [a, b] = await sameTwiceAtOnce(userId, cmd);
     assert.equal(a.attemptId, b.attemptId);
     assert.equal([a, b].filter((h) => h.created).length, 1);
     assert.equal(await creditBalance(userId), 1);
@@ -893,37 +896,28 @@ describe("Overhypes Phase 2: the command's visibility (plan PLAN_PHASE7_OVERHYPE
     return (await delivered(attemptId))[0]!;
   }
 
-  it("a chosen visibility is frozen on the attempt and applied at delivery; omitted is private", async () => {
-    const userId = await newMember(2);
+  it("a new AI Image arrives private whatever its request asked for (plan PLAN_ONE_BUILDER.md, Q6: 1)", async () => {
+    const userId = await newMember(3);
     const { factId } = await liveFact();
-    const pub = await requestMemberPicture(await command(userId, factId, { isPublic: true }));
-    assert.equal((await attempt(pub.attemptId)).memberIsPublic, true);
-    assert.equal((await deliver(pub.attemptId)).isPublic, true);
-    const plain = await requestMemberPicture(await command(userId, factId));
-    assert.equal((await attempt(plain.attemptId)).memberIsPublic, null);
-    assert.equal((await deliver(plain.attemptId)).isPublic, false, "an omitted choice stays private");
+    for (const asked of [{ isPublic: true }, { isPublic: false }, {}]) {
+      const made = await requestMemberPicture(await command(userId, factId, asked));
+      assert.equal((await attempt(made.attemptId)).memberIsPublic, false, JSON.stringify(asked));
+      assert.equal((await deliver(made.attemptId)).isPublic, false, JSON.stringify(asked));
+    }
   });
 
-  it("an unchanged retry with a visibility spends no second credit; a changed visibility under the same id is refused", async () => {
+  it("one admitted public before the change still arrives public, and its lost answer retried after it is the same picture, not charged again", async () => {
     const userId = await newMember(2);
     const { factId } = await liveFact();
     const cmd = await command(userId, factId, { isPublic: true });
     const first = await requestMemberPicture(cmd);
+    await db.update(imagePromptAttemptsTable).set({ memberIsPublic: true }).where(eq(imagePromptAttemptsTable.id, first.attemptId));
     const again = await requestMemberPicture({ ...cmd });
     assert.equal(again.created, false);
     assert.equal(again.attemptId, first.attemptId);
     assert.equal(await creditBalance(userId), 1);
-    await assert.rejects(requestMemberPicture({ ...cmd, isPublic: false, mayBePrivate: true }), (e: unknown) => e instanceof MemberPictureError && e.code === "request_reused");
-  });
-
-  it("a private request needs the private-visibility entitlement, and is refused before anything is spent", async () => {
-    const userId = await newMember(1);
-    const { factId } = await liveFact();
-    await assert.rejects(requestMemberPicture(await command(userId, factId, { isPublic: false })),
-      (e: unknown) => e instanceof MemberPictureError && e.code === "private_not_allowed" && e.status === 403);
-    assert.equal(await creditBalance(userId), 1);
-    const ok = await requestMemberPicture(await command(userId, factId, { isPublic: false, mayBePrivate: true }));
-    assert.equal((await attempt(ok.attemptId)).memberIsPublic, false);
+    assert.equal((await deliver(first.attemptId)).isPublic, true);
+    await assert.rejects(requestMemberPicture({ ...cmd, isPublic: false }), (e: unknown) => e instanceof MemberPictureError && e.code === "request_reused");
   });
 
   it("a Me request draws the account's name and stored pronouns; no separate image name is taken (plan PLAN_OVERHYPE_WHO.md, C1)", async () => {
@@ -937,7 +931,7 @@ describe("Overhypes Phase 2: the command's visibility (plan PLAN_PHASE7_OVERHYPE
     assert.deepEqual(row.memberSubject, { kind: "me", name: "Jordan Tester", pronouns: "she/her" }, "who was drawn, in full");
   });
 
-  it("the route takes the visibility, the state carries the Overhype's slug once delivered, its gag and who it draws", async () => {
+  it("the route takes an older page's visibility and leaves it private, the state carries the Overhype's slug once delivered, its gag and who it draws", async () => {
     const userId = await newMember(1);
     const named = await namedFact();
     const app = buildTestApp({ kind: "authenticated", userId }, memberPicturesRouter);
@@ -953,13 +947,7 @@ describe("Overhypes Phase 2: the command's visibility (plan PLAN_PHASE7_OVERHYPE
     const state = await request(app).get(`/api/member-pictures/${res.body.picture.attemptId}`);
     assert.equal(state.body.picture.status, "done");
     assert.equal(state.body.picture.slug, pic.permalinkSlug);
-    assert.equal(pic.isPublic, true);
-
-    const refused = await request(app).post(`/api/facts/${named}/member-pictures`).send({
-      requestId: `req-${randomUUID()}`, uploadKey, subject: { kind: "me" }, isPublic: false,
-    });
-    assert.equal(refused.status, 403, "the route resolves the entitlement: an ordinary member cannot ask for private");
-    assert.equal(refused.body.error, "private_not_allowed");
+    assert.equal(pic.isPublic, false);
   });
 });
 
@@ -1276,6 +1264,75 @@ describe("Who are we Overhyping?: Someone Else and a friend's photo (plan PLAN_O
       assert.equal(i.input["enable_safety_checker"], undefined, "the engines' shared defaults on a Me picture");
     }
     assert.equal(mine.inputs.find((i) => i.endpoint === NB)!.input["safety_tolerance"], "5");
+  });
+
+  // PROTOTYPE (#2281; plan PLAN_VIRTUAL_OUTFITS.md, Done when).
+  it("an outfit is sent second, after the photo, with its wording, on a retry, the first engine and the fallback; without one the request is the photo and the same prompt without that wording", async () => {
+    const userId = await newMember(3);
+    const { factId } = await liveFact();
+    const uploadKey = await photos.seed(userId);
+    const worn = await requestMemberPicture(await command(userId, factId, { uploadKey, outfitId: "prizefighter" }));
+    assert.equal((await prompt(worn.attemptId)).ok, true);
+    const controls = (await attempt(worn.attemptId)).renderControls as unknown as { referenceImageUrl: string; outfit: { id: string; imageUrl: string } };
+    assert.equal(controls.outfit.id, "prizefighter");
+    assert.notEqual(controls.outfit.imageUrl, controls.referenceImageUrl);
+    // The engine turns the first try away with a passing error; the next one draws.
+    const lost = await draw(worn.attemptId, () => new ApiError({ message: "Bad Gateway", status: 502, body: {} }));
+    assert.equal(lost.out.ok, false);
+    const { out, inputs } = await drawCapturing(worn.attemptId, (e) => (e === GPT ? "refuse" : "picture"));
+    assert.equal(out.ok, true, JSON.stringify(out));
+    assert.deepEqual(inputs.map((i) => i.endpoint), [GPT, NB]);
+    const rule = outfitInstruction("Jordan", "person", true);
+    for (const i of inputs) {
+      assert.deepEqual(i.input["image_urls"], [controls.referenceImageUrl, controls.outfit.imageUrl], i.endpoint);
+      assert.equal(String(i.input["prompt"]).split(rule).length - 1, 1, `${i.endpoint} carries the outfit's wording once`);
+    }
+
+    const bare = await requestMemberPicture(await command(userId, factId, { uploadKey }));
+    assert.equal((await prompt(bare.attemptId)).ok, true);
+    const bareControls = (await attempt(bare.attemptId)).renderControls as unknown as { referenceImageUrl: string };
+    assert.ok(!("outfit" in bareControls));
+    const plain = await drawCapturing(bare.attemptId, (e) => (e === GPT ? "refuse" : "picture"));
+    for (const [n, i] of plain.inputs.entries()) {
+      assert.deepEqual(i.input["image_urls"], [bareControls.referenceImageUrl], i.endpoint);
+      assert.equal(i.input["prompt"], String(inputs[n]!.input["prompt"]).replace(` ${rule}`, ""), i.endpoint);
+    }
+  });
+
+  it("an outfit that is unknown, for the other kind of photo, or asked for on the published site is refused and spends nothing; a resend with another outfit is refused", async () => {
+    const userId = await newMember(2);
+    const { factId } = await liveFact();
+    const refused = (e: unknown) => e instanceof MemberPictureError && e.code === "outfit_unavailable";
+    await assert.rejects(requestMemberPicture(await command(userId, factId, { outfitId: "invisible-cloak" })), refused);
+    await assert.rejects(requestMemberPicture(await command(userId, factId, { outfitId: "cat-admiral" })), refused);
+    const before = process.env["REPLIT_DEPLOYMENT"];
+    process.env["REPLIT_DEPLOYMENT"] = "1";
+    try {
+      assert.deepEqual(offeredOutfits(), [], "no step on the published site");
+      assert.equal(offeredOutfit("opera-gown"), null);
+    } finally {
+      if (before === undefined) delete process.env["REPLIT_DEPLOYMENT"]; else process.env["REPLIT_DEPLOYMENT"] = before;
+    }
+    assert.equal(await creditBalance(userId), 2);
+
+    const cmd = await command(userId, factId, { outfitId: "opera-gown" });
+    await requestMemberPicture(cmd);
+    await assert.rejects(requestMemberPicture({ ...cmd, outfitId: "stunt-jumpsuit" }), MemberPictureError);
+    await assert.rejects(requestMemberPicture({ ...cmd, outfitId: null }), MemberPictureError);
+    assert.equal(await creditBalance(userId), 1);
+  });
+
+  it("every outfit offered has its design and its tile, and the page is told of them", async () => {
+    const offered = offeredOutfits();
+    assert.ok(offered.some((o) => o.fits === "person") && offered.some((o) => o.fits === "pet"));
+    assert.equal(new Set(offered.map((o) => o.id)).size, offered.length, "no id twice: the second would be drawn as the first");
+    for (const o of offered) {
+      assert.match((await freezeOutfit(offeredOutfit(o.id)!)).imageUrl, /^https:/);
+      await access(new URL(`../../../overhype-me/public${o.imagePath}`, import.meta.url));
+    }
+    const { factId } = await liveFact();
+    const res = await request(buildTestApp({ kind: "authenticated", userId: await newMember(1) }, memberPicturesRouter)).get(`/api/facts/${factId}/picture-options`);
+    assert.deepEqual(res.body.outfits, offered);
   });
 
   it("the friend's name passes the personal-name screen before anything is spent (intent 3)", async () => {

@@ -12,7 +12,7 @@ import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { type Browser, type BrowserContext, type Page } from "@playwright/test";
+import { type APIResponse, type Browser, type BrowserContext, type Page, type Response } from "@playwright/test";
 import { expect } from "./fixture";
 import { accountCopy } from "../../../api-server/scripts/e2e-test-accounts.mjs";
 import { PHOTO_CONFIRMATION_HEADER, confirmPhoto, photoConfirmationVersion } from "../helpers/photoConfirmation";
@@ -210,12 +210,22 @@ const newPhoto = (): Buffer => Buffer.concat([fs.readFileSync(PHOTO), Buffer.fro
 
 export interface Answer { status: number; body: Record<string, unknown> }
 
+/**
+ * A refusal the server gives before reading the photo can break Vite's proxy while it is still sending it, and Vite then
+ * answers for itself: a 500 with nothing in it and none of the headers our server puts on every answer (Issue #2289). Only
+ * that answer is asked again; a 500 of the server's own, empty or not, is the answer.
+ */
+const fromProxy = async (res: APIResponse | Response): Promise<boolean> =>
+  res.status() === 500 && !res.headers()["content-security-policy"] && (await res.text()) === "";
+
 /** Upload a photo from the member's own page, as the app's uploader sends it. */
 export async function uploadPhoto(page: Page): Promise<Answer> {
-  const res = await page.request.post("/api/storage/upload-meme", {
+  const sent = {
     headers: { "Content-Type": "image/jpeg", "X-CSRF-Token": await csrfToken(page), [PHOTO_CONFIRMATION_HEADER]: await photoConfirmationVersion(page) },
     data: newPhoto(),
-  });
+  };
+  let res = await page.request.post("/api/storage/upload-meme", sent);
+  for (let again = 0; again < 10 && (await fromProxy(res)); again++) res = await page.request.post("/api/storage/upload-meme", sent);
   return { status: res.status(), body: (await res.json().catch(() => ({}))) as Record<string, unknown> };
 }
 
@@ -239,18 +249,30 @@ export async function chooseNewPhoto(page: Page): Promise<void> {
   await confirmPhoto(page);
 }
 
+/** Choose a new photo the server refuses before reading it: chosen again only when the proxy, not the server, answered. */
+export async function chooseRefusedPhoto(page: Page): Promise<void> {
+  for (let again = 0; again < 10; again++) {
+    const answer = page.waitForResponse((r) => r.request().method() === "POST" && r.url().endsWith("/api/storage/upload-meme"));
+    await chooseNewPhoto(page);
+    if (!(await fromProxy(await answer))) return;
+  }
+}
+
 /** Press the button that spends the Hypium, once the photo has passed its check. */
 export async function startDrawing(page: Page): Promise<void> {
   await expect(page.getByTestId("ai-picture-confirm")).toBeEnabled(SOON);
   await page.getByTestId("ai-picture-confirm").click();
 }
 
-/** Draw an Overhype of a new photo and open its own page. */
+/** Draw an AI Image of a new photo, which goes on to the caption step (PLAN_ONE_BUILDER.md), and open its own page. */
 export async function makeOverhype(page: Page): Promise<void> {
   await chooseNewPhoto(page);
+  const drawn = page.waitForRequest(/\/api\/overhypes\/[^/?]+$/, { timeout: 60_000 });
   await startDrawing(page);
   await page.getByTestId("ai-picture-continue").click({ timeout: 25_000 });
-  await expect(page).toHaveURL(/\/o\/[^/]+$/, SOON);
+  await expect(page).toHaveURL(/\/facts\/\d+\/meme(\?|$)/, SOON);
+  // Within the app, as a tile opens it: a page load would drop the answers a test reads later.
+  await page.evaluate((to) => history.pushState(null, "", to), `/o/${new URL((await drawn).url()).pathname.split("/").at(-1)}`);
   await expect(page.getByTestId("overhype-image")).toBeVisible();
 }
 

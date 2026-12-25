@@ -59,13 +59,13 @@ describe("the drawing screen says what is happening and what comes next (plan PL
   const drawing = { ...done, status: "drawing" as const, aiImageId: null, imageUrl: null, slug: null, serverNow: "2026-11-27T00:00:02Z" };
 
   it.each([["unmeasured", null], ["measured", { medianMs: 40_000, p90Ms: 70_000 }]] as const)(
-    "from the first frame, %s: drawing now, it opens on its own page, and leaving is fine because it will be in Library → My Overhypes",
+    "from the first frame, %s: drawing now, the words come next, and leaving is fine because it will be in the Library",
     (_label, pacing) => {
       render(<DrawingProgress picture={{ ...drawing, pacing }} readFailed={false} onContinue={vi.fn()} />);
       const guide = screen.getByTestId("ai-picture-drawing-guide");
-      expect(guide.textContent).toContain("We're drawing your Overhype now.");
-      expect(guide.textContent).toContain("opens on its own page");
-      expect(screen.getByTestId("ai-picture-drawing-library").getAttribute("href")).toBe("/library");
+      expect(guide.textContent).toContain("We're drawing your AI Image now.");
+      expect(guide.textContent).toContain("then you add the words");
+      expect(screen.getByTestId("ai-picture-drawing-library").getAttribute("href")).toBe("/library?tab=overhypes");
       expect(screen.queryByTestId("ai-picture-long-wait")).toBeNull();
     },
   );

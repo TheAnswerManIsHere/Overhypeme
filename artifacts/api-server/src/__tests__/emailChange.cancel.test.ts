@@ -176,8 +176,8 @@ describe("POST /users/me/email-change/cancel", () => {
     const m = await member();
     const addresses = Array.from({ length: 6 }, address);
     for (const to of addresses.slice(0, 2)) assert.equal((await change(m, to)).status, 200);
-    // The request sends after answering; both messages of each are queued first.
-    for (const deadline = Date.now() + 5_000; Date.now() < deadline && (await mailTo(m.email)) < 2;) await new Promise((r) => setTimeout(r, 25));
+    // The request sends its two messages side by side and does not wait for either, so both are waited for: the old address's, and the new one's.
+    for (const deadline = Date.now() + 5_000; Date.now() < deadline && ((await mailTo(m.email)) < 2 || (await mailTo(addresses[1]!)) < 1);) await new Promise((r) => setTimeout(r, 25));
     assert.equal(await mailTo(m.email), 2);
     assert.equal(await mailTo(addresses[1]!), 1);
     assert.equal((await cancel(m)).body.cancelled, true);

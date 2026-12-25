@@ -13,6 +13,9 @@ import { FactCardList } from "@/components/facts/hero/FactCardList";
 import { CommunityGalleryEmpty, communityEmptyState } from "@/components/facts/GalleryEmpty";
 import { FactComments } from "@/components/facts/FactComments";
 import { HeroFactCard } from "@/components/facts/hero/HeroFactCard";
+import { MainButtons } from "@/components/layout/MainButtons";
+import { useRoomForCard } from "@/components/itemPage/useRoomForCard";
+import { PageMoreBelow } from "@/components/ui/MoreBelow";
 import { useHeroPictures } from "@/components/facts/hero/heroPictures";
 import { useAuth } from "@workspace/replit-auth-web";
 import { useFactAddress } from "@/hooks/use-fact-address";
@@ -84,6 +87,7 @@ function FactPage() {
   const [, setLocation] = useLocation();
   const { isAuthenticated, isLoading: authLoading, user, entitlements } = useAuth();
   const comments = useFactExpansion();
+  const card = useRoomForCard();
   // Told, not derived: whether this member may make a meme private (the Mine tab's hint and its offer).
   const canSetPrivate = entitlements?.["meme_private_visibility"]?.allowed === true;
 
@@ -248,7 +252,7 @@ function FactPage() {
             its G.O.A.T rank badge (Issue #1646, Q23: 1).
             Personalization edit + authorship byline live in the header chrome
             and PR description respectively, not on the card. */}
-        <div className="mb-4">
+        <div ref={card.place} className="mb-4">
           {/* The list's hero card, its picture the fact's hero Overhype (the
               member's own, else the gag's example), which opens full size in
               a new tab (Issue #1731, version 4, replacing "See it drawn"). */}
@@ -257,6 +261,7 @@ function FactPage() {
             showRank
             picture={heroPictures.get(fact.id)}
             pictureOpensFull
+            room={card.room}
             onCommentClick={() => {
               setBelowFoldMounted(true);
               requestAnimationFrame(() => {
@@ -278,16 +283,15 @@ function FactPage() {
           </div>
         </div>
 
-        {/* PRIMARY CTAs (plan PLAN_PHASE7_OVERHYPES.md §5, Q22: 1): "Overhype me",
-            the big button, and "Make a meme" beside it, on every fact whatever
-            the state of its visual gags (David, #1350, reversing the plan's
-            "only when the fact can be Overhyped"). */}
-        <div className="mb-4 flex flex-col gap-2 sm:flex-row">
-            <PausedWhenReadOnly className="sm:flex-[2]">
+        {/* PRIMARY CTA (plan PLAN_PHASE7_OVERHYPES.md §5, Q22: 1): "Overhype me",
+            alone (Q5: 1, plan PLAN_ONE_BUILDER.md), on every fact whatever the
+            state of its visual gags (#1350). */}
+        <MainButtons place="foot">
+            <PausedWhenReadOnly className="flex-1">
             <Button
               variant="primary"
               size="lg"
-              onClick={() => make("overhype")}
+              onClick={make}
               className="w-full h-14 gap-3 shadow-[0_8px_20px_rgba(255,101,0,0.22)] tracking-widest"
               data-testid="fact-overhype-me"
             >
@@ -295,20 +299,10 @@ function FactPage() {
               OVERHYPE ME
             </Button>
             </PausedWhenReadOnly>
-          <PausedWhenReadOnly className="sm:flex-1">
-          <Button
-            variant="secondary"
-            size="lg"
-            onClick={() => make("meme")}
-            className="w-full h-14 gap-3 tracking-widest"
-            data-testid="fact-make-meme"
-          >
-            MAKE A MEME
-          </Button>
-          </PausedWhenReadOnly>
-        </div>
+        </MainButtons>
+        <PageMoreBelow />
         {!authLoading && !isAuthenticated && (
-          <p className="-mt-4 mb-8 text-center text-sm text-muted-foreground" data-testid="fact-sign-up-line">{FREE_SIGN_UP_LINE}</p>
+          <p className="mb-8 text-center text-sm text-muted-foreground" data-testid="fact-sign-up-line">{FREE_SIGN_UP_LINE}</p>
         )}
 
 
@@ -323,7 +317,7 @@ function FactPage() {
         {/* Gallery — the reason you came here */}
         <div className="mb-12">
           <div className="flex items-baseline justify-between mb-4">
-            <h3 className="text-2xl font-display uppercase tracking-wide">Memes from this fact</h3>
+            <h3 className="text-2xl font-display uppercase tracking-wide">Overhypes of this fact</h3>
             <span className="text-sm text-muted-foreground font-medium">
               {communityMemes.length + myPublicMemes.length + myPrivateMemes.length} total
             </span>
@@ -374,7 +368,7 @@ function FactPage() {
                   askBefore(() => setMemeSort(next));
                 }}
                 className="bg-secondary border border-border/80 rounded-full px-3 py-1.5 text-xs font-semibold text-foreground hover:border-primary/50 transition-colors focus:border-primary"
-                aria-label="Sort memes"
+                aria-label="Sort Overhypes"
               >
                 <option value="top">Top</option>
                 <option value="new">Newest</option>
@@ -410,6 +404,7 @@ function FactPage() {
                     <OwnerItemTile
                       key={meme.id}
                       kind="meme"
+                      noun="Overhype"
                       slug={meme.permalinkSlug}
                       imageUrl={meme.imageUrl}
                       isPublic={meme.isPublic}
@@ -424,9 +419,9 @@ function FactPage() {
                     <ImageCard
                       key={meme.id}
                       src={meme.imageUrl}
-                      alt="Meme"
+                      alt="Overhype"
                       href={`/m/${meme.permalinkSlug}`}
-                      noun="meme"
+                      noun="Overhype"
                       madeWithAi={meme.madeWithAi === true}
                       footer={<>{reactions}{admin}</>}
                     />
@@ -442,11 +437,11 @@ function FactPage() {
                 <Button
                   variant="primary"
                   size="lg"
-                  onClick={() => make("meme")}
+                  onClick={make}
                   className="gap-3 tracking-widest shadow-[0_8px_20px_rgba(255,101,0,0.22)]"
                 >
                   <Flame className="w-5 h-5" />
-                  MAKE A MEME OF THIS
+                  MAKE AN OVERHYPE OF THIS
                 </Button>
                 </PausedWhenReadOnly>
               </div>
@@ -463,7 +458,7 @@ function FactPage() {
             <div className="flex flex-wrap gap-3 items-center p-4 bg-secondary rounded-2xl border border-border mt-2" data-testid="fact-private-meme-hint">
               <Lock className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
               <p className="flex-1 min-w-[12rem] text-xs text-muted-foreground leading-relaxed">
-                Your memes are <strong className="text-foreground">public by default</strong>, so others can find them. Legendary members can make one private from its ⋮ menu.
+                Your Overhypes are <strong className="text-foreground">public by default</strong>, so others can find them. Legendary members can make one private from its ⋮ menu.
               </p>
               <UpgradeOfferButton context="private-meme" testId="fact-private-meme-upgrade" />
             </div>
@@ -479,7 +474,7 @@ function FactPage() {
             <h3 className="text-2xl font-display uppercase tracking-wide border-b-2 border-border pb-2 mb-8">
               More facts you'll like
             </h3>
-            <FactCardList facts={relatedFactsData.facts} />
+            <FactCardList facts={relatedFactsData.facts} sign={false} />
           </div>
         )}
 

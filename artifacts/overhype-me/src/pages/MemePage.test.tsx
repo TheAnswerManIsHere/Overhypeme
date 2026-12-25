@@ -176,7 +176,7 @@ describe("MemePage — a private meme (#591)", () => {
   it("says the meme is private, not that it was not found", async () => {
     renderAt("/m/abc");
     expect(await screen.findByTestId("meme-private")).toBeTruthy();
-    expect(screen.getByText(/this meme is private/i)).toBeTruthy();
+    expect(screen.getByText(/this overhype is private/i)).toBeTruthy();
     expect(screen.queryByText(/not found/i)).toBeNull();
   });
 
@@ -203,7 +203,7 @@ describe("MemePage — a meme that does not exist", () => {
 
   it("still reads as not found", async () => {
     renderAt("/m/abc");
-    expect(await screen.findByText(/leads to a meme that doesn't exist anymore/i)).toBeTruthy();
+    expect(await screen.findByText(/leads to an Overhype that doesn't exist anymore/i)).toBeTruthy();
     expect(screen.queryByTestId("meme-private")).toBeNull();
   });
 });
@@ -239,7 +239,7 @@ describe("MemePage — the owner's visibility and delete controls (#875)", () =>
     expect(JSON.parse(patch.body!)).toEqual({ isPublic: false });
     // A copy cached while it was public can outlive the switch; the owner is told (Phase 5 answer 5(b)).
     await waitFor(() => expect(toastSpy).toHaveBeenCalledWith(expect.objectContaining({
-      title: "Your meme is private", description: expect.stringMatching(/up to a day/),
+      title: "Your Overhype is private", description: expect.stringMatching(/up to a day/),
     })));
   });
 
@@ -411,19 +411,19 @@ describe("MemePage — why a meme's address stopped working (Phase 17, increment
     answer(410, { error: "Meme not available", code: "ITEM_DELETED", reason: null });
     renderAt("/m/abc");
     expect(await screen.findByText("Deleted by its maker")).toBeTruthy();
-    expect((await screen.findByTestId("missing-item")).textContent).toMatch(/This meme (is gone|has left)\./);
+    expect((await screen.findByTestId("missing-item")).textContent).toMatch(/This Overhype (is gone|has left)\./);
   });
 
   it("under review says only that it isn't available right now", async () => {
     answer(410, { error: "Meme not available", code: "ITEM_UNDER_REVIEW", reason: null });
     renderAt("/m/abc");
-    expect(await screen.findByText("This meme isn't available right now.")).toBeTruthy();
+    expect(await screen.findByText("This Overhype isn't available right now.")).toBeTruthy();
   });
 
   it("removed after a decision gives the one public reason, plainly", async () => {
     answer(410, { error: "Meme not available", code: "ITEM_REMOVED", reason: "copyright" });
     renderAt("/m/abc");
-    expect(await screen.findByText("This meme was removed in response to a copyright complaint.")).toBeTruthy();
+    expect(await screen.findByText("This Overhype was removed in response to a copyright complaint.")).toBeTruthy();
     cleanup();
     answer(410, { error: "Meme not available", code: "ITEM_REMOVED", reason: "guidelines" });
     renderAt("/m/abc");
@@ -431,7 +431,7 @@ describe("MemePage — why a meme's address stopped working (Phase 17, increment
     cleanup();
     answer(410, { error: "Meme not available", code: "ITEM_REMOVED", reason: null });
     renderAt("/m/abc");
-    expect(await screen.findByText("This meme was removed.")).toBeTruthy();
+    expect(await screen.findByText("This Overhype was removed.")).toBeTruthy();
   });
 
   it("a malformed address says the link is missing characters", async () => {
@@ -450,5 +450,38 @@ describe("MemePage — why a meme's address stopped working (Phase 17, increment
     renderAt("/m/abc");
     await screen.findByTestId("missing-item");
     expect(screen.queryByTestId("missing-retry")).toBeNull();
+  });
+});
+
+// "Overhype me" ends at sharing (docs/plans/PLAN_ONE_BUILDER.md, PI-2): the page a save lands on opens its share window
+// once, on its own read, and never for a private one, another viewer, or a visit that did not come from a save.
+describe("MemePage — straight from a save", () => {
+  const arrive = (body: object, state: unknown = { justSaved: true }) => {
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ ...meme, ...body }))));
+    window.history.replaceState(state, "", "/");
+    renderAt("/m/abc");
+  };
+  beforeEach(() => { user = { id: "creator-9" }; });
+  afterEach(() => { vi.unstubAllGlobals(); user = { id: "viewer-1" }; window.history.replaceState(null, "", "/"); });
+
+  it("opens the share window for its maker, once: closed, reloaded or returned to, it stays shut", async () => {
+    arrive({});
+    expect((await screen.findByTestId("share")).dataset).toMatchObject({ slug: "abc" });
+    expect(window.history.state).toBeNull();
+    cleanup();
+    renderAt("/m/abc");
+    await screen.findByTestId("meme-share");
+    expect(screen.queryByTestId("share")).toBeNull();
+  });
+
+  it.each([
+    ["a private one", { isPublic: false }, { justSaved: true }],
+    ["someone else's", { createdById: "other-1" }, { justSaved: true }],
+    ["an ordinary visit", {}, null],
+  ])("stays shut for %s", async (_what, body, state) => {
+    arrive(body, state);
+    await screen.findByTestId("meme-image");
+    await new Promise((r) => setTimeout(r, 30));
+    expect(screen.queryByTestId("share")).toBeNull();
   });
 });

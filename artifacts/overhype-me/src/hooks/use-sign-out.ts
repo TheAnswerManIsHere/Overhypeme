@@ -5,7 +5,7 @@
 import { useCallback, useEffect } from "react";
 import { useAuth } from "@workspace/replit-auth-web";
 import { usePersonName } from "@/hooks/use-person-name";
-import { clearPictureHandoffs } from "@/components/meme-builder/wizard/state/wizardStorage";
+import { clearOldBuilderStorage } from "@/components/meme-builder/wizard/state/wizardStorage";
 import { forgetPersonalise, resetIdentity } from "@/lib/analytics";
 import { hypiumArrived } from "@/lib/hypiumArrival";
 import { stopKeeping, tellOtherTabsSignedOut, whenSignedOutElsewhere } from "@/lib/keeping";
@@ -24,7 +24,7 @@ export function useForgetThisBrowser(): () => Promise<void> {
     reset();
     // A close of the name sheet in this tab is part of the browser identity (#1557).
     clearIdentityDismissal();
-    clearPictureHandoffs();
+    clearOldBuilderStorage();
     // Where a purchase was to end, and Hypium still on its way, are this member's too.
     forgetPurchases();
     clearMakingDrafts();
@@ -44,7 +44,7 @@ export function useForgetThisBrowser(): () => Promise<void> {
 export function useSignedOutElsewhere(): void {
   useEffect(() => whenSignedOutElsewhere(() => {
     stopKeeping();
-    clearPictureHandoffs();
+    clearOldBuilderStorage();
     clearWriting(["tab"]);
     forgetWhoseDrafts();
     window.location.reload();

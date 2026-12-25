@@ -2,6 +2,7 @@
  * @purpose "Max it" on a meme's page (PLAN_PHASE17_MEME_MAXIT.md D8, D9): for its owner, a button that, after a confirmation saying what changes for whom (every eligible meme from this source, the source itself for a meme of an Overhype, one of the month's places, no way back), maxes the meme's source; then the source's progress and the meme's own larger file being prepared, read from the server so it survives leaving and returning; "Maxed" once the larger file is published; a failure in member words with a way to try again (a failed redraw tries again free); "not needed" with "Max it anyway" where the size rule allows it. Everyone else (signed out, another member, a member without Legendary) sees the button greyed, as on the Overhype page (#2037's pattern; W12, Issue #1566): a tap opens the Legendary offer, the "?" beside it says what it is, and a Legendary member looking at someone else's meme, with nothing to buy, reads one line saying why. Whether anything can start is the server's one rule (`lib/enlargements/memeMaxIt.ts`); this shows what it says.
  * @subsystem studio
  */
+import { ITEM_NOUN } from "@/lib/itemNoun";
 import { useRef, useState } from "react";
 import { Expand } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
@@ -48,7 +49,7 @@ export function memeMaxItLocked(maxIt: MemeMaxIt | undefined): boolean {
   return !maxIt.entitled;
 }
 
-const SOURCE_NOUN = { overhype: "Overhype", photo: "photo" } as const;
+const SOURCE_NOUN = { overhype: ITEM_NOUN.overhype, photo: "photo" } as const;
 
 export function MemeMaxItControl({ slug, maxIt, viewerLegendary, onDownloadCurrent }: { slug: string; maxIt: MemeMaxIt | undefined; viewerLegendary: boolean; onDownloadCurrent?: () => void }) {
   const queryClient = useQueryClient();
@@ -72,7 +73,7 @@ export function MemeMaxItControl({ slug, maxIt, viewerLegendary, onDownloadCurre
       requestId.current = null;
     } catch (err) {
       if (err instanceof MaxItRefusedError) {
-        toast({ variant: "destructive", title: "This meme can't be maxed now", description: maxItUnavailableLine(err.reason, err.renewsAt, maxIt.allowance, "meme") ?? "Nothing was changed." });
+        toast({ variant: "destructive", title: "This Overhype can't be maxed now", description: maxItUnavailableLine(err.reason, err.renewsAt, maxIt.allowance, "meme") ?? "Nothing was changed." });
         after?.();
         requestId.current = null;
       } else {
@@ -100,7 +101,7 @@ export function MemeMaxItControl({ slug, maxIt, viewerLegendary, onDownloadCurre
           <LegendaryLockedButton icon={<Expand className="h-4 w-4" aria-hidden="true" />} label="Max it" onRequestUpgrade={() => { if (!viewerLegendary) setUpgradeOpen(true); }} testId="meme-max-it-locked" />
           <HelpTip passage="overhypes#what-is-max-it" label="Max it" />
         </div>
-        {viewerLegendary && <p className="text-sm text-muted-foreground" data-testid="meme-max-it-not-yours">You can max only your own memes.</p>}
+        {viewerLegendary && <p className="text-sm text-muted-foreground" data-testid="meme-max-it-not-yours">You can max only your own Overhypes.</p>}
         <UnifiedUpgradeModal open={upgradeOpen} onClose={() => setUpgradeOpen(false)} context="max-it-meme" />
       </div>
     );
@@ -122,15 +123,15 @@ export function MemeMaxItControl({ slug, maxIt, viewerLegendary, onDownloadCurre
         </p>
       ) : maxIt.state === "preparing" ? (
         <p className="text-sm" role="status" aria-live="polite" data-testid="meme-max-it-preparing">
-          <BusyLabel>Maxed — preparing your larger meme. You can leave this page; it carries on.</BusyLabel>
+          <BusyLabel>Maxed — preparing your larger Overhype. You can leave this page; it carries on.</BusyLabel>
         </p>
       ) : maxIt.state === "source_gone" ? (
         <p className="text-sm text-muted-foreground" data-testid="meme-max-it-source-gone">
-          Its {noun} was deleted or hidden before your larger meme was ready, so it wasn't made. If the {noun} comes back, it carries on, free.
+          Its {noun} was deleted or hidden before your larger Overhype was ready, so it wasn't made. If the {noun} comes back, it carries on, free.
         </p>
       ) : maxIt.state === "redraw_failed" ? (
         <>
-          <p className="text-sm text-destructive" data-testid="meme-max-it-redraw-failed">Its {noun} is maxed, but we couldn't make your larger meme. Trying again is free.</p>
+          <p className="text-sm text-destructive" data-testid="meme-max-it-redraw-failed">Its {noun} is maxed, but we couldn't make your larger Overhype. Trying again is free.</p>
           <PausedWhenReadOnly className="w-full">
             <Button variant="outline" size="sm" className="w-full gap-2" onClick={() => void press(false)} disabled={busy} data-testid="meme-max-it-redraw-retry">
               {busy ? <BusyLabel>Trying again…</BusyLabel> : <><Expand className="h-4 w-4" aria-hidden="true" /> Try again</>}
@@ -166,16 +167,16 @@ export function MemeMaxItControl({ slug, maxIt, viewerLegendary, onDownloadCurre
       <Dialog open={confirming} onOpenChange={(next) => { if (!busy) setConfirming(next); }}>
         <DialogContent className="sm:max-w-lg" data-testid="meme-max-it-confirm">
           <DialogHeader>
-            <DialogTitle className="font-display text-2xl uppercase tracking-wide">Max this meme?</DialogTitle>
+            <DialogTitle className="font-display text-2xl uppercase tracking-wide">Max this Overhype?</DialogTitle>
             <DialogDescription asChild>
               <div className="space-y-2 text-sm text-muted-foreground">
                 <p>
                   {maxIt.sourceKind === "overhype"
-                    ? "We make a sharper version of the Overhype this meme was made from, which maxes that Overhype itself."
-                    : "We make a sharper version of the photo this meme was made from. Your photo itself is kept as it is."}
+                    ? "We make a sharper version of the AI Image this Overhype was made from, which maxes that AI Image itself."
+                    : "We make a sharper version of the photo this Overhype was made from. Your photo itself is kept as it is."}
                   {override ? " It's already large, so it gets only as large as Max it makes any picture." : ""}
                 </p>
-                <p>Then this meme, and your other memes from that {noun}, get a larger full-screen view and download, for everyone who can see them. The pages themselves look the same.</p>
+                <p>Then this Overhype, and your other Overhypes from that {noun}, get a larger full-screen view and download, for everyone who can see them. The pages themselves look the same.</p>
                 <p>There's no way back afterwards.</p>
                 {maxIt.allowance && <p>This uses 1 of your {maxIt.allowance.limit} this {maxIt.allowance.per}.</p>}
               </div>

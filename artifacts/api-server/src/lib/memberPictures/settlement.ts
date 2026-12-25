@@ -136,8 +136,9 @@ export async function deliverMemberPicture(attemptId: number, storedPath: string
     .where(eq(imagePromptAttemptsTable.id, attemptId));
   const rc = (attempt.renderControls ?? {}) as { styleId?: string | null };
   // Every delivered picture is an Overhype with its own link (plan
-  // PLAN_PHASE7_OVERHYPES.md §2), with the visibility its request chose,
-  // frozen on the attempt; private when it chose none. A slug collision is retried under a savepoint,
+  // PLAN_PHASE7_OVERHYPES.md §2), with the visibility frozen on the attempt when
+  // it was admitted: private since 2026-12-24 (plan PLAN_ONE_BUILDER.md, Q6: 1);
+  // one admitted public before then still arrives public. A slug collision is retried under a savepoint,
   // so it never fails the completion transaction.
   let aiImageId: number | null = null;
   for (let tries = 1; ; tries++) {

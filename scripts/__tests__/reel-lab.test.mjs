@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { GAGS, gagById, narration } from "../reel-lab/gags.mjs";
+import { TUNED } from "../reel-lab/tuned.mjs";
 import { ENGINES, engineById, priceOf } from "../reel-lab/engines.mjs";
 import { compile, readable, vary } from "../reel-lab/compile.mjs";
 import { blocks, checkTiming, lintPrompt, placeNarration } from "../reel-lab/checks.mjs";
@@ -81,7 +82,8 @@ test("a bill learned after a take closed is counted once, and reopens nothing", 
 // The brief reaches each engine whole.
 
 test("every gag compiles for every engine with no blocking finding", () => {
-  for (const gag of GAGS) {
+  const tuned = Object.entries(TUNED).map(([id, patch]) => vary(gagById(id), patch));
+  for (const gag of [...GAGS, ...tuned]) {
     for (const engine of Object.values(ENGINES)) {
       const request = compile(gag, engine, { seed: 1 });
       const found = [...checkTiming(gag, request.star).findings, ...lintPrompt(gag, engine, request)];
@@ -119,6 +121,23 @@ test("a variant changes the field it names and refuses one that is not there", (
   assert.equal(vary(gag, { shape: "9:16" }).brief.shape, "9:16");
   assert.equal(gag.brief.shape, "16:9");
   assert.throws(() => vary(gag, { shpae: "9:16" }), /does not have/);
+});
+
+test("a close photo of the face is sent and named, and only when asked for", () => {
+  const engine = engineById("muse2");
+  const one = compile(gagById("g7"), engine);
+  const two = compile(gagById("g7"), engine, { face: true });
+  assert.deepEqual(one.input.reference_image_urls, ["photo:female.jpg"]);
+  assert.doesNotMatch(one.input.prompt, /@Image2/);
+  assert.deepEqual(two.input.reference_image_urls, ["photo:female.jpg", "face:female.jpg"]);
+  assert.match(two.input.prompt, /@Image2 is a close view of her face/);
+});
+
+test("a camera move in the brief reaches the prompt in place of the locked camera", () => {
+  const moving = compile(vary(gagById("g7"), TUNED.g7), engineById("muse2")).input.prompt;
+  assert.match(moving, /creeps slowly closer/);
+  assert.doesNotMatch(moving, /locked off/);
+  assert.match(compile(gagById("g7"), engineById("muse2")).input.prompt, /locked off/);
 });
 
 test("the reader's copy never says which engine it is for", () => {

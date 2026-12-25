@@ -32,8 +32,9 @@ export interface OverhypeDraft {
   petPronouns: string;
   gagId: number | null;
   lookStyleId: string | null;
+  /** PROTOTYPE (#2281). Left out when none is chosen, so work kept before outfits existed still reads as the same choices. */
+  outfitId?: string;
   shape: AspectRatio;
-  isPublic: boolean;
   watermark: boolean;
   consent: ConsentFor | null;
   request: OverhypeRequest | null;
@@ -41,7 +42,7 @@ export interface OverhypeDraft {
 
 export const NOTHING_CHOSEN: OverhypeDraft = {
   who: "me", photo: null, photoPicked: false, photoTab: "library", friendPhoto: null, someoneStored: null, friendName: "", friendPronouns: FRIEND_PRONOUNS_DEFAULT,
-  petName: "", petPronouns: FRIEND_PRONOUNS_DEFAULT, gagId: null, lookStyleId: null, shape: "portrait", isPublic: true, watermark: true, consent: null, request: null,
+  petName: "", petPronouns: FRIEND_PRONOUNS_DEFAULT, gagId: null, lookStyleId: null, shape: "portrait", watermark: true, consent: null, request: null,
 };
 
 /** Whether there is anything to keep. */

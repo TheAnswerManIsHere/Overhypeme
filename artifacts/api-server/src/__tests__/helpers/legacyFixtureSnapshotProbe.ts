@@ -31,7 +31,11 @@ const during = async () => {
 };
 
 try {
-  const result = await runExport({ sourceUrl: url, sourceCommit: "probe", evaluatePredicates: (id) => evaluatePredicatesInSnapshot(id, during) });
+  const result = await runExport({ sourceUrl: url, sourceCommit: "probe", evaluatePredicates: async (id) => {
+    // Before the predicate pass binds to the export's snapshot: a pass that opened a snapshot of its own would see this.
+    if (mode === "concurrent") await during();
+    return evaluatePredicatesInSnapshot(id, mode === "concurrent" ? undefined : during);
+  } });
   console.log(JSON.stringify({ stopped: false, outcome: result.manifest?.predicates.renderAttempts[String(attemptId)] ?? null, stops: result.stops }));
 } catch (err) {
   console.log(JSON.stringify({ stopped: true, reason: err instanceof Error ? err.message : String(err) }));

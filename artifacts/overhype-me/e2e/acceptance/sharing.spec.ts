@@ -121,7 +121,9 @@ test("while the picture is fetched its button says so and the rest works; a fail
       await expect(shareWindow(page).getByText("Getting the picture…"), i.kind).toBeVisible();
       await expect(choice.copy(page)).toBeEnabled();
       expectItemLink(await copiedLink(page), i);
-      expect(await handedOver(page), "nothing goes before it is ready").toEqual([]);
+      await choice.picture(page).click({ force: true });
+      await page.waitForTimeout(300);
+      expect(await handedOver(page), "nothing goes before it is ready, its button tapped or not").toEqual([]);
 
       pictures.fetches = "failed";
       pictures.release();
@@ -362,7 +364,7 @@ test("email still goes by our invite, asks someone signed out for the CAPTCHA, a
     const to = `sharing-friend+${i.slug}@example.test`;
     const since = new Date();
     await choice.email(member.page).fill(to);
-    const send = shareWindow(member.page).getByRole("button", { name: "Send meme" });
+    const send = shareWindow(member.page).getByRole("button", { name: "Send Overhype" });
     await send.click();
     await waitForEmailLink({ to, linkPath: i.link, since, tokenless: true });
     expectItemLink(linkIn(capturedEmails(to).at(-1)!.text, i.link), i);

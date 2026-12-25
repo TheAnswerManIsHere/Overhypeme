@@ -48,8 +48,9 @@ models
 Overhypes: the builder also offers your own finished Overhypes of the fact as
 backgrounds, and a meme made from one is labelled as made with AI.
 
-You build memes in one of two places. From a fact, the builder opens
-as a page of its own, straight onto the image you'll make. On a shared meme's page, the "Make your own" button
+You build memes in one of two places. From a fact, "Overhype me" opens
+the builder as a page of its own, whose first step asks where the picture comes from: an AI Image, for
+1 Hy, or your own photo, free. Both lead to the same caption step. On a shared meme's page, the "Make your own" button
 opens that same builder on the meme's fact; a visitor who isn't signed in is sent to sign up
 first, which brings them to the builder rather than back to the meme. An older studio that used to
 sit behind the fact page was deleted before launch
@@ -65,6 +66,10 @@ previews load smaller copies of that file, made once at the size each place
 draws it and marked like it; a download and the full-screen view give the
 file itself, or its larger version once the meme is maxed.
 Like any meme, it's public unless you turn the privacy option on yourself.
+
+A finished AI Image opens the builder with that picture in place and the words
+ready, so the next press can be the last. The AI Image itself starts out visible
+to you alone, whatever you choose for the meme made from it.
 
 Leave before saving, to look at Pricing or for any other reason, and the
 unfinished meme is kept for a day in the same browser, for your account only.

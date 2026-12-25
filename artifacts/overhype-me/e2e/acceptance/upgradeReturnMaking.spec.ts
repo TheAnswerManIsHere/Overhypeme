@@ -92,7 +92,6 @@ test("a Legendary member's own Overhype keeps the photo, look, layout, Private a
   await uploadedAgain(page);
   await id(page, "ai-picture-style").selectOption("anime");
   await id(page, "aspect-landscape").click();
-  await id(page, "meme-visibility-private").click();
   await id(page, "watermark-checkbox-input").uncheck();
   const photo = await chosenPhoto(page);
   await id(page, "ai-picture-buy-credits").click();
@@ -101,7 +100,6 @@ test("a Legendary member's own Overhype keeps the photo, look, layout, Private a
     await back(page, overhypePage);
     await expect(id(page, "ai-picture-style")).toHaveValue("anime", SOON);
     await expect(id(page, "aspect-landscape")).toHaveAttribute("aria-checked", "true");
-    await expect(id(page, "meme-visibility-private")).toHaveAttribute("aria-pressed", "true");
     await expect(id(page, "watermark-checkbox-input")).not.toBeChecked();
     expect(await chosenPhoto(page)).toBe(photo);
     // Everything is there, so it can be made at once, as chosen.
@@ -300,7 +298,7 @@ async function expectThatMeme(page: Page, typed: string): Promise<void> {
   await expect(id(page, "caption-someone-pronouns")).toHaveValue("she/her");
   await expect(id(page, "aspect-square")).toHaveAttribute("aria-checked", "true");
   await id(page, "caption-someone-name").fill("Sam");
-  await expect(page.getByRole("button", { name: "Make my meme" })).toBeEnabled(SOON);
+  await expect(page.getByRole("button", { name: "Make my Overhype" })).toBeEnabled(SOON);
 }
 /** Runs every part to its end whatever becomes of the others, and fails if any failed, saying which. */
 async function eachToItsEnd(parts: Record<string, () => Promise<void>>): Promise<void> {
@@ -415,7 +413,7 @@ test("returning to an unfinished meme or Overhype makes nothing by itself", asyn
   await takeOffer(page);
   await goBack(page);
   await obligation("MNC-3", async () => {
-    await expect(page.getByRole("button", { name: "Make my meme" })).toBeEnabled(SOON);
+    await expect(page.getByRole("button", { name: "Make my Overhype" })).toBeEnabled(SOON);
     await page.goto(overhypePage);
     await expect(id(page, "ai-picture-confirm")).toBeEnabled(SOON);
     await id(page, "aspect-square").click(); // A choice, so there is something unfinished to return to.

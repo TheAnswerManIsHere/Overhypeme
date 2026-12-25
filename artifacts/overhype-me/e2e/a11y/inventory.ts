@@ -176,8 +176,8 @@ const customer: ScanEntry[] = [
     // A builder is for members: signed out, it opens Create account (Issue #1731, version 3).
     id: "meme-builder", declaration: "/facts/:id/:sub?", audience: "customer", url: "/facts/501/meme", account: "free", prepare: publicFacts,
     ready: async (page) => {
-      await expect(page.getByText("Build your meme", { exact: false })).toBeVisible();
-      await expect(page.getByRole("button", { name: "Make my meme" })).toBeVisible();
+      await expect(page.getByText("Build your Overhype", { exact: false })).toBeVisible();
+      await expect(page.getByRole("button", { name: "Make my Overhype" })).toBeVisible();
     },
   },
   {

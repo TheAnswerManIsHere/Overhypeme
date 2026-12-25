@@ -40,6 +40,7 @@ import { ADVISORY_LOCK_KEYS } from "../lib/advisoryLockKeys.js";
 import { runRetentionWindowJobs } from "../lib/dataLifecycle.js";
 import adminOperationsRouter, { __setOperationsLimiterForTest } from "../routes/adminOperations.js";
 import { buildTestApp } from "./helpers/buildTestApp.js";
+import { waitForLockWaiters } from "./helpers/lockWaiters.js";
 
 const quiet: OperationalHealthDeps = {
   lanes: async () => [],
@@ -176,9 +177,9 @@ describe("the health-transition record", () => {
     try {
       await holder.query("SELECT pg_advisory_lock($1)", [ADVISORY_LOCK_KEYS.healthTransitions]);
       const failing = recordHealthTransition(reading({ lanes: { status: "ok", healthy: false, detail: [{ lane: "bulk", stalled: true }] } }));
-      await new Promise((r) => setTimeout(r, 200)); // the failure is waiting on the lock
+      await waitForLockWaiters(1); // the failure is waiting on the lock
       const recovered = recordHealthTransition(reading());
-      await new Promise((r) => setTimeout(r, 200));
+      await waitForLockWaiters(2);
       await holder.query("SELECT pg_advisory_unlock($1)", [ADVISORY_LOCK_KEYS.healthTransitions]);
       assert.deepEqual(await Promise.all([failing, recovered]), ["recorded", "recorded"]);
     } finally {

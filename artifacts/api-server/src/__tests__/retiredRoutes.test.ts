@@ -1,5 +1,5 @@
 /**
- * The routes launch Phase 4 removed stay removed (plan
+ * The routes removed before launch stay removed, most of them by Phase 4 (plan
  * docs/plans/PLAN_PHASE4_CUT_AND_PRUNE.md): the legacy studio, PuLID, video,
  * merch, gradient templates, stock pictures, route statistics and the orphans.
  *
@@ -97,6 +97,29 @@ const RETIRED: Record<string, Array<[Method, string]>> = {
     ["get", "/api/facts/1/links"],
     ["delete", "/api/facts/1/links/1"],
     ["get", "/api/admin/resource-governance"],
+  ],
+  "the review page's old actions": [
+    ["post", "/api/admin/reviews/1/enrich"],
+    ["patch", "/api/admin/reviews/1/staging-enrichment"],
+    ["post", "/api/admin/reviews/1/withdraw"],
+    ["post", "/api/admin/reviews/1/approve-variant"],
+  ],
+  "the admin's old fact, taxonomy and account tools": [
+    ["patch", "/api/admin/facts/1"],
+    ["get", "/api/admin/facts/1/text-edit-history"],
+    ["post", "/api/admin/facts/1/variants"],
+    ["delete", "/api/admin/facts/variants/1"],
+    ["post", "/api/admin/facts/import"],
+    ["post", "/api/admin/facts/import-csv"],
+    ["patch", "/api/admin/facts/1/enrichment"],
+    ["get", "/api/admin/facts/1/enrichment-resolved"],
+    ["put", "/api/admin/facts/1/enrichment-overrides"],
+    ["delete", "/api/admin/facts/1/enrichment-overrides"],
+    ["get", "/api/admin/facts/1/enrichment-overrides/history"],
+    ["get", "/api/admin/facts/1/enrichment-versions"],
+    ["post", "/api/admin/facts/backfill-enrichment"],
+    ["post", "/api/admin/users"],
+    ["post", "/api/admin/users/1/data-delete"],
   ],
 };
 
