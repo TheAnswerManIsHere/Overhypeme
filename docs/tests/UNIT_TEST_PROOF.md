@@ -317,8 +317,7 @@ missing `catch`) was broken by hand.
 | The two lists of tables agree | a table left off; child safety, jobs and credits called something else; a setting withheld |
 | Start-up changes no structure | a column widened; a column added |
 | The retired settings' archive | an updater who is gone kept; a row that exists again overwritten; a deleted account not forgotten; everyone forgotten |
-| The checks of production's structure and reset clean up after themselves | the scratch database left behind, in each |
-| Production's adoption tool, 19 tests | ten faults: each refusal removed, the rollback, the trigger modes, the sequences, a step only a superuser may do |
+| The check of production's structure cleans up after itself | the scratch database left behind |
 
 ### Removed files, and why
 

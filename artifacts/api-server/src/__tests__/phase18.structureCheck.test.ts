@@ -3,6 +3,8 @@
  * docs/plans/PLAN_PHASE18_SEED.md, "The post-publish structure check";
  * lib/productionStructureCheck.ts):
  *  - against a database built from the code it reports no difference;
+ *  - so does a database restored from a dump, which is what a CHECK constraint
+ *    written in a form PostgreSQL prints differently after a restore would fail;
  *  - a trigger disabled or dropped (the child-safety guards are the case the
  *    check exists for) is named, with the audit boundary's state beside it;
  *  - a migration production has not applied is named by its journal tag;
@@ -23,8 +25,7 @@ import { fileURLToPath } from "node:url";
 import pg from "pg";
 
 import { databaseUrl } from "../lib/devRebuild.js";
-import { structure } from "../lib/productionAdopt.js";
-import { checkProductionStructure } from "../lib/productionStructureCheck.js";
+import { checkProductionStructure, structure } from "../lib/productionStructureCheck.js";
 import { pgCommandConnection } from "../lib/pgCommandLine.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
