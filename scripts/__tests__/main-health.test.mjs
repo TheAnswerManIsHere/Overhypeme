@@ -34,43 +34,8 @@ test("only a green run of the newest commit closes the issue", () => {
   assert.equal(decide({ state: "unknown" }, 12, true), "none");
 });
 
-// Issue #1971, Q5: a push to `main` that reused the merged PR's full green
-// run skips Test and Frontend Test on purpose.
-const reusedNeeds = (r = {}) => ({
-  changes: { result: r.changes ?? "success", outputs: { "run-heavy": "false", "reused-run": r.run ?? "https://example.test/run/1" } },
-  build: { result: r.build ?? "success" },
-  test: { result: "skipped" },
-  "frontend-test": { result: "skipped" },
-  "e2e-smoke": { result: r.e2e ?? "success" },
-});
-
-test("a deliberate reuse is a pass with its evidence, never unknown", () => {
-  const v = verdict(reusedNeeds());
-  assert.equal(v.state, "green");
-  assert.equal(v.reused, "https://example.test/run/1");
-});
-
-test("a skip without the reuse evidence stays unknown", () => {
-  assert.equal(verdict(reusedNeeds({ run: "" })).state, "unknown");
-  assert.equal(verdict(reusedNeeds({ changes: "failure" })).state, "unknown");
-  const n = reusedNeeds();
-  delete n.changes;
-  assert.equal(verdict(n).state, "unknown");
-});
-
-test("reuse never excuses a failure, nor a skipped Build or E2E Smoke", () => {
-  assert.equal(verdict(reusedNeeds({ build: "failure" })).state, "red");
-  assert.equal(verdict(reusedNeeds({ build: "skipped" })).state, "unknown");
-  assert.equal(verdict(reusedNeeds({ e2e: "skipped" })).state, "unknown");
-});
-
-test("the changes job is never counted as a required check", () => {
-  const n = needs({});
-  n.changes = { result: "failure", outputs: {} };
-  assert.equal(verdict(n).state, "green");
-});
-
-test("a reused result never closes the main-is-red issue", () => {
-  assert.equal(decide(verdict(reusedNeeds()), 12, true), "none");
-  assert.equal(decide(verdict(needs({})), 12, true), "close");
+test("a push, which runs Build alone, can open the issue and never close it", () => {
+  const skipped = { test: "skipped", ft: "skipped" };
+  assert.equal(verdict(needs(skipped)).state, "unknown");
+  assert.equal(verdict(needs({ ...skipped, build: "failure" })).state, "red");
 });

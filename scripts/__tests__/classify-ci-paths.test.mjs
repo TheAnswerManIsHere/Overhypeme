@@ -4,7 +4,7 @@ import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { READ_BY_SUITES, isInertPath, needsHeavyJobs } from "../classify-ci-paths.mjs";
+import { READ_BY_SUITES, isInertPath, needsDatabaseTests } from "../classify-ci-paths.mjs";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..");
 
@@ -80,7 +80,6 @@ test("the acceptance manifests are heavy despite living in .agents/", () => {
   // The review gate owes a PR that changes a manifest the head's acceptance
   // results, which only the acceptance shard of E2E Smoke writes (KITT #370).
   assert.equal(isInertPath(".agents/acceptance/some-feature.json"), false);
-  assert.equal(needsHeavyJobs([".agents/acceptance/some-feature.json"]), true);
   // ...while the rest of .agents/ stays inert.
   assert.equal(isInertPath(".agents/acceptance.md"), true);
   assert.equal(isInertPath(".agents/memory/acceptance-notes.md"), true);
@@ -92,30 +91,11 @@ test("a nested markdown file outside an inert directory is not inert", () => {
   assert.equal(isInertPath("artifacts/overhype-me/README.md"), false);
 });
 
-test("needsHeavyJobs is false only when every file is inert", () => {
-  assert.equal(needsHeavyJobs(["docs/ai-context/decisions.md", "CLAUDE.md"]), false);
-  assert.equal(needsHeavyJobs([".claude/skills/pr-watch/SKILL.md"]), false);
+test("only a change to the database's own code runs its tests before a merge", () => {
+  for (const p of ["lib/db/migrations/0250_x.sql", "lib/db/src/schema/facts.ts", "lib/db/package.json"]) assert.equal(needsDatabaseTests(["artifacts/overhype-me/src/App.tsx", p]), true, p);
+  assert.equal(needsDatabaseTests(["artifacts/overhype-me/src/App.tsx", "artifacts/api-server/src/app.ts", "package.json"]), false);
 });
 
-test("one non-inert file among many inert ones forces the full suite", () => {
-  assert.equal(
-    needsHeavyJobs(["docs/ai-context/decisions.md", "scripts/sync-project-fields.mjs", "CLAUDE.md"]),
-    true,
-  );
-});
-
-test("an empty change list fails safe to the full suite", () => {
-  // An empty list means the file-listing API call failed or returned
-  // nothing — "unknown" must never classify as "skippable."
-  assert.equal(needsHeavyJobs([]), true);
-});
-
-test("only an explicit run-heavy=false skips the heavy jobs", () => {
-  // A classifier that succeeds and says nothing, or something else, must run
-  // everything: a skipped required job reports success.
-  const workflow = readFileSync(join(ROOT, ".github/workflows/build.yml"), "utf8");
-  const jobs = workflow.match(/^ {4}if: \$\{\{ !cancelled\(\) && \(needs\.changes\.result != 'success' \|\| .*$/gm) ?? [];
-  assert.equal(jobs.length, 3);
-  for (const line of jobs) assert.match(line, /needs\.changes\.outputs\.run-heavy != 'false'\) \}\}$/);
-  assert.match(workflow, /\[ "\$RUN_HEAVY" = "false" \] && \[ "\$SHARDS" = "skipped" \]/);
+test("an empty list means the lookup failed, and runs them", () => {
+  assert.equal(needsDatabaseTests([]), true);
 });
