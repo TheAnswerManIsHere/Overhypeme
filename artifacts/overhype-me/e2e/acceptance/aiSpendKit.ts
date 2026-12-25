@@ -225,8 +225,10 @@ export async function uploadPhoto(page: Page): Promise<Answer> {
   };
   let res = await page.request.post("/api/storage/upload-meme", sent);
   // A refusal the server gives before reading the photo can break Vite's proxy while it is still sending it, and Vite then
-  // answers for itself: a 500 with nothing in it, which the server never sends (Issue #2289). Only that answer is asked again.
-  for (let again = 0; again < 10 && res.status() === 500 && (await res.text()) === ""; again++) res = await page.request.post("/api/storage/upload-meme", sent);
+  // answers for itself: a 500 with nothing in it and none of the headers our server puts on every answer (Issue #2289). Only
+  // that answer is asked again; a 500 of the server's own, empty or not, is the answer.
+  const fromProxy = async () => res.status() === 500 && !res.headers()["content-security-policy"] && (await res.text()) === "";
+  for (let again = 0; again < 10 && (await fromProxy()); again++) res = await page.request.post("/api/storage/upload-meme", sent);
   return { status: res.status(), body: (await res.json().catch(() => ({}))) as Record<string, unknown> };
 }
 

@@ -464,6 +464,9 @@ test("three pictures at once, 20 photos a day and 20 Max its a month still hold"
     await expect(page.getByTestId("overhype-max-it-done")).toBeVisible(SOON);
     await maxesLeft(page, email, 1);
     await expect(page.getByTestId("overhype-max-it-allowance")).toHaveText("1 of 20 left this month.", SOON);
+    // The twentieth is taken, and then there are none.
+    await maxIt(page);
+    await expect(page.getByTestId("overhype-max-it-done"), "the 20th").toBeVisible(SOON);
     await maxesLeft(page, email, 0);
     await expect(page.getByTestId("overhype-max-it-unavailable")).toContainText("You've maxed 20 Overhypes this month.", SOON);
     await expect(page.getByTestId("overhype-max-it-open")).toHaveCount(0);
@@ -548,9 +551,16 @@ test("a suspended account and an uninvited one are still refused, each in its ow
   await obligation("MNC-7", async () => {
     sql("UPDATE users SET suspended_at = now() WHERE email = :'email';", { email: suspended });
     expect(await uploadPhoto(a)).toMatchObject({ status: 403, body: { code: "ACCOUNT_SUSPENDED", error: "This account is suspended." } });
+    // And as each of them meets it, on the page where a photo is chosen.
+    await a.goto(`/facts/${FACT_ID}/overhype`);
+    await expect(a.getByRole("heading", { name: "This account is suspended" })).toBeVisible(SOON);
+    await expect(a.getByRole("button", { name: "Upload new" })).toHaveCount(0);
     sql(`UPDATE seed_invites SET joined_user_id = NULL WHERE id::text = ANY (string_to_array(:'kept', ','));`, { kept });
     try {
       expect(await uploadPhoto(b)).toMatchObject({ status: 403, body: { code: "INVITE_REQUIRED", error: expect.stringContaining("invite-only") } });
+      await chooseNewPhoto(b);
+      await expect(b.getByText("Overhype.me is invite-only for now")).toBeVisible(SOON);
+      await expect(b.getByRole("heading", { name: "This account is suspended" })).toHaveCount(0);
     } finally {
       sql(`UPDATE seed_invites SET joined_user_id = :'id' WHERE id::text = ANY (string_to_array(:'kept', ','));`, { kept, id });
     }
