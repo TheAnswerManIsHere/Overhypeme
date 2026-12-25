@@ -5,6 +5,7 @@
 import { useCallback, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { MoreBelow } from "@/components/ui/MoreBelow";
+import { useHeightVar } from "@/hooks/use-height-var";
 import { cn } from "@/lib/utils";
 
 /** The height of that sign (MoreBelow, Scroller). */
@@ -14,8 +15,9 @@ export type Foot = HTMLElement | null;
 
 /** The foot of a screen that has no tab bar. `page`: the page scrolls, and the foot is its last child; otherwise it follows the area that scrolls. */
 export function ScreenFoot({ footRef, page, className }: { footRef: (el: Foot) => void; page: boolean; className?: string }) {
+  const height = useHeightVar("--screen-foot-h");
   return (
-    <div className={cn("z-20 bg-background", page ? "sticky bottom-[var(--foot-notices-h,0px)]" : "shrink-0")}>
+    <div ref={page ? height : undefined} data-page-foot={page ? "" : undefined} className={cn("z-20 bg-background", page ? "sticky bottom-[var(--foot-notices-h,0px)]" : "shrink-0")}>
       {page && <MoreBelow className="absolute inset-x-0 bottom-full from-background" />}
       <div ref={footRef} data-screen-foot="" className={cn("mx-auto empty:hidden pb-[max(env(safe-area-inset-bottom),12px)] pt-2", className)} />
     </div>

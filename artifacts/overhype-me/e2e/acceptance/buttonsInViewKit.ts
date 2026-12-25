@@ -214,7 +214,7 @@ export async function moreBelow(page: Page, inside?: Locator): Promise<{ arrow: 
       if (isWindow) return true;
       for (let n: Element | null = el; n && n !== document.body; n = n.parentElement) if (["fixed", "sticky"].includes(getComputedStyle(n).position)) return true;
       return false;
-    }, [foot, !!inside] as const).catch(() => false);
+    }, [foot, !!inside] as const, { timeout: 500 }).catch(() => false);
     if (mine) { cue = c; break; }
   }
   if (!cue) return none;
@@ -232,8 +232,13 @@ export const signs = (page: Page): Promise<number> => page.evaluate(() => [...do
 const FLAT: [number, number, number] = [255, 0, 255];
 /** The page is painted one flat colour with everything on it out of sight, so only the fade can change it. */
 async function fades(page: Page, cue: Locator): Promise<boolean> {
-  const b = await boxOf(cue);
-  await cue.evaluate((el) => { for (let n: Element | null = el; n; n = n.parentElement) n.setAttribute("data-keep", ""); });
+  // Gone since it was seen, because the page moved on: not a fade, and the caller looks again.
+  const b = await cue.evaluate((el) => {
+    for (let n: Element | null = el; n; n = n.parentElement) n.setAttribute("data-keep", "");
+    const r = el.getBoundingClientRect();
+    return { x: r.x, y: r.y, width: r.width, height: r.height };
+  }, undefined, { timeout: 500 }).catch(() => null);
+  if (!b?.height) return false;
   const style = await page.addStyleTag({ content: `html, body, #root { background: rgb(${FLAT}) !important; } body :not([data-keep]) { visibility: hidden !important; } [data-keep]:not([data-scroll-cue]) { background: transparent !important; box-shadow: none !important; border-color: transparent !important; } [data-scroll-cue] svg { visibility: hidden !important; }` });
   try {
     const shot = await page.screenshot({ clip: { x: b.x + b.width * 0.25, y: Math.max(0, b.y), width: 3, height: b.height }, scale: "css", animations: "disabled" });

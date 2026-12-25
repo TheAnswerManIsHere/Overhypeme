@@ -24,7 +24,7 @@ const ACTION_ROW_CHROME_PX = 23;
 /** Less room than this under the fact, and its picture goes beside it, where it is larger. */
 const LEAST_PICTURE_PX = 120;
 /** The least height a short screen's card body is given. */
-const SHORT_BODY_MIN_PX = 120;
+const SHORT_BODY_MIN_PX = 88;
 /** The portrait card's body height: about 44% of the upright screen, never under 300 px. */
 const HERO_BODY_H = "max(300px, calc(var(--upright-h, 100svh) * 0.44))";
 const heroBodyPx = () => Math.max(300, window.innerHeight * 0.44);

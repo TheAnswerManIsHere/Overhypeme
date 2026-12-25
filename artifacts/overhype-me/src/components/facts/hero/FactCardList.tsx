@@ -18,6 +18,8 @@ const BAR_GAP_PX = 8;
 const REST_GAP_PX = 12;
 const LIST_GAP_PX = 16;
 const PEEK_PX = 16;
+/** On a short screen, just enough under a card for its buttons to be clear of the page's sign. */
+const SIGN_CLEAR_PX = 24;
 
 /** Any page of the site: its own bars, which stay, and content of its own above and below the list. */
 const ORDINARY_PAGE: CardPage = {
@@ -52,7 +54,7 @@ export function FactCardList({ facts, oneAtATime = false, sign = true }: {
     const measure = () => {
       if (pageZoomed()) return;
       // Below a card its buttons keep clear of the sign, which the next card's edge is behind.
-      const spare = (isShortScreen() ? BAR_GAP_PX : REST_GAP_PX) + LIST_GAP_PX + (isShortScreen() ? 4 : PEEK_PX);
+      const spare = REST_GAP_PX + (isShortScreen() ? SIGN_CLEAR_PX : LIST_GAP_PX + PEEK_PX);
       const room = window.innerHeight - topBarsHeight() - footHeight() - spare;
       setRoom(Math.max(0, room));
     };
