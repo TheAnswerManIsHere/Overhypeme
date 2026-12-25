@@ -257,6 +257,9 @@ How it runs here:
   from a paid copy. A spec that
   needs any other stack (the enforced-CSP site) first gets that stack
   added to the shard.
+- **One browser test per distinct behaviour the user sees.** Permutations of
+  data, limits and copy go in request-level tests through the same fixture,
+  where the item can be observed there.
 - **The canary** (`e2e/acceptance/canary.spec.ts`) is permanent. It keeps
   the job non-empty, and carries the lock hash, while no feature has a
   manifest. It maps to no plan item.

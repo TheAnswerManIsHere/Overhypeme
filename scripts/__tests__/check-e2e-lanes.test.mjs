@@ -19,6 +19,7 @@ const world = (over = {}) => ({
   files: ["a.spec.ts", "b.spec.ts", "photo.spec.ts"],
   scripts: { "e2e:smoke": "node e2e/run-job.mjs smoke", "e2e:storage": "node e2e/run-job.mjs storage" },
   workflow: "      - run: E2E_BASE_URL=x pnpm --filter @workspace/overhype-me run e2e:smoke\n",
+  before: ["a.spec.ts", "b.spec.ts", "photo.spec.ts"],
   ...over,
 });
 
@@ -43,6 +44,22 @@ test("an entry with no file, a bad lane, no reason and no job are each refused",
   assert.ok(found.includes("b.spec.ts: give the reason for its lane in words"));
   assert.ok(found.includes("photo.spec.ts is in no job, so nothing would run it"));
   assert.ok(found.includes("job storage runs no spec"));
+});
+
+test("a spec added since says why it needs a browser; an older one need not; one that is gone leaves the list", () => {
+  const files = ["a.spec.ts", "b.spec.ts", "photo.spec.ts", "new.spec.ts"];
+  const l = lanes();
+  l.specs["new.spec.ts"] = { lane: "parallel", reason: "reads only its own records", jobs: ["smoke"] };
+  const refused = ['new.spec.ts: say in "browserBecause" what a cheaper test could not show, or that it only makes requests (docs/tests/TESTING.md)'];
+  assert.deepEqual(problems(l, world({ files })), refused);
+  l.specs["new.spec.ts"].browserBecause = "layout";
+  assert.deepEqual(problems(l, world({ files })), refused);
+  l.specs["new.spec.ts"].browserBecause = "Only a real browser lays the sheet out under the phone's keyboard.";
+  assert.deepEqual(problems(l, world({ files })), []);
+  const { "a.spec.ts": _gone, ...rest } = lanes().specs;
+  assert.deepEqual(problems({ ...lanes(), specs: rest }, world({ files: files.slice(1, 3) })), [
+    'a.spec.ts is gone: take it off the list of specs older than "browserBecause"',
+  ]);
 });
 
 test("an undeclared job is refused", () => {

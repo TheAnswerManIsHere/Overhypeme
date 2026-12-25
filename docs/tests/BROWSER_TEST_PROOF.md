@@ -1429,7 +1429,8 @@ being there being enough.
 | The billing controls, and an admin on no list | a grant, a revoke, or the test-purchase switch that does nothing or is not kept; a re-check that never ends; an admin listed |
 
 "End this record" is not tried, nor a re-check that puts something right: both need a
-Stripe account, and this stack has none.
+Stripe account declared on the server, and this stack declares none. The member needs
+none of their own.
 
 **PI-6's $10.50** still passes here with a stop that comes only above $10, or
 already at $5. Three versions that changed the test were refused. The server's own
