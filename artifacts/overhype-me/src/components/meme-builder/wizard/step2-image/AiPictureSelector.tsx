@@ -61,7 +61,8 @@ export function AiPictureSelector({ factId, selectedAiImageId, onPicture, drawnO
 
   const empty = !finishedQuery.isPending && !finishedQuery.isError && finished.length === 0 && drawing.length === 0;
 
-  if (drawnOnly && finished.length === 0) return null;
+  // Nothing to reuse, or not known yet: the drawing page shows no list. A failed read still says so, with its retry.
+  if (drawnOnly && finished.length === 0 && !finishedQuery.isError) return null;
   return (
     <div className="space-y-3" data-testid="overhypes-tab">
       {finishedQuery.isPending && <p className="text-sm text-muted-foreground"><BusyLabel>Loading your AI Images…</BusyLabel></p>}
@@ -103,7 +104,7 @@ export function AiPictureSelector({ factId, selectedAiImageId, onPicture, drawnO
                   type="button"
                   aria-pressed={used}
                   aria-label={used ? "Used as your background" : "Use this AI Image"}
-                  onClick={() => onPicture({ aiImageId: f.id, imageUrl: url, slug: f.slug })}
+                  onClick={() => onPicture({ aiImageId: f.id, imageUrl: url, slug: f.permalinkSlug })}
                   className={`relative rounded border-2 ${used ? "border-primary" : "border-transparent"}`}
                 >
                   {/* The whole picture, never cropped (Phase 17, increment 4). */}
