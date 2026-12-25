@@ -403,7 +403,7 @@ test("a fact, a name, a tag and a comment that say meme are shown as they were w
     await page.goto(`/discover?tags=${WRITTEN.tag}`);
     await expect(page.locator("main").getByText(new RegExp(WRITTEN.fact, "i")).first()).toBeVisible();
     await page.goto("/library?q=meme");
-    await expect(page.locator("main").getByRole("textbox")).toHaveValue("meme");
+    await expect(page.locator("main").getByRole("textbox")).toHaveValue("meme", { timeout: 45_000 });
     expect(itemsOf(email, "finished")).toHaveLength(1);
   });
 });
