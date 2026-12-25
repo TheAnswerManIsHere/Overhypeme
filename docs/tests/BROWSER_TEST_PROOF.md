@@ -1556,6 +1556,11 @@ tap that is ignored only while sound is on pass, so both stay.
 No limit is longer than it was. Two are shorter: "none is up" and "the line is
 gone".
 
+**One test needed more time** (2026-12-25, Issue #2355). "Asking about motion" draws
+some 640 frames one by one. In 34 CI runs it took 25 seconds to 2.4 minutes, 90
+seconds in the middle, and twice ran out of its 150 seconds on a healthy build. The
+whole test now has 300. Nothing it checks changed.
+
 ### Email links, `verifyLinkSignsIn`, `cancelEmailChange`, `newestEmailChangeLink` (2026-12-24): 31 tests stay as 29
 
 Three locked files. 68 faults, each run against its file's old tests and its new

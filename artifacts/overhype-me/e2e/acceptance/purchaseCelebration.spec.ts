@@ -541,7 +541,8 @@ test("a tap in the invited moment brings Legendary's finale, and so its end, for
 });
 
 test("Legendary asks about motion on the first touch and stops its story while the phone asks; a pack never asks", async ({ browser }) => {
-  test.setTimeout(150_000);
+  // Some 640 frames, each drawn on the CPU: past two and a half minutes on a slow runner (Issue #2355). The story is counted in frames here, never in seconds.
+  test.setTimeout(300_000);
   const { page } = await buyer(browser, "cel-motion", { tiltPrompt: true, stepped: true });
   await page.goto(searched);
   await obligation("PI-11", async () => {
