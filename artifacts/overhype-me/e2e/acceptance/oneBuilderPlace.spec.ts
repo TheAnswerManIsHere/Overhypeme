@@ -85,7 +85,7 @@ test("a picture drawn in another shape, cropped and slow to load, still opens an
     // Pressed the moment it can be, with nothing touched.
     await expect(save(page)).toBeEnabled({ timeout: 40_000 });
     await saveIt(page);
-    await page.unroute("**/*");
+    await page.unrouteAll({ behavior: "wait" });
     expectClear(await savedInk(page, [onCanvas]), "the saved Overhype");
   });
 });
@@ -308,7 +308,7 @@ test("a member's own photo is never looked at, and its caption opens as today", 
 for (const [kept, fields] of [["a size alone", ["fontSize"]], ["positions alone", ["topY", "bottomY"]], ["a size and positions", ["fontSize", "topY", "bottomY"]]] as const) {
   test(`an unfinished caption that kept ${kept} opens and saves with it`, async ({ browser }) => {
     // Where the star is would move a caption that is nobody's yet.
-    const { page, email, image } = await pictured(browser, `kept${fields.length}${fields[0]}`, TEXT, { boxes: [band("star", 0.3, 0.6)] });
+    const { page, email, image } = await pictured(browser, `kept${fields.length}${fields[0].toLowerCase()}`, TEXT, { boxes: [band("star", 0.3, 0.6)] });
     await toCaption(page);
     await press(page, CONTROLS.size, "ArrowLeft", 9);
     await press(page, CONTROLS.top, "ArrowRight", 9);

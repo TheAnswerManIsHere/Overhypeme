@@ -109,7 +109,7 @@ function lookFor(request: unknown): { mark: string | null; look: ScriptedLook } 
 
 /** The answer in the shape the look's schema asks the model for. */
 const asLayoutAnswer = (boxes: LookBox[]): string =>
-  JSON.stringify({ boxes: boxes.map((b) => ({ kind: b.kind, left: b.x, top: b.y, right: b.x + b.w, bottom: b.y + b.h })) });
+  JSON.stringify({ items: boxes.map((b) => ({ kind: b.kind === "star" ? "star_head" : b.kind, box_2d: [b.y, b.x, b.y + b.h, b.x + b.w].map((n) => n * 1000) })) });
 
 let photoChecks = 0;
 let looks = 0;
