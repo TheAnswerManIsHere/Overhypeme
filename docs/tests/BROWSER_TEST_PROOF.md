@@ -1424,11 +1424,12 @@ being there being enough.
 
 | Test | What it notices |
 |---|---|
-| 20 Max its a month | the count not said, or wrong; the 20th refused; a 21st taken; places that come back on another day than the membership month's |
-| 20 and 200 photos a day | either limit lower or higher; a day that lasts a week |
-| The billing controls, and an admin on no list | a grant, a revoke, the test-purchase switch or the re-check that does nothing or is not kept; an admin listed |
+| 20 Max its a month | the count not said, or wrong; the 20th refused; a 21st taken; places that come back on another day than the membership month's, or never |
+| 20 and 200 photos a day | either limit lower or higher; a day that lasts a week; photos still refused once it is over |
+| The billing controls, and an admin on no list | a grant, a revoke, or the test-purchase switch that does nothing or is not kept; a re-check that never ends; an admin listed |
 
-"End this record" is not tried: it needs a Stripe account, and this stack has none.
+"End this record" is not tried, nor a re-check that puts something right: both need a
+Stripe account, and this stack has none.
 
 **PI-6's $10.50** still passes here with a stop that comes only above $10, or
 already at $5. Three versions that changed the test were refused. The server's own

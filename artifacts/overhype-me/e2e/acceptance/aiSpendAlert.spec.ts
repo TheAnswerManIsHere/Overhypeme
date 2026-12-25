@@ -509,6 +509,14 @@ test("a member's 20 Max its a month are counted down in front of them, the 20th 
     const nextMonth = sql(`SELECT to_char(min(starts), 'YYYY-MM-DD"T"HH24:MI:SS".000Z"') FROM users, generate_series(1, 1200) k,
       LATERAL (SELECT date_trunc('day', legendary_since AT TIME ZONE 'utc') + make_interval(months => k) AS starts) m WHERE id = :'id' AND starts > now() AT TIME ZONE 'utc';`, { id: userId(email) });
     expect(await past.json()).toMatchObject({ reason: "over_limit", renewsAt: nextMonth });
+
+    // The next membership month: the 20 taken are the last month's, and this month's can be used.
+    sql(`UPDATE users SET legendary_since = legendary_since - interval '1 month' WHERE id = :'id';
+         UPDATE picture_enlargements SET period_ref = (SELECT to_char(legendary_since AT TIME ZONE 'utc', '"month:"YYYY-MM-DD"T"HH24:MI:SS.MS"Z:0"') FROM users WHERE id = :'id') WHERE user_id = :'id';`, { id: userId(email) });
+    await page.reload();
+    await expect(page.getByTestId("overhype-max-it-allowance")).toHaveText("20 of 20 left this month.", SOON);
+    await maxIt(page);
+    await expect(page.getByTestId("overhype-max-it-done"), "the new month's first").toBeVisible(SOON);
   });
 });
 
@@ -533,6 +541,11 @@ test("20 photos a day are taken from a free account and 200 from a Legendary one
     expect(sql("UPDATE rate_limit_counters SET count = 199 WHERE key_raw LIKE 'rl|upload-photo-daily|%|uid:' || :'id' || '|%' RETURNING count;", { id: userId(legendaryEmail) })).toBe("199");
     expect((await uploadPhoto(page)).status, "the 200th photo").toBe(200);
     await refusedForTheDay(page, 200, "and not the 201st");
+    // Once each day is over, photos are taken again.
+    for (const [from, email] of [[freePage, freeEmail], [page, legendaryEmail]] as const) {
+      sql("UPDATE rate_limit_counters SET expires_at = now() - interval '1 second' WHERE key_raw LIKE 'rl|upload-photo-daily|%|uid:' || :'id' || '|%';", { id: userId(email) });
+      for (const n of [1, 2]) expect((await uploadPhoto(from)).status, `photo ${n} of the next day`).toBe(200);
+    }
   });
 });
 
@@ -562,7 +575,9 @@ async function otherBillingControlsWork(david: Page, id: string): Promise<void> 
   const recheck = david.waitForResponse((r) => r.request().method() === "POST" && r.url().endsWith(`/${id}/stripe-recheck`));
   await david.getByTestId("member-stripe-recheck-start").click(SOON);
   expect((await recheck).status(), "the re-check against Stripe starts").toBe(202);
-  await expect(david.getByTestId("member-stripe-recheck-state")).toContainText(/Waiting to start|Reading Stripe|Finished|Could not finish/, SOON);
+  // It runs to its end. With no Stripe account declared on this stack, that end is to say so and put nothing right.
+  await expect(david.getByTestId("member-stripe-recheck-state")).toContainText("Finished", { timeout: 30_000 });
+  await expect(david.getByText(/Not everything could be read, so nothing was put right: .*Stripe account/)).toBeVisible(SOON);
 }
 
 test("the member sheet's other billing controls each still work, and an admin's own spending is on no list", async ({ browser }) => {
