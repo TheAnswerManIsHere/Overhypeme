@@ -166,6 +166,20 @@
         "acceptance-auth"
       ]
     },
+    "acceptance/oneBuilder.spec.ts": {
+      "lane": "parallel",
+      "reason": "Every test makes its own members, facts and pictures on the purchase acceptance server, as the other purchase specs do.",
+      "jobs": [
+        "acceptance-purchase"
+      ]
+    },
+    "acceptance/oneBuilderRefused.spec.ts": {
+      "lane": "serial",
+      "reason": "Sets the AI's answers for the whole stack and starts each test on a new day, as the spending tests do.",
+      "jobs": [
+        "acceptance-spend"
+      ]
+    },
     "acceptance/purchaseCelebration.spec.ts": {
       "lane": "parallel",
       "reason": "Each test prepares its own accounts with unique addresses in the stack's own database and buys with its own sessions; nothing it writes is shared.",
