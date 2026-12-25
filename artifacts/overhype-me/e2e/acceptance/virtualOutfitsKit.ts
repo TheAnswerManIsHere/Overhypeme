@@ -42,6 +42,8 @@ export const outfitsShown = (page: Page): Locator =>
 /** Open the step if it is folded. */
 export async function unfold(page: Page): Promise<void> {
   await expect(step(page)).toBeVisible(SOON);
+  // Neither is there until the photo has been read.
+  await expect(row(page).or(choice(page, DEFAULT)).first()).toBeVisible(DRAWN);
   if (await row(page).count() && await row(page).getAttribute("aria-expanded") === "false") await row(page).click();
   await expect(choice(page, DEFAULT)).toBeVisible(SOON);
 }
