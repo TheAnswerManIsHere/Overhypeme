@@ -1,7 +1,6 @@
 import { HighlightedFactText } from "@/components/facts/HighlightedFactText";
 import type { GagOption } from "./pictureApi";
 import { StepHeading } from "./StepHeading";
-import { cn } from "@/lib/utils";
 
 /**
  * "Fact Visualizations" (plan PLAN_PHASE7_OVERHYPES.md §6): each gag
@@ -16,10 +15,10 @@ import { cn } from "@/lib/utils";
  */
 
 /** An example, whole, with a small EXAMPLE band over its foot: drawn on the page, never into the file. */
-export function BandedExample({ src, alt, imageClassName = "w-full" }: { src: string; alt: string; imageClassName?: string }) {
+function BandedExample({ src, alt }: { src: string; alt: string }) {
   return (
     <span className="relative block overflow-hidden rounded">
-      <img src={src} alt={alt} className={cn("block h-auto", imageClassName)} loading="lazy" />
+      <img src={src} alt={alt} className="block h-auto w-full" loading="lazy" />
       <span aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 bg-black/75 text-center font-display text-[9px] font-bold leading-[12px] tracking-widest text-white">
         EXAMPLE
       </span>

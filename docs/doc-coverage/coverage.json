@@ -487,7 +487,10 @@
         "artifacts/overhype-me/src/components/facts/FactActionCluster.tsx",
         "artifacts/overhype-me/src/components/overhype-builder/wizard/step2-image/Step2Image.tsx",
         "artifacts/overhype-me/src/components/overhype-builder/wizard/step2-image/LockedPreview.tsx",
-        "artifacts/api-server/src/routes/overhypes.ts#POST /overhypes"
+        "artifacts/api-server/src/routes/overhypes.ts#POST /overhypes",
+        "artifacts/overhype-me/src/components/ai-picture/OwnPhotoWay.tsx",
+        "artifacts/overhype-me/src/components/making/photoStart.ts",
+        "artifacts/api-server/src/lib/createOverhypeRecord.ts#createOverhypeRecord"
       ]
     },
     "help/making-overhypes.md#What can I do on an Overhype's page?": {
@@ -544,7 +547,8 @@
         "artifacts/overhype-me/src/components/ai-picture/FriendPhotoUpload.tsx",
         "artifacts/api-server/src/lib/memberPictures/friendPhoto.ts",
         "artifacts/api-server/src/lib/memberPictures/command.ts#requestMemberPicture",
-        "artifacts/api-server/src/routes/memberPictures.ts#POST /member-pictures/photo-check"
+        "artifacts/api-server/src/routes/memberPictures.ts#POST /member-pictures/photo-check",
+        "artifacts/api-server/src/lib/createOverhypeRecord.ts#createOverhypeRecord"
       ]
     },
     "help/ai-images.md#What is \"Max it\"?": {
@@ -581,7 +585,8 @@
         "artifacts/overhype-me/src/components/ai-picture/GagOptions.tsx",
         "artifacts/overhype-me/src/components/ai-picture/StylePicker.tsx",
         "artifacts/api-server/src/routes/memberPictures.ts#POST /facts/:factId/member-pictures",
-        "artifacts/api-server/src/routes/memberPictures.ts#GET /facts/:factId/picture-options"
+        "artifacts/api-server/src/routes/memberPictures.ts#GET /facts/:factId/picture-options",
+        "artifacts/overhype-me/src/components/ai-picture/OwnPhotoWay.tsx"
       ]
     },
     "help/ai-images.md#How do I wear an outfit?": {
@@ -601,7 +606,7 @@
         "artifacts/api-server/src/lib/credits/ledger.ts#applyAdminAdjustment"
       ]
     },
-    "help/ai-images.md#What are Fact Visual Interpretations?": {
+    "help/ai-images.md#What are Fact Visualizations?": {
       "covers": [
         "artifacts/overhype-me/src/components/ai-picture/GagOptions.tsx",
         "artifacts/api-server/src/routes/memberPictures.ts#GET /facts/:factId/picture-options"

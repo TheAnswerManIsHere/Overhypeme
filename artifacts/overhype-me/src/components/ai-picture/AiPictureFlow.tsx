@@ -64,7 +64,7 @@ import {
 import { BusyLabel } from "@/components/ui/BusyLabel";
 import { HelpTip } from "@/components/help/HelpTip";
 import { failureCopy, failureOf, readFailure } from "@/lib/failure-copy";
-import { friendPhotoFor, letUploadGo, useIsUploading } from "@/lib/uploadsUnderWay";
+import { aiImagePhotoFor, friendPhotoFor, letUploadGo, useIsUploading } from "@/lib/uploadsUnderWay";
 
 /** The Layout step's three fixed examples (plan PLAN_LAYOUT_STEP.md). */
 const AI_IMAGE_LAYOUT_EXAMPLES = layoutExamples("ai-image");
@@ -248,9 +248,8 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
   const [upgrade, setUpgrade] = useState<{ context: UpgradeModalContext; headline?: string; spot?: string } | null>(null);
   const [activeId, setActiveId] = useState<number | null>(initialAttemptId);
   const [submitting, setSubmitting] = useState(false);
-  // Make it was refused because this account's AI work is stopped, so their own photo is the way on.
-  const [aiRefused, setAiRefused] = useState(false);
-  const [submitError, setSubmitError] = useState<string | null>(start.request ? UNSURE : null);
+  // `aiStopped`: refused because this account's AI work is stopped, so their own photo is the way on.
+  const [submitError, setSubmitError] = useState<{ text: string; aiStopped?: boolean } | null>(start.request ? { text: UNSURE } : null);
   // One request per confirmation, id and parameters together: a retried
   // request is the same AI Image, never a second credit, until the server answers.
   const pending = useRef<AiImageRequest | null>(start.request);
@@ -367,7 +366,7 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
   // The tick is a change to another tab's work too, unless that is waiting on a request, which is only ever sent again as it is.
   const partFromBorrowed = useRef(() => {});
   // What a failed press says is brought into view, wherever the member had scrolled to.
-  const shownError = useShownWhenSaid(submitError);
+  const shownError = useShownWhenSaid(submitError?.text ?? null);
   const shownSize = useShownWhenSaid(sizeRefusal);
   const consent = consentFor !== null && who === "someone" && consentFor.photo === uploadKey && consentFor.name === friendName && consentFor.kind === subject && consentFor.version === tick?.version;
   const setConsent = (ticked: boolean) => {
@@ -601,7 +600,7 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
   });
   const typicalMs = typical.isSuccess ? typical.data?.medianMs ?? null : null;
   // The photo they chose, while it is still on its way.
-  const uploading = useIsUploading(someone ? friendPhotoFor(factId) : `aiImage.${factId}`);
+  const uploading = useIsUploading(someone ? friendPhotoFor(factId) : aiImagePhotoFor(factId));
   // The steps are numbered in the order they show: the visualizations step only shows when there is something to see.
   const visuals = gags?.length ? gags : null;
   const steps = ["who", ...(visuals ? ["gag"] : []), "style", ...(outfits.length > 0 ? ["outfit"] : []), "shape", "watermark", "make"] as const;
@@ -635,7 +634,6 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
     if (!pending.current && (blocker || !uploadKey || !subject)) return;
     setSubmitting(true);
     setSubmitError(null);
-    setAiRefused(false);
     setSizeRefusal(null);
     // Whether it was sent before, so that a refusal now says nothing about the first time.
     const again = pending.current !== null;
@@ -694,14 +692,12 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
         // A refusal is final for this confirmation: the next try is a new request.
         pending.current = null;
         setUnconfirmed(false);
-        // No Hypium left after all, spent elsewhere: the balance is read again, and the offer follows from it.
-        if (failure.code === "no_credit") void queryClient.invalidateQueries({ queryKey: pictureKeys.options(factId) });
-        setAiRefused(isAiAccountRefusal(failure.code));
-        setSubmitError(failureCopy(failure, { fallback: "We couldn't start your AI Image. Try again." }));
+        setSubmitError({ text: failureCopy(failure, { fallback: "We couldn't start your AI Image. Try again." }), aiStopped: isAiAccountRefusal(failure.code) });
         // A members-only look (L1) or outfit (Issue #2281) refused: the offer naming it opens, and what is offered is read again.
         if (failure.code === "look_members_only") setUpgrade({ context: "look-ai-image", headline: chosenLook ? lookOfferHeadline(chosenLook.label) : undefined });
         if (failure.code === "outfit_members_only") offerOutfits(outfit);
-        if (["look_members_only", "outfit_members_only", "outfit_unavailable"].includes(failure.code ?? "")) void queryClient.invalidateQueries({ queryKey: pictureKeys.options(factId) });
+        // With no Hypium left after all, spent elsewhere, the balance is, and the offer follows from it.
+        if (["no_credit", "look_members_only", "outfit_members_only", "outfit_unavailable"].includes(failure.code ?? "")) void queryClient.invalidateQueries({ queryKey: pictureKeys.options(factId) });
         return;
       }
       // Refused before it was looked at, because the site is in maintenance, which says so by itself: nothing started.
@@ -712,7 +708,7 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
       }
       if (!res.ok || !body?.picture) {
         // A server error or an unreadable answer may still have started it: keep the request.
-        setSubmitError(UNSURE);
+        setSubmitError({ text: UNSURE });
         setUnconfirmed(true);
         return;
       }
@@ -725,7 +721,7 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
     } catch {
       if (!onScreen()) return;
       // A lost response keeps the same request: trying again cannot spend twice.
-      setSubmitError(UNSURE);
+      setSubmitError({ text: UNSURE });
       setUnconfirmed(true);
     } finally {
       setSubmitting(false);
@@ -736,7 +732,6 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
     // The choices stay; the cost and the balance are read again.
     setActiveId(null);
     setSubmitError(null);
-    setAiRefused(false);
     pending.current = null;
     setUnconfirmed(false);
     // A new AI Image needs its own confirmation (plan PLAN_OVERHYPE_WHO.md, intent 3).
@@ -749,6 +744,9 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
   // Where Make it was, Continue takes its place once the picture is drawn.
   const [foot, setFoot] = useState<HTMLElement | null>(null);
   const loadFailed = options.isError || looks.isError;
+
+  // Read as the form appears: coming back from the photo builder shows it afresh.
+  const unfinished = useMemo(() => (showingForm ? unfinishedPhotoOverhype(userId, factId) : null), [showingForm, userId, factId]);
 
   // The options say there is nothing to draw (the fact page's flag can be a
   // moment older): the same not-ready answer, unless an AI Image is already
@@ -768,8 +766,7 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
     about: someone || isPet ? { name: drawn.name, pronouns: drawn.pronouns } : null,
     shape,
   });
-  const unfinished = showingForm ? unfinishedPhotoOverhype(userId, factId) : null;
-  const mayStart = (wayAt !== "make" || outOfHypium || aiRefused) && !unconfirmed && !awaitingWho
+  const mayStart = (wayAt !== "make" || outOfHypium || submitError?.aiStopped) && !unconfirmed && !awaitingWho
     && !(unfinished && sameStart(carried, unfinished));
   const ownPhoto = <OwnPhotoWay uploading={uploading} onStart={mayStart ? () => onMakeOverhype(carried) : null} onContinue={unfinished ? () => onMakeOverhype() : null} />;
 
@@ -900,7 +897,7 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
                 </div>
                 <MyImagePicker
                   key="someone"
-                  photoFor={`aiImage.${factId}`}
+                  photoFor={aiImagePhotoFor(factId)}
                   forAi={{ refused }}
                   initialTab={photoTab}
                   onTabChange={setPhotoTab}
@@ -930,7 +927,7 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
             ) : (
               <MyImagePicker
                 key="me"
-                photoFor={`aiImage.${factId}`}
+                photoFor={aiImagePhotoFor(factId)}
                 forAi={{ refused }}
                 initialTab={photoTab}
                 onTabChange={setPhotoTab}
@@ -1054,11 +1051,11 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
                 <HelpTip passage="ai-images#why-do-i-have-to-tick-a-permission-box" label="the permission box" className="mt-0.5" />
               </label>
             )}
-            {submitError && <p ref={shownError} role="alert" className="text-sm text-destructive">{submitError}</p>}
+            {submitError && <p ref={shownError} role="alert" className="text-sm text-destructive">{submitError.text}</p>}
             {arriving && <p role="status" className="rounded-md border border-primary/40 bg-primary/5 p-3 text-sm" data-testid="hypium-arriving">{ON_ITS_WAY}</p>}
             {/* Out of credits: buy more, or Legendary which includes them (launch Phase 7, increment 4; Phase 17, increment 5). */}
-            {outOfHypium && <OutOfCreditsOffer>{wayAt === "make" && ownPhoto}</OutOfCreditsOffer>}
-            {!outOfHypium && wayAt === "make" && ownPhoto}
+            {outOfHypium && <OutOfCreditsOffer />}
+            {wayAt === "make" && ownPhoto}
           </section>
         </>
       )}

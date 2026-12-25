@@ -475,8 +475,13 @@ specifics (they live in code beside the logic):
   consent (migration 0204 stripped existing ones).
 - **Search exclusion**: `memberPictures/searchExclusion.ts` sets
   `X-Robots-Tag` on a Someone Else AI Image's page data, picture and preview
-  card and on any Overhype embedding one; the edge worker keeps the origin's
-  header, cached copies included.
+  card and on any Overhype embedding one, or made on a friend's new photo; the
+  edge worker keeps the origin's header, cached copies included.
+- **A friend's new photo also backs an Overhype** made on the photo itself
+  (David, 2026-12-25). `createOverhypeRecord.ts` is the one place that admits
+  it, only while it is open, and never one a takedown refused. It is still
+  unlisted, unusable anywhere else, and cleaned on the same schedule; the
+  Overhype is baked into its own file first.
 
 ## Relationship to content-quality review
 

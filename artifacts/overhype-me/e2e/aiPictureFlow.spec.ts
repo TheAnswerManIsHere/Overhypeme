@@ -36,10 +36,10 @@ test("fact page → Overhype me → Continue: the builder opens on the picture j
   await expect(page.getByRole("heading", { name: "Overhype Me" })).toBeVisible();
   await expect(page.getByText(/back to your (meme|overhype)/i)).toHaveCount(0);
 
-  // The photo's stored check: a pet. No person-or-pet question; one gag, with no example yet, so no visualizations to see.
+  // The photo's stored check: a pet. No person-or-pet question; one gag, with no example yet, so its card shows its words, already picked.
   await expect(page.getByText("Pet detected! So cute - Now tell us their name so we can Overhype them.")).toBeVisible();
   await expect(page.getByText(/who's in the picture/i)).toHaveCount(0);
-  await expect(page.getByText("Fact Visualizations")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Visualization 1" })).toHaveAttribute("aria-pressed", "true");
   await expect(page.getByTestId("ai-picture-fact")).toHaveText("Your pet out-lifted the forklift.");
   await page.getByTestId("ai-picture-pet-name").fill("Rex");
   await expect(page.getByTestId("ai-picture-image-name")).toHaveCount(0);

@@ -5,7 +5,7 @@
 import { FRIEND_PRONOUNS_DEFAULT } from "@/lib/pronouns";
 import { draftToOpen } from "@/lib/makingDrafts";
 import type { MyImageSource } from "@/components/overhype-builder/types";
-import type { OverhypeDraft } from "@/components/overhype-builder/wizard/state/wizardStorage";
+import { onPhoto, type OverhypeDraft } from "@/components/overhype-builder/wizard/state/wizardStorage";
 
 /** The choices a photo Overhype starts with. */
 export type PhotoStart = Pick<OverhypeDraft, "source" | "sourceGone" | "photoTab" | "aspectRatio" | "captionWho" | "friendName" | "friendPronouns">;
@@ -18,8 +18,6 @@ export function photoStart(o: { photo: MyImageSource | null; photoGone: boolean;
     ...(o.about ? { captionWho: "someone", friendName: o.about.name, friendPronouns: o.about.pronouns } : { captionWho: "me" }),
   };
 }
-
-const onPhoto = (d: OverhypeDraft): boolean => d.source?.kind !== "ai-picture";
 
 /** The unfinished photo Overhype the photo builder would open on this fact. */
 export function unfinishedPhotoOverhype(userId: string | null | undefined, factId: string): OverhypeDraft | null {

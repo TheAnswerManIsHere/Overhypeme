@@ -14,7 +14,8 @@
  */
 
 import { factPublicForWrite } from "./factWriteGuard";
-import { admitFriendPhoto, FriendPhotoUnavailableError, friendPhotoState } from "./memberPictures/friendPhoto";
+import { admitFriendPhoto, FriendPhotoUnavailableError } from "./memberPictures/friendPhoto";
+import { isRefusedPhoto, PHOTO_REFUSED } from "./memberPictures/someoneElse";
 import { isSomeoneAiImage } from "./memberPictures/searchExclusion";
 import { PROFILE_PHOTO_HIDDEN, SOURCE_HIDDEN, factPublic, isRestricted } from "./reports/restrictions";
 import { admitOverhype, alertAdmitted, enterCopyBoundary, type AdmittedCopy } from "./reports/copyMatching";
@@ -209,14 +210,16 @@ export async function createOverhypeRecord(
   // bake below outlives it. Every other use still refuses it (`userOwnsUpload`).
   let friendsPhoto = false;
   if (imageSource.type === "upload" && !(await userOwnsUpload(imageSource.uploadKey, userId))) {
-    friendsPhoto = (await friendPhotoState(imageSource.uploadKey, userId)) !== null;
-    if (!friendsPhoto) throw new CreateOverhypeError(403, { error: "upload_not_owned" });
     try {
       await admitFriendPhoto(imageSource.uploadKey, userId);
     } catch (err) {
       if (!(err instanceof FriendPhotoUnavailableError)) throw err;
+      if (err.reason === "not_friend_photo") throw new CreateOverhypeError(403, { error: "upload_not_owned" });
       throw new CreateOverhypeError(410, { error: "friend_photo_closed", code: "friend_photo_closed", message: "That photo of them has been deleted, as every new photo of a friend is. Upload it again to make this Overhype." });
     }
+    // Taken down when the person in it reported it: refused here as for an AI Image of them.
+    if (await isRefusedPhoto(imageSource.uploadKey)) throw new CreateOverhypeError(422, { ...PHOTO_REFUSED });
+    friendsPhoto = true;
   }
   // An AI picture must be one of the saver's own live pictures of this fact,
   // checked here on its own terms: it never passes as an upload, and an

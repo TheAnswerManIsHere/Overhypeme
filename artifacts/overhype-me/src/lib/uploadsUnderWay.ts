@@ -8,6 +8,7 @@ interface UnderWay { answer: Promise<unknown>; heldBy: symbol }
 
 /** What a photo is for (`photoFor`), where one place uploads it and another can choose something else. */
 export const overhypePhotoFor = (factId: string): string => `overhype.${factId}`;
+export const aiImagePhotoFor = (factId: string): string => `aiImage.${factId}`;
 export const friendPhotoFor = (factId: string): string => `friend.${factId}`;
 
 /** By what the photo is for. */

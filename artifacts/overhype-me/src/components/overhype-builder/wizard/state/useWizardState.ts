@@ -9,7 +9,7 @@ import { registerWork } from "@/lib/leavingWork";
 import { finishDraft, newestDraft, openDraft, readDraft, saveDraft } from "@/lib/makingDrafts";
 import { FRIEND_PRONOUNS_DEFAULT } from "@/lib/pronouns";
 import { broughtAlong, spendPhotoStart } from "@/components/making/photoStart";
-import { isOverhypeWork, type OverhypeDraft, type OpeningPicture } from "./wizardStorage";
+import { isOverhypeWork, onPhoto, type OverhypeDraft, type OpeningPicture } from "./wizardStorage";
 
 export interface WizardRuntimeState extends OverhypeDraft {
   /** The caption's name and pronouns, as drawn: worked out from who it is about, so never kept. */
@@ -86,7 +86,7 @@ export function useWizardState({ factId: fact, userId, initialName, initialProno
     const brought = picture ? null : broughtAlong(userId, fact);
     if (brought) return { id: null, borrowed: null, older: null, state: { ...base, ...brought }, restored: false };
     // The photo builder never opens a caption on an AI Image: one kept among this fact's photo work waits for its picture.
-    const kept = userId ? openDraft<OverhypeDraft>("overhype", userId, factId, (d) => !!picture || d.source?.kind !== "ai-picture") : null;
+    const kept = userId ? openDraft<OverhypeDraft>("overhype", userId, factId, (d) => !!picture || onPhoto(d)) : null;
     const older = userId && picture && !kept ? keptBefore(userId, fact, picture) : null;
     const state: WizardRuntimeState = { ...base, ...(kept?.data ?? older?.data) };
     return {
