@@ -188,7 +188,7 @@ test.describe("on a phone, by touch", () => {
   test("a landscape or square picture is whole under the fact, and the card rests whole with the next in sight, on a short phone with the strip", async ({ page }) => {
     const size = { width: 375, height: 667 };
     await returning(page);
-    await open(page, size, { shapes: { 9100: "square", 9101: "landscape" } });
+    await open(page, size, { shapes: { 9100: "square", 9101: "landscape", 9102: "square" } });
     await expect(page.getByTestId("returning-strip")).toBeVisible();
     /** Whole, across the card, between the fact and the actions, and no taller than its shape. */
     const under = async (id: number, shape: number) => {
@@ -203,8 +203,13 @@ test.describe("on a phone, by touch", () => {
       expect(await card.getByTestId("hero-picture").locator("img").evaluate((e) => getComputedStyle(e).objectFit)).toBe("contain");
       return box;
     };
-    await under(9100, 1);
-    for (const id of [9100, 9101]) { await swipe(page, size.height - 120, size.height - 260); await rests(page, id); }
+    // Under the strip the first card has too little room below its fact, so its picture is beside it, still whole (PLAN_BUTTONS_IN_VIEW.md, PI-10).
+    const first = cardOf(page, 9100);
+    await expect(first).toHaveAttribute("data-picture-side", "right");
+    expect(await first.getByTestId("hero-picture").locator("img").evaluate((e) => getComputedStyle(e).objectFit)).toBe("contain");
+    for (const id of [9100, 9101, 9102]) { await swipe(page, size.height - 120, size.height - 260); await rests(page, id); if (id === 9102) await under(id, 1); else if (id === 9101) await under(id, 16 / 9); }
+    await swipe(page, size.height - 260, size.height - 120);
+    await rests(page, 9101);
     const box = await under(9101, 16 / 9);
     const nav = (await boxOf(page.locator("[data-bottom-nav]"))).y;
     expect(box.y + box.height).toBeLessThanOrEqual(nav);
@@ -636,6 +641,35 @@ test.describe("in a short window that is not a phone's (Issue #1738)", () => {
     await page.keyboard.press("Escape");
     await go("/pricing");
     await expect(corner).toBeVisible();
+  });
+});
+
+test.describe("on a first visit", () => {
+  test.use({ storageState: { cookies: [], origins: [] } });
+  test("the first card's buttons are clear of the visitor notice and the sign on it, and dismissing it leaves the card being read where it is", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 664 });
+    await stubPublicFacts(page, { facts: FACTS });
+    await stubHeroPictures(page);
+    await seedIdentity(page);
+    await page.goto("/");
+    const notice = page.getByTestId("analytics-notice"), cards = page.getByTestId("hero-fact-card");
+    await expect(notice).toBeVisible();
+    const clear = (n: number) => cards.nth(n).getByTestId("fact-card-overhype").evaluate((el) => {
+      // The page's sign that there is more below stands on the notice, and lets taps through: only its place tells.
+      const sign = [...document.querySelectorAll('[data-scroll-cue="bottom"]')].find((e) => !e.closest("[data-scroll-frame]"))!;
+      return el.getBoundingClientRect().bottom <= sign.getBoundingClientRect().top;
+    });
+    await expect.poll(() => clear(0), { message: "the first card, as the page opens" }).toBe(true);
+    await page.keyboard.press("ArrowDown");
+    await page.waitForTimeout(800);
+    await page.keyboard.press("ArrowDown");
+    await page.waitForTimeout(800);
+    expect(await clear(2), "the third card").toBe(true);
+    const before = (await boxOf(cards.nth(2))).y;
+    await notice.getByRole("button", { name: "Got it" }).click();
+    await expect(notice).toHaveCount(0);
+    await page.waitForTimeout(400);
+    expect(Math.abs((await boxOf(cards.nth(2))).y - before)).toBeLessThan(2);
   });
 });
 

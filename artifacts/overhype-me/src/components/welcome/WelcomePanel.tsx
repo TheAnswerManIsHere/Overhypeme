@@ -17,6 +17,7 @@ import { RotateMessage } from "@/components/facts/RotateMessage";
 import { uprightScreen, useHoldTopWhile, useShowSidewaysAnyway, useSidewaysPhone } from "@/hooks/use-sideways-phone";
 import { pronounsReady } from "@/lib/pronouns";
 import { sizedPictureUrl } from "@/lib/pictureSize";
+import { StaysInView, type Foot } from "@/components/layout/StaysInView";
 import type { IdentityDraft } from "./identityDraft";
 
 /** David's two lines (Q26: 1 and 3), one picked per visit. */
@@ -57,6 +58,8 @@ export function WelcomePanel(props: {
   signInHref: string | null;
   /** The panel is the page itself, not a dialog over one: it scrolls with the window. */
   ownPage?: boolean;
+  /** The foot of the screen, where Hype me stays while its own place is out of view. */
+  foot?: Foot;
 }) {
   const { ids, draft } = props;
   const [line] = useState(() => WELCOME_LINES[Math.floor(Math.random() * WELCOME_LINES.length)]!);
@@ -137,6 +140,7 @@ export function WelcomePanel(props: {
         </div>
 
         <form
+          id="welcome-form"
           ref={formRef}
           style={{ gridArea: "form" }}
           className={`min-w-0 ${compact ? "mt-4" : "mt-6"}`}
@@ -165,14 +169,17 @@ export function WelcomePanel(props: {
           {props.error && (
             <p role="alert" className="mt-3 text-sm text-destructive" data-testid={ids.error}>{props.error}</p>
           )}
+          <StaysInView foot={props.foot ?? null} className="w-full">
           <button
             type="submit"
+            form="welcome-form"
             disabled={!canSave}
             data-testid={ids.save}
             className={`${compact ? "mt-3 h-[48px] text-base tracking-[0.1em]" : "mt-4 h-[56px] text-lg tracking-[0.15em]"} w-full rounded-[14px] bg-primary font-display font-bold uppercase text-white transition hover:brightness-110 disabled:opacity-40`}
           >
             {props.saving ? <BusyLabel>Saving…</BusyLabel> : "Hype me"}
           </button>
+          </StaysInView>
         </form>
       </section>
 

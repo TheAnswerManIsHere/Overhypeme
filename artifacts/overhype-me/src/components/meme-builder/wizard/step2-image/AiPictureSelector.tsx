@@ -20,8 +20,9 @@ import { sizedPictureUrl } from "@/lib/pictureSize";
  * the member's finished AI Images of this fact, offered as backgrounds by tap
  * and never applied on their own; ones still drawing show their state with a
  * link to the drawing page. With none, it says so and links there. Picking
- * one changes the background only, never the caption. The drawing page shows
- * the finished ones alone (`drawnOnly`), and nothing when there are none.
+ * one changes the background only, never the caption. The drawing page, and the
+ * photo step of a fact with nothing to draw, show the finished ones alone
+ * (`drawnOnly`), and nothing when there are none.
  */
 
 interface Props {

@@ -728,6 +728,8 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
     void queryClient.invalidateQueries({ queryKey: pictureKeys.options(factId) });
   };
 
+  // Where Make it was, Continue takes its place once the picture is drawn.
+  const [foot, setFoot] = useState<HTMLElement | null>(null);
   const loadFailed = options.isError || looks.isError;
 
   // The options say there is nothing to draw (the fact page's flag can be a
@@ -751,7 +753,7 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
   );
 
   return (
-    <OverhypeShell onBack={onBack} signedIn={signedIn} foot={showingForm && makeButton}>
+    <OverhypeShell onBack={onBack} signedIn={signedIn} foot={showingForm ? makeButton : holding && <div ref={setFoot} />}>
       <p className="font-display text-xl leading-snug" data-testid="ai-picture-fact">
         <HighlightedFactText template={factText} name={shownName} pronouns={drawn.pronouns} nameIsFallback={fallbackName} />
       </p>
@@ -764,7 +766,7 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
       ))}
 
       {picture && (isInFlight(picture) || holding) && (
-        <DrawingProgress key={picture.attemptId} picture={picture} readFailed={active.isError} onContinue={onContinue} />
+        <DrawingProgress key={picture.attemptId} picture={picture} readFailed={active.isError} onContinue={onContinue} foot={foot} />
       )}
 
       {picture && !isInFlight(picture) && !holding && (

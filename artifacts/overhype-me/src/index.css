@@ -351,3 +351,22 @@ body:has([data-main-buttons]) main ~ footer {
     bottom: calc(var(--foot-h) + var(--foot-notices-h));
   }
 }
+
+/* A screen outside the site's `Layout` whose page scrolls behind its one button
+   (components/layout/StaysInView.tsx): from the foot up, the notices, the
+   button when it is held there, then Help and Report a Bug. */
+body:has([data-page-foot]) [data-testid="analytics-notice"] {
+  bottom: 0;
+}
+body:has([data-page-foot]) [data-testid="auth-failed-banner"] {
+  bottom: var(--analytics-notice-h, 0px);
+}
+body:has([data-page-foot]) [data-testid="member-help-control"] {
+  bottom: calc(var(--foot-notices-h) + var(--screen-foot-h, 0px) + 16px);
+}
+body:has([data-page-foot]) #sentry-feedback {
+  --actor-inset: auto auto calc(var(--foot-notices-h) + var(--screen-foot-h, 0px)) 0;
+}
+html:has([data-page-foot]) {
+  scroll-padding-bottom: calc(var(--foot-notices-h) + var(--screen-foot-h, 0px) + 12px);
+}

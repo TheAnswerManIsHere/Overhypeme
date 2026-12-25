@@ -237,8 +237,14 @@ export function Step2Image({
   const captionFontStatus = useCaptionFont(captionFontId).status;
   const captionFontReady = captionFontStatus === "ready";
 
-  // Choosing a photo makes it the background again.
+  // Choosing a photo makes it the background again. One still uploading when they went back to their AI Image is
+  // their photo once it arrives, but the AI Image, chosen since, stays the background, on this page and in the draft.
   const handleSelfUploadImageSelect = (next: MyImageSource) => {
+    if (pickerTab === "overhypes" && aiPicture) {
+      setSelfUploadImage(next);
+      setPhotoIsDefault(false);
+      return;
+    }
     if (!mounted.current) { onLate({ source: { kind: "self-upload", image: next }, sourceIsDefault: false, sourceGone: false }); return; }
     setAiPicture(null);
     setSelfUploadImage(next);
@@ -261,6 +267,13 @@ export function Step2Image({
       setAiPicture(setAside.current);
     }
     setPickerTab(next === "photo" ? "photos" : "overhypes");
+    setChosenGone(false);
+  };
+  const aiHere = !!aiPicture || !!setAside.current;
+  const pickAiImage = (p: { aiImageId: number; imageUrl: string }) => {
+    letUploadGo(memePhotoFor(factId));
+    setAiPicture({ aiImageId: p.aiImageId, imageUrl: p.imageUrl });
+    setPickerTab("overhypes");
     setChosenGone(false);
   };
   // A background brought back that has since gone is asked for again.
@@ -369,7 +382,9 @@ export function Step2Image({
 
   const controls = (
     <>
-      <PictureSource value={pickerTab === "photos" ? "photo" : "ai"} onChange={chooseSource} drawable={drawable || !!aiPicture || !!setAside.current} alreadyDrawn={!!aiPicture || !!setAside.current} />
+      <PictureSource value={pickerTab === "photos" ? "photo" : "ai"} onChange={chooseSource} drawable={drawable || aiHere} alreadyDrawn={aiHere} />
+      {/* With nothing to draw, the AI choice is off, and the AI Images they already have of this fact are offered here. */}
+      {signedIn && !drawable && !aiHere && <AiPictureSelector factId={factId} selectedAiImageId={null} onPicture={pickAiImage} drawnOnly />}
 
       {signedIn && (
         <CaptionWhoControl
@@ -406,7 +421,7 @@ export function Step2Image({
           <AiPictureSelector
             factId={factId}
             selectedAiImageId={aiPicture?.aiImageId ?? null}
-            onPicture={(p) => { letUploadGo(memePhotoFor(factId)); setAiPicture({ aiImageId: p.aiImageId, imageUrl: p.imageUrl }); setChosenGone(false); }}
+            onPicture={pickAiImage}
           />
           {drawable && <button type="button" onClick={onDraw} className="text-sm underline" data-testid="builder-draw-new">Draw a new one, 1 Hy</button>}
         </div>
