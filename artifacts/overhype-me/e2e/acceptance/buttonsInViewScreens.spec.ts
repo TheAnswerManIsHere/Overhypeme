@@ -10,14 +10,14 @@ import { boxOf } from "../helpers/box";
 import { fact, sql } from "./sharingKit";
 import { makeAccount } from "./walkRemovalsKit";
 import {
-  EVERY_SHAPE, LARGER, LONG_FACT, LONG_NAME, MASK, at, expect, factSaying, headOf, inViewOnOpening, isWhole, mainButtons, opens, picture, type Screen, type Shape,
+  EVERY_SHAPE, LARGER, LONG_FACT, LONG_NAME, MASK, at, expect, factSaying, headOf, inViewOnOpening, isWhole, offers, OFFERS, opens, picture, type Screen, type Shape,
 } from "./buttonsInViewKit";
 import {
   apart, askedForAName, canBeReached, cropWindow, croppingAtSignUp, croppingOnProfile, finishedDrawing, framedNow, inView, keepSentPhotos, labelAt, longLeadFact, nameWindow, signTellsTheTruth,
 } from "./buttonsInViewScreensKit";
 
 test.describe.configure({ mode: "parallel" });
-test.beforeEach(() => { test.setTimeout(240_000); });
+test.beforeEach(() => { test.setTimeout(480_000); });
 
 const SIZES: Screen[] = ["small", "phone", "sideways", "laptop"];
 
@@ -33,8 +33,7 @@ for (const firstVisit of [false, true]) {
           const what = `${which}, ${shape}, ${screen}`;
           await opens(page, `/facts/${id}`);
           if (firstVisit) await expect(page.getByTestId("analytics-notice")).toBeVisible();
-          const buttons = mainButtons(page);
-          await expect(buttons.first()).toBeVisible();
+          const buttons = await offers(page, OFFERS.fact, what);
           for (const b of await buttons.all()) await inViewOnOpening(page, b, `${what}: ${await b.innerText()}`);
           const top = Math.min(...(await Promise.all((await buttons.all()).map((b) => boxOf(b)))).map((b) => b.y));
           const floor = firstVisit ? Math.min(top, (await boxOf(page.getByTestId("analytics-notice"))).y) : top;

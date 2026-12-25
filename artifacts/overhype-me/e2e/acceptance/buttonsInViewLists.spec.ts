@@ -15,11 +15,11 @@ import { json } from "../helpers/apiStubs";
 import { boxOf } from "../helpers/box";
 import { sql } from "./sharingKit";
 import { makeAccount, type Account } from "./walkRemovalsKit";
-import { EVERY_SHAPE, SCREENS, at, expect, footOf, headOf, hiddenBy, isWhole, moreBelow, scrollTo, signs, type Screen } from "./buttonsInViewKit";
-import { labelAt, signTellsTheTruth } from "./buttonsInViewScreensKit";
+import { EVERY_SHAPE, SCREENS, at, expect, footOf, headOf, hiddenBy, isWhole, moreBelow, reachRelated, relatedFacts, signs, type Screen } from "./buttonsInViewKit";
+import { labelAt, signIsTrueHere, signTellsTheTruth } from "./buttonsInViewScreensKit";
 
 test.describe.configure({ mode: "parallel" });
-test.beforeEach(() => { test.setTimeout(240_000); });
+test.beforeEach(() => { test.setTimeout(480_000); });
 
 interface Library { owner: Account; reader: Account; handle: string; word: string; facts: string[] }
 /** A member with a public name, three live facts they submitted, found by a word of their own, and another member who likes them: only someone else's card has every reaction. */
@@ -45,14 +45,10 @@ type ListName = "a creator's facts" | "facts-only search" | "search" | "Liked Fa
 /** Opens a list and answers its first card. */
 async function openList(page: Page, lib: Library, list: ListName): Promise<Locator> {
   if (list === "related facts") {
-    await page.route(/\/api\/facts\/\d+\/related/, async (r) => {
-      const facts = [];
-      for (const id of lib.facts.slice(1)) { const b = (await (await page.request.get(`/api/facts/${id}`)).json()) as { fact?: unknown }; facts.push(b.fact ?? b); }
-      await json(r, { facts });
-    });
+    await relatedFacts(page, lib.facts.slice(1));
     await page.goto(`/facts/${lib.facts[0]}`);
     await expect(cards(page).first()).toBeVisible();
-    await expect(async () => { await scrollTo(page, 1); await expect(page.getByTestId("fact-card-list")).toBeVisible({ timeout: 500 }); }).toPass({ timeout: 10_000 });
+    await reachRelated(page);
   } else {
     await page.goto({ "a creator's facts": `/@${lib.handle}`, "facts-only search": `/search?q=${lib.word}&type=facts`, "search": `/search?q=${lib.word}`, "Liked Facts": "/library?tab=liked", "live Submissions": "/library?tab=submitted&type=facts&status=live" }[list]);
     if (list === "a creator's facts") await page.getByTestId("creator-tab-facts").click();
@@ -77,7 +73,7 @@ async function fits(page: Page, card: Locator, what: string): Promise<void> {
     return c.y >= head - 1 && c.y + c.height <= foot + 1 ? "" : `it is at ${Math.round(c.y)}-${Math.round(c.y + c.height)}, with ${Math.round(head)}-${Math.round(foot)} in view`;
   }, { message: `${what}: the whole card is between the bars` }).toBe("");
   const buttons = card.locator(":scope > :last-child").locator("button, a[href]").filter({ visible: true });
-  expect(await buttons.count(), `${what}: it has its buttons`).toBeGreaterThan(2);
+  for (const [one, name] of [[buttons.filter({ hasText: /^\s*overhype me\s*$/i }), "Overhype me"], [card.getByTitle("Share").filter({ visible: true }), "Share"], [card.getByTitle("Comments").filter({ visible: true }), "Comments"]] as const) await expect(one, `${what}: it has ${name}`).toHaveCount(1);
   for (const b of await buttons.all()) await expect.poll(() => hiddenBy(page, b), { message: `${what}: ${(await b.getAttribute("title")) ?? (await b.innerText())}` }).toBe("");
 }
 /** The card's picture has loaded, so its size is settled. */
@@ -149,8 +145,12 @@ test("every page with a list of fact cards shows one fade and arrow while there 
         await signTellsTheTruth(page, `${list}, ${screen}`);
         // The last card, with the page's own end still below it.
         const last = page.getByTestId("fact-card-list").getByTestId("hero-fact-card").last();
-        for (const c of [card, last]) { await rest(page, c); await drawn(c); await fits(page, c, `${list}, ${screen}, with the sign`); }
-        expect(await signs(page), `${list}: never two`).toBeLessThanOrEqual(1);
+        for (const [c, which] of [[card, "first"], [last, "last"]] as const) {
+          await rest(page, c);
+          await drawn(c);
+          await fits(page, c, `${list}, ${screen}, its ${which} card, with the sign`);
+          await signIsTrueHere(page, `${list}, ${screen}, stopped at its ${which} card`);
+        }
       }
       await page.goto("/");
       await drawn(cards(page).first());
@@ -164,8 +164,18 @@ test("every page with a list of fact cards shows one fade and arrow while there 
     await sideways.goto("/");
     await sideways.getByTestId("rotate-show-anyway").click();
     await drawn(cards(sideways).first());
-    await expect.poll(() => moreBelow(sideways), { message: "the Facts page sideways, shown anyway" }).toEqual({ arrow: true, fade: true });
+    await signTellsTheTruth(sideways, "the Facts page sideways, shown anyway");
     await sideways.context().close();
+    // On a first visit the notice is at the foot, and the sign is over it, not on it.
+    for (const screen of ["phone", "laptop"] as const) {
+      const first = await at(browser, screen, { firstVisit: true });
+      await first.goto("/");
+      await drawn(cards(first).first());
+      await signIsTrueHere(first, `the Facts page on a first visit, ${screen}`);
+      const gotIt = first.getByTestId("analytics-notice").getByRole("button", { name: "Got it" });
+      await expect.poll(() => hiddenBy(first, gotIt), { message: `Got it is clear of the sign, ${screen}` }).toBe("");
+      await first.context().close();
+    }
   });
 });
 

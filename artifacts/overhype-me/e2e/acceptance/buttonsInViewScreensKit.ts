@@ -15,7 +15,7 @@ import { clickFinishSetUp } from "../helpers/finishSetUp";
 import { passingTurnstile } from "../helpers/turnstile";
 import { at, expect, footOf, hiddenBy, moreBelow, signs, LONG_FACT, SHAPES, type Screen, type Shape } from "./buttonsInViewKit";
 import { sql } from "./sharingKit";
-import { makeAccount, type Account } from "./walkRemovalsKit";
+import { makeAccount } from "./walkRemovalsKit";
 
 /** What can be on screen as this button is asked for: every screen has its own top. */
 export async function inView(page: Page, button: Locator, what: string, timeout = 10_000): Promise<void> {
@@ -146,14 +146,18 @@ const move = (page: Page, share: number, inside?: Locator): Promise<void> => (in
 export async function signTellsTheTruth(page: Page, what: string, inside?: Locator): Promise<void> {
   for (const share of [0, 0.5, 1]) {
     if (share) await move(page, share, inside);
-    await expect.poll(async () => {
-      const [more, sign, count] = [await left(page, inside), await moreBelow(page, inside), inside ? 1 : await signs(page)];
-      // A few pixels either way is the end, as a browser rounds.
-      if (more > 2 && more < 6) return "";
-      if (more >= 6) return sign.arrow && sign.fade && count === 1 ? "" : `${Math.round(more)}px more below, and ${JSON.stringify({ ...sign, count })}`;
-      return sign.arrow || sign.fade && !inside || (!inside && count) ? `nothing more below, and ${JSON.stringify({ ...sign, count })}` : "";
-    }, { message: `${what}, ${share * 100}% of the way down` }).toBe("");
+    await signIsTrueHere(page, `${what}, ${share * 100}% of the way down`, inside);
   }
+}
+/** The same, wherever the page now stands. */
+export async function signIsTrueHere(page: Page, what: string, inside?: Locator): Promise<void> {
+  await expect.poll(async () => {
+    const [more, sign, count] = [await left(page, inside), await moreBelow(page, inside), inside ? 1 : await signs(page)];
+    // A few pixels either way is the end, as a browser rounds.
+    if (more > 2 && more < 6) return "";
+    if (more >= 6) return sign.arrow && sign.fade && count === 1 ? "" : `${Math.round(more)}px more below, and ${JSON.stringify({ ...sign, count })}`;
+    return sign.arrow || sign.fade || (!inside && count) ? `nothing more below, and ${JSON.stringify({ ...sign, count })}` : "";
+  }, { message: what }).toBe("");
 }
 
 // ── What is drawn ────────────────────────────────────────────────────
