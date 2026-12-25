@@ -50,15 +50,17 @@ describe("migration 0255: the Features screen's labels use the two names", { con
     });
   });
 
-  it("knows the rate limit's first wording, and keeps and names one nobody wrote in a migration", async () => {
+  it("knows the wordings from before the migrations' own, and keeps and names one nobody wrote in a migration", async () => {
     await copy(async (c) => {
       await c.query("UPDATE feature_flags SET description = 'Grants a higher meme generation rate limit (100/hour instead of 10/hour)' WHERE key = 'overhype_rate_limit_high'");
+      await c.query("UPDATE feature_flags SET display_name = 'Private Memes', description = 'Ability to create private (unlisted) memes' WHERE key = 'overhype_private_visibility'");
       await c.query("UPDATE feature_flags SET description = 'Typed by hand' WHERE key = 'max_it'");
       await c.query("DELETE FROM feature_flags WHERE key = 'virtual_outfits'");
       const said: string[] = [];
       c.on("notice", (m) => said.push(m.message ?? ""));
       await run(c, forward);
       const now = Object.fromEntries((await flags(c)).map((f) => [f.key, f.description]));
+      assert.doesNotMatch(wordsOf(await flags(c)), /meme/i);
       assert.match(now["overhype_rate_limit_high"]!, /Overhype save cap/);
       assert.equal(now["max_it"], "Typed by hand");
       assert.ok(!("virtual_outfits" in now), "a missing row is not made");

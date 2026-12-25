@@ -4,7 +4,8 @@
 -- Words only: no key, no row and no permission changes, and what a tier may do
 -- is the code's (featureAccess.ts, ENTITLEMENT_GRID).
 --
--- Row states: a wording some migration once wrote -> the new one; the new one,
+-- Row states: a wording some migration once wrote, or one dev has held since
+-- before the first of them ("Private Memes") -> the new one; the new one,
 -- a re-run included -> kept; any other wording -> kept, and named in the log;
 -- no such row -> nothing.
 --
@@ -22,6 +23,8 @@ BEGIN
   CREATE TEMP TABLE label_words (key text, col text, was text, becomes text) ON COMMIT DROP;
   INSERT INTO label_words VALUES
     ('overhype_private_visibility', 'display_name', 'Private Meme Visibility', 'Private Overhypes'),
+    ('overhype_private_visibility', 'display_name', 'Private Memes', 'Private Overhypes'),
+    ('overhype_private_visibility', 'description', 'Ability to create private (unlisted) memes', 'Make Overhypes that are not visible to the public.'),
     ('overhype_private_visibility', 'description', 'Allows users to create memes that are not visible to the public', 'Make Overhypes that are not visible to the public.'),
     ('overhype_rate_limit_high', 'display_name', 'High Meme Rate Limit', 'High Overhype Rate Limit'),
     ('overhype_rate_limit_high', 'description', 'Higher daily meme save cap (200/day instead of 30/day).', 'Higher daily Overhype save cap (200/day instead of 30/day).'),

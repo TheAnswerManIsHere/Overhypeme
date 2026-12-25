@@ -1,7 +1,7 @@
 -- The reverse of 0255_feature_labels.sql, for an operator, never run by the
 -- migration runner (it is not in the journal). It gives back the words a
--- database held when 0255 ran; the one older wording of the rate limit, from
--- before 0099, is not told apart. Words only, so it is safe at any time. Run it
+-- fresh database held when 0255 ran; an older wording 0255 also knew is not
+-- told apart. Words only, so it is safe at any time. Run it
 -- whole, in one transaction (`psql -1 -v ON_ERROR_STOP=1 -f`), before 0254's:
 -- its last statement takes 0255's row out of the migration ledger.
 
