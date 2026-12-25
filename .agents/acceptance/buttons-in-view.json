@@ -73,6 +73,10 @@
         {
           "file": "artifacts/overhype-me/e2e/acceptance/buttonsInView.spec.ts",
           "title": "Help, Report a Bug and the first-visit notice are clear of the buttons and usable, and the page's last line scrolls clear"
+        },
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/buttonsInView.spec.ts",
+          "title": "when the sign-in check fails, its notice is clear of the buttons and its Retry works, the first-visit notice showing too"
         }
       ]
     },

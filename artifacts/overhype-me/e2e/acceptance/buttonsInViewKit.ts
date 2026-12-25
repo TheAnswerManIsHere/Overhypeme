@@ -106,13 +106,24 @@ export async function opens(page: Page, link: string): Promise<void> {
 }
 export const picture = (page: Page): Locator => page.locator("main img").filter({ visible: true }).and(page.locator('[data-testid$="-image"], [data-testid="hero-picture"] img')).first();
 
-/** An Overhype whose fact is off the site: its maker's alone, with nothing to share or make. */
+/** A meme built on an Overhype: its maker is offered one thing, Share. */
+export function builtOnAnOverhype(i: Item): Item {
+  sql(`UPDATE memes SET image_source = '{"type": "ai_picture", "aiImageId": 1}'::jsonb WHERE id = :'i'::int;`, { i: i.id });
+  return i;
+}
+/** The item's fact goes off the site. An Overhype is then its maker's alone, with nothing to share or make; a meme's maker keeps Share, and nothing that needs the fact. */
 export function withdrawFact(i: Item): void {
   sql("UPDATE facts SET is_active = false WHERE id = :'f'::int;", { f: i.factId });
 }
 
 // ── A page's main buttons ────────────────────────────────────────────
 
+/** What a page must offer, by what it does; a page may offer more. PLAN_ONE_BUILDER.md may put them in another order. */
+export const OFFERS = {
+  visitor: [/^make your own/i, /^share$/i],
+  maker: { overhype: { public: [/^share$/i, /^turn this into /i], private: [/^make it public to share$/i, /^turn this into /i] }, meme: { public: [/^share$/i], private: [/^make it public to share$/i] } },
+  fact: [/^overhype me$/i],
+};
 const DOES = /^(make your own\b.*|share|make it public to share|turn this into .*|overhype it)$/i;
 /** On an item's page: what it offers to do next, each once. On a fact's: its make buttons. */
 export function mainButtons(page: Page): Locator {
@@ -120,6 +131,17 @@ export function mainButtons(page: Page): Locator {
   // A fact's card has a small Share of its own, in its row of actions.
   return main.getByRole("button", { name: DOES }).or(main.getByRole("link", { name: DOES })).and(page.locator(':not([data-testid="hero-fact-card"] *)'))
     .or(main.getByTestId("fact-overhype-me")).or(main.getByTestId("fact-make-meme")).filter({ visible: true });
+}
+
+/** Each thing the page must offer is there and can be seen, once; and nothing is there twice. */
+export async function offers(page: Page, expected: RegExp[], what: string): Promise<Locator> {
+  const buttons = mainButtons(page);
+  await expect.poll(async () => {
+    const words = (await buttons.allInnerTexts()).map((t) => t.replace(/\s+/g, " ").trim());
+    const missing = expected.filter((e) => words.filter((w) => e.test(w)).length !== 1);
+    return missing.length || new Set(words.map((w) => w.toLowerCase())).size !== words.length ? `${missing.join(", ")} is not there once: ${words.join(" / ") || "nothing"}` : "";
+  }, { message: `${what} offers what it should` }).toBe("");
+  return buttons;
 }
 
 /** Where the site's bottom tab bar begins, or the foot of the window where there is none or a window covers it. */
@@ -191,6 +213,18 @@ export async function scrollTo(page: Page, share: number): Promise<void> {
     await page.waitForTimeout(200);
   }
 }
+/** The facts the server would call related, chosen here so a test knows which they are. */
+export async function relatedFacts(page: Page, ids: string[]): Promise<void> {
+  await page.route(/\/api\/facts\/\d+\/related/, async (r) => {
+    const facts = [];
+    for (const id of ids) { const b = (await (await page.request.get(`/api/facts/${id}`)).json()) as { fact?: unknown }; facts.push(b.fact ?? b); }
+    await json(r, { facts });
+  });
+}
+/** A page's related facts, brought in by reading on. */
+export async function reachRelated(page: Page): Promise<void> {
+  await expect(async () => { await scrollTo(page, 1); await expect(page.getByTestId("fact-card-list")).toBeVisible({ timeout: 500 }); }).toPass({ timeout: 10_000 });
+}
 export const longerThanTheScreen = (page: Page): Promise<number> => page.evaluate(() => document.documentElement.scrollHeight - innerHeight);
 
 // ── The sign that there is more below ────────────────────────────────
@@ -198,28 +232,28 @@ export const longerThanTheScreen = (page: Page): Promise<number> => page.evaluat
 /**
  * The page's own sign, or a window's (`inside`): an arrow that can be seen,
  * low in what is being read and staying there, and a fade that really changes
- * what is under it, a little more with each step down.
+ * what is under it, a little more with each step down. At the end of what
+ * scrolls both are gone, whatever an area does at its top.
  */
 export async function moreBelow(page: Page, inside?: Locator): Promise<{ arrow: boolean; fade: boolean }> {
-  const none = { arrow: false, fade: false };
   const cues = (inside ?? page).locator('[data-scroll-cue="bottom"]');
   const foot = inside ? await boxOf(inside).then((b) => b.y + b.height) : await footOf(page);
-  let cue: Locator | null = null;
+  let own: Locator | null = null, arrow = false;
   for (const c of await cues.all()) {
-    const mine = await c.evaluate((el, [foot, isWindow]) => {
-      if (!el.checkVisibility({ opacityProperty: true, visibilityProperty: true })) return false;
-      const svg = el.matches("svg") ? el : el.querySelector("svg");
+    const seen = await c.evaluate((el, [foot, isWindow]) => {
+      const shown = (e: Element) => e.checkVisibility({ opacityProperty: true, visibilityProperty: true });
+      let fixed = isWindow as boolean;
+      for (let n: Element | null = el; n && n !== document.body; n = n.parentElement) fixed ||= ["fixed", "sticky"].includes(getComputedStyle(n).position);
+      if (!fixed || !shown(el)) return null;
+      const svg = el.querySelector("svg");
       const r = svg?.getBoundingClientRect();
-      if (!r || r.width < 6 || r.bottom > (foot as number) + 1 || (foot as number) - r.bottom > 200) return false;
-      if (isWindow) return true;
-      for (let n: Element | null = el; n && n !== document.body; n = n.parentElement) if (["fixed", "sticky"].includes(getComputedStyle(n).position)) return true;
-      return false;
-    }, [foot, !!inside] as const, { timeout: 500 }).catch(() => false);
-    if (mine) { cue = c; break; }
+      return { arrow: !!svg && !!r && shown(svg) && r.width >= 6 && r.bottom <= (foot as number) + 1 && (foot as number) - r.bottom <= 200 };
+    }, [foot, !!inside] as const, { timeout: 500 }).catch(() => null);
+    if (seen) { own = c; arrow = seen.arrow; break; }
   }
-  if (!cue) return none;
-  if (inside) return { arrow: true, fade: await inside.evaluate((el) => [el, ...el.querySelectorAll("*")].some((n) => getComputedStyle(n).maskImage.includes("gradient"))) };
-  return { arrow: true, fade: await fades(page, cue) };
+  // The two are read apart, so one left behind without the other is seen.
+  if (inside) return { arrow, fade: await inside.evaluate((w) => [w, ...w.querySelectorAll("*")].some((n) => /^linear-gradient\(rgba?\(.*rgba\(0, 0, 0, 0\)\)$/.test(getComputedStyle(n).maskImage))) };
+  return { arrow, fade: !!own && (await fades(page, own)) };
 }
 
 /** How many of the page's own signs can be seen. */
@@ -270,6 +304,7 @@ export async function saysThereIsMore(page: Page, what: string): Promise<void> {
   await expect.poll(async () => (await moreBelow(page)).arrow, { message: `${what}, part way: the arrow stays` }).toBe(true);
   await scrollTo(page, 1);
   await reads(no, "at its end");
+  expect(await signs(page), `${what}, at its end: nothing of the sign is left`).toBe(0);
   await page.evaluate(() => { const d = document.createElement("div"); d.id = "more"; d.style.height = "900px"; document.querySelector("main")!.append(d); });
   await expect.poll(async () => (await moreBelow(page)).arrow, { message: `${what}, grown while at its end` }).toBe(true);
   await page.evaluate(() => document.getElementById("more")!.remove());
