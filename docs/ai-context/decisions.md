@@ -13,6 +13,15 @@
 
 ---
 
+### 2026-12-24 · Questions about tests are never David's (Issue #1971)
+
+- **Decision:** what a test checks, how, where, whether it is repaired, added or removed, and what to do when a reviewer refuses it are settled by the agent, with Astra as the second opinion. None of it is put to David, as a question, an option or a request for a waiver.
+- **Why:** David: *"Please stop asking me about tests. I really have no idea what the right answer is to any of your questions. These are all technical issues. You should be figuring this out. If you need a second opinion, feel free to ask Astra."*
+- **What it changes:** a third refusal over one requirement of a locked test used to go to him. It goes to Astra instead, as one focused question, and the agent decides and records any gap it leaves (KITT PR #383).
+- **What it does not change:** both assessors still have to agree before a locked test changes. What the product should do, and what a plan item promises, are still his.
+- **Reference:** [`agent-working-rules.md`](agent-working-rules.md), *Which question is his*; [`planning-contract.md`](planning-contract.md), section 9.
+- **Revisit if:** David asks to be consulted.
+
 ### 2026-12-24 · The tools that reset and adopted production's database are retired (Issue #1971)
 
 - **Decision:** `production-reset.ts`, `production-adopt.ts`, their libraries, runbook and 28 tests are deleted. The check run after every publish stays, with the comparison they shared.

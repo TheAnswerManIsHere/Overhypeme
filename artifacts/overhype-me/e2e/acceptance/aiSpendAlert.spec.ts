@@ -476,6 +476,121 @@ test("an admin's own account has no warning, no stop and no place on the list", 
   });
 });
 
+/** Leaves this member `left` of the 20 Max its their first one counts among. The rest are finished ones that outlived their pictures, which still count. */
+async function maxesLeft(page: Page, email: string, left: number): Promise<void> {
+  sql(`INSERT INTO picture_enlargements (image_id, user_id, request_id, state, period_ref, factor, enlarged_path, enlarged_marked_path, finished_at)
+       SELECT (SELECT max(id) FROM user_ai_images WHERE user_id = :'id'), user_id, gen_random_uuid(), 'failed', period_ref, factor, enlarged_path, enlarged_marked_path, now()
+         FROM (SELECT * FROM picture_enlargements WHERE user_id = :'id' ORDER BY id LIMIT 1) one,
+              generate_series(1, 20 - :left - (SELECT count(*)::int FROM picture_enlargements WHERE user_id = :'id'));
+       UPDATE picture_enlargements SET state = 'done', image_id = NULL WHERE user_id = :'id';`, { id: userId(email), left: String(left) });
+  await page.reload();
+}
+
+test("a member's 20 Max its a month are counted down in front of them, the 20th is taken and a 21st is refused", async ({ browser }) => {
+  const email = legendary(1);
+  giveHypium(email, "given", 1);
+  const page = await member(browser, email);
+  await makeOverhype(page);
+  await obligation("MNC-5", async () => {
+    await expect(page.getByTestId("overhype-max-it-allowance")).toHaveText("20 of 20 left this month.", SOON);
+    await maxIt(page);
+    await expect(page.getByTestId("overhype-max-it-done")).toBeVisible(SOON);
+    await maxesLeft(page, email, 1);
+    await expect(page.getByTestId("overhype-max-it-allowance")).toHaveText("1 of 20 left this month.", SOON);
+    // The twentieth is taken, and then there are none.
+    await maxIt(page);
+    await expect(page.getByTestId("overhype-max-it-done"), "the 20th").toBeVisible(SOON);
+    await maxesLeft(page, email, 0);
+    await expect(page.getByTestId("overhype-max-it-unavailable")).toContainText("You've maxed 20 Overhypes this month.", SOON);
+    await expect(page.getByTestId("overhype-max-it-open")).toHaveCount(0);
+    const past = await page.request.post(`/api/overhypes/${page.url().split("/").pop()}/max`, { headers: { "X-CSRF-Token": await csrfToken(page) }, data: { requestId: crypto.randomUUID() } });
+    expect(past.ok(), "a 21st is refused").toBe(false);
+    // Until their next membership month: the day of the month they joined on, not tomorrow and not next week.
+    const nextMonth = sql(`SELECT to_char(min(starts), 'YYYY-MM-DD"T"HH24:MI:SS".000Z"') FROM users, generate_series(1, 1200) k,
+      LATERAL (SELECT date_trunc('day', legendary_since AT TIME ZONE 'utc') + make_interval(months => k) AS starts) m WHERE id = :'id' AND starts > now() AT TIME ZONE 'utc';`, { id: userId(email) });
+    expect(await past.json()).toMatchObject({ reason: "over_limit", renewsAt: nextMonth });
+
+    // The next membership month: the 20 taken are the last month's, and this month's can be used.
+    sql(`UPDATE users SET legendary_since = legendary_since - interval '1 month' WHERE id = :'id';
+         UPDATE picture_enlargements SET period_ref = (SELECT to_char(legendary_since AT TIME ZONE 'utc', '"month:"YYYY-MM-DD"T"HH24:MI:SS.MS"Z:0"') FROM users WHERE id = :'id') WHERE user_id = :'id';`, { id: userId(email) });
+    await page.reload();
+    await expect(page.getByTestId("overhype-max-it-allowance")).toHaveText("20 of 20 left this month.", SOON);
+    await maxIt(page);
+    await expect(page.getByTestId("overhype-max-it-done"), "the new month's first").toBeVisible(SOON);
+  });
+});
+
+test("20 photos a day are taken from a free account and 200 from a Legendary one, and not one more", async ({ browser }) => {
+  const [freeEmail, legendaryEmail] = [free(3), legendary(1)];
+  const [freePage, page] = [await member(browser, freeEmail), await member(browser, legendaryEmail)];
+  await obligation("MNC-5", async () => {
+    // Each account's day starts with this test's first photo, so its refusal must say a day from now, less the few minutes spent here.
+    for (const email of [freeEmail, legendaryEmail]) sql("DELETE FROM rate_limit_counters WHERE key_raw LIKE 'rl|upload-photo-daily|%|uid:' || :'id' || '|%';", { id: userId(email) });
+    const refusedForTheDay = async (from: Page, limit: number, said: string) => {
+      const refused = await uploadPhoto(from);
+      expect(refused, said).toMatchObject({ status: 429, body: { limit } });
+      const hours = Number(refused.body["retryAfterSeconds"]) / 3600;
+      expect(hours, "photos are taken again a day after the first").toBeGreaterThan(23.5);
+      expect(hours).toBeLessThanOrEqual(24);
+    };
+    // One after another from none, as the server itself counts them.
+    for (let i = 1; i <= 20; i++) expect((await uploadPhoto(freePage)).status, `photo ${i} of a free account's day`).toBe(200);
+    await refusedForTheDay(freePage, 20, "and not a 21st");
+    // Too many to send for a Legendary account, so its count is brought to 199.
+    expect((await uploadPhoto(page)).status).toBe(200);
+    expect(sql("UPDATE rate_limit_counters SET count = 199 WHERE key_raw LIKE 'rl|upload-photo-daily|%|uid:' || :'id' || '|%' RETURNING count;", { id: userId(legendaryEmail) })).toBe("199");
+    expect((await uploadPhoto(page)).status, "the 200th photo").toBe(200);
+    await refusedForTheDay(page, 200, "and not the 201st");
+    // Once each day is over, photos are taken again.
+    for (const [from, email] of [[freePage, freeEmail], [page, legendaryEmail]] as const) {
+      sql("UPDATE rate_limit_counters SET expires_at = now() - interval '1 second' WHERE key_raw LIKE 'rl|upload-photo-daily|%|uid:' || :'id' || '|%';", { id: userId(email) });
+      for (const n of [1, 2]) expect((await uploadPhoto(from)).status, `photo ${n} of the next day`).toBe(200);
+    }
+  });
+});
+
+/** The billing controls beside the daily stop, each used and put back. "End this record" needs a Stripe account, which this stack has none of. */
+async function otherBillingControlsWork(david: Page, id: string): Promise<void> {
+  const open = () => david.goto(`/admin/users?member=${id}&tab=billing`);
+  await open();
+  for (const [press, now, said] of [["grant", "revoke", "Legendary for Life granted."], ["revoke", "grant", "Legendary for Life revoked."]] as const) {
+    await david.getByTestId(`member-lifetime-${press}`).click(SOON);
+    await expect(david.getByTestId("member-lifetime-confirm"), "a reason is asked").toBeDisabled();
+    await david.getByTestId("member-lifetime-reason").fill("an acceptance test asks for it");
+    await david.getByTestId("member-lifetime-confirm").click();
+    await expect(david.getByTestId("member-lifetime-status")).toContainText(said, SOON);
+    await open();
+    await expect(david.getByTestId(`member-lifetime-${now}`), `after a ${press}, kept`).toBeVisible(SOON);
+  }
+  const testPurchases = david.getByTestId("admin-user-may-test-purchase");
+  await expect(testPurchases).toBeVisible(SOON);
+  const was = await testPurchases.isChecked();
+  for (const next of [!was, was]) {
+    const saved = david.waitForResponse((r) => r.request().method() === "PATCH" && r.url().includes(id));
+    await testPurchases.click();
+    expect((await saved).ok(), "the switch saves").toBe(true);
+    await open();
+    await expect(testPurchases, "and is kept").toBeChecked({ checked: next, ...SOON });
+  }
+  const recheck = david.waitForResponse((r) => r.request().method() === "POST" && r.url().endsWith(`/${id}/stripe-recheck`));
+  await david.getByTestId("member-stripe-recheck-start").click(SOON);
+  expect((await recheck).status(), "the re-check against Stripe starts").toBe(202);
+  // It runs to its end. With no Stripe account declared on this stack, that end is to say so and put nothing right.
+  await expect(david.getByTestId("member-stripe-recheck-state")).toContainText("Finished", { timeout: 30_000 });
+  await expect(david.getByText(/Not everything could be read, so nothing was put right: .*Stripe account/)).toBeVisible(SOON);
+}
+
+test("the member sheet's other billing controls each still work, and an admin's own spending is on no list", async ({ browser }) => {
+  const david = await admin(browser);
+  await david.goto("/");
+  await obligation("MNC-5", async () => {
+    await spendOnAPhotoCheck(david, 12);
+    await david.goto("/admin/costs");
+    await expect(david.getByTestId("costs-accounts-today")).toContainText("No account has reached $5 today", SOON);
+    await otherBillingControlsWork(david, userId(free(3)));
+  });
+});
+
 test("a suspended account and an uninvited one are still refused, each in its own words", async ({ browser }) => {
   const [suspended, uninvited] = [free(1), free(2)];
   const a = await member(browser, suspended);
