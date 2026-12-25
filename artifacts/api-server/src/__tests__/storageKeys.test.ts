@@ -46,12 +46,8 @@ describe("aiBackgroundKey", () => {
 });
 
 describe("overhypeKey", () => {
-  it("formats overhypes/<hash2>/<slug>.jpg by default", () => {
+  it("formats overhypes/<hash2>/<slug>.jpg", () => {
     assert.equal(overhypeKey("my-slug"), "overhypes/5f/my-slug.jpg");
-  });
-
-  it("respects a custom extension", () => {
-    assert.equal(overhypeKey("my-slug", "png"), "overhypes/67/my-slug.png");
   });
 });
 

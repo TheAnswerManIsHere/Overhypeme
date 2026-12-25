@@ -40,6 +40,7 @@ import overhypesRouter from "../routes/overhypes.js";
 import { authMiddleware } from "../middlewares/authMiddleware.js";
 import { createSession, type SessionData } from "../lib/auth.js";
 import { computeWilsonScore, refreshTargetCounts } from "../lib/reactions.js";
+import { reactAt } from "./helpers/reactAt.js";
 
 const PREFIX = "t_reactions_";
 const factIds: number[] = [];
@@ -74,10 +75,8 @@ async function overhype(factId: number, ownerId: string): Promise<number> {
   return m!.id;
 }
 
-/** The word a reaction's address uses for each stored kind. */
-const REACT_AT: Record<string, string> = { fact: "facts", overhype: "overhypes", ai_image: "ai-images", comment: "comments" };
 const toggle = (app: Express, bearer: string, type: string, id: number, reaction: unknown, on: unknown = true) =>
-  request(app).put(`/reactions/${REACT_AT[type] ?? type}/${id}`).set("authorization", `Bearer ${bearer}`).send({ reaction, on });
+  request(app).put(reactAt(type, id)).set("authorization", `Bearer ${bearer}`).send({ reaction, on });
 
 const ZERO = { like: 0, fire: 0, laugh: 0, love: 0, mindblown: 0 };
 const FIVE = ["like", "fire", "laugh", "love", "mindblown"] as const;

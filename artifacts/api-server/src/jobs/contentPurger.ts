@@ -183,7 +183,7 @@ export async function runContentPurger(scope: PurgeScope = {}, now = new Date())
   await purgeTable({
     table: overhypes, key: overhypes.id, owner: overhypes.createdById, only: scope.overhypeIds, kind: "overhype",
     destroy: async (tx, id: number) => {
-      const [row] = await tx.select({ slug: overhypes.permalinkSlug, enlargedPaths: overhypeEnlargedPathsSql }).from(overhypes).where(eq(overhypes.id, id));
+      const [row] = await tx.select({ slug: overhypes.permalinkSlug, filePath: overhypes.filePath, enlargedPaths: overhypeEnlargedPathsSql }).from(overhypes).where(eq(overhypes.id, id));
       // The Overhype's own files only, in every key form it can use, and its larger
       // file (D5): never the photo it was made from (S14). A key it never used
       // is absent, which counts as deleted.

@@ -189,7 +189,7 @@ describe("content visibility (T4)", () => {
     assert.equal((await request(app(other)).get(`/api/overhypes/${slug}`)).status, 410, "its page says it was removed");
     assert.equal((await request(app(null)).get(`/api/overhypes/${slug}/image`)).status, 404, "its image is refused to a visitor");
     assert.equal((await request(app(other)).get(`/api/overhypes/${slug}/image`)).status, 404, "and to another member");
-    assert.equal((await request(app(other)).get(`/api/storage/objects/${overhypeKey(slug, "jpg")}`)).status, 404, "its file, read directly, too");
+    assert.equal((await request(app(other)).get(`/api/storage/objects/${overhypeKey(slug)}`)).status, 404, "its file, read directly, too");
     const ownImage = await request(app(owner)).get(`/api/overhypes/${slug}/image`);
     assert.equal(ownImage.status, 200, "its creator sees it in Recently deleted");
     assert.match(String(ownImage.headers["cache-control"]), /no-store/);
@@ -343,7 +343,7 @@ describe("content visibility (T4)", () => {
   it("the purger removes an Overhype past its window, its file and row, and leaves the photo it was made from", async () => {
     const uploadKey = await photos.seed(owner);
     const saved = await createOverhypeRecord({ userId: owner, factId, imageSource: { type: "upload", uploadKey }, textOptions: {}, aspectRatio: "landscape", decisions: ALLOW_ALL });
-    const file = `/objects/${overhypeKey(saved.permalinkSlug, "jpg")}`;
+    const file = `/objects/${overhypeKey(saved.permalinkSlug)}`;
     assert.equal(await objectExists(file), true);
     assert.equal((await request(app(owner)).delete(`/api/overhypes/${saved.permalinkSlug}`)).status, 200);
     const id = await overhypeId(saved.permalinkSlug);

@@ -263,10 +263,10 @@ router.get("/share-copy/i/:slug/:platform", async (req: Request, res: Response) 
   }, "ai_image");
 });
 
-/** The two templates that name what is shared, per kind. */
+/** The words that name what is shared, per kind. */
 const NAMING_TEMPLATES = {
-  overhype: { emailSubject: T.emailSubjectTemplate, webShareTitle: T.webShareTitleTemplate },
-  ai_image: { emailSubject: T.aiImageEmailSubjectTemplate, webShareTitle: T.aiImageWebShareTitleTemplate },
+  overhype: { emailSubject: T.emailSubjectTemplate, webShareTitle: T.webShareTitleTemplate, twitterHashtags: T.twitterHashtags },
+  ai_image: { emailSubject: T.aiImageEmailSubjectTemplate, webShareTitle: T.aiImageWebShareTitleTemplate, twitterHashtags: T.aiImageTwitterHashtags },
 } as const;
 type CopyKind = keyof typeof NAMING_TEMPLATES;
 
@@ -280,7 +280,7 @@ async function respondShareCopy(
   const naming = NAMING_TEMPLATES[kind];
   switch (platform) {
     case "twitter": {
-      const hashtags = parseHashtags(T.twitterHashtags);
+      const hashtags = parseHashtags(naming.twitterHashtags);
       const text = truncateForTwitter(applyTemplate(T.twitterTemplate, vars), hashtags.length);
       res.json({ platform: "twitter", url: permalink, text, hashtags, intentUrl: buildTwitterIntentUrl(text, permalink, hashtags) });
       return;

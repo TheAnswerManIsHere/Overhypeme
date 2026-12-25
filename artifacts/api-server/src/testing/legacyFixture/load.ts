@@ -26,7 +26,7 @@ import pg from "pg";
 import { createCanvas } from "@napi-rs/canvas";
 
 import { logger } from "../../lib/logger";
-import { hashPrefix } from "../../lib/storageKeys";
+import { legacyOverhypePaths } from "../../lib/storageKeys";
 import { includedTables, primaryKey, quoteIdent, sqlColumnRules, sqlName } from "./allowlist";
 import type { ExportManifest, Row } from "./export";
 import { journalHead, migrationSql } from "./journal";
@@ -73,8 +73,7 @@ export function eraRow(table: string, row: Row): Row {
   for (const [k, v] of Object.entries(row)) if (!SINCE_THE_RENAME[table]?.includes(k)) out[eraColumn(table, k)] = v;
   if (table === "reactions" && out["target_type"] === "overhype") out["target_type"] = "meme";
   if (table === "overhypes" && typeof out["image_url"] === "string") out["image_url"] = out["image_url"].replace(/^\/api\/overhypes\//, "/api/memes/");
-  const key = table === "feature_flags" ? "key" : table === "tier_feature_permissions" ? "feature_key" : null;
-  if (key && typeof out[key] === "string") out[key] = out[key].replace(/^overhype_(private_visibility|rate_limit_high)$/, "meme_$1");
+  for (const key of ["key", "feature_key"]) if (typeof out[key] === "string") out[key] = out[key].replace(/^overhype_(private_visibility|rate_limit_high)$/, "meme_$1");
   return out;
 }
 
@@ -299,7 +298,7 @@ export async function writePlaceholders(manifest: ExportManifest, retiredFiles: 
   }
   // One stored before recipes: under the prefix of its day, where the image route still looks; public, owned by its creator.
   for (const m of manifest.legacyMemeImages) {
-    await write(`/objects/memes/${hashPrefix(`${m.slug}.jpg`)}/${m.slug}.jpg`, { ext: "jpg", width: 64, height: 64 }, m.owner ? { owner: m.owner, visibility: "public" } : null);
+    await write(legacyOverhypePaths(m.slug)[0]!, { ext: "jpg", width: 64, height: 64 }, m.owner ? { owner: m.owner, visibility: "public" } : null);
     n++;
   }
   return n;

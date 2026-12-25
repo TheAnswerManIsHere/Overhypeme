@@ -10,8 +10,8 @@ import { queueStoredFileDeletions, cleanUpQueuedFiles } from "../storedFileDelet
 import { logger } from "../logger";
 import { MEMBER_PICTURE_IMAGE_TYPE } from "../memberPictures/settlement";
 import { makeCopiesOf, overhypeEligibleSql, outstandingSizes, aiImageEligibleSql, sourceOf, uploadEligibleSql, type CopyOutcome } from "./maker";
-import { OVERHYPE_PREFIXES } from "../storageKeys";
-import { objectExists, storedOverhypePath } from "./overhypeFile";
+import { legacyOverhypePaths, OVERHYPE_PREFIXES } from "../storageKeys";
+import { firstStored, objectExists } from "./overhypeFile";
 import { APPLICABLE_SIZES, GENERATED_KINDS, ruleFor, type SourceKind } from "./sizes";
 
 export const PICTURE_COPY_QUEUE = "picture_copies";
@@ -24,17 +24,17 @@ export const ATTEMPT_LEASE = "30 minutes";
 export const LATE_UPLOAD_WINDOW = "1 hour";
 
 /**
- * Every path the file of a legacy Overhype aliased `alias` can sit under, in SQL: what `overhypeObjectPaths(slug)`
+ * Every path the file of a legacy Overhype aliased `alias` can sit under, in SQL: what `legacyOverhypePaths(slug)`
  * lists. A baked one's path is its row's `file_path`.
  */
 export function legacyOverhypePathsSql(alias: string): ReturnType<typeof sql> {
   const m = sql.raw(alias);
-  const hashed = (prefix: string, ext: "jpg" | "png") => {
+  const [, before] = OVERHYPE_PREFIXES;
+  const hashed = (ext: "jpg" | "png") => {
     const dotExt = sql.raw(`'.${ext}'`);
-    return sql`${prefix} || left(encode(sha256(convert_to(${m}.permalink_slug || ${dotExt}, 'UTF8')), 'hex'), 2) || '/' || ${m}.permalink_slug || ${dotExt}`;
+    return sql`${before} || left(encode(sha256(convert_to(${m}.permalink_slug || ${dotExt}, 'UTF8')), 'hex'), 2) || '/' || ${m}.permalink_slug || ${dotExt}`;
   };
-  const [now, before] = OVERHYPE_PREFIXES as [string, string];
-  return sql`(${hashed(now, "jpg")}), (${hashed(before, "jpg")}), (${hashed(before, "png")}),
+  return sql`(${hashed("jpg")}), (${hashed("png")}),
           (${before} || ${m}.permalink_slug || '.jpg'), (${before} || ${m}.permalink_slug || '.png')`;
 }
 
@@ -256,7 +256,7 @@ async function* everyLegacyOverhype(inScope: boolean, cap: number): AsyncGenerat
 /** Where an older Overhype's file is: its path, "missing" (no file in our storage), or "failed" (storage could not say; retryable). */
 async function legacyOverhypeFile(m: LegacyOverhype): Promise<{ path: string } | "missing" | "failed"> {
   try {
-    const path = await storedOverhypePath({ slug: m.slug, bakedAt: null, filePath: null, imageSource: null });
+    const path = await firstStored(legacyOverhypePaths(m.slug));
     return path ? { path } : "missing";
   } catch (err) {
     logger.warn({ err, overhypeId: m.id }, "[picture-copies] an older Overhype's file could not be looked for; the next sweep retries it");

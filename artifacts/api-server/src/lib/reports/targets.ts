@@ -100,7 +100,7 @@ export async function resolveTarget(kind: ReportTargetKind, submitted: string, e
         // larger file was published records none and keeps referring to the version it saw.
         // An Overhype never baked has no file of its own to record, and is read as before (rendered from its recipe).
         snapshot: { slug: m.slug, ownerId: m.createdById, text: m.text, factId: m.factId, isPublic: m.isPublic, ...(m.bakedAt ? { served: { screen: m.filePath, full: m.fullPath ?? null } } : {}) },
-        material: { objectPaths: overhypeFilePaths({ slug: m.slug, enlargedPaths: m.enlargedPaths }), ownerId: m.createdById },
+        material: { objectPaths: overhypeFilePaths(m), ownerId: m.createdById },
         viewableBy: (req) => itemAccess(overhypeItem(m), req) === "viewable",
       };
     }
@@ -291,7 +291,7 @@ export async function originalPaths(kind: ReportTargetKind, key: string, executo
   const id = positiveInt(key);
   if (id === null) return [];
   if (kind === "overhype") {
-    const [m] = await executor.select({ slug: overhypesTable.permalinkSlug, enlargedPaths: overhypeEnlargedPathsSql }).from(overhypesTable).where(eq(overhypesTable.id, id)).limit(1);
+    const [m] = await executor.select({ slug: overhypesTable.permalinkSlug, filePath: overhypesTable.filePath, enlargedPaths: overhypeEnlargedPathsSql }).from(overhypesTable).where(eq(overhypesTable.id, id)).limit(1);
     return m ? overhypeFilePaths(m) : [];
   }
   if (kind === "ai_image") {

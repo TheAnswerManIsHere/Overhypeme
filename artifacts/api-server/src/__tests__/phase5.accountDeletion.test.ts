@@ -478,7 +478,7 @@ describe("the account deletion state machine (T3)", () => {
     assert.equal((await db.select().from(usersTable).where(eq(usersTable.id, userId))).length, 0, "the account is gone");
     assert.equal(await objectExists(standalone), false, "a standalone upload is collected");
     assert.equal(await objectExists(overhypeSource), false);
-    assert.equal(await objectExists(`/objects/${overhypeKey(saved.permalinkSlug, "jpg")}`), false, "the Overhype's own file is gone");
+    assert.equal(await objectExists(`/objects/${overhypeKey(saved.permalinkSlug)}`), false, "the Overhype's own file is gone");
     assert.equal((await db.select().from(overhypesTable).where(eq(overhypesTable.permalinkSlug, saved.permalinkSlug))).length, 0);
     assert.equal((await db.select().from(uploadImageMetadataTable).where(eq(uploadImageMetadataTable.objectPath, standalone))).length, 0);
     const [fact] = await db.select().from(factsTable).where(eq(factsTable.id, ownFact!.id));

@@ -44,7 +44,6 @@ import { effectiveTierExpr } from "./membershipState";
 import { CODE_SETTINGS } from "./codeSettings";
 import { scheduleOverhypeRedraws } from "./enlargements/overhypes";
 import { requestCopies } from "./pictureCopies/work";
-import { overhypeKey } from "./storageKeys";
 
 
 const IDEM_WINDOW_MS = 60_000;
@@ -370,8 +369,9 @@ export async function createOverhypeRecord(
     logger.error({ err, slug }, "[createOverhypeRecord] could not record the baked Overhype");
     throw new CreateOverhypeError(503, { error: "storage_unavailable", message: "The Overhype could not be saved. Try again." });
   }
+  let filePath: string;
   try {
-    await storeOverhypeFile(slug, baked);
+    filePath = await storeOverhypeFile(slug, baked);
   } catch (err) {
     logger.error({ err, slug }, "[createOverhypeRecord] could not store the baked Overhype");
     throw new CreateOverhypeError(503, { error: "storage_unavailable", message: "The Overhype could not be saved. Try again." });
@@ -401,7 +401,7 @@ export async function createOverhypeRecord(
     watermark: input.watermark !== false,
     artifactType: "image",
     bakedAt: new Date(),
-    filePath: `/objects/${overhypeKey(slug, "jpg")}`,
+    filePath,
   };
 
   // Making an Overhype heats its fact, once per person per fact across Overhypes and

@@ -25,7 +25,7 @@ import { ObjectStorageService } from "../lib/objectStorage";
 import { ownedAiImageServedPath } from "../lib/objectAccess";
 import { ownedAiPicturePath } from "../lib/uploadOwnership";
 import { renderPersonalized } from "../lib/renderCanonical";
-import { overhypeObjectPaths } from "../lib/storageKeys";
+import { legacyOverhypePaths } from "../lib/storageKeys";
 import { parseSizeParam } from "../lib/pictureCopies/sizes";
 import { sendSized } from "../lib/pictureCopies/serve";
 import { overhypeDisplayUrl, storedOverhypePath } from "../lib/pictureCopies/overhypeFile";
@@ -569,7 +569,7 @@ router.get("/overhypes/:slug/image", async (req: Request, res: Response) => {
     const etag = `"overhype-${slug}"`;
     if (checkConditional(req, res, etag)) return;
     // A baked Overhype's file is where its row says; a legacy one may sit under any of the older forms.
-    const candidates = overhype.bakedAt ? [overhype.filePath!] : overhypeObjectPaths(slug);
+    const candidates = overhype.bakedAt ? [overhype.filePath!] : legacyOverhypePaths(slug);
     for (const objectPath of candidates) {
       const objectFile = await objectStorageService.getObjectEntityFile(objectPath).catch(() => null);
       if (!objectFile) continue;

@@ -421,7 +421,7 @@ describe("the legacy fixture", { skip: skipReason }, () => {
 
       // Each Overhype made from an old picture is drawn from it: its finished file, if boot baked one, is taken away first.
       for (const slug of madeFromOld) {
-        await files.file(`private/${overhypeKey(slug, "jpg")}`).delete({ ignoreNotFound: true }).catch(() => undefined);
+        await files.file(`private/${overhypeKey(slug)}`).delete({ ignoreNotFound: true }).catch(() => undefined);
         await image(anon, `/api/overhypes/${slug}/image`, 200, "an Overhype made from an old AI picture");
       }
       const owner = await session(base);

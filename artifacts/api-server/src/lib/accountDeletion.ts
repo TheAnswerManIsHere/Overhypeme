@@ -579,7 +579,7 @@ export async function advanceAccountDeletion(userId: string, now = new Date()): 
 async function ownedObjects(userId: string): Promise<string[]> {
   const [overhypes, uploads, generated] = await Promise.all([
     // Each Overhype with its larger file (D5).
-    db.select({ slug: overhypesTable.permalinkSlug, enlargedPaths: overhypeEnlargedPathsSql }).from(overhypesTable).where(eq(overhypesTable.createdById, userId)),
+    db.select({ slug: overhypesTable.permalinkSlug, filePath: overhypesTable.filePath, enlargedPaths: overhypeEnlargedPathsSql }).from(overhypesTable).where(eq(overhypesTable.createdById, userId)),
     // Each photo with the larger copy "Max it" made of it (D4).
     db.select({ objectPath: uploadImageMetadataTable.objectPath, enlargedPaths: photoEnlargedPathsSql }).from(uploadImageMetadataTable).where(eq(uploadImageMetadataTable.userId, userId)),
     // A fact gallery's background is everyone's: never destroyed with the account it was filed under.

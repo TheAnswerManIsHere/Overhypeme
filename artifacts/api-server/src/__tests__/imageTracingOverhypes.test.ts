@@ -124,7 +124,7 @@ describe("an Overhype traces back to how it was made, from its link or from the 
     assert.deepEqual(snap["imageSource"], { type: "upload", uploadKey });
     overhypeRecord = rec!.id;
     const storage = new ObjectStorageService();
-    overhypeFile = Buffer.from(await (await storage.downloadObject(await storage.getObjectEntityFile(`/objects/${overhypeKey(slug, "jpg")}`))).arrayBuffer());
+    overhypeFile = Buffer.from(await (await storage.downloadObject(await storage.getObjectEntityFile(`/objects/${overhypeKey(slug)}`))).arrayBuffer());
   });
 
   it("the Overhype's link finds its record and the upload behind it", async () => {

@@ -28,33 +28,31 @@ export function aiBackgroundKey(
   return `ai-backgrounds/${hashPrefix(filename)}/${filename}`;
 }
 
+/** The prefix Overhypes' files are stored under, and the one they were stored under before the rename, where those still are. Nothing new is written to the old one. */
+const PREFIX = "overhypes";
+const LEGACY_PREFIX = "memes";
+const hashedKey = (prefix: string, filename: string): string => `${prefix}/${hashPrefix(filename)}/${filename}`;
+
 /**
- * Key a new Overhype's JPEG is stored under. Format: overhypes/{hash2}/{slug}.{ext}
- * Where an EXISTING one is, is its row's `file_path` (`OverhypeFileRow`), never this rebuilt from its slug: files
+ * Key a new Overhype's JPEG is stored under. Format: overhypes/{hash2}/{slug}.jpg
+ * Where an EXISTING one is, is its row's `file_path` (`storedOverhypePath`), never this rebuilt from its slug: files
  * stored before the rename stay where they are (docs/plans/PLAN_OVERHYPE_RENAME.md).
  */
-export function overhypeKey(slug: string, ext: string = "jpg"): string {
-  const filename = `${slug}.${ext}`;
-  return `overhypes/${hashPrefix(filename)}/${filename}`;
+export function overhypeKey(slug: string): string {
+  return hashedKey(PREFIX, `${slug}.jpg`);
 }
 
-/** The prefix finished files were stored under before the rename, and still are. Nothing new is written there. */
-const LEGACY_PREFIX = "memes";
-
 /**
- * Every `/objects/...` path an Overhype's own file can sit under: today's key first, then the hashed keys of before
- * the rename, then the older forms of one stored as a file before recipes existed. The one list a file with no
- * recorded place is looked for in, the purger deletes, and `overhypeSlugOfObjectPath` inverts.
+ * Every `/objects/...` path a file stored before the rename can sit under: the hashed keys, then the older forms of one
+ * stored as a file before recipes existed. An Overhype stored that way has no recorded place and is looked for here.
  */
+export function legacyOverhypePaths(slug: string): string[] {
+  return [hashedKey(LEGACY_PREFIX, `${slug}.jpg`), hashedKey(LEGACY_PREFIX, `${slug}.png`), `${LEGACY_PREFIX}/${slug}.jpg`, `${LEGACY_PREFIX}/${slug}.png`].map((key) => `/objects/${key}`);
+}
+
+/** Every `/objects/...` path an Overhype's own file can sit under, today's first: what the purger deletes, and what `overhypeSlugOfObjectPath` inverts. */
 export function overhypeObjectPaths(slug: string): string[] {
-  const legacy = (ext: string) => `/objects/${LEGACY_PREFIX}/${hashPrefix(`${slug}.${ext}`)}/${slug}.${ext}`;
-  return [
-    `/objects/${overhypeKey(slug, "jpg")}`,
-    legacy("jpg"),
-    legacy("png"),
-    `/objects/${LEGACY_PREFIX}/${slug}.jpg`,
-    `/objects/${LEGACY_PREFIX}/${slug}.png`,
-  ];
+  return [`/objects/${overhypeKey(slug)}`, ...legacyOverhypePaths(slug)];
 }
 
 /**
@@ -64,12 +62,12 @@ export function overhypeObjectPaths(slug: string): string[] {
  * deletion. Format: overhypes/{hash2}/{slug}-max-{rowId}-{attempt}.jpg, the hash of the Overhype's own file.
  */
 export function overhypeEnlargedKey(slug: string, rowId: number, attempt: number): string {
-  return `overhypes/${hashPrefix(`${slug}.jpg`)}/${slug}-max-${rowId}-${attempt}.jpg`;
+  return `${PREFIX}/${hashPrefix(`${slug}.jpg`)}/${slug}-max-${rowId}-${attempt}.jpg`;
 }
 
-const FILE_PATH = new RegExp(`^/objects/(?:overhypes|${LEGACY_PREFIX})/(?:([0-9a-f]{2})/)?([A-Za-z0-9_-]+?)(-max-\\d+-\\d+)?\\.(?:jpg|png)$`);
-/** Whether a stored path is under a prefix only finished Overhypes' files use, today's or the old one. */
-export const OVERHYPE_PREFIXES: readonly string[] = ["/objects/overhypes/", `/objects/${LEGACY_PREFIX}/`];
+const FILE_PATH = new RegExp(`^/objects/(?:${PREFIX}|${LEGACY_PREFIX})/(?:([0-9a-f]{2})/)?([A-Za-z0-9_-]+?)(-max-\\d+-\\d+)?\\.(?:jpg|png)$`);
+/** The path prefixes only Overhypes' files use: today's, then the old one. */
+export const OVERHYPE_PREFIXES = [`/objects/${PREFIX}/`, `/objects/${LEGACY_PREFIX}/`] as const;
 
 /**
  * The slug whose file `objectPath` is, in any form `overhypeObjectPaths` gives or as its larger file

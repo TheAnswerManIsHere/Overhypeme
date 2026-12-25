@@ -56,13 +56,13 @@ export type OverhypeEnlargementFailureCode = (typeof OVERHYPE_ENLARGEMENT_FAILUR
 /**
  * Every larger file named for the `overhypes` row in the enclosing query, by a row that has not failed (a
  * running row's file is the Overhype's until its publication or failure settles it). Select it beside the
- * slug wherever an Overhype's files are gathered; `overhypeFilePaths` requires it. Spelled with the table's name.
+ * slug and `file_path` wherever an Overhype's files are gathered; `overhypeFilePaths` requires it. Spelled with the table's name.
  */
 export const overhypeEnlargedPathsSql = sql<string[]>`(SELECT coalesce(array_agg(x.path ORDER BY x.path), ARRAY[]::text[]) FROM overhype_enlargements x WHERE x.overhype_id = overhypes.id AND x.state <> 'failed' AND x.path IS NOT NULL)`;
 
-/** Every stored file of an Overhype: its own, in every key form it can use, and its larger files (D5). */
-export function overhypeFilePaths(row: { slug: string; enlargedPaths: readonly string[] | null }): string[] {
-  return [...overhypeObjectPaths(row.slug), ...(row.enlargedPaths ?? [])];
+/** Every stored file of an Overhype: its own, where its row says and in every key form one with no recorded place can use, and its larger files (D5). */
+export function overhypeFilePaths(row: { slug: string; filePath: string | null; enlargedPaths: readonly string[] | null }): string[] {
+  return [...new Set([...(row.filePath ? [row.filePath] : []), ...overhypeObjectPaths(row.slug), ...(row.enlargedPaths ?? [])])];
 }
 
 /** The larger file the `overhypes` row in the enclosing query has published, or null. */

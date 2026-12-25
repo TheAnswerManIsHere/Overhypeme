@@ -65,6 +65,8 @@ export const CODE_SETTINGS = {
   shareCopy: {
     twitterTemplate: "{fact_text}",
     twitterHashtags: "overhype,legendsaremadeup",
+    /** An AI Image is not an Overhype, so it is not tagged as one. */
+    aiImageTwitterHashtags: "legendsaremadeup",
     emailSubjectTemplate: "An Overhype of {name} on overhype.me",
     emailBodyTemplate:
       "{name} thought you'd appreciate this:\n\n\"{fact_text}\"\n\nSee it: {permalink}\n\n— Sent from overhype.me, where legends are made up.",

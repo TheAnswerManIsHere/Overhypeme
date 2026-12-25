@@ -32,6 +32,7 @@ import { authMiddleware } from "../middlewares/authMiddleware.js";
 import { createSession, type SessionData } from "../lib/auth.js";
 import { acceptAccountDeletion, advanceAccountDeletion } from "../lib/accountDeletion.js";
 import { creditHeat, decayedHeat, HEAT_CONFIG, lockFact, recomputeHeat } from "../lib/heat.js";
+import { reactAt } from "./helpers/reactAt.js";
 
 const PREFIX = "t_heat_";
 const factIds: number[] = [];
@@ -66,10 +67,8 @@ async function overhype(factId: number, ownerId: string): Promise<{ id: number; 
   return { id: m!.id, slug };
 }
 
-/** The word a reaction's address uses for each stored kind. */
-const REACT_AT: Record<string, string> = { fact: "facts", overhype: "overhypes", ai_image: "ai-images", comment: "comments" };
 const react = (app: Express, bearer: string, type: string, id: number, reaction: string, on = true) =>
-  request(app).put(`/reactions/${REACT_AT[type] ?? type}/${id}`).set("authorization", `Bearer ${bearer}`).send({ reaction, on });
+  request(app).put(reactAt(type, id)).set("authorization", `Bearer ${bearer}`).send({ reaction, on });
 const share = (app: Express, bearer: string, kind: string, id: string | number, platform = "copy_link") =>
   request(app).post("/share-intents").set("authorization", `Bearer ${bearer}`).send({ kind, id: String(id), platform });
 

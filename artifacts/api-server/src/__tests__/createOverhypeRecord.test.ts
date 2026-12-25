@@ -165,7 +165,7 @@ describe("createOverhypeRecord (photos in the local storage double)", () => {
       const storage = new ObjectStorageService();
       for (const [aspectRatio, ratio] of [["landscape", 16 / 9], ["square", 1], ["portrait", 9 / 16]] as const) {
         const { permalinkSlug } = await createOverhypeRecord({ userId, factId, imageSource: { type: "upload", uploadKey }, aspectRatio, decisions: ALLOW_ALL });
-        const file = Buffer.from(await (await storage.downloadObject(await storage.getObjectEntityFile(`/objects/${overhypeKey(permalinkSlug, "jpg")}`))).arrayBuffer());
+        const file = Buffer.from(await (await storage.downloadObject(await storage.getObjectEntityFile(`/objects/${overhypeKey(permalinkSlug)}`))).arrayBuffer());
         const { width, height } = await sharp(file).metadata();
         assert.ok(Math.abs(width! / height! - ratio) < 0.01, `${aspectRatio}: ${width}x${height}`);
       }

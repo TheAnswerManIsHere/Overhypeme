@@ -35,7 +35,7 @@ import { listCreatorOverhypes } from "../lib/creators.js";
 import { __setObjectExistsForTest, storedOverhypePath } from "../lib/pictureCopies/overhypeFile.js";
 import { ruleFor, withinBound } from "../lib/pictureCopies/sizes.js";
 import { destroyStoredFiles } from "../lib/reports/preservation.js";
-import { overhypeEnlargedKey, overhypeKey, overhypeObjectPaths } from "../lib/storageKeys.js";
+import { legacyOverhypePaths, overhypeEnlargedKey, overhypeKey, overhypeObjectPaths } from "../lib/storageKeys.js";
 import { buildTestApp } from "./helpers/buildTestApp.js";
 import { withCast } from "./helpers/gagCast.js";
 import { photoBackgrounds } from "./helpers/photoBackground.js";
@@ -87,7 +87,7 @@ const slugOf = () => randomUUID().replace(/-/g, "").slice(0, 12);
 async function bakedOverhype(ownerId: string, opts: { w?: number; h?: number; isPublic?: boolean; deleted?: "restorable" | "purge-due"; baked?: boolean } = {}) {
   const slug = slugOf();
   const baked = opts.baked !== false;
-  const file = baked ? await storeMarked(overhypeKey(slug, "jpg"), opts.w ?? 1600, opts.h ?? 900, { kind: "overhype_bake", overhypeSlug: slug }) : null;
+  const file = baked ? await storeMarked(overhypeKey(slug), opts.w ?? 1600, opts.h ?? 900, { kind: "overhype_bake", overhypeSlug: slug }) : null;
   const [row] = await db.insert(overhypesTable).values({
     factId, createdById: ownerId, templateId: "photo_upload", imageUrl: `/api/overhypes/${slug}/image`, permalinkSlug: slug,
     isPublic: opts.isPublic ?? true, renderedFactText: "t",
@@ -101,7 +101,7 @@ async function bakedOverhype(ownerId: string, opts: { w?: number; h?: number; is
 /** An Overhype stored as a file before recipes: no recipe, never baked, its unmarked file under one of the older keys. */
 async function legacyOverhype(ownerId: string, opts: { form?: number; w?: number; h?: number; imageUrl?: string; isPublic?: boolean; stored?: boolean } = {}) {
   const slug = slugOf();
-  const path = overhypeObjectPaths(slug)[opts.form ?? 4]!;
+  const path = legacyOverhypePaths(slug)[opts.form ?? 3]!;
   if (opts.stored !== false) {
     const w = opts.w ?? 1500, h = opts.h ?? 1000;
     const img = sharp(await texturedRgba(w, h), { raw: { width: w, height: h, channels: 4 } });
@@ -215,7 +215,7 @@ describe("screen-size copies, Phase 2: Overhypes and AI Images", () => {
     it("a legacy Overhype's possible paths in SQL are the ones the code looks under", async () => {
       for (const slug of ["abc", "Zx81yQ", slugOf()]) {
         const r = await db.execute(sql`SELECT p FROM (SELECT ${slug}::text AS permalink_slug) m, unnest(ARRAY[${legacyOverhypePathsSql("m")}]) WITH ORDINALITY AS x(p, n) ORDER BY n`);
-        assert.deepEqual((r.rows as { p: string }[]).map((x) => x.p), overhypeObjectPaths(slug));
+        assert.deepEqual((r.rows as { p: string }[]).map((x) => x.p), legacyOverhypePaths(slug));
       }
     });
   });
@@ -468,7 +468,7 @@ describe("screen-size copies, Phase 2: Overhypes and AI Images", () => {
   describe("an Overhype stored before recipes is a source everywhere (review round 2)", () => {
     it("is found under each older key; a recipe not baked yet and an Overhype with no file have none", async () => {
       const owner = await member();
-      for (const form of [0, 1, 2, 3, 4]) {
+      for (const form of [0, 1, 2, 3]) {
         const m = await legacyOverhype(owner, { form, w: 60, h: 40 });
         assert.equal(await storedOverhypePath({ slug: m.slug, bakedAt: null, filePath: null, imageSource: null }), m.path);
       }

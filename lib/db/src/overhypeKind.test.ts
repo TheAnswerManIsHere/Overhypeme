@@ -9,33 +9,17 @@ import { after, before, describe, it } from "node:test";
 import assert from "node:assert/strict";
 import crypto from "node:crypto";
 import fs from "node:fs";
-import os from "node:os";
 import path from "node:path";
-import pg from "pg";
+import type pg from "pg";
 
-import { applyMigrations, getMigrationsFolder } from "./migrate.js";
+import { getMigrationsFolder } from "./migrate.js";
+import { migrateTo } from "./testing/migrateTo.js";
+import { migrationScratch, runMigrationSql as run, sortedRows as sorted } from "./testing/migrationScratch.js";
 
 const TAG = "0254_overhype_kind";
 const own = getMigrationsFolder();
 const forward = fs.readFileSync(path.join(own, `${TAG}.sql`), "utf8");
 const reverse = fs.readFileSync(path.join(own, "reverse", `${TAG}.sql`), "utf8");
-const template = `overhype_kind_${crypto.randomBytes(3).toString("hex")}`;
-const made: string[] = [];
-let control: pg.Pool;
-
-const urlOf = (name: string): string => { const u = new URL(process.env.DATABASE_URL!); u.pathname = `/${name}`; return u.href; };
-
-/** What the runner does with a file: every statement in one transaction. */
-async function run(c: pg.Client, sql: string): Promise<void> {
-  await c.query("BEGIN");
-  try {
-    for (const statement of sql.split("--> statement-breakpoint")) await c.query(statement);
-    await c.query("COMMIT");
-  } catch (err) {
-    await c.query("ROLLBACK");
-    throw err;
-  }
-}
 
 /** Every table the migration touches, whole. Values come out as text, so nothing is compared loosely. */
 const TABLES = ["reactions", "heat_events", "item_status_records", "content_reports", "content_restrictions", "preservation_claims", "handling_copies",
@@ -143,45 +127,11 @@ function expected(start: Record<string, unknown[]>): Record<string, unknown[]> {
   }
   return out;
 }
-/** Rows in one order whatever their kind is called. */
-const sorted = (all: Record<string, unknown[]>) => Object.fromEntries(Object.entries(all).map(([t, rows]) => [t, rows.map((r) => JSON.stringify(Object.fromEntries(Object.entries(r as object).sort(([a], [b]) => a.localeCompare(b))))).sort()]));
-
-/** A copy of the seeded database just before 0254. */
-async function copy<T>(use: (c: pg.Client) => Promise<T>): Promise<T> {
-  const name = `${template}_${made.length}`;
-  await control.query(`CREATE DATABASE "${name}" TEMPLATE "${template}"`);
-  made.push(name);
-  const c = new pg.Client({ connectionString: urlOf(name) });
-  await c.connect();
-  try { return await use(c); } finally { await c.end(); }
-}
+const { create, copy, drop } = migrationScratch(TAG, seed);
 
 describe("migration 0254: the finished thing is stored as an Overhype", { concurrency: false }, () => {
-  before(async () => {
-    control = new pg.Pool({ connectionString: process.env.DATABASE_URL, max: 1 });
-    const folder = fs.mkdtempSync(path.join(os.tmpdir(), "before-0254-"));
-    fs.cpSync(own, folder, { recursive: true });
-    const journalPath = path.join(folder, "meta/_journal.json");
-    const journal = JSON.parse(fs.readFileSync(journalPath, "utf8"));
-    journal.entries = journal.entries.slice(0, journal.entries.findIndex((e: { tag: string }) => e.tag === TAG));
-    fs.writeFileSync(journalPath, JSON.stringify(journal));
-    await control.query(`CREATE DATABASE "${template}" TEMPLATE template0`);
-    made.push(template);
-    const pool = new pg.Pool({ connectionString: urlOf(template), max: 1 });
-    process.env.DRIZZLE_MIGRATIONS_FOLDER = folder;
-    try {
-      const c = await pool.connect();
-      try { await applyMigrations(c); await seed(c as unknown as pg.Client); } finally { c.release(); }
-    } finally {
-      delete process.env.DRIZZLE_MIGRATIONS_FOLDER;
-      await pool.end();
-      fs.rmSync(folder, { recursive: true });
-    }
-  });
-  after(async () => {
-    for (const name of made.reverse()) await control.query(`DROP DATABASE IF EXISTS "${name}" WITH (FORCE)`);
-    await control.end();
-  });
+  before(create);
+  after(drop);
 
   it("every relation keeps its own item, a second run changes nothing, and the reverse gives back the start", async () => {
     await copy(async (c) => {
@@ -209,14 +159,14 @@ describe("migration 0254: the finished thing is stored as an Overhype", { concur
       const ledger = async () => (await c.query(`SELECT hash FROM drizzle.__drizzle_migrations ORDER BY hash`)).rows.map((r) => r.hash);
       const held = async () => (await c.query(`SELECT target_kind FROM content_restrictions WHERE target_key = $1 ORDER BY 1`, [String(N)])).rows.map((r) => r.target_kind);
       const [start, applied] = [await everything(c), await ledger()];
-      await applyMigrations(client);
+      await migrateTo(client, TAG, { including: true });
       const done = await everything(c);
       assert.deepEqual(sorted(done), sorted(expected(start)));
       assert.deepEqual([(await ledger()).length, await held()], [applied.length + 1, ["ai_image", "overhype"]]);
       await run(c, reverse);
       assert.deepEqual(sorted(await everything(c)), sorted(start));
       assert.deepEqual([await ledger(), await held()], [applied, ["ai_image", "meme"]], "the release being replaced sees every restriction again");
-      await applyMigrations(client);
+      await migrateTo(client, TAG, { including: true });
       assert.deepEqual([sorted(await everything(c)), await held()], [sorted(done), ["ai_image", "overhype"]]);
     });
   });

@@ -136,6 +136,8 @@ describe("an AI Image's page, image, share copy and preview card follow the Over
     assert.match(card.text, new RegExp(`/api/ai-images/${o.slug}/image`));
 
     __resetShareCopyRateLimitForTests();
+    const tweet = await request(as(stranger)(shareCopyRouter)).get(`/api/share-copy/i/${o.slug}/twitter`);
+    assert.deepEqual(tweet.body.hashtags, ["legendsaremadeup"], "an AI Image is not tagged as an Overhype");
     const share = await request(as(stranger)(shareCopyRouter)).get(`/api/share-copy/i/${o.slug}/email`);
     assert.equal(share.status, 200, JSON.stringify(share.body));
     assert.match(share.body.url, new RegExp(`/i/${o.slug}\\?s=1$`));

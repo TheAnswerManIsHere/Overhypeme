@@ -3,7 +3,7 @@
  * @subsystem media
  */
 import { ObjectNotFoundError, ObjectStorageService } from "../objectStorage";
-import { overhypeObjectPaths } from "../storageKeys";
+import { legacyOverhypePaths } from "../storageKeys";
 
 let existsOverride: ((path: string) => Promise<boolean>) | null = null;
 /** Test seam: answer whether an object exists without storage. */
@@ -21,6 +21,12 @@ export async function objectExists(path: string): Promise<boolean> {
     if (err instanceof ObjectNotFoundError) return false;
     throw err;
   }
+}
+
+/** The first of `paths` that storage holds, or null when it holds none. */
+export async function firstStored(paths: readonly string[]): Promise<string | null> {
+  for (const path of paths) if (await objectExists(path)) return path;
+  return null;
 }
 
 /**
@@ -46,11 +52,10 @@ export function overhypeDisplayUrl(overhype: { imageUrl: string; bakedAt: Date |
 /**
  * The path of an Overhype's own stored file, or null when it has none (a recipe not baked yet, or an older Overhype whose
  * file is gone or lives outside our storage). A baked Overhype costs no storage read; an older one is looked for
- * among `overhypeObjectPaths`, in the order the image route has always tried them. Throws when storage cannot answer.
+ * among `legacyOverhypePaths`, in the order the image route has always tried them. Throws when storage cannot answer.
  */
 export async function storedOverhypePath(overhype: { slug: string; bakedAt: Date | null; filePath: string | null; imageSource: unknown }): Promise<string | null> {
   if (overhype.bakedAt) return overhype.filePath;
   if (overhypeAwaitsBake(overhype)) return null;
-  for (const path of overhypeObjectPaths(overhype.slug)) if (await objectExists(path)) return path;
-  return null;
+  return firstStored(legacyOverhypePaths(overhype.slug));
 }

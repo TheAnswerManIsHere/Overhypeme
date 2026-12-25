@@ -65,7 +65,7 @@ const sha = (b: Buffer) => createHash("sha256").update(b).digest("hex");
 
 async function storedBytes(slug: string): Promise<Buffer> {
   const storage = new ObjectStorageService();
-  const file = await storage.getObjectEntityFile(`/objects/${overhypeKey(slug, "jpg")}`);
+  const file = await storage.getObjectEntityFile(`/objects/${overhypeKey(slug)}`);
   return Buffer.from(await (await storage.downloadObject(file)).arrayBuffer());
 }
 
@@ -114,7 +114,7 @@ describe("an Overhype is a file from the moment it is saved (S16)", () => {
     }, record.id);
     assert.ok(stored.equals(expected), "the stored file is the renderer's output for the recipe and the saver's identity, marked with its record id");
     assert.equal(record.sha256, sha(stored), "the record is of exactly the stored bytes");
-    assert.equal(record.objectPath, `/objects/${overhypeKey(saved.permalinkSlug, "jpg")}`);
+    assert.equal(record.objectPath, `/objects/${overhypeKey(saved.permalinkSlug)}`);
     assert.equal(record.actorUserId, userId);
 
     const first = await getImage(saved.permalinkSlug);

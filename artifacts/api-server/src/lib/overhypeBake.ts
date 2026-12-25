@@ -14,8 +14,8 @@ import { errorCode } from "./mediaBackup/preserve";
 import { drawnCaption, generateOverhypeBuffer } from "./overhypeGenerator";
 import { isAiDrawnSource, resolveBackground, resolveStoredOverhypeCaption, storedOverhypeCaption } from "./overhypeComposite";
 import { ObjectStorageService } from "./objectStorage";
-import { overhypeKey } from "./storageKeys";
-import { storedOverhypePath } from "./pictureCopies/overhypeFile";
+import { overhypeKey, overhypeObjectPaths } from "./storageKeys";
+import { firstStored } from "./pictureCopies/overhypeFile";
 import { backgroundPathOf, finishOverhype, overhypeSnapshot } from "./provenance/overhype";
 import { SYSTEM_ACTOR, type ProvenanceActor } from "./provenance/records";
 import type { ImageSourceSchema } from "./validators/overhypeBuilder";
@@ -72,7 +72,7 @@ export async function renderTracedOverhype(
       actor: trace.actor,
       factId: trace.factId,
       overhypeSlug: trace.slug,
-      objectPath: trace.kind === "overhype_bake" ? `/objects/${overhypeKey(trace.slug, "jpg")}` : null,
+      objectPath: trace.kind === "overhype_bake" ? `/objects/${overhypeKey(trace.slug)}` : null,
       // An identity Overhype's profile photo is not part of a stored recipe, so it names no background.
       backgroundObjectPath: backgroundPathOf(recipe.imageSource, null, await recipeAiPicturePath(recipe)),
       snapshot: {
@@ -101,14 +101,15 @@ async function renderTracedStoredOverhype(overhype: Overhype, kind: "overhype_ba
   });
 }
 
-/** Stores an Overhype's JPEG. A file already there is the Overhype's file (write-once storage refuses a second), so it counts as stored. */
-export async function storeOverhypeFile(slug: string, bytes: Buffer, storage = new ObjectStorageService()): Promise<void> {
+/** Stores an Overhype's JPEG and gives its path, which its row records. A file already there is the Overhype's file (write-once storage refuses a second), so it counts as stored. */
+export async function storeOverhypeFile(slug: string, bytes: Buffer, storage = new ObjectStorageService()): Promise<string> {
+  const key = overhypeKey(slug);
   try {
-    await storage.uploadObjectBuffer({ subPath: overhypeKey(slug, "jpg"), buffer: bytes, contentType: "image/jpeg" });
+    await storage.uploadObjectBuffer({ subPath: key, buffer: bytes, contentType: "image/jpeg" });
   } catch (err) {
-    if (errorCode(err) === 412) return;
-    throw err;
+    if (errorCode(err) !== 412) throw err;
   }
+  return `/objects/${key}`;
 }
 
 /** The recipe of a stored Overhype row, personalised with its creator as they are now (what the live render drew). */
@@ -188,12 +189,13 @@ export async function backfillOverhypeBakes(opts: { ids?: number[] } = {}): Prom
       try {
         // A file already stored (another instance, or a run that stopped before
         // setting baked_at) is the Overhype's file: record it without re-rendering.
-        // One stored before the rename is under its old key (`overhypeObjectPaths`), and stays there.
-        const stored = await storedOverhypePath({ slug: overhype.permalinkSlug, bakedAt: null, filePath: null, imageSource: null });
-        if (!stored) await storeOverhypeFile(overhype.permalinkSlug, await renderTracedStoredOverhype(overhype, "overhype_bake"), storage);
+        // A bake only ever wrote a hashed JPEG: today's key, or before the rename the old one, where that file stays.
+        const slug = overhype.permalinkSlug;
+        const filePath = (await firstStored(overhypeObjectPaths(slug).slice(0, 2)))
+          ?? (await storeOverhypeFile(slug, await renderTracedStoredOverhype(overhype, "overhype_bake"), storage));
         await db
           .update(overhypesTable)
-          .set({ bakedAt: new Date(), filePath: stored ?? `/objects/${overhypeKey(overhype.permalinkSlug, "jpg")}` })
+          .set({ bakedAt: new Date(), filePath })
           .where(and(eq(overhypesTable.id, overhype.id), isNull(overhypesTable.bakedAt)));
         counts.baked++;
       } catch (err) {

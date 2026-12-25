@@ -89,7 +89,8 @@ export function oldNames(file, source) {
     const name = trim(m[0]);
     if (KEPT.some((k) => (!k.file || k.file.test(file)) && k.name.test(name) && !/meme/i.test(name.replace(new RegExp(k.name, "gi"), "")))) continue;
     const start = m.index + m[0].indexOf(name);
-    if (/^memes?$/i.test(name) ? !(name === name.toLowerCase() && usedAsName(line, start, start + name.length)) : false) continue;
+    const bare = /^memes?$/i.test(name);
+    if (bare && !(name === name.toLowerCase() && usedAsName(line, start, start + name.length))) continue;
     out.push(name);
   }
   return out;

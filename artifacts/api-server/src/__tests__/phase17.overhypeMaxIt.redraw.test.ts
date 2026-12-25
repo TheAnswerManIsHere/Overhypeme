@@ -160,8 +160,8 @@ describe('"Max it" for Overhypes, step 2: the larger Overhype', () => {
     const id = await legendary("Alex");
     const p = await photo(id, { width: 700, height: 600 });
     const m = await overhype(id, p, { watermark: false });
-    const [bake] = await db.select().from(imageProvenanceTable).where(eq(imageProvenanceTable.objectPath, `/objects/${overhypeKey(m.permalinkSlug, "jpg")}`));
-    const before = await bytesAt(`/objects/${overhypeKey(m.permalinkSlug, "jpg")}`);
+    const [bake] = await db.select().from(imageProvenanceTable).where(eq(imageProvenanceTable.objectPath, `/objects/${overhypeKey(m.permalinkSlug)}`));
+    const before = await bytesAt(`/objects/${overhypeKey(m.permalinkSlug)}`);
     // The creator's name today is never read again (D5, Risks). A fact's wording cannot change once it
     // exists (migration 0141), so the name is the part of a caption that can.
     await db.update(usersTable).set({ displayName: "Renamed" }).where(eq(usersTable.id, id));
@@ -193,7 +193,7 @@ describe('"Max it" for Overhypes, step 2: the larger Overhype', () => {
       assert.equal(snap["watermark"], false, "the recorded choice");
       assert.deepEqual(snap["framingTransform"], bakeSnap["framingTransform"]);
       assert.equal((await readWatermark(larger!))?.id, rec!.id, "a new invisible watermark naming its own record");
-      assert.ok((await bytesAt(`/objects/${overhypeKey(m.permalinkSlug, "jpg")}`))!.equals(before!), "the Overhype's own file is never rewritten");
+      assert.ok((await bytesAt(`/objects/${overhypeKey(m.permalinkSlug)}`))!.equals(before!), "the Overhype's own file is never rewritten");
       assert.equal((await enlargementAllowance(id)).used, 1, "the redraw takes no place");
     }
   });
@@ -218,7 +218,7 @@ describe('"Max it" for Overhypes, step 2: the larger Overhype', () => {
     const other = await legendary("Other");
     const p = await photo(id, { width: 700, height: 600 });
     const m = await overhype(id, p, { isPublic: false });
-    const own = `/objects/${overhypeKey(m.permalinkSlug, "jpg")}`;
+    const own = `/objects/${overhypeKey(m.permalinkSlug)}`;
     const unmaxed = await binary(request(app(id)).get(`/api/overhypes/${m.permalinkSlug}/full`));
     assert.equal(unmaxed.status, 200);
     assert.ok((unmaxed.body as Buffer).equals((await bytesAt(own))!), "before: the Overhype's own file");
@@ -282,7 +282,7 @@ describe('"Max it" for Overhypes, step 2: the larger Overhype', () => {
     const id = await legendary();
     const p = await photo(id, { width: 700, height: 600 });
     const m = await overhype(id, p);
-    const own = `/objects/${overhypeKey(m.permalinkSlug, "jpg")}`;
+    const own = `/objects/${overhypeKey(m.permalinkSlug)}`;
     const early = await resolveTarget("overhype", m.permalinkSlug);
     assert.deepEqual((early.snapshot as { served: unknown }).served, { screen: own, full: null }, "a report before publication keeps the version it saw");
     assert.deepEqual(recordedVersions({ targetKind: "overhype", targetSnapshot: early.snapshot } as never)?.map((v) => v.path), [own],
@@ -412,7 +412,7 @@ describe('"Max it" for Overhypes, step 2: the larger Overhype', () => {
       const [row] = await rowsOf(m.id);
       assert.equal((await runRedraw(row!.id)).ok, true);
       const [done] = await rowsOf(m.id);
-      const own = await blockEnd((await bytesAt(`/objects/${overhypeKey(m.permalinkSlug, "jpg")}`))!);
+      const own = await blockEnd((await bytesAt(`/objects/${overhypeKey(m.permalinkSlug)}`))!);
       const larger = await blockEnd((await bytesAt(done!.path!))!);
       const expected = own.y * (larger.height / own.height);
       assert.ok(Math.abs(larger.y - expected) <= larger.height / own.height + 1, `offset ${framingTransform?.offsetY}: the block ends at row ${larger.y}, not ${expected.toFixed(1)} of ${larger.height}`);
@@ -424,7 +424,7 @@ describe('"Max it" for Overhypes, step 2: the larger Overhype', () => {
     const size = { width: 6000, height: 3375 };
     const p = await photo(id, size);
     const m = await overhype(id, p);
-    const before = await sharp((await bytesAt(`/objects/${overhypeKey(m.permalinkSlug, "jpg")}`))!).metadata();
+    const before = await sharp((await bytesAt(`/objects/${overhypeKey(m.permalinkSlug)}`))!).metadata();
     assert.equal(before.width, 6000, "today's cap");
     await maxedPhoto(id, p, size);
     const [row] = await rowsOf(m.id);
@@ -459,7 +459,7 @@ describe('"Max it" for Overhypes, step 2: the larger Overhype', () => {
           const p = join(dir, name);
           if (statSync(p).isDirectory()) { if (name !== "__tests__") walk(p); continue; }
           if (!/\.tsx?$/.test(name) || /\.test\./.test(name)) continue;
-          if (/overhypeObjectPaths|overhypeKey\(|overhypeSlugOfObjectPath/.test(readFileSync(p, "utf8"))) files.push(relative(root, p));
+          if (/overhypeObjectPaths|legacyOverhypePaths|overhypeKey\(|overhypeSlugOfObjectPath/.test(readFileSync(p, "utf8"))) files.push(relative(root, p));
         }
       };
       walk(root);

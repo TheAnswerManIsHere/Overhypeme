@@ -31,6 +31,7 @@ import { recordActivity, recordMadeFromFact } from "../lib/activity.js";
 import { submitReport, type ReportSubmission } from "../lib/reports/intake.js";
 import { dismissReport, upholdReport } from "../lib/reports/actions.js";
 import { approveComment, postComment, rejectComment } from "../lib/comments/lifecycle.js";
+import { reactAt } from "./helpers/reactAt.js";
 
 const PREFIX = "t_p17act_";
 const factIds: number[] = [];
@@ -70,10 +71,8 @@ async function overhype(factId: number, ownerId: string, isPublic = true): Promi
 }
 
 const entriesOf = (userId: string) => db.select().from(activityFeedTable).where(eq(activityFeedTable.userId, userId)).orderBy(activityFeedTable.id);
-/** The word a reaction's address uses for each stored kind. */
-const REACT_AT: Record<string, string> = { fact: "facts", overhype: "overhypes", ai_image: "ai-images", comment: "comments" };
 const react = (app: Express, bearer: string, type: string, id: number, reaction: string, on = true) =>
-  request(app).put(`/reactions/${REACT_AT[type] ?? type}/${id}`).set("authorization", `Bearer ${bearer}`).send({ reaction, on });
+  request(app).put(reactAt(type, id)).set("authorization", `Bearer ${bearer}`).send({ reaction, on });
 const feed = (app: Express, bearer: string, q?: string) =>
   request(app).get(`/activity-feed${q === undefined ? "" : `?q=${encodeURIComponent(q)}`}`).set("authorization", `Bearer ${bearer}`);
 const asReq = (userId: string) => ({ user: { id: userId, isRealAdmin: false }, isAuthenticated: () => true }) as unknown as Request;

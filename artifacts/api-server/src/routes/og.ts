@@ -282,7 +282,7 @@ router.get("/og/o/:slug", async (req: Request, res: Response) => {
     imageUrl: image.url,
     imageWidth: image.width,
     imageHeight: image.height,
-    imageAlt: factLine || `Overhype on ${SITE_NAME}`,
+    imageAlt: factLine || `An Overhype on ${SITE_NAME}`,
     canonicalUrl,
     redirectTo: `/o/${slug}`,
     noRedirect,
