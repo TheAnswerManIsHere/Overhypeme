@@ -118,7 +118,7 @@ async function buildPage(from, dir, items, labelOf = null) {
       const job = join(work, `${c.clip}.json`);
       writeJson(job, { id: c.clip, file: join(from, `${c.clip}.mp4`), voice: join(from, `voice-${gag.id.replace(/[ab]$/, "")}.mp3`), beats: beats[c.clip], out: join(view, "clips", `${name}.mp4`), stillBase: join(view, "clips", name), secret });
       jobs.push(job);
-      return { job, letter, src: `clips/${name}.mp4`, stills: Object.fromEntries(["setup", "proof", "reaction"].map((b) => [b, `clips/${name}-${b}.jpg`])) };
+      return { job, letter, ...(labelOf ? { prompt: c.request.input.prompt } : {}), src: `clips/${name}.mp4`, stills: Object.fromEntries(["setup", "proof", "reaction"].map((b) => [b, `clips/${name}-${b}.jpg`])) };
     });
     const words = mine[0].timing.voice.words;
     return {

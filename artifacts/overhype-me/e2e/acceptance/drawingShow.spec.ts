@@ -22,8 +22,8 @@ const FIVE = [0, 1, 2, 3, 4];
 const SILENT = 0.0002;
 /** Loud enough to be the music, which reaches 0.026 here. A show's own low roar reaches 0.0013 without it, and must not pass for it. */
 const MUSIC = 0.005;
-/** How much brighter the lightning makes the star than the same moments untouched: never less than twice here, and 1.4 with the crackle at half strength. */
-const CRACKLES = 1.6;
+/** How much brighter the lightning makes the star than the same moments untouched: 2.4 times here, never less on a machine kept far too busy, and 1.5 with the crackle at half strength. */
+const CRACKLES = 1.9;
 /** The same moments of two untouched stretches agree within 3% here; half a crackle left over adds 40%. */
 const RECOVERED = 1.2;
 /** A moment of the wait with no change of phrase due for several seconds. */
