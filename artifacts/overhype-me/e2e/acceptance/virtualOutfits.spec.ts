@@ -276,13 +276,14 @@ test("a member's one free picture may wear any outfit, the step says so, and the
     // Not Legendary either, so the outfits have their own button here too, and what is worn shows on it.
     await expect(row(page)).toContainText(/legendary outfits/i, SOON);
     await expect(row(page)).not.toContainText(DEFAULT);
+    await unfold(page);
+    await expect(step(page)).toContainText(/your free ai image can wear any outfit/i);
     await wear(page, TACO);
     await expect(choice(page, DEFAULT)).not.toBeChecked();
     await choice(page, DEFAULT).click();
     await expect(choice(page, DEFAULT)).toBeChecked();
     await expect(row(page)).not.toContainText(TACO);
     await unfold(page);
-    await expect(step(page)).toContainText(/your free ai image can wear any outfit/i);
     await choice(page, TACO).click();
     await unfold(page);
     await expect(choice(page, TACO)).toBeChecked();
