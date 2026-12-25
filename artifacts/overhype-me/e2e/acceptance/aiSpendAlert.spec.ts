@@ -9,7 +9,7 @@
 import { type Browser, type Page } from "@playwright/test";
 import { expect, obligation, test } from "./fixture";
 import {
-  type Answer, FACT_ID, SOON, admin, alerts, chooseNewPhoto, costsPanel, free, freshStart, giveHypium, hypium, legendary, makeOverhype, maxIt, member, nextDay,
+  FACT_ID, SOON, admin, alerts, chooseNewPhoto, costsPanel, free, freshStart, giveHypium, hypium, legendary, makeOverhype, maxIt, member, nextDay,
   resumeAi, ringsOnce, setAi, setReadOnlySwitch, spendEarlierHypium, spendOnAPhotoCheck, sql, startDrawing, staysQuiet, stopAi, tryMaxIt, uploadPhoto, userId,
 } from "./aiSpendKit";
 import { csrfToken } from "../helpers/testAccounts";
@@ -459,6 +459,7 @@ test("three pictures at once, 20 photos a day and 20 Max its a month still hold"
   const page = await member(browser, email);
   await makeOverhype(page);
   await obligation("MNC-5", async () => {
+    await expect(page.getByTestId("overhype-max-it-allowance")).toHaveText("20 of 20 left this month.", SOON);
     await maxIt(page);
     await expect(page.getByTestId("overhype-max-it-done")).toBeVisible(SOON);
     await maxesLeft(page, email, 1);
@@ -482,19 +483,13 @@ test("three pictures at once, 20 photos a day and 20 Max its a month still hold"
     expect(fourth.status).toBeGreaterThanOrEqual(400);
     expect(fourth.text).toContain("You already have 3 pictures drawing");
 
-    // The daily photo limit for a free account.
-    const freePage = await member(browser, free(3));
-    let refused: Answer | null = null;
-    for (let i = 0; i < 21 && !refused; i++) {
-      const up = await uploadPhoto(freePage);
-      if (up.status !== 200) refused = up;
+    // The daily photo limit: 20 for a free account, 200 for a Legendary one. Each has used all but one, as the server counts them.
+    for (const [who, on, limit] of [["free", await member(browser, free(3)), 20], ["Legendary", page, 200]] as const) {
+      expect((await uploadPhoto(on)).status, `a ${who} account's early photo`).toBe(200);
+      expect(sql("UPDATE rate_limit_counters SET count = :'used'::int WHERE key_raw LIKE 'rl|upload-photo-daily|%|uid:' || :'id' || '|%' RETURNING count;", { id: userId(who === "free" ? free(3) : email), used: String(limit - 1) })).toBe(String(limit - 1));
+      expect((await uploadPhoto(on)).status, `the ${limit}th photo`).toBe(200);
+      expect(await uploadPhoto(on), "and not one more").toMatchObject({ status: 429, body: { limit } });
     }
-    expect(refused?.status, "the 21st photo of the day at the latest").toBe(429);
-    expect(refused?.body["limit"], "and the limit it met is 20").toBe(20);
-    // A Legendary account's is 200. This one has used 199, as the server counts them.
-    expect(sql("UPDATE rate_limit_counters SET count = 199 WHERE key_raw LIKE 'rl|upload-photo-daily|%|uid:' || :'id' || '|%' RETURNING count;", { id: userId(email) })).toBe("199");
-    expect((await uploadPhoto(page)).status, "the 200th photo").toBe(200);
-    expect(await uploadPhoto(page), "and not the 201st").toMatchObject({ status: 429, body: { limit: 200 } });
   });
 });
 
