@@ -876,6 +876,16 @@
     {
       "doc": "help/making-overhypes.md",
       "section": "How do I use my own photo?",
+      "text": "Turn this into an Overhype",
+      "kind": "name",
+      "screen": "/i/:slug",
+      "render": "artifacts/overhype-me/src/components/itemPage/ItemActionsPanel.tsx",
+      "channel": "text",
+      "count": 1
+    },
+    {
+      "doc": "help/making-overhypes.md",
+      "section": "How do I use my own photo?",
       "text": "Overhype me",
       "kind": "name",
       "screen": "/facts/:id",

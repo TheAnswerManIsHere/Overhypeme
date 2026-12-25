@@ -24,8 +24,6 @@ export interface OverhypeBuilderWizardProps {
   picture?: OpeningPicture;
   /** That picture is no longer there. */
   onPictureGone?: () => void;
-  /** Another AI Image they already have, chosen where this fact has nothing to draw. */
-  onAiImage: (slug: string) => void;
   onComplete: (result: BuilderResult) => void;
   /** X and Escape: back to the fact. The work is kept. */
   onCancel: () => void;
@@ -52,7 +50,7 @@ function useEscape(leave: () => void): void {
   }, []);
 }
 
-export function OverhypeBuilderWizard({ factId, factText, viewerContext, initialName, initialPronouns, picture, onPictureGone, onAiImage, onComplete, onCancel, onSignedOut, onDraw, drawable }: OverhypeBuilderWizardProps) {
+export function OverhypeBuilderWizard({ factId, factText, viewerContext, initialName, initialPronouns, picture, onPictureGone, onComplete, onCancel, onSignedOut, onDraw, drawable }: OverhypeBuilderWizardProps) {
   const { state, dispatch, sending, afterLeaving, restored } = useWizardState({
     factId,
     userId: viewerContext.userId,
@@ -69,7 +67,6 @@ export function OverhypeBuilderWizard({ factId, factText, viewerContext, initial
       viewerContext={viewerContext}
       picture={picture}
       onPictureGone={onPictureGone}
-      onAiImage={onAiImage}
       state={state}
       dispatch={dispatch}
       restored={restored}

@@ -45,11 +45,11 @@ scene (PuLID) were deleted before launch, to be rebuilt later on stronger
 models
 ([decisions](../ai-context/decisions.md#2026-10-05--launch-scope-video-deferred-the-share-loop-and-open-graph-previews-launch-critical-and-the-rest-of-the-feature-walk); the record is in
 [`docs/retired/`](../retired/README.md)). AI pictures have since come back as
-AI Images: the drawing step also offers the ones you already have of the fact, free to put words on, and a meme made from one is labelled as made with AI.
+AI Images. One you already have is made into a meme from its own page, which your Library opens, for free, and that meme is labelled as made with AI.
 
 You build memes in one of two places. From a fact, "Overhype me" opens
 the builder as a page of its own, whose first step asks where the picture comes from: an AI Image, for
-1 Hy, or your own photo, free. After an AI Image, the caption step is only about the words: who it shows and its
+1 Hy, or your own photo, free. That first screen opens with "How it works", and on the drawing form the fact's text stays pinned at the top as it scrolls. After an AI Image, the caption step is only about the words: who it shows and its
 shape came with the picture, so only the text is left to adjust. On your own photo, the same step also asks who it is
 about and for its shape. On a shared meme's page, the "Make your own" button
 opens that same builder on the meme's fact; a visitor who isn't signed in is sent to sign up

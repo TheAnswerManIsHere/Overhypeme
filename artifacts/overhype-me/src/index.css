@@ -256,7 +256,7 @@
    flow elsewhere, stays in view above them. The floating help button gives
    way to the one in the top row. */
 html:has([data-making-page]) {
-  scroll-padding-top: calc(var(--read-only-notice-h, 0px) + var(--making-row-h, 0px) + var(--making-preview-h, 0px) + 12px);
+  scroll-padding-top: calc(var(--read-only-notice-h, 0px) + var(--making-row-h, 0px) + var(--making-preview-h, 0px) + var(--making-pinned-h, 0px) + 12px);
   /* The notices that sit at the foot of the screen, here on top of the button. */
   --floor-notices-h: calc(var(--analytics-notice-h, 0px) + var(--auth-failed-h, 0px));
   scroll-padding-bottom: calc(var(--making-foot-h, 0px) + var(--floor-notices-h) + 12px);

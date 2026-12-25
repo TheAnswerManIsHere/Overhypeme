@@ -24,7 +24,7 @@ vi.mock("@/hooks/use-fact-address", () => ({
   useFactAddress: () => ({ sub, addressOk: true, factId: 42, fact: { id: 42, text: "{NAME} waits.", canDrawAiImage }, factLoading: false, factError: null, refetchFact: vi.fn() }),
 }));
 vi.mock("@/components/layout/Layout", () => ({ Layout: ({ children }: { children: React.ReactNode }) => <>{children}</> }));
-type Props = { picture?: object; onDraw: () => void; drawable: boolean; onPictureGone?: () => void; onAiImage: (slug: string) => void; onSignedOut: () => void };
+type Props = { picture?: object; onDraw: () => void; drawable: boolean; onPictureGone?: () => void; onSignedOut: () => void };
 const { wizard } = vi.hoisted(() => ({ wizard: { props: null as unknown, mounts: 0 } }));
 vi.mock("@/components/overhype-builder/wizard", async () => {
   const { useEffect } = await import("react");
@@ -129,8 +129,6 @@ describe("the picture's two sources", () => {
     expect(props().drawable).toBe(true);
     act(() => props().onDraw());
     expect(photo.history).toEqual(["/facts/42/ai-image"]);
-    act(() => props().onAiImage("rex01"));
-    expect(photo.history).toEqual(["/facts/42/overhype?picture=rex01"]);
   });
 
   it("a member starts on their own photo when AI has nothing to draw", async () => {

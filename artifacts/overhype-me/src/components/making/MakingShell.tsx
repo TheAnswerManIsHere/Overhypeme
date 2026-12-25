@@ -1,5 +1,5 @@
 /**
- * @purpose The page both making pages are drawn on, the Overhype builder and the AI Image page (docs/plans/PLAN_MAKING_PAGES.md, PI-3 to PI-8): an ordinary page outside the site's `Layout`, whose one scroll is the document's own. Locked in view are the top row (the Hypium balance, Help, Report a Bug and X), the Overhype's preview, and the make button with its one line; everything else scrolls between them. The locked parts are sticky, so each takes real room in the page, and their measured heights are the document's scroll padding (index.css, "The making pages"), so whatever is scrolled or tabbed to lands clear of them. Over the button a fade and an arrow show while there is more below.
+ * @purpose The page both making pages are drawn on, the Overhype builder and the AI Image page (docs/plans/PLAN_MAKING_PAGES.md, PI-3 to PI-8): an ordinary page outside the site's `Layout`, whose one scroll is the document's own. Locked in view are the top row (the Hypium balance, Help, Report a Bug and X), the Overhype's preview or the drawing form's fact, and the make button with its one line; everything else scrolls between them. The locked parts are sticky, so each takes real room in the page, and their measured heights are the document's scroll padding (index.css, "The making pages"), so whatever is scrolled or tabbed to lands clear of them. Over the button a fade and an arrow show while there is more below.
  * @subsystem studio
  */
 import { useEffect, useId, useRef, type ReactNode } from "react";
@@ -15,6 +15,8 @@ import { useHeightVar } from "@/hooks/use-height-var";
 import { cn } from "@/lib/utils";
 
 const ROW_BUTTON = "flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-white/80 transition-colors hover:bg-white/10 hover:text-white";
+/** Locked directly under the top row: the preview, or the drawing form's fact. */
+const UNDER_ROW = "sticky top-[calc(var(--read-only-notice-h,0px)+var(--making-row-h,48px))] z-20 bg-[#111]";
 
 interface ShellProps {
   /** The page's heading, which takes focus on arrival. */
@@ -32,16 +34,19 @@ interface ShellProps {
   /** The Overhype's preview, locked under the top row or, `wide`, beside the controls. */
   preview?: ReactNode;
   wide?: boolean;
+  /** A line kept in view under the top row: the drawing form's fact. */
+  pinned?: ReactNode;
   /** The make button (`MakeBar`), while there is something to make. */
   foot?: ReactNode;
   children: ReactNode;
 }
 
-export function MakingShell({ title, closeLabel, onClose, signedIn, testId, closeTestId, reportTestId, preview, wide = false, foot, children }: ShellProps) {
+export function MakingShell({ title, closeLabel, onClose, signedIn, testId, closeTestId, reportTestId, preview, wide = false, pinned, foot, children }: ShellProps) {
   const [location] = useLocation();
   const { openMemberHelp } = useMemberHelp();
   const row = useHeightVar("--making-row-h");
   const stacked = useHeightVar("--making-preview-h");
+  const line = useHeightVar("--making-pinned-h");
   const button = useHeightVar("--making-foot-h");
   // Beside the controls the preview takes no height from them.
   const column = wide ? "ml-auto w-[420px] border-l border-white/10" : "w-full";
@@ -64,11 +69,17 @@ export function MakingShell({ title, closeLabel, onClose, signedIn, testId, clos
         </div>
       </div>
 
+      {pinned && (
+        <div ref={line} className={cn(UNDER_ROW, "border-b border-white/10 px-4 py-2")} data-testid="making-pinned">
+          <div className="mx-auto max-w-2xl">{pinned}</div>
+        </div>
+      )}
+
       {preview && (
         <div
           // One element in both arrangements, so turning the screen rebuilds nothing.
           ref={wide ? undefined : stacked}
-          className={cn("sticky top-[calc(var(--read-only-notice-h,0px)+var(--making-row-h,48px))] z-20 bg-[#111]", wide && "mb-[calc(-1*var(--making-side-h))] h-[var(--making-side-h)] w-[calc(100%-420px)]")}
+          className={cn(UNDER_ROW, wide && "mb-[calc(-1*var(--making-side-h))] h-[var(--making-side-h)] w-[calc(100%-420px)]")}
           data-testid={wide ? "builder-preview-column" : undefined}
         >
           {preview}

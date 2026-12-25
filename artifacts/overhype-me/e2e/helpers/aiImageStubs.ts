@@ -43,7 +43,7 @@ export const TICK = { version: "2026-12-03", person: "I know them personally, I 
 export const SOMEONE_ELSE_OFFERED = { available: true, reason: null, message: null, tick: TICK };
 
 /** Stubs every route the AI Image page, its own page and the builder read; the AI Image draws until `finish()`. */
-export async function stubAiImages(page: Page, opts: { finished?: boolean; someoneElse?: unknown } = {}): Promise<{ commands: Array<Record<string, unknown>>; finish: () => void }> {
+export async function stubAiImages(page: Page, opts: { someoneElse?: unknown } = {}): Promise<{ commands: Array<Record<string, unknown>>; finish: () => void }> {
   const commands: Array<Record<string, unknown>> = [];
   let done = false;
   const state = () => picture(done ? "done" : "drawing", commands[0]!);
@@ -52,9 +52,7 @@ export async function stubAiImages(page: Page, opts: { finished?: boolean; someo
   await page.route(/\/api\/storage\/objects\//, (r) => r.fulfill({ status: 200, contentType: "image/png", body: PIXEL }));
   await page.route(/\/api\/overhypes\/ai-user\/image/, (r) => r.fulfill({ status: 200, contentType: "image/png", body: PIXEL }));
   await page.route(/\/api\/ai-images\/[^/]+\/image/, (r) => r.fulfill({ status: 200, contentType: "image/png", body: PIXEL }));
-  await page.route(/\/api\/users\/me\/ai-images/, (r) => json(r, {
-    images: opts.finished ? [{ id: 77, storagePath: "pic.png", permalinkSlug: SLUG }] : [], nextCursor: null,
-  }));
+  await page.route(/\/api\/users\/me\/ai-images/, (r) => json(r, { images: [], nextCursor: null }));
   await page.route(/\/api\/look-styles$/, (r) => json(r, []));
   await page.route(new RegExp(`/api/facts/${FACT_ID}/picture-options$`), (r) => json(r, {
     gags: [{ gagId: 9, slot: 1, description: "{NAME} lifts the forklift with one paw.", examples: { male: null, female: null, pet: null } }],

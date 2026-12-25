@@ -486,7 +486,6 @@
       "covers": [
         "artifacts/overhype-me/src/components/facts/FactActionCluster.tsx",
         "artifacts/overhype-me/src/components/overhype-builder/wizard/step2-image/Step2Image.tsx",
-        "artifacts/overhype-me/src/components/overhype-builder/wizard/step2-image/AiPictureSelector.tsx",
         "artifacts/overhype-me/src/components/overhype-builder/wizard/step2-image/LockedPreview.tsx",
         "artifacts/api-server/src/routes/overhypes.ts#POST /overhypes"
       ]
@@ -2065,7 +2064,6 @@
         "artifacts/overhype-me/src/components/overhype-builder/parts/SelfUploadZone.tsx",
         "artifacts/overhype-me/src/components/overhype-builder/hooks/useUploadModeration.ts",
         "artifacts/overhype-me/src/components/overhype-builder/wizard/step2-image/Step2Image.tsx",
-        "artifacts/overhype-me/src/components/overhype-builder/wizard/step2-image/AiPictureSelector.tsx",
         "artifacts/overhype-me/src/lib/loop-journey.ts",
         "artifacts/overhype-me/src/components/loop/MakeYourOwnButton.tsx",
         "artifacts/api-server/src/routes/storage.ts#POST /storage/upload-overhype",
