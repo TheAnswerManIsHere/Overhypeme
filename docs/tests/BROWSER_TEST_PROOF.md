@@ -1026,17 +1026,30 @@ the file took 1,723 and 2,191 seconds of test time in two runs.
 | PI-4 and every test that listens for music | the recording never played: the forge's own low roar passed for it | the limit is above any roar and well below the music |
 | PI-7: the member's own picture | a picture zoomed in two and a half times; a square one in a wide frame. Four colours look the same from any distance | the picture has an edge, needed along every side |
 
-**One test failed by chance.** The lightning was compared with music that
-brightens by itself. Fourteen healthy runs read 1.58 to 3.43 times it, against a
-limit of 1.5, and one full run failed at 1.42. The crackle's own brightness is
-read now: 16 of 16 pass with it, 16 of 16 fail without it.
+**One test failed by chance.** The lightning was compared with the music of the
+moment before it, and that music brightens by itself. Fourteen healthy runs read
+1.58 to 3.43 times it, against a limit of 1.5, and one full run failed at 1.42.
+The star is now opened twice on the same picture, once untouched and once with a
+finger on it, and heard at the same musical moments. The finger must make it 1.6
+times as bright as the untouched run, and 1.5 times as bright as the moments
+before and after it in its own run, as before. Once let go, it may be at most 1.2
+times the untouched run.
+
+| What was tried | Finger down, against untouched | Let go, against untouched | Result |
+|---|---|---|---|
+| Nothing broken | 2.1 to 2.4 times, in 20 measured runs | 0.98 to 1.01, in 8 | 12 of 12 pass |
+| Crackle removed | 1.0 | 1.0 | 3 of 3 fail |
+| Crackle at half strength | 1.4 | 1.0 | 3 of 3 fail |
+| Crackle that goes on after letting go | 2.2 | 2.5 | 3 of 3 fail |
+| Half a crackle left after letting go | 2.2 | 1.4 | 3 of 3 fail |
+| Crackle all the time | 1.0 | 1.0 | 3 of 3 fail |
 
 | Tests | Faults they notice |
 |---|---|
 | The five animations; any five in a row | always the same one; reshuffled each round; two alike; an old name; one that stops |
 | Each answers a drag, a tap, a tilt, muted or not (5) | each dead; dead while muted; one animation alone dead |
 | Its own music and tap sounds (5) | no music; no tap sound; one animation's taps silent |
-| Lightning; silence once ready; late music; leaving (2) | crackle always or never; music or taps going on; late music starting; playing on in three ways |
+| Lightning; silence once ready; late music; leaving (2) | crackle always, never, at half strength, or left over; music or taps going on; late music starting; playing on in three ways |
 | Mute; starting muted | mute ignored, or forgotten; the audio claimed while muted; unmuting starts it again |
 | The one button (3); a refusal; nothing held back | no button; sound or tilt alone started; always there; wrong words; asked again after a refusal |
 | Opens into the picture (3 shapes); late or never; after a switch | never opens; cropped, by shape; a late picture lost; Continue waiting for it; another picture shown |
