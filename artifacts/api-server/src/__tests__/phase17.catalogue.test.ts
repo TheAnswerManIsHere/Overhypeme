@@ -72,7 +72,7 @@ const RUN = randomUUID().slice(0, 6);
 function launchCatalogue(): { prices: Stripe.Price[]; products: Stripe.Product[] } {
   return {
     products: [
-      product("prod_pack", "Hypium pack", PACK_META, { default_price: "price_pack", description: "10 Hypium for Overhype.me. One Hypium makes one Overhype." }),
+      product("prod_pack", "Hypium pack", PACK_META, { default_price: "price_pack", description: "10 Hypium for Overhype.me. One Hypium makes one AI Image." }),
       product("prod_legendary", "Legendary", MEMBER_META, { default_price: "price_month" }),
     ],
     prices: [
@@ -228,7 +228,7 @@ describe("Phase 17, Plan 2, increment 2a: the launch catalogue", () => {
       assert.deepEqual(says("10 Hy for £2.99"), ["another currency"]);
       assert.deepEqual(says("2.99 EUR"), ["another currency"]);
       assert.deepEqual(says("10 Hy for USD 4.99"), ["USD 4.99"]);
-      assert.deepEqual(says("10 Hy for USD 2.99, or $2.99. One Hypium makes one Overhype."), []);
+      assert.deepEqual(says("10 Hy for USD 2.99, or $2.99. One Hypium makes one AI Image."), []);
       const unit = launchCatalogue();
       unit.products[0] = { ...unit.products[0]!, unit_label: "€2.99 pack" };
       assert.deepEqual(compareCatalogue({ ...unit, paymentLinks: [], readAt }).wording.map((w) => [w.field, w.says]), [["unit_label", "another currency"]]);

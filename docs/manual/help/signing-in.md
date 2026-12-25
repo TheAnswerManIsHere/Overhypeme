@@ -1,7 +1,7 @@
 <!-- support-category: account -->
 # Signing in
 
-Sign in to react, comment, submit facts and make memes and AI Images. You can use your email and a password, Google, or Apple.
+Sign in to react, comment, submit facts and make Overhypes and AI Images. You can use your email and a password, Google, or Apple.
 
 ## How do I create an account?
 

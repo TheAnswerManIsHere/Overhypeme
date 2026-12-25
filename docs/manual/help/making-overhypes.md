@@ -1,5 +1,5 @@
 <!-- support-category: content -->
-# Making memes
+# Making Overhypes
 
 The builder puts a fact over a picture to make an Overhype you can share. Every Overhype also gets its own page, with its own link.
 

@@ -5,7 +5,7 @@ After you verify your email, one set-up screen gets your account ready. You fill
 
 ## Why do I have to finish set-up?
 
-Until set-up is done you can sign in and look around, but you can't post, react, comment or make memes. Set-up only appears once, and if you leave halfway your answers are kept for when you come back.
+Until set-up is done you can sign in and look around, but you can't post, react, comment or make Overhypes. Set-up only appears once, and if you leave halfway your answers are kept for when you come back.
 
 ## What name and pronouns should I give?
 
@@ -15,7 +15,7 @@ If none of the listed pronouns fit, choose the custom option and type your own.
 
 ## What is my handle?
 
-Your handle is the address of your public page, where the memes, AI Images and facts you make public are shown. As you type, we tell you whether it's available and show the address it gives you.
+Your handle is the address of your public page, where the Overhypes, AI Images and facts you make public are shown. As you type, we tell you whether it's available and show the address it gives you.
 
 You can change your handle later from your [profile](https://overhype.me/profile).
 
@@ -33,4 +33,4 @@ The email boxes are your choice, one for each list: tick **Fact of the Day** for
 
 ## Should I add a photo?
 
-After set-up we offer to add a real photo of you. It becomes your profile picture and stars in your AI Images and memes. It's optional: choose **Skip for now** and add one later on your profile. The photo needs to be at least 512 pixels on its shorter side, so the AI has enough of your face to work with. Most phone photos are much bigger.
+After set-up we offer to add a real photo of you. It becomes your profile picture and stars in your AI Images and Overhypes. It's optional: choose **Skip for now** and add one later on your profile. The photo needs to be at least 512 pixels on its shorter side, so the AI has enough of your face to work with. Most phone photos are much bigger.

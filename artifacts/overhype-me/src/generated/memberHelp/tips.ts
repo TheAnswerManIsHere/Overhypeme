@@ -30,7 +30,7 @@ export const MEMBER_TIPS: Record<string, MemberTip> = {
     "title": "Why do I have to tick a permission box?"
   },
   "getting-started#what-is-my-handle": {
-    "text": "Your handle is the address of your public page, where the memes, AI Images and facts you make public are shown. As you type, we tell you whether it's available and show the address it gives you.",
+    "text": "Your handle is the address of your public page, where the Overhypes, AI Images and facts you make public are shown. As you type, we tell you whether it's available and show the address it gives you.",
     "page": "getting-started",
     "section": "what-is-my-handle",
     "title": "What is my handle?"
@@ -41,15 +41,15 @@ export const MEMBER_TIPS: Record<string, MemberTip> = {
     "section": "what-is-hypium",
     "title": "What is Hypium?"
   },
-  "making-memes#what-is-the-watermark": {
+  "making-overhypes#what-is-the-watermark": {
     "text": "The Include Overhype.me watermark box adds a small overhype.me mark to your Overhype. Legendary members can untick it; tap LEGENDARY beside the box to see what Legendary gives. An Overhype made from an AI Image always keeps its Made with AI mark.",
-    "page": "making-memes",
+    "page": "making-overhypes",
     "section": "what-is-the-watermark",
     "title": "What is the watermark?"
   },
-  "making-memes#who-can-see-my-overhype": {
+  "making-overhypes#who-can-see-my-overhype": {
     "text": "New Overhypes are public, so anyone with the link can see them and they can appear in the fact's gallery. Private Overhypes are only for you: they stay out of the gallery and their link won't open for anyone else. Making Overhypes private is a Legendary feature.",
-    "page": "making-memes",
+    "page": "making-overhypes",
     "section": "who-can-see-my-overhype",
     "title": "Who can see my Overhype?"
   },

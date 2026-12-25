@@ -171,7 +171,7 @@ export const RETENTION_SCHEDULE: Readonly<Record<string, RetentionEntry>> = {
     ],
   },
   overhypes: {
-    personal: "the maker, the meme's text and picture",
+    personal: "the maker, the Overhype's text and picture",
     rules: [
       { kind: "job", job: "content-purge", window: "deleted ones, after the restore window (30 days)" },
       { kind: "account-deletion", effect: "deleted" },
@@ -200,7 +200,7 @@ export const RETENTION_SCHEDULE: Readonly<Record<string, RetentionEntry>> = {
     ],
   },
   overhype_enlargements: {
-    personal: "the larger file of a member's meme, redrawn from the picture or photo they maxed",
+    personal: "the larger file of a member's Overhype, redrawn from the picture or photo they maxed",
     rules: [
       { kind: "with-parent", parent: "overhypes" },
       { kind: "account-deletion", effect: "deleted" },
@@ -222,7 +222,7 @@ export const RETENTION_SCHEDULE: Readonly<Record<string, RetentionEntry>> = {
     ],
   },
   heat_events: {
-    personal: "who first reacted to, shared or made a meme or AI Image of which fact (the credit behind a fact's heat)",
+    personal: "who first reacted to, shared or made an Overhype or AI Image of which fact (the credit behind a fact's heat)",
     rules: [
       { kind: "account-deletion", effect: "anonymised" },
       { kind: "with-parent", parent: "facts" },
@@ -230,7 +230,7 @@ export const RETENTION_SCHEDULE: Readonly<Record<string, RetentionEntry>> = {
     ],
   },
   share_intents: {
-    personal: "who shared which meme where",
+    personal: "who shared which Overhype where",
     rules: [{ kind: "account-deletion", effect: "deleted" }, { kind: "with-parent", parent: "overhypes" }],
   },
   legal_acceptances: {

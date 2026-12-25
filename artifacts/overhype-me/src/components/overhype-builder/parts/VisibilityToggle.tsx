@@ -115,7 +115,7 @@ export function VisibilityToggle({
       </div>
       {copy.subject === "ai-image"
         ? <HelpTip passage="ai-images#who-can-see-my-ai-image" label="who can see your AI Image" />
-        : <HelpTip passage="making-memes#who-can-see-my-overhype" label="who can see your Overhype" />}
+        : <HelpTip passage="making-overhypes#who-can-see-my-overhype" label="who can see your Overhype" />}
       </div>
       {privateSelected && (
         <p className="mt-1.5 text-[11px] leading-snug text-muted-foreground">

@@ -58,9 +58,6 @@ export const KEPT = [
   { name: /^\\b\)?memes?$|^memes?$/, file: /(AiImagePage|UnifiedUpgradeModal)\.test\.tsx$|oneBuilderKit\.ts$/, why: "a test that the word is not on the page" },
   { name: /^memes?(\\n[a-z]*)?$/, file: /(factEnrichment|reading|referenceResearch|visualConcepts|imagePrompt)Config\.ts$/, why: "a model instruction: changing its words changes what the model does" },
   // Renamed with what names them, in the plan's later increments; each entry goes with its increment.
-  { name: /making-memes|make-a-memes?|my-meme|a-memes-page/, file: /components\/(help|overhype-builder)\//, why: "increment 3: the help page's address and its passages" },
-  { name: /^meme$/, file: /lib\/reports\/mail\.ts$/, why: "increment 3: the noun in report emails" },
-  { name: /^meme\/$/, file: /phase13\.invites\.test\.ts$/, why: "increment 3: the Seed invitation's words" },
   { name: /^memes$|meme-bake/, file: /recurringTasks\.ts$/, why: "increment 4: an admin screen's sentences" },
   { name: /^meme\$?$/, file: /components\/admin\/factSheet\/FactSheet\.tsx$/, why: "increment 4: an admin screen's sentence" },
   { name: /^\/meme$/, file: /admin\/trace\.test\.tsx$/, why: "increment 4: an admin screen's sentence" },

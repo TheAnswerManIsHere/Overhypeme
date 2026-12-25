@@ -874,7 +874,7 @@
       "count": 2
     },
     {
-      "doc": "help/making-memes.md",
+      "doc": "help/making-overhypes.md",
       "section": "How do I use my own photo?",
       "text": "Overhype me",
       "kind": "name",
@@ -885,7 +885,7 @@
       "testid": "fact-overhype-me"
     },
     {
-      "doc": "help/making-memes.md",
+      "doc": "help/making-overhypes.md",
       "section": "How do I use my own photo?",
       "text": "Make my Overhype",
       "kind": "name",
@@ -899,7 +899,7 @@
       "count": 1
     },
     {
-      "doc": "help/making-memes.md",
+      "doc": "help/making-overhypes.md",
       "section": "How do I use my own photo?",
       "text": "My own photo",
       "kind": "name",
@@ -909,7 +909,7 @@
       "count": 1
     },
     {
-      "doc": "help/making-memes.md",
+      "doc": "help/making-overhypes.md",
       "section": "How do I use my own photo?",
       "text": "AI Image",
       "kind": "name",
@@ -919,7 +919,7 @@
       "count": 1
     },
     {
-      "doc": "help/making-memes.md",
+      "doc": "help/making-overhypes.md",
       "section": "Whose name goes in the caption?",
       "text": "Me",
       "kind": "name",
@@ -929,7 +929,7 @@
       "count": 1
     },
     {
-      "doc": "help/making-memes.md",
+      "doc": "help/making-overhypes.md",
       "section": "Whose name goes in the caption?",
       "text": "Someone Else",
       "kind": "name",
@@ -939,7 +939,7 @@
       "count": 1
     },
     {
-      "doc": "help/making-memes.md",
+      "doc": "help/making-overhypes.md",
       "section": "How do I change how the text looks?",
       "text": "Adjust the text",
       "kind": "name",
@@ -950,7 +950,7 @@
       "testid": "adjust-text-trigger"
     },
     {
-      "doc": "help/making-memes.md",
+      "doc": "help/making-overhypes.md",
       "section": "How do I change how the text looks?",
       "text": "Advanced options",
       "kind": "name",
@@ -961,7 +961,7 @@
       "testid": "advanced-options-trigger"
     },
     {
-      "doc": "help/making-memes.md",
+      "doc": "help/making-overhypes.md",
       "section": "How do I change how the text looks?",
       "text": "Layout",
       "kind": "name",
@@ -971,7 +971,7 @@
       "count": 1
     },
     {
-      "doc": "help/making-memes.md",
+      "doc": "help/making-overhypes.md",
       "section": "How do I change how the text looks?",
       "text": "Horizontal",
       "kind": "name",
@@ -981,7 +981,7 @@
       "count": 1
     },
     {
-      "doc": "help/making-memes.md",
+      "doc": "help/making-overhypes.md",
       "section": "How do I change how the text looks?",
       "text": "Square",
       "kind": "name",
@@ -991,7 +991,7 @@
       "count": 1
     },
     {
-      "doc": "help/making-memes.md",
+      "doc": "help/making-overhypes.md",
       "section": "How do I change how the text looks?",
       "text": "Vertical",
       "kind": "name",
@@ -1001,7 +1001,7 @@
       "count": 1
     },
     {
-      "doc": "help/making-memes.md",
+      "doc": "help/making-overhypes.md",
       "section": "What is the watermark?",
       "text": "Include Overhype.me watermark",
       "kind": "name",
@@ -1012,7 +1012,7 @@
       "testid": "watermark-checkbox"
     },
     {
-      "doc": "help/making-memes.md",
+      "doc": "help/making-overhypes.md",
       "section": "What is the watermark?",
       "text": "LEGENDARY",
       "kind": "name",
@@ -1023,7 +1023,7 @@
       "testid": "watermark-upgrade"
     },
     {
-      "doc": "help/making-memes.md",
+      "doc": "help/making-overhypes.md",
       "section": "What is the watermark?",
       "text": "Made with AI",
       "kind": "name",
@@ -1034,7 +1034,7 @@
       "testid": "made-with-ai"
     },
     {
-      "doc": "help/making-memes.md",
+      "doc": "help/making-overhypes.md",
       "section": "What can I do on an Overhype's page?",
       "text": "Share",
       "kind": "name",
@@ -1044,7 +1044,7 @@
       "count": 1
     },
     {
-      "doc": "help/making-memes.md",
+      "doc": "help/making-overhypes.md",
       "section": "What can I do on an Overhype's page?",
       "text": "Make it public to share",
       "kind": "name",
@@ -1054,7 +1054,7 @@
       "count": 1
     },
     {
-      "doc": "help/making-memes.md",
+      "doc": "help/making-overhypes.md",
       "section": "What can I do on an Overhype's page?",
       "text": "Download",
       "kind": "name",
@@ -1064,7 +1064,7 @@
       "count": 1
     },
     {
-      "doc": "help/making-memes.md",
+      "doc": "help/making-overhypes.md",
       "section": "What can I do on an Overhype's page?",
       "text": "Delete",
       "kind": "name",
@@ -1074,7 +1074,7 @@
       "count": 1
     },
     {
-      "doc": "help/making-memes.md",
+      "doc": "help/making-overhypes.md",
       "section": "What can I do on an Overhype's page?",
       "text": "Overhype it",
       "kind": "name",
@@ -1084,7 +1084,7 @@
       "count": 1
     },
     {
-      "doc": "help/making-memes.md",
+      "doc": "help/making-overhypes.md",
       "section": "What can I do on an Overhype's page?",
       "text": "Send the link",
       "kind": "name",
@@ -1098,7 +1098,7 @@
       }
     },
     {
-      "doc": "help/making-memes.md",
+      "doc": "help/making-overhypes.md",
       "section": "What can I do on an Overhype's page?",
       "text": "Share the picture",
       "kind": "name",
@@ -1112,7 +1112,7 @@
       }
     },
     {
-      "doc": "help/making-memes.md",
+      "doc": "help/making-overhypes.md",
       "section": "What can I do on an Overhype's page?",
       "text": "Make your own",
       "kind": "name",
@@ -1122,7 +1122,7 @@
       "count": 1
     },
     {
-      "doc": "help/making-memes.md",
+      "doc": "help/making-overhypes.md",
       "section": "What can I do on an Overhype's page?",
       "text": "Recently Deleted",
       "kind": "name",
@@ -5174,7 +5174,7 @@
       "count": 1
     },
     {
-      "doc": "help/making-memes.md",
+      "doc": "help/making-overhypes.md",
       "section": "What can I do on an Overhype's page?",
       "text": "Max it",
       "kind": "name",
@@ -5184,7 +5184,7 @@
       "count": 2
     },
     {
-      "doc": "help/making-memes.md",
+      "doc": "help/making-overhypes.md",
       "section": "What can I do on an Overhype's page?",
       "text": "Maxed",
       "kind": "name",
@@ -5194,7 +5194,7 @@
       "count": 1
     },
     {
-      "doc": "help/making-memes.md",
+      "doc": "help/making-overhypes.md",
       "section": "What can I do on an Overhype's page?",
       "text": "Copy link",
       "kind": "name",

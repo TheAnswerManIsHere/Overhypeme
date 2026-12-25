@@ -1055,9 +1055,9 @@ export function buildAccountDeletionScheduledEmail(purgeAfter: Date, keepUrl: st
   const text = [
     "YOUR ACCOUNT IS SCHEDULED FOR DELETION.",
     "",
-    `On ${date} your account, your memes, photos and images are removed from Overhype.me for good.`,
+    `On ${date} your account, your Overhypes, photos and images are removed from Overhype.me for good.`,
     "Facts, comments and suggestions you submitted stay on the site, credited to a former member. Your reactions stay in the totals without your name.",
-    "Until then you are signed out everywhere and your memes, photos and images are hidden.",
+    "Until then you are signed out everywhere and your Overhypes, photos and images are hidden.",
     "",
     "Changed your mind? Sign in before that date and choose Keep my account:",
     keepUrl,
@@ -1068,8 +1068,8 @@ export function buildAccountDeletionScheduledEmail(purgeAfter: Date, keepUrl: st
   ].join("\n");
   const body = `
 <h1 style="margin:0 0 16px;font-family:'Oswald','Arial Narrow','Roboto Condensed','sans-serif-condensed','Helvetica Neue',Arial,sans-serif;font-size:28px;font-weight:700;letter-spacing:1px;text-transform:uppercase;color:#ffffff;line-height:1.2;mso-font-alt:'Arial Narrow';">Your Account Is<br/>Scheduled For Deletion</h1>
-<p style="margin:0 0 10px;font-size:15px;color:#aaaaaa;line-height:1.75;">On <strong style="color:#ffffff;">${date}</strong> your account, your memes, photos and images are removed from Overhype.me for&nbsp;good. Facts, comments and suggestions you submitted stay on the site, credited to a former&nbsp;member. Your reactions stay in the totals without your&nbsp;name.</p>
-<p style="margin:0 0 32px;font-size:15px;color:#aaaaaa;line-height:1.75;">Until then you are signed out everywhere and your memes, photos and images are hidden. Changed your mind? Sign in before that date and keep your&nbsp;account.</p>
+<p style="margin:0 0 10px;font-size:15px;color:#aaaaaa;line-height:1.75;">On <strong style="color:#ffffff;">${date}</strong> your account, your Overhypes, photos and images are removed from Overhype.me for&nbsp;good. Facts, comments and suggestions you submitted stay on the site, credited to a former&nbsp;member. Your reactions stay in the totals without your&nbsp;name.</p>
+<p style="margin:0 0 32px;font-size:15px;color:#aaaaaa;line-height:1.75;">Until then you are signed out everywhere and your Overhypes, photos and images are hidden. Changed your mind? Sign in before that date and keep your&nbsp;account.</p>
 ${ctaButton(keepUrl, "Keep My Account")}
 ${linkFallback(keepUrl)}
 ${divider()}
@@ -1114,7 +1114,7 @@ export function buildAccountDeletionCancelledEmail(siteUrl: string, opts: { unfi
   const onboardUrl = `${siteUrl.replace(/\/$/, "")}/onboard`;
   const line = opts.unfinished
     ? "The deletion is cancelled. Finish setting up your account to start using it."
-    : "The deletion is cancelled. Your memes, photos and images are back where they were.";
+    : "The deletion is cancelled. Your Overhypes, photos and images are back where they were.";
   const text = [
     "YOUR ACCOUNT IS STAYING.",
     "",
@@ -1151,7 +1151,7 @@ export function buildAccountSuspendedEmail(siteUrl: string, opts: { memberNote?:
   const supportUrl = `${siteUrl.replace(/\/$/, "")}/support?category=account`;
   const note = opts.memberNote?.trim() || null;
   const greeting = greetingLine(opts.firstName);
-  const what = "An admin has suspended your Overhype.me account. While it is suspended you can't sign in, post, vote, comment or make memes.";
+  const what = "An admin has suspended your Overhype.me account. While it is suspended you can't sign in, post, vote, comment or make Overhypes.";
   const untouched = "Suspension doesn't delete your content or cancel your membership, and recurring charges continue unless you cancel.";
   const help = `For help with the suspension or with cancelling, email ${SUPPORT_ADDRESS} or use our support form. You don't need to sign in to use it.`;
   const text = [
@@ -1431,12 +1431,12 @@ export function buildSeedInviteEmail(
     "YOU'RE INVITED.",
     "",
     "Overhype.me is a community-built collection of impossible facts about real people,",
-    "and the memes that go with them. We're opening it to a small group first,",
+    "and the Overhypes that go with them. We're opening it to a small group first,",
     "and we'd like you in it.",
     "",
     "While you're in, we're asking three things:",
     "- submit at least three facts,",
-    "- make and share at least one meme,",
+    "- make and share at least one Overhype,",
     "- and tell us about anything that seems odd.",
     "",
     "Accept your invite:",
@@ -1453,12 +1453,12 @@ export function buildSeedInviteEmail(
   const body = `
 <p style="margin:0 0 12px;font-size:15px;color:#ffffff;line-height:1.75;">Hi ${escapeHtml(firstName)},</p>
 <h1 style="margin:0 0 16px;font-family:'Oswald','Arial Narrow','Roboto Condensed','sans-serif-condensed','Helvetica Neue',Arial,sans-serif;font-size:28px;font-weight:700;letter-spacing:1px;text-transform:uppercase;color:#ffffff;line-height:1.2;mso-font-alt:'Arial Narrow';">You&#39;re<br/>Invited.</h1>
-<p style="margin:0 0 10px;font-size:15px;color:#aaaaaa;line-height:1.75;">Overhype.me is a community-built collection of impossible facts about real people, and the memes that go with&nbsp;them.</p>
+<p style="margin:0 0 10px;font-size:15px;color:#aaaaaa;line-height:1.75;">Overhype.me is a community-built collection of impossible facts about real people, and the Overhypes that go with&nbsp;them.</p>
 <p style="margin:0 0 10px;font-size:15px;color:#aaaaaa;line-height:1.75;">We&#39;re opening it to a small group first, and we&#39;d like you in&nbsp;it.</p>
 <p style="margin:0 0 6px;font-size:15px;color:#aaaaaa;line-height:1.75;">While you&#39;re in, we&#39;re asking three&nbsp;things:</p>
 <ul style="margin:0 0 32px;padding-left:20px;font-size:15px;color:#aaaaaa;line-height:1.75;">
 <li>submit at least three facts,</li>
-<li>make and share at least one meme,</li>
+<li>make and share at least one Overhype,</li>
 <li>and tell us about anything that seems&nbsp;odd.</li>
 </ul>
 ${ctaButton(safeUrl, "Accept My Invite")}
@@ -1481,7 +1481,7 @@ function buildItemShareEmail(
   kind: "overhype" | "ai_image",
   blockUrl: string | null,
 ): Pick<EmailPayload, "subject" | "text" | "html"> {
-  const what = kind === "overhype" ? "a meme" : "an AI Image";
+  const what = kind === "overhype" ? "an Overhype" : "an AI Image";
   const from = senderName ?? "Someone";
   const subject = `${from} sent you ${what} on Overhype.me`;
   const greeting = recipientName ? `Hi ${recipientName},` : "Hi,";
@@ -1692,7 +1692,7 @@ const SUPPORT_CATEGORY_LABEL: Record<string, string> = {
   account: "My account",
   billing: "Billing or membership",
   bug: "Something isn't working",
-  content: "A fact, meme or comment",
+  content: "A fact, Overhype or comment",
   other: "Something else",
 };
 

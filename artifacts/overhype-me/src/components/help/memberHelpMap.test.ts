@@ -47,10 +47,10 @@ describe("member help map", () => {
 
   it("answers each surface of the fact route with its own page", () => {
     expect(memberHelpPageFor("/facts/12")).toBe("facts");
-    expect(memberHelpPageFor("/facts/12/overhype")).toBe("making-memes");
+    expect(memberHelpPageFor("/facts/12/overhype")).toBe("making-overhypes");
     expect(memberHelpPageFor("/facts/12/ai-image")).toBe("ai-images");
     expect(memberHelpPageFor("/facts/12/picture")).toBe("ai-images");
-    expect(memberHelpPageFor("/o/abc")).toBe("making-memes");
+    expect(memberHelpPageFor("/o/abc")).toBe("making-overhypes");
     expect(memberHelpPageFor("/i/abc")).toBe("ai-images");
   });
 

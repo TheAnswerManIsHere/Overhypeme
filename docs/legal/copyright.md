@@ -1,6 +1,6 @@
 ---
 title: Copyright Policy
-version: 2026-12-10
+version: 2026-12-25
 editorial: true
 summary: How to report copyright infringement on Overhype.me, how to respond to a report, and our repeat-infringer policy.
 ---
@@ -24,7 +24,7 @@ If you believe material on Overhype.me infringes a copyright you own or are auth
 
 1. your physical or electronic signature;
 2. identification of the copyrighted work you say is infringed;
-3. identification of the material you want removed, with enough information for us to find it — the link to the fact, meme or picture is best;
+3. identification of the material you want removed, with enough information for us to find it — the link to the fact, Overhype or picture is best;
 4. your name, address, telephone number and email address;
 5. a statement that you have a good-faith belief that the use is not authorised by the copyright owner, its agent, or the law; and
 6. a statement that the information in your notice is accurate and, under penalty of perjury, that you are the owner or are authorised to act for the owner.

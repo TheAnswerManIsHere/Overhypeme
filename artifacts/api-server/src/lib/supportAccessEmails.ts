@@ -22,7 +22,7 @@ export function buildSupportAccessRequestEmail(allowUrl: string, adminName: stri
   const subject = "Can we look at your Overhype.me account? — Overhype.me";
   const who = asker(adminName);
   const what = `${who} would like to see your account the way you see it, to help with a question or problem.`;
-  const how = "If you allow it, they can look for the next 24 hours: your pages, your pictures and memes, your Hypium and your membership. They can't change anything, post, buy, or see your password.";
+  const how = "If you allow it, they can look for the next 24 hours: your pages, your Overhypes and pictures, your Hypium and your membership. They can't change anything, post, buy, or see your password.";
   const answer = `Nothing happens unless you choose Allow on the page this link opens. This request ends on ${when(requestExpiresAt)}.`;
   const text = [
     "CAN WE LOOK AT YOUR ACCOUNT?",

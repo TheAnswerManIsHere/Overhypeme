@@ -8,7 +8,7 @@ These pages explain what you can do on each part of Overhype.me, in plain words.
 - [Getting started](getting-started.md)
 - [Finding facts](finding-facts.md)
 - [A fact's page](facts.md)
-- [Making memes](making-memes.md)
+- [Making Overhypes](making-overhypes.md)
 - [AI Images](ai-images.md)
 - [Submitting a fact](submitting-facts.md)
 - [Your profile](your-profile.md)
