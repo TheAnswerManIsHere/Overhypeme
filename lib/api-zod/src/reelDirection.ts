@@ -137,7 +137,15 @@ export function reelBeatSpans(d: Pick<ReelDirection, "seconds" | "beats">): Reel
   return steps.map((s) => { const from = at; at += (s + least) * STEP; return { from, to: at }; });
 }
 
-const said = (c: ReelCharacter) => c.says.trim().replace(/^["“”]+|["“”]+$/g, "").trim();
+const QUOTE_OR_SPACE = /["“”\s]/;
+/** The words a character says, without any quotation marks typed around them. */
+function said(c: ReelCharacter): string {
+  let from = 0;
+  let to = c.says.length;
+  while (from < to && QUOTE_OR_SPACE.test(c.says[from]!)) from++;
+  while (to > from && QUOTE_OR_SPACE.test(c.says[to - 1]!)) to--;
+  return c.says.slice(from, to);
+}
 export const reelLineSeconds = (line: string): number => Math.max(0.6, line.split(/\s+/).filter(Boolean).length / WORDS_PER_SECOND);
 
 /** When each spoken line of a beat starts: spread through the beat, never before it begins. Keyed by the character's place. */

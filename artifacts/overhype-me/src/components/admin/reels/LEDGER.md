@@ -11,3 +11,4 @@
 - The clips are kept in private storage with no clean-up.
 - The page does not show its build; the version is named in chat.
 - The Manual does not mention the page, since only the dev site has it.
+- A clip carries no provenance record of its own: it stars only our example photos and only admins on the dev site see it.
