@@ -32,7 +32,7 @@ let keptUpload: ReturnType<typeof __getReferenceFalUploadForTest>;
 const beat = (happens: string, says = "") => ({ happens, characters: [{ who: "STAR", does: "drives down", says, voice: says ? "a dry American accent" : "" }], camera: "Pushes in.", cut: false, pace: "steady" });
 const DRAFT = {
   setup: { place: "a park", time: "dawn", weather: "clear", look: "warm", others: "a dog" }, wardrobe: "a red tracksuit", turnedUp: "shockwaves",
-  beat1: beat("STAR kneels."), beat2: beat("The Earth drops.", "Down, Earth"), beat3: beat("The dog barks.", "words the fact never quotes"),
+  beat1: beat("STAR kneels."), beat2: beat("The Earth drops.", "Down, Earth"), beat3: { ...beat("The dog barks.", "Woah"), characters: [{ who: "STAR", does: "goes on", says: "Woah", voice: "loud" }, { who: "A jogger", does: "flies past", says: "Woah!", voice: "a startled American accent" }, { who: "A guard", does: "falls over", says: "a whole sentence nobody wrote", voice: "loud" }] },
   effects: "booms", music: "drums", seconds: 12,
 };
 
@@ -124,7 +124,7 @@ describe("the Reels page's server", () => {
     const drafted: ReelDirection = (await ask({ kind: "draft" })).direction;
     assert.match(asked[0]!.user, /STAR doesn't do pushups/);
     assert.equal(drafted.beats[1]!.characters[0]!.says, "Down, Earth", "the fact's own words are spoken");
-    assert.equal(drafted.beats[2]!.characters[0]!.says, "", "words the fact never quotes are not");
+    assert.deepEqual(drafted.beats[2]!.characters.map((c) => c.says), ["", "Woah!", ""], "a bystander may shout; the star says only the fact's words, and nobody makes a speech");
 
     const read = await ask({ kind: "read", direction: drafted });
     assert.deepEqual(read.reading, { pictures: "A man in a park.", unclear: ["Where the dog is."] });
