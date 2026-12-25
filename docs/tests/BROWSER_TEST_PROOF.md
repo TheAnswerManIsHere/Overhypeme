@@ -529,6 +529,11 @@ numbers said to be stale. No unit test noticed any before.
 It timed the page's real poll, so it ran alone. It times nothing now, and runs
 beside the others.
 
+Test time went from 21 seconds to 2. The console around the page was then tried
+with five more faults (an admin refused, no menu entry, no heading, the menu's
+order, the wrong chapter behind the ?): `AdminLayout.shell.test.tsx` and
+`adminHelpLink.test.tsx` notice all five.
+
 ### Child-safety filing, `adminSafetyFiling` (2026-12-24): 11 tests became none
 
 39 faults. Every test ran against a stubbed API, and none looked at layout.
@@ -571,7 +576,6 @@ took 33 seconds of test time; the 6 unit tests in their place take about one.
 
 ### Page loads and the support desk, `routeLoadSmoke` (2026-12-24): 19 tests became 3
 
-64 faults. 19 tests took 103 seconds of test time on one machine; the 3 take 42.
 64 faults. 19 tests took 103 seconds of test time on one machine; the 3 take 45,
 measured while other work ran on it.
 
@@ -589,9 +593,6 @@ still opens pages the page guard (`a11yGuard`) also opens.
 What the other tests stood for, cheaper:
 
 - **Eight tests each watched one page for four seconds**, for a page that keeps
-  reloading. The new test does not see that fault. The page guard does, and
-  every page whose code could not load. How often a failed load may reload the
-  page is `lazyWithRetry.test.ts`.
   reloading. The new test does not see that. The page guard noticed that fault too, and every page whose code
   could not load. How often a failed load may reload the page is
   `lazyWithRetry.test.ts`.
@@ -921,7 +922,278 @@ site serves it.
   because every other check in that lane rests on reports arriving: with none
   recorded, the lane's own check still passed.
 
+### Moderation, `moderationKeyboard`, `moderationReading`, `moderationHumorNote`, `moderationTestRenders`, `bubbleSpeakers` (2026-12-24): 27 tests became 1
+
+88 faults across the page and its parts. 135 seconds of test time became 3.
+
+| Kept, because nothing cheaper notices | Faults |
+|---|---|
+| On a phone, a review's header keeps its number, both step buttons and Close in view, with the keys in lowercase | the header wider than the screen; the header scrolling away; the button style's capitals |
+
+The rest is `moderation.test.tsx`, the first test of the page as a whole (19
+tests), and the unit tests its parts already had: moving through the queue and
+deciding by key or button, a decision that lands after the next fact is open,
+the Analysis step at every stage, Regenerate, the first draw's gate, and the
+lock on publishing.
+
+- **Noticed by nothing before, noticed now**: the gags vanishing while new ideas
+  are written, and "Back to Gags and renders" doing nothing.
+- **One break would have been lost, and is not**: a deleted render staying in its
+  gag's history. `GagsPanel.test.tsx` checks the list now.
+- **Held elsewhere**: the gag ideas shown above the gags, by `adminScreens.spec.ts`,
+  even when styling alone moves them.
+- **Given up without a fault to try**: that the removed AI suggestion, Advanced
+  Options, taxonomy editor and characters editor are still absent from this
+  screen. Only writing them again could break it.
+
+### Engine comparison judging, `comparisonJudging` (2026-12-24): 1 test became none
+
+11 faults, 12 seconds of test time. The page's unit tests noticed 8 of them. The
+other three, a saved face mark not shown again, the Next button doing nothing
+and pictures loaded from a wrong address, are in `comparisonJudging.test.tsx` now.
+
+### Billing, `adminBillingSync` (2026-12-24): 2 tests became 1
+
+39 faults in the page and 3 in the server. 31 seconds of test time became 7.
+
+| Kept, because nothing cheaper notices | Faults |
+|---|---|
+| Both syncs run on the real server; the finished line, the products and prices, the member counts and the account check are the server's own, after a reload too | Full sync answering "started" and starting nothing |
+
+The other two server faults, the products-only sync starting nothing and a
+renamed count, are noticed by this and by the server's tests.
+
+Moved to `billing.page.test.tsx` (11 tests): a failed sync that must still say so
+after a reload, which is the defect the browser test was written for; a run
+followed to its end; never synced; the mode switch, and a refused one never
+showing LIVE; and what is set up. The existing unit tests noticed 2 of the 39.
+
+- **Noticed by nothing before, noticed now**: the products not read again after a
+  sync, and a switch the server accepted not showing.
+- **Given up**: Full sync's hover text no longer promising payment methods.
+- **Noticed by nothing, before or after**: the account check starting empty. It
+  asks for itself and fills in.
+- The server's test-only route `POST /api/admin/stripe/sync/_test/simulate` has
+  no user left. Its removal is a product change, so it is not made here.
+
+### Keyboard use of the admin screens, `a11yAdminJourneys` (2026-12-24): 8 tests became 4
+
+31 faults. The 8 old tests noticed all 31, and so do the 4 with the unit tests.
+
+| Kept: a keyboard walk with the data in | Faults only that walk notices |
+|---|---|
+| Moderation | a review that Enter cannot open or Escape cannot close; Approve and Confirm Reject out of the Tab order; the reject note without a focus ring |
+| Users | a search result that is not a button; a notification switch out of the Tab order |
+| Reports | Uphold, its confirmation, and Record the notice, each out of the Tab order |
+| Billing | Repair out of the Tab order; focus dropped when Repair switches itself off |
+
+`a11yGuard` walks these pages empty, so it never meets a row's buttons.
+
+Unit tests hold the rest: where focus goes after each key
+(`src/pages/admin/adminFocus.test.tsx`, new), the tabs' arrow keys
+(`keyboardHandlers.guard.test.ts`), what a window does with focus
+(`focusFoundation.test.tsx`), and an administrator's notification switch saving
+(`users.test.tsx`, new there).
+
+### The keyboard foundation, `a11yFoundation` (2026-12-24): 8 tests became 3
+
+23 faults. The 8 noticed 22; the 3 with the unit tests notice all 23. The one
+nobody noticed before is an animation still running for someone who asked for
+reduced motion.
+
+| Kept, because nothing cheaper notices | Faults |
+|---|---|
+| The skip link, then the new page's heading, then a ring on the next control | link gone, always showing, never showing, changing the address, or moving nothing; no ring |
+| A making page is a page | its heading not taking focus; focus held inside it |
+| Reduced motion and the dark scheme | animations, transitions or smooth scrolling left on; the scheme light; other companies' frames made dark |
+
+Arriving at a Profile section or the credit pack is
+`src/lib/routeFocus.test.tsx`'s now (new). What a hand-built window does with
+focus was already `focusFoundation.test.tsx`'s.
+
+### Report a Bug and the help button, `feedbackWidgetPlacement` (2026-12-24): 14 tests became 3
+
+19 faults. No unit test notices any of them. The 14 noticed 18 and the 3 notice
+all 19: nobody noticed the buttons sitting on the phone's tab bar.
+
+- **The two "form still opens" tests noticed only the whole widget missing**,
+  which every other test noticed too.
+- **Six tests checked the same two corners** on three pages at two sizes. One
+  page at each size notices the same faults. Each now starts as a first visit,
+  so it holds the analytics notice's rule as well.
+
+Given up: the Overhype page's own check that Report a Bug is in its top bar. The
+meme builder's stands for both, since one component (`MakingShell`) draws the
+bar. A fault in the Overhype page alone would not be noticed.
+
+### Read-only mode, `readOnlyDisabledActions` and `readOnlyMode` (2026-12-24): 5 tests became 1
+
+35 faults. All 35 are noticed now. The old 5 noticed 32 of the 33 they finished
+on. Two were not finished: with the share button disabled, or with the notice
+never read again, the old tests hung past the time limit and were stopped.
+
+The one kept test turns the real switch on in Operations. What it alone notices:
+the notice covering the admin screen, on one line or several; the admin's own
+wording missing; the server's refusal not heard, or not explained; and the
+explanation drawn under a picture's menu.
+
+Which controls gray out is `src/__tests__/readOnlyPlaces.test.tsx`'s now (new).
+
+Given up in a browser, still held by the API suite
+(`phase16.readOnlyMode.test.ts`): a name saving on the real server during the
+pause, and the operations test alert being sent during it.
+
+### Invite-only, `inviteOnly` (2026-12-24): 3 tests became 1
+
+16 faults, all noticed before and after. Unit tests notice 14 (`Login.test.tsx`,
+`Invite.test.tsx`, `InviteOnlyNotice.test.tsx`, `setup-redirect.test.ts`). The
+kept test alone notices the other two: the app not listening for the server's
+refusal, and the notice not being on the page.
+
+Given up: one unbroken run from a named invite's real link to a real new account.
+Each step is held by its own unit or API test, and making an account in a
+browser is `authJourney`'s.
+
+### The end of a support viewing, `supportViewingLock` (2026-12-24): 3 tests became 1
+
+13 faults. The 3 noticed 11, and the unit tests that were already there notice
+all but three.
+
+- **Kept, on a touch screen**: it alone notices a tap on Exit doing nothing
+  because the touch was stopped, and the server's refusal not being heard.
+- **Noticed by nothing, before or now**: the lock drawn beneath an open window.
+  Exit still works and nothing under it answers, but the reader could not see
+  the message. Not fixed here; the record says so.
+
+Given up in a browser: the lock against a mouse and a keyboard, which the unit
+tests hold.
+
+#### Not tried, for the six sections from the admin screens' keyboard use on
+
+- Whether `a11yGuard` and `a11yJourneys` also notice the keyboard faults above.
+- The hover explanation over a profile photo with a real mouse. The unit test
+  checks that the grayed area is the whole photo.
+- The whole web and server suites. The unit files each fault could reach were run.
+
+### The meme builder, `builderWideLayout`, `layoutStep`, `builderCaptionSliders` (2026-12-24): 26 tests became 9
+
+57 faults. With four workers on one machine the 26 took 154 seconds of test
+time and the 9 take 41.
+
+| Kept in the browser | What it alone notices |
+|---|---|
+| Side by side, the picture fills its area | an area measured once and never again; a picture out of shape; a preview that stops short of the foot of the screen |
+| The wheel moves the controls while Make my meme stays in view | a preview that scrolls away; a bar as wide as the page |
+| The picture's size, and a narrow window | an arrangement chosen without the picture's shape; a stacked picture taller than its share |
+| Turning a phone | the panel, the controls or the whole step rebuilt, so what was open is lost |
+| Escape, and the hold on the document | Escape leaving past an open tip, or doing nothing; the page's holds left behind |
+| The Layout row's geometry, and smaller on a short phone | wrong proportions; uneven radios; a clipped or oversized name; full-size pictures on a short phone |
+| 320 px, a tapped tile | the chosen tile left under the action bar |
+| T-6, the photo moved by drag and by keyboard | the drag off, backwards or at the wrong distance; the arrow buttons; the framing not drawn or not saved |
+| One step on a caption slider | the caption measured in another typeface |
+
+Every fault the 26 noticed is still noticed: three about captions by server
+and unit tests alone, the rest in the browser. **Ten more are noticed in the
+browser now**, among them a chosen tile left under the bar, a photo dragged the
+wrong way or too far, and a preview short of the foot of the screen. A slider
+that forgets where the other caption was put is new too, in
+`captionSliders.test.tsx`.
+
+**Tests that could not fail for what they claimed.**
+
+- The 320 px tests passed with our scroll to the chosen tile removed: Chromium
+  holds a tile in place by itself, and scrolls to one an arrow key focuses.
+  iPhones have no scroll anchoring, so the new test turns it off and taps.
+- "Make my meme stays in view" scrolled to the very bottom, where an unpinned
+  button is in view too. It is now read with the controls at their top.
+- "390x844: the row and each line fit above the action bar" had 405 px for a
+  159 px row. A bar 104 px taller, and a row 88 px taller, both left it green.
+  It is gone; the limit on the picture's height, which it leaned on, is held by
+  "The picture's size".
+
+The 24-second sweep of every slider position noticed only what the server's
+`captionFitsCanvas` and `captionPosition` tests, `captionSliders.test.tsx` or
+the layout tests here notice.
+
+Given up: nothing found.
+
+Noticed by nothing, before or after: the chosen tile's name scrolled into view
+separately from its radio; the builder's removal of the space kept for an
+iPhone's home bar reaching other pages (that space is 0 in Chromium); the row
+no longer shrinking on a screen too narrow for it, which 320 px is not. An
+action bar 104 px taller on a phone is noticed by nothing now, and was not
+tried on the old tests.
+
+**A trap for the next fault run**: an account may sign in 30 times in 15
+minutes, and Playwright signs in again after each failure. Past the limit every
+test fails in its setup, which reads as "noticed". 26 of
+the 50 runs of the new tests had such failures and were run again with the
+counter cleared, as were the old tests' five where they were the only failure.
+The other B4 runs were checked and had none.
+
+### Facts on a phone, `factsPhone` (2026-12-24): 82 browser tests became 19
+
+113 faults. The 82 took 383 seconds of test time; the 19 take 113. The old tests
+noticed 101 of the faults. Everything they noticed is still noticed: 74 by the 19,
+26 by unit tests, and one, reduced motion ignored, by the locked
+`acceptance/factListOneAtATime.spec.ts` (PI-4), seen to fail on it. Eight they
+missed are noticed now.
+
+| Kept, because nothing cheaper notices | Faults |
+|---|---|
+| The first fact is whole with the next in sight; a swipe held still before lifting goes back | the list pushed down the page; the hold ignored |
+| With the returning strip the first fact is still whole | the strip made tall |
+| A pull down from the first fact reaches the top of the page and stays | the top snapping back to the fact |
+| A landscape or square picture leaves the card whole above the tab bar, on a short phone | no limit on its height; the tab bar left out of the room; the words given too much |
+| A fact is seen once its words show, even after a late picture changes its layout | seen when mounted; never seen; only its first layout watched |
+| The name changes from the top bar at 320px, its editor wholly on screen | the name not taken up; the editor off the edge |
+| One centred column on a desktop | too wide; to the left |
+| A control Tab reaches stays on screen; the wheel or a far scroll is not pulled back to it | four, one for each way of losing or holding it |
+| On a tablet a swipe beside the list or on the bars moves one card, a tap on a tab still opens it, and below the last fact the page is free | each left to the browser, or taken from it; the tap swallowed |
+| Pinch-zoomed, the page is the reader's; a large picture can be dragged; zoomed out, the list settles after the fingers lift | eight |
+| In a short window one slim row stands in for the header, and it and the tab bar slide away and return | eight, among them the tab bar staying |
+| Report a Bug moves into that row and back | not hidden; not attached; not returned |
+| A screen 450px tall is a phone on every page | the layout judged by width alone, two ways; the dialog in the middle |
+| "I'm stubborn" gives upright-size cards that scroll freely, and lasts a reload | five |
+| Turning sideways keeps the message in view when iPhone Safari moves the page | not held |
+
+Now in `cardGestures.test.tsx`, which replays recorded wheels and touchpads
+through the real movement, on a page whose clock and layout the test owns: the
+wheel, the touchpad, the keys, a dragged scroll bar, open comments, late
+pictures, and the iPhone's lagging bar (#1728). In `FactsSlimRow.test.tsx` and
+`FactDetail.rank.test.tsx`: the slim row's buttons and the rank on a fact's page.
+
+**What could not fail, or not for what it said:**
+
+- **Both late-picture tests.** With the code they protect removed, Chromium keeps
+  the reader's place by itself. Safari does not. The unit tests notice both faults.
+- **"Hides it and the tab bar"** stayed green with the tab bar left in place, and
+  the Share window's "phone placement" with the window in the middle of the screen.
+- **"A short slow drag snaps back"** was too short to count as a swipe either way.
+- **A control left behind the bars where its card is taller than the screen** was
+  noticed by none of the three Tab tests. A unit test holds it.
+- **"At the last card a burst stays"** failed in two of four full runs with no
+  fault in place, on a busy machine. It is a unit test now.
+
+Removed as repeats: a second and third screen size where each noticed the same
+faults; the four tab addresses (`Home.facts.test.tsx`); no build label, which
+nothing in the product draws; which devices are a phone held sideways
+(`use-sideways-phone.test.ts`); a member's seen list (`seenFacts.test.ts`, and the
+server's checks in `routes.factViews.test.ts`).
+
+**Given up:**
+
+- Turning the screen in a browser. The code that keeps the place is unit-tested,
+  but only for one card growing. Turning from far down the list does lose the
+  place: Issue #2287, whose fix should bring its own test.
+- A comment being typed while the screen turns. Three separate layers keep it, and
+  the old test failed only with all of them broken.
+- A comment posted, and a member's list recorded, with a real sign-in.
+
+Noticed by nothing, before or after: the `sm` layouts judged by width alone on a
+short screen; and a clicking wheel not recognised by its first event, which
+changes nothing a reader meets, since the next check recognises it.
+
 ### Found along the way, not yet settled
 
-- `layoutStep.spec.ts`, 320 px with a public meme, stays green with the
-  scroll it protects removed; its private twin does not.
+Nothing is left here.
