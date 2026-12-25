@@ -109,7 +109,7 @@ test("a Legendary member makes a picture in an outfit, of themselves and of a fr
     await withAPhoto(page);
     await wear(page, TACO);
     await expect(id(page, "ai-picture-cost")).toContainText("1 Hy");
-    dressed(await make(page, email), "of themselves");
+    dressed(await make(page, email), TACO, "of themselves");
     expect(hypiumOf(email)).toBe(2);
     await page.goto(drawPage());
     await id(page, "ai-picture-who-someone").click();
@@ -119,7 +119,7 @@ test("a Legendary member makes a picture in an outfit, of themselves and of a fr
     await expect(id(page, "ai-picture-friend-preview")).toBeVisible(SOON);
     await wear(page, LAST);
     await id(page, "ai-picture-consent-box").check(SOON);
-    dressed(await make(page, email), "of a friend");
+    dressed(await make(page, email), LAST, "of a friend");
     expect(hypiumOf(email)).toBe(1);
   });
 });
@@ -134,7 +134,7 @@ test("a pet is offered the pet outfits and wears one, and all fifty-three design
     await expect(choice(page, TACO)).toHaveCount(0);
     await wear(page, "Hot Dog");
     const sent = await make(page, email);
-    dressed(sent, "of a pet");
+    dressed(sent, "Hot Dog", "of a pet");
     expect(sent.prompt).toMatch(/fit the animal's own body/);
 
     const { outfits } = (await (await page.request.get(`/api${drawPage().replace("/overhype", "/picture-options")}`)).json()) as { outfits: Array<{ fits: string; group: string; imagePath: string }> };
@@ -262,7 +262,7 @@ test("a member's one free picture may wear any outfit, the step says so, and the
     await expect(choice(page, TACO)).toBeChecked();
     await expect(offer(page)).toHaveCount(0);
     await expect(id(page, "ai-picture-cost")).toContainText(/free/i);
-    dressed(await make(page, email), "the free picture");
+    dressed(await make(page, email), TACO, "the free picture");
     expect(hypiumOf(email)).toBe(1);
 
     await withAPhoto(page);
@@ -399,7 +399,7 @@ test("a scene near the longest there is can wear an outfit, with the whole scene
   await expect(draw(page)).toBeEnabled(DRAWN);
   await obligation("PI-10", async () => {
     const worn = await make(page, email);
-    dressed(worn, "the long scene");
+    dressed(worn, TACO, "the long scene");
     const now = parts(worn.prompt);
     expect([...now.keys()], "every part is there, in order").toEqual([...parts(plain.prompt).keys()]);
     for (const [name, text] of parts(plain.prompt)) expect(now.get(name)!.startsWith(text), `${name} is whole`).toBe(true);
@@ -424,6 +424,7 @@ test("a picture with no outfit is asked for exactly as before, and an outfit add
     await id(page, "ai-picture-who-me").click();
     await wear(page, TACO);
     const worn = await make(page, email);
+    dressed(worn, TACO, "the outfit");
     expect(worn.other, "the same settings").toEqual(plain.other);
     const now = parts(worn.prompt);
     for (const [name, text] of parts(plain.prompt)) {
@@ -487,7 +488,7 @@ test("when membership ends a picture being drawn finishes, a finished one stays,
     await draw(page).click();
     await expect(page.getByText(/you won't be charged twice/i)).toBeVisible(SOON);
     await expect.poll(() => deliveredOf(email), { message: "it finishes", ...DRAWN }).toBe(1);
-    dressed(sentFor(email)[0]!, "drawn after the membership ended");
+    dressed(sentFor(email)[0]!, TACO, "drawn after the membership ended");
     // Back on the page later, with the locks read again, the same request can still be sent.
     await page.reload();
     const answered = page.waitForResponse((r) => /\/member-pictures$/.test(r.url()) && r.request().method() === "POST", SOON);
@@ -510,7 +511,7 @@ test("the step sits between the look and the layout, and an unfinished picture k
     await expect(draw(page)).toBeEnabled(SOON);
     await unfold(page);
     await expect(choice(page, TACO)).toBeChecked(SOON);
-    dressed(await make(page, email), "after coming back");
+    dressed(await make(page, email), TACO, "after coming back");
   });
 });
 
@@ -527,7 +528,7 @@ test("permission and photo confirmation come before an outfit, and the photo is 
     await wear(page, TACO);
     const worn = await make(page, email);
     expect(worn.pictures[0], "the same photo, first").toBe(plain.pictures[0]);
-    expect(worn.pictures[1]).not.toBe(plain.pictures[0]);
+    dressed(worn, TACO, "the outfit second");
     expect(worn.prompt).toMatch(/keep their identity and likeness exactly/i);
 
     // A friend, without the tick: not on the page, and not by going round it.

@@ -25,6 +25,17 @@ import { FACT, giveHypium, member, sql, type MemberOptions, type Person } from "
 
 export const DEFAULT = "Whatever the scene calls for";
 
+const API = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../../api-server");
+/** Run a few lines of the server's own code beside it, and answer the `answer` they leave. */
+function inTheServer<T>(lines: string, env: Record<string, string> = {}): T {
+  const script = `(async () => {${lines}
+      console.log("ANSWER " + JSON.stringify(answer));
+      process.exit(0);
+    })();`;
+  const said = execFileSync("pnpm", ["exec", "tsx", "-e", script], { cwd: API, encoding: "utf8", env: { ...process.env, ...env } });
+  return JSON.parse(said.match(/^ANSWER (.*)$/m)![1]!) as T;
+}
+
 // ── The step ─────────────────────────────────────────────────────────
 
 export const step = (page: Page): Locator => id(page, "ai-picture-outfits");
@@ -123,9 +134,27 @@ export async function make(page: Page, email: string): Promise<Sent> {
   expect(sentFor(email), "one request to the engine").toHaveLength(sent + 1);
   return sentFor(email).at(-1)!;
 }
-/** The star is dressed: the photo first, the design second, and the words that put it on. */
-export function dressed(sent: Sent, what: string): void {
+/** The design each outfit these tests wear is drawn from, named here and not asked of the server, whose answer is what is checked. */
+const DESIGNS: Record<string, string> = { "Giant Taco": "giant-taco", "Balloon Animal": "balloon-animal", "Hot Dog": "pet-hot-dog" };
+const designs = new Map<string, string>();
+/** Where the engine finds an outfit's design: the stack addresses an upload by its bytes, so this is that design file and no other. */
+export function designOf(outfit: string): string {
+  if (!designs.has(outfit)) {
+    const file = `./src/assets/outfits/${DESIGNS[outfit]!}.jpg`;
+    const answer = inTheServer<{ url: string }>(`
+      const { resizeReferenceBytes } = await import("./src/lib/defaultReferenceResolver.ts");
+      const { falUploadRequest, falUploadUrl } = await import("./src/lib/aiDouble/doubles.ts");
+      const { readFileSync } = await import("node:fs");
+      const sent = await resizeReferenceBytes(readFileSync(${JSON.stringify(file)}), 1024);
+      const answer = { url: falUploadUrl((await falUploadRequest(new Blob([sent]))).sha256) };`);
+    designs.set(outfit, answer.url);
+  }
+  return designs.get(outfit)!;
+}
+/** The star is dressed in this outfit: the photo first, that outfit's own design second, and the words that put it on. */
+export function dressed(sent: Sent, outfit: string, what: string): void {
   expect(sent.pictures, `${what}: the photo, then the outfit`).toHaveLength(2);
+  expect(sent.pictures[1], `${what}: the design is ${outfit}'s`).toBe(designOf(outfit));
   expect(sent.prompt, `${what}: the prompt puts it on`).toMatch(/wears exactly that complete costume/);
 }
 
@@ -155,26 +184,20 @@ export function factWithScene(scene: string): string {
 
 // ── The published site ───────────────────────────────────────────────
 
-const API = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../../api-server");
 /**
  * What the server's own catalogue and permission answer on the published site.
  * Neither the acceptance launcher nor its scripted AI will run as a published
  * deployment, so the two are asked in a process of their own that says it is one.
  */
 export function onThePublishedSite(): { offered: number; admitted: boolean; legendary: boolean; standard: boolean } {
-  const script = `
-    (async () => {
+  return inTheServer(`
       const { offeredOutfits, offeredOutfit } = await import("./src/lib/memberPictures/outfits.ts");
       const { can } = await import("./src/lib/featureAccess.ts");
       const { isPublishedDeployment } = await import("./src/lib/env.ts");
       if (!isPublishedDeployment()) throw new Error("not a published deployment");
       const may = (tier) => can({ tier, isAdmin: false }, "virtual_outfits");
-      const answer = { offered: offeredOutfits().length, admitted: offeredOutfit("giant-taco") !== null, legendary: await may("legendary"), standard: await may("registered") };
-      console.log("ANSWER " + JSON.stringify(answer));
-      process.exit(0);
-    })();`;
-  const said = execFileSync("pnpm", ["exec", "tsx", "-e", script], { cwd: API, encoding: "utf8", env: { ...process.env, REPLIT_DEPLOYMENT: "1" } });
-  return JSON.parse(said.match(/^ANSWER (.*)$/m)![1]!) as ReturnType<typeof onThePublishedSite>;
+      const answer = { offered: offeredOutfits().length, admitted: offeredOutfit("giant-taco") !== null, legendary: await may("legendary"), standard: await may("registered") };`,
+    { REPLIT_DEPLOYMENT: "1" });
 }
 
 export { giveHypium };
