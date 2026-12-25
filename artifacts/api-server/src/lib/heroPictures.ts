@@ -54,7 +54,7 @@ export async function ownHeroPictures(userId: string, factIds: number[]): Promis
   const out = new Map<number, Picture>();
   for (const r of rows) {
     if (r.factId == null || out.has(r.factId) || !r.isLive || r.restricted) continue;
-    const imageUrl = `/api/memes/ai-user/image?storagePath=${encodeURIComponent(r.storagePath)}`;
+    const imageUrl = `/api/overhypes/ai-user/image?storagePath=${encodeURIComponent(r.storagePath)}`;
     out.set(r.factId, { imageUrl, shape: shapeOf(r.renderControls), maxed: r.maxed, fullImageUrl: r.maxed && r.slug ? aiImageFullImageUrl(r.slug) : imageUrl });
   }
   return out;

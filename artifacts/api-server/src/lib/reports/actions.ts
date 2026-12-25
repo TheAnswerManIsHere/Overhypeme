@@ -16,7 +16,7 @@ import {
   contentRestrictionsTable,
   factsTable,
   handlingCopiesTable,
-  memesTable,
+  overhypesTable,
   usersTable,
   type ContentReport,
 } from "@workspace/db/schema";
@@ -30,7 +30,7 @@ import { childSafetyGoverns, isRestricted, liftRestrictions, lockReportTarget, p
 import { releaseClaims } from "./preservation";
 import { copyExpiryFor, readStoredOrMissing } from "./handlingCopies";
 import { readVersion, recordedVersions } from "./representation";
-import { renderStoredMeme } from "../memeBake";
+import { renderStoredOverhype } from "../overhypeBake";
 import { notifyOwner, notifyReporter } from "./mail";
 import { positiveInt, reportActivityData } from "./targets";
 import { recordActivity } from "../activity";
@@ -52,7 +52,7 @@ async function decide<T>(reportId: number, fn: (tx: Tx, report: ContentReport) =
     // A decision on an intimate-image report is a copy-matching participant,
     // and the boundary comes before the report row's lock (#1635; plan
     // PLAN_PHASE9_COPY_ON_ARRIVAL.md: one lock order everywhere, so an upload
-    // or meme overlapping it is either seen by it or sees it). Category and
+    // or Overhype overlapping it is either seen by it or sees it). Category and
     // the intimate tick never change, so an unlocked read decides it.
     const [kind] = await tx.select({ category: contentReportsTable.category, intimate: contentReportsTable.intimate })
       .from(contentReportsTable).where(eq(contentReportsTable.id, reportId));
@@ -185,7 +185,7 @@ export async function upholdReport(reportId: number, adminId: string, note: stri
     let copies = report.knownCopies;
     if (isIntimate(report)) {
       // Uphold's final discovery (#1635, Product Intent 3): copies that
-      // arrived since receipt, and memes built on the picture or any copy.
+      // arrived since receipt, and Overhypes built on the picture or any copy.
       copies = await discoverCopies(tx, report);
       await tx.update(contentReportsTable).set({ knownCopies: copies }).where(eq(contentReportsTable.id, report.id));
     }
@@ -303,18 +303,18 @@ async function materialOf(report: ContentReport): Promise<{ text?: string; paths
 
 /**
  * The bytes of a reported picture whose report recorded no versions
- * (`recordedVersions` is null): its first readable file, or for a recipe meme
+ * (`recordedVersions` is null): its first readable file, or for a recipe Overhype
  * never baked, its render (as `makeHandlingCopy` does). `"missing"` when it is
  * verifiably gone, null when it could not be read now.
  */
 async function pictureOf(report: ContentReport, paths: string[]): Promise<{ bytes: Buffer; contentType: string } | "missing" | null> {
   const stored = await firstReadable(paths);
   // A report about nothing that existed has a submitted slug for its key, never an id (Codex, PR #1517 round 9).
-  if (stored !== "missing" || report.targetKind !== "meme" || report.targetSnapshot.existed === false) return stored;
+  if (stored !== "missing" || report.targetKind !== "overhype" || report.targetSnapshot.existed === false) return stored;
   const id = positiveInt(report.targetKey);
-  const [meme] = id === null ? [] : await db.select().from(memesTable).where(eq(memesTable.id, id)).limit(1);
-  if (!meme?.imageSource) return "missing";
-  try { return { bytes: await renderStoredMeme(meme), contentType: "image/jpeg" }; } catch { return null; }
+  const [overhype] = id === null ? [] : await db.select().from(overhypesTable).where(eq(overhypesTable.id, id)).limit(1);
+  if (!overhype?.imageSource) return "missing";
+  try { return { bytes: await renderStoredOverhype(overhype), contentType: "image/jpeg" }; } catch { return null; }
 }
 
 /** What the view shows, read before the one view is spent; null when it could not be read now. */
@@ -411,10 +411,10 @@ export async function confirmChildSafety(reportId: number, adminId: string, note
           } else {
             const m = await materialOf(report);
             const owner = await liveOwner(m.ownerId);
-            const memeId = report.targetKind === "meme" ? Number(report.targetKey) : null;
-            const [meme] = memeId ? await tx.select({ id: memesTable.id }).from(memesTable).where(eq(memesTable.id, memeId)).limit(1) : [];
+            const overhypeId = report.targetKind === "overhype" ? Number(report.targetKey) : null;
+            const [overhype] = overhypeId ? await tx.select({ id: overhypesTable.id }).from(overhypesTable).where(eq(overhypesTable.id, overhypeId)).limit(1) : [];
             ({ quarantineId, caseId } = await makeCase(tx, {
-              report, single: () => pictureOf(report, m.paths), ownerId: owner, formerOwnerId: owner ? null : m.ownerId, memeId: meme?.id ?? null, actor,
+              report, single: () => pictureOf(report, m.paths), ownerId: owner, formerOwnerId: owner ? null : m.ownerId, overhypeId: overhype?.id ?? null, actor,
             }, files));
           }
         } catch (err) { failed = true; throw err; }

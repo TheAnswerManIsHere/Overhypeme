@@ -1,7 +1,7 @@
 /**
  * Phase-4 composite module tests.
  *
- * Exercises `composeMeme` end-to-end with an upload imageSource held by the
+ * Exercises `composeOverhype` end-to-end with an upload imageSource held by the
  * local storage double (no network, no GCS), so the test is self-contained. Confirms the byte-identity
  * invariant the verification checklist requires: identical inputs produce
  * identical bytes across multiple invocations.
@@ -11,14 +11,14 @@ import { describe, it, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 
-import { composeMeme } from "../lib/memeComposite.js";
+import { composeOverhype } from "../lib/overhypeComposite.js";
 import { photoBackgrounds } from "./helpers/photoBackground.js";
 
 function sha256(buf: Buffer): string {
   return createHash("sha256").update(buf).digest("hex");
 }
 
-describe("Phase 4 — composeMeme", () => {
+describe("Phase 4 — composeOverhype", () => {
   const photos = photoBackgrounds();
   let photo: { type: "upload"; uploadKey: string };
   before(async () => {
@@ -28,7 +28,7 @@ describe("Phase 4 — composeMeme", () => {
   after(photos.tearDown);
 
   it("produces a JPEG buffer for an upload imageSource", async () => {
-    const result = await composeMeme({
+    const result = await composeOverhype({
       factTextTemplate: "{NAME} {singular|plural} a fact.",
       name: "Alex",
       pronouns: "they/them",
@@ -51,8 +51,8 @@ describe("Phase 4 — composeMeme", () => {
       imageSource: photo,
       aspectRatio: "square" as const,
     };
-    const a = await composeMeme(input);
-    const b = await composeMeme(input);
+    const a = await composeOverhype(input);
+    const b = await composeOverhype(input);
     assert.equal(sha256(a.buffer), sha256(b.buffer), "two identical compose calls must hash equal");
   });
 
@@ -63,8 +63,8 @@ describe("Phase 4 — composeMeme", () => {
       imageSource: photo,
       aspectRatio: "landscape" as const,
     };
-    const a = await composeMeme({ ...base, name: "David" });
-    const b = await composeMeme({ ...base, name: "Alex" });
+    const a = await composeOverhype({ ...base, name: "David" });
+    const b = await composeOverhype({ ...base, name: "Alex" });
     assert.notEqual(sha256(a.buffer), sha256(b.buffer));
   });
 
@@ -78,8 +78,8 @@ describe("Phase 4 — composeMeme", () => {
       imageSource: photo,
       aspectRatio: "landscape" as const,
     };
-    const heRender = await composeMeme({ ...base, pronouns: "he/him" });
-    const theyRender = await composeMeme({ ...base, pronouns: "they/them" });
+    const heRender = await composeOverhype({ ...base, pronouns: "he/him" });
+    const theyRender = await composeOverhype({ ...base, pronouns: "they/them" });
     assert.notEqual(sha256(heRender.buffer), sha256(theyRender.buffer));
   });
 });

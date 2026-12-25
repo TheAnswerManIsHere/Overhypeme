@@ -1,4 +1,4 @@
-/** Walk item W2 (Issue #1566): an empty Community tab claims there are no memes only when there are none. */
+/** Walk item W2 (Issue #1566): an empty Community tab claims there are no Overhypes only when there are none. */
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { CommunityGalleryEmpty, communityEmptyState, type GalleryList } from "../GalleryEmpty";
@@ -10,8 +10,8 @@ const failed: GalleryList = { count: undefined, failed: true };
 
 describe("communityEmptyState", () => {
   it.each([
-    ["signed out, no memes", has(0), [], "none"],
-    ["signed in, no memes at all", has(0), [has(0), has(0)], "none"],
+    ["signed out, no Overhypes", has(0), [], "none"],
+    ["signed in, no Overhypes at all", has(0), [has(0), has(0)], "none"],
     ["a public one of yours", has(0), [has(1), has(0)], "only-yours"],
     ["a private one of yours", has(0), [has(0), has(2)], "only-yours"],
     ["yours known while the other list still loads", has(0), [has(1), waiting], "only-yours"],
@@ -25,7 +25,7 @@ describe("communityEmptyState", () => {
 });
 
 describe("CommunityGalleryEmpty", () => {
-  it("points at Mine, and never says the fact has no memes, when the only ones are yours", () => {
+  it("points at Mine, and never says the fact has no Overhypes, when the only ones are yours", () => {
     render(<CommunityGalleryEmpty state="only-yours" onRetry={() => {}} />);
     expect(screen.getByTestId("fact-gallery-empty").textContent).toBe("No Overhypes from anyone else yet. What you made is under Mine.");
   });

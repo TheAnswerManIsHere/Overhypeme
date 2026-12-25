@@ -36,7 +36,7 @@ export async function auditFactId(tx: Pick<Tx, "select">, kind: ContentReport["t
  */
 export function contentOwnerSql(kind: ContentReport["targetKind"], key: string, snapshotOwner?: unknown): SQL {
   const current: Record<ContentReport["targetKind"], SQL> = {
-    meme: sql`SELECT created_by_id FROM memes WHERE id::text = ${key}`,
+    overhype: sql`SELECT created_by_id FROM overhypes WHERE id::text = ${key}`,
     ai_image: sql`SELECT user_id FROM user_ai_images WHERE id::text = ${key}`,
     photo: sql`SELECT user_id FROM upload_image_metadata WHERE object_path = ${key}`,
     fact: sql`SELECT submitted_by_id FROM facts WHERE id::text = ${key}`,

@@ -1,5 +1,5 @@
 /**
- * @purpose The reaction row's one write path and its reads: turns one reaction on or off in a person's set on a fact, meme, AI Image or comment (any of the five together, 👎 alone; Issue #1625), holding the target's row so no two writers on one target interleave, and derives the target's stored numbers from the rows in the same transaction — each emoji's count and their sum (what is shown), and the people holding any of the five (what ranks: Wilson's up on a fact, the top sort's key on a meme or comment) — and credits a counted reaction to the fact's heat once per person per item (lib/heat.ts); bulk-reads a viewer's sets for list responses.
+ * @purpose The reaction row's one write path and its reads: turns one reaction on or off in a person's set on a fact, Overhype, AI Image or comment (any of the five together, 👎 alone; Issue #1625), holding the target's row so no two writers on one target interleave, and derives the target's stored numbers from the rows in the same transaction — each emoji's count and their sum (what is shown), and the people holding any of the five (what ranks: Wilson's up on a fact, the top sort's key on an Overhype or comment) — and credits a counted reaction to the fact's heat once per person per item (lib/heat.ts); bulk-reads a viewer's sets for list responses.
  * @subsystem community
  */
 import { and, eq, inArray, sql } from "drizzle-orm";
@@ -36,7 +36,7 @@ type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
 const TARGET_TABLE: Record<ReactionTargetType, string> = {
   fact: "facts",
-  meme: "memes",
+  overhype: "overhypes",
   ai_image: "user_ai_images",
   comment: "comments",
 };
@@ -108,7 +108,7 @@ export const holdsCounted = () => sql<boolean>`${reactionsTable.reactionTypes} &
  * nameless row included), counted once for each reaction in its set:
  *   - each emoji's count and their sum, the total, are what is shown;
  *   - the people holding any of the five are what ranks: a fact's upvotes
- *     (Wilson's up), a meme's or comment's reaction_people (its top sort);
+ *     (Wilson's up), an Overhype's or comment's reaction_people (its top sort);
  *   - the people holding 👎 are a fact's downvotes, stored for Wilson only.
  * Migration 0223 applies the same definition.
  */
@@ -150,7 +150,7 @@ export interface ReactionState {
  * target must exist (the caller has already decided the person may view it);
  * returns null when it vanished meanwhile. The row is the person, so it keeps
  * its id while its set changes (the Liked list's place) and is deleted when
- * the set empties. Turning on a counted reaction on a fact, meme or AI Image
+ * the set empties. Turning on a counted reaction on a fact, Overhype or AI Image
  * credits the fact's heat in the same transaction; heat_events' unique index
  * keeps that to one credit per person per item, whatever else they turn on.
  * Returns the person's whole resulting set, so any write corrects a stale client.
@@ -163,12 +163,12 @@ export async function toggleReaction(
   on: boolean,
   /**
    * The item's owner and its address, to tell them in this transaction (Phase 17 plan 1, increment 6; Q59: 1):
-   * only for a fact, a meme or an AI Image someone else owns, and only when a counted reaction is added.
+   * only for a fact, an Overhype or an AI Image someone else owns, and only when a counted reaction is added.
    */
   notify?: { ownerId: string | null; href: string },
 ): Promise<ReactionState | null> {
   return db.transaction(async (tx) => {
-    // A counted reaction to a fact, a meme or an AI Image heats the fact
+    // A counted reaction to a fact, an Overhype or an AI Image heats the fact
     // (lib/heat.ts); a 👎 and a comment reaction heat nothing (Q11, Q12). The
     // heat lock and the fact's row are taken before the target's, the order
     // every holder of both keeps.
@@ -231,8 +231,8 @@ export async function getViewerReactions(
 
 /**
  * Whether the viewer owns an item, the one ownership rule for reactions (Phase
- * 17, increment 3; F53, Q57: 1): nobody reacts to their own fact, meme,
- * AI Image or comment. The owner is the fact's submitter, the meme's maker, the
+ * 17, increment 3; F53, Q57: 1): nobody reacts to their own fact, Overhype,
+ * AI Image or comment. The owner is the fact's submitter, the Overhype's maker, the
  * AI Image's owner, the comment's author; a fact with no submitter, and a
  * departed member's item, have no owner, and a signed-out viewer owns nothing.
  * The write route refuses by it and every item response reports it, so the row

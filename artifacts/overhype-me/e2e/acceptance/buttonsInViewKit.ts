@@ -56,7 +56,7 @@ export const MASK = { oval: { x: 0.4, y: 0.3, w: 0.2, h: 0.15 }, label: { x: 0.3
 
 /** Every picture of an item is this shape, and so is every fact's own picture. */
 async function servePictures(context: BrowserContext, shape: Shape, masked: boolean): Promise<void> {
-  await context.route(/\/api\/(memes|ai-images)\/[^/?]+\/(image|full|original)(\?|$)|\/api\/memes\/ai-|\/api\/storage\/|\/api\/acceptance-picture/, (r) =>
+  await context.route(/\/api\/(overhypes|ai-images)\/[^/?]+\/(image|full|original)(\?|$)|\/api\/overhypes\/ai-|\/api\/storage\/|\/api\/acceptance-picture/, (r) =>
     r.fulfill({ status: 200, contentType: "image/svg+xml", headers: { "cache-control": "no-store" }, body: cornersSvg(shape) }).catch(() => undefined));
   await context.route(/\/api\/facts\/hero-pictures(\?.*)?$/, (r) => {
     const ids = (new URL(r.request().url()).searchParams.get("ids") ?? "").split(",").filter(Boolean).map(Number);
@@ -106,12 +106,12 @@ export async function opens(page: Page, link: string): Promise<void> {
 }
 export const picture = (page: Page): Locator => page.locator("main img").filter({ visible: true }).and(page.locator('[data-testid$="-image"], [data-testid="hero-picture"] img')).first();
 
-/** A meme built on an Overhype: its maker is offered one thing, Share. */
+/** An Overhype built on an AI Image: its maker is offered one thing, Share. */
 export function builtOnAnAiImage(i: Item): Item {
-  sql(`UPDATE memes SET image_source = '{"type": "ai_picture", "aiImageId": 1}'::jsonb WHERE id = :'i'::int;`, { i: i.id });
+  sql(`UPDATE overhypes SET image_source = '{"type": "ai_picture", "aiImageId": 1}'::jsonb WHERE id = :'i'::int;`, { i: i.id });
   return i;
 }
-/** The item's fact goes off the site. An Overhype is then its maker's alone, with nothing to share or make; a meme's maker keeps Share, and nothing that needs the fact. */
+/** The item's fact goes off the site. An AI Image is then its maker's alone, with nothing to share or make; an Overhype's maker keeps Share, and nothing that needs the fact. */
 export function withdrawFact(i: Item): void {
   sql("UPDATE facts SET is_active = false WHERE id = :'f'::int;", { f: i.factId });
 }
@@ -121,7 +121,7 @@ export function withdrawFact(i: Item): void {
 /** What a page must offer, by what it does; a page may offer more. PLAN_ONE_BUILDER.md may put them in another order. */
 export const OFFERS = {
   visitor: [/^make your own/i, /^share$/i],
-  maker: { ai_image: { public: [/^share$/i, /^turn this into /i], private: [/^make it public to share$/i, /^turn this into /i] }, meme: { public: [/^share$/i], private: [/^make it public to share$/i] } },
+  maker: { ai_image: { public: [/^share$/i, /^turn this into /i], private: [/^make it public to share$/i, /^turn this into /i] }, overhype: { public: [/^share$/i], private: [/^make it public to share$/i] } },
   fact: [/^overhype me$/i],
 };
 const DOES = /^(make your own\b.*|share|make it public to share|turn this into .*|overhype it)$/i;
@@ -130,7 +130,7 @@ export function mainButtons(page: Page): Locator {
   const main = page.locator("main");
   // A fact's card has a small Share of its own, in its row of actions.
   return main.getByRole("button", { name: DOES }).or(main.getByRole("link", { name: DOES })).and(page.locator(':not([data-testid="hero-fact-card"] *)'))
-    .or(main.getByTestId("fact-overhype-me")).or(main.getByTestId("fact-make-meme")).filter({ visible: true });
+    .or(main.getByTestId("fact-overhype-me")).or(main.getByTestId("fact-make-overhype")).filter({ visible: true });
 }
 
 /** Each thing the page must offer is there and can be seen, once; and nothing is there twice. */

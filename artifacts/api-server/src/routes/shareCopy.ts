@@ -1,40 +1,40 @@
 /**
  * Phase-6 share-copy endpoint.
  *
- *   GET /api/share-copy/:memeId/:platform
+ *   GET /api/share-copy/:overhypeId/:platform
  *
  * Returns the pre-filled copy and pre-built share-intent URL for one of the
- * four meme-share buttons. The frontend keeps zero copy logic — every string
+ * four Overhype-share buttons. The frontend keeps zero copy logic — every string
  * the user sees in the share modal comes from this endpoint, so the copy
  * changes in one place: the templates in `CODE_SETTINGS.shareCopy`.
  *
- * The `:memeId` path param accepts the meme's permalink slug (the same
- * value used in the user-facing /m/:slug URL). Internally we look up the
- * meme by slug, render the templates, and emit an absolute permalink so
+ * The `:overhypeId` path param accepts the Overhype's permalink slug (the same
+ * value used in the user-facing /o/:slug URL). Internally we look up the
+ * Overhype by slug, render the templates, and emit an absolute permalink so
  * the share content is host-independent.
  *
  * Open to anyone who can view the item (launch Phase 6, increment 2: Q13,
- * signed-out visitors may share public memes and AI Images). Rate-limited per
+ * signed-out visitors may share public Overhypes and AI Images). Rate-limited per
  * member, or per address when signed out, to keep slug enumeration slow.
  *
  * Supported template variables: {name}, {fact_text}, {permalink}.
- *   - {name}       — the meme creator's display name (the SUBJECT of the
- *                    meme; the recipient sees "look at this meme of {name}",
+ *   - {name}       — the Overhype creator's display name (the SUBJECT of the
+ *                    Overhype; the recipient sees "look at this Overhype of {name}",
  *                    not "{sender} sent this to you")
- *   - {fact_text}  — the meme's frozen rendered fact text
- *   - {permalink}  — the absolute https URL of the meme detail page
+ *   - {fact_text}  — the Overhype's frozen rendered fact text
+ *   - {permalink}  — the absolute https URL of the Overhype detail page
  */
 import { ipFromRequest } from "../lib/transientRenderLog";
 import { rowRestricted, factPublic } from "../lib/reports/restrictions";
 import { Router, type IRouter, type Request, type Response } from "express";
 import { db } from "@workspace/db";
-import { memesTable, factsTable, usersTable } from "@workspace/db/schema";
+import { overhypesTable, factsTable, usersTable } from "@workspace/db/schema";
 import type { ShareIntentPlatform } from "@workspace/db/schema";
 import { and, eq, getTableColumns } from "drizzle-orm";
 import { CODE_SETTINGS } from "../lib/codeSettings";
 import { renderPersonalized } from "../lib/renderCanonical";
 import { getSiteBaseUrl } from "../lib/siteUrl";
-import { itemAccess, memeItem } from "../lib/memeVisibility";
+import { itemAccess, overhypeItem } from "../lib/overhypeVisibility";
 import { liveContent } from "../lib/contentVisibility";
 import { aiImageForRequest } from "../lib/aiImages";
 import { withShareMarker } from "../lib/shareOpens";
@@ -64,7 +64,7 @@ function takeBucket(key: string): boolean {
 }
 /**
  * A member is limited per account; a signed-out visitor per address. Anyone
- * who can view a public meme or AI Image may share it (Q13: yes, David,
+ * who can view a public Overhype or AI Image may share it (Q13: yes, David,
  * 2026-11-30), so the copy is no longer for members only; what each viewer
  * sees is still decided by the privacy rule.
  */
@@ -115,31 +115,31 @@ function parseHashtags(raw: string): string[] {
     .filter((s) => s.length > 0);
 }
 
-// ── Meme lookup ────────────────────────────────────────────────────────────
-interface ResolvedMeme {
+// ── Overhype lookup ────────────────────────────────────────────────────────────
+interface ResolvedOverhype {
   status: "ok" | "not_found" | "deleted";
   creatorName: string;
   factText: string;
   permalink: string;
 }
 
-async function resolveMeme(slug: string, req: Request): Promise<ResolvedMeme> {
+async function resolveOverhype(slug: string, req: Request): Promise<ResolvedOverhype> {
   const baseUrl = getSiteBaseUrl();
-  const permalink = withShareMarker(`${baseUrl}/m/${slug}`);
+  const permalink = withShareMarker(`${baseUrl}/o/${slug}`);
 
-  const [meme] = await db
-    .select({ ...getTableColumns(memesTable), isLive: liveContent(memesTable), restricted: rowRestricted("meme") })
-    .from(memesTable)
-    .where(eq(memesTable.permalinkSlug, slug))
+  const [overhype] = await db
+    .select({ ...getTableColumns(overhypesTable), isLive: liveContent(overhypesTable), restricted: rowRestricted("overhype") })
+    .from(overhypesTable)
+    .where(eq(overhypesTable.permalinkSlug, slug))
     .limit(1);
 
-  if (!meme) {
+  if (!overhype) {
     return { status: "not_found", creatorName: "", factText: "", permalink };
   }
-  // Private (owner-only) memes: a non-owner gets nothing — report not_found so
-  // the private meme's existence and content stay hidden. BEFORE the not-live
-  // branch so a deleted private meme is also indistinguishable from missing.
-  const access = itemAccess(memeItem(meme), req);
+  // Private (owner-only) Overhypes: a non-owner gets nothing — report not_found so
+  // the private Overhype's existence and content stay hidden. BEFORE the not-live
+  // branch so a deleted private Overhype is also indistinguishable from missing.
+  const access = itemAccess(overhypeItem(overhype), req);
   if (access === "private" || access === "not_found") {
     return { status: "not_found", creatorName: "", factText: "", permalink };
   }
@@ -149,25 +149,25 @@ async function resolveMeme(slug: string, req: Request): Promise<ResolvedMeme> {
 
   let creatorName = "";
   let creatorPronouns: string | null = null;
-  if (meme.createdById) {
+  if (overhype.createdById) {
     const [user] = await db
       .select({ displayName: usersTable.displayName, pronouns: usersTable.pronouns })
       .from(usersTable)
-      .where(and(eq(usersTable.id, meme.createdById), eq(usersTable.isActive, true)))
+      .where(and(eq(usersTable.id, overhype.createdById), eq(usersTable.isActive, true)))
       .limit(1);
     creatorName = user?.displayName ?? "";
     creatorPronouns = user?.pronouns ?? null;
   }
 
   // Prefer the frozen rendered fact text. Fall back to dynamic rendering for
-  // older memes that pre-date the renderedFactText column — mirrors the
-  // GET /api/memes/:slug path so share copy never disagrees with the page.
-  let factText = meme.renderedFactText ?? "";
+  // older Overhypes that pre-date the renderedFactText column — mirrors the
+  // GET /api/overhypes/:slug path so share copy never disagrees with the page.
+  let factText = overhype.renderedFactText ?? "";
   if (!factText) {
     const [fact] = await db
       .select({ text: factsTable.text, canonicalText: factsTable.canonicalText })
       .from(factsTable)
-      .where(and(eq(factsTable.id, meme.factId), factPublic()))
+      .where(and(eq(factsTable.id, overhype.factId), factPublic()))
       .limit(1);
     const rawTemplate = fact?.text ?? fact?.canonicalText ?? "";
     factText = creatorName && rawTemplate
@@ -202,16 +202,16 @@ function buildMailtoUrl(subject: string, body: string): string {
 }
 
 // ── Route handler ──────────────────────────────────────────────────────────
-router.get("/share-copy/:memeId/:platform", async (req: Request, res: Response) => {
+router.get("/share-copy/:overhypeId/:platform", async (req: Request, res: Response) => {
   if (!takeBucket(rateKeyFor(req))) {
     res.status(429).json({ error: "Too many requests" });
     return;
   }
 
-  const slug = String(req.params["memeId"] ?? "").trim();
+  const slug = String(req.params["overhypeId"] ?? "").trim();
   const platform = String(req.params["platform"] ?? "").trim();
   if (!slug) {
-    res.status(400).json({ error: "memeId is required" });
+    res.status(400).json({ error: "overhypeId is required" });
     return;
   }
   if (!(VALID_PLATFORMS as readonly string[]).includes(platform)) {
@@ -219,22 +219,22 @@ router.get("/share-copy/:memeId/:platform", async (req: Request, res: Response) 
     return;
   }
 
-  const meme = await resolveMeme(slug, req);
-  if (meme.status === "not_found") {
-    res.status(404).json({ error: "Meme not found" });
+  const overhype = await resolveOverhype(slug, req);
+  if (overhype.status === "not_found") {
+    res.status(404).json({ error: "Overhype not found" });
     return;
   }
-  if (meme.status === "deleted") {
-    res.status(410).json({ error: "This meme has been removed." });
+  if (overhype.status === "deleted") {
+    res.status(410).json({ error: "This Overhype has been removed." });
     return;
   }
 
   const vars = {
-    name: meme.creatorName || "Someone",
-    fact_text: meme.factText,
-    permalink: meme.permalink,
+    name: overhype.creatorName || "Someone",
+    fact_text: overhype.factText,
+    permalink: overhype.permalink,
   };
-  await respondShareCopy(res, platform as ShareIntentPlatform, vars, "meme");
+  await respondShareCopy(res, platform as ShareIntentPlatform, vars, "overhype");
 });
 
 /**
@@ -263,10 +263,10 @@ router.get("/share-copy/i/:slug/:platform", async (req: Request, res: Response) 
   }, "ai_image");
 });
 
-/** The two templates that name what is shared, per kind. */
+/** The words that name what is shared, per kind. */
 const NAMING_TEMPLATES = {
-  meme: { emailSubject: T.emailSubjectTemplate, webShareTitle: T.webShareTitleTemplate },
-  ai_image: { emailSubject: T.aiImageEmailSubjectTemplate, webShareTitle: T.aiImageWebShareTitleTemplate },
+  overhype: { emailSubject: T.emailSubjectTemplate, webShareTitle: T.webShareTitleTemplate, twitterHashtags: T.twitterHashtags },
+  ai_image: { emailSubject: T.aiImageEmailSubjectTemplate, webShareTitle: T.aiImageWebShareTitleTemplate, twitterHashtags: T.aiImageTwitterHashtags },
 } as const;
 type CopyKind = keyof typeof NAMING_TEMPLATES;
 
@@ -280,7 +280,7 @@ async function respondShareCopy(
   const naming = NAMING_TEMPLATES[kind];
   switch (platform) {
     case "twitter": {
-      const hashtags = parseHashtags(T.twitterHashtags);
+      const hashtags = parseHashtags(naming.twitterHashtags);
       const text = truncateForTwitter(applyTemplate(T.twitterTemplate, vars), hashtags.length);
       res.json({ platform: "twitter", url: permalink, text, hashtags, intentUrl: buildTwitterIntentUrl(text, permalink, hashtags) });
       return;

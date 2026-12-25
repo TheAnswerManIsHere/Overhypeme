@@ -5,7 +5,7 @@
  *   - facts: a match where every word starts a word first, then Wilson, then id;
  *   - creators: shown pages only, a handle starting with the first word first;
  *   - tags: carried by a public fact only, a prefix first, then public fact count;
- *   - memes: their fact's words, never the name in their saved caption;
+ *   - Overhypes: their fact's words, never the name in their saved caption;
  *   - one read for suggestions and results: a one-type page agrees with the
  *     grouped read, and `next` pages to the end;
  *   - the query, type and page are bounded; the answer is never cached.
@@ -21,7 +21,7 @@ import request from "supertest";
 import { db } from "@workspace/db";
 import { insertLiveFact } from "@workspace/db/live-fact-fixture";
 import { buildPlaceholderFactEnrichment, buildPlaceholderGag } from "@workspace/api-zod";
-import { factHashtagsTable, factsTable, hashtagsTable, memesTable, usersTable } from "@workspace/db/schema";
+import { factHashtagsTable, factsTable, hashtagsTable, overhypesTable, usersTable } from "@workspace/db/schema";
 import { eq, inArray, like } from "drizzle-orm";
 
 import searchRouter from "../routes/search.js";
@@ -60,12 +60,12 @@ async function member(handle: string, displayName: string, extra: Partial<typeof
   return id;
 }
 
-async function meme(factId: number, ownerId: string, caption: string, isPublic = true): Promise<number> {
+async function overhype(factId: number, ownerId: string, caption: string, isPublic = true): Promise<number> {
   const slug = `sg${randomUUID().replace(/-/g, "").slice(0, 10)}`;
-  const [row] = await db.insert(memesTable).values({
+  const [row] = await db.insert(overhypesTable).values({
     factId, createdById: ownerId, templateId: "legacy", renderedFactText: caption,
-    imageUrl: `/api/memes/${slug}/image`, permalinkSlug: slug, isPublic,
-  } as never).returning({ id: memesTable.id });
+    imageUrl: `/api/overhypes/${slug}/image`, permalinkSlug: slug, isPublic,
+  } as never).returning({ id: overhypesTable.id });
   return row!.id;
 }
 
@@ -74,7 +74,7 @@ async function search(query: Record<string, string>) {
 }
 
 async function cleanup() {
-  await db.delete(memesTable).where(like(memesTable.createdById, `${USER_PREFIX}%`));
+  await db.delete(overhypesTable).where(like(overhypesTable.createdById, `${USER_PREFIX}%`));
   if (factIds.length) await db.delete(factsTable).where(inArray(factsTable.id, factIds));
   await db.delete(hashtagsTable).where(like(hashtagsTable.name, `%${RUN}`));
   await db.delete(usersTable).where(like(usersTable.id, `${USER_PREFIX}%`));
@@ -119,7 +119,7 @@ describe("global search", () => {
     }
     const ok = await search({ q: K });
     assert.match(String(ok.headers["cache-control"]), /no-store/);
-    assert.deepEqual(Object.keys(ok.body.groups).sort(), ["ai-images", "creators", "facts", "memes", "tags"]);
+    assert.deepEqual(Object.keys(ok.body.groups).sort(), ["ai-images", "creators", "facts", "overhypes", "tags"]);
   });
 
   it("matches nothing for a query with no words", async () => {
@@ -165,13 +165,13 @@ describe("global search", () => {
     ], "the tag on the hidden fact is not found");
   });
 
-  it("finds a public meme by its fact's words, never by the name in its caption", async () => {
-    const pub = await meme(startLow, owner, `Zelda lifts ${K} a truck`);
-    await meme(startLow, owner, `Zelda lifts ${K} a truck`, false);
-    const byFact = await search({ q: `truck ${K}`, type: "memes" });
-    assert.deepEqual(byFact.body.groups.memes.items.map((m: { id: number }) => m.id), [pub], "public only");
-    const byName = await search({ q: `Zelda ${K}`, type: "memes" });
-    assert.equal(byName.body.groups.memes.total, 0, "the caption's name is not matched");
+  it("finds a public Overhype by its fact's words, never by the name in its caption", async () => {
+    const pub = await overhype(startLow, owner, `Zelda lifts ${K} a truck`);
+    await overhype(startLow, owner, `Zelda lifts ${K} a truck`, false);
+    const byFact = await search({ q: `truck ${K}`, type: "overhypes" });
+    assert.deepEqual(byFact.body.groups.overhypes.items.map((m: { id: number }) => m.id), [pub], "public only");
+    const byName = await search({ q: `Zelda ${K}`, type: "overhypes" });
+    assert.equal(byName.body.groups.overhypes.total, 0, "the caption's name is not matched");
   });
 
   it("pages one type to the end, and a one-type page agrees with the grouped read", async () => {

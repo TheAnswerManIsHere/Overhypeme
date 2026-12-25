@@ -40,14 +40,14 @@ export type ShareCopyResponse =
  * permalink).
  */
 export async function fetchShareCopy<T extends ShareCopyPlatform>(
-  memeSlug: string,
+  overhypeSlug: string,
   platform: T,
-  /** What is shared: a meme (`/m/:slug`) or an AI Image (`/i/:slug`, plan PLAN_PHASE7_OVERHYPES.md §2). */
-  kind: "meme" | "ai_image" = "meme",
+  /** What is shared: an Overhype (`/o/:slug`) or an AI Image (`/i/:slug`, plan PLAN_PHASE7_OVERHYPES.md §2). */
+  kind: "overhype" | "ai_image" = "overhype",
 ): Promise<Extract<ShareCopyResponse, { platform: T }> | null> {
   try {
     const res = await fetch(
-      `/api/share-copy/${kind === "ai_image" ? "i/" : ""}${encodeURIComponent(memeSlug)}/${encodeURIComponent(platform)}`,
+      `/api/share-copy/${kind === "ai_image" ? "i/" : ""}${encodeURIComponent(overhypeSlug)}/${encodeURIComponent(platform)}`,
       { credentials: "include" },
     );
     if (!res.ok) return null;

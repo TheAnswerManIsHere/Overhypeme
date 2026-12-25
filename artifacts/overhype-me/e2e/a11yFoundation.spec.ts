@@ -61,7 +61,7 @@ test("a making page is a page: its heading takes focus on arrival, and Tab goes 
   await signInThroughForm(page, FREE_ACCOUNT.email, TEST_ACCOUNT_PASSWORD);
   await page.goto("/facts/701");
   await page.getByTestId("fact-overhype-me").click();
-  await page.getByTestId("ai-picture-not-ready-make-meme").click();
+  await page.getByTestId("ai-picture-not-ready-make-overhype").click();
   await expect(page.getByRole("heading", { level: 1, name: "Build your Overhype" })).toBeFocused();
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await page.keyboard.press("Tab");

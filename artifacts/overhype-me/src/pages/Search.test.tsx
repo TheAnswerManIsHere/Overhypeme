@@ -24,7 +24,7 @@ vi.mock("@workspace/replit-auth-web", () => ({ useAuth: () => auth }));
 
 const ok = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
 const fact = (id: number) => ({ id, text: `{NAME} fact ${id}`, hashtags: [] });
-const TYPES = ["facts", "creators", "tags", "memes", "ai-images"] as const;
+const TYPES = ["facts", "creators", "tags", "overhypes", "ai-images"] as const;
 
 /** The search route, as the server answers it: `totals[type]` matches per type, sliced by offset and limit. */
 function searchRoute(url: URL, totals: Partial<Record<(typeof TYPES)[number], number>>): Response {
@@ -39,7 +39,7 @@ function searchRoute(url: URL, totals: Partial<Record<(typeof TYPES)[number], nu
       t === "facts" ? fact(id)
         : t === "creators" ? { handle: `maker${id}`, displayName: `Maker ${id}`, avatarUrl: null }
           : t === "tags" ? { name: `tag${id}`, factCount: id }
-            : t === "memes" ? { id, permalinkSlug: `m${id}`, imageUrl: `/m${id}.jpg`, factId: 1, aspectRatio: "square", createdAt: "2026-12-01T00:00:00Z", reactionCounts: {}, reactionTotal: 0 }
+            : t === "overhypes" ? { id, permalinkSlug: `m${id}`, imageUrl: `/m${id}.jpg`, factId: 1, aspectRatio: "square", createdAt: "2026-12-01T00:00:00Z", reactionCounts: {}, reactionTotal: 0 }
               : { id, slug: `o${id}`, imageUrl: `/o${id}.jpg`, factId: 1, createdAt: "2026-12-01T00:00:00Z", reactionCounts: {}, reactionTotal: 0 });
     groups[t] = { items, total, next: offset + items.length < total ? offset + items.length : null };
   }
@@ -102,11 +102,11 @@ describe("the search page", () => {
 
   it("loads a results address as grouped results with totals, and records nothing", async () => {
     window.history.replaceState(null, "", "/search?q=kick");
-    renderSearch({ facts: 9, creators: 2, tags: 1, memes: 0, "ai-images": 7 });
+    renderSearch({ facts: 9, creators: 2, tags: 1, overhypes: 0, "ai-images": 7 });
     await waitFor(() => expect(screen.getAllByTestId("fact-card")).toHaveLength(6));
     expect(screen.getByTestId("search-group-creators")).toBeTruthy();
     expect(screen.getByTestId("search-group-tags")).toBeTruthy();
-    expect(screen.queryByTestId("search-group-memes")).toBeNull();
+    expect(screen.queryByTestId("search-group-overhypes")).toBeNull();
     expect(screen.getAllByTestId("search-ai-image")).toHaveLength(6);
     expect(screen.getByTestId("search-see-all-facts").textContent).toBe("See all 9");
     expect(screen.queryByTestId("search-see-all-creators")).toBeNull();
@@ -265,7 +265,7 @@ describe("the search box", () => {
 describe("suggestion rows", () => {
   const g = (n: number) => ({ items: Array.from({ length: n }, (_, i) => i) as never[], total: n, next: null });
   it("take every type in turn up to the cap, grouped by type", () => {
-    const rows = pickSuggestions({ facts: g(10), creators: g(1), tags: g(10), memes: g(0), "ai-images": g(2) }, 10);
+    const rows = pickSuggestions({ facts: g(10), creators: g(1), tags: g(10), overhypes: g(0), "ai-images": g(2) }, 10);
     expect(rows).toHaveLength(10);
     expect(rows.map((r) => r.type)).toEqual(["facts", "facts", "facts", "facts", "creators", "tags", "tags", "tags", "ai-images", "ai-images"]);
     expect(pickSuggestions({ facts: g(10), tags: g(10) }, 6)).toHaveLength(6);

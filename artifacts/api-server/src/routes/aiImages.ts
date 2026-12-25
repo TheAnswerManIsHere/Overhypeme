@@ -1,10 +1,10 @@
 /**
  * @purpose An AI Image's own page data, image and visibility switch (plan docs/plans/PLAN_PHASE7_OVERHYPES.md §2):
- *   GET   /api/ai-images/:slug              the page: 200 to a viewer, and to the owner of one whose fact is off the site (`factOff`, Phase 17 plan 1, Amendment 1); 403 `{ private: true }` for a live private one, so its page can say so and nothing more (as `GET /memes/:slug`); 404 otherwise
+ *   GET   /api/ai-images/:slug              the page: 200 to a viewer, and to the owner of one whose fact is off the site (`factOff`, Phase 17 plan 1, Amendment 1); 403 `{ private: true }` for a live private one, so its page can say so and nothing more (as `GET /overhypes/:slug`); 404 otherwise
  *   GET   /api/ai-images/:slug/image        the picture: publicly cached when public, no-store for a private one's owner or an admin and for the owner of one whose fact is off, 404 to anyone else
  *   GET   /api/ai-images/:slug/full         the full representation (Phase 17 plan 3, M7): the larger marked copy "Max it" published, for the full-screen view and a download only, to exactly whoever `/image` serves; the screen-size picture, never cached, while it is not maxed
  *   POST  /api/ai-images/:slug/max          body { requestId }: the owner's "Max it" (Phase 17 plan 3, M1, M2): 202 `{ run }`, the new run or the one the picture already has; 403 `{ code: "MAX_IT_REFUSED", reason, upgradeRequired?, renewsAt? }` when the rule refuses; 404 when it is not theirs
- *   PATCH /api/ai-images/:slug/visibility   body { isPublic }: the owner only; private needs `meme_private_visibility`, as a meme; 409 `FACT_OFF` while its fact is off the site
+ *   PATCH /api/ai-images/:slug/visibility   body { isPublic }: the owner only; private needs `overhype_private_visibility`, as an Overhype; 409 `FACT_OFF` while its fact is off the site
  *   POST  /api/ai-images/:slug/redo         body { requestId }: the owner's monthly redo (Phase 17 plan 2, C): 1 Hy back, the AI Image kept; 200 `{ applied, balance, nextAt }` (a retry of a return made answers `applied: false`); 409 `{ code: REDO_REFUSED, reason, nextAt }` when the rule refuses; 404 when it is not theirs
  * Deleting one is the owner's `DELETE /users/me/ai-images/:id`; an admin's takedown is `POST /admin/content/takedown` with kind `ai_image`.
  * @subsystem studio
@@ -58,13 +58,13 @@ router.get("/ai-images/:slug", async (req: Request, res: Response) => {
   const [viewerReactions, enlarged, owner] = await Promise.all([
     getViewerReactions(req.user?.id, "ai_image", [o.id]),
     publishedEnlargementOf(o.id),
-    isOwner ? Promise.all([can(principalFromRequest(req), "meme_private_visibility"), redoEligibility(o.ownerId, o.id), maxItView(req, o)]) : null,
+    isOwner ? Promise.all([can(principalFromRequest(req), "overhype_private_visibility"), redoEligibility(o.ownerId, o.id), maxItView(req, o)]) : null,
   ]);
   const viewerSet = viewerReactions.get(o.id);
   // A fact restricted by a report keeps its words withheld, here too (Amendment 1, B); a pulled one's stay.
   const withheld = o.factOff === "held" || o.factOff === "removed";
   res.json({
-    // The reaction row's target id (PUT /reactions/ai_image/:id).
+    // The reaction row's target id (PUT /reactions/ai-images/:id).
     id: o.id,
     slug: o.slug,
     factId: o.factId,
@@ -72,7 +72,7 @@ router.get("/ai-images/:slug", async (req: Request, res: Response) => {
     // What factText was rendered from, so the page draws it through the shared renderer (#1384).
     factReading: withheld ? null : o.factReading,
     // Why its fact is off the site, when it is: then only its owner gets this answer, and nothing on the
-    // page may put it in front of anyone else (no share, no visibility switch, no meme, no reactions).
+    // page may put it in front of anyone else (no share, no visibility switch, no Overhype, no reactions).
     factOff: access.status === "retained" ? o.factOff : null,
     imageUrl: aiImageUrl(o.slug),
     // The picture carries "Made with AI" drawn in, so the page lays no label over it (#1398).
@@ -119,7 +119,7 @@ async function serveAiImageFile(req: Request, res: Response, o: AiImageRecord, f
     response.headers.forEach((value, key) => res.setHeader(key, value));
     if (!response.headers.get("content-type")) res.setHeader("Content-Type", file.fallbackType);
     // A private AI Image's image, or one whose fact is off, is never cacheable at the edge.
-    if (file.shared) { setPublicCache(res, CACHE.MEME_IMAGE, file.etag); setPublicCors(res); } else { setNoStore(res); }
+    if (file.shared) { setPublicCache(res, CACHE.OVERHYPE_IMAGE, file.etag); setPublicCors(res); } else { setNoStore(res); }
     await sendStorageBody(res, response.body, { slug: o.slug });
   } catch (err) {
     req.log.error({ err, slug: o.slug, path: file.path }, "[aiImages] a picture could not be served");
@@ -194,7 +194,7 @@ router.patch("/ai-images/:slug/visibility", async (req: Request, res: Response) 
   if (!slug || !parsed.success) { res.status(400).json({ error: "isPublic (true or false) is required" }); return; }
   const o = await loadAiImage(slug);
   if (!o || !o.isLive || o.ownerId !== req.user.id) { res.status(404).json({ error: "AI Image not found" }); return; }
-  if (!parsed.data.isPublic && !(await can(principalFromRequest(req), "meme_private_visibility"))) {
+  if (!parsed.data.isPublic && !(await can(principalFromRequest(req), "overhype_private_visibility"))) {
     res.status(403).json({ error: "Private AI Images are a Legendary feature", code: "private_not_allowed", upgradeRequired: true });
     return;
   }

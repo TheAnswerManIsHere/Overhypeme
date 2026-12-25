@@ -1,13 +1,13 @@
 /**
  * Acceptance tests for "an upgrade never costs a member their place or their
- * work", increment 2: an unfinished Overhype or meme is as it was left, bought
+ * work", increment 2: an unfinished Overhype or AI Image is as it was left, bought
  * or not (docs/plans/PLAN_UPGRADE_RETURN.md, Issue #1566, W17). LOCKED once
  * merged: each test maps to one plan item in .agents/acceptance/upgrade-return.json.
  */
 import { type Page } from "@playwright/test";
 import { expect, obligation, test } from "./fixture";
 import {
-  FACT, OTHER_FACT, SOON, account, buy, confirmPhoto, goBack, hypiumOf, member, memesOf, newPhoto, offerSomeoneElse, onScreen, aiImagesOf,
+  FACT, OTHER_FACT, SOON, account, buy, confirmPhoto, goBack, hypiumOf, member, overhypesOf, newPhoto, offerSomeoneElse, onScreen, aiImagesOf,
   pressLocked, secondGag, signInHere, signOut, sql, takeOffer,
 } from "./purchaseKit";
 
@@ -22,9 +22,9 @@ test.beforeAll(() => {
 });
 
 const aiImagePage = `/facts/${FACT}/ai-image`;
-const memePage = `/facts/${FACT}/meme`;
+const overhypePage = `/facts/${FACT}/overhype`;
 /** A fact whose words change with the pronouns, so the builder asks for them: "{NAME} does not sleep. {Subj} {waits|wait}." */
-const pronounsPage = "/facts/48/meme";
+const pronounsPage = "/facts/48/overhype";
 const id = (page: Page, testId: string) => page.getByTestId(testId);
 const tick = (page: Page) => id(page, "ai-picture-consent-box");
 const back = async (page: Page, at: string) => { await expect.poll(() => new URL(page.url()).pathname, SOON).toBe(at); };
@@ -271,25 +271,25 @@ for (const change of ["the wording is a new version", "the photo is now known to
   });
 }
 
-// ── A meme ───────────────────────────────────────────────────────────
+// ── An Overhype ───────────────────────────────────────────────────────────
 
-async function aMeme(page: Page, at = memePage): Promise<void> {
+async function aOverhype(page: Page, at = overhypePage): Promise<void> {
   await page.goto(at);
-  await uploadNew(page, "meme.jpg");
+  await uploadNew(page, "overhype.jpg");
   await page.getByRole("button", { name: "My photos" }).click();
   await id(page, "aspect-square").click();
 }
 
 /** Someone Else, with this much of their name typed, left by the locked Private. */
-async function aMemeOfSomeone(page: Page, typed: string): Promise<void> {
-  await aMeme(page, pronounsPage);
+async function aOverhypeOfSomeone(page: Page, typed: string): Promise<void> {
+  await aOverhype(page, pronounsPage);
   await id(page, "caption-who-someone").click();
   if (typed) await id(page, "caption-someone-name").fill(typed);
   await id(page, "caption-someone-pronouns").selectOption("she/her");
-  await pressLocked(id(page, "meme-visibility-private"));
+  await pressLocked(id(page, "overhype-visibility-private"));
   await takeOffer(page);
 }
-async function expectThatMeme(page: Page, typed: string): Promise<void> {
+async function expectThatOverhype(page: Page, typed: string): Promise<void> {
   await buy(page, "monthly");
   await back(page, pronounsPage);
   await expect(id(page, "caption-who-someone")).toHaveAttribute("aria-checked", "true", SOON);
@@ -311,32 +311,32 @@ async function eachToItsEnd(parts: Record<string, () => Promise<void>>): Promise
 // shares a test with the part that is not, as a member of its own; both always run.
 test("a meme about someone not yet named, and one whose name is part typed, come back as they were, after going Legendary", async ({ browser }) => {
   test.setTimeout(120_000);
-  const { page: unnamed } = await member(browser, "meme");
-  await aMemeOfSomeone(unnamed, "");
-  const { page: partTyped } = await member(browser, "meme");
-  await aMemeOfSomeone(partTyped, "Sa");
+  const { page: unnamed } = await member(browser, "overhype");
+  await aOverhypeOfSomeone(unnamed, "");
+  const { page: partTyped } = await member(browser, "overhype");
+  await aOverhypeOfSomeone(partTyped, "Sa");
   await obligation("PI-8", () => eachToItsEnd({
-    "not yet named": () => expectThatMeme(unnamed, ""),
-    "part typed": () => expectThatMeme(partTyped, "Sa"),
+    "not yet named": () => expectThatOverhype(unnamed, ""),
+    "part typed": () => expectThatOverhype(partTyped, "Sa"),
   }));
 });
 
 test("a Legendary member's meme without the watermark is as it was when they come back to it", async ({ browser }) => {
-  const { page } = await member(browser, "memewm", { legendary: true });
-  await aMeme(page);
+  const { page } = await member(browser, "overhypewm", { legendary: true });
+  await aOverhype(page);
   await id(page, "watermark-checkbox-input").uncheck();
-  await id(page, "meme-visibility-private").click();
+  await id(page, "overhype-visibility-private").click();
   await obligation("PI-8", async () => {
     await page.reload();
     await expect(id(page, "aspect-square")).toHaveAttribute("aria-checked", "true", SOON);
-    await expect(id(page, "meme-visibility-private")).toHaveAttribute("aria-pressed", "true");
+    await expect(id(page, "overhype-visibility-private")).toHaveAttribute("aria-pressed", "true");
     await expect(id(page, "watermark-checkbox-input")).not.toBeChecked();
   });
 });
 
 // ── The same spot ────────────────────────────────────────────────────
 
-// The meme builder keeps this control in a bar that is always on screen, so its part passes before the item is built,
+// The Overhype builder keeps this control in a bar that is always on screen, so its part passes before the item is built,
 // which a pending item may not hold: it shares a test with the Overhype page, as a member of its own; both always run.
 test("on both making pages the control whose offer was opened is on screen on return", async ({ browser }) => {
   test.setTimeout(120_000);
@@ -345,9 +345,9 @@ test("on both making pages the control whose offer was opened is on screen on re
   await page.goto(aiImagePage);
   await id(page, "aspect-square").click();
   await leaveByWatermark(page);
-  const { page: builder } = await member(browser, "spotmeme");
+  const { page: builder } = await member(browser, "spotoverhype");
   await builder.setViewportSize({ width: 390, height: 844 });
-  await aMeme(builder);
+  await aOverhype(builder);
   await id(builder, "watermark-upgrade").click();
   await takeOffer(builder);
   await obligation("PI-9", () => eachToItsEnd({
@@ -362,9 +362,9 @@ test("on both making pages the control whose offer was opened is on screen on re
       await back(page, aiImagePage);
       await onScreen(id(page, "watermark-checkbox"));
     },
-    "on the meme builder": async () => {
+    "on the Overhype builder": async () => {
       await buy(builder, "monthly");
-      await back(builder, memePage);
+      await back(builder, overhypePage);
       await onScreen(id(builder, "watermark-checkbox"));
     },
   }));
@@ -407,8 +407,8 @@ test("an Overhype whose answer was lost is made and charged once, after leaving,
 test("returning to an unfinished meme or Overhype makes nothing by itself", async ({ browser }) => {
   const person = await member(browser, "nothing", { hypium: 1 });
   const { page } = person;
-  await aMeme(page);
-  await pressLocked(id(page, "meme-visibility-private"));
+  await aOverhype(page);
+  await pressLocked(id(page, "overhype-visibility-private"));
   await takeOffer(page);
   await goBack(page);
   await obligation("MNC-3", async () => {
@@ -420,14 +420,14 @@ test("returning to an unfinished meme or Overhype makes nothing by itself", asyn
     await expect(id(page, "aspect-square")).toHaveAttribute("aria-checked", "true", SOON);
     await expect(id(page, "ai-picture-confirm")).toBeEnabled(SOON);
     await page.waitForTimeout(1_000); // One made by itself would have been sent by now.
-    expect([memesOf(person.email), aiImagesOf(person.email), hypiumOf(person.email)]).toEqual([0, 0, 1]);
+    expect([overhypesOf(person.email), aiImagesOf(person.email), hypiumOf(person.email)]).toEqual([0, 0, 1]);
   });
 });
 
 test("another account in the same browser sees nothing of the first one's Overhype or meme, and signing out removes both", async ({ browser }) => {
   const person = await member(browser, "first", { hypium: 1 });
   const { page } = person;
-  await aMeme(page);
+  await aOverhype(page);
   await id(page, "caption-who-someone").click();
   await id(page, "caption-someone-name").fill("Secret Friend");
   await page.goto(aiImagePage);
@@ -455,7 +455,7 @@ async function seesNothing(page: Page): Promise<void> {
   await page.goto(aiImagePage);
   await expect(id(page, "ai-picture-who-me")).toHaveAttribute("aria-checked", "true", SOON);
   await expect(id(page, "aspect-portrait")).toHaveAttribute("aria-checked", "true");
-  await page.goto(memePage);
+  await page.goto(overhypePage);
   await expect(id(page, "aspect-landscape")).toHaveAttribute("aria-checked", "true", SOON);
   await expect(page.getByText("Secret Friend")).toHaveCount(0);
 }

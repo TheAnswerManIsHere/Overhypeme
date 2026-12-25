@@ -14,11 +14,11 @@ if grep -q 'export \* from "./generated/types"' "$INDEX"; then
 export * from "./generated/api";
 export type { AuthUser } from "./generated/types/authUser";
 export {
-  type MemeAspectRatio,
-  MEME_ASPECT_RATIOS,
+  type OverhypeAspectRatio,
+  OVERHYPE_ASPECT_RATIOS,
   TEMPLATE_RENDER_SCALE,
-  DEFAULT_MEME_ASPECT_RATIO,
-} from "./memeAspectRatios";
+  DEFAULT_OVERHYPE_ASPECT_RATIO,
+} from "./overhypeAspectRatios";
 EOF
 fi
 

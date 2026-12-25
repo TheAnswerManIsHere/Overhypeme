@@ -8,7 +8,7 @@ describe("who meets the welcome screen (Issue #1731)", () => {
   it.each(["/", "/hot", "/goat", "/fresh", "/discover", "/goat/", "/discover?q=x"])("shows a nameless signed-out visitor on %s", (location) =>
     expect(welcomeScreenState({ ...base, location })).toBe("show"),
   );
-  it.each(["/facts/7", "/m/abc", "/library", "/search", "/hot/x", "/pricing"])("never shows on %s", (location) =>
+  it.each(["/facts/7", "/o/abc", "/library", "/search", "/hot/x", "/pricing"])("never shows on %s", (location) =>
     expect(welcomeScreenState({ ...base, location })).toBe("hide"),
   );
   it("never shows to a signed-in member, a visitor with a name, or after a skip", () => {
@@ -20,8 +20,8 @@ describe("who meets the welcome screen (Issue #1731)", () => {
     expect(welcomeScreenState({ ...base, auth: "loading" })).toBe("wait");
     expect(welcomeScreenState({ ...base, auth: "loading", hasName: true })).toBe("hide");
   });
-  it("leaves the shared-arrival marker to memes and AI Images", () => {
-    expect(isSharedItemPath("/m/abc")).toBe(true);
+  it("leaves the shared-arrival marker to Overhypes and AI Images", () => {
+    expect(isSharedItemPath("/o/abc")).toBe(true);
     expect(isSharedItemPath("/facts/7")).toBe(false);
     expect(isWelcomePath("/facts")).toBe(false);
   });

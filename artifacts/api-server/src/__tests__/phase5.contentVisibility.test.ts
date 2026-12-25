@@ -1,5 +1,5 @@
 /**
- * @purpose T4, content visibility (launch Phase 5, plan S2/S14/S17/S18): content its owner deleted leaves every listing, serving, rendering, OG, share and reuse path at once and waits in Recently deleted, served to no one but its owner; a restore inside the window puts it back; the purger removes it after the window (objects through preserve, then the row), never touches a pre-window tombstone, a shared fact background's file, or the photo a meme was made from, and is a no-op on re-run; a meme whose photo is deleted and purged still serves byte-identical. Also the class guard: no reader spells the live test itself.
+ * @purpose T4, content visibility (launch Phase 5, plan S2/S14/S17/S18): content its owner deleted leaves every listing, serving, rendering, OG, share and reuse path at once and waits in Recently deleted, served to no one but its owner; a restore inside the window puts it back; the purger removes it after the window (objects through preserve, then the row), never touches a pre-window tombstone, a shared fact background's file, or the photo an Overhype was made from, and is a no-op on re-run; an Overhype whose photo is deleted and purged still serves byte-identical. Also the class guard: no reader spells the live test itself.
  * @subsystem studio
  */
 import { describe, it, before, after } from "node:test";
@@ -12,30 +12,30 @@ import express from "express";
 import request from "supertest";
 
 import { db } from "@workspace/db";
-import { factsTable, memesTable, uploadImageMetadataTable, userAiImagesTable, usersTable } from "@workspace/db/schema";
+import { factsTable, overhypesTable, uploadImageMetadataTable, userAiImagesTable, usersTable } from "@workspace/db/schema";
 import { eq, inArray, like } from "drizzle-orm";
 import { insertLiveFact } from "@workspace/db/live-fact-fixture";
 import { buildPlaceholderFactEnrichment, buildPlaceholderGag } from "@workspace/api-zod";
 
-import memesRouter from "../routes/memes.js";
+import overhypesRouter from "../routes/overhypes.js";
 import reactionsRouter from "../routes/reactions.js";
 import usersRouter from "../routes/users.js";
 import storageRouter from "../routes/storage.js";
 import ogRouter from "../routes/og.js";
 import shareIntentsRouter from "../routes/shareIntents.js";
-import { createMemeRecord, type CreateMemeError, type MemeAuthorizationDecisions } from "../lib/createMemeRecord.js";
+import { createOverhypeRecord, type CreateOverhypeError, type OverhypeAuthorizationDecisions } from "../lib/createOverhypeRecord.js";
 import { userOwnsUpload } from "../lib/uploadOwnership.js";
 import { runContentPurger } from "../jobs/contentPurger.js";
 import { ownedAiImageServedPath } from "../lib/objectAccess.js";
-import { listAiImagesPage, listMemesPage, listUploadsPage } from "../lib/myContent.js";
+import { listAiImagesPage, listOverhypesPage, listUploadsPage } from "../lib/myContent.js";
 import { ObjectStorageService } from "../lib/objectStorage.js";
-import { memeKey } from "../lib/storageKeys.js";
+import { overhypeKey } from "../lib/storageKeys.js";
 import { buildTestApp } from "./helpers/buildTestApp.js";
 import { photoBackgrounds, solidJpeg } from "./helpers/photoBackground.js";
 import { unmarkedPictures } from "./helpers/unmarkedPictures.js";
 
 const PREFIX = "t-p5vis-";
-const ALLOW_ALL: MemeAuthorizationDecisions = { meme_private_visibility: true, meme_rate_limit_high: true, remove_watermark: false };
+const ALLOW_ALL: OverhypeAuthorizationDecisions = { overhype_private_visibility: true, overhype_rate_limit_high: true, remove_watermark: false };
 const factIds: number[] = [];
 
 async function createUser(name: string): Promise<string> {
@@ -45,13 +45,13 @@ async function createUser(name: string): Promise<string> {
 }
 
 async function createFact(gallery: Record<string, string[]> | null = null): Promise<number> {
-  const row = await insertLiveFact({ text: `${PREFIX}{NAME} folds time`, enrichment: buildPlaceholderFactEnrichment(), canonicalText: `${PREFIX}They fold time`, aiMemeImages: gallery }, buildPlaceholderGag());
+  const row = await insertLiveFact({ text: `${PREFIX}{NAME} folds time`, enrichment: buildPlaceholderFactEnrichment(), canonicalText: `${PREFIX}They fold time`, legacyAiImages: gallery }, buildPlaceholderGag());
   factIds.push(row!.id);
   return row!.id;
 }
 
 async function cleanup(): Promise<void> {
-  await db.delete(memesTable).where(like(memesTable.createdById, `${PREFIX}%`));
+  await db.delete(overhypesTable).where(like(overhypesTable.createdById, `${PREFIX}%`));
   await db.delete(userAiImagesTable).where(like(userAiImagesTable.userId, `${PREFIX}%`));
   await db.delete(uploadImageMetadataTable).where(like(uploadImageMetadataTable.userId, `${PREFIX}%`));
   if (factIds.length > 0) await db.delete(factsTable).where(inArray(factsTable.id, factIds));
@@ -61,7 +61,7 @@ async function cleanup(): Promise<void> {
 /** One app with every router a content path runs through, signed in as `userId` (or no one). */
 function app(userId: string | null): express.Express {
   const auth = userId ? { kind: "authenticated" as const, userId } : { kind: "unauthenticated" as const };
-  const a = buildTestApp(auth, express.Router().use(usersRouter, memesRouter, reactionsRouter, storageRouter, shareIntentsRouter));
+  const a = buildTestApp(auth, express.Router().use(usersRouter, overhypesRouter, reactionsRouter, storageRouter, shareIntentsRouter));
   a.use(ogRouter);
   return a;
 }
@@ -70,9 +70,9 @@ async function objectExists(objectPath: string): Promise<boolean> {
   return new ObjectStorageService().getObjectEntityFile(objectPath).then(() => true, () => false);
 }
 
-/** A saved meme's row id (the save answers with its slug). */
-async function memeId(slug: string): Promise<number> {
-  const [row] = await db.select({ id: memesTable.id }).from(memesTable).where(eq(memesTable.permalinkSlug, slug));
+/** A saved Overhype's row id (the save answers with its slug). */
+async function overhypeId(slug: string): Promise<number> {
+  const [row] = await db.select({ id: overhypesTable.id }).from(overhypesTable).where(eq(overhypesTable.permalinkSlug, slug));
   return row!.id;
 }
 
@@ -114,8 +114,8 @@ describe("content visibility (T4)", () => {
     assert.equal(del.status, 200);
     assert.ok(!(await listed()).includes(path_), "gone from the listing");
     assert.equal(await userOwnsUpload(path_, owner), false, "not the owner's to build with");
-    const save = await createMemeRecord({ userId: owner, factId, imageSource: { type: "upload", uploadKey: path_ }, textOptions: {}, aspectRatio: "landscape", decisions: ALLOW_ALL }).then(() => null, (e: CreateMemeError) => e);
-    assert.equal(save?.status, 403, "a meme cannot be saved from it");
+    const save = await createOverhypeRecord({ userId: owner, factId, imageSource: { type: "upload", uploadKey: path_ }, textOptions: {}, aspectRatio: "landscape", decisions: ALLOW_ALL }).then(() => null, (e: CreateOverhypeError) => e);
+    assert.equal(save?.status, 403, "an Overhype cannot be saved from it");
 
     const byteUrl = `/api/storage${path_}`;
     assert.equal((await request(app(other)).get(byteUrl)).status, 404, "another member is refused like a missing object");
@@ -158,11 +158,11 @@ describe("content visibility (T4)", () => {
 
     const slugs: string[] = [];
     for (let n = 0; n < 3; n++) {
-      const saved = await createMemeRecord({ userId: pager, factId, imageSource: { type: "upload", uploadKey: keys[0]! }, textOptions: { topText: `page ${n}` }, aspectRatio: "landscape", decisions: ALLOW_ALL });
+      const saved = await createOverhypeRecord({ userId: pager, factId, imageSource: { type: "upload", uploadKey: keys[0]! }, textOptions: { topText: `page ${n}` }, aspectRatio: "landscape", decisions: ALLOW_ALL });
       slugs.push(saved.permalinkSlug);
     }
-    const first = await listMemesPage(pager, { limit: 2 });
-    const second = await listMemesPage(pager, { limit: 2, cursor: first.nextCursor! });
+    const first = await listOverhypesPage(pager, { limit: 2 });
+    const second = await listOverhypesPage(pager, { limit: 2, cursor: first.nextCursor! });
     assert.deepEqual([...first.items, ...second.items].map((m) => m.permalinkSlug), [...slugs].reverse(), "newest first, each once");
     assert.equal(second.nextCursor, null, "the last page says so");
     assert.equal((await listAiImagesPage(pager, { factId: null, limit: 2 })).nextCursor, null);
@@ -177,48 +177,48 @@ describe("content visibility (T4)", () => {
     await db.update(uploadImageMetadataTable).set({ isProfile: false }).where(eq(uploadImageMetadataTable.objectPath, path_));
   });
 
-  it("a deleted meme leaves its page, its image, the fact's listing, My content, OG and sharing; its creator still sees it; a restore brings it all back", async () => {
+  it("a deleted Overhype leaves its page, its image, the fact's listing, My content, OG and sharing; its creator still sees it; a restore brings it all back", async () => {
     const uploadKey = await photos.seed(owner);
-    const saved = await createMemeRecord({ userId: owner, factId, imageSource: { type: "upload", uploadKey }, textOptions: { topText: "{NAME}" }, aspectRatio: "landscape", decisions: ALLOW_ALL });
+    const saved = await createOverhypeRecord({ userId: owner, factId, imageSource: { type: "upload", uploadKey }, textOptions: { topText: "{NAME}" }, aspectRatio: "landscape", decisions: ALLOW_ALL });
     const slug = saved.permalinkSlug;
-    const factListing = async () => ((await request(app(other)).get(`/api/facts/${factId}/memes?visibility=public`)).body.memes as Array<{ permalinkSlug: string }>).map((m) => m.permalinkSlug);
-    const mine = async () => ((await request(app(owner)).get("/api/users/me/memes")).body.memes as Array<{ permalinkSlug: string }>).map((m) => m.permalinkSlug);
+    const factListing = async () => ((await request(app(other)).get(`/api/facts/${factId}/overhypes?visibility=public`)).body.overhypes as Array<{ permalinkSlug: string }>).map((m) => m.permalinkSlug);
+    const mine = async () => ((await request(app(owner)).get("/api/users/me/overhypes")).body.overhypes as Array<{ permalinkSlug: string }>).map((m) => m.permalinkSlug);
     assert.ok((await factListing()).includes(slug));
 
-    assert.equal((await request(app(owner)).delete(`/api/memes/${slug}`)).status, 200);
-    assert.equal((await request(app(other)).get(`/api/memes/${slug}`)).status, 410, "its page says it was removed");
-    assert.equal((await request(app(null)).get(`/api/memes/${slug}/image`)).status, 404, "its image is refused to a visitor");
-    assert.equal((await request(app(other)).get(`/api/memes/${slug}/image`)).status, 404, "and to another member");
-    assert.equal((await request(app(other)).get(`/api/storage/objects/${memeKey(slug, "jpg")}`)).status, 404, "its file, read directly, too");
-    const ownImage = await request(app(owner)).get(`/api/memes/${slug}/image`);
+    assert.equal((await request(app(owner)).delete(`/api/overhypes/${slug}`)).status, 200);
+    assert.equal((await request(app(other)).get(`/api/overhypes/${slug}`)).status, 410, "its page says it was removed");
+    assert.equal((await request(app(null)).get(`/api/overhypes/${slug}/image`)).status, 404, "its image is refused to a visitor");
+    assert.equal((await request(app(other)).get(`/api/overhypes/${slug}/image`)).status, 404, "and to another member");
+    assert.equal((await request(app(other)).get(`/api/storage/objects/${overhypeKey(slug)}`)).status, 404, "its file, read directly, too");
+    const ownImage = await request(app(owner)).get(`/api/overhypes/${slug}/image`);
     assert.equal(ownImage.status, 200, "its creator sees it in Recently deleted");
     assert.match(String(ownImage.headers["cache-control"]), /no-store/);
-    assert.ok(!(await factListing()).includes(slug), "gone from the fact's memes");
+    assert.ok(!(await factListing()).includes(slug), "gone from the fact's Overhypes");
     assert.ok(!(await mine()).includes(slug), "gone from My content");
-    assert.equal((await request(app(null)).get(`/og/m/${slug}`)).status, 410, "the link preview is the removed card");
-    assert.equal((await request(app(owner)).post("/api/share-intents").send({ memeId: slug, platform: "copy_link" })).status, 410, "it cannot be shared");
-    assert.equal((await request(app(other)).put(`/api/reactions/meme/${await memeId(slug)}`).send({ reaction: "love", on: true })).status, 404, "nor reacted to");
+    assert.equal((await request(app(null)).get(`/og/o/${slug}`)).status, 410, "the link preview is the removed card");
+    assert.equal((await request(app(owner)).post("/api/share-intents").send({ kind: "overhype", id: slug, platform: "copy_link" })).status, 410, "it cannot be shared");
+    assert.equal((await request(app(other)).put(`/api/reactions/overhypes/${await overhypeId(slug)}`).send({ reaction: "love", on: true })).status, 404, "nor reacted to");
     assert.ok(await userOwnsUpload(uploadKey, owner), "its photo is untouched (S14)");
 
-    assert.equal((await request(app(other)).post(`/api/memes/${slug}/restore`)).status, 404, "only its creator restores it");
-    assert.equal((await request(app(owner)).post(`/api/memes/${slug}/restore`)).status, 200);
-    assert.equal((await request(app(other)).get(`/api/memes/${slug}`)).status, 200);
-    assert.equal((await request(app(null)).get(`/api/memes/${slug}/image`)).status, 200);
+    assert.equal((await request(app(other)).post(`/api/overhypes/${slug}/restore`)).status, 404, "only its creator restores it");
+    assert.equal((await request(app(owner)).post(`/api/overhypes/${slug}/restore`)).status, 200);
+    assert.equal((await request(app(other)).get(`/api/overhypes/${slug}`)).status, 200);
+    assert.equal((await request(app(null)).get(`/api/overhypes/${slug}/image`)).status, 200);
     assert.ok((await factListing()).includes(slug));
     assert.ok((await mine()).includes(slug));
   });
 
-  it("a deleted legacy meme's file is refused under every key form it can sit under", async () => {
+  it("a deleted legacy Overhype's file is refused under every key form it can sit under", async () => {
     const slug = `p5vleg${randomUUID().slice(0, 6)}`;
     const legacyPath = await storeObject(`memes/${slug}.jpg`);
     await new ObjectStorageService().trySetObjectEntityAclPolicy(legacyPath, { owner, visibility: "public" });
-    const [legacy] = await db.insert(memesTable).values({
-      factId, createdById: owner, templateId: "legacy", imageUrl: `/api/memes/${slug}/image`, permalinkSlug: slug, isPublic: true,
+    const [legacy] = await db.insert(overhypesTable).values({
+      factId, createdById: owner, templateId: "legacy", imageUrl: `/api/overhypes/${slug}/image`, permalinkSlug: slug, isPublic: true,
     } as never).returning();
-    assert.equal((await request(app(other)).get(`/api/storage${legacyPath}`)).status, 200, "a live legacy meme's file is public");
-    await db.update(memesTable).set({ deletedAt: new Date(), purgeAfter: new Date(Date.now() + 86_400_000) }).where(eq(memesTable.id, legacy!.id));
+    assert.equal((await request(app(other)).get(`/api/storage${legacyPath}`)).status, 200, "a live legacy Overhype's file is public");
+    await db.update(overhypesTable).set({ deletedAt: new Date(), purgeAfter: new Date(Date.now() + 86_400_000) }).where(eq(overhypesTable.id, legacy!.id));
     assert.equal((await request(app(other)).get(`/api/storage${legacyPath}`)).status, 404, "deleted, its legacy path is refused too");
-    assert.equal((await request(app(null)).get(`/api/memes/${slug}/image`)).status, 404);
+    assert.equal((await request(app(null)).get(`/api/overhypes/${slug}/image`)).status, 404);
   });
 
   it("My content lists and deletes only the member's own generated images, never a shared fact background", async () => {
@@ -244,7 +244,7 @@ describe("content visibility (T4)", () => {
     assert.ok((await listed()).includes(ownRow!.id));
   });
 
-  it("an older AI picture kept for a meme is nobody's to list, open, delete, restore or purge by its old id", async () => {
+  it("an older AI picture kept for an Overhype is nobody's to list, open, delete, restore or purge by its old id", async () => {
     const kept = await storeObject(`ai-backgrounds/t_p5vis_kept_${randomUUID()}.jpg`);
     const [live, gone] = await db.insert(userAiImagesTable).values([
       { userId: owner, factId, gender: "neutral", storagePath: kept, imageType: "reference" },
@@ -311,17 +311,17 @@ describe("content visibility (T4)", () => {
     assert.equal(await objectExists(photo), false);
     assert.equal(await objectExists(live), true);
 
-    const saved = await createMemeRecord({ userId: owner, factId, imageSource: { type: "upload", uploadKey: live }, textOptions: { topText: "{NAME}" }, aspectRatio: "square", decisions: ALLOW_ALL });
-    assert.equal((await request(app(owner)).delete(`/api/memes/${saved.permalinkSlug}`)).status, 200);
-    assert.equal((await purge(other, { kind: "meme", key: saved.permalinkSlug })).status, 404, "not someone else's meme");
-    assert.equal((await purge(owner, { kind: "meme", key: saved.permalinkSlug })).status, 200);
-    assert.equal((await request(app(owner)).post(`/api/memes/${saved.permalinkSlug}/restore`)).status, 404, "the meme is past restoring too");
+    const saved = await createOverhypeRecord({ userId: owner, factId, imageSource: { type: "upload", uploadKey: live }, textOptions: { topText: "{NAME}" }, aspectRatio: "square", decisions: ALLOW_ALL });
+    assert.equal((await request(app(owner)).delete(`/api/overhypes/${saved.permalinkSlug}`)).status, 200);
+    assert.equal((await purge(other, { kind: "overhype", key: saved.permalinkSlug })).status, 404, "not someone else's Overhype");
+    assert.equal((await purge(owner, { kind: "overhype", key: saved.permalinkSlug })).status, 200);
+    assert.equal((await request(app(owner)).post(`/api/overhypes/${saved.permalinkSlug}/restore`)).status, 404, "the Overhype is past restoring too");
   });
 
-  it("the purger removes a photo past its window, its object and row; a meme made from it still serves byte-identical; a re-run is a no-op", async () => {
+  it("the purger removes a photo past its window, its object and row; an Overhype made from it still serves byte-identical; a re-run is a no-op", async () => {
     const uploadKey = await photos.seed(owner);
-    const saved = await createMemeRecord({ userId: owner, factId, imageSource: { type: "upload", uploadKey }, textOptions: { topText: "{NAME}" }, aspectRatio: "square", decisions: ALLOW_ALL });
-    const beforeBytes = Buffer.from((await request(app(null)).get(`/api/memes/${saved.permalinkSlug}/image`).buffer(true)).body);
+    const saved = await createOverhypeRecord({ userId: owner, factId, imageSource: { type: "upload", uploadKey }, textOptions: { topText: "{NAME}" }, aspectRatio: "square", decisions: ALLOW_ALL });
+    const beforeBytes = Buffer.from((await request(app(null)).get(`/api/overhypes/${saved.permalinkSlug}/image`).buffer(true)).body);
 
     assert.equal((await request(app(owner)).delete(`/api/users/me/uploads?path=${encodeURIComponent(uploadKey)}`)).status, 200);
     const notYet = await runContentPurger({ photoPaths: [uploadKey] });
@@ -333,25 +333,25 @@ describe("content visibility (T4)", () => {
     assert.equal(await objectExists(uploadKey), false, "its object is gone");
     assert.equal((await db.select().from(uploadImageMetadataTable).where(eq(uploadImageMetadataTable.objectPath, uploadKey))).length, 0, "and its row");
 
-    const afterRes = await request(app(null)).get(`/api/memes/${saved.permalinkSlug}/image`).buffer(true);
+    const afterRes = await request(app(null)).get(`/api/overhypes/${saved.permalinkSlug}/image`).buffer(true);
     assert.equal(afterRes.status, 200);
-    assert.ok(Buffer.from(afterRes.body).equals(beforeBytes), "the meme serves the same bytes with its photo purged");
+    assert.ok(Buffer.from(afterRes.body).equals(beforeBytes), "the Overhype serves the same bytes with its photo purged");
 
     assert.deepEqual((await runContentPurger({ photoPaths: [uploadKey] })).photos, { selected: 0, purged: 0, skipped: 0, failed: 0 }, "a second run finds nothing");
   });
 
-  it("the purger removes a meme past its window, its file and row, and leaves the photo it was made from", async () => {
+  it("the purger removes an Overhype past its window, its file and row, and leaves the photo it was made from", async () => {
     const uploadKey = await photos.seed(owner);
-    const saved = await createMemeRecord({ userId: owner, factId, imageSource: { type: "upload", uploadKey }, textOptions: {}, aspectRatio: "landscape", decisions: ALLOW_ALL });
-    const file = `/objects/${memeKey(saved.permalinkSlug, "jpg")}`;
+    const saved = await createOverhypeRecord({ userId: owner, factId, imageSource: { type: "upload", uploadKey }, textOptions: {}, aspectRatio: "landscape", decisions: ALLOW_ALL });
+    const file = `/objects/${overhypeKey(saved.permalinkSlug)}`;
     assert.equal(await objectExists(file), true);
-    assert.equal((await request(app(owner)).delete(`/api/memes/${saved.permalinkSlug}`)).status, 200);
-    const id = await memeId(saved.permalinkSlug);
-    await db.update(memesTable).set({ purgeAfter: past() }).where(eq(memesTable.id, id));
+    assert.equal((await request(app(owner)).delete(`/api/overhypes/${saved.permalinkSlug}`)).status, 200);
+    const id = await overhypeId(saved.permalinkSlug);
+    await db.update(overhypesTable).set({ purgeAfter: past() }).where(eq(overhypesTable.id, id));
 
-    assert.deepEqual((await runContentPurger({ memeIds: [id] })).memes, { selected: 1, purged: 1, skipped: 0, failed: 0 });
+    assert.deepEqual((await runContentPurger({ overhypeIds: [id] })).overhypes, { selected: 1, purged: 1, skipped: 0, failed: 0 });
     assert.equal(await objectExists(file), false, "its file is gone");
-    assert.equal((await db.select().from(memesTable).where(eq(memesTable.id, id))).length, 0, "and its row");
+    assert.equal((await db.select().from(overhypesTable).where(eq(overhypesTable.id, id))).length, 0, "and its row");
     assert.equal(await objectExists(uploadKey), true, "its photo stays");
     assert.equal(await userOwnsUpload(uploadKey, owner), true);
   });

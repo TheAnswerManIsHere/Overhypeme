@@ -7,7 +7,7 @@
  * database this runs on is a copy of one the runner built from the schema
  * baseline, ledger included, so the runner takes its upgrade path, as a
  * restarted production server does. The setting is one the boot itself seeds
- * (max_memes_per_fact), so a boot that re-seeded over it would be caught.
+ * (max_overhypes_per_fact), so a boot that re-seeded over it would be caught.
  */
 
 import { describe, it, after } from "node:test";

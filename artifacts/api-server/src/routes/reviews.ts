@@ -1398,7 +1398,7 @@ router.post("/admin/reviews/:id/render", requireAdmin, bounded({
 });
 
 // GET /admin/reviews/:id/renders/:renderJobId — admin-gated poll for a review
-// render. A review attempt is userId:null, so the public /memes/ai/renders route
+// render. A review attempt is userId:null, so the public /overhypes/ai/renders route
 // would expose its unpublished prompt/result to anyone holding the UUID; this
 // route requires admin AND that the attempt's reviewAudit matches :id.
 router.get("/admin/reviews/:id/renders/:renderJobId", requireAdmin, bounded({ params: z.strictObject({ ...idParam, renderJobId: text(128) }) }), async (req: Request, res: Response) => {

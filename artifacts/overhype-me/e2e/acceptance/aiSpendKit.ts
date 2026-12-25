@@ -224,8 +224,8 @@ export async function uploadPhoto(page: Page): Promise<Answer> {
     headers: { "Content-Type": "image/jpeg", "X-CSRF-Token": await csrfToken(page), [PHOTO_CONFIRMATION_HEADER]: await photoConfirmationVersion(page) },
     data: newPhoto(),
   };
-  let res = await page.request.post("/api/storage/upload-meme", sent);
-  for (let again = 0; again < 10 && (await fromProxy(res)); again++) res = await page.request.post("/api/storage/upload-meme", sent);
+  let res = await page.request.post("/api/storage/upload-overhype", sent);
+  for (let again = 0; again < 10 && (await fromProxy(res)); again++) res = await page.request.post("/api/storage/upload-overhype", sent);
   return { status: res.status(), body: (await res.json().catch(() => ({}))) as Record<string, unknown> };
 }
 
@@ -252,7 +252,7 @@ export async function chooseNewPhoto(page: Page): Promise<void> {
 /** Choose a new photo the server refuses before reading it: chosen again only when the proxy, not the server, answered. */
 export async function chooseRefusedPhoto(page: Page): Promise<void> {
   for (let again = 0; again < 10; again++) {
-    const answer = page.waitForResponse((r) => r.request().method() === "POST" && r.url().endsWith("/api/storage/upload-meme"));
+    const answer = page.waitForResponse((r) => r.request().method() === "POST" && r.url().endsWith("/api/storage/upload-overhype"));
     await chooseNewPhoto(page);
     if (!(await fromProxy(await answer))) return;
   }
@@ -270,7 +270,7 @@ export async function makeAiImage(page: Page): Promise<void> {
   const drawn = page.waitForRequest(/\/api\/ai-images\/[^/?]+$/, { timeout: 60_000 });
   await startDrawing(page);
   await page.getByTestId("ai-picture-continue").click({ timeout: 25_000 });
-  await expect(page).toHaveURL(/\/facts\/\d+\/meme(\?|$)/, SOON);
+  await expect(page).toHaveURL(/\/facts\/\d+\/overhype(\?|$)/, SOON);
   // Within the app, as a tile opens it: a page load would drop the answers a test reads later.
   await page.evaluate((to) => history.pushState(null, "", to), `/i/${new URL((await drawn).url()).pathname.split("/").at(-1)}`);
   await expect(page.getByTestId("ai-image-image")).toBeVisible();

@@ -69,7 +69,7 @@ router.get("/admin/users/:id/content", requireAdmin, bounded({ params: userIdPar
 const storage = new ObjectStorageService();
 
 /**
- * One of the member's live pictures, uploads or memes, read for the console
+ * One of the member's live pictures, uploads or Overhypes, read for the console
  * (plan, increment 4: "an image reaches the admin's browser only through an
  * admin-authorized read, never by loosening an object's access"). Served only
  * while the item is this member's and its state is live, decided by the same

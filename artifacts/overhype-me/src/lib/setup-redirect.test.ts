@@ -27,7 +27,7 @@ describe("setupRedirectFor", () => {
       expect(setupRedirectFor(state, "/report")).toBeNull();
       // A counter-notice works from every account state (launch Phase 9, increment 3).
       expect(setupRedirectFor(state, "/copyright/counter-notice")).toBeNull();
-      expect(setupRedirectFor(state, "/report?link=%2Fm%2Fabc")).toBeNull();
+      expect(setupRedirectFor(state, "/report?link=%2Fo%2Fabc")).toBeNull();
       // Help, which a support reply links to (launch Phase 13, increment 5).
       expect(setupRedirectFor(state, "/help")).toBeNull();
       expect(setupRedirectFor(state, "/help/account-status")).toBeNull();

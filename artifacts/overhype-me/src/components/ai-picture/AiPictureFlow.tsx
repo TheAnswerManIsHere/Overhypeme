@@ -15,12 +15,12 @@ import { isPhotoSizeRefusal } from "@/lib/photo-size";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { MY_CREDITS_QUERY_KEY } from "@/components/account/creditsQuery";
-import type { AspectRatio, MyImageSource } from "@/components/meme-builder/types";
-import { MyImagePicker } from "@/components/meme-builder/parts/MyImagePicker";
-import { WatermarkCheckbox } from "@/components/meme-builder/parts/WatermarkCheckbox";
-import { AspectRatioToggle, layoutExamples } from "@/components/meme-builder/wizard/step2-image/AspectRatioToggle";
+import type { AspectRatio, MyImageSource } from "@/components/overhype-builder/types";
+import { MyImagePicker } from "@/components/overhype-builder/parts/MyImagePicker";
+import { WatermarkCheckbox } from "@/components/overhype-builder/parts/WatermarkCheckbox";
+import { AspectRatioToggle, layoutExamples } from "@/components/overhype-builder/wizard/step2-image/AspectRatioToggle";
 import { PictureSource } from "@/components/making/PictureSource";
-import { AiPictureSelector } from "@/components/meme-builder/wizard/step2-image/AiPictureSelector";
+import { AiPictureSelector } from "@/components/overhype-builder/wizard/step2-image/AiPictureSelector";
 import { MakeBar, MakingShell, useShownWhenSaid } from "@/components/making/MakingShell";
 import { lookOfferHeadline, outfitOfferHeadline, UnifiedUpgradeModal, type UpgradeModalContext } from "@/components/upgrade/UnifiedUpgradeModal";
 import { ON_ITS_WAY, useHypiumArriving } from "@/lib/hypiumArrival";
@@ -29,7 +29,7 @@ import { PausedWhenReadOnly } from "@/components/PausedWhenReadOnly";
 import { FRIEND_PRONOUNS_DEFAULT, PRONOUN_PRESETS } from "@/lib/pronouns";
 import { HighlightedFactText } from "@/components/facts/HighlightedFactText";
 import { useWriter } from "@/hooks/use-writer";
-import { toStorageUrl } from "@/components/meme-builder/integration/sourceKinds";
+import { toStorageUrl } from "@/components/overhype-builder/integration/sourceKinds";
 import { useReturnSpot } from "@/hooks/use-return-spot";
 import { useStillThere } from "@/hooks/use-still-there";
 import { peekSpot, registerWork } from "@/lib/leavingWork";
@@ -91,7 +91,7 @@ export interface AiPictureFlowProps {
       instead, whoever is visiting (Q26: 1, #1350). */
   drawable: boolean;
   /** Their own photo instead: the caption step without an AI Image. */
-  onMakeMeme: () => void;
+  onMakeOverhype: () => void;
   /** Leaving: back to the fact. */
   onBack: () => void;
   /** A finished AI Image: the caption step on it. */
@@ -114,9 +114,9 @@ function newRequestId(): string {
 }
 
 export function AiPictureFlow(props: AiPictureFlowProps) {
-  const { signedIn, verified, drawable, onMakeMeme } = props;
+  const { signedIn, verified, drawable, onMakeOverhype } = props;
   // Signed out, only a fact with nothing to draw comes this far: it says so, and offers their own photo instead (Q26: 1).
-  if (!drawable || !signedIn) return <AiImageShell {...props}><NotReadyPanel onMakeMeme={onMakeMeme} /></AiImageShell>;
+  if (!drawable || !signedIn) return <AiImageShell {...props}><NotReadyPanel onMakeOverhype={onMakeOverhype} /></AiImageShell>;
   if (!verified) {
     return (
       <AiImageShell {...props}>
@@ -148,16 +148,16 @@ function AiImageShell({ onBack, signedIn, foot, children }: Pick<AiPictureFlowPr
 }
 
 /** A fact with nothing to draw yet: no picture can be made, so the page says so and offers their own photo instead (Q26: 1, #1350). */
-function NotReadyPanel({ onMakeMeme }: { onMakeMeme: () => void }) {
+function NotReadyPanel({ onMakeOverhype }: { onMakeOverhype: () => void }) {
   return (
     <div className="space-y-3 rounded-md border border-white/10 bg-white/5 p-4" data-testid="ai-picture-not-ready">
       <p className="text-sm">This fact's visuals aren't ready yet, so AI can't draw it. You can make an Overhype from your own photo now.</p>
       <PausedWhenReadOnly>
         <button
           type="button"
-          onClick={onMakeMeme}
+          onClick={onMakeOverhype}
           className="rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground"
-          data-testid="ai-picture-not-ready-make-meme"
+          data-testid="ai-picture-not-ready-make-overhype"
         >
           Use my own photo
         </button>
@@ -166,7 +166,7 @@ function NotReadyPanel({ onMakeMeme }: { onMakeMeme: () => void }) {
   );
 }
 
-function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, initialWho = "me", initialAttemptId = null, canRemoveWatermark = false, signedIn, onBack, onMakeMeme, onFinished, onNearlyFinished }: AiPictureFlowProps) {
+function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, initialWho = "me", initialAttemptId = null, canRemoveWatermark = false, signedIn, onBack, onMakeOverhype, onFinished, onNearlyFinished }: AiPictureFlowProps) {
   const queryClient = useQueryClient();
   const userId = useWriter();
 
@@ -746,7 +746,7 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
   // moment older): the same not-ready answer, unless an AI Image is already
   // under way here, whose progress stays.
   if (options.data && options.data.gags.length === 0 && activeId === null && otherRows.length === 0) {
-    return <AiImageShell onBack={onBack} signedIn={signedIn}><NotReadyPanel onMakeMeme={onMakeMeme} /></AiImageShell>;
+    return <AiImageShell onBack={onBack} signedIn={signedIn}><NotReadyPanel onMakeOverhype={onMakeOverhype} /></AiImageShell>;
   }
 
   // Its cost, once it is known; one whose answer was lost was paid for when it was first sent, if it was.
@@ -796,7 +796,7 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
           </button>
           {picture.status !== "done" && (
             <PausedWhenReadOnly>
-              <button type="button" onClick={onMakeMeme} className="ml-2 rounded-md border border-white/20 px-4 py-2 text-sm" data-testid="ai-picture-use-photo">
+              <button type="button" onClick={onMakeOverhype} className="ml-2 rounded-md border border-white/20 px-4 py-2 text-sm" data-testid="ai-picture-use-photo">
                 Use my own photo
               </button>
             </PausedWhenReadOnly>
@@ -814,7 +814,7 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
 
       {showingForm && (
         <>
-          <PictureSource value="ai" onChange={onMakeMeme} firstIsFree={options.data?.nextIsFree === true} />
+          <PictureSource value="ai" onChange={onMakeOverhype} firstIsFree={options.data?.nextIsFree === true} />
           {gag?.examples.male && (
             <figure className="mx-auto w-fit" data-testid="ai-picture-example">
               <BandedExample src={gag.examples.male} alt="An example of this fact as an AI Image, starring someone else" imageClassName="max-h-64 w-auto" />

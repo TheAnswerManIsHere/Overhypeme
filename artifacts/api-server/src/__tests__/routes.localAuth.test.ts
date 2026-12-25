@@ -334,12 +334,12 @@ describe("sign-up return destination (Issue #1203)", () => {
   });
 
   it("an expired first link leaves the page for its replacement, whatever sent it", async () => {
-    const id = await register("/memes/abc");
+    const id = await register("/overhypes/abc");
     const first = await token(id, { expired: true });
     assert.equal((await verify(first)).status, 400, "the expired link is refused");
-    assert.equal(await stored(id), "/memes/abc", "and the page is still kept");
+    assert.equal(await stored(id), "/overhypes/abc", "and the page is still kept");
     const res = await verify(await token(id));
-    assert.equal(res.body.returnTo, "/memes/abc");
+    assert.equal(res.body.returnTo, "/overhypes/abc");
   });
 
   it("keeps a destination longer than 2,048 characters intact", async () => {
@@ -386,7 +386,7 @@ describe("sign-up return destination (Issue #1203)", () => {
   });
 
   it("after a failed first send, the check-email screen's own send returns the stored page", async () => {
-    const { id, sid } = await registerWithSession("/memes/xyz?ref=1");
+    const { id, sid } = await registerWithSession("/overhypes/xyz?ref=1");
     await new Promise((r) => setTimeout(r, 150));
     // The first send failed: no link exists for the account.
     await db.delete(emailVerificationTokensTable).where(eq(emailVerificationTokensTable.userId, id));
@@ -394,7 +394,7 @@ describe("sign-up return destination (Issue #1203)", () => {
     assert.equal(res.status, 200, res.text);
     assert.equal(res.body.status, "sent");
     const verified = await verify(await newestTokenFromRealSend(id));
-    assert.equal(verified.body.returnTo, "/memes/xyz?ref=1");
+    assert.equal(verified.body.returnTo, "/overhypes/xyz?ref=1");
   });
 
   it("an email-change confirmation neither reads nor clears the sign-up page", async () => {

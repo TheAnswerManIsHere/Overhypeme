@@ -1,5 +1,5 @@
 /**
- * @purpose Admin → Users as a support desk, increment 4 (plan docs/plans/PLAN_ADMIN_USERS_SUPPORT.md): the Content and safety tab's read — a member's pictures, uploads and memes, where only a live item has an image address and every quarantined, child-safety-held, preserved, restricted, rejected, deleted or friend item is a state line with none (the plan's "the admin listing returns no image address for quarantined, restricted or preserved content"), and the admin image route refuses each of those and another member's item; picture attempts in progress or failed with their credit outcome; counts; reports about and by them, strikes, quarantine records and cases; and report decisions naming the member, so they reach History, with the purge keeping the report they belong to.
+ * @purpose Admin → Users as a support desk, increment 4 (plan docs/plans/PLAN_ADMIN_USERS_SUPPORT.md): the Content and safety tab's read — a member's pictures, uploads and Overhypes, where only a live item has an image address and every quarantined, child-safety-held, preserved, restricted, rejected, deleted or friend item is a state line with none (the plan's "the admin listing returns no image address for quarantined, restricted or preserved content"), and the admin image route refuses each of those and another member's item; picture attempts in progress or failed with their credit outcome; counts; reports about and by them, strikes, quarantine records and cases; and report decisions naming the member, so they reach History, with the purge keeping the report they belong to.
  * @subsystem legal-safety
  */
 import { describe, it, before, after } from "node:test";
@@ -20,10 +20,10 @@ import {
   factsTable,
   imageGenerationRequestsTable,
   imagePromptAttemptsTable,
-  memesTable,
+  overhypesTable,
   ncmecReportsTable,
   preservationClaimsTable,
-  quarantinedMemesTable,
+  quarantinedOverhypesTable,
   uploadImageMetadataTable,
   userAiImagesTable,
   usersTable,
@@ -81,9 +81,9 @@ async function aiImage(userId: string, factId: number, extra: Partial<typeof use
   return String(r!.id);
 }
 
-async function meme(userId: string, factId: number, extra: Partial<typeof memesTable.$inferInsert> = {}): Promise<string> {
+async function overhype(userId: string, factId: number, extra: Partial<typeof overhypesTable.$inferInsert> = {}): Promise<string> {
   const s = slug();
-  const [r] = await db.insert(memesTable).values({ factId, createdById: userId, templateId: "classic", imageUrl: `/api/memes/${s}/image`, permalinkSlug: s, isPublic: true, ...extra } as never).returning({ id: memesTable.id });
+  const [r] = await db.insert(overhypesTable).values({ factId, createdById: userId, templateId: "classic", imageUrl: `/api/overhypes/${s}/image`, permalinkSlug: s, isPublic: true, ...extra } as never).returning({ id: overhypesTable.id });
   return String(r!.id);
 }
 
@@ -141,12 +141,12 @@ after(async () => {
   await db.delete(contentRestrictionsTable).where(like(contentRestrictionsTable.targetKey, `%${PREFIX}%`));
   if (users.length) {
     await db.delete(ncmecReportsTable).where(inArray(ncmecReportsTable.userId, users));
-    await db.delete(quarantinedMemesTable).where(inArray(quarantinedMemesTable.userId, users));
+    await db.delete(quarantinedOverhypesTable).where(inArray(quarantinedOverhypesTable.userId, users));
     // credit_ledger is append-only; its rows go with their member by the cascade.
     const attemptIds = (await db.select({ id: imagePromptAttemptsTable.id }).from(imagePromptAttemptsTable).where(inArray(imagePromptAttemptsTable.userId, users))).map((r) => Number(r.id));
     if (attemptIds.length) await db.delete(imageGenerationRequestsTable).where(inArray(imageGenerationRequestsTable.attemptId, attemptIds));
     await db.delete(imagePromptAttemptsTable).where(inArray(imagePromptAttemptsTable.userId, users));
-    await db.delete(memesTable).where(inArray(memesTable.createdById, users));
+    await db.delete(overhypesTable).where(inArray(overhypesTable.createdById, users));
     await db.delete(userAiImagesTable).where(inArray(userAiImagesTable.userId, users));
     await db.delete(uploadImageMetadataTable).where(inArray(uploadImageMetadataTable.userId, users));
   }
@@ -171,9 +171,9 @@ describe("Content and safety: the image boundary", () => {
     await db.insert(preservationClaimsTable).values({ targetKind: "ai_image", targetKey: preserved, reportId: pr.id, kind: "copy" } as never);
     await aiImage(other, f); // another member's: never listed
 
-    const liveMeme = await meme(id, f);
-    const quarantinedMeme = await meme(id, f, { status: "quarantined" });
-    const rejectedMeme = await meme(id, f, { status: "rejected" });
+    const liveOverhype = await overhype(id, f);
+    const quarantinedOverhype = await overhype(id, f, { status: "quarantined" });
+    const rejectedOverhype = await overhype(id, f, { status: "rejected" });
 
     const liveUpload = await upload(id);
     const matchedUpload = await upload(id, { arachnidMatchType: "exact", arachnidClassification: "csam" });
@@ -193,10 +193,10 @@ describe("Content and safety: the image boundary", () => {
     }
     assert.equal(pictures.get(preserved)?.reportId, pr.id, "a preserved item names the report holding it");
 
-    const memes = byKey(res.body.memes.rows);
-    assert.ok(memes.get(liveMeme)?.imageUrl, "a live meme has its admin address");
-    assert.deepEqual([memes.get(quarantinedMeme)?.state, memes.get(quarantinedMeme)?.imageUrl], ["quarantined", null]);
-    assert.deepEqual([memes.get(rejectedMeme)?.state, memes.get(rejectedMeme)?.imageUrl], ["rejected", null]);
+    const overhypes = byKey(res.body.overhypes.rows);
+    assert.ok(overhypes.get(liveOverhype)?.imageUrl, "a live Overhype has its admin address");
+    assert.deepEqual([overhypes.get(quarantinedOverhype)?.state, overhypes.get(quarantinedOverhype)?.imageUrl], ["quarantined", null]);
+    assert.deepEqual([overhypes.get(rejectedOverhype)?.state, overhypes.get(rejectedOverhype)?.imageUrl], ["rejected", null]);
 
     const uploads = byKey(res.body.uploads.rows);
     assert.ok(uploads.get(liveUpload)?.imageUrl);
@@ -211,7 +211,7 @@ describe("Content and safety: the image boundary", () => {
     // The image route's own test agrees with the listing, item by item.
     assert.equal(await itemIsLiveFor(id, "ai_image", live), true);
     for (const key of [deleted, restricted, held, preserved]) assert.equal(await itemIsLiveFor(id, "ai_image", key), false);
-    assert.equal(await itemIsLiveFor(id, "meme", quarantinedMeme), false);
+    assert.equal(await itemIsLiveFor(id, "overhype", quarantinedOverhype), false);
     assert.equal(await itemIsLiveFor(id, "photo", matchedUpload), false);
     assert.equal(await itemIsLiveFor(other, "ai_image", live), false, "another member's id never reaches this member's item");
   });
@@ -265,14 +265,14 @@ describe("Content and safety: attempts, counts and safety records", () => {
     const id = await member();
     const reporter = await member();
     const f = await fact();
-    const m = await meme(id, f);
-    const about = await report("meme", m, id);
-    const by = await report("meme", `${PREFIX}other`, null, { reporterUserId: id } as never);
-    await report("meme", `${PREFIX}x`, reporter); // someone else's
-    const notice = await report("meme", m, id, { category: "copyright", intake: "legal" } as never);
+    const m = await overhype(id, f);
+    const about = await report("overhype", m, id);
+    const by = await report("overhype", `${PREFIX}other`, null, { reporterUserId: id } as never);
+    await report("overhype", `${PREFIX}x`, reporter); // someone else's
+    const notice = await report("overhype", m, id, { category: "copyright", intake: "legal" } as never);
     const [cn] = await db.insert(copyrightNoticesTable).values({ reportId: notice.id, receivedAt: new Date(), channel: "email" } as never).returning({ id: copyrightNoticesTable.id });
     await db.insert(copyrightStrikesTable).values({ noticeId: cn!.id, userId: id });
-    const [q] = await db.insert(quarantinedMemesTable).values({ userId: id, evidenceObjectPath: `restricted/quarantine/${PREFIX}.png`, source: "arachnid" } as never).returning({ id: quarantinedMemesTable.id });
+    const [q] = await db.insert(quarantinedOverhypesTable).values({ userId: id, evidenceObjectPath: `restricted/quarantine/${PREFIX}.png`, source: "arachnid" } as never).returning({ id: quarantinedOverhypesTable.id });
     const [c] = await db.insert(ncmecReportsTable).values({ userId: id, matchSource: "arachnid", evidenceUri: `restricted/quarantine/${PREFIX}.png`, quarantineId: q!.id } as never).returning({ id: ncmecReportsTable.id });
 
     const res = await asAdmin(request(app).get(`/admin/users/${id}/content`));
@@ -306,10 +306,10 @@ describe("report decisions about a member's content reach their History", () => 
   it("names the item's owner, else the owner the report recorded, else no one", async () => {
     const id = await member();
     const f = await fact();
-    const m = await meme(id, f);
-    const aboutLive = await report("meme", m, id);
-    const aboutGone = await report("meme", `${PREFIX}gone`, id); // the item is gone; the snapshot names them
-    const unowned = await report("meme", `${PREFIX}nobody`, `${PREFIX}never-a-member`);
+    const m = await overhype(id, f);
+    const aboutLive = await report("overhype", m, id);
+    const aboutGone = await report("overhype", `${PREFIX}gone`, id); // the item is gone; the snapshot names them
+    const unowned = await report("overhype", `${PREFIX}nobody`, `${PREFIX}never-a-member`);
     reportIds.push(aboutLive.id, aboutGone.id, unowned.id);
     await db.transaction(async (tx) => {
       await record(tx, adminId, "report_upheld", aboutLive, { note: "kept" });
@@ -340,7 +340,7 @@ describe("report decisions about a member's content reach their History", () => 
 
   it("the purge scrub keeps the report a decision belongs to, and nothing personal", async () => {
     const id = await member();
-    const r = await report("meme", `${PREFIX}purged`, id);
+    const r = await report("overhype", `${PREFIX}purged`, id);
     reportIds.push(r.id);
     await db.transaction((tx) => record(tx, adminId, "report_upheld", r, { note: "personal words" }));
     await db.transaction((tx) => scrubMemberActionsAtPurge(tx, id));
@@ -382,14 +382,14 @@ describe("a lifted restriction names the member (Codex round 1, 4814107050)", ()
     const other = await member();
     const f = await fact();
     // The reported item, purged after its report kept a copy; the account remains.
-    const gone = await meme(owner, f);
-    const r = await report("meme", gone, owner);
+    const gone = await overhype(owner, f);
+    const r = await report("overhype", gone, owner);
     reportIds.push(r.id);
-    const [own] = await db.insert(contentRestrictionsTable).values({ targetKind: "meme", targetKey: gone, cause: "report", reportId: r.id }).returning({ id: contentRestrictionsTable.id });
+    const [own] = await db.insert(contentRestrictionsTable).values({ targetKind: "overhype", targetKey: gone, cause: "report", reportId: r.id }).returning({ id: contentRestrictionsTable.id });
     // A known copy of it, also gone, held under the same report.
-    const copy = await meme(other, f);
-    const [ofCopy] = await db.insert(contentRestrictionsTable).values({ targetKind: "meme", targetKey: copy, cause: "known_copy", reportId: r.id }).returning({ id: contentRestrictionsTable.id });
-    await db.delete(memesTable).where(inArray(memesTable.id, [Number(gone), Number(copy)]));
+    const copy = await overhype(other, f);
+    const [ofCopy] = await db.insert(contentRestrictionsTable).values({ targetKind: "overhype", targetKey: copy, cause: "known_copy", reportId: r.id }).returning({ id: contentRestrictionsTable.id });
+    await db.delete(overhypesTable).where(inArray(overhypesTable.id, [Number(gone), Number(copy)]));
 
     await liftOneRestriction(own!.id, adminId, "lifted in a test");
     await liftOneRestriction(ofCopy!.id, adminId, "lifted in a test");
@@ -406,11 +406,11 @@ describe("reports they made include legal ones made signed in (Codex round 2, 48
     const someoneElse = await member();
     const owner = await member();
     const f = await fact();
-    const target = await meme(owner, f);
-    const [m] = await db.select({ slug: memesTable.permalinkSlug }).from(memesTable).where(eq(memesTable.id, Number(target)));
+    const target = await overhype(owner, f);
+    const [m] = await db.select({ slug: overhypesTable.permalinkSlug }).from(overhypesTable).where(eq(overhypesTable.id, Number(target)));
     const asReq = (userId: string | null) => ({ user: userId ? { id: userId, isRealAdmin: false } : undefined }) as unknown as Request;
     const legal = (reporterUserId: string | null): ReportSubmission => ({
-      kind: "meme", key: m!.slug!, category: "about_me", intimate: false, details: null, form: { relationship: "me" },
+      kind: "overhype", key: m!.slug!, category: "about_me", intimate: false, details: null, form: { relationship: "me" },
       intake: "legal", reporterUserId, reporterName: "R", reporterEmail: `${PREFIX}r@test.local`, addressHash: `addr-${randomUUID()}`, networkHash: null,
     });
     for (const by of [id, null, someoneElse]) await submitReport(legal(by), asReq(by));

@@ -15,7 +15,7 @@
  *     updates the value, so two events on one fact cannot lose an update.
  *     The row is held FOR NO KEY UPDATE, the repository's rule for fact rows
  *     (lib/reviewLocks.ts): it serialises writers to the fact and does not
- *     conflict with the KEY SHARE a foreign-key check takes, so a meme,
+ *     conflict with the KEY SHARE a foreign-key check takes, so an Overhype,
  *     AI Image, picture attempt or share record referring to the fact never
  *     waits on a credit, and no credit can deadlock with a transaction that
  *     holds an account row and then inserts a row referring to the fact
@@ -156,7 +156,7 @@ export interface HeatCredit {
  */
 export async function creditHeat(tx: SqlRunner, e: HeatCredit): Promise<boolean> {
   // Most calls repeat an event already credited (a switch, a tenth share, a
-  // second meme): answered without taking a lock. A race past this read is
+  // second Overhype): answered without taking a lock. A race past this read is
   // still caught by the unique index below.
   const seen = await tx.execute(sql`SELECT 1 FROM heat_events
     WHERE user_id = ${e.userId} AND kind = ${e.kind} AND item_kind = ${e.itemKind} AND item_id = ${e.itemId}`);
@@ -180,7 +180,7 @@ export async function creditHeat(tx: SqlRunner, e: HeatCredit): Promise<boolean>
 
 /**
  * Credit an event in its own savepoint, so a failure costs only the credit
- * and never the action that earned it (a meme saved, an AI Image delivered, a
+ * and never the action that earned it (an Overhype saved, an AI Image delivered, a
  * share recorded). The savepoint rolls back the event and the value together,
  * so the cache still equals a rebuild.
  */
@@ -213,10 +213,10 @@ export async function recomputeHeat(tx: SqlRunner, factIds: number[] | "all"): P
   return rows.rows.length;
 }
 
-/** The fact a meme or an AI Image credits, or null when it is gone. */
+/** The fact an Overhype or an AI Image credits, or null when it is gone. */
 export async function factOfItem(tx: SqlRunner, itemKind: HeatItemKind, itemId: number): Promise<number | null> {
   if (itemKind === "fact") return itemId;
-  const table = itemKind === "meme" ? sql`memes` : sql`user_ai_images`;
+  const table = itemKind === "overhype" ? sql`overhypes` : sql`user_ai_images`;
   const rows = await tx.execute<{ fact_id: number | null }>(sql`SELECT fact_id FROM ${table} WHERE id = ${itemId}`);
   return rows.rows[0]?.fact_id ?? null;
 }

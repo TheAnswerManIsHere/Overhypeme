@@ -8,11 +8,11 @@
  */
 import { missingOf } from "@/components/MissingItem";
 import { makingPath } from "@/lib/makingAddress";
-import type { AspectRatio } from "@/components/meme-builder/types";
+import type { AspectRatio } from "@/components/overhype-builder/types";
 import type { AiAccountRefusalCode } from "@workspace/api-zod";
 import type { ReactionCounts, ViewerReactions } from "@workspace/api-client-react";
-import { toStorageUrl } from "@/components/meme-builder/integration/sourceKinds";
-import type { VisibilityCopy } from "@/components/meme-builder/copy";
+import { toStorageUrl } from "@/components/overhype-builder/integration/sourceKinds";
+import type { VisibilityCopy } from "@/components/overhype-builder/copy";
 import { FailedRequest, failureOf } from "@/lib/failure-copy";
 
 export interface GagOption {
@@ -78,7 +78,7 @@ export interface MemberPictureState {
   imageUrl: string | null;
   /** The shape it was drawn in. Absent only on a state read before the server recorded it. */
   aspectRatio?: AspectRatio;
-  /** The name its meme caption was meant to carry, and `chosen` when the member chose it; null for a picture made before it was recorded. */
+  /** The name its Overhype caption was meant to carry, and `chosen` when the member chose it; null for a picture made before it was recorded. */
   caption?: { name: string; pronouns: string | null; chosen?: true } | null;
   /** Its own page's slug (`/i/:slug`), once done and live. */
   slug?: string | null;
@@ -275,9 +275,9 @@ export type MaxItReason =
   | "off" | "location" | "account"
   // The size rule (PLAN_PHASE17_MEME_MAXIT.md D3; Q5: 2, Q101: 1, Q108: 1).
   | "too_small" | "not_needed" | "not_needed_final"
-  // A meme saved before its watermark choice was recorded (Q2: 1).
+  // An Overhype saved before its watermark choice was recorded (Q2: 1).
   | "before_max_it"
-  // A meme its source's enlargement could not make larger (Q1: 1, David 2026-12-18).
+  // An Overhype its source's enlargement could not make larger (Q1: 1, David 2026-12-18).
   | "already_largest";
 
 export interface AiImageMaxIt {
@@ -312,11 +312,11 @@ export async function startMaxIt(slug: string, requestId: string, override = fal
 }
 
 /**
- * Start "Max it" from a meme (PLAN_PHASE17_MEME_MAXIT.md D2): the server maxes the meme's source, or, once
- * the source is maxed and the meme's larger file failed after its free retries, schedules one more, free.
+ * Start "Max it" from an Overhype (PLAN_PHASE17_MEME_MAXIT.md D2): the server maxes the Overhype's source, or, once
+ * the source is maxed and the Overhype's larger file failed after its free retries, schedules one more, free.
  */
-export async function startMemeMaxIt(slug: string, requestId: string, override = false): Promise<void> {
-  await postMaxIt(`/api/memes/${encodeURIComponent(slug)}/max`, requestId, override);
+export async function startOverhypeMaxIt(slug: string, requestId: string, override = false): Promise<void> {
+  await postMaxIt(`/api/overhypes/${encodeURIComponent(slug)}/max`, requestId, override);
 }
 
 /** One press of "Max it": `override` is "Max it anyway" (D3). Throws `MaxItRefusedError` on a refusal. */

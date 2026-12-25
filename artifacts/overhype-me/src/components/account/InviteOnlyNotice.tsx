@@ -20,7 +20,7 @@ export function InviteOnlyNotice() {
       title: INVITE_ONLY_TITLE,
       description: (
         <span data-testid="invite-only-notice">
-          Submitting facts, commenting, reacting and making memes are open to invited members while we get started. You can still look around and manage your account.{" "}
+          Submitting facts, commenting, reacting and making Overhypes are open to invited members while we get started. You can still look around and manage your account.{" "}
           <Link href="/support?category=account" className="underline hover:text-primary" data-testid="invite-only-support">Ask us on the support page</Link>.
         </span>
       ),

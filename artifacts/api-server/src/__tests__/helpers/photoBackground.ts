@@ -1,9 +1,9 @@
 /**
- * A deterministic photo background for tests that render a meme.
+ * A deterministic photo background for tests that render an Overhype.
  *
  * The gradient templates were the suite's no-network background until Launch
  * Phase 4, removal 5 deleted them (#744). What replaces them is the path a
- * real meme takes: a JPEG in object storage, here the local storage double
+ * real Overhype takes: a JPEG in object storage, here the local storage double
  * (`lib/localObjectStorage.ts`) in a temporary directory, with an
  * `upload_image_metadata` row naming its owner, which is what the render
  * routes check before they compose an upload.

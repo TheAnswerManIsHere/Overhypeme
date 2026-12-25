@@ -8,7 +8,7 @@ import type { EngineDefinition, PriceModel, SizeVocabulary } from "./types";
  *
  * `thinking_level` is sent as "medium", the engine's documented default
  * (ledger C7). `safety_tolerance` keeps the product's "5", as its sibling does
- * (meme prompts on real likenesses trip fal's default "4").
+ * (Overhype prompts on real likenesses trip fal's default "4").
  */
 
 export const NANO_BANANA_2_1_SIZES: SizeVocabulary = {

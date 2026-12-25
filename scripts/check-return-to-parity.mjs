@@ -26,7 +26,7 @@ const VECTORS = [
   "/facts/123",
   "/profile",
   "/",
-  "/facts/123?tab=memes",
+  "/facts/123?tab=overhypes",
   "/facts/123#comments",
   "/f?a=1#b",
   null,

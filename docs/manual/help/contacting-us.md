@@ -9,7 +9,7 @@ Enter your email, choose what your message is about, and write your message. The
 
 ## Which topic should I choose?
 
-Pick the closest match: **My account**, **Billing or membership**, **Something isn't working**, **A fact, meme or comment**, or **Something else**. It helps your message reach the right person, and you can't get it wrong.
+Pick the closest match: **My account**, **Billing or membership**, **Something isn't working**, **A fact, Overhype or comment**, or **Something else**. It helps your message reach the right person, and you can't get it wrong.
 
 ## What happens after I send it?
 

@@ -8,21 +8,21 @@ export type PictureSize = "avatar" | "thumb" | "tile" | "screen" | "og";
 
 /**
  * The routes that take `size`: a stored object (a kind the server makes no copy of is answered with the stored
- * file, as before), the admin console's member-content image, and, from Phase 2, a meme's and an AI Image's
- * picture and a member's own AI picture by path. A meme's and an AI Image's `/full` file never takes one.
+ * file, as before), the admin console's member-content image, and, from Phase 2, an Overhype's and an AI Image's
+ * picture and a member's own AI picture by path. An Overhype's and an AI Image's `/full` file never takes one.
  */
 const SIZED_ROUTES = [
   /^\/api\/storage\/objects\//,
   /^\/api\/admin\/users\/[^/]+\/content\/image$/,
-  /^\/api\/memes\/(?!ai-user\/|ai-picture\/)[^/]+\/image$/,
+  /^\/api\/overhypes\/(?!ai-user\/|ai-picture\/)[^/]+\/image$/,
   /^\/api\/ai-images\/[^/]+\/image$/,
-  /^\/api\/memes\/ai-user\/image$/,
+  /^\/api\/overhypes\/ai-user\/image$/,
 ];
 
 /**
- * How the server marks a meme's address while the meme has no file yet (an older recipe waiting for its bake): it
+ * How the server marks an Overhype's address while the Overhype has no file yet (an older recipe waiting for its bake): it
  * is drawn live at full size, and asking for a size of it is a 404. The server's copy is `UNSIZED_MARK` in
- * `api-server/src/lib/pictureCopies/memeFile.ts`.
+ * `api-server/src/lib/pictureCopies/overhypeFile.ts`.
  */
 export const UNSIZED_MARK = "#unsized";
 

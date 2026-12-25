@@ -40,7 +40,7 @@ import { KEPT_FACT_TEXT, SENTINELS } from "./helpers/legacyFixtureSentinels";
 import { objectPathOf } from "../testing/legacyFixture/media";
 import { readManifest, readRows } from "../testing/legacyFixture/load";
 import { LocalObjectStorage } from "../lib/localObjectStorage";
-import { memeKey } from "../lib/storageKeys";
+import { overhypeKey } from "../lib/storageKeys";
 import { portForChildProcess } from "./helpers/childProcessPort";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -184,9 +184,9 @@ describe("the legacy fixture", { skip: skipReason }, () => {
     assert.match(pending.text, /\(case [0-9a-f]{6}\)\.$/, "a pending fact's text is a placeholder");
     const pendingGag = rows("fact_gags").find((g) => g.fact_id === seeded.pendingFactId)!;
     assert.deepEqual(pendingGag.pending_content.bubbles, [{ type: "speech", entity: "subject", text: "" }], "a half-filled bubble stays half-filled");
-    assert.equal(active.ai_meme_images.male[1], "", "a deleted gallery slot stays deleted");
+    assert.equal(active.legacy_ai_images.male[1], "", "a deleted gallery slot stays deleted");
     const ai = rows("user_ai_images");
-    const gallery = active.ai_meme_images.male as string[];
+    const gallery = active.legacy_ai_images.male as string[];
     assert.ok(ai.every((r) => gallery.includes(r.storage_path)), "a shared object keeps one path across the gallery and its tracking rows");
     const attempt = rows("image_prompt_attempts").find((a) => a.render_controls?.promptIdentity);
     assert.ok(gallery.includes(attempt!.generated_image_object_path), "the producing attempt holds the same path");
@@ -236,7 +236,7 @@ describe("the legacy fixture", { skip: skipReason }, () => {
     for (const [table, n] of Object.entries(manifest.rowCounts as Record<string, number>)) {
       if (["feature_flags", "tier_feature_permissions", "engines", "look_styles", "admin_config", "entitlement_grid_revision"].includes(table)) continue; // upserted over the migration seed
       const [{ c }] = await query<{ c: string }>(target, `SELECT count(*)::text AS c FROM public."${table}"`);
-      // No meme of this fixture is made from its two old AI pictures, so neither is loaded (migration 0248).
+      // No Overhype of this fixture is made from its two old AI pictures, so neither is loaded (migration 0248).
       assert.equal(Number(c), table === "user_ai_images" ? 0 : n, `${table} row count`);
     }
 
@@ -244,9 +244,9 @@ describe("the legacy fixture", { skip: skipReason }, () => {
     const [{ max: factMax }] = await query<{ max: number }>(target, "SELECT max(id) AS max FROM facts");
     const [{ id: newFact }] = await query<{ id: number }>(target, "INSERT INTO facts (text) VALUES ('{NAME} is new.') RETURNING id");
     assert.ok(newFact > factMax);
-    const [{ id: newMeme }] = await query<{ id: number }>(target, "INSERT INTO memes (fact_id, template_id, image_url, permalink_slug) VALUES ($1, 'classic', '/api/memes/NewSlug0001/image', 'NewSlug0001') RETURNING id", [newFact]);
-    const [{ max: memeMax }] = await query<{ max: number }>(target, "SELECT max(id) AS max FROM memes WHERE id <> $1", [newMeme]);
-    assert.ok(newMeme > memeMax);
+    const [{ id: newOverhype }] = await query<{ id: number }>(target, "INSERT INTO overhypes (fact_id, template_id, image_url, permalink_slug) VALUES ($1, 'classic', '/api/overhypes/NewSlug0001/image', 'NewSlug0001') RETURNING id", [newFact]);
+    const [{ max: overhypeMax }] = await query<{ max: number }>(target, "SELECT max(id) AS max FROM overhypes WHERE id <> $1", [newOverhype]);
+    assert.ok(newOverhype > overhypeMax);
     const [{ id: newAttempt }] = await query<{ id: string }>(target, `INSERT INTO image_prompt_attempts (fact_id, generation_mode, subject_render_mode, target_engine, source_image_analysis, identity_policy, render_controls, fact_enrichment_snapshot, archetype_strategy_version) VALUES ($1, 't2i', 't2i_fallback', 'nano-banana-2', '{}', '{}', '{}', '{}', '1') RETURNING id`, [newFact]);
     const [{ max: attemptMax }] = await query<{ max: string }>(target, "SELECT max(id) AS max FROM image_prompt_attempts WHERE id <> $1", [newAttempt]);
     assert.ok(Number(newAttempt) > Number(attemptMax));
@@ -298,14 +298,14 @@ describe("the legacy fixture", { skip: skipReason }, () => {
     assert.deepEqual(testers.map((t) => t.may_test_purchase), [true, true], `seeded buyers carry the switch: ${JSON.stringify(testers)}`);
 
     // Migration 0248's rule holds over a loaded fixture (plan PLAN_WALK_REMOVALS.md): of the 111 old AI pictures,
-    // exactly those a meme's recipe names are left, with their files; nothing waits in the deletion queue.
+    // exactly those an Overhype's recipe names are left, with their files; nothing waits in the deletion queue.
     const oldFiles = new Set(readRows(COMMITTED_FIXTURE, "user_ai_images").map((r) => String(r["storage_path"])));
     assert.equal(oldFiles.size, 111);
     const needed = await query<{ path: string; slugs: string[] }>(
-      target, `SELECT image_source->>'uploadKey' AS path, array_agg(permalink_slug::text) AS slugs FROM memes WHERE image_source->>'uploadKey' LIKE '%/ai-backgrounds/%' GROUP BY 1 ORDER BY 1`);
-    assert.equal(needed.length, 4, "four pictures are named by memes");
+      target, `SELECT image_source->>'uploadKey' AS path, array_agg(permalink_slug::text) AS slugs FROM overhypes WHERE image_source->>'uploadKey' LIKE '%/ai-backgrounds/%' GROUP BY 1 ORDER BY 1`);
+    assert.equal(needed.length, 4, "four pictures are named by Overhypes");
     const madeFromOld = needed.flatMap((n) => n.slugs);
-    assert.equal(madeFromOld.length, 5, "by five memes");
+    assert.equal(madeFromOld.length, 5, "by five Overhypes");
     const left = await query<{ path: string }>(target, `SELECT storage_path AS path FROM user_ai_images WHERE image_type IN ('reference', 'generic') ORDER BY 1`);
     assert.deepEqual(left.map((r) => r.path), needed.map((r) => r.path), "exactly those rows are left");
     const styled = await query<{ path: string }>(target, `SELECT object_path AS path FROM upload_image_metadata WHERE transform = 'pulid' ORDER BY 1`);
@@ -406,27 +406,27 @@ describe("the legacy fixture", { skip: skipReason }, () => {
       const anon = await session(base);
       // A stock recipe can no longer be composed (stock photos went in launch Phase 4, removal 6, and migration
       // 0107 soft-deletes them), so it is excluded from the read.
-      const memes = await query<{ permalink_slug: string; kind: string }>(
+      const overhypes = await query<{ permalink_slug: string; kind: string }>(
         target,
         `SELECT DISTINCT ON (COALESCE(image_source->>'type', 'legacy')) permalink_slug, COALESCE(image_source->>'type', 'legacy') AS kind
-           FROM memes WHERE is_public AND deleted_at IS NULL AND status = 'live'
+           FROM overhypes WHERE is_public AND deleted_at IS NULL AND status = 'live'
             AND COALESCE(image_source->>'type', '') <> 'stock'
           ORDER BY COALESCE(image_source->>'type', 'legacy'), id`,
       );
-      for (const m of memes) if (m.kind !== "identity") await image(anon, `/api/memes/${m.permalink_slug}/image`, 200, `a ${m.kind} meme`);
-      t.diagnostic(`meme kinds read: ${memes.map((m) => m.kind).join(", ") || "none"}`);
+      for (const m of overhypes) if (m.kind !== "identity") await image(anon, `/api/overhypes/${m.permalink_slug}/image`, 200, `a ${m.kind} Overhype`);
+      t.diagnostic(`Overhype kinds read: ${overhypes.map((m) => m.kind).join(", ") || "none"}`);
 
       const [avatar] = await query<{ url: string }>(target, "SELECT profile_image_url AS url FROM users WHERE profile_image_url LIKE '%/objects/uploads/%' LIMIT 1");
       if (avatar) await image(anon, avatar.url.replace(/^.*?\/objects\//, "/api/storage/objects/"), 200, "a public avatar");
 
-      // Each meme made from an old picture is drawn from it: its finished file, if boot baked one, is taken away first.
+      // Each Overhype made from an old picture is drawn from it: its finished file, if boot baked one, is taken away first.
       for (const slug of madeFromOld) {
-        await files.file(`private/${memeKey(slug, "jpg")}`).delete({ ignoreNotFound: true }).catch(() => undefined);
-        await image(anon, `/api/memes/${slug}/image`, 200, "a meme made from an old AI picture");
+        await files.file(`private/${overhypeKey(slug)}`).delete({ ignoreNotFound: true }).catch(() => undefined);
+        await image(anon, `/api/overhypes/${slug}/image`, 200, "an Overhype made from an old AI picture");
       }
       const owner = await session(base);
       assert.equal((await owner.req("POST", "/api/auth/local-login", { email: ref!.email, password: ownerPassword })).status, 200);
-      const url = `/api/memes/ai-user/image?storagePath=${encodeURIComponent(ref!.storage_path)}`;
+      const url = `/api/overhypes/ai-user/image?storagePath=${encodeURIComponent(ref!.storage_path)}`;
       await image(owner, url, 403, "a kept old picture, asked for by its owner");
       await image(free, url, 403, "and by another member");
 

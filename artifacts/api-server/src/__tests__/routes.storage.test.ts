@@ -8,7 +8,7 @@
  *   - content-type / body / size validation
  *
  * NOTE: Profile photo upload is a free identity asset — no membership-tier
- * gate. It is reused as the face/likeness reference for memes and AI
+ * gate. It is reused as the face/likeness reference for Overhypes and AI
  * generation downstream.
  */
 
@@ -118,11 +118,11 @@ describe("POST /storage/upload-avatar — pre-GCS gates", () => {
   });
 });
 
-describe("POST /storage/upload-meme — pre-GCS gates", () => {
+describe("POST /storage/upload-overhype — pre-GCS gates", () => {
 
   it("returns 401 when unauthenticated", async () => {
     const res = await request(makeApp())
-      .post("/storage/upload-meme")
+      .post("/storage/upload-overhype")
       .set("content-type", "image/jpeg")
       .send(Buffer.from("not a real jpeg"));
     assert.equal(res.status, 401);
@@ -132,7 +132,7 @@ describe("POST /storage/upload-meme — pre-GCS gates", () => {
     const userId = await createTestUser();
     const sid = await bearerForUser(userId);
     const res = await request(makeApp())
-      .post("/storage/upload-meme")
+      .post("/storage/upload-overhype")
       .set("authorization", `Bearer ${sid}`)
       .set("content-type", "image/gif")
       .send(Buffer.from("anything"));

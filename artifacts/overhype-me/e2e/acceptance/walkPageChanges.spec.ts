@@ -12,7 +12,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import type { Browser, Locator, Page } from "@playwright/test";
 import { expect as baseExpect, obligation, test } from "./fixture";
-import { factDetail, factSummary, json, memeItem, stubPublicFacts } from "../helpers/apiStubs";
+import { factDetail, factSummary, json, overhypeItem, stubPublicFacts } from "../helpers/apiStubs";
 import { boxOf } from "../helpers/box";
 import { seedIdentity } from "../helpers/identity";
 import { confirmPhoto } from "../helpers/photoConfirmation";
@@ -156,10 +156,10 @@ async function openProfile(page: Page, photos: Photo[], perPage?: number): Promi
 
 const NEEDS = /at least 512 pixels/i;
 
-// ── W7: one meme button on a fact's page ─────────────────────────────
+// ── W7: one Overhype button on a fact's page ─────────────────────────────
 
 test("a fact's page offers Overhype me once, under the fact, and nothing after the gallery repeats it", async ({ page }) => {
-  await stubPublicFacts(page, { facts: [LIST[0]!], memes: { 9601: [memeItem({ id: 96011, factId: 9601, permalinkSlug: "walk-meme" })] }, images: ["/api/memes/walk-meme/image"] });
+  await stubPublicFacts(page, { facts: [LIST[0]!], overhypes: { 9601: [overhypeItem({ id: 96011, factId: 9601, permalinkSlug: "walk-overhype" })] }, images: ["/api/overhypes/walk-overhype/image"] });
   await seedIdentity(page);
   for (const screen of [PHONE, COMPUTER]) {
     await page.setViewportSize(screen);
@@ -407,7 +407,7 @@ test("both places say what a photo needs, once and quietly, and mark no photo as
 
 /** Uploads a photo the check refuses; it joins the member's stored photos, as an upload does. */
 async function uploadARefusedPhoto(page: Page, photos: Photo[]): Promise<void> {
-  await page.route(/\/api\/storage\/upload-meme/, (r) => {
+  await page.route(/\/api\/storage\/upload-overhype/, (r) => {
     photos.unshift({ name: "new", check: UNUSABLE });
     return json(r, { objectPath: pathOf("new"), width: 800, height: 800, isLowRes: false, fileSizeBytes: 1 });
   });
@@ -480,9 +480,9 @@ test("the meme builder shows every photo, small and refused ones included, and t
   await stubPublicFacts(page, { facts: [factDetail({ id: FACT_ID, text: FACT_TEXT, canDrawAiImage: true })] });
   await stubAiImages(page);
   await servePhotos(page, [GOOD, SMALL, REFUSED]);
-  await page.goto(`/facts/${FACT_ID}/meme`);
+  await page.goto(`/facts/${FACT_ID}/overhype`);
   const saved: string[] = [];
-  await page.route(/\/api\/memes$/, (r) => {
+  await page.route(/\/api\/overhypes$/, (r) => {
     if (r.request().method() !== "POST") return r.fallback();
     saved.push((r.request().postDataJSON() as { imageSource: { uploadKey: string } }).imageSource.uploadKey);
     return json(r, { error: "Not this time." }, 500); // the builder stays open for the next photo
@@ -537,7 +537,7 @@ test("Liked Facts, approved submissions, search results, a creator's page and Mo
   await page.route(/\/api\/users\/me\/submissions\/counts/, (r) => json(r, { totals: { facts: { review: 0, live: listed.length, declined: 0, gone: 0 }, comments: { review: 0, live: 0, declined: 0, gone: 0 } } }));
   await page.route(/\/api\/users\/me\/submissions(\?.*)?$/, (r) => json(r, { items: listed.map((f) => ({ kind: "fact", id: f.id, text: f.text, hashtags: f.hashtags, createdAt: "2026-10-01T00:00:00.000Z", fact: f })), nextCursor: null }));
   await page.route(/\/api\/search\?/, (r) => json(r, { groups: { facts: { items: listed, total: listed.length, next: null } } }));
-  await page.route(/\/api\/creators\/parker$/, (r) => json(r, { creator: { handle: "parker", displayName: "Parker", avatarUrl: null, pronouns: null, memberSince: "2026-01-01T00:00:00.000Z", counts: { memes: 0, "ai-images": 0, facts: listed.length }, reactionsReceived: 0, isYou: false } }));
+  await page.route(/\/api\/creators\/parker$/, (r) => json(r, { creator: { handle: "parker", displayName: "Parker", avatarUrl: null, pronouns: null, memberSince: "2026-01-01T00:00:00.000Z", counts: { overhypes: 0, "ai-images": 0, facts: listed.length }, reactionsReceived: 0, isYou: false } }));
   await page.route(/\/api\/creators\/parker\/facts/, (r) => json(r, { items: listed, next: null }));
 
   for (const screen of [PHONE, COMPUTER]) {
@@ -630,6 +630,6 @@ test("a fact quoted beside your own comment in Submissions stays a quotation", a
     await expect(page.getByText("Can confirm, I was the moon.")).toBeVisible();
     await expect(page.getByText("Pat parallel parked the moon.")).toBeVisible();
     await expect(page.getByTestId("hero-fact-card")).toHaveCount(0);
-    await expect(page.getByRole("button", { name: /^(make a meme|overhype me)$/i })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: /^(make a meme|make an overhype|overhype me)$/i })).toHaveCount(0);
   });
 });

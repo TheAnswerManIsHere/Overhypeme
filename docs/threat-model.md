@@ -19,8 +19,8 @@
 ## System overview
 
 Overhype.me is a consumer web app that generates personalized, over-the-top
-"facts" about a named person, rendered as shareable meme images.
-Users sign in, personalize facts, render memes from their own photo (the
+"facts" about a named person, rendered as shareable Overhype images.
+Users sign in, personalize facts, render Overhypes from their own photo (the
 built-in gradient backgrounds went in launch Phase 4, removal 5), share them publicly, and can pay for a Legendary
 membership via Stripe. No user path generates an AI image since launch Phase 4
 deleted PuLID (ledger `docs/retired/README.md`); paid AI calls are the
@@ -31,7 +31,7 @@ not yet built (see `docs/ai-context/product-strategy.md`).
 | Component | What it is |
 |---|---|
 | `artifacts/overhype-me` | React 19 + Vite SPA (same-origin static artifact) |
-| `artifacts/api-server` | Express 5 API — auth, memes, rendering, Stripe, admin (`/api`) |
+| `artifacts/api-server` | Express 5 API — auth, Overhypes, rendering, Stripe, admin (`/api`) |
 | `lib/db` | PostgreSQL + pgvector via Drizzle ORM |
 | `cloudflare/og-router` | Cloudflare worker — OG unfurls + edge caching in front of public assets |
 | Vendors | Stripe (billing), OpenAI (enrichment/planning/embeddings), fal.ai (image gen + safety scan), Resend (email), Cloudflare Turnstile (bot check), Sentry, Project Arachnid (external CSAM scan), NCMEC ISPWS (legal reporting, staged rollout) |
@@ -51,7 +51,7 @@ target, not an auth provider, here.
    equivalent to full application compromise.
 3. **User accounts and sessions** — credentials, session tokens, password-reset
    flow, OAuth linkage.
-4. **Private user content** — private/owner-only memes, uploaded photos of
+4. **Private user content** — private/owner-only Overhypes, uploaded photos of
    real people's faces, and the AI images earlier rendered from them.
    Leakage is both a privacy harm and a product-trust harm.
 5. **Secrets** — Stripe keys/webhook secret, `ADMIN_API_KEY`, OpenAI/fal/Resend
@@ -59,7 +59,7 @@ target, not an auth provider, here.
 6. **Content/moderation integrity** — the staged moderation pipeline decides
    which submitted facts reach the catalogue under the brand; bypassing it
    activates unreviewed AI content.
-7. **Legal/safety moderation evidence** — `quarantined_memes`, `ncmec_reports`,
+7. **Legal/safety moderation evidence** — `quarantined_overhypes`, `ncmec_reports`,
    and the restricted evidence they hold carry a statutory retention
    requirement and feed the Project Arachnid scan and staged NCMEC ISPWS
    reporting client. This is the single most sensitive stored content in the
@@ -138,15 +138,15 @@ reporting even at Medium confidence:
   password reset.
 - **Admin surface** — `routes/admin*.ts`, everything behind `requireAdmin`
   (the only admin gate since #455 removed the static-key path).
-- **Object/media authorization** — storage ACL helpers, meme visibility
-  (`canViewMeme`), any handler that resolves a storage path or slug to bytes.
+- **Object/media authorization** — storage ACL helpers, Overhype visibility
+  (`canViewOverhype`), any handler that resolves a storage path or slug to bytes.
   The historical bug class here is authorize-by-URL-shape instead of
   by-resolved-ownership.
 - **Migrations/backfills** (`lib/db`, backfill launchers) — irreversible data
   operations.
 - **The Cloudflare worker's cache decisions** — public/private classification.
 - **Legal/safety moderation** — `artifacts/api-server/src/lib/moderation/`,
-  `quarantined_memes`, `ncmec_reports`, and any surface that reads or exports
+  `quarantined_overhypes`, `ncmec_reports`, and any surface that reads or exports
   that evidence.
 
 Lower-stakes surfaces (UI components, docs, internal tooling, test helpers)
@@ -166,9 +166,9 @@ these is a finding regardless of how it arises:
    Cancellation applies the same filter symmetrically. Fail closed.
 2. **Authorization is by resolved ownership/visibility, never URL shape**, and
    routes through the shared helpers (`canAccessObjectEntity`,
-   `userCanReadObject`, `canViewMeme`). **On the meme/slug surfaces**, owner-
+   `userCanReadObject`, `canViewOverhype`). **On the Overhype/slug surfaces**, owner-
    only content 404s (not 403s) to non-owners — no existence disclosure. Other
-   owner-gated resource endpoints (e.g. `GET /memes/ai-user/image`) correctly
+   owner-gated resource endpoints (e.g. `GET /overhypes/ai-user/image`) correctly
    return 403 on a failed ownership
    check; that's the intended behavior for those, not a violation of this
    invariant.
@@ -197,8 +197,8 @@ these is a finding regardless of how it arises:
 7. **A submitted fact reaches the public catalogue only through the
    moderation pipeline's single activation chokepoint** (`facts.is_active`)
    — no direct toggles around it. This governs fact-catalogue activation
-   specifically; authenticated users publishing their own memes directly
-   (`isPublic` defaults true in `createMemeRecord`) is normal product
+   specifically; authenticated users publishing their own Overhypes directly
+   (`isPublic` defaults true in `createOverhypeRecord`) is normal product
    behavior, not a moderation bypass.
 8. **Rate-limit identity uses `CF-Connecting-IP`-derived trust only on the
    endpoints built on `checkSharedRateLimit`** (login, registration) —

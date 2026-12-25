@@ -64,7 +64,7 @@ interface CopyRow {
 /** A copy's public page, when it has one and child safety does not hold it. */
 function copyLink(c: CopyRow): string | null {
   if (!c.ref.slug) return null;
-  if (c.kind === "meme") return `/m/${c.ref.slug}`;
+  if (c.kind === "overhype") return `/o/${c.ref.slug}`;
   if (c.kind === "ai_image") return `/i/${c.ref.slug}`;
   return null;
 }
@@ -149,7 +149,7 @@ function age(iso: string): string {
 
 function itemLink(r: Report): string | null {
   if (!r.preview) return null;
-  if (r.targetKind === "meme" && r.preview.slug) return `/m/${r.preview.slug}`;
+  if (r.targetKind === "overhype" && r.preview.slug) return `/o/${r.preview.slug}`;
   if (r.targetKind === "ai_image" && r.preview.slug) return `/i/${r.preview.slug}`;
   if (r.targetKind === "fact") return `/facts/${r.targetKey}`;
   if (r.targetKind === "comment" && r.preview.factId) return `/facts/${String(r.preview.factId)}`;
@@ -223,7 +223,7 @@ function ReportCard({ r, onDone }: { r: Report; onDone: () => void }) {
   const urgent = r.category === "minor" || (r.category === "about_me" && r.intimate);
   const deadline = r.deadlineAt ? hoursLeft(r.deadlineAt) : null;
   const link = itemLink(r);
-  const picture = !!r.preview && (r.targetKind === "meme" || r.targetKind === "ai_image" || r.targetKind === "photo");
+  const picture = !!r.preview && (r.targetKind === "overhype" || r.targetKind === "ai_image" || r.targetKind === "photo");
   const closed = r.status === "closed";
   const preservation = PRESERVATION[r.preservation];
   const decision = r.category === "copyright" ? DECISION.copyright : r.someoneElse ? DECISION.someoneElse : DECISION.report;

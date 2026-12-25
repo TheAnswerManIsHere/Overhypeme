@@ -124,7 +124,7 @@ design; the essentials:
 - **At least 13 of this API's 31 route files had some rate/quota limiting
   before this change** (`facts.ts`, `reviews.ts`, `admin.ts`,
   `adminTaxonomyHealth.ts`, `ai.ts`, `localAuth.ts`, `share.ts`,
-  `shareCopy.ts`, `videos.ts`, `storage.ts`, `memes.ts`, `pulidJobs.ts`,
+  `shareCopy.ts`, `videos.ts`, `storage.ts`, `overhypes.ts`, `pulidJobs.ts`,
   `videoJobs.ts`) — a round-16 finding that inverted the plan's original
   framing, and one this repo's own docs have now undercounted across **five
   separate Codex review rounds** on the same PR (#319's `/document`
@@ -133,10 +133,10 @@ design; the essentials:
   'RATE_LIMIT|takeBucket|checkBucket|checkSharedRateLimit|createRateLimiter|createFactSubmitRateLimiter|requireRateLimit'
   artifacts/api-server/src/routes/*.ts`); round two caught protection
   delegated through a `lib/` helper (`storage.ts` → `checkUploadRateLimit` →
-  `checkSharedRateLimit`; `memes.ts` → `createMemeRecord`'s DB-queried daily
+  `checkSharedRateLimit`; `overhypes.ts` → `createOverhypeRecord`'s DB-queried daily
   save cap) and misclassified `videos.ts` as an in-process bucket when it's
   actually a direct `videoJobsTable` query, raising it to 11/31; round three
-  caught that `videos.ts`/`memes.ts`'s check-then-insert isn't atomic like
+  caught that `videos.ts`/`overhypes.ts`'s check-then-insert isn't atomic like
   `checkSharedRateLimit`'s single `INSERT ... ON CONFLICT`, so "DB-backed"
   there means DB-*observed*, not fleet-*correct* under a concurrent burst;
   round four caught a **different protection class entirely** — budget/quota

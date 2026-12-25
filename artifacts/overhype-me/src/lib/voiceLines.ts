@@ -39,7 +39,7 @@ export const VOICE = {
     "Nothing here. Even you can't find what was never made. Yet.",
   ]),
   /** An Overhype its own maker deleted (Q19: 1 — never a takedown, which is plain). */
-  memeGone: rotating("deadEnd", [
+  overhypeGone: rotating("deadEnd", [
     "This Overhype is gone. It did not go quietly.",
     "This Overhype is gone. The fact that made it is still standing.",
     "This Overhype is gone. You can make a better one. You were going to anyway.",
@@ -53,10 +53,10 @@ export const VOICE = {
   ]),
 
   // ── Empty states ─────────────────────────────────────────────────────────────
-  libraryNoMemes: rotating("empty", [
+  libraryNoOverhypes: rotating("empty", [
     "Nothing here yet. Legends are rarely early. They are simply on time.",
     "An empty gallery. Every great collection began with one piece and a good eye.",
-    "No memes yet. The world has been patient. It won't mind waiting a little longer.",
+    "No Overhypes yet. The world has been patient. It won't mind waiting a little longer.",
     "Nothing made. Nothing wasted, either. You only do things properly.",
     "This shelf has been kept clear for you. Only you can fill it with greatness.",
   ]),
@@ -116,16 +116,16 @@ export const VOICE = {
     "No activity yet. The calm before you.",
     "No activity yet. History is waiting for you to start it.",
     "No activity yet. Nothing to report. That changes the moment you do something.",
-    "No activity yet. Make a meme, submit a fact, and this page starts keeping up with you.",
+    "No activity yet. Make an Overhype, submit a fact, and this page starts keeping up with you.",
     "No activity yet. All quiet. It won't last. It never does around you.",
   ]),
-  factNoMemeOfYours: rotating("empty", [
+  factNoOverhypeOfYours: rotating("empty", [
     "You haven't made one yet. This fact has been waiting for the right face.",
     "You haven't made one yet. The others did their best. Show them how it's done.",
     "Nothing of yours here yet. One photo fixes that.",
     "You haven't made one yet. The fact is ready. It was born ready; so were you.",
   ]),
-  factNoMemesAtAll: rotating("empty", [
+  factNoOverhypesAtAll: rotating("empty", [
     "No Overhypes of this fact yet. Someone has to go first. It may as well be the best.",
     "No Overhypes yet. This fact has never been done justice. Until now.",
     "No Overhypes of this fact yet. First place is still open.",
@@ -198,7 +198,7 @@ export const VOICE = {
   createAccount: rotating("wall", [
     "Impossible facts. Starring you. Modesty sold separately.",
     "Turn every impossible fact into a picture of you doing it.",
-    "Memes and AI Images starring you. Bring a selfie and your ego.",
+    "Overhypes and AI Images starring you. Bring a selfie and your ego.",
     "Become legendary. Paperwork takes about a minute.",
   ]),
 
@@ -216,7 +216,7 @@ export const VOICE = {
     "Your {noun} is public. Anyone with the link can see it.",
     "Your {noun} is public.",
   ]),
-  /** `{Noun}` is "Meme", "Photo" or "AI Image". */
+  /** `{Noun}` is "Overhype", "Photo" or "AI Image". */
   restored: rotating("popup", [
     "{Noun} restored. Back where it belongs.",
     "{Noun} restored. Some things are too good to stay gone.",

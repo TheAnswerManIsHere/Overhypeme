@@ -327,7 +327,7 @@ describe("Onboard screen", () => {
       }
       return new Response(JSON.stringify({ saved: true, completed: true }), { status: 200 });
     }));
-    window.history.replaceState(null, "", "/onboard?returnTo=%2Ffacts%2F7%2Fmeme");
+    window.history.replaceState(null, "", "/onboard?returnTo=%2Ffacts%2F7%2Foverhype");
     render(<Onboard />);
     await screen.findByTestId("onboard-dob-corrected");
     fireEvent.click(screen.getByTestId("turnstile-pass"));
@@ -335,7 +335,7 @@ describe("Onboard screen", () => {
     fireEvent.click(screen.getByRole("button", { name: "Finish set-up" }));
     await screen.findByText("Add a real photo of you");
     fireEvent.click(screen.getByRole("button", { name: "Skip for now" }));
-    expect(setLocation, "the page the sign-up came from").toHaveBeenLastCalledWith("/facts/7/meme");
+    expect(setLocation, "the page the sign-up came from").toHaveBeenLastCalledWith("/facts/7/overhype");
     window.history.replaceState(null, "", "/");
     expect(setLocation).not.toHaveBeenCalledWith("/account/adults-only");
     expect(window.localStorage.getItem("overhype.ageRefused")).toBe("1");

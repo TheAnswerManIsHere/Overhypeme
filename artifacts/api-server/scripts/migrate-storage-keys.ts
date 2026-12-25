@@ -27,12 +27,12 @@ import { installStdioGuard } from "../src/lib/stdioGuard";
 installStdioGuard();
 
 import { db } from "@workspace/db";
-import { factsTable, userAiImagesTable, memesTable, usersTable } from "@workspace/db/schema";
+import { factsTable, userAiImagesTable, overhypesTable, usersTable } from "@workspace/db/schema";
 import { isNotNull, eq, like } from "drizzle-orm";
 import { sql } from "drizzle-orm";
 import { objectStorageClient } from "../src/lib/objectStorage";
-import { aiBackgroundKey, memeKey, uploadKey } from "../src/lib/storageKeys";
-import type { AiMemeImages } from "../src/lib/aiMemePipeline";
+import { aiBackgroundKey, hashPrefix, uploadKey } from "../src/lib/storageKeys";
+import type { LegacyAiImages } from "../src/lib/legacyAiImagePipeline";
 
 // ─── Storage helpers ─────────────────────────────────────────────────────────
 
@@ -244,17 +244,17 @@ async function migrateFolder(
 async function dbUpdateAiBackgrounds(oldToNew: Map<string, string>): Promise<number> {
   let updated = 0;
 
-  // facts.ai_meme_images (JSONB)
+  // facts.legacy_ai_images (JSONB)
   const facts = await db
-    .select({ id: factsTable.id, aiMemeImages: factsTable.aiMemeImages })
+    .select({ id: factsTable.id, legacyAiImages: factsTable.legacyAiImages })
     .from(factsTable)
-    .where(isNotNull(factsTable.aiMemeImages));
+    .where(isNotNull(factsTable.legacyAiImages));
 
   for (const fact of facts) {
-    const images = fact.aiMemeImages as AiMemeImages | null;
+    const images = fact.legacyAiImages as LegacyAiImages | null;
     if (!images) continue;
     let changed = false;
-    const newImages: AiMemeImages = { male: [], female: [], neutral: [] };
+    const newImages: LegacyAiImages = { male: [], female: [], neutral: [] };
     for (const g of ["male", "female", "neutral"] as const) {
       newImages[g] = (images[g] ?? []).map(p => {
         const mapped = oldToNew.get(p);
@@ -264,7 +264,7 @@ async function dbUpdateAiBackgrounds(oldToNew: Map<string, string>): Promise<num
     }
     if (changed) {
       try {
-        await db.update(factsTable).set({ aiMemeImages: newImages }).where(eq(factsTable.id, fact.id));
+        await db.update(factsTable).set({ legacyAiImages: newImages }).where(eq(factsTable.id, fact.id));
         console.log(`  facts row ${fact.id} updated`);
         updated++;
       } catch (err) {
@@ -296,7 +296,7 @@ async function dbUpdateAiBackgrounds(oldToNew: Map<string, string>): Promise<num
   return updated;
 }
 
-async function dbUpdateMemes(_oldToNew: Map<string, string>): Promise<number> {
+async function dbUpdateOverhypes(_oldToNew: Map<string, string>): Promise<number> {
   // Pre-rendered meme paths are derived from the slug at read time (not stored).
   // The read path already has hash-prefix + legacy fallback — no DB updates needed.
   return 0;
@@ -337,23 +337,23 @@ async function dbUpdateUploads(oldToNew: Map<string, string>): Promise<number> {
     }
   }
 
-  // memes.image_source JSONB uploadKey
-  const memes = await db
-    .select({ id: memesTable.id, imageSource: memesTable.imageSource })
-    .from(memesTable)
-    .where(isNotNull(memesTable.imageSource));
+  // overhypes.image_source JSONB uploadKey
+  const overhypes = await db
+    .select({ id: overhypesTable.id, imageSource: overhypesTable.imageSource })
+    .from(overhypesTable)
+    .where(isNotNull(overhypesTable.imageSource));
 
-  for (const meme of memes) {
-    const src = meme.imageSource as { type: string; uploadKey?: string } | null;
+  for (const overhype of overhypes) {
+    const src = overhype.imageSource as { type: string; uploadKey?: string } | null;
     if (!src || src.type !== "upload" || !src.uploadKey) continue;
     const newKey = oldToNew.get(src.uploadKey);
     if (!newKey) continue;
     try {
-      await db.update(memesTable).set({ imageSource: { ...src, uploadKey: newKey } }).where(eq(memesTable.id, meme.id));
-      console.log(`  memes row ${meme.id}: uploadKey ${src.uploadKey} → ${newKey}`);
+      await db.update(overhypesTable).set({ imageSource: { ...src, uploadKey: newKey } }).where(eq(overhypesTable.id, overhype.id));
+      console.log(`  overhypes row ${overhype.id}: uploadKey ${src.uploadKey} → ${newKey}`);
       updated++;
     } catch (err) {
-      console.error(`  [error] memes row ${meme.id}:`, err);
+      console.error(`  [error] overhypes row ${overhype.id}:`, err);
       throw err;
     }
   }
@@ -406,14 +406,15 @@ function buildAiBgMappings(filenames: string[]): MappingResult {
   return { mappings, parseErrors };
 }
 
-function buildMemesMappings(filenames: string[]): MappingResult {
+function buildOverhypeMappings(filenames: string[]): MappingResult {
   const mappings = filenames.map(filename => {
     const dot = filename.lastIndexOf(".");
     const slug = dot !== -1 ? filename.slice(0, dot) : filename;
     const ext = dot !== -1 ? filename.slice(dot + 1) : "jpg";
     return {
       oldSubPath: `memes/${filename}`,
-      newSubPath: memeKey(slug, ext),
+      // The prefix these files were moved under, and where their rows say they are (`overhypes.file_path`).
+      newSubPath: `memes/${hashPrefix(filename)}/${filename}`,
     };
   });
   return { mappings, parseErrors: 0 };
@@ -441,18 +442,18 @@ async function main() {
   console.log(`[migrate-storage-keys] Bucket: ${bucketName}  Prefix: ${prefix}`);
 
   const bgResult = await migrateFolder(bucket, prefix, "ai-backgrounds", buildAiBgMappings, dbUpdateAiBackgrounds);
-  const memesResult = await migrateFolder(bucket, prefix, "memes", buildMemesMappings, dbUpdateMemes);
+  const overhypesResult = await migrateFolder(bucket, prefix, "memes", buildOverhypeMappings, dbUpdateOverhypes);
   const uploadsResult = await migrateFolder(bucket, prefix, "uploads", buildUploadsMappings, dbUpdateUploads);
 
-  const totalCopyErrors = bgResult.copyErrors + memesResult.copyErrors + uploadsResult.copyErrors;
-  const totalDbErrors = bgResult.dbErrors + memesResult.dbErrors + uploadsResult.dbErrors;
-  const totalDeleteErrors = bgResult.deleteErrors + memesResult.deleteErrors + uploadsResult.deleteErrors;
+  const totalCopyErrors = bgResult.copyErrors + overhypesResult.copyErrors + uploadsResult.copyErrors;
+  const totalDbErrors = bgResult.dbErrors + overhypesResult.dbErrors + uploadsResult.dbErrors;
+  const totalDeleteErrors = bgResult.deleteErrors + overhypesResult.deleteErrors + uploadsResult.deleteErrors;
   const totalErrors = totalCopyErrors + totalDbErrors + totalDeleteErrors;
 
   console.log("\n═══════════════════════════════════════════");
   console.log("[migrate-storage-keys] Summary");
   console.log(`  ai-backgrounds: to_migrate=${bgResult.toMigrate} copied=${bgResult.copied} skipped=${bgResult.skipped} copyErr=${bgResult.copyErrors} dbErr=${bgResult.dbErrors} delErr=${bgResult.deleteErrors}`);
-  console.log(`  memes:          to_migrate=${memesResult.toMigrate} copied=${memesResult.copied} skipped=${memesResult.skipped} copyErr=${memesResult.copyErrors} dbErr=${memesResult.dbErrors} delErr=${memesResult.deleteErrors}`);
+  console.log(`  memes:          to_migrate=${overhypesResult.toMigrate} copied=${overhypesResult.copied} skipped=${overhypesResult.skipped} copyErr=${overhypesResult.copyErrors} dbErr=${overhypesResult.dbErrors} delErr=${overhypesResult.deleteErrors}`);
   console.log(`  uploads:        to_migrate=${uploadsResult.toMigrate} copied=${uploadsResult.copied} skipped=${uploadsResult.skipped} copyErr=${uploadsResult.copyErrors} dbErr=${uploadsResult.dbErrors} delErr=${uploadsResult.deleteErrors}`);
   console.log(`  Total errors: ${totalErrors} (copy=${totalCopyErrors} db=${totalDbErrors} delete=${totalDeleteErrors})`);
   console.log("═══════════════════════════════════════════");

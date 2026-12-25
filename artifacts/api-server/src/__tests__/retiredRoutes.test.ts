@@ -4,11 +4,11 @@
  * merch, gradient templates, stock pictures, route statistics and the orphans.
  *
  * "Removed" means no handler answers, even for an admin. A plain 404 cannot show
- * that: a restored `/api/memes/any-slug/zazzle-export` would answer 404 for a
- * meme it cannot find. So this reads Express's own "Cannot GET" answer, which
+ * that: a restored `/api/overhypes/any-slug/zazzle-export` would answer 404 for an
+ * Overhype it cannot find. So this reads Express's own "Cannot GET" answer, which
  * only an address with no handler gets. Two of the addresses are also a possible
- * meme link (`/api/memes/templates`, `/api/memes/stock-photo`): for those,
- * removed means the meme page looks for a meme by that name.
+ * Overhype link (`/api/overhypes/templates`, `/api/overhypes/stock-photo`): for those,
+ * removed means the Overhype page looks for an Overhype by that name.
  */
 import { describe, it, before, after } from "node:test";
 import assert from "node:assert/strict";
@@ -28,20 +28,20 @@ import { acceptCurrentLegal } from "./helpers/legalAcceptance.js";
 type Method = "get" | "post" | "put" | "patch" | "delete";
 const RETIRED: Record<string, Array<[Method, string]>> = {
   "the legacy studio": [
-    ["get", "/api/memes/ai/1/image?gender=male&imageIndex=0"],
-    ["delete", "/api/memes/ai/1/image?gender=male&imageIndex=0"],
-    ["get", "/api/memes/ai/1/prompts"],
-    ["post", "/api/memes/ai/1/regenerate-scene-prompts"],
-    ["post", "/api/memes/ai/1/analyze-source"],
-    ["post", "/api/memes/ai/1/generate-v2"],
-    ["get", "/api/memes/ai/renders/job-1"],
+    ["get", "/api/overhypes/ai/1/image?gender=male&imageIndex=0"],
+    ["delete", "/api/overhypes/ai/1/image?gender=male&imageIndex=0"],
+    ["get", "/api/overhypes/ai/1/prompts"],
+    ["post", "/api/overhypes/ai/1/regenerate-scene-prompts"],
+    ["post", "/api/overhypes/ai/1/analyze-source"],
+    ["post", "/api/overhypes/ai/1/generate-v2"],
+    ["get", "/api/overhypes/ai/renders/job-1"],
   ],
   PuLID: [
-    ["post", "/api/memes/pulid-jobs"],
-    ["get", "/api/memes/pulid-jobs/job-1"],
-    ["post", "/api/memes/pulid-jobs/job-1/proceed-with-no-face-fallback"],
-    ["delete", "/api/memes/pulid-jobs/job-1"],
-    ["post", "/api/memes/ai/1/generate"],
+    ["post", "/api/overhypes/pulid-jobs"],
+    ["get", "/api/overhypes/pulid-jobs/job-1"],
+    ["post", "/api/overhypes/pulid-jobs/job-1/proceed-with-no-face-fallback"],
+    ["delete", "/api/overhypes/pulid-jobs/job-1"],
+    ["post", "/api/overhypes/ai/1/generate"],
   ],
   video: [
     ["post", "/api/videos/generate"],
@@ -53,35 +53,35 @@ const RETIRED: Record<string, Array<[Method, string]>> = {
     ["get", "/api/video-styles"],
     ["get", "/api/video-styles/cinematic/preview-gif"],
     ["get", "/api/hero-examples"],
-    ["post", "/api/memes/video-jobs"],
-    ["get", "/api/memes/video-jobs/1"],
-    ["post", "/api/memes/video-jobs/1/proceed"],
-    ["delete", "/api/memes/video-jobs/1"],
-    ["get", "/api/memes/video-jobs/_meta/default-engine"],
+    ["post", "/api/overhypes/video-jobs"],
+    ["get", "/api/overhypes/video-jobs/1"],
+    ["post", "/api/overhypes/video-jobs/1/proceed"],
+    ["delete", "/api/overhypes/video-jobs/1"],
+    ["get", "/api/overhypes/video-jobs/_meta/default-engine"],
     ["get", "/api/admin/video-styles"],
     ["post", "/api/admin/video-styles"],
     ["patch", "/api/admin/video-styles/cinematic"],
     ["post", "/api/admin/video-styles/cinematic/preview-gif"],
   ],
   merch: [
-    ["post", "/api/memes/any-slug/zazzle-export"],
-    ["get", "/api/memes/any-slug/zazzle-redirect?source=meme-page"],
-    ["get", "/api/memes/any-slug/zazzle-redirect-raw"],
+    ["post", "/api/overhypes/any-slug/zazzle-export"],
+    ["get", "/api/overhypes/any-slug/zazzle-redirect?source=overhype-page"],
+    ["get", "/api/overhypes/any-slug/zazzle-redirect-raw"],
     ["get", "/api/affiliate/zazzle-url"],
     ["post", "/api/affiliate/click"],
     ["get", "/api/affiliate/stats"],
   ],
   templates: [
-    ["get", "/api/memes/templates"],
-    ["get", "/api/memes/templates/action/preview?aspectRatio=square"],
+    ["get", "/api/overhypes/templates"],
+    ["get", "/api/overhypes/templates/action/preview?aspectRatio=square"],
   ],
   "stock pictures": [
-    ["get", "/api/memes/stock-photo?gender=person"],
+    ["get", "/api/overhypes/stock-photo?gender=person"],
     ["get", "/api/facts/1/pexels-images?gender=neutral"],
     ["get", "/api/facts/1/image-preference"],
     ["put", "/api/facts/1/image-preference"],
-    ["get", "/api/facts/1/ai-meme-preference"],
-    ["put", "/api/facts/1/ai-meme-preference"],
+    ["get", "/api/facts/1/ai-overhype-preference"],
+    ["put", "/api/facts/1/ai-overhype-preference"],
     ["get", "/api/admin/facts/1/pexels-images"],
     ["get", "/api/admin/reviews/1/pexels-images"],
     ["post", "/api/admin/facts/1/refresh-images"],
@@ -139,19 +139,19 @@ before(async () => {
 });
 after(async () => { await db.delete(usersTable).where(eq(usersTable.id, adminId)); });
 
-const MEME_LINKS = ["/api/memes/templates", "/api/memes/stock-photo?gender=person"];
+const OVERHYPE_LINKS = ["/api/overhypes/templates", "/api/overhypes/stock-photo?gender=person"];
 
 /** What answered: nothing of ours, or a handler's status. */
 async function answer(method: Method, url: string): Promise<string> {
   const call = request(app)[method](url).set("Authorization", `Bearer ${sid}`);
   const res = await (method === "get" ? call : call.send({}));
-  if (MEME_LINKS.includes(url) && res.status === 404 && res.body.error === "Meme not found") return "no handler";
+  if (OVERHYPE_LINKS.includes(url) && res.status === 404 && res.body.error === "Overhype not found") return "no handler";
   return res.status === 404 && res.text.includes(`Cannot ${method.toUpperCase()} ${url.split("?")[0]}`) ? "no handler" : `a handler answered ${res.status}`;
 }
 
 describe("routes retired before launch", () => {
   it("tells a handler's own 404 from an address nothing answers", async () => {
-    assert.equal(await answer("get", "/api/memes/no-such-meme"), "a handler answered 404");
+    assert.equal(await answer("get", "/api/overhypes/no-such-overhype"), "a handler answered 404");
     assert.equal(await answer("get", "/api/no-such-route"), "no handler");
   });
 

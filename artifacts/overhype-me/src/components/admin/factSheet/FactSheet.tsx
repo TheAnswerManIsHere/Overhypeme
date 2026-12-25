@@ -223,7 +223,7 @@ function OverviewTab({ fact, hashtags }: { fact: FactSheetView; hashtags: Hashta
           <Field label="Approved comments" mono>{fact.commentCount}</Field>
           <Field label="All comments, any status" mono>{fact.usage.comments}</Field>
           <Field label="Shares" mono>{fact.shareCount}</Field>
-          <Field label="Member memes" mono>{fact.usage.memes}</Field>
+          <Field label="Member memes" mono>{fact.usage.overhypes}</Field>
           <Field label="Member AI Images" mono>{fact.usage.aiPictures}</Field>
         </Fields>
       </Group>
@@ -468,9 +468,9 @@ const ACTION_DONE: Record<FactLifecycleAction, string> = {
 export function attachedWords(fact: Pick<FactSheetView, "usage">): string | null {
   // usage counts every comment row, as the delete does, not the public
   // counter of approved comments (commentCount).
-  const { memes, aiPictures, comments } = fact.usage;
+  const { overhypes, aiPictures, comments } = fact.usage;
   const parts = [
-    memes ? `${memes} meme${memes === 1 ? "" : "s"}` : null,
+    overhypes ? `${overhypes} meme${overhypes === 1 ? "" : "s"}` : null,
     aiPictures ? `${aiPictures} AI Image${aiPictures === 1 ? "" : "s"}` : null,
     comments ? `${comments} comment${comments === 1 ? "" : "s"}` : null,
   ].filter((p): p is string => p != null);

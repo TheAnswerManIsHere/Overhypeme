@@ -15,7 +15,7 @@
  * image prompt is reduced to a short prompt-safe name (David's decision,
  * 2026-07-20 — "no reason to feed a full display name to an image model").
  * This is scoped to the image-prompt-GENERATION pipeline only — the
- * separately-composited meme caption (`memeComposite.ts`) keeps using the
+ * separately-composited Overhype caption (`overhypeComposite.ts`) keeps using the
  * full stored identity, untouched.
  *
  * The reduction is NOT a new bound on what users may store: the profile

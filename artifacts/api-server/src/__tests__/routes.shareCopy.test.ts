@@ -1,7 +1,7 @@
 /**
  * Phase-6 share-copy endpoint integration tests.
  *
- *   GET /api/share-copy/:memeId/:platform
+ *   GET /api/share-copy/:overhypeId/:platform
  *
  * Covers per-platform response shape, template variable substitution,
  * Twitter truncation, the auth gate, the 404/410 paths, and rate limiting.
@@ -14,7 +14,7 @@ import { randomUUID } from "node:crypto";
 import request from "supertest";
 
 import { db } from "@workspace/db";
-import { usersTable, factsTable, memesTable, adminConfigTable } from "@workspace/db/schema";
+import { usersTable, factsTable, overhypesTable, adminConfigTable } from "@workspace/db/schema";
 import { eq, like, inArray } from "drizzle-orm";
 import { insertLiveFact } from "@workspace/db/live-fact-fixture";
 import { buildPlaceholderFactEnrichment, buildPlaceholderGag } from "@workspace/api-zod";
@@ -45,17 +45,17 @@ async function insertFact(text: string): Promise<number> {
   return row.id;
 }
 
-async function insertMeme(args: {
+async function insertOverhype(args: {
   factId: number;
   createdById: string | null;
   slug: string;
   deleted?: boolean;
   renderedFactText?: string;
 }): Promise<void> {
-  await db.insert(memesTable).values({
+  await db.insert(overhypesTable).values({
     factId: args.factId,
     templateId: "action",
-    imageUrl: `/api/memes/${args.slug}/image`,
+    imageUrl: `/api/overhypes/${args.slug}/image`,
     permalinkSlug: args.slug,
     createdById: args.createdById,
     deletedAt: args.deleted ? new Date() : null,
@@ -70,9 +70,9 @@ async function cleanup() {
     .from(usersTable)
     .where(like(usersTable.id, `${PREFIX}%`));
   for (const u of users) {
-    await db.delete(memesTable).where(eq(memesTable.createdById, u.id));
+    await db.delete(overhypesTable).where(eq(overhypesTable.createdById, u.id));
   }
-  await db.delete(memesTable).where(like(memesTable.permalinkSlug, `${PREFIX}%`));
+  await db.delete(overhypesTable).where(like(overhypesTable.permalinkSlug, `${PREFIX}%`));
   await db.delete(usersTable).where(like(usersTable.id, `${PREFIX}%`));
   // Prefix-based cleanup catches both in-flight facts and orphans from a crashed run.
   const orphanFactIds = (await db
@@ -81,7 +81,7 @@ async function cleanup() {
     .where(like(factsTable.text, `${FACT_TEXT_PREFIX}%`)))
     .map((r) => r.id);
   if (orphanFactIds.length > 0) {
-    await db.delete(memesTable).where(inArray(memesTable.factId, orphanFactIds));
+    await db.delete(overhypesTable).where(inArray(overhypesTable.factId, orphanFactIds));
     await db.delete(factsTable).where(inArray(factsTable.id, orphanFactIds));
   }
   insertedFactIds.length = 0;
@@ -131,14 +131,14 @@ beforeEach(() => {
 
 // ── Tests ──────────────────────────────────────────────────────────────────
 
-describe("GET /api/share-copy/:memeId/:platform — signed out", () => {
-  // Anyone who can view a public meme may share it (launch Phase 6,
+describe("GET /api/share-copy/:overhypeId/:platform — signed out", () => {
+  // Anyone who can view a public Overhype may share it (launch Phase 6,
   // increment 2; Q13: yes). The privacy suite proves a hidden one stays 404.
-  it("answers a signed-out visitor for a public meme, and 404 for a missing one", async () => {
+  it("answers a signed-out visitor for a public Overhype, and 404 for a missing one", async () => {
     const creatorId = await createUser("Signed Out Share");
     const factId = await insertFact("signed out");
     const slug = `${PREFIX}anon1`;
-    await insertMeme({ factId, createdById: creatorId, slug, renderedFactText: "x" });
+    await insertOverhype({ factId, createdById: creatorId, slug, renderedFactText: "x" });
     const app = buildTestApp({ kind: "unauthenticated" }, shareCopyRouter);
     const ok = await request(app).get(`/api/share-copy/${slug}/twitter`);
     assert.equal(ok.status, 200);
@@ -147,38 +147,38 @@ describe("GET /api/share-copy/:memeId/:platform — signed out", () => {
   });
 });
 
-describe("GET /api/share-copy/:memeId/:platform — validation", () => {
+describe("GET /api/share-copy/:overhypeId/:platform — validation", () => {
   it("returns 400 for an unknown platform", async () => {
     const app = buildTestApp({ kind: "authenticated", userId: testerUserId }, shareCopyRouter);
     const res = await request(app).get(`/api/share-copy/anything/myspace`);
     assert.equal(res.status, 400);
   });
 
-  it("returns 404 for a slug that doesn't resolve to a meme", async () => {
+  it("returns 404 for a slug that doesn't resolve to an Overhype", async () => {
     const app = buildTestApp({ kind: "authenticated", userId: testerUserId }, shareCopyRouter);
     const res = await request(app).get(`/api/share-copy/${PREFIX}nope/twitter`);
     assert.equal(res.status, 404);
   });
 });
 
-describe("GET /api/share-copy/:memeId/twitter", () => {
+describe("GET /api/share-copy/:overhypeId/twitter", () => {
   it("returns text, hashtags, and a pre-built intentUrl", async () => {
     const creatorId = await createUser("Raena");
     const factId = await insertFact("a fact");
     const slug = `${PREFIX}tw01`;
-    await insertMeme({ factId, createdById: creatorId, slug, renderedFactText: "Raena fought a bear" });
+    await insertOverhype({ factId, createdById: creatorId, slug, renderedFactText: "Raena fought a bear" });
 
     const app = buildTestApp({ kind: "authenticated", userId: testerUserId }, shareCopyRouter);
     const res = await request(app).get(`/api/share-copy/${slug}/twitter`);
 
     assert.equal(res.status, 200);
     assert.equal(res.body.platform, "twitter");
-    assert.equal(res.body.url, `https://overhype.me/m/${slug}?s=1`);
+    assert.equal(res.body.url, `https://overhype.me/o/${slug}?s=1`);
     assert.equal(res.body.text, "Raena fought a bear");
     assert.deepEqual(res.body.hashtags, ["overhype", "legendsaremadeup"]);
     assert.match(res.body.intentUrl, /^https:\/\/twitter\.com\/intent\/tweet\?/);
     assert.match(res.body.intentUrl, /text=Raena\+fought\+a\+bear/);
-    assert.match(res.body.intentUrl, new RegExp(`url=${encodeURIComponent(`https://overhype.me/m/${slug}?s=1`).replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`));
+    assert.match(res.body.intentUrl, new RegExp(`url=${encodeURIComponent(`https://overhype.me/o/${slug}?s=1`).replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`));
     assert.match(res.body.intentUrl, /hashtags=overhype%2Clegendsaremadeup/);
   });
 
@@ -187,7 +187,7 @@ describe("GET /api/share-copy/:memeId/twitter", () => {
     const creatorId = await createUser("José O'Hara");
     const factId = await insertFact("a fact");
     const slug = `${PREFIX}tw02`;
-    await insertMeme({ factId, createdById: creatorId, slug, renderedFactText: "José O'Hara did it" });
+    await insertOverhype({ factId, createdById: creatorId, slug, renderedFactText: "José O'Hara did it" });
 
     const app = buildTestApp({ kind: "authenticated", userId: testerUserId }, shareCopyRouter);
     const res = await request(app).get(`/api/share-copy/${slug}/twitter`);
@@ -201,7 +201,7 @@ describe("GET /api/share-copy/:memeId/twitter", () => {
     const factId = await insertFact("a fact");
     const slug = `${PREFIX}tw03`;
     const long = "x".repeat(600);
-    await insertMeme({ factId, createdById: creatorId, slug, renderedFactText: long });
+    await insertOverhype({ factId, createdById: creatorId, slug, renderedFactText: long });
 
     const app = buildTestApp({ kind: "authenticated", userId: testerUserId }, shareCopyRouter);
     const res = await request(app).get(`/api/share-copy/${slug}/twitter`);
@@ -211,44 +211,44 @@ describe("GET /api/share-copy/:memeId/twitter", () => {
   });
 });
 
-describe("GET /api/share-copy/:memeId/web_share", () => {
+describe("GET /api/share-copy/:overhypeId/web_share", () => {
   it("returns title, text, and url", async () => {
     const creatorId = await createUser("David");
     const factId = await insertFact("a fact");
     const slug = `${PREFIX}ws01`;
-    await insertMeme({ factId, createdById: creatorId, slug, renderedFactText: "David fought a bear" });
+    await insertOverhype({ factId, createdById: creatorId, slug, renderedFactText: "David fought a bear" });
 
     const app = buildTestApp({ kind: "authenticated", userId: testerUserId }, shareCopyRouter);
     const res = await request(app).get(`/api/share-copy/${slug}/web_share`);
 
     assert.equal(res.status, 200);
     assert.equal(res.body.platform, "web_share");
-    assert.equal(res.body.url, `https://overhype.me/m/${slug}?s=1`);
+    assert.equal(res.body.url, `https://overhype.me/o/${slug}?s=1`);
     assert.equal(res.body.title, "David on overhype.me");
     assert.equal(res.body.text, "David fought a bear");
   });
 });
 
-describe("GET /api/share-copy/:memeId/copy_link", () => {
+describe("GET /api/share-copy/:overhypeId/copy_link", () => {
   it("returns just the absolute permalink", async () => {
     const creatorId = await createUser("Raena");
     const factId = await insertFact("a fact");
     const slug = `${PREFIX}cl01`;
-    await insertMeme({ factId, createdById: creatorId, slug, renderedFactText: "Raena fought a bear" });
+    await insertOverhype({ factId, createdById: creatorId, slug, renderedFactText: "Raena fought a bear" });
 
     const app = buildTestApp({ kind: "authenticated", userId: testerUserId }, shareCopyRouter);
     const res = await request(app).get(`/api/share-copy/${slug}/copy_link`);
     assert.equal(res.status, 200);
-    assert.deepEqual(res.body, { platform: "copy_link", url: `https://overhype.me/m/${slug}?s=1` });
+    assert.deepEqual(res.body, { platform: "copy_link", url: `https://overhype.me/o/${slug}?s=1` });
   });
 });
 
-describe("GET /api/share-copy/:memeId/email", () => {
+describe("GET /api/share-copy/:overhypeId/email", () => {
   it("returns subject, body, and a pre-built mailto: intentUrl", async () => {
     const creatorId = await createUser("David");
     const factId = await insertFact("a fact");
     const slug = `${PREFIX}em01`;
-    await insertMeme({ factId, createdById: creatorId, slug, renderedFactText: "David fought a bear" });
+    await insertOverhype({ factId, createdById: creatorId, slug, renderedFactText: "David fought a bear" });
 
     const app = buildTestApp({ kind: "authenticated", userId: testerUserId }, shareCopyRouter);
     const res = await request(app).get(`/api/share-copy/${slug}/email`);
@@ -257,7 +257,7 @@ describe("GET /api/share-copy/:memeId/email", () => {
     assert.equal(res.body.platform, "email");
     assert.equal(res.body.subject, "An Overhype of David on overhype.me");
     assert.ok(res.body.body.startsWith("David thought you"));
-    assert.ok(res.body.body.includes(`https://overhype.me/m/${slug}`));
+    assert.ok(res.body.body.includes(`https://overhype.me/o/${slug}`));
     assert.ok(res.body.body.includes("legends are made up"));
     assert.match(res.body.intentUrl, /^mailto:\?/);
     // mailto: bodies must use %20, not + — Outlook renders the + literally.
@@ -266,12 +266,12 @@ describe("GET /api/share-copy/:memeId/email", () => {
   });
 });
 
-describe("GET /api/share-copy/:memeId/:platform — 410 soft-deleted", () => {
-  it("returns 410 when the meme has been removed", async () => {
+describe("GET /api/share-copy/:overhypeId/:platform — 410 soft-deleted", () => {
+  it("returns 410 when the Overhype has been removed", async () => {
     const creatorId = await createUser("Raena");
     const factId = await insertFact("a fact");
     const slug = `${PREFIX}gone01`;
-    await insertMeme({ factId, createdById: creatorId, slug, deleted: true, renderedFactText: "x" });
+    await insertOverhype({ factId, createdById: creatorId, slug, deleted: true, renderedFactText: "x" });
 
     const app = buildTestApp({ kind: "authenticated", userId: testerUserId }, shareCopyRouter);
     const res = await request(app).get(`/api/share-copy/${slug}/twitter`);
@@ -279,12 +279,12 @@ describe("GET /api/share-copy/:memeId/:platform — 410 soft-deleted", () => {
   });
 });
 
-describe("GET /api/share-copy/:memeId/:platform — rate limit", () => {
+describe("GET /api/share-copy/:overhypeId/:platform — rate limit", () => {
   it("returns 429 after exceeding 60 requests in the window", async () => {
     const creatorId = await createUser("David");
     const factId = await insertFact("a fact");
     const slug = `${PREFIX}rl01`;
-    await insertMeme({ factId, createdById: creatorId, slug, renderedFactText: "David fought a bear" });
+    await insertOverhype({ factId, createdById: creatorId, slug, renderedFactText: "David fought a bear" });
 
     const app = buildTestApp({ kind: "authenticated", userId: testerUserId }, shareCopyRouter);
     // Exhaust the bucket (the limit is 60). Fire 60 then expect the 61st to 429.

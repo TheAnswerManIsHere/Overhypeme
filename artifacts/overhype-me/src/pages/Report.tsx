@@ -109,7 +109,7 @@ export default function Report() {
   async function submit(e: FormEvent) {
     e.preventDefault();
     setError(null);
-    if (!target) { setError("Paste the link to the meme, AI Image, fact or photo."); return; }
+    if (!target) { setError("Paste the link to the Overhype, AI Image, fact or photo."); return; }
     if (!category) { setError("Choose what is wrong with it."); return; }
     // Text kept from another category can be longer than this one takes (Codex, PR #1517 round 8).
     const limit = reportDetailsLimit(category);
@@ -171,8 +171,8 @@ export default function Report() {
         <WritingElsewhereNote />
         <label className="block space-y-1">
           <span className="text-sm font-medium">Link to what you're reporting</span>
-          <Input value={link} onChange={(e) => setLink(e.target.value)} placeholder="https://overhype.me/m/…" aria-invalid={link !== "" && !target} />
-          {link !== "" && !target && <span className="text-xs text-destructive">That isn't a link to a meme, AI Image, fact or photo here.</span>}
+          <Input value={link} onChange={(e) => setLink(e.target.value)} placeholder="https://overhype.me/o/…" aria-invalid={link !== "" && !target} />
+          {link !== "" && !target && <span className="text-xs text-destructive">That isn't a link to an Overhype, AI Image, fact or photo here.</span>}
         </label>
 
         <fieldset className="space-y-2">

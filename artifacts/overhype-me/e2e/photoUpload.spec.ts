@@ -11,7 +11,7 @@
  * fixture (`artifacts/api-server/scripts/fixtures/ai-baseline/photo.jpg`): the
  * recording was made from those exact bytes, so the replayed request matches.
  * Upload goes through the same endpoint and the same browser credentials the
- * meme builder uses; reads go through the real access layer (`objectAccess.ts`).
+ * Overhype builder uses; reads go through the real access layer (`objectAccess.ts`).
  *
  * It runs on every pull request, in the `screens-pages` shard, on the
  * acceptance launcher's server (Issue #1971).
@@ -33,7 +33,7 @@ const FIXTURE_PHOTO = fs
 /** This photo's address in the page, whole or as one of its screen-size copies (`?size=thumb`). */
 const addressOf = (objectPath: string) => new RegExp(`^/api/storage${objectPath.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(\\?size=[a-z]+)?$`);
 
-/** Upload the baseline fixture photo from the page, as the meme builder does. */
+/** Upload the baseline fixture photo from the page, as the Overhype builder does. */
 async function uploadFixturePhoto(page: Page): Promise<{ status: number; body: Record<string, unknown> }> {
   const csrf = await csrfToken(page);
   // The member's photo confirmation, carried as the page's own upload does (launch Phase 14, increment 5).
@@ -41,7 +41,7 @@ async function uploadFixturePhoto(page: Page): Promise<{ status: number; body: R
   return page.evaluate(
     async ({ csrf, photo, confirmation, header }) => {
       const bytes = Uint8Array.from(atob(photo), (c) => c.charCodeAt(0));
-      const response = await fetch("/api/storage/upload-meme", {
+      const response = await fetch("/api/storage/upload-overhype", {
         method: "POST",
         credentials: "include",
         headers: { "Content-Type": "image/jpeg", "X-CSRF-Token": csrf, [header]: confirmation },

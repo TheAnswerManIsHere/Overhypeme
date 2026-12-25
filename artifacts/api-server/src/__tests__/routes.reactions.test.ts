@@ -13,10 +13,10 @@
  *   - a departed member with several emoji still counts each emotion and is
  *     one person through a later recount; two departed members are two;
  *   - neither the 👎 count nor Wilson reaches a public fact response;
- *   - an item the person may not view cannot be reacted to (the meme and
+ *   - an item the person may not view cannot be reacted to (the Overhype and
  *     AI Image cases are rows of phase6.privacyRule.test.ts);
  *   - an invalid body or target is refused, and a signed-out caller is 401;
- *   - nobody reacts to their own fact, meme, AI Image or comment (Phase 17,
+ *   - nobody reacts to their own fact, Overhype, AI Image or comment (Phase 17,
  *     increment 3; F53, Q57: 1): the write is refused with OWN_CONTENT and
  *     nothing is stored or heated; a fact with no submitter takes reactions;
  *     every item response says whether the viewer owns it (`viewerOwns`).
@@ -31,15 +31,16 @@ import request from "supertest";
 import { db } from "@workspace/db";
 import { insertLiveFact } from "@workspace/db/live-fact-fixture";
 import { buildPlaceholderFactEnrichment, buildPlaceholderGag } from "@workspace/api-zod";
-import { activityFeedTable, usersTable, factsTable, commentsTable, memesTable, reactionsTable, heatEventsTable, userAiImagesTable, imagePromptAttemptsTable } from "@workspace/db/schema";
+import { activityFeedTable, usersTable, factsTable, commentsTable, overhypesTable, reactionsTable, heatEventsTable, userAiImagesTable, imagePromptAttemptsTable } from "@workspace/db/schema";
 import { and, eq, inArray, like, sql } from "drizzle-orm";
 
 import reactionsRouter from "../routes/reactions.js";
 import factsRouter from "../routes/facts.js";
-import memesRouter from "../routes/memes.js";
+import overhypesRouter from "../routes/overhypes.js";
 import { authMiddleware } from "../middlewares/authMiddleware.js";
 import { createSession, type SessionData } from "../lib/auth.js";
 import { computeWilsonScore, refreshTargetCounts } from "../lib/reactions.js";
+import { reactAt } from "./helpers/reactAt.js";
 
 const PREFIX = "t_reactions_";
 const factIds: number[] = [];
@@ -48,7 +49,7 @@ function makeApp(): Express {
   const app = express();
   app.use(express.json());
   app.use(authMiddleware);
-  app.use(reactionsRouter, factsRouter, memesRouter);
+  app.use(reactionsRouter, factsRouter, overhypesRouter);
   return app;
 }
 
@@ -65,17 +66,17 @@ async function fact(): Promise<number> {
   return row.id;
 }
 
-async function meme(factId: number, ownerId: string): Promise<number> {
+async function overhype(factId: number, ownerId: string): Promise<number> {
   const slug = randomUUID().replace(/-/g, "").slice(0, 10);
-  const [m] = await db.insert(memesTable).values({
+  const [m] = await db.insert(overhypesTable).values({
     factId, templateId: "photo_upload", renderedFactText: "t", createdById: ownerId,
-    permalinkSlug: slug, imageUrl: `/api/memes/${slug}/image`, isPublic: true,
-  }).returning({ id: memesTable.id });
+    permalinkSlug: slug, imageUrl: `/api/overhypes/${slug}/image`, isPublic: true,
+  }).returning({ id: overhypesTable.id });
   return m!.id;
 }
 
 const toggle = (app: Express, bearer: string, type: string, id: number, reaction: unknown, on: unknown = true) =>
-  request(app).put(`/reactions/${type}/${id}`).set("authorization", `Bearer ${bearer}`).send({ reaction, on });
+  request(app).put(reactAt(type, id)).set("authorization", `Bearer ${bearer}`).send({ reaction, on });
 
 const ZERO = { like: 0, fire: 0, laugh: 0, love: 0, mindblown: 0 };
 const FIVE = ["like", "fire", "laugh", "love", "mindblown"] as const;
@@ -108,18 +109,29 @@ describe("routes.reactions", () => {
 before(cleanup);
 after(cleanup);
 
-describe("PUT /reactions/:targetType/:targetId", () => {
+describe("PUT /reactions/:target/:targetId", () => {
   it("refuses a signed-out caller, an unknown reaction, a missing switch and an unknown target type", async () => {
     const app = makeApp();
     const m = await member();
     const f = await fact();
-    assert.equal((await request(app).put(`/reactions/fact/${f}`).send({ reaction: "like", on: true })).status, 401);
+    assert.equal((await request(app).put(`/reactions/facts/${f}`).send({ reaction: "like", on: true })).status, 401);
     assert.equal((await toggle(app, m.bearer, "fact", f, "heart")).status, 400, "the retired heart is not a reaction");
     assert.equal((await toggle(app, m.bearer, "fact", f, "up")).status, 400, "nor is up");
     assert.equal((await toggle(app, m.bearer, "fact", f, null)).status, 400, "the old clear-all is gone");
-    assert.equal((await request(app).put(`/reactions/fact/${f}`).set("authorization", `Bearer ${m.bearer}`).send({ reaction: "like" })).status, 400, "on is required");
+    assert.equal((await request(app).put(`/reactions/facts/${f}`).set("authorization", `Bearer ${m.bearer}`).send({ reaction: "like" })).status, 400, "on is required");
     assert.equal((await toggle(app, m.bearer, "video", f, "like")).status, 400);
     assert.equal((await toggle(app, m.bearer, "fact", 0, "like")).status, 400);
+  });
+
+  it("refuses a request that names a stored kind, as a page from before the rename does: \"overhype\" meant the bare picture then (MNC-3)", async () => {
+    const app = makeApp();
+    const m = await member();
+    const f = await fact();
+    for (const stale of ["fact", "meme", "overhype", "ai_image", "comment"]) {
+      const res = await request(app).put(`/reactions/${stale}/${f}`).set("authorization", `Bearer ${m.bearer}`).send({ reaction: "like", on: true });
+      assert.equal(res.status, 400, stale);
+    }
+    assert.equal((await db.select().from(reactionsTable).where(eq(reactionsTable.userId, m.id))).length, 0);
   });
 
   it("each reaction toggles by itself, repeats change nothing, and the response is the whole set", async () => {
@@ -177,14 +189,14 @@ describe("PUT /reactions/:targetType/:targetId", () => {
     const enthusiast = await member();
     const [a, b] = [await member(), await member()];
 
-    // Two facts and two memes on one fact: one item gets one person with all
+    // Two facts and two Overhypes on one fact: one item gets one person with all
     // five, the other two people with one each.
     const fOne = await fact(), fTwo = await fact();
     const host = await fact();
-    const mOne = await meme(host, owner.id), mTwo = await meme(host, owner.id);
+    const mOne = await overhype(host, owner.id), mTwo = await overhype(host, owner.id);
     const [cOne] = await db.insert(commentsTable).values({ factId: host, authorId: owner.id, text: `${PREFIX}one`, status: "approved" }).returning({ id: commentsTable.id });
     const [cTwo] = await db.insert(commentsTable).values({ factId: host, authorId: owner.id, text: `${PREFIX}two`, status: "approved" }).returning({ id: commentsTable.id });
-    for (const [type, one, two] of [["fact", fOne, fTwo], ["meme", mOne, mTwo], ["comment", cOne!.id, cTwo!.id]] as const) {
+    for (const [type, one, two] of [["fact", fOne, fTwo], ["overhype", mOne, mTwo], ["comment", cOne!.id, cTwo!.id]] as const) {
       for (const k of FIVE) assert.equal((await toggle(app, enthusiast.bearer, type, one, k)).status, 200);
       await toggle(app, a.bearer, type, two, "like");
       await toggle(app, b.bearer, type, two, "fire");
@@ -201,15 +213,15 @@ describe("PUT /reactions/:targetType/:targetId", () => {
 
     const credits = await db.select().from(heatEventsTable).where(and(eq(heatEventsTable.userId, enthusiast.id), eq(heatEventsTable.kind, "reaction")));
     assert.equal(credits.filter((e) => e.factId === fOne).length, 1, "one heat credit for five emotions on a fact");
-    assert.equal(credits.filter((e) => e.itemKind === "meme" && e.itemId === mOne).length, 1, "and on a meme");
+    assert.equal(credits.filter((e) => e.itemKind === "overhype" && e.itemId === mOne).length, 1, "and on an Overhype");
 
-    const [memeOne] = await db.select().from(memesTable).where(eq(memesTable.id, mOne));
-    assert.equal(memeOne!.reactionTotal, 5);
-    assert.equal(memeOne!.reactionPeople, 1);
-    const memes = await request(app).get(`/facts/${host}/memes?sort=top`);
-    assert.equal(memes.status, 200);
-    const memeOrder = (memes.body.memes as { id: number }[]).map((x) => x.id).filter((id) => id === mOne || id === mTwo);
-    assert.deepEqual(memeOrder, [mTwo, mOne], "two people outrank five emotions from one in the meme top sort");
+    const [overhypeOne] = await db.select().from(overhypesTable).where(eq(overhypesTable.id, mOne));
+    assert.equal(overhypeOne!.reactionTotal, 5);
+    assert.equal(overhypeOne!.reactionPeople, 1);
+    const overhypes = await request(app).get(`/facts/${host}/overhypes?sort=top`);
+    assert.equal(overhypes.status, 200);
+    const overhypeOrder = (overhypes.body.overhypes as { id: number }[]).map((x) => x.id).filter((id) => id === mOne || id === mTwo);
+    assert.deepEqual(overhypeOrder, [mTwo, mOne], "two people outrank five emotions from one in the Overhype top sort");
 
     const comments = await request(app).get(`/facts/${host}/comments?sort=top`);
     assert.equal(comments.status, 200);
@@ -280,13 +292,13 @@ describe("PUT /reactions/:targetType/:targetId", () => {
     assert.equal(c!.reactionPeople, 1);
   });
 
-  it("nobody reacts to their own fact, meme, AI Image or comment; an ownerless fact takes reactions; responses say who owns", async () => {
+  it("nobody reacts to their own fact, Overhype, AI Image or comment; an ownerless fact takes reactions; responses say who owns", async () => {
     const app = makeApp();
     const owner = await member();
     const other = await member();
     const f = await fact();
     await db.update(factsTable).set({ submittedById: owner.id }).where(eq(factsTable.id, f));
-    const m = await meme(f, owner.id);
+    const m = await overhype(f, owner.id);
     const [c] = await db.insert(commentsTable).values({ factId: f, authorId: owner.id, text: `${PREFIX}mine`, status: "approved" }).returning({ id: commentsTable.id });
     const slug = randomUUID().replace(/-/g, "").slice(0, 10);
     const [attempt] = await db.insert(imagePromptAttemptsTable).values({
@@ -301,7 +313,7 @@ describe("PUT /reactions/:targetType/:targetId", () => {
       attemptId: attempt!.id, permalinkSlug: slug, isPublic: true,
     }).returning({ id: userAiImagesTable.id });
 
-    for (const [type, id] of [["fact", f], ["meme", m], ["ai_image", o!.id], ["comment", c!.id]] as const) {
+    for (const [type, id] of [["fact", f], ["overhype", m], ["ai_image", o!.id], ["comment", c!.id]] as const) {
       for (const r of ["like", "dislike"]) {
         const refused = await toggle(app, owner.bearer, type, id, r);
         assert.equal(refused.status, 403, `${type} ${r}: refused to its owner`);
@@ -324,9 +336,9 @@ describe("PUT /reactions/:targetType/:targetId", () => {
     assert.equal((await factFor(owner.bearer)).viewerOwns, true, "the submitter owns the fact");
     assert.equal((await factFor(other.bearer)).viewerOwns, false);
     assert.equal((await factFor()).viewerOwns, false, "signed out owns nothing");
-    const memeFor = async (bearer?: string) => (await authed(`/memes/${(await db.select().from(memesTable).where(eq(memesTable.id, m)))[0]!.permalinkSlug}`, bearer)).body;
-    assert.equal((await memeFor(owner.bearer)).viewerOwns, true, "the maker owns the meme");
-    assert.equal((await memeFor(other.bearer)).viewerOwns, false);
+    const overhypeFor = async (bearer?: string) => (await authed(`/overhypes/${(await db.select().from(overhypesTable).where(eq(overhypesTable.id, m)))[0]!.permalinkSlug}`, bearer)).body;
+    assert.equal((await overhypeFor(owner.bearer)).viewerOwns, true, "the maker owns the Overhype");
+    assert.equal((await overhypeFor(other.bearer)).viewerOwns, false);
     const commentsFor = async (bearer?: string) => (await authed(`/facts/${f}/comments`, bearer)).body.comments.find((x: { id: number }) => x.id === c!.id);
     assert.equal((await commentsFor(owner.bearer)).viewerOwns, true, "the author owns the comment");
     assert.equal((await commentsFor(other.bearer)).viewerOwns, false);

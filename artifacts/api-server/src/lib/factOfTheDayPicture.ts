@@ -11,7 +11,7 @@ import { and, desc, eq, inArray, isNotNull } from "drizzle-orm";
 import { db, imagePromptAttemptsTable, imageProvenanceTable, userAiImagesTable } from "@workspace/db";
 import { exampleFaceMaskSchema } from "@workspace/api-zod";
 import { drawCutout, LABEL_FONT_FAMILY, type CutoutContext, type CutoutMask } from "@workspace/api-zod/faceCutout";
-import { publiclyListable } from "./memeVisibility";
+import { publiclyListable } from "./overhypeVisibility";
 import { showsTheirMaker } from "./heroPictures";
 import { MEMBER_PICTURE_IMAGE_TYPE } from "./memberPictures/settlement";
 import { loadAiImage } from "./aiImages";
@@ -20,7 +20,7 @@ import { loadFaceMasks } from "./exampleFaceMasks";
 import { ObjectNotFoundError, ObjectStorageService } from "./objectStorage";
 import { logger } from "./logger";
 import { finishAndStore, SYSTEM_ACTOR, type ProvenanceActor } from "./provenance/records";
-import { loadBackgroundImage } from "./memeGenerator";
+import { loadBackgroundImage } from "./overhypeGenerator";
 
 type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
@@ -154,7 +154,7 @@ function outputSize(naturalW: number, naturalH: number): { w: number; h: number;
  * label's fitting depend on them).
  */
 async function drawCutoutPicture(source: Buffer, mask: CutoutMask): Promise<Buffer> {
-  // The meme renderer's decode: a picture the canvas decoder refuses though it is a valid image
+  // The Overhype renderer's decode: a picture the canvas decoder refuses though it is a valid image
   // (a GPT Image PNG's C2PA manifest embeds an SVG icon, which the decoder sniffs as SVG) goes through sharp.
   return drawCutoutCanvas(await loadBackgroundImage(source), mask).encode("jpeg", 85);
 }

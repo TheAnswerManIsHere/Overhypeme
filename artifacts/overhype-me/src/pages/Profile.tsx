@@ -411,7 +411,7 @@ export default function Profile() {
         <ProfileGroup id={PROFILE_SECTIONS.you} title="You">
           {/* ── Identity-first card ─────────────────────────────────────
               The profile photo + display name are the user's reusable
-              identity asset. Every photo meme reuses them, so prompt the user to set them up the moment
+              identity asset. Every photo Overhype reuses them, so prompt the user to set them up the moment
               they land here. Free for everyone — no upgrade gate. This card is
               Profile's only ask for a photo: a separate "Add a real photo of
               you" banner above it asked the same thing twice (David, 2026-11-24). */}

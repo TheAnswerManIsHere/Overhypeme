@@ -51,10 +51,10 @@ docs/                this documentation
   [`public-site-and-sharing.md`](./public-site-and-sharing.md#profiles-and-library--the-self-view-split)),
   `ActivityFeed.tsx`, fact detail + comments. (Merch, `WearIt.tsx`, went in
   launch Phase 4; ledger [`docs/retired/README.md`](../retired/README.md).) The
-  meme builder lives under
-  `artifacts/overhype-me/src/components/meme-builder/` (not `pages/`): the
-  wizard in `meme-builder/wizard/`, the only builder. The meme page's "make
-  this about me" opens it on the fact's `/facts/:id/meme` route; the meme
+  Overhype builder lives under
+  `artifacts/overhype-me/src/components/overhype-builder/` (not `pages/`): the
+  wizard in `overhype-builder/wizard/`, the only builder. The Overhype page's "make
+  this about me" opens it on the fact's `/facts/:id/overhype` route; the Overhype
   page's own remix builder (`MemeBuilder.tsx` in `BuilderOverlay.tsx`) was
   deleted for #851. The legacy studio that sat beside them was deleted in
   launch Phase 4
@@ -71,7 +71,7 @@ docs/                this documentation
   (async-status reference, [`overlay-declarations.md`](./overlay-declarations.md)).
 - Prefer the generated React Query hooks (`lib/api-client-react`) for API calls.
   Note this is **not** universal: many surfaces (admin prompt-preview/moderation
-  hooks, the meme builder flows) intentionally use hand-written `fetch`.
+  hooks, the Overhype builder flows) intentionally use hand-written `fetch`.
   Match the local surface — don't do unrelated client refactors to "fix" this.
 
 ## Backend services and routes
@@ -571,7 +571,7 @@ deliberately excludes them and points here instead.
 - Two **separate** moderation systems: content-quality review
   (`pending_reviews` + workflow stages — see
   [`moderation-workflow.md`](./moderation-workflow.md)) and legal/safety
-  moderation (`quarantined_memes`/`ncmec_reports`/`ncmec_safety_audit_log`,
+  moderation (`quarantined_overhypes`/`ncmec_reports`/`ncmec_safety_audit_log`,
   `lib/moderation/` — see
   [`legal-safety-moderation.md`](./legal-safety-moderation.md), which owns
   the detail and states which specifics are deliberately unpublished). The
@@ -581,7 +581,7 @@ deliberately excludes them and points here instead.
   see [`current-roadmap.md`](./current-roadmap.md#in-progress-slices));
   `submitNcmecReport()` remains a stub (DB row + admin email, no live filing)
   until the worker and reconciler land in later phases, and both filing
-  switches are seeded off. Note `quarantined_memes` has **no
+  switches are seeded off. Note `quarantined_overhypes` has **no
   application or UI read path** — nothing displays it (the only reader is
   migration 0097's linkage trigger, which validates and backfills
   `quarantine_id` on report inserts; schema work must not miss that
@@ -610,7 +610,7 @@ deliberately excludes them and points here instead.
     Replit connector): read-only. It counts the facts toward Seed's 50. A
     fact counts when it is live, its submitter joined through a roster
     invite and is not an admin, every offered gag's male example is
-    approved, and it has a meme that is not deleted. Each roster member's
+    approved, and it has an Overhype that is not deleted. Each roster member's
     fact that does not yet count is listed with what it lacks. The roster
     lives on the workstream issue, never in the database.
 

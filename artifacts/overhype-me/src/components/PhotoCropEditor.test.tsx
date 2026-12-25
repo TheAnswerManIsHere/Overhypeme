@@ -40,9 +40,9 @@ describe("PhotoCropEditor guidance", () => {
     expect(screen.getByText(/the whole square is saved/i)).toBeTruthy();
   });
 
-  it("names both uses of the square: AI Images and memes (Issue #2002)", () => {
+  it("names both uses of the square: AI Images and Overhypes (Issue #2002)", () => {
     renderEditor();
-    expect(screen.getByText(/AI Images and memes use the square/)).toBeTruthy();
+    expect(screen.getByText(/AI Images and Overhypes use the square/)).toBeTruthy();
   });
 
   it("never claims the circle alone is what is saved", () => {

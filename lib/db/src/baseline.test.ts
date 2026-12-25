@@ -42,6 +42,7 @@ import pg from "pg";
 import * as schema from "./schema/index.js";
 import { catalogFingerprint, executableDumpText, fingerprintDiff, readBaselineMeta } from "./baseline.js";
 import { applyMigrations, getMigrationsFolder } from "./migrate.js";
+import { runMigrationSql } from "./testing/migrationScratch.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const REFERENCE_SCHEMA = path.resolve(here, "../baseline-reference/dev-schema.sql");
@@ -259,6 +260,9 @@ describe("schema baseline", { concurrency: false }, () => {
         const cutoff = tags.indexOf(readBaselineMeta(getMigrationsFolder())!.cutoffTag);
         const { entries } = JSON.parse(fs.readFileSync(path.join(getMigrationsFolder(), "meta/_journal.json"), "utf8"));
         const cutoffWhen = entries[cutoff].when as number;
+        // The migrations between the cutoff and 0254 name what 0254 renamed, so the schema goes back to those names first:
+        // the replay then runs on both sides of the rename.
+        await runMigrationSql(c, fs.readFileSync(path.join(getMigrationsFolder(), "reverse/0254_overhype_kind.sql"), "utf8"));
         await c.query("DELETE FROM drizzle.__drizzle_migrations WHERE created_at > $1", [cutoffWhen]);
         await applyMigrations(c);
         assert.equal(await ledgerCount(c), journalLength(), "every replayed migration recorded");

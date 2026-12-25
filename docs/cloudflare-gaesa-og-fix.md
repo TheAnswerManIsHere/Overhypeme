@@ -14,7 +14,7 @@ via: 1.1 google
 ```
 
 This applies to **every** response — API routes, static assets, OG shells,
-meme images, everything.  There is no app-level code change that can suppress
+Overhype images, everything.  There is no app-level code change that can suppress
 it; the header is added after Express finishes writing its response, at the
 network infrastructure layer.
 
@@ -25,7 +25,7 @@ our `Cache-Control: public, max-age=3600, s-maxage=86400` with
 
 Twitter/X's card crawler refuses to render a large image card for any
 `og:image` URL that responds with `Set-Cookie` or `Cache-Control: private`.
-The result: every share shows a small link card instead of the large meme image.
+The result: every share shows a small link card instead of the large Overhype image.
 
 ---
 
@@ -46,7 +46,7 @@ the existing CF Worker for this site.
 ## Fix — Cloudflare Worker (already implemented)
 
 The existing Worker at [`cloudflare/og-router/`](../cloudflare/og-router) was
-extended to also intercept `/api/memes/*/image` and `/api/og/*`.  It fetches
+extended to also intercept `/api/overhypes/*/image` and `/api/og/*`.  It fetches
 the origin response and rebuilds the `Response` object with `Set-Cookie`
 removed and a clean `Cache-Control: public, max-age=3600, s-maxage=86400`,
 which lets Cloudflare edge-cache the response normally.
@@ -54,7 +54,7 @@ which lets Cloudflare edge-cache the response normally.
 The relevant bits in `cloudflare/og-router/src/index.ts`:
 
 ```ts
-const STRIP_COOKIE_RE = /^\/api\/(memes\/[^/]+\/image|og(\/|$))/;
+const STRIP_COOKIE_RE = /^\/api\/(overhypes\/[^/]+\/image|og(\/|$))/;
 
 async function fetchAndStripCookies(request: Request): Promise<Response> {
   const originResponse = await fetch(request);

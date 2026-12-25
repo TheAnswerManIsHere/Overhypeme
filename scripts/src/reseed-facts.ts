@@ -11,7 +11,7 @@
 import { db } from "@workspace/db";
 import {
   factsTable, hashtagsTable, factHashtagsTable,
-  commentsTable, memesTable, externalLinksTable, pendingReviewsTable,
+  commentsTable, overhypesTable, externalLinksTable, pendingReviewsTable,
 } from "@workspace/db/schema";
 import { sql, eq } from "drizzle-orm";
 import { buildPlaceholderFactEnrichment, buildPlaceholderGag } from "@workspace/api-zod";
@@ -97,8 +97,8 @@ console.log("Starting facts reseed…");
 // Order matters: children before parents to satisfy FK constraints
 await db.delete(commentsTable);
 console.log("  ✓ Cleared comments");
-await db.delete(memesTable);
-console.log("  ✓ Cleared memes");
+await db.delete(overhypesTable);
+console.log("  ✓ Cleared Overhypes");
 await db.delete(externalLinksTable);
 console.log("  ✓ Cleared external_links");
 // Nullify pending_reviews FK references to facts before deleting facts

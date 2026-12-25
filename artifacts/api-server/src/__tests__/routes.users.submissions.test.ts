@@ -196,7 +196,7 @@ describe("GET /users/me/submissions — refusals", () => {
   it("refuses an unknown type or status", async () => {
     const { bearer } = await createUser();
     const app = makeApp();
-    assert.equal((await request(app).get("/users/me/submissions?type=memes&status=review").set("authorization", bearer)).status, 400);
+    assert.equal((await request(app).get("/users/me/submissions?type=overhypes&status=review").set("authorization", bearer)).status, 400);
     assert.equal((await request(app).get("/users/me/submissions?type=facts&status=pending").set("authorization", bearer)).status, 400);
   });
 });

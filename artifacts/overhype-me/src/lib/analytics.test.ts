@@ -65,7 +65,7 @@ describe("addresses leave as route patterns", () => {
   it("drops the query, the fragment and every dynamic segment", () => {
     expect(routePattern("/facts/7?displayName=Raena&pronouns=she%2Fher#x")).toBe("/facts/:id");
     expect(routePattern("/facts/7/comments")).toBe("/facts/:id/:sub");
-    expect(routePattern("/m/raena-is-great")).toBe("/m/:slug");
+    expect(routePattern("/o/raena-is-great")).toBe("/o/:slug");
     expect(routePattern("/search?q=Raena")).toBe("/search");
     expect(routePattern("/reset-password?token=secret")).toBe("/reset-password");
     expect(routePattern("/privacy")).toBe("/privacy");
@@ -398,13 +398,13 @@ describe("what PostHog adds by itself is scrubbed before sending", () => {
     vi.stubEnv("VITE_POSTHOG_KEY", "phc_test123");
     startAnalytics();
     await flush();
-    page("/m/raena-is-great");
+    page("/o/raena-is-great");
     const out = scrubPosthogEvent({
       uuid: "u",
       event: "submit",
       properties: {
-        $current_url: "https://overhype.me/m/raena-is-great?displayName=Raena",
-        $pathname: "/m/raena-is-great",
+        $current_url: "https://overhype.me/o/raena-is-great?displayName=Raena",
+        $pathname: "/o/raena-is-great",
         $referrer: "https://overhype.me/search?q=Raena",
         $title: "Raena is great",
         $elements_chain: "a:text=\"Raena\"",
@@ -417,7 +417,7 @@ describe("what PostHog adds by itself is scrubbed before sending", () => {
     } as never)!;
     const text = JSON.stringify(out);
     expect(text).not.toContain("Raena");
-    expect(out.properties.$current_url).toBe(`${window.location.origin}/m/:slug`);
+    expect(out.properties.$current_url).toBe(`${window.location.origin}/o/:slug`);
     expect(out.properties.$browser).toBe("Chrome");
     expect(out.properties.$session_entry_pathname).toBe("/facts/:id");
     expect(out.properties.some_future_url).toBe("https://elsewhere.example");

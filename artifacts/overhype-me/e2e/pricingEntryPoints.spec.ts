@@ -97,7 +97,7 @@ test("the header holds the chip beside its neighbours on the narrowest phone and
     await page.setViewportSize({ width, height: 800 });
     const nav = page.locator("nav").first();
     await expectSideBySide([
-      nav.getByPlaceholder("Search facts, creators, tags, memes…"),
+      nav.getByPlaceholder("Search facts, creators, tags, Overhypes…"),
       chip(page),
       nav.getByRole("button", { name: "Open your profile" }),
     ], width);

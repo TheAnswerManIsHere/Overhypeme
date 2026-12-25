@@ -11,7 +11,7 @@ export default function AccountSuspended() {
   const signOut = useSignOut();
   return (
     <AccountStateShell title="This account is suspended">
-      <p className="text-muted-foreground text-sm">While it is suspended you can't sign in, post, vote or make memes.</p>
+      <p className="text-muted-foreground text-sm">While it is suspended you can't sign in, post, vote or make Overhypes.</p>
       <p className="text-sm text-muted-foreground">
         Think this is a mistake? <Link href="/support?category=account" className="underline hover:text-primary" data-testid="suspended-support">Contact support</Link>.
       </p>

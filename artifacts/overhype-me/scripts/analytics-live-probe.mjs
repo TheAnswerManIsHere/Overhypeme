@@ -19,7 +19,7 @@ const NAME = "Zebulonia";
 const WORD = "Quixotic";
 // Our funnel events, plus `user_engagement`: GA4's base engagement-time ping,
 // sent with the same scrubbed page fields, not an enhanced-measurement event.
-const OUR_GA_EVENTS = new Set(["page_view", "user_engagement", "personalise", "sign_up", "verify", "submit", "meme_made", "share", "purchase"]);
+const OUR_GA_EVENTS = new Set(["page_view", "user_engagement", "personalise", "sign_up", "verify", "submit", "overhype_made", "share", "purchase"]);
 
 const gaHits = [];
 const phBodies = [];

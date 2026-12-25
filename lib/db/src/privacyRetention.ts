@@ -160,7 +160,7 @@ export const PRIVACY_RETENTION_ROWS: readonly PrivacyRetentionRow[] = [
   {
     information: "Photos, memes and pictures you delete",
     howLong: "Removed 30 days after you delete them. Our backups keep them about 7 more days after that; if newer backups fail, the latest complete backup is kept until a newer one replaces it",
-    covers: ["memes", "upload_image_metadata", "picture_copies", "user_ai_images", "share_intents", "media-backup"],
+    covers: ["overhypes", "upload_image_metadata", "picture_copies", "user_ai_images", "share_intents", "media-backup"],
   },
   {
     information: "A photo of someone else you upload for an Overhype",
@@ -175,7 +175,7 @@ export const PRIVACY_RETENTION_ROWS: readonly PrivacyRetentionRow[] = [
   {
     information: "An Overhype or photo you max",
     howLong: "Its larger version is kept with the Overhype or photo and deleted with it, under the same rules. Each meme you made from it gets a larger version too, kept with the meme and deleted with it. The copy given to fal.ai to enlarge it is deleted once the larger version is ready or has failed, and expires after 1 day in any case. A note of each Overhype or photo you maxed is kept so your allowance counts it, until your account is deleted",
-    covers: ["picture_enlargements", "meme_enlargements", "fal-enlargement-source"],
+    covers: ["picture_enlargements", "overhype_enlargements", "fal-enlargement-source"],
   },
   {
     information: "Your own photo, when you make an Overhype of yourself or your pet",
@@ -185,7 +185,7 @@ export const PRIVACY_RETENTION_ROWS: readonly PrivacyRetentionRow[] = [
   {
     information: "Your photos, memes and pictures when your account is deleted",
     howLong: "Removed when the deletion takes effect, then kept in our backups about 7 more days, under the same backup rule",
-    covers: ["memes", "upload_image_metadata", "user_ai_images", "media-backup"],
+    covers: ["overhypes", "upload_image_metadata", "user_ai_images", "media-backup"],
   },
   {
     information: "Facts you submitted",
@@ -317,7 +317,7 @@ export const PRIVACY_RETENTION_ROWS: readonly PrivacyRetentionRow[] = [
   {
     information: "Child-safety evidence and reports",
     howLong: "As long as the law requires, and longer if we must preserve it",
-    covers: ["quarantined_memes", "ncmec_reports", "ncmec_safety_audit_log"],
+    covers: ["quarantined_overhypes", "ncmec_reports", "ncmec_safety_audit_log"],
   },
 ];
 

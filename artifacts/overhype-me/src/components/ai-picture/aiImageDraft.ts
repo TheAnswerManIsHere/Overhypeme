@@ -2,7 +2,7 @@
  * @purpose An unfinished AI Image as it is kept (docs/plans/PLAN_UPGRADE_RETURN.md): only what the member chose, never a default the page filled in, so opening the page and leaving it keeps nothing; the permission tick with exactly what it confirmed; and a request whose answer never came, whole, so it can only ever be sent again as itself.
  * @subsystem visual-pipeline
  */
-import type { AspectRatio, MyImageSource } from "@/components/meme-builder/types";
+import type { AspectRatio, MyImageSource } from "@/components/overhype-builder/types";
 import { amendDraft, draftIds, finishDraft, readDraft } from "@/lib/makingDrafts";
 import { FRIEND_PRONOUNS_DEFAULT } from "@/lib/pronouns";
 import type { FriendPhoto } from "./FriendPhotoUpload";

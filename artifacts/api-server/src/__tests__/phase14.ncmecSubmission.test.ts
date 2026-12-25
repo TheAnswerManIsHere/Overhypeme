@@ -12,7 +12,7 @@ import {
   asyncJobsTable,
   ncmecReportsTable,
   ncmecSafetyAuditLogTable,
-  quarantinedMemesTable,
+  quarantinedOverhypesTable,
 } from "@workspace/db/schema";
 import { and, asc, eq, inArray, like, sql } from "drizzle-orm";
 
@@ -119,10 +119,10 @@ function fakeIspws(script: Script = {}, env: NodeJS.ProcessEnv = PUBLISHED, read
 
 async function newCase(fields: Partial<typeof ncmecReportsTable.$inferInsert> = {}): Promise<number> {
   const path = `${EVIDENCE_PREFIX}${randomUUID()}.jpg`;
-  const [q] = await db.insert(quarantinedMemesTable).values({
+  const [q] = await db.insert(quarantinedOverhypesTable).values({
     evidenceObjectPath: path, source: "arachnid", reportIntent: true, contentOrigin: "user_upload",
     requestMetadata: { ip: "203.0.113.9", userAgent: "TestBrowser/1.0" },
-  }).returning({ id: quarantinedMemesTable.id });
+  }).returning({ id: quarantinedOverhypesTable.id });
   const [r] = await db.insert(ncmecReportsTable).values({
     matchSource: "arachnid", evidenceUri: path, quarantineId: q!.id, submissionStatus: "pending",
     contentOrigin: "user_upload", requestMetadata: { ip: "203.0.113.9" },
@@ -170,7 +170,7 @@ after(async () => {
   const ids = (await db.select({ id: ncmecReportsTable.id }).from(ncmecReportsTable).where(like(ncmecReportsTable.evidenceUri, `${EVIDENCE_PREFIX}%`))).map((r) => r.id);
   await db.execute(sql`UPDATE ncmec_reports SET evidence_deleted_at = now(), submission_status = 'not_reportable', manual_handling_since = NULL
     WHERE evidence_uri LIKE ${`${EVIDENCE_PREFIX}%`}`);
-  await db.execute(sql`UPDATE quarantined_memes SET report_intent = false WHERE evidence_object_path LIKE ${`${EVIDENCE_PREFIX}%`}`);
+  await db.execute(sql`UPDATE quarantined_overhypes SET report_intent = false WHERE evidence_object_path LIKE ${`${EVIDENCE_PREFIX}%`}`);
   for (const id of ids) await db.delete(asyncJobsTable).where(eq(asyncJobsTable.dedupeKey, submitDedupeKey(id)));
   await db.execute(sql`DELETE FROM async_jobs WHERE queue = 'email' AND payload->>'ref' LIKE 'ncmec-failure:%'`);
   // The reconciler tests queue every owed case in the shared database, other

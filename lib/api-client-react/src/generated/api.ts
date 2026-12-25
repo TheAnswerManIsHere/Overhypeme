@@ -29,7 +29,7 @@ import type {
   CheckDuplicateBody,
   Comment,
   CommentListResponse,
-  CreateMemeRequest,
+  CreateOverhypeRequest,
   EntitlementVersion,
   ErrorEnvelope,
   FactDetail,
@@ -43,17 +43,17 @@ import type {
   HealthStatus,
   ItemUnavailable,
   ListCommentsParams,
-  ListFactMemesParams,
+  ListFactOverhypesParams,
   ListFactsParams,
   ListMySubmissionsParams,
   ListRelatedFactsParams,
-  MemeDetail,
-  MemeListResponse,
-  MemeRecord,
   MySubmissionCounts,
   MySubmissionPage,
+  OverhypeDetail,
+  OverhypeListResponse,
+  OverhypeRecord,
   ReactionState,
-  ReactionTargetType,
+  ReactionTarget,
   RecordFactShareResponse,
   RecordFactViewsBody,
   RecordFactViewsResponse,
@@ -4145,17 +4145,17 @@ export function useGetStorageObject<
   return withQueryKey(query, queryOptions.queryKey);
 }
 
-export const getCreateMemeUrl = () => {
-  return `/api/memes`;
+export const getCreateOverhypeUrl = () => {
+  return `/api/overhypes`;
 };
 
 /**
- * @summary Create a meme from a fact and a background image
+ * @summary Create an Overhype from a fact and a background image
  */
-export const createMeme = async (
-  createMemeRequest: CreateMemeRequest,
+export const createOverhype = async (
+  createOverhypeRequest: CreateOverhypeRequest,
   options?: Parameters<typeof customFetch>[1],
-): Promise<MemeRecord> => {
+): Promise<OverhypeRecord> => {
   const getHeaders = (
     h?: NonNullable<RequestInit["headers"]>,
   ): Record<string, string | readonly string[]> => {
@@ -4177,37 +4177,37 @@ export const createMeme = async (
     }
     return headers;
   };
-  return customFetch<MemeRecord>(getCreateMemeUrl(), {
+  return customFetch<OverhypeRecord>(getCreateOverhypeUrl(), {
     ...options,
     method: "POST",
     headers: {
       "Content-Type": "application/json",
       ...getHeaders(options?.headers),
     },
-    body: JSON.stringify(createMemeRequest),
+    body: JSON.stringify(createOverhypeRequest),
   });
 };
 
-export const getCreateMemeMutationKey = () => ["createMeme"] as const;
+export const getCreateOverhypeMutationKey = () => ["createOverhype"] as const;
 
-export const getCreateMemeMutationOptions = <
+export const getCreateOverhypeMutationOptions = <
   TError = ErrorType<ErrorEnvelope>,
   TContext = unknown,
 >(options?: {
   mutation?: UseMutationOptions<
-    Awaited<ReturnType<typeof createMeme>>,
+    Awaited<ReturnType<typeof createOverhype>>,
     TError,
-    CreateMemeMutationVariables,
+    CreateOverhypeMutationVariables,
     TContext
   >;
   request?: SecondParameter<typeof customFetch>;
 }): UseMutationOptions<
-  Awaited<ReturnType<typeof createMeme>>,
+  Awaited<ReturnType<typeof createOverhype>>,
   TError,
-  CreateMemeMutationVariables,
+  CreateOverhypeMutationVariables,
   TContext
 > => {
-  const mutationKey = getCreateMemeMutationKey();
+  const mutationKey = getCreateOverhypeMutationKey();
   const { mutation: mutationOptions, request: requestOptions } = options
     ? options.mutation &&
       "mutationKey" in options.mutation &&
@@ -4217,90 +4217,96 @@ export const getCreateMemeMutationOptions = <
     : { mutation: { mutationKey }, request: undefined };
 
   const mutationFn: MutationFunction<
-    Awaited<ReturnType<typeof createMeme>>,
-    CreateMemeMutationVariables
+    Awaited<ReturnType<typeof createOverhype>>,
+    CreateOverhypeMutationVariables
   > = (props) => {
     const { data } = props ?? {};
 
-    return createMeme(data, requestOptions);
+    return createOverhype(data, requestOptions);
   };
 
   return { mutationFn, ...mutationOptions };
 };
 
-export type CreateMemeMutationResult = NonNullable<
-  Awaited<ReturnType<typeof createMeme>>
+export type CreateOverhypeMutationResult = NonNullable<
+  Awaited<ReturnType<typeof createOverhype>>
 >;
-export type CreateMemeMutationBody = BodyType<CreateMemeRequest>;
-export type CreateMemeMutationError = ErrorType<ErrorEnvelope>;
-export type CreateMemeMutationVariables = { data: BodyType<CreateMemeRequest> };
+export type CreateOverhypeMutationBody = BodyType<CreateOverhypeRequest>;
+export type CreateOverhypeMutationError = ErrorType<ErrorEnvelope>;
+export type CreateOverhypeMutationVariables = {
+  data: BodyType<CreateOverhypeRequest>;
+};
 
 /**
- * @summary Create a meme from a fact and a background image
+ * @summary Create an Overhype from a fact and a background image
  */
-export const useCreateMeme = <
+export const useCreateOverhype = <
   TError = ErrorType<ErrorEnvelope>,
   TContext = unknown,
 >(
   options?: {
     mutation?: UseMutationOptions<
-      Awaited<ReturnType<typeof createMeme>>,
+      Awaited<ReturnType<typeof createOverhype>>,
       TError,
-      CreateMemeMutationVariables,
+      CreateOverhypeMutationVariables,
       TContext
     >;
     request?: SecondParameter<typeof customFetch>;
   },
   queryClient?: QueryClient,
 ): UseMutationResult<
-  Awaited<ReturnType<typeof createMeme>>,
+  Awaited<ReturnType<typeof createOverhype>>,
   TError,
-  CreateMemeMutationVariables,
+  CreateOverhypeMutationVariables,
   TContext
 > => {
-  return useMutation(getCreateMemeMutationOptions(options), queryClient);
+  return useMutation(getCreateOverhypeMutationOptions(options), queryClient);
 };
 
-export const getGetMemeBySlugUrl = (slug: string) => {
-  return `/api/memes/${slug}`;
+export const getGetOverhypeBySlugUrl = (slug: string) => {
+  return `/api/overhypes/${slug}`;
 };
 
 /**
- * @summary Get a meme by its permalink slug
+ * @summary Get an Overhype by its permalink slug
  */
-export const getMemeBySlug = async (
+export const getOverhypeBySlug = async (
   slug: string,
   options?: Parameters<typeof customFetch>[1],
-): Promise<MemeDetail> => {
-  return customFetch<MemeDetail>(getGetMemeBySlugUrl(slug), {
+): Promise<OverhypeDetail> => {
+  return customFetch<OverhypeDetail>(getGetOverhypeBySlugUrl(slug), {
     ...options,
     method: "GET",
   });
 };
 
-export const getGetMemeBySlugQueryKey = (slug: string) => {
-  return [`/api/memes/${slug}`] as const;
+export const getGetOverhypeBySlugQueryKey = (slug: string) => {
+  return [`/api/overhypes/${slug}`] as const;
 };
 
-export const getGetMemeBySlugQueryOptions = <
-  TData = Awaited<ReturnType<typeof getMemeBySlug>>,
+export const getGetOverhypeBySlugQueryOptions = <
+  TData = Awaited<ReturnType<typeof getOverhypeBySlug>>,
   TError = ErrorType<ErrorEnvelope | ItemUnavailable>,
 >(
   slug: string,
   options?: {
     query?: Partial<
-      UseQueryOptions<Awaited<ReturnType<typeof getMemeBySlug>>, TError, TData>
+      UseQueryOptions<
+        Awaited<ReturnType<typeof getOverhypeBySlug>>,
+        TError,
+        TData
+      >
     >;
     request?: SecondParameter<typeof customFetch>;
   },
 ) => {
   const { query: queryOptions, request: requestOptions } = options ?? {};
 
-  const queryKey = queryOptions?.queryKey ?? getGetMemeBySlugQueryKey(slug);
+  const queryKey = queryOptions?.queryKey ?? getGetOverhypeBySlugQueryKey(slug);
 
-  const queryFn: QueryFunction<Awaited<ReturnType<typeof getMemeBySlug>>> = ({
-    signal,
-  }) => getMemeBySlug(slug, { signal, ...requestOptions });
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof getOverhypeBySlug>>
+  > = ({ signal }) => getOverhypeBySlug(slug, { signal, ...requestOptions });
 
   return {
     queryKey,
@@ -4308,33 +4314,37 @@ export const getGetMemeBySlugQueryOptions = <
     enabled: slug !== null && slug !== undefined,
     ...queryOptions,
   } as UseQueryOptions<
-    Awaited<ReturnType<typeof getMemeBySlug>>,
+    Awaited<ReturnType<typeof getOverhypeBySlug>>,
     TError,
     TData
   > & { queryKey: DataTag<QueryKey, TData, TError> };
 };
 
-export type GetMemeBySlugQueryResult = NonNullable<
-  Awaited<ReturnType<typeof getMemeBySlug>>
+export type GetOverhypeBySlugQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getOverhypeBySlug>>
 >;
-export type GetMemeBySlugQueryError = ErrorType<
+export type GetOverhypeBySlugQueryError = ErrorType<
   ErrorEnvelope | ItemUnavailable
 >;
 
-export function useGetMemeBySlug<
-  TData = Awaited<ReturnType<typeof getMemeBySlug>>,
+export function useGetOverhypeBySlug<
+  TData = Awaited<ReturnType<typeof getOverhypeBySlug>>,
   TError = ErrorType<ErrorEnvelope | ItemUnavailable>,
 >(
   slug: string,
   options: {
     query: Partial<
-      UseQueryOptions<Awaited<ReturnType<typeof getMemeBySlug>>, TError, TData>
+      UseQueryOptions<
+        Awaited<ReturnType<typeof getOverhypeBySlug>>,
+        TError,
+        TData
+      >
     > &
       Pick<
         DefinedInitialDataOptions<
-          Awaited<ReturnType<typeof getMemeBySlug>>,
+          Awaited<ReturnType<typeof getOverhypeBySlug>>,
           TError,
-          Awaited<ReturnType<typeof getMemeBySlug>>
+          Awaited<ReturnType<typeof getOverhypeBySlug>>
         >,
         "initialData"
       >;
@@ -4344,20 +4354,24 @@ export function useGetMemeBySlug<
 ): DefinedUseQueryResult<TData, TError> & {
   queryKey: DataTag<QueryKey, TData, TError>;
 };
-export function useGetMemeBySlug<
-  TData = Awaited<ReturnType<typeof getMemeBySlug>>,
+export function useGetOverhypeBySlug<
+  TData = Awaited<ReturnType<typeof getOverhypeBySlug>>,
   TError = ErrorType<ErrorEnvelope | ItemUnavailable>,
 >(
   slug: string,
   options?: {
     query?: Partial<
-      UseQueryOptions<Awaited<ReturnType<typeof getMemeBySlug>>, TError, TData>
+      UseQueryOptions<
+        Awaited<ReturnType<typeof getOverhypeBySlug>>,
+        TError,
+        TData
+      >
     > &
       Pick<
         UndefinedInitialDataOptions<
-          Awaited<ReturnType<typeof getMemeBySlug>>,
+          Awaited<ReturnType<typeof getOverhypeBySlug>>,
           TError,
-          Awaited<ReturnType<typeof getMemeBySlug>>
+          Awaited<ReturnType<typeof getOverhypeBySlug>>
         >,
         "initialData"
       >;
@@ -4367,14 +4381,18 @@ export function useGetMemeBySlug<
 ): UseQueryResult<TData, TError> & {
   queryKey: DataTag<QueryKey, TData, TError>;
 };
-export function useGetMemeBySlug<
-  TData = Awaited<ReturnType<typeof getMemeBySlug>>,
+export function useGetOverhypeBySlug<
+  TData = Awaited<ReturnType<typeof getOverhypeBySlug>>,
   TError = ErrorType<ErrorEnvelope | ItemUnavailable>,
 >(
   slug: string,
   options?: {
     query?: Partial<
-      UseQueryOptions<Awaited<ReturnType<typeof getMemeBySlug>>, TError, TData>
+      UseQueryOptions<
+        Awaited<ReturnType<typeof getOverhypeBySlug>>,
+        TError,
+        TData
+      >
     >;
     request?: SecondParameter<typeof customFetch>;
   },
@@ -4383,17 +4401,21 @@ export function useGetMemeBySlug<
   queryKey: DataTag<QueryKey, TData, TError>;
 };
 /**
- * @summary Get a meme by its permalink slug
+ * @summary Get an Overhype by its permalink slug
  */
 
-export function useGetMemeBySlug<
-  TData = Awaited<ReturnType<typeof getMemeBySlug>>,
+export function useGetOverhypeBySlug<
+  TData = Awaited<ReturnType<typeof getOverhypeBySlug>>,
   TError = ErrorType<ErrorEnvelope | ItemUnavailable>,
 >(
   slug: string,
   options?: {
     query?: Partial<
-      UseQueryOptions<Awaited<ReturnType<typeof getMemeBySlug>>, TError, TData>
+      UseQueryOptions<
+        Awaited<ReturnType<typeof getOverhypeBySlug>>,
+        TError,
+        TData
+      >
     >;
     request?: SecondParameter<typeof customFetch>;
   },
@@ -4401,7 +4423,7 @@ export function useGetMemeBySlug<
 ): UseQueryResult<TData, TError> & {
   queryKey: DataTag<QueryKey, TData, TError>;
 } {
-  const queryOptions = getGetMemeBySlugQueryOptions(slug, options);
+  const queryOptions = getGetOverhypeBySlugQueryOptions(slug, options);
 
   const query = useQuery(queryOptions, queryClient) as UseQueryResult<
     TData,
@@ -4411,9 +4433,9 @@ export function useGetMemeBySlug<
   return withQueryKey(query, queryOptions.queryKey);
 }
 
-export const getListFactMemesUrl = (
+export const getListFactOverhypesUrl = (
   factId: number,
-  params?: ListFactMemesParams,
+  params?: ListFactOverhypesParams,
 ) => {
   const normalizedParams = new URLSearchParams();
 
@@ -4426,40 +4448,50 @@ export const getListFactMemesUrl = (
   const stringifiedParams = normalizedParams.toString();
 
   return stringifiedParams.length > 0
-    ? `/api/facts/${factId}/memes?${stringifiedParams}`
-    : `/api/facts/${factId}/memes`;
+    ? `/api/facts/${factId}/overhypes?${stringifiedParams}`
+    : `/api/facts/${factId}/overhypes`;
 };
 
 /**
- * @summary List memes generated for a specific fact
+ * @summary List Overhypes generated for a specific fact
  */
-export const listFactMemes = async (
+export const listFactOverhypes = async (
   factId: number,
-  params?: ListFactMemesParams,
+  params?: ListFactOverhypesParams,
   options?: Parameters<typeof customFetch>[1],
-): Promise<MemeListResponse> => {
-  return customFetch<MemeListResponse>(getListFactMemesUrl(factId, params), {
-    ...options,
-    method: "GET",
-  });
+): Promise<OverhypeListResponse> => {
+  return customFetch<OverhypeListResponse>(
+    getListFactOverhypesUrl(factId, params),
+    {
+      ...options,
+      method: "GET",
+    },
+  );
 };
 
-export const getListFactMemesQueryKey = (
+export const getListFactOverhypesQueryKey = (
   factId: number,
-  params?: ListFactMemesParams,
+  params?: ListFactOverhypesParams,
 ) => {
-  return [`/api/facts/${factId}/memes`, ...(params ? [params] : [])] as const;
+  return [
+    `/api/facts/${factId}/overhypes`,
+    ...(params ? [params] : []),
+  ] as const;
 };
 
-export const getListFactMemesQueryOptions = <
-  TData = Awaited<ReturnType<typeof listFactMemes>>,
+export const getListFactOverhypesQueryOptions = <
+  TData = Awaited<ReturnType<typeof listFactOverhypes>>,
   TError = ErrorType<unknown>,
 >(
   factId: number,
-  params?: ListFactMemesParams,
+  params?: ListFactOverhypesParams,
   options?: {
     query?: Partial<
-      UseQueryOptions<Awaited<ReturnType<typeof listFactMemes>>, TError, TData>
+      UseQueryOptions<
+        Awaited<ReturnType<typeof listFactOverhypes>>,
+        TError,
+        TData
+      >
     >;
     request?: SecondParameter<typeof customFetch>;
   },
@@ -4467,11 +4499,12 @@ export const getListFactMemesQueryOptions = <
   const { query: queryOptions, request: requestOptions } = options ?? {};
 
   const queryKey =
-    queryOptions?.queryKey ?? getListFactMemesQueryKey(factId, params);
+    queryOptions?.queryKey ?? getListFactOverhypesQueryKey(factId, params);
 
-  const queryFn: QueryFunction<Awaited<ReturnType<typeof listFactMemes>>> = ({
-    signal,
-  }) => listFactMemes(factId, params, { signal, ...requestOptions });
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof listFactOverhypes>>
+  > = ({ signal }) =>
+    listFactOverhypes(factId, params, { signal, ...requestOptions });
 
   return {
     queryKey,
@@ -4479,32 +4512,36 @@ export const getListFactMemesQueryOptions = <
     enabled: factId !== null && factId !== undefined,
     ...queryOptions,
   } as UseQueryOptions<
-    Awaited<ReturnType<typeof listFactMemes>>,
+    Awaited<ReturnType<typeof listFactOverhypes>>,
     TError,
     TData
   > & { queryKey: DataTag<QueryKey, TData, TError> };
 };
 
-export type ListFactMemesQueryResult = NonNullable<
-  Awaited<ReturnType<typeof listFactMemes>>
+export type ListFactOverhypesQueryResult = NonNullable<
+  Awaited<ReturnType<typeof listFactOverhypes>>
 >;
-export type ListFactMemesQueryError = ErrorType<unknown>;
+export type ListFactOverhypesQueryError = ErrorType<unknown>;
 
-export function useListFactMemes<
-  TData = Awaited<ReturnType<typeof listFactMemes>>,
+export function useListFactOverhypes<
+  TData = Awaited<ReturnType<typeof listFactOverhypes>>,
   TError = ErrorType<unknown>,
 >(
   factId: number,
-  params: undefined | ListFactMemesParams,
+  params: undefined | ListFactOverhypesParams,
   options: {
     query: Partial<
-      UseQueryOptions<Awaited<ReturnType<typeof listFactMemes>>, TError, TData>
+      UseQueryOptions<
+        Awaited<ReturnType<typeof listFactOverhypes>>,
+        TError,
+        TData
+      >
     > &
       Pick<
         DefinedInitialDataOptions<
-          Awaited<ReturnType<typeof listFactMemes>>,
+          Awaited<ReturnType<typeof listFactOverhypes>>,
           TError,
-          Awaited<ReturnType<typeof listFactMemes>>
+          Awaited<ReturnType<typeof listFactOverhypes>>
         >,
         "initialData"
       >;
@@ -4514,21 +4551,25 @@ export function useListFactMemes<
 ): DefinedUseQueryResult<TData, TError> & {
   queryKey: DataTag<QueryKey, TData, TError>;
 };
-export function useListFactMemes<
-  TData = Awaited<ReturnType<typeof listFactMemes>>,
+export function useListFactOverhypes<
+  TData = Awaited<ReturnType<typeof listFactOverhypes>>,
   TError = ErrorType<unknown>,
 >(
   factId: number,
-  params?: ListFactMemesParams,
+  params?: ListFactOverhypesParams,
   options?: {
     query?: Partial<
-      UseQueryOptions<Awaited<ReturnType<typeof listFactMemes>>, TError, TData>
+      UseQueryOptions<
+        Awaited<ReturnType<typeof listFactOverhypes>>,
+        TError,
+        TData
+      >
     > &
       Pick<
         UndefinedInitialDataOptions<
-          Awaited<ReturnType<typeof listFactMemes>>,
+          Awaited<ReturnType<typeof listFactOverhypes>>,
           TError,
-          Awaited<ReturnType<typeof listFactMemes>>
+          Awaited<ReturnType<typeof listFactOverhypes>>
         >,
         "initialData"
       >;
@@ -4538,15 +4579,19 @@ export function useListFactMemes<
 ): UseQueryResult<TData, TError> & {
   queryKey: DataTag<QueryKey, TData, TError>;
 };
-export function useListFactMemes<
-  TData = Awaited<ReturnType<typeof listFactMemes>>,
+export function useListFactOverhypes<
+  TData = Awaited<ReturnType<typeof listFactOverhypes>>,
   TError = ErrorType<unknown>,
 >(
   factId: number,
-  params?: ListFactMemesParams,
+  params?: ListFactOverhypesParams,
   options?: {
     query?: Partial<
-      UseQueryOptions<Awaited<ReturnType<typeof listFactMemes>>, TError, TData>
+      UseQueryOptions<
+        Awaited<ReturnType<typeof listFactOverhypes>>,
+        TError,
+        TData
+      >
     >;
     request?: SecondParameter<typeof customFetch>;
   },
@@ -4555,18 +4600,22 @@ export function useListFactMemes<
   queryKey: DataTag<QueryKey, TData, TError>;
 };
 /**
- * @summary List memes generated for a specific fact
+ * @summary List Overhypes generated for a specific fact
  */
 
-export function useListFactMemes<
-  TData = Awaited<ReturnType<typeof listFactMemes>>,
+export function useListFactOverhypes<
+  TData = Awaited<ReturnType<typeof listFactOverhypes>>,
   TError = ErrorType<unknown>,
 >(
   factId: number,
-  params?: ListFactMemesParams,
+  params?: ListFactOverhypesParams,
   options?: {
     query?: Partial<
-      UseQueryOptions<Awaited<ReturnType<typeof listFactMemes>>, TError, TData>
+      UseQueryOptions<
+        Awaited<ReturnType<typeof listFactOverhypes>>,
+        TError,
+        TData
+      >
     >;
     request?: SecondParameter<typeof customFetch>;
   },
@@ -4574,7 +4623,11 @@ export function useListFactMemes<
 ): UseQueryResult<TData, TError> & {
   queryKey: DataTag<QueryKey, TData, TError>;
 } {
-  const queryOptions = getListFactMemesQueryOptions(factId, params, options);
+  const queryOptions = getListFactOverhypesQueryOptions(
+    factId,
+    params,
+    options,
+  );
 
   const query = useQuery(queryOptions, queryClient) as UseQueryResult<
     TData,
@@ -4584,18 +4637,15 @@ export function useListFactMemes<
   return withQueryKey(query, queryOptions.queryKey);
 }
 
-export const getSetReactionUrl = (
-  targetType: ReactionTargetType,
-  targetId: number,
-) => {
-  return `/api/reactions/${targetType}/${targetId}`;
+export const getSetReactionUrl = (target: ReactionTarget, targetId: number) => {
+  return `/api/reactions/${target}/${targetId}`;
 };
 
 /**
- * @summary Turn one of the caller's reactions on or off on a fact, meme, AI Image or comment
+ * @summary Turn one of the caller's reactions on or off on a fact, Overhype, AI Image or comment
  */
 export const setReaction = async (
-  targetType: ReactionTargetType,
+  target: ReactionTarget,
   targetId: number,
   setReactionRequest: SetReactionRequest,
   options?: Parameters<typeof customFetch>[1],
@@ -4621,7 +4671,7 @@ export const setReaction = async (
     }
     return headers;
   };
-  return customFetch<ReactionState>(getSetReactionUrl(targetType, targetId), {
+  return customFetch<ReactionState>(getSetReactionUrl(target, targetId), {
     ...options,
     method: "PUT",
     headers: {
@@ -4664,9 +4714,9 @@ export const getSetReactionMutationOptions = <
     Awaited<ReturnType<typeof setReaction>>,
     SetReactionMutationVariables
   > = (props) => {
-    const { targetType, targetId, data } = props ?? {};
+    const { target, targetId, data } = props ?? {};
 
-    return setReaction(targetType, targetId, data, requestOptions);
+    return setReaction(target, targetId, data, requestOptions);
   };
 
   return { mutationFn, ...mutationOptions };
@@ -4678,13 +4728,13 @@ export type SetReactionMutationResult = NonNullable<
 export type SetReactionMutationBody = BodyType<SetReactionRequest>;
 export type SetReactionMutationError = ErrorType<ErrorEnvelope>;
 export type SetReactionMutationVariables = {
-  targetType: ReactionTargetType;
+  target: ReactionTarget;
   targetId: number;
   data: BodyType<SetReactionRequest>;
 };
 
 /**
- * @summary Turn one of the caller's reactions on or off on a fact, meme, AI Image or comment
+ * @summary Turn one of the caller's reactions on or off on a fact, Overhype, AI Image or comment
  */
 export const useSetReaction = <
   TError = ErrorType<ErrorEnvelope>,

@@ -16,13 +16,13 @@
  *   image decodes (plan PLAN_GAG_EXAMPLES.md);
  * - journey 7 — the free user uploads a photo; the owner reads back the same
  *   bytes, another user is refused;
- * - journey 4 — the free user saves a public meme composed from that photo;
+ * - journey 4 — the free user saves a public Overhype composed from that photo;
  *   anyone reads its permalink and image.
  *
  * Each journey reports `passed`, `failed` or `not-run`; one whose
  * prerequisite did not pass is `not-run`, never omitted, so an aborted chain
  * stays visibly incomplete. Every image a journey reads back must decode
- * (`src/testing/acceptance/imageCheck.ts`). The two meme journeys save
+ * (`src/testing/acceptance/imageCheck.ts`). The two Overhype journeys save
  * recipes with no preview image, so the image served is composed from the
  * selected source at read time and a fixed preview cannot stand in for it.
  *
@@ -33,9 +33,9 @@
  * fixed — the fact text, the account data, the committed fixture images.
  *
  * Journeys 5 and 6 (the paid-generation refusal and the paid AI image) ran
- * the user AI generate route, which only the legacy meme studio calls; they
+ * the user AI generate route, which only the legacy Overhype studio calls; they
  * are removed with it (David, 2026-10-17, `docs/ai-context/decisions.md`,
- * *Verification work tied to the legacy meme studio is killed*).
+ * *Verification work tied to the legacy Overhype studio is killed*).
  */
 import { PHOTO_CONFIRMATION, PHOTO_CONFIRMATION_HEADER } from "../../lib/photoConfirmationWording";
 import { createHash } from "node:crypto";
@@ -51,7 +51,7 @@ import { requiredLegalVersions } from "../../lib/legalAcceptance";
 import { LIST_WORDING_VERSION } from "../../lib/listWording";
 /**
  * Two decoded pictures (raw pixels, same size) are the same drawing when no colour value differs by more than
- * SAME_DRAWING_TOLERANCE: each saved meme carries its own invisible watermark (image tracing, #912), which moves
+ * SAME_DRAWING_TOLERANCE: each saved Overhype carries its own invisible watermark (image tracing, #912), which moves
  * values by at most 18 of 255 (measured), while any change of a single glyph moves thousands by far more.
  */
 const SAME_DRAWING_TOLERANCE = 48;
@@ -63,7 +63,7 @@ function sameDrawing(a: Buffer, b: Buffer): boolean {
 
 /**
  * The same lettering, whatever colour the name is drawn in. Since PR #872 a
- * saved meme draws a `{NAME}` piece in the brand colour (MEME_NAME_COLOR,
+ * saved Overhype draws a `{NAME}` piece in the brand colour (OVERHYPE_NAME_COLOR,
  * #FF6600) and hand-typed words in the caption's white, so a tokenised caption
  * and its hand-typed twin can never be the same drawing. Both colours have a
  * red channel of 255, and every blend of a fill with the black outline or the
@@ -72,7 +72,7 @@ function sameDrawing(a: Buffer, b: Buffer): boolean {
  * other: a surviving token, a brace, a shortened name or a wrong conjugation
  * still moves thousands of red values.
  *
- * Its own tolerance: the saved meme is a JPEG, whose colour subsampling bleeds
+ * Its own tolerance: the saved Overhype is a JPEG, whose colour subsampling bleeds
  * the orange-against-white difference into the red channel at the letters'
  * edges. Measured on the baseline journey (2026-11-14): at most 85 of 255, on
  * 631 pixels, with identical lettering. A changed glyph swaps black outline,
@@ -454,7 +454,7 @@ export async function driveBaseline(base: string, log: (line: string) => void = 
   let objectPath = "";
   await run("7", [], async (ev) => {
     const photo = fixture("photo.jpg");
-    const upload = await free.request("POST", "/api/storage/upload-meme", photo, "image/jpeg");
+    const upload = await free.request("POST", "/api/storage/upload-overhype", photo, "image/jpeg");
     const uploadBody = (await upload.json()) as { objectPath?: string };
     if (upload.status !== 200 || !uploadBody.objectPath) throw new JourneyError("7", "upload", `${upload.status} ${JSON.stringify(uploadBody)}`);
     objectPath = uploadBody.objectPath;
@@ -478,34 +478,34 @@ export async function driveBaseline(base: string, log: (line: string) => void = 
     Object.assign(ev, { objectPath, ownerBytesEqual: true, otherUserStatus: otherStatus, avatarObjectPath: avatarBody.objectPath, avatarReencoded: true });
   });
 
-  // --- journey 4: the free user's public photo meme --------------------------
+  // --- journey 4: the free user's public photo Overhype --------------------------
   await run("4", ["3", "7"], async (ev) => {
     options.beforeJourney4?.(objectPath);
-    const photoMeme = await free.json<{ permalinkSlug: string }>(
+    const photoOverhype = await free.json<{ permalinkSlug: string }>(
       "4",
       "POST",
-      "/api/memes",
+      "/api/overhypes",
       { factId, imageSource: { type: "upload", uploadKey: objectPath }, isPublic: true, aspectRatio: "landscape" },
       [201],
     );
-    const slug = photoMeme.permalinkSlug;
-    const permalinkStatus = (await anonymous.request("GET", `/api/memes/${slug}`)).status;
-    if (permalinkStatus !== 200) throw new JourneyError("4", "anyone reads the public meme's permalink", String(permalinkStatus));
-    const meme = await readImage(anonymous, "4", "anyone reads the public meme image", `/api/memes/${slug}/image`, "landscape");
+    const slug = photoOverhype.permalinkSlug;
+    const permalinkStatus = (await anonymous.request("GET", `/api/overhypes/${slug}`)).status;
+    if (permalinkStatus !== 200) throw new JourneyError("4", "anyone reads the public Overhype's permalink", String(permalinkStatus));
+    const overhype = await readImage(anonymous, "4", "anyone reads the public Overhype image", `/api/overhypes/${slug}/image`, "landscape");
 
-    // The unfurl page a crawler reads names this meme's own image, and that image serves (PR308 step R8).
-    const og = await anonymous.request("GET", `/api/og/m/${slug}?noredirect=1`);
+    // The unfurl page a crawler reads names this Overhype's own image, and that image serves (PR308 step R8).
+    const og = await anonymous.request("GET", `/api/og/o/${slug}?noredirect=1`);
     const ogImage = /<meta property="og:image" content="([^"]+)"/.exec(await og.text())?.[1];
     if (og.status !== 200 || !ogImage) throw new JourneyError("4", "the unfurl page", `${og.status}, og:image ${ogImage ?? "absent"}`);
     const ogPath = new URL(ogImage, "http://unfurl.invalid").pathname;
-    if (ogPath !== `/api/memes/${slug}/image`) throw new JourneyError("4", "the unfurl page's og:image", `names ${ogImage}, not this meme's image`);
+    if (ogPath !== `/api/overhypes/${slug}/image`) throw new JourneyError("4", "the unfurl page's og:image", `names ${ogImage}, not this Overhype's image`);
     const unfurled = await readImage(anonymous, "4", "the unfurl page's og:image", ogPath, "landscape");
 
     // The served caption draws the creator's identity exactly as a hand-typed
     // twin of the same split does (PR398 steps 1, 3–8; PR223 step 1). The same
     // drawing is the proof: a surviving token, a brace, a shortened name or a
     // wrong conjugation could not render identically to the typed words. Each
-    // saved meme carries its own invisible watermark (image tracing, #912), so
+    // saved Overhype carries its own invisible watermark (image tracing, #912), so
     // two saves are never byte-identical; "the same drawing" is no colour value
     // differing by more than SAME_DRAWING_TOLERANCE anywhere. Measured for #912:
     // two marks of one drawing differ by at most 18 of 255, while changing one
@@ -514,10 +514,10 @@ export async function driveBaseline(base: string, log: (line: string) => void = 
     const name = me.displayName;
     if (!name) throw new JourneyError("4", "the creator's display name", "the free account has none");
     const served = async (what: string, topText: string, bottomText: string): Promise<Buffer> => {
-      const res = await free.request("POST", "/api/memes", { factId, imageSource: { type: "upload", uploadKey: objectPath }, textOptions: { topText, bottomText }, isPublic: true, aspectRatio: "landscape" });
+      const res = await free.request("POST", "/api/overhypes", { factId, imageSource: { type: "upload", uploadKey: objectPath }, textOptions: { topText, bottomText }, isPublic: true, aspectRatio: "landscape" });
       const saved = (await res.json().catch(() => ({}))) as { permalinkSlug?: string };
       if (res.status !== 201 || !saved.permalinkSlug) throw new JourneyError("4", `save ${what}`, `${res.status} ${JSON.stringify(saved).slice(0, 300)}`);
-      const img = await readImage(anonymous, "4", what, `/api/memes/${saved.permalinkSlug}/image`, "landscape");
+      const img = await readImage(anonymous, "4", what, `/api/overhypes/${saved.permalinkSlug}/image`, "landscape");
       return sharp(img.bytes).removeAlpha().raw().toBuffer();
     };
     const twin = async (what: string, tokenised: [string, string], typed: [string, string], opts: { name?: boolean } = {}) => {
@@ -541,7 +541,7 @@ export async function driveBaseline(base: string, log: (line: string) => void = 
     }
     await setPronouns("they/them");
     captions.theyKeep = await twin("they/them agreement", ["{Subj} {keeps|keep} counting", "to infinity."], ["They keep counting", "to infinity."]);
-    // Its own bottom line: the save route treats a repeated body as the same meme.
+    // Its own bottom line: the save route treats a repeated body as the same Overhype.
     await setPronouns("he/him");
     captions.heKeeps = await twin("he/him agreement", ["{Subj} {keeps|keep} counting", "to infinity, twice."], ["He keeps counting", "to infinity, twice."]);
     if (sameDrawing(await served("they/them wording, typed by hand", "They keep counting", "to infinity, twice."), captions.heKeeps!)) {
@@ -549,9 +549,9 @@ export async function driveBaseline(base: string, log: (line: string) => void = 
     }
 
     Object.assign(ev, {
-      memeSlug: slug,
+      overhypeSlug: slug,
       permalinkStatus,
-      meme: { format: meme.format, width: meme.width, height: meme.height },
+      overhype: { format: overhype.format, width: overhype.width, height: overhype.height },
       unfurl: { ogImage, format: unfurled.format, width: unfurled.width, height: unfurled.height },
       creatorName: name,
       captionTwinsEqual: Object.keys(captions),

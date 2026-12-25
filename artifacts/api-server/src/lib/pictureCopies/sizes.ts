@@ -22,14 +22,14 @@ export const SIZE_RULES: Readonly<Record<CopySize, SizeRule>> = {
 };
 
 /** What kind of stored picture a source is, for the applicability table. */
-export type SourceKind = "member_upload" | "meme_bake" | "ai_image";
+export type SourceKind = "member_upload" | "overhype_bake" | "ai_image";
 
 /** The kinds whose files carry the stamp and the invisible watermark: their copies are re-marked with their own id. */
-export const MARKED_KINDS: readonly SourceKind[] = ["meme_bake", "ai_image"];
+export const MARKED_KINDS: readonly SourceKind[] = ["overhype_bake", "ai_image"];
 
 /**
  * The `thumb` of a marked kind fits inside 256 px, not 160 (plan Amendment 1, David 2026-12-17, Q1: 1): at
- * 160 px a re-marked copy's watermark read back for 10 of 17 real memes and AI Images, at 256 px for 17 of 17.
+ * 160 px a re-marked copy's watermark read back for 10 of 17 real Overhypes and AI Images, at 256 px for 17 of 17.
  */
 const MARKED_THUMB: SizeRule = { crop: "none", w: 256, h: 256 };
 
@@ -39,22 +39,22 @@ export function ruleFor(size: CopySize, kind: SourceKind): SizeRule {
 }
 
 /**
- * The one applicability table. Member uploads have no `screen` (a photo's own views use the original); memes
+ * The one applicability table. Member uploads have no `screen` (a photo's own views use the original); Overhypes
  * and AI Images are never cropped (their "Made with AI" label sits near a corner); an AI Image's `screen` is
  * its served file itself.
  */
 export const APPLICABLE_SIZES: Readonly<Record<SourceKind, readonly CopySize[]>> = {
   member_upload: ["avatar", "thumb", "tile"],
-  meme_bake: ["thumb", "tile", "screen", "og"],
+  overhype_bake: ["thumb", "tile", "screen", "og"],
   ai_image: ["thumb", "tile", "og"],
 };
 
 /**
  * The kinds this release makes copies of, through every producer, read-triggered repair included: member
- * uploads (Phase 1), memes and AI Images (Phase 2). Each kind's pictures stored before its release are reached
+ * uploads (Phase 1), Overhypes and AI Images (Phase 2). Each kind's pictures stored before its release are reached
  * only once its conversion has started (`picture_copy_conversion`).
  */
-export const GENERATED_KINDS: readonly SourceKind[] = ["member_upload", "meme_bake", "ai_image"];
+export const GENERATED_KINDS: readonly SourceKind[] = ["member_upload", "overhype_bake", "ai_image"];
 
 function isCopySize(v: unknown): v is CopySize {
   return typeof v === "string" && (COPY_SIZES as readonly string[]).includes(v);
@@ -137,7 +137,7 @@ export async function resizeForSize(source: Buffer, size: CopySize, opts: { kind
 }
 
 /**
- * Resize to RGBA pixels, watermark them with `id`, and encode in the family: JPEG at quality 90, as a baked meme
+ * Resize to RGBA pixels, watermark them with `id`, and encode in the family: JPEG at quality 90, as a baked Overhype
  * is (the quality the tracing experiment measured), PNG and WebP with their transparency.
  */
 async function markedCopy(resized: Sharp, format: CopyFormat, id: number): Promise<ResizedCopy> {

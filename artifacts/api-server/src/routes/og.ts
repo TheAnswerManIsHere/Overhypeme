@@ -1,40 +1,40 @@
 /**
  * Phase-5 Open Graph shell endpoint.
  *
- *   GET /api/og/m/:slug
+ *   GET /api/og/o/:slug
  *
  * Returns crawler-targeted HTML with og:* / twitter:* tags. The Cloudflare
- * Worker fronting overhype.me/m/:slug rewrites bot UAs here; humans bypass
+ * Worker fronting overhype.me/o/:slug rewrites bot UAs here; humans bypass
  * this endpoint entirely (the worker passes through to the static SPA).
  *
- * Soft-deleted memes return 410 with a generic OG card; missing memes 404
- * with the same. Live memes return 200 with the meme's own image as the
+ * Soft-deleted Overhypes return 410 with a generic OG card; missing Overhypes 404
+ * with the same. Live Overhypes return 200 with the Overhype's own image as the
  * card.
  *
- * A public, live meme's 200 card is CACHE.OG_SHELL, set through
+ * A public, live Overhype's 200 card is CACHE.OG_SHELL, set through
  * setPublicCache just before it is sent, so the public intent survives
- * Google's front end for the worker (Issue #596). A private meme's card is
+ * Google's front end for the worker (Issue #596). A private Overhype's card is
  * setNoStore, and the generic not-found and removed cards declare nothing.
  */
 import { publishedEnlargementOf } from "../lib/enlargements/files";
-import { NO_INDEX, memeEmbedsSomeone, setNoIndex } from "../lib/memberPictures/searchExclusion";
+import { NO_INDEX, overhypeEmbedsSomeone, setNoIndex } from "../lib/memberPictures/searchExclusion";
 import { rowRestricted, factPublic } from "../lib/reports/restrictions";
 import { escapeHtml } from "../lib/htmlEscape";
 import { Router, type IRouter, type Request, type Response } from "express";
 import { db } from "@workspace/db";
-import { memesTable, factsTable, usersTable, imagePromptAttemptsTable } from "@workspace/db/schema";
+import { overhypesTable, factsTable, usersTable, imagePromptAttemptsTable } from "@workspace/db/schema";
 import { and, eq, getTableColumns, sql } from "drizzle-orm";
 import { checkPersonalName } from "@workspace/api-zod";
 import { EMAIL_PICTURE_MAX_WIDTH, cutoutPictureFor, resolveEmailPicture } from "../lib/factOfTheDayPicture";
 import { recipientPronouns, recipientQuery } from "../lib/recipientLink";
 import { renderPersonalized } from "../lib/renderCanonical";
 import { getSiteBaseUrl } from "../lib/siteUrl";
-import { itemAccess, memeItem } from "../lib/memeVisibility";
+import { itemAccess, overhypeItem } from "../lib/overhypeVisibility";
 import { liveContent } from "../lib/contentVisibility";
 import { aiImageForRequest } from "../lib/aiImages";
 import { ogDimensions } from "../lib/pictureCopies/serve";
 import { logger } from "../lib/logger";
-import { storedMemePath } from "../lib/pictureCopies/memeFile";
+import { storedOverhypePath } from "../lib/pictureCopies/overhypeFile";
 import { CACHE, setNoStore, setPublicCache } from "../lib/cacheHeaders";
 import { resolveHandle } from "../lib/handles";
 import { loadCreatorHeader } from "../lib/creators";
@@ -64,7 +64,7 @@ interface OgShellInput {
   redirectTo: string;
   /** When true, omits the meta-refresh so the page can be inspected in a browser. */
   noRedirect?: boolean;
-  /** A Someone Else AI Image, or a meme embedding one: not for search engines (plan PLAN_FRIEND_PHOTO_PROTECTIONS.md, intent 7). */
+  /** A Someone Else AI Image, or an Overhype embedding one: not for search engines (plan PLAN_FRIEND_PHOTO_PROTECTIONS.md, intent 7). */
   noIndex?: boolean;
 }
 
@@ -125,7 +125,7 @@ function notFoundCard(baseUrl: string, canonicalUrl: string, noRedirect: boolean
 /**
  * A card's image (Issue #2017): the `og` screen-size copy of the picture stored at `sourcePath`, shown at
  * `url`, with that file's own size; while the copy is still to come, no size and a card that is not cached;
- * and for a path that is no copy source (a meme never baked), `url` itself at its nominal size, as before.
+ * and for a path that is no copy source (an Overhype never baked), `url` itself at its nominal size, as before.
  */
 async function ogImage(sourcePath: string | null, url: string, nominal: { width: number; height: number }): Promise<{ url: string; width: number | null; height: number | null; cacheable: boolean }> {
   const og = sourcePath ? await ogDimensions(sourcePath) : null;
@@ -152,12 +152,12 @@ function firstLine(s: string, max = 100): string {
 }
 
 /**
- * Production memes are stored with a relative image path
- * (`/api/memes/<slug>/image`) so the SPA can resolve them on whatever
+ * Production Overhypes are stored with a relative image path
+ * (`/api/overhypes/<slug>/image`) so the SPA can resolve them on whatever
  * host it's running on. Social crawlers don't have a host context — they
  * fetch `og:image` exactly as written — so we MUST emit an absolute URL
  * here. Already-absolute URLs (e.g. R2 / Cloudinary CDN paths used by
- * older memes) pass through unchanged.
+ * older Overhypes) pass through unchanged.
  */
 function absolutize(url: string, base: string): string {
   if (/^https?:\/\//i.test(url)) return url;
@@ -165,38 +165,38 @@ function absolutize(url: string, base: string): string {
   return `${base}${url.startsWith("/") ? "" : "/"}${url}`;
 }
 
-router.get("/og/m/:slug", async (req: Request, res: Response) => {
+router.get("/og/o/:slug", async (req: Request, res: Response) => {
   res.setHeader("Content-Type", "text/html; charset=utf-8");
 
   const slugParam = req.params["slug"];
   const slug = (typeof slugParam === "string" ? slugParam : "").trim();
   const noRedirect = req.query["noredirect"] === "1";
   const baseUrl = getSiteBaseUrl();
-  const canonicalUrl = `${baseUrl}/m/${slug}`;
+  const canonicalUrl = `${baseUrl}/o/${slug}`;
 
   if (!slug) {
     res.status(404).send(renderOgShell(notFoundCard(baseUrl, baseUrl, noRedirect, SITE_NAME)));
     return;
   }
 
-  const [meme] = await db
-    .select({ ...getTableColumns(memesTable), isLive: liveContent(memesTable), restricted: rowRestricted("meme") })
-    .from(memesTable)
-    .where(eq(memesTable.permalinkSlug, slug))
+  const [overhype] = await db
+    .select({ ...getTableColumns(overhypesTable), isLive: liveContent(overhypesTable), restricted: rowRestricted("overhype") })
+    .from(overhypesTable)
+    .where(eq(overhypesTable.permalinkSlug, slug))
     .limit(1);
 
-  if (!meme) {
+  if (!overhype) {
     res.status(404).send(renderOgShell(notFoundCard(baseUrl, canonicalUrl, noRedirect)));
     return;
   }
 
-  // Private (owner-only) memes must never render a rich public preview. OG
-  // requests come from unauthenticated crawlers, so a private meme is not
+  // Private (owner-only) Overhypes must never render a rich public preview. OG
+  // requests come from unauthenticated crawlers, so a private Overhype is not
   // viewable here. This runs BEFORE the not-live branch so a non-viewer gets
-  // the SAME generic not-found card whether the private meme is live or
+  // the SAME generic not-found card whether the private Overhype is live or
   // deleted (no existence disclosure). no-store so a later visibility change
   // isn't masked by a stale edge cache and the worker can't publicly cache it.
-  const access = itemAccess(memeItem(meme), req);
+  const access = itemAccess(overhypeItem(overhype), req);
   if (access === "private" || access === "not_found") {
     setNoStore(res);
     res.status(404).send(renderOgShell(notFoundCard(baseUrl, canonicalUrl, noRedirect)));
@@ -204,11 +204,11 @@ router.get("/og/m/:slug", async (req: Request, res: Response) => {
   }
 
   if (access === "removed") {
-    // Don't leak any of the deleted meme's content (text, image URL, creator
+    // Don't leak any of the deleted Overhype's content (text, image URL, creator
     // name) — generic card only.
     res.status(410).send(renderOgShell({
       title: `Removed · ${SITE_NAME}`,
-      description: "This meme has been removed.",
+      description: "This Overhype has been removed.",
       imageUrl: `${baseUrl}${DEFAULT_OG_IMAGE_PATH}`,
       imageWidth: 1200,
       imageHeight: 630,
@@ -220,21 +220,21 @@ router.get("/og/m/:slug", async (req: Request, res: Response) => {
     return;
   }
 
-  let factText = meme.renderedFactText ?? null;
+  let factText = overhype.renderedFactText ?? null;
   let createdByName: string | null = null;
 
-  if (meme.createdById) {
+  if (overhype.createdById) {
     const [user] = await db
       .select({ displayName: usersTable.displayName, pronouns: usersTable.pronouns })
       .from(usersTable)
-      .where(and(eq(usersTable.id, meme.createdById), eq(usersTable.isActive, true)))
+      .where(and(eq(usersTable.id, overhype.createdById), eq(usersTable.isActive, true)))
       .limit(1);
     createdByName = user?.displayName ?? null;
     if (!factText) {
       const [fact] = await db
         .select({ text: factsTable.text, canonicalText: factsTable.canonicalText })
         .from(factsTable)
-        .where(and(eq(factsTable.id, meme.factId), factPublic()))
+        .where(and(eq(factsTable.id, overhype.factId), factPublic()))
         .limit(1);
       const rawTemplate = fact?.text ?? fact?.canonicalText ?? "";
       factText = createdByName && rawTemplate
@@ -245,20 +245,20 @@ router.get("/og/m/:slug", async (req: Request, res: Response) => {
     const [fact] = await db
       .select({ text: factsTable.text, canonicalText: factsTable.canonicalText })
       .from(factsTable)
-      .where(and(eq(factsTable.id, meme.factId), factPublic()))
+      .where(and(eq(factsTable.id, overhype.factId), factPublic()))
       .limit(1);
     factText = fact?.canonicalText ?? fact?.text ?? "";
   }
 
-  // An older meme's address can be a picture outside our storage, which takes no size: only our own image route does.
-  const cardUrl = absolutize(meme.imageUrl, baseUrl);
-  const storedPath = cardUrl === `${baseUrl}/api/memes/${slug}/image`
-    ? await storedMemePath({ slug, bakedAt: meme.bakedAt, imageSource: meme.imageSource }).catch((err) => {
-        logger.warn({ err, slug }, "[og] a meme's stored file could not be looked for; its card keeps the full picture");
+  // An older Overhype's address can be a picture outside our storage, which takes no size: only our own image route does.
+  const cardUrl = absolutize(overhype.imageUrl, baseUrl);
+  const storedPath = cardUrl === `${baseUrl}/api/overhypes/${slug}/image`
+    ? await storedOverhypePath({ slug, bakedAt: overhype.bakedAt, filePath: overhype.filePath, imageSource: overhype.imageSource }).catch((err) => {
+        logger.warn({ err, slug }, "[og] an Overhype's stored file could not be looked for; its card keeps the full picture");
         return null;
       })
     : null;
-  const image = await ogImage(storedPath, cardUrl, aspectRatioToDims(meme.aspectRatio));
+  const image = await ogImage(storedPath, cardUrl, aspectRatioToDims(overhype.aspectRatio));
   const factLine = firstLine(factText ?? "", 110);
   const title = createdByName
     ? `${createdByName} — ${factLine || SITE_NAME}`
@@ -268,12 +268,12 @@ router.get("/og/m/:slug", async (req: Request, res: Response) => {
     : SITE_TAGLINE;
 
   // Public intent is declared here and nowhere earlier, once the card is
-  // known to be a live meme's 200 (Issue #596, Phase Two). Owners and admins
-  // also reach here for a private meme (canViewMeme admits them); theirs is
+  // known to be a live Overhype's 200 (Issue #596, Phase Two). Owners and admins
+  // also reach here for a private Overhype (canViewOverhype admits them); theirs is
   // no-store, so the worker can never store it.
-  if (meme.isPublic && image.cacheable) setPublicCache(res, CACHE.OG_SHELL);
+  if (overhype.isPublic && image.cacheable) setPublicCache(res, CACHE.OG_SHELL);
   else setNoStore(res);
-  const noIndex = await memeEmbedsSomeone(meme);
+  const noIndex = await overhypeEmbedsSomeone(overhype);
   if (noIndex) setNoIndex(res);
 
   res.status(200).send(renderOgShell({
@@ -282,9 +282,9 @@ router.get("/og/m/:slug", async (req: Request, res: Response) => {
     imageUrl: image.url,
     imageWidth: image.width,
     imageHeight: image.height,
-    imageAlt: factLine || `Meme on ${SITE_NAME}`,
+    imageAlt: factLine || `An Overhype on ${SITE_NAME}`,
     canonicalUrl,
-    redirectTo: `/m/${slug}`,
+    redirectTo: `/o/${slug}`,
     noRedirect,
     noIndex,
   }));
@@ -354,7 +354,7 @@ function parseFactId(raw: unknown): number | null {
  * `cutoutPictureFor`). An example with no placement yet gets the site card.
  *
  * The picture is addressed under `/api/og/` (launch Phase 17, increment 7):
- * on overhype.me only `/api/og/*` and the meme and AI Image image paths go
+ * on overhype.me only `/api/og/*` and the Overhype and AI Image image paths go
  * through the worker that strips Google's cookie, and this server issues no
  * CSRF cookie on `/api/og/*`. A picture answered with a cookie is one a link
  * preview may refuse to show (app.ts, PUBLIC_ASSET_PATH_PATTERNS).
@@ -467,7 +467,7 @@ router.get("/og/creators/:handle", async (req: Request, res: Response) => {
   const path = `/@${creator.handle}`;
   const name = creator.displayName?.trim() || `@${creator.handle}`;
   const counted = (n: number, word: string) => (n ? `${n} ${word}${n === 1 ? "" : "s"}` : null);
-  const parts = [counted(creator.counts.memes, "meme"), counted(creator.counts["ai-images"], "AI Image"), counted(creator.counts.facts, "fact")].filter(Boolean);
+  const parts = [counted(creator.counts.overhypes, "Overhype"), counted(creator.counts["ai-images"], "AI Image"), counted(creator.counts.facts, "fact")].filter(Boolean);
   res.status(200).send(renderOgShell({
     title: `${name} (@${creator.handle}) · ${SITE_NAME}`,
     description: parts.length ? `${parts.join(" · ")} · ${SITE_TAGLINE}` : SITE_TAGLINE,

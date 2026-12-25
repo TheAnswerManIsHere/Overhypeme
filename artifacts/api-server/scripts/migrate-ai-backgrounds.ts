@@ -1,7 +1,7 @@
 /**
  * Migration: Move AI meme background images into the ai-backgrounds/ subfolder.
  *
- * Reads all facts with aiMemeImages stored at the root level (paths like
+ * Reads all facts with legacyAiImages stored at the root level (paths like
  * /objects/ai_meme_*), copies each file to ai-backgrounds/<filename>, updates
  * the database to reflect the new paths, and deletes the old root-level files.
  *
@@ -25,7 +25,7 @@ import { db } from "@workspace/db";
 import { factsTable } from "@workspace/db/schema";
 import { isNotNull, eq } from "drizzle-orm";
 import { objectStorageClient } from "../src/lib/objectStorage";
-import type { AiMemeImages } from "../src/lib/aiMemePipeline";
+import type { LegacyAiImages } from "../src/lib/legacyAiImagePipeline";
 
 function getPrivateObjectDir(): string {
   const dir = process.env.PRIVATE_OBJECT_DIR || "";
@@ -90,24 +90,24 @@ async function deleteFile(subPath: string): Promise<void> {
 }
 
 async function main() {
-  console.log("[migrate] Fetching facts with aiMemeImages...");
+  console.log("[migrate] Fetching facts with legacyAiImages...");
 
   const facts = await db
-    .select({ id: factsTable.id, aiMemeImages: factsTable.aiMemeImages })
+    .select({ id: factsTable.id, legacyAiImages: factsTable.legacyAiImages })
     .from(factsTable)
-    .where(isNotNull(factsTable.aiMemeImages));
+    .where(isNotNull(factsTable.legacyAiImages));
 
-  console.log(`[migrate] Found ${facts.length} facts with aiMemeImages`);
+  console.log(`[migrate] Found ${facts.length} facts with legacyAiImages`);
 
   let migratedFacts = 0;
   let skippedFacts = 0;
   let errorFacts = 0;
 
   for (const fact of facts) {
-    const images = fact.aiMemeImages as AiMemeImages | null;
+    const images = fact.legacyAiImages as LegacyAiImages | null;
     if (!images) continue;
 
-    const genders: Array<keyof AiMemeImages> = ["male", "female", "neutral"];
+    const genders: Array<keyof LegacyAiImages> = ["male", "female", "neutral"];
     const pathsToMigrate: Array<{ oldPath: string; newPath: string }> = [];
 
     for (const gender of genders) {
@@ -154,7 +154,7 @@ async function main() {
       const copiedOldPaths = new Set(successfullyCopied.map(c => c.oldPath));
       const copiedNewByOld = new Map(successfullyCopied.map(c => [c.oldPath, c.newPath]));
 
-      const newImages: AiMemeImages = {
+      const newImages: LegacyAiImages = {
         male: images.male?.map(p => copiedNewByOld.get(p) ?? p) ?? [],
         female: images.female?.map(p => copiedNewByOld.get(p) ?? p) ?? [],
         neutral: images.neutral?.map(p => copiedNewByOld.get(p) ?? p) ?? [],
@@ -162,7 +162,7 @@ async function main() {
 
       await db
         .update(factsTable)
-        .set({ aiMemeImages: newImages })
+        .set({ legacyAiImages: newImages })
         .where(eq(factsTable.id, fact.id));
 
       for (const { oldPath } of successfullyCopied) {

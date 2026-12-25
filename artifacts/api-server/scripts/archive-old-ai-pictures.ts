@@ -5,7 +5,7 @@
  * (David, 2026-12-23, Issue #1566, walk item W24). It reads the database and
  * writes only into that folder; it removes nothing and is safe to run again.
  *
- * Every old picture is copied, the few a meme still uses included, so the
+ * Every old picture is copied, the few an Overhype still uses included, so the
  * folder is the whole set. Exits 1, with no manifest, unless every picture was
  * copied and checked.
  *

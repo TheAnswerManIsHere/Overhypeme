@@ -1,5 +1,5 @@
 /**
- * @purpose A "Go Legendary" button that opens the one Legendary offer for its context (Phase 17, increment 5): used where an offer stands on its own beside a line of text — a limit met, the fact page's private-meme hint — so the button's look and the offer's open state live in one place.
+ * @purpose A "Go Legendary" button that opens the one Legendary offer for its context (Phase 17, increment 5): used where an offer stands on its own beside a line of text — a limit met, the fact page's private-overhype hint — so the button's look and the offer's open state live in one place.
  * @subsystem membership
  */
 import { useState } from "react";

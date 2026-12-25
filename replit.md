@@ -1,6 +1,6 @@
 # Overview
 
-Overhype.me is a community-driven, personalized facts database where facts are stored with dynamic tokens and rendered with user-defined names. The platform aims to foster user engagement with facts, facilitate meme generation, and integrate analytics (its merch affiliate flow was deleted in launch Phase 4: `docs/retired/README.md`). It is built as a pnpm monorepo using TypeScript, featuring an Express 5 API, PostgreSQL with Drizzle ORM, and a React with Vite frontend. Key features include user authentication, AI-powered duplicate detection, meme generation, and comprehensive error reporting.
+Overhype.me is a community-driven, personalized facts database where facts are stored with dynamic tokens and rendered with user-defined names. The platform aims to foster user engagement with facts, turn facts into Overhypes (captioned pictures), and integrate analytics (its merch affiliate flow was deleted in launch Phase 4: `docs/retired/README.md`). It is built as a pnpm monorepo using TypeScript, featuring an Express 5 API, PostgreSQL with Drizzle ORM, and a React with Vite frontend. Key features include user authentication, AI-powered duplicate detection, Overhype generation, and comprehensive error reporting.
 
 # User Preferences
 
@@ -13,7 +13,7 @@ The Cloudflare Worker for this project lives at `cloudflare/og-router/` and can 
 The project utilizes a pnpm monorepo structure, segmenting the API server, frontend, database layer, and generated API clients.
 
 **UI/UX Decisions:**
-The `overhype-me` frontend is a React+Vite application with a dark theme and orange accents, offering a facts leaderboard, search, hashtag browsing, user profiles, and an admin interface. Meme generation is handled via an HTML5 Canvas builder. The homepage dynamically adapts content for cold vs. warm visitors, prioritizing engagement and personalized experiences.
+The `overhype-me` frontend is a React+Vite application with a dark theme and orange accents, offering a facts leaderboard, search, hashtag browsing, user profiles, and an admin interface. Overhype generation is handled via an HTML5 Canvas builder. The homepage dynamically adapts content for cold vs. warm visitors, prioritizing engagement and personalized experiences.
 
 **Technical Implementations:**
 -   **Monorepo:** pnpm workspaces manage distinct packages.
@@ -30,7 +30,7 @@ The `overhype-me` frontend is a React+Vite application with a dark theme and ora
 
 **Feature Specifications:**
 -   **Fact Management:** User submission, AI duplicate detection, admin review.
--   **Meme Generation:** HTML5 Canvas, the user's own photo as background, cloud storage uploads.
+-   **Overhype Generation:** HTML5 Canvas, the user's own photo as background, cloud storage uploads.
 -   **User Engagement:** Leaderboard, search, hashtags, ratings, comments, personalized activity feed.
 -   **Admin Interface:** Dashboard for fact management (bulk import), users, billing, and reviews.
 -   **Security Hardening:** Includes webhook deduplication/auditing, checkout idempotency, shared rate limiting, data lifecycle/DSR, share-route hardening, image URL validation, Stripe 5xx sanitization, and CSRF protection.

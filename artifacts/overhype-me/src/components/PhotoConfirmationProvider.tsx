@@ -84,7 +84,7 @@ export const pageReload = { now: (): void => { window.location.reload(); } };
  * Shown when the dialog's code could not be loaded: plain elements only, since
  * the app's dialog and button components are in the code that failed. A
  * question can open over a window that is already modal (Profile's crop
- * dialog, the meme builder, the AI picture flow), so this is the browser's own
+ * dialog, the Overhype builder, the AI picture flow), so this is the browser's own
  * modal dialog: the top layer, everything beneath inert. Pointer events are
  * set back on, since an open Radix dialog sets the body's to none and this
  * would inherit it. Escape is taken before that window's own handler sees it,

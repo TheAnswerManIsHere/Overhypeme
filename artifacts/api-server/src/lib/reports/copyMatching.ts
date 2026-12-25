@@ -1,12 +1,12 @@
 /**
- * @purpose An intimate image's identical copies are caught when they arrive, not only when its report is received (Issue #1635; plan docs/plans/PLAN_PHASE9_COPY_ON_ARRIVAL.md, approved by David 2026-12-05). Owns the copy-matching boundary, each report's match hashes, and the admission of an arriving upload or meme as a copy.
+ * @purpose An intimate image's identical copies are caught when they arrive, not only when its report is received (Issue #1635; plan docs/plans/PLAN_PHASE9_COPY_ON_ARRIVAL.md, approved by David 2026-12-05). Owns the copy-matching boundary, each report's match hashes, and the admission of an arriving upload or Overhype as a copy.
  * @subsystem community
  *
  * One serialization boundary (plan, *Proposed Design*): every participant
  * that discovers or admits copies takes `enterCopyBoundary` FIRST in its
  * transaction, before any report-row lock, item lock or the preservation
  * boundary, and re-runs its discovery inside it. The participants are
- * intimate-image intake, upload admission, a meme insert whose source is a
+ * intimate-image intake, upload admission, an Overhype insert whose source is a
  * photo or an AI Image, report decisions (`decide`, `liftOneRestriction`),
  * and the start-up catch-up. One key, held for short database work only:
  * scanning, rendering and object writes stay outside it.
@@ -32,11 +32,11 @@ import { reportOperationalAlert } from "../operationalAlerts";
 import { logger } from "../logger";
 import { placeRestriction, type Executor } from "./restrictions";
 import { insertReportAudit } from "./common";
-import { hashesOfPaths, itemsWithHashes, memesEmbedding, originalPaths } from "./targets";
+import { hashesOfPaths, itemsWithHashes, overhypesEmbedding, originalPaths } from "./targets";
 
 /**
  * The one lock every copy-matching participant takes first. Admission (an
- * upload or a meme) takes it shared, so admissions never wait on each other;
+ * upload or an Overhype) takes it shared, so admissions never wait on each other;
  * intake, decisions and the start-up catch-up take it exclusive, so each is
  * ordered against every admission. Two admissions together are safe: each
  * report-row update re-reads the row, and restrictions are unique per
@@ -215,7 +215,7 @@ export async function admitUpload(tx: Executor, objectPath: string, sha256s: str
 }
 
 /**
- * The reports a meme's source belongs to, as their reported item or a listed
+ * The reports an Overhype's source belongs to, as their reported item or a listed
  * copy. The source is an upload's object path or an AI Image's id.
  */
 async function reportsOfSource(tx: Executor, kind: "photo" | "ai_image", key: string): Promise<number[]> {
@@ -228,14 +228,14 @@ async function reportsOfSource(tx: Executor, kind: "photo" | "ai_image", key: st
 }
 
 /**
- * A meme's admission, in its insert transaction (Product Intent 6; plan,
- * *Memes from a reported picture or a copy*). The caller has entered the
+ * An Overhype's admission, in its insert transaction (Product Intent 6; plan,
+ * *Overhypes from a reported picture or a copy*). The caller has entered the
  * boundary and refused a restricted source.
  */
-export async function admitMeme(tx: Executor, memeId: number, source: { kind: "photo" | "ai_image"; key: string }): Promise<AdmittedCopy[]> {
+export async function admitOverhype(tx: Executor, overhypeId: number, source: { kind: "photo" | "ai_image"; key: string }): Promise<AdmittedCopy[]> {
   await recordPendingHashes(tx);
   const ids = await reportsOfSource(tx, source.kind, source.key);
-  return admit(tx, ids, { kind: "meme", key: String(memeId), why: "embeds" });
+  return admit(tx, ids, { kind: "overhype", key: String(overhypeId), why: "embeds" });
 }
 
 // ─── Uphold's final discovery ──────────────────────────────────────────────
@@ -243,7 +243,7 @@ export async function admitMeme(tx: Executor, memeId: number, source: { kind: "p
 /**
  * Every copy of an intimate-image report that exists now, in `tx`, inside
  * the boundary (Product Intent 3): its listed copies, every stored file with
- * one of its match hashes, and memes built on the reported item or on any of
+ * one of its match hashes, and Overhypes built on the reported item or on any of
  * those copies. Entries already listed keep theirs; new ones are marked as
  * found before the decision.
  */
@@ -268,8 +268,8 @@ export async function discoverCopies(tx: Executor, report: ContentReport): Promi
   const hashRows = await tx.select({ h: reportMatchHashesTable.sha256 }).from(reportMatchHashesTable)
     .where(eq(reportMatchHashesTable.reportId, report.id));
   for (const c of await itemsWithHashes(hashRows.map((r) => r.h), tx)) add(c);
-  // Memes built on the reported item or on any photo or AI Image copy.
+  // Overhypes built on the reported item or on any photo or AI Image copy.
   const sources = [{ kind: report.targetKind, key: report.targetKey }, ...[...out.values()].filter((c) => c.kind === "photo" || c.kind === "ai_image")];
-  for (const c of await memesEmbedding(sources, tx)) add(c);
+  for (const c of await overhypesEmbedding(sources, tx)) add(c);
   return [...out.values()];
 }

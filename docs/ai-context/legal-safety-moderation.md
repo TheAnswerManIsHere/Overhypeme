@@ -54,15 +54,15 @@ operational would be actively harmful.
 - The reject contract: a generic, non-specific error to the caller that
   never reveals which check fired (`types.ts:11-12,49`).
 - Quarantine: evidence bytes written to an unservable restricted prefix,
-  plus a `quarantined_memes` audit row (`quarantineImage`, `quarantine.ts:89`).
+  plus a `quarantined_overhypes` audit row (`quarantineImage`, `quarantine.ts:89`).
 - For a quarantine that owes a report: the case row records that a report
   is owed, the uploader's details and the request context, with the
   evidence; then an `ncmec_reports` row and a case alert to the fixed
   safety address (`legal@overhype.me`) and the reachable admins
   (`quarantine.ts`, `ncmec.ts`, `safetyCases.ts`). Launch Phase 14,
   increment 7.
-- A case holds every version its report recorded: a maxed AI Image's, or a
-  meme's with a larger file, is the maxed picture and the page picture in one
+- A case holds every version its report recorded: a maxed AI Image's, or an
+  Overhype's with a larger file, is the maxed picture and the page picture in one
   case (David, 2026-12-18, Q4: 1; Issue #2029; `reports/handoff.ts`). See
   *A case's files*, below.
 - The manual filing path (Q2, David 2026-11-17): the admin Safety screen
@@ -186,7 +186,7 @@ the generic message exists to provide.
 ## Quarantine is a one-way door
 
 `quarantineImage()` (`quarantineImage`, `quarantine.ts:89`) writes the bytes to a
-restricted object-storage prefix, inserts a `quarantined_memes` audit
+restricted object-storage prefix, inserts a `quarantined_overhypes` audit
 row, and — for a subset of quarantines, determined at the call site —
 calls `submitNcmecReport()`.
 
@@ -230,14 +230,14 @@ Do not cite an ownership guarantee here, and if one is wanted, it has to
 be built in the upload helper.
 
 **The original content is refused, not hidden.** Quarantine happens on
-the reject path — on upload the caller gets a 422 and no meme row is ever
+the reject path — on upload the caller gets a 422 and no Overhype row is ever
 created; in generation the pipeline throws. There is consequently no
 artifact for anyone to review.
 
 **But refusal and preservation are separate events, and not every
 refusal preserves anything.** Some rejection paths return or throw
 without calling `quarantineImage()` — the content is still blocked, but
-no `quarantined_memes` row and no evidence bytes exist afterward. Treat
+no `quarantined_overhypes` row and no evidence bytes exist afterward. Treat
 "refused" and "preserved as evidence" as distinct properties; the first
 does not imply the second. Which paths differ is deliberately not mapped
 here (see the header) — read the call sites before relying on
@@ -249,7 +249,7 @@ documentation one.**
 `deletedAt` is never written by any code. There is no release, appeal, or
 re-review mechanism, by design (`types.ts:7-12`, `quarantine.ts:14`).
 
-**`quarantined_memes` is read only to rebuild and describe cases.** The
+**`quarantined_overhypes` is read only to rebuild and describe cases.** The
 daily recovery reads it to create a missing report row from a case that
 owes one, and the Safety screen reads its uploader snapshot and request
 context when the report row lacks them. Nothing displays its evidence or
@@ -258,16 +258,16 @@ also reads it on report inserts to validate and backfill `quarantine_id`;
 schema work touching this table has to account for that trigger.
 
 **Two schema vocabulary items have no writer and must not be described as
-behavior:** `MEME_STATUSES`'s `"quarantined"` value has zero references
+behavior:** `OVERHYPE_STATUSES`'s `"quarantined"` value has zero references
 outside its own declaration, and `QUARANTINE_SOURCES`'s `"manual"` is
-never written. There is no "flip a meme to quarantined status" path and
+never written. There is no "flip an Overhype to quarantined status" path and
 no manual-escalation path.
 
 ## A case's files
 
 **One case per reported item, holding every version recorded at intake**
 (Issue #2029; plan `PLAN_CHILD_SAFETY_BOTH_VERSIONS.md`). The list lives in
-`quarantined_memes.evidence_versions` (migration 0249); a case with none is
+`quarantined_overhypes.evidence_versions` (migration 0249); a case with none is
 the one file `evidence_object_path` names, as every case was before, and none
 was converted. **`caseFiles` (`moderation/caseFiles.ts`) is the only reader**:
 anything that deletes, sends, lists or shows a case's evidence goes through
@@ -357,7 +357,7 @@ Exclusions and limits:
 
 **Evidence deliberately survives an account deletion.** Three FKs are
 `ON DELETE SET NULL` on purpose — `ncmec_reports.user_id`,
-`quarantined_memes.user_id`/`meme_id`, and `ncmec_reports.quarantine_id`
+`quarantined_overhypes.user_id`/`overhype_id`, and `ncmec_reports.quarantine_id`
 (`schema/moderation.ts:30-31,100,211-215`). Every account deletion —
 a member's own, an admin's removal, an unfinished sign-up's — runs through
 the one deletion engine
@@ -475,12 +475,12 @@ specifics (they live in code beside the logic):
   consent (migration 0204 stripped existing ones).
 - **Search exclusion**: `memberPictures/searchExclusion.ts` sets
   `X-Robots-Tag` on a Someone Else AI Image's page data, picture and preview
-  card and on any meme embedding one; the edge worker keeps the origin's
+  card and on any Overhype embedding one; the edge worker keeps the origin's
   header, cached copies included.
 
 ## Relationship to content-quality review
 
-**Strictly separate; they do not touch.** `quarantined_memes` and
+**Strictly separate; they do not touch.** `quarantined_overhypes` and
 `ncmec_reports` appear in no file that touches `pending_reviews` or the
 review routes, and nothing in `artifacts/api-server/src/lib/moderation/`
 reads or writes review
@@ -488,7 +488,7 @@ state. The only shared plumbing is the admin-email helper and the
 `admin_config` store.
 
 A quarantined item **cannot** reach the review queue — quarantine happens
-on the reject path, so no meme row exists to review. A moderator
+on the reject path, so no Overhype row exists to review. A moderator
 therefore cannot approve something quarantined, not because a guard
 forbids it but because there is no artifact and no surface. There is
 likewise no path to escalate a content-quality item into legal/safety

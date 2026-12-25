@@ -12,7 +12,7 @@ import type { Request } from "express";
 import { db } from "@workspace/db";
 import {
   commentsTable, contentReportsTable, contentRestrictionsTable, factsTable, handlingCopiesTable, imageProvenanceTable,
-  memesTable, ncmecReportsTable, preservationClaimsTable, quarantinedMemesTable, uploadImageMetadataTable, usersTable,
+  overhypesTable, ncmecReportsTable, preservationClaimsTable, quarantinedOverhypesTable, uploadImageMetadataTable, usersTable,
 } from "@workspace/db/schema";
 import { and, eq, inArray, isNull, like, sql } from "drizzle-orm";
 import { insertLiveFact } from "@workspace/db/live-fact-fixture";
@@ -20,7 +20,7 @@ import { buildPlaceholderFactEnrichment, buildPlaceholderGag } from "@workspace/
 
 import reportsRouter from "../routes/reports.js";
 import factsRouter from "../routes/facts.js";
-import memesRouter from "../routes/memes.js";
+import overhypesRouter from "../routes/overhypes.js";
 import reactionsRouter from "../routes/reactions.js";
 import { buildTestApp } from "./helpers/buildTestApp.js";
 import { waitForLockWaiters } from "./helpers/lockWaiters.js";
@@ -53,13 +53,13 @@ async function user(opts: { isAdmin?: boolean } = {}): Promise<string> {
   return id;
 }
 
-async function meme(ownerId: string, opts: { isPublic?: boolean } = {}): Promise<{ id: number; slug: string; filePath: string }> {
+async function overhype(ownerId: string, opts: { isPublic?: boolean } = {}): Promise<{ id: number; slug: string; filePath: string }> {
   const slug = `p9${randomUUID().replace(/-/g, "").slice(0, 10)}`;
   const filePath = await storage.uploadObjectBuffer({ subPath: `memes/${slug}.jpg`, buffer: solidJpeg(64, 64), contentType: "image/jpeg" });
-  const [row] = await db.insert(memesTable).values({
-    factId, createdById: ownerId, templateId: "legacy", renderedFactText: `Someone lifts ${RUN}`, imageUrl: `/api/memes/${slug}/image`,
+  const [row] = await db.insert(overhypesTable).values({
+    factId, createdById: ownerId, templateId: "legacy", renderedFactText: `Someone lifts ${RUN}`, imageUrl: `/api/overhypes/${slug}/image`,
     permalinkSlug: slug, isPublic: opts.isPublic ?? true,
-  } as never).returning({ id: memesTable.id });
+  } as never).returning({ id: overhypesTable.id });
   return { id: row!.id, slug, filePath };
 }
 
@@ -78,7 +78,7 @@ const asReq = (userId: string | null) => ({ user: userId ? { id: userId, isRealA
 
 function legal(over: Partial<ReportSubmission>): ReportSubmission {
   return {
-    kind: "meme", key: "", category: "minor", intimate: false, details: null, form: {}, intake: "legal",
+    kind: "overhype", key: "", category: "minor", intimate: false, details: null, form: {}, intake: "legal",
     reporterUserId: null, reporterName: "A Person", reporterEmail: "person@test.local", addressHash: `addr-${randomUUID()}`, networkHash: null,
     ...over,
   };
@@ -106,7 +106,7 @@ after(async () => {
   // What references the test users, then the users.
   await db.execute(sql`DELETE FROM reactions WHERE user_id LIKE ${`${PREFIX}%`}`);
   await db.execute(sql`DELETE FROM comments WHERE author_id LIKE ${`${PREFIX}%`}`);
-  await db.execute(sql`DELETE FROM memes WHERE created_by_id LIKE ${`${PREFIX}%`}`);
+  await db.execute(sql`DELETE FROM overhypes WHERE created_by_id LIKE ${`${PREFIX}%`}`);
   await db.execute(sql`DELETE FROM upload_image_metadata WHERE user_id LIKE ${`${PREFIX}%`}`);
   await db.delete(usersTable).where(like(usersTable.id, `${PREFIX}%`)).catch(() => undefined);
   await db.delete(factsTable).where(inArray(factsTable.id, factIds)).catch(() => undefined);
@@ -118,50 +118,50 @@ describe("intake", () => {
     await resetLimits();
     const owner = await user();
     const reporter = await user();
-    const pub = await meme(owner);
-    const priv = await meme(owner, { isPublic: false });
+    const pub = await overhype(owner);
+    const priv = await overhype(owner, { isPublic: false });
     const app = buildTestApp({ kind: "authenticated", userId: reporter }, express.Router().use(reportsRouter));
 
-    const first = await request(app).post("/api/reports").send({ kind: "meme", key: pub.slug, category: "spam" });
+    const first = await request(app).post("/api/reports").send({ kind: "overhype", key: pub.slug, category: "spam" });
     assert.equal(first.status, 201);
-    const again = await request(app).post("/api/reports").send({ kind: "meme", key: pub.slug, category: "spam" });
+    const again = await request(app).post("/api/reports").send({ kind: "overhype", key: pub.slug, category: "spam" });
     assert.equal(again.status, 409, "the same category twice is refused");
-    assert.equal((await request(app).post("/api/reports").send({ kind: "meme", key: pub.slug, category: "other" })).status, 201, "another category is a new report");
+    assert.equal((await request(app).post("/api/reports").send({ kind: "overhype", key: pub.slug, category: "other" })).status, 201, "another category is a new report");
 
-    const hidden = await request(app).post("/api/reports").send({ kind: "meme", key: priv.slug, category: "spam" });
-    const absent = await request(app).post("/api/reports").send({ kind: "meme", key: "nosuchslug00", category: "spam" });
+    const hidden = await request(app).post("/api/reports").send({ kind: "overhype", key: priv.slug, category: "spam" });
+    const absent = await request(app).post("/api/reports").send({ kind: "overhype", key: "nosuchslug00", category: "spam" });
     assert.equal(hidden.status, 201);
     assert.equal(absent.status, 201);
     assert.deepEqual(Object.keys(hidden.body), Object.keys(absent.body), "a private item and a missing one answer alike");
-    const recorded = await db.select().from(contentReportsTable).where(and(eq(contentReportsTable.targetKind, "meme"), eq(contentReportsTable.targetKey, String(priv.id))));
+    const recorded = await db.select().from(contentReportsTable).where(and(eq(contentReportsTable.targetKind, "overhype"), eq(contentReportsTable.targetKey, String(priv.id))));
     assert.equal(recorded.length, 0, "nothing is recorded about an item the member cannot see");
 
     const signedOut = buildTestApp({ kind: "unauthenticated" }, express.Router().use(reportsRouter));
-    assert.equal((await request(signedOut).post("/api/reports").send({ kind: "meme", key: pub.slug, category: "spam" })).status, 401, "ordinary intake needs an account");
-    assert.equal((await request(signedOut).post("/api/reports").send({ kind: "meme", key: pub.slug, category: "minor" })).status, 401);
+    assert.equal((await request(signedOut).post("/api/reports").send({ kind: "overhype", key: pub.slug, category: "spam" })).status, 401, "ordinary intake needs an account");
+    assert.equal((await request(signedOut).post("/api/reports").send({ kind: "overhype", key: pub.slug, category: "minor" })).status, 401);
   });
 
   it("legal intake takes a signed-out report, recorded whether or not the item exists, and the answer is the same", async () => {
     await resetLimits();
     const owner = await user();
-    const m = await meme(owner, { isPublic: false });
+    const m = await overhype(owner, { isPublic: false });
     const app = buildTestApp({ kind: "unauthenticated" }, express.Router().use(reportsRouter));
     const body = { category: "copyright", name: "A Rights Holder", email: "rights@test.local", address: "1 Main St, Springfield", phone: "555-0100", work: "My photograph", signature: "A Rights Holder", goodFaith: true, accurate: true, captchaToken: "t" };
-    const exists = await request(app).post("/api/reports/legal").send({ kind: "meme", key: m.slug, ...body });
-    const missing = await request(app).post("/api/reports/legal").send({ kind: "meme", key: "nosuchslug01", ...body });
+    const exists = await request(app).post("/api/reports/legal").send({ kind: "overhype", key: m.slug, ...body });
+    const missing = await request(app).post("/api/reports/legal").send({ kind: "overhype", key: "nosuchslug01", ...body });
     assert.equal(exists.status, 201);
     assert.equal(missing.status, 201);
     assert.deepEqual(Object.keys(exists.body), Object.keys(missing.body));
-    const incomplete = await request(app).post("/api/reports/legal").send({ kind: "meme", key: m.slug, ...body, goodFaith: false });
+    const incomplete = await request(app).post("/api/reports/legal").send({ kind: "overhype", key: m.slug, ...body, goodFaith: false });
     assert.equal(incomplete.status, 400, "the complete request is required");
-    const [r] = await db.select().from(contentReportsTable).where(and(eq(contentReportsTable.targetKind, "meme"), eq(contentReportsTable.targetKey, String(m.id))));
+    const [r] = await db.select().from(contentReportsTable).where(and(eq(contentReportsTable.targetKind, "overhype"), eq(contentReportsTable.targetKey, String(m.id))));
     assert.equal(r?.category, "copyright");
-    assert.equal(await isRestricted("meme", m.id), false, "a copyright report never hides at intake");
+    assert.equal(await isRestricted("overhype", m.id), false, "a copyright report never hides at intake");
     const [claim] = await db.select().from(preservationClaimsTable).where(eq(preservationClaimsTable.reportId, r!.id));
     assert.ok(claim?.satisfiedAt, "its material is copied at once");
   });
 
-  it("an intimate-image report hides at once, carries 48 clock hours, alerts, and lists known copies: an exact copy and an embedding meme, not a picture sharing a source photo", async () => {
+  it("an intimate-image report hides at once, carries 48 clock hours, alerts, and lists known copies: an exact copy and an embedding Overhype, not a picture sharing a source photo", async () => {
     const owner = await user();
     const photo = await photos.seed(owner);
     const copyPath = await photos.seed(owner);
@@ -173,8 +173,8 @@ describe("intake", () => {
       { id: Date.now() * 1000 + 2, kind: "upload", actorKind: "system", snapshot: {}, byteSize: 1, objectPath: copyPath, sha256: sha, mime: "image/jpeg" },
       { id: Date.now() * 1000 + 3, kind: "upload", actorKind: "system", snapshot: {}, byteSize: 1, objectPath: unrelated, sha256: "b".repeat(64), mime: "image/jpeg" },
     ] as never);
-    const embedding = await meme(owner);
-    await db.update(memesTable).set({ imageSource: { type: "upload", uploadKey: photo } } as never).where(eq(memesTable.id, embedding.id));
+    const embedding = await overhype(owner);
+    await db.update(overhypesTable).set({ imageSource: { type: "upload", uploadKey: photo } } as never).where(eq(overhypesTable.id, embedding.id));
 
     const before = Date.now();
     await submitReport(legal({ kind: "photo", key: photo, category: "about_me", intimate: true, form: { signature: "x", goodFaith: true } }), asReq(null));
@@ -184,20 +184,20 @@ describe("intake", () => {
     assert.ok(r.deadlineAt && Math.abs(r.deadlineAt.getTime() - (before + 48 * 3_600_000)) < 60_000, "48 clock hours from receipt");
     assert.ok(r.alertedAt, "alerted");
     const keys = r.knownCopies.map((c) => `${c.kind}:${c.key}:${c.why}`).sort();
-    assert.deepEqual(keys, [`meme:${embedding.id}:embeds`, `photo:${copyPath}:exact`].sort());
+    assert.deepEqual(keys, [`overhype:${embedding.id}:embeds`, `photo:${copyPath}:exact`].sort());
 
     // Upholding hides the copies too; dismissing would lift only this report's restrictions.
     await upholdReport(r.id, admin, "confirmed");
     assert.equal(await isRestricted("photo", copyPath), true);
-    assert.equal(await isRestricted("meme", embedding.id), true);
+    assert.equal(await isRestricted("overhype", embedding.id), true);
     assert.equal(await isRestricted("photo", unrelated), false);
   });
 
   it("re-alerts an unresolved urgent report at 24 and at 40 hours, once each", async () => {
     const owner = await user();
-    const m = await meme(owner);
-    await submitReport(legal({ kind: "meme", key: m.slug, category: "minor" }), asReq(null));
-    const [r] = await db.select().from(contentReportsTable).where(and(eq(contentReportsTable.targetKind, "meme"), eq(contentReportsTable.targetKey, String(m.id))));
+    const m = await overhype(owner);
+    await submitReport(legal({ kind: "overhype", key: m.slug, category: "minor" }), asReq(null));
+    const [r] = await db.select().from(contentReportsTable).where(and(eq(contentReportsTable.targetKind, "overhype"), eq(contentReportsTable.targetKey, String(m.id))));
     const at = (h: number) => new Date(r!.createdAt.getTime() + h * 3_600_000);
     await runReportsUpkeep(at(23));
     assert.equal((await db.select().from(contentReportsTable).where(eq(contentReportsTable.id, r!.id)))[0]!.realertsSent, 0);
@@ -247,7 +247,7 @@ describe("comments and restrictions", () => {
     const author = await user();
     const f = await insertLiveFact({ text: `${PREFIX}{NAME} is restricted ${RUN}.`, canonicalText: "x", enrichment: buildPlaceholderFactEnrichment() }, buildPlaceholderGag());
     factIds.push(f.id);
-    const app = buildTestApp({ kind: "authenticated", userId: author }, express.Router().use(factsRouter, memesRouter));
+    const app = buildTestApp({ kind: "authenticated", userId: author }, express.Router().use(factsRouter, overhypesRouter));
     assert.equal((await request(app).get(`/api/facts/${f.id}`)).status, 200);
     const restriction = await placeRestriction(db, { kind: "fact", key: f.id, cause: "report" });
     // A fact that was public says only that it is under review (Phase 17, increment 2).
@@ -265,9 +265,9 @@ describe("comments and restrictions", () => {
     const list = await request(app).get(`/api/facts/${factId}/comments`);
     assert.ok(!(list.body.comments as Array<{ id: number }>).some((c) => c.id === commentId), "not listed");
     const reactions = buildTestApp({ kind: "authenticated", userId: author }, express.Router().use(reactionsRouter));
-    assert.equal((await request(reactions).put(`/api/reactions/comment/${commentId}`).send({ reaction: "love", on: true })).status, 404, "no reaction on a hidden comment");
+    assert.equal((await request(reactions).put(`/api/reactions/comments/${commentId}`).send({ reaction: "love", on: true })).status, 404, "no reaction on a hidden comment");
     const r2 = await placeRestriction(db, { kind: "fact", key: f.id, cause: "report" });
-    assert.equal((await request(reactions).put(`/api/reactions/fact/${f.id}`).send({ reaction: "like", on: true })).status, 404, "no reaction on a hidden fact");
+    assert.equal((await request(reactions).put(`/api/reactions/facts/${f.id}`).send({ reaction: "like", on: true })).status, 404, "no reaction on a hidden fact");
     await liftRestrictions(db, { id: r2 }, { liftedBy: admin, reason: "test" });
   });
 
@@ -298,14 +298,14 @@ describe("comments and restrictions", () => {
 describe("preservation", () => {
   it("a minor report's hold keeps the files through owner deletion, the purge and account deletion", async () => {
     const owner = await user();
-    const m = await meme(owner);
-    await submitReport(legal({ kind: "meme", key: m.slug, category: "minor" }), asReq(null));
+    const m = await overhype(owner);
+    await submitReport(legal({ kind: "overhype", key: m.slug, category: "minor" }), asReq(null));
     // The owner deletes it, and its window passes.
-    await db.update(memesTable).set({ deletedAt: new Date(Date.now() - 2 * 86_400_000), purgeAfter: new Date(Date.now() - 86_400_000) }).where(eq(memesTable.id, m.id));
-    const purge = await runContentPurger({ memeIds: [m.id], photoPaths: [], generatedIds: [] });
-    assert.equal(purge.memes.purged, 0, "the purge skips a held meme");
+    await db.update(overhypesTable).set({ deletedAt: new Date(Date.now() - 2 * 86_400_000), purgeAfter: new Date(Date.now() - 86_400_000) }).where(eq(overhypesTable.id, m.id));
+    const purge = await runContentPurger({ overhypeIds: [m.id], photoPaths: [], generatedIds: [] });
+    assert.equal(purge.overhypes.purged, 0, "the purge skips a held Overhype");
     assert.ok(await storage.getObjectEntityFile(m.filePath).then(() => true, () => false), "its file is kept");
-    const [row] = await db.select({ id: memesTable.id }).from(memesTable).where(eq(memesTable.id, m.id));
+    const [row] = await db.select({ id: overhypesTable.id }).from(overhypesTable).where(eq(overhypesTable.id, m.id));
     assert.ok(row, "and its row");
 
     // The file sweep and account deletion go through the same boundary.
@@ -316,9 +316,9 @@ describe("preservation", () => {
 
   it("a copy claim is satisfied by its handling copy, after which ordinary deletion proceeds; a failed copy leaves the claim in force", async () => {
     const owner = await user();
-    const m = await meme(owner);
-    await submitReport(legal({ kind: "meme", key: m.slug, category: "about_me", intimate: false, form: { signature: "x", goodFaith: true } }), asReq(null));
-    const [r] = await db.select().from(contentReportsTable).where(and(eq(contentReportsTable.targetKind, "meme"), eq(contentReportsTable.targetKey, String(m.id))));
+    const m = await overhype(owner);
+    await submitReport(legal({ kind: "overhype", key: m.slug, category: "about_me", intimate: false, form: { signature: "x", goodFaith: true } }), asReq(null));
+    const [r] = await db.select().from(contentReportsTable).where(and(eq(contentReportsTable.targetKind, "overhype"), eq(contentReportsTable.targetKey, String(m.id))));
     const [claim] = await db.select().from(preservationClaimsTable).where(eq(preservationClaimsTable.reportId, r!.id));
     assert.ok(claim!.satisfiedAt, "copied at intake");
     const copies = await db.select().from(handlingCopiesTable).where(eq(handlingCopiesTable.claimId, claim!.id));
@@ -327,7 +327,7 @@ describe("preservation", () => {
     assert.equal(await storage.getObjectEntityFile(m.filePath).then(() => true, () => false), false, "the original may go once copied");
 
     // A claim whose material cannot be read right now (storage failing) stays in force.
-    const failing = await db.insert(preservationClaimsTable).values({ targetKind: "meme", targetKey: "999999999", kind: "copy", material: { objectPaths: [m.filePath] } }).returning();
+    const failing = await db.insert(preservationClaimsTable).values({ targetKind: "overhype", targetKey: "999999999", kind: "copy", material: { objectPaths: [m.filePath] } }).returning();
     const broken = { getObjectEntityFile: async () => { throw new Error("storage timed out"); } } as unknown as ObjectStorageService;
     assert.equal(await makeHandlingCopy(failing[0]!.id, broken), "pending");
     const [still] = await db.select().from(preservationClaimsTable).where(eq(preservationClaimsTable.id, failing[0]!.id));
@@ -344,8 +344,8 @@ describe("preservation", () => {
 
   it("a copy that reaches only some of a picture's files leaves the claim in force and deletes what it uploaded (Issue #1874)", async () => {
     const owner = await user();
-    const first = await meme(owner);
-    const second = await meme(owner);
+    const first = await overhype(owner);
+    const second = await overhype(owner);
     const paths = [first.filePath, second.filePath];
     const uploaded: string[] = [];
     const tracking = { uploadRestrictedObjectBuffer: { value: async (a: Parameters<ObjectStorageService["uploadRestrictedObjectBuffer"]>[0]) => {
@@ -386,8 +386,8 @@ describe("preservation", () => {
   });
 
   it("material that never existed is recorded as unavailable, not as a claim that blocks", async () => {
-    await submitReport(legal({ kind: "meme", key: "nosuchslug02", category: "copyright", form: {} }), asReq(null));
-    const [r] = await db.select().from(contentReportsTable).where(and(eq(contentReportsTable.targetKind, "meme"), eq(contentReportsTable.targetKey, "nosuchslug02")));
+    await submitReport(legal({ kind: "overhype", key: "nosuchslug02", category: "copyright", form: {} }), asReq(null));
+    const [r] = await db.select().from(contentReportsTable).where(and(eq(contentReportsTable.targetKind, "overhype"), eq(contentReportsTable.targetKey, "nosuchslug02")));
     const [claim] = await db.select().from(preservationClaimsTable).where(eq(preservationClaimsTable.reportId, r!.id));
     assert.ok(claim!.unavailableAt);
   });
@@ -396,10 +396,10 @@ describe("preservation", () => {
 describe("the child-safety hand-off", () => {
   it("one view to assess; confirm makes one case in manual handling that automated filing never takes; it survives recovery; tracing and restore refuse it", async () => {
     const owner = await user();
-    const m = await meme(owner);
-    await submitReport(legal({ kind: "meme", key: m.slug, category: "minor" }), asReq(null));
-    await submitReport(legal({ kind: "meme", key: m.slug, category: "minor", reporterEmail: "second@test.local" }), asReq(null));
-    const reports = await db.select().from(contentReportsTable).where(and(eq(contentReportsTable.targetKind, "meme"), eq(contentReportsTable.targetKey, String(m.id))));
+    const m = await overhype(owner);
+    await submitReport(legal({ kind: "overhype", key: m.slug, category: "minor" }), asReq(null));
+    await submitReport(legal({ kind: "overhype", key: m.slug, category: "minor", reporterEmail: "second@test.local" }), asReq(null));
+    const reports = await db.select().from(contentReportsTable).where(and(eq(contentReportsTable.targetKind, "overhype"), eq(contentReportsTable.targetKey, String(m.id))));
     assert.equal(reports.length, 2);
 
     const seen = await assessMinorReport(reports[0]!.id, admin);
@@ -413,7 +413,7 @@ describe("the child-safety hand-off", () => {
     assert.equal(second.quarantineId, first.quarantineId, "a repeated confirm links to the one case");
     assert.equal(second.linked, true);
 
-    const [q] = await db.select().from(quarantinedMemesTable).where(eq(quarantinedMemesTable.id, first.quarantineId!));
+    const [q] = await db.select().from(quarantinedOverhypesTable).where(eq(quarantinedOverhypesTable.id, first.quarantineId!));
     assert.equal(q!.source, "human_report");
     const [c] = await db.select().from(ncmecReportsTable).where(eq(ncmecReportsTable.quarantineId, first.quarantineId!));
     assert.equal(c!.matchSource, "human_report");
@@ -422,44 +422,44 @@ describe("the child-safety hand-off", () => {
 
     // Recovery keeps the source and the manual handling: a human-confirmed
     // case whose report row was never written comes back as one.
-    const [orphan] = await db.insert(quarantinedMemesTable).values({
+    const [orphan] = await db.insert(quarantinedOverhypesTable).values({
       evidenceObjectPath: `/objects/restricted/quarantine/${RUN}-orphan.jpg`, source: "human_report", reportIntent: true,
-    }).returning({ id: quarantinedMemesTable.id });
+    }).returning({ id: quarantinedOverhypesTable.id });
     await recoverMissingCaseRows();
     const [recovered] = await db.select().from(ncmecReportsTable).where(eq(ncmecReportsTable.quarantineId, orphan!.id));
     assert.equal(recovered!.matchSource, "human_report");
     assert.ok(recovered!.manualHandlingSince, "recovered into manual handling");
 
     // Child safety governs: no ordinary lift releases it.
-    const [x] = await db.select().from(contentRestrictionsTable).where(and(eq(contentRestrictionsTable.targetKind, "meme"), eq(contentRestrictionsTable.targetKey, String(m.id)), eq(contentRestrictionsTable.cause, "child_safety")));
+    const [x] = await db.select().from(contentRestrictionsTable).where(and(eq(contentRestrictionsTable.targetKind, "overhype"), eq(contentRestrictionsTable.targetKey, String(m.id)), eq(contentRestrictionsTable.cause, "child_safety")));
     await assert.rejects(liftOneRestriction(x!.id, admin, "trying"), /Child safety governs/);
     assert.equal(await liftRestrictions(db, { reportId: reports[0]!.id }, { liftedBy: admin, reason: "trying" }), 1, "only the report's own restriction lifts");
-    assert.equal(await isRestricted("meme", m.id), true, "still hidden");
+    assert.equal(await isRestricted("overhype", m.id), true, "still hidden");
     assert.equal(await childSafetyRefusesPath(m.filePath), true);
   });
 
   it("\"not a child-safety matter\" releases the hold and lifts the report's restriction", async () => {
     const owner = await user();
-    const m = await meme(owner);
-    await submitReport(legal({ kind: "meme", key: m.slug, category: "minor" }), asReq(null));
-    const [r] = await db.select().from(contentReportsTable).where(and(eq(contentReportsTable.targetKind, "meme"), eq(contentReportsTable.targetKey, String(m.id))));
+    const m = await overhype(owner);
+    await submitReport(legal({ kind: "overhype", key: m.slug, category: "minor" }), asReq(null));
+    const [r] = await db.select().from(contentReportsTable).where(and(eq(contentReportsTable.targetKind, "overhype"), eq(contentReportsTable.targetKey, String(m.id))));
     await assert.rejects(dismissReport(r!.id, admin, null), /Confirm/, "an ordinary dismissal is not offered for a minor report");
     await notChildSafety(r!.id, admin, "an adult");
-    assert.equal(await isRestricted("meme", m.id), false);
+    assert.equal(await isRestricted("overhype", m.id), false);
     assert.equal(await childSafetyRefusesPath(m.filePath), false);
   });
 
   it("a failed hand-off leaves the report restricted, claimed and awaiting", async () => {
     const owner = await user();
-    const m = await meme(owner);
-    await submitReport(legal({ kind: "meme", key: m.slug, category: "minor" }), asReq(null));
-    const [r] = await db.select().from(contentReportsTable).where(and(eq(contentReportsTable.targetKind, "meme"), eq(contentReportsTable.targetKey, String(m.id))));
+    const m = await overhype(owner);
+    await submitReport(legal({ kind: "overhype", key: m.slug, category: "minor" }), asReq(null));
+    const [r] = await db.select().from(contentReportsTable).where(and(eq(contentReportsTable.targetKind, "overhype"), eq(contentReportsTable.targetKey, String(m.id))));
     // The claim names files that cannot be read.
-    await db.update(preservationClaimsTable).set({ material: { objectPaths: ["/objects/memes/unreadable.jpg"] } }).where(eq(preservationClaimsTable.reportId, r!.id));
+    await db.update(preservationClaimsTable).set({ material: { objectPaths: ["/objects/overhypes/unreadable.jpg"] } }).where(eq(preservationClaimsTable.reportId, r!.id));
     await assert.rejects(confirmChildSafety(r!.id, admin, null), /did not complete/);
     const [after] = await db.select().from(contentReportsTable).where(eq(contentReportsTable.id, r!.id));
     assert.equal(after!.status, "awaiting_handoff");
-    assert.equal(await isRestricted("meme", m.id), true);
+    assert.equal(await isRestricted("overhype", m.id), true);
   });
 });
 
@@ -467,11 +467,11 @@ describe("round 1 corrections (Codex, PR #1517)", () => {
   it("two decisions on one report: one wins whole, the other changes nothing", async () => {
     const owner = await user();
     const reporter = await user();
-    const m = await meme(owner);
+    const m = await overhype(owner);
     await resetLimits();
     const app = buildTestApp({ kind: "authenticated", userId: reporter }, express.Router().use(reportsRouter));
-    await request(app).post("/api/reports").send({ kind: "meme", key: m.slug, category: "harassment" });
-    const [r] = await db.select().from(contentReportsTable).where(and(eq(contentReportsTable.targetKind, "meme"), eq(contentReportsTable.targetKey, String(m.id))));
+    await request(app).post("/api/reports").send({ kind: "overhype", key: m.slug, category: "harassment" });
+    const [r] = await db.select().from(contentReportsTable).where(and(eq(contentReportsTable.targetKind, "overhype"), eq(contentReportsTable.targetKey, String(m.id))));
     // Both are held at the report's row, so both are under way before either decides.
     let racing!: Array<Promise<unknown>>;
     await db.transaction(async (tx) => {
@@ -483,21 +483,21 @@ describe("round 1 corrections (Codex, PR #1517)", () => {
     const results = await Promise.allSettled(racing);
     assert.equal(results.filter((x) => x.status === "fulfilled").length, 1, "exactly one decision lands");
     const [after] = await db.select().from(contentReportsTable).where(eq(contentReportsTable.id, r!.id));
-    assert.equal(await isRestricted("meme", m.id), after!.resolution === "upheld", "the item's state matches the recorded outcome");
+    assert.equal(await isRestricted("overhype", m.id), after!.resolution === "upheld", "the item's state matches the recorded outcome");
     const audits = await db.execute<{ n: number }>(sql`SELECT count(*)::int AS n FROM admin_actions WHERE detail->>'reportId' = ${String(r!.id)}`);
     assert.equal(audits.rows[0]!.n, 1, "one audit entry, for the decision that landed");
   });
 
   it("a handling copy made after child safety accepted the item is refused and never expires", async () => {
     const owner = await user();
-    const m = await meme(owner);
-    await submitReport(legal({ kind: "meme", key: m.slug, category: "minor" }), asReq(null));
-    const [r] = await db.select().from(contentReportsTable).where(and(eq(contentReportsTable.targetKind, "meme"), eq(contentReportsTable.targetKey, String(m.id))));
+    const m = await overhype(owner);
+    await submitReport(legal({ kind: "overhype", key: m.slug, category: "minor" }), asReq(null));
+    const [r] = await db.select().from(contentReportsTable).where(and(eq(contentReportsTable.targetKind, "overhype"), eq(contentReportsTable.targetKey, String(m.id))));
     await confirmChildSafety(r!.id, admin, null);
     // A later report's copy, published after the decision, with no marker.
-    const [claim] = await db.insert(preservationClaimsTable).values({ targetKind: "meme", targetKey: String(m.id), kind: "copy", material: {} }).returning();
+    const [claim] = await db.insert(preservationClaimsTable).values({ targetKind: "overhype", targetKey: String(m.id), kind: "copy", material: {} }).returning();
     const latePath = `/objects/restricted/handling/${RUN}-late.jpg`;
-    await db.insert(handlingCopiesTable).values({ claimId: claim!.id, targetKind: "meme", targetKey: String(m.id), objectPath: latePath, expiresAt: new Date(Date.now() - 1000) });
+    await db.insert(handlingCopiesTable).values({ claimId: claim!.id, targetKind: "overhype", targetKey: String(m.id), objectPath: latePath, expiresAt: new Date(Date.now() - 1000) });
     assert.equal(await childSafetyRefusesPath(latePath), true);
     const { expireHandlingCopies } = await import("../lib/reports/handlingCopies.js");
     await expireHandlingCopies(new Date());
@@ -507,12 +507,12 @@ describe("round 1 corrections (Codex, PR #1517)", () => {
 
   it("a copy that lands after the report closed takes the closure's Q13 deadline", async () => {
     const owner = await user();
-    const m = await meme(owner);
+    const m = await overhype(owner);
     const broken = { getObjectEntityFile: async () => { throw new Error("storage timed out"); } } as unknown as ObjectStorageService;
     const { makeHandlingCopy: make } = await import("../lib/reports/handlingCopies.js");
     // Intake's copy fails (storage down), so the claim waits.
-    await submitReport(legal({ kind: "meme", key: m.slug, category: "about_me", intimate: false, form: {} }), asReq(null));
-    const [r] = await db.select().from(contentReportsTable).where(and(eq(contentReportsTable.targetKind, "meme"), eq(contentReportsTable.targetKey, String(m.id))));
+    await submitReport(legal({ kind: "overhype", key: m.slug, category: "about_me", intimate: false, form: {} }), asReq(null));
+    const [r] = await db.select().from(contentReportsTable).where(and(eq(contentReportsTable.targetKind, "overhype"), eq(contentReportsTable.targetKey, String(m.id))));
     await db.update(preservationClaimsTable).set({ satisfiedAt: null }).where(eq(preservationClaimsTable.reportId, r!.id));
     await db.delete(handlingCopiesTable).where(eq(handlingCopiesTable.reportId, r!.id));
     const [claim] = await db.select().from(preservationClaimsTable).where(eq(preservationClaimsTable.reportId, r!.id));
@@ -526,13 +526,13 @@ describe("round 1 corrections (Codex, PR #1517)", () => {
 
   it("the hand-off works after the uploader's account is gone, keeping who they were in the case", async () => {
     const owner = await user();
-    const m = await meme(owner);
-    await submitReport(legal({ kind: "meme", key: m.slug, category: "minor" }), asReq(null));
-    const [r] = await db.select().from(contentReportsTable).where(and(eq(contentReportsTable.targetKind, "meme"), eq(contentReportsTable.targetKey, String(m.id))));
-    await db.update(memesTable).set({ createdById: null }).where(eq(memesTable.id, m.id));
+    const m = await overhype(owner);
+    await submitReport(legal({ kind: "overhype", key: m.slug, category: "minor" }), asReq(null));
+    const [r] = await db.select().from(contentReportsTable).where(and(eq(contentReportsTable.targetKind, "overhype"), eq(contentReportsTable.targetKey, String(m.id))));
+    await db.update(overhypesTable).set({ createdById: null }).where(eq(overhypesTable.id, m.id));
     await db.delete(usersTable).where(eq(usersTable.id, owner));
     const { quarantineId } = await confirmChildSafety(r!.id, admin, null);
-    const [q] = await db.select().from(quarantinedMemesTable).where(eq(quarantinedMemesTable.id, quarantineId!));
+    const [q] = await db.select().from(quarantinedOverhypesTable).where(eq(quarantinedOverhypesTable.id, quarantineId!));
     assert.equal(q!.userId, null);
     assert.equal((q!.requestMetadata as Record<string, unknown>).formerOwnerId, owner);
   });
@@ -548,12 +548,12 @@ describe("round 1 corrections (Codex, PR #1517)", () => {
   it("an ordinary report's picture previews from the original; a minor report's never does", async () => {
     const owner = await user();
     const reporter = await user();
-    const m = await meme(owner);
+    const m = await overhype(owner);
     await resetLimits();
     const app = buildTestApp({ kind: "authenticated", userId: reporter }, express.Router().use(reportsRouter));
-    await request(app).post("/api/reports").send({ kind: "meme", key: m.slug, category: "sexual_violent" });
-    await submitReport(legal({ kind: "meme", key: m.slug, category: "minor" }), asReq(null));
-    const rows = await db.select().from(contentReportsTable).where(and(eq(contentReportsTable.targetKind, "meme"), eq(contentReportsTable.targetKey, String(m.id))));
+    await request(app).post("/api/reports").send({ kind: "overhype", key: m.slug, category: "sexual_violent" });
+    await submitReport(legal({ kind: "overhype", key: m.slug, category: "minor" }), asReq(null));
+    const rows = await db.select().from(contentReportsTable).where(and(eq(contentReportsTable.targetKind, "overhype"), eq(contentReportsTable.targetKey, String(m.id))));
     const adminReportsRouter = (await import("../routes/adminReports.js")).default;
     const adminApp = buildTestApp({ kind: "authenticated", userId: admin }, express.Router().use(adminReportsRouter));
     const ordinary = rows.find((x) => x.category === "sexual_violent")!;
@@ -600,9 +600,9 @@ describe("round 2 corrections (Codex, PR #1517)", () => {
 
   it("a handling copy that loses the race to a release is deleted, not left unrecorded", async () => {
     const owner = await user();
-    const m = await meme(owner);
-    await submitReport(legal({ kind: "meme", key: m.slug, category: "copyright", form: {} }), asReq(null));
-    const [r] = await db.select().from(contentReportsTable).where(and(eq(contentReportsTable.targetKind, "meme"), eq(contentReportsTable.targetKey, String(m.id))));
+    const m = await overhype(owner);
+    await submitReport(legal({ kind: "overhype", key: m.slug, category: "copyright", form: {} }), asReq(null));
+    const [r] = await db.select().from(contentReportsTable).where(and(eq(contentReportsTable.targetKind, "overhype"), eq(contentReportsTable.targetKey, String(m.id))));
     await db.delete(handlingCopiesTable).where(eq(handlingCopiesTable.reportId, r!.id));
     await db.update(preservationClaimsTable).set({ satisfiedAt: null }).where(eq(preservationClaimsTable.reportId, r!.id));
     const [claim] = await db.select().from(preservationClaimsTable).where(eq(preservationClaimsTable.reportId, r!.id));
@@ -622,14 +622,14 @@ describe("round 2 corrections (Codex, PR #1517)", () => {
     for (const p of uploaded) assert.equal(await readStored(storage, p), null, `${p} deleted`);
   });
 
-  it("a restricted profile photo is not reused as an identity source, for a preview or a saved meme", async () => {
+  it("a restricted profile photo is not reused as an identity source, for a preview or a saved Overhype", async () => {
     const id = await user();
     const key = await photos.seed(id);
     await db.update(usersTable).set({ profileImageUrl: `/api/storage${key}` }).where(eq(usersTable.id, id));
     await db.transaction((tx) => placeRestriction(tx, { kind: "photo", key, cause: "report", reportId: null, placedBy: admin }));
     const renderRouter = (await import("../routes/render.js")).default;
-    const app = buildTestApp({ kind: "authenticated", userId: id }, express.Router().use(renderRouter, memesRouter));
-    for (const route of ["/api/render-preview", "/api/memes"]) {
+    const app = buildTestApp({ kind: "authenticated", userId: id }, express.Router().use(renderRouter, overhypesRouter));
+    for (const route of ["/api/render-preview", "/api/overhypes"]) {
       const res = await request(app).post(route).send({ factId, imageSource: { type: "identity" }, name: "Alex", pronouns: "they/them" });
       assert.equal(res.status, 403, `${route} ${JSON.stringify(res.body)}`);
       assert.equal(res.body.error, "profile_photo_hidden", route);
@@ -641,16 +641,16 @@ describe("round 3 corrections (Codex, PR #1517)", () => {
   it("dismissing one urgent report never shows what another open urgent report from the same address relies on, either category first or the same category twice", async () => {
     for (const [first, second] of [["about_me", "minor"], ["minor", "about_me"], ["about_me", "about_me"]] as const) {
       const owner = await user();
-      const m = await meme(owner);
+      const m = await overhype(owner);
       const addressHash = `addr-${randomUUID()}`;
-      await submitReport(legal({ kind: "meme", key: m.slug, category: first, intimate: first === "about_me", addressHash, form: {} }), asReq(null));
-      await submitReport(legal({ kind: "meme", key: m.slug, category: second, intimate: second === "about_me", addressHash, form: {} }), asReq(null));
-      const rows = await db.select().from(contentReportsTable).where(and(eq(contentReportsTable.targetKind, "meme"), eq(contentReportsTable.targetKey, String(m.id)))).orderBy(contentReportsTable.id);
+      await submitReport(legal({ kind: "overhype", key: m.slug, category: first, intimate: first === "about_me", addressHash, form: {} }), asReq(null));
+      await submitReport(legal({ kind: "overhype", key: m.slug, category: second, intimate: second === "about_me", addressHash, form: {} }), asReq(null));
+      const rows = await db.select().from(contentReportsTable).where(and(eq(contentReportsTable.targetKind, "overhype"), eq(contentReportsTable.targetKey, String(m.id)))).orderBy(contentReportsTable.id);
       const decide = (r: (typeof rows)[number]) => (r.category === "minor" ? notChildSafety(r.id, admin, "an adult") : dismissReport(r.id, admin, null));
       await decide(rows[0]!);
-      assert.equal(await isRestricted("meme", m.id), true, `${first} then ${second}: still hidden for the open one`);
+      assert.equal(await isRestricted("overhype", m.id), true, `${first} then ${second}: still hidden for the open one`);
       await decide(rows[1]!);
-      assert.equal(await isRestricted("meme", m.id), false, `${first} then ${second}: shown once both are decided`);
+      assert.equal(await isRestricted("overhype", m.id), false, `${first} then ${second}: shown once both are decided`);
     }
   });
 
@@ -682,15 +682,15 @@ describe("round 3 corrections (Codex, PR #1517)", () => {
 
   it("lifting an upheld report's restriction after closure restores the item and tells its owner", async () => {
     const owner = await user();
-    const m = await meme(owner);
-    await submitReport(legal({ kind: "meme", key: m.slug, category: "copyright", form: {} }), asReq(null));
-    const [r] = await db.select().from(contentReportsTable).where(and(eq(contentReportsTable.targetKind, "meme"), eq(contentReportsTable.targetKey, String(m.id))));
+    const m = await overhype(owner);
+    await submitReport(legal({ kind: "overhype", key: m.slug, category: "copyright", form: {} }), asReq(null));
+    const [r] = await db.select().from(contentReportsTable).where(and(eq(contentReportsTable.targetKind, "overhype"), eq(contentReportsTable.targetKey, String(m.id))));
     await upholdReport(r!.id, admin, null);
     const [upheld] = await db.select().from(contentReportsTable).where(eq(contentReportsTable.id, r!.id));
     assert.ok(upheld!.ownerNotifiedAt, "the owner was told it was removed");
     const [x] = await db.select().from(contentRestrictionsTable).where(and(eq(contentRestrictionsTable.reportId, r!.id), isNull(contentRestrictionsTable.liftedAt)));
     await liftOneRestriction(x!.id, admin, "reversed");
-    assert.equal(await isRestricted("meme", m.id), false);
+    assert.equal(await isRestricted("overhype", m.id), false);
     const [after] = await db.select().from(contentReportsTable).where(eq(contentReportsTable.id, r!.id));
     assert.ok(after!.ownerNotifiedAt! > upheld!.ownerNotifiedAt!, "the owner is told it is back");
   });
@@ -704,9 +704,9 @@ describe("round 3 corrections (Codex, PR #1517)", () => {
 describe("round 5 corrections (Codex, PR #1517)", () => {
   it("a storage failure during the view to assess leaves the one view unspent; once storage is back it is shown, once", async () => {
     const owner = await user();
-    const m = await meme(owner);
-    await submitReport(legal({ kind: "meme", key: m.slug, category: "minor" }), asReq(null));
-    const [r] = await db.select().from(contentReportsTable).where(and(eq(contentReportsTable.targetKind, "meme"), eq(contentReportsTable.targetKey, String(m.id)), eq(contentReportsTable.category, "minor")));
+    const m = await overhype(owner);
+    await submitReport(legal({ kind: "overhype", key: m.slug, category: "minor" }), asReq(null));
+    const [r] = await db.select().from(contentReportsTable).where(and(eq(contentReportsTable.targetKind, "overhype"), eq(contentReportsTable.targetKey, String(m.id)), eq(contentReportsTable.category, "minor")));
     const proto = ObjectStorageService.prototype as unknown as { getObjectEntityFile: (...a: unknown[]) => Promise<unknown> };
     const real = proto.getObjectEntityFile;
     proto.getObjectEntityFile = async () => { throw new Error("storage timed out"); };
@@ -742,12 +742,12 @@ describe("round 7 corrections (Codex, PR #1517)", () => {
   it("three years after closing, a legal reporter's name, email, signature, whom they act for and account go; the request itself stays; a second run clears nothing", async () => {
     const owner = await user();
     const reporter = await user();
-    const m = await meme(owner);
+    const m = await overhype(owner);
     const addressHash = `addr-${randomUUID()}`;
-    await submitReport(legal({ kind: "meme", key: m.slug, category: "about_me", intimate: false, addressHash, reporterUserId: reporter,
+    await submitReport(legal({ kind: "overhype", key: m.slug, category: "about_me", intimate: false, addressHash, reporterUserId: reporter,
       form: { signature: "A Person", onBehalfOf: "Their Child", goodFaith: true } }), asReq(reporter));
     const copyrightAddress = `addr-${randomUUID()}`;
-    await submitReport(legal({ kind: "meme", key: m.slug, category: "copyright", addressHash: copyrightAddress,
+    await submitReport(legal({ kind: "overhype", key: m.slug, category: "copyright", addressHash: copyrightAddress,
       form: { signature: "A Person", work: "my photograph", goodFaith: true, accurate: true } }), asReq(null));
     const rows = await db.select().from(contentReportsTable).where(inArray(contentReportsTable.reporterAddressHash, [addressHash, copyrightAddress]));
     assert.equal(rows.length, 2);
@@ -771,9 +771,9 @@ describe("round 7 corrections (Codex, PR #1517)", () => {
   it("deleting the account a legal report was made from takes it out of the report's form", async () => {
     const reporter = await user();
     const owner = await user();
-    const m = await meme(owner);
+    const m = await overhype(owner);
     const addressHash = `addr-${randomUUID()}`;
-    await submitReport(legal({ kind: "meme", key: m.slug, category: "copyright", addressHash, reporterUserId: reporter,
+    await submitReport(legal({ kind: "overhype", key: m.slug, category: "copyright", addressHash, reporterUserId: reporter,
       form: { signature: "A Person", work: "w", goodFaith: true, accurate: true } }), asReq(reporter));
     const [before] = await db.select().from(contentReportsTable).where(eq(contentReportsTable.reporterAddressHash, addressHash));
     assert.equal(before!.form.signedInAs, reporter);
@@ -791,40 +791,40 @@ describe("round 8 corrections (Codex, PR #1517)", () => {
   it("a member's over-long details are refused with a length message; at the limit they are taken", async () => {
     const owner = await user();
     const reporter = await user();
-    const m = await meme(owner);
+    const m = await overhype(owner);
     await resetLimits();
     const app = buildTestApp({ kind: "authenticated", userId: reporter }, express.Router().use(reportsRouter));
-    const long = await request(app).post("/api/reports").send({ kind: "meme", key: m.slug, category: "spam", details: "x".repeat(1001) });
+    const long = await request(app).post("/api/reports").send({ kind: "overhype", key: m.slug, category: "spam", details: "x".repeat(1001) });
     assert.equal(long.status, 400);
     assert.match(long.body.error, /1,000 characters/);
-    const ok = await request(app).post("/api/reports").send({ kind: "meme", key: m.slug, category: "spam", details: "x".repeat(1000) });
+    const ok = await request(app).post("/api/reports").send({ kind: "overhype", key: m.slug, category: "spam", details: "x".repeat(1000) });
     assert.equal(ok.status, 201);
   });
 });
 
 describe("round 9 corrections (Codex, PR #1517)", () => {
-  it("a report about a slug that never existed names no item, even when the slug reads as another meme's id", async () => {
+  it("a report about a slug that never existed names no item, even when the slug reads as another Overhype's id", async () => {
     const owner = await user();
-    const m = await meme(owner);
-    // A real intimate-image report on the meme, and a report about a slug that is the meme's id.
-    await submitReport(legal({ kind: "meme", key: m.slug, category: "about_me", intimate: true, form: {} }), asReq(null));
+    const m = await overhype(owner);
+    // A real intimate-image report on the Overhype, and a report about a slug that is the Overhype's id.
+    await submitReport(legal({ kind: "overhype", key: m.slug, category: "about_me", intimate: true, form: {} }), asReq(null));
     const nothingAddress = `addr-${randomUUID()}`;
-    await submitReport(legal({ kind: "meme", key: String(m.id), category: "minor", addressHash: nothingAddress }), asReq(null));
+    await submitReport(legal({ kind: "overhype", key: String(m.id), category: "minor", addressHash: nothingAddress }), asReq(null));
     const [nothing] = await db.select().from(contentReportsTable).where(eq(contentReportsTable.reporterAddressHash, nothingAddress));
     assert.equal(nothing!.targetSnapshot.existed, false);
-    assert.equal(nothing!.targetKey, String(m.id), "its key reads as the meme's id");
-    const [real] = await db.select().from(contentReportsTable).where(and(eq(contentReportsTable.targetKind, "meme"), eq(contentReportsTable.targetKey, String(m.id)), eq(contentReportsTable.category, "about_me")));
+    assert.equal(nothing!.targetKey, String(m.id), "its key reads as the Overhype's id");
+    const [real] = await db.select().from(contentReportsTable).where(and(eq(contentReportsTable.targetKind, "overhype"), eq(contentReportsTable.targetKey, String(m.id)), eq(contentReportsTable.category, "about_me")));
     await assert.rejects(confirmChildSafety(nothing!.id, admin, null), /Nothing by that name existed/);
-    assert.equal((await assessMinorReport(nothing!.id, admin)).kind, "gone", "the view shows nothing, not the meme");
+    assert.equal((await assessMinorReport(nothing!.id, admin)).kind, "gone", "the view shows nothing, not the Overhype");
     await dismissReport(real!.id, admin, null);
-    assert.equal(await isRestricted("meme", m.id), false, "dismissing the real report is not held up by the report about nothing");
+    assert.equal(await isRestricted("overhype", m.id), false, "dismissing the real report is not held up by the report about nothing");
   });
 
   it("files a claim kept through an account purge are queued to go once no claim names them", async () => {
     const owner = await user();
-    const m = await meme(owner);
-    await submitReport(legal({ kind: "meme", key: m.slug, category: "copyright", form: {} }), asReq(null));
-    const [r] = await db.select().from(contentReportsTable).where(and(eq(contentReportsTable.targetKind, "meme"), eq(contentReportsTable.targetKey, String(m.id)), eq(contentReportsTable.category, "copyright")));
+    const m = await overhype(owner);
+    await submitReport(legal({ kind: "overhype", key: m.slug, category: "copyright", form: {} }), asReq(null));
+    const [r] = await db.select().from(contentReportsTable).where(and(eq(contentReportsTable.targetKind, "overhype"), eq(contentReportsTable.targetKey, String(m.id)), eq(contentReportsTable.category, "copyright")));
     // The copy has not been made yet: the claim keeps the original.
     await db.delete(handlingCopiesTable).where(eq(handlingCopiesTable.reportId, r!.id));
     await db.update(preservationClaimsTable).set({ satisfiedAt: null }).where(eq(preservationClaimsTable.reportId, r!.id));

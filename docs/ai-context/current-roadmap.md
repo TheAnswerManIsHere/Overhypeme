@@ -233,7 +233,7 @@ KITT work a launch phase needs and a second app would need identically;
   full **12** in reading order (9 newly written), plus 6 new
   `docs/ai-context/` subsystem specs for the areas that had none to link
   into (`accounts-and-auth.md`, `admin-console.md`,
-  `community-and-engagement.md`, `meme-and-video-studio.md`,
+  `community-and-engagement.md`, `overhype-studio.md`,
   `public-site-and-sharing.md`, `token-rendering-and-grammar.md`).
   [`docs/manual/README.md`](../manual/README.md)'s Contents table is the live
   record of what's written. Growth from here on is incremental only, via the

@@ -142,7 +142,7 @@ export const RECURRING_TASKS = [
     graceMs: 30 * MINUTE,
   },
   {
-    id: "meme_enlargement_pass",
+    id: "overhype_enlargement_pass",
     label: "Larger memes (a redraw that will not finish ends; every maxed source's memes get their larger file)",
     site: "index.ts",
     cadenceMs: () => MINUTE,

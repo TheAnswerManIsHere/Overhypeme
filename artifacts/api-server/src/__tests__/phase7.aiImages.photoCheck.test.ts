@@ -4,7 +4,7 @@
  * and its answer is stored and only read afterwards.
  *
  * The invariants held here:
- *   - every way a photo the picker offers arrives (a meme upload, an avatar
+ *   - every way a photo the picker offers arrives (an Overhype upload, an avatar
  *     upload, Google's picture copied in) queues one check, and none of them
  *     waits for it;
  *   - the check stores person, pet or unusable, or records that it could not
@@ -117,7 +117,7 @@ describe("a photo's subject check is asked at ingestion and stored (plan PLAN_PH
     const noop = () => {};
     const req = {
       isAuthenticated: () => true, user: { id: userId, membershipTier: "registered", isRealAdmin: false },
-      ip: null, headers: {}, originalUrl: "/storage/upload-meme",
+      ip: null, headers: {}, originalUrl: "/storage/upload-overhype",
       log: { error: noop, warn: noop, info: noop, debug: noop, trace: noop, fatal: noop, child: () => req.log },
     } as unknown as Request;
     const res = { status(code: number) { status = code; return res; }, json() { return res; }, setHeader() { return res; } } as unknown as Response;
@@ -145,20 +145,20 @@ describe("a photo's subject check is asked at ingestion and stored (plan PLAN_PH
 
   async function seedPhoto(userId: string): Promise<string> {
     const { req, res } = context(userId);
-    const stored = await processAndStoreUserUpload(req, res, solidJpeg(), "image/jpeg", { variant: "meme", confirmation: PHOTO_CONFIRMATION.version });
-    assert.ok(stored, "the meme upload is stored");
+    const stored = await processAndStoreUserUpload(req, res, solidJpeg(), "image/jpeg", { variant: "overhype", confirmation: PHOTO_CONFIRMATION.version });
+    assert.ok(stored, "the Overhype upload is stored");
     return stored.objectPath;
   }
 
-  it("a meme upload, an avatar upload and Google's picture each queue one check, and none waits for it", async () => {
+  it("an Overhype upload, an avatar upload and Google's picture each queue one check, and none waits for it", async () => {
     // A check that would never answer: an upload that waited on it would hang.
     __setTier3ForTest(() => new Promise(() => {}));
     const userId = await member();
 
-    const meme = context(userId);
-    const memeUpload = await processAndStoreUserUpload(meme.req, meme.res, solidJpeg(), "image/jpeg", { variant: "meme", confirmation: PHOTO_CONFIRMATION.version });
-    assert.ok(memeUpload, `the meme upload is stored (status ${meme.status()})`);
-    await queued(memeUpload.objectPath);
+    const overhype = context(userId);
+    const overhypeUpload = await processAndStoreUserUpload(overhype.req, overhype.res, solidJpeg(), "image/jpeg", { variant: "overhype", confirmation: PHOTO_CONFIRMATION.version });
+    assert.ok(overhypeUpload, `the Overhype upload is stored (status ${overhype.status()})`);
+    await queued(overhypeUpload.objectPath);
 
     const png = await sharp({ create: { width: 600, height: 600, channels: 3, background: "#3c3" } }).png().toBuffer();
     const avatar = context(userId);
@@ -173,7 +173,7 @@ describe("a photo's subject check is asked at ingestion and stored (plan PLAN_PH
     await queued(google!.objectPath);
 
     assert.equal(visionCalls, 0, "nothing ran the check while the upload was answered");
-    assert.deepEqual(await readSubjectCheck(memeUpload.objectPath, userId), { state: "pending" });
+    assert.deepEqual(await readSubjectCheck(overhypeUpload.objectPath, userId), { state: "pending" });
   });
 
   it("stores person, pet and unusable; a check that cannot run is recorded as failed", async () => {
@@ -433,13 +433,13 @@ describe("a photo's subject check is asked at ingestion and stored (plan PLAN_PH
         const userId = await member();
         pause(STOPPED);
         const paused = context(userId);
-        const refused = await processAndStoreUserUpload(paused.req, paused.res, solidJpeg(), "image/jpeg", { variant: "meme", confirmation: PHOTO_CONFIRMATION.version });
+        const refused = await processAndStoreUserUpload(paused.req, paused.res, solidJpeg(), "image/jpeg", { variant: "overhype", confirmation: PHOTO_CONFIRMATION.version });
         assert.ok(!refused, "nothing is stored");
         assert.equal(paused.status(), 503, "refused as paused, not let through by fail-open");
 
         pause(RUNNING);
         const running = context(userId);
-        const passed = await processAndStoreUserUpload(running.req, running.res, solidJpeg(), "image/jpeg", { variant: "meme", confirmation: PHOTO_CONFIRMATION.version });
+        const passed = await processAndStoreUserUpload(running.req, running.res, solidJpeg(), "image/jpeg", { variant: "overhype", confirmation: PHOTO_CONFIRMATION.version });
         assert.ok(passed, `not paused: the configured fail-open behaviour is unchanged (status ${running.status()})`);
       } finally {
         __setClassifierUploadForTest(null);

@@ -2,11 +2,11 @@
  * Fix AI background DB paths after storage migration.
  *
  * State: Files are already at .private/ai-backgrounds/{hash2}/{factId}-{gender}-{uniqueKey}.{ext}
- *        but the facts.ai_meme_images DB column still contains old root-level paths like
+ *        but the facts.legacy_ai_images DB column still contains old root-level paths like
  *        /objects/ai_meme_33_male_0.png
  *
  * This script:
- *  1. Reads all facts with old-format ai_meme_images paths
+ *  1. Reads all facts with old-format legacy_ai_images paths
  *  2. For each path, parses the factId/gender/uniqueKey/ext
  *  3. Computes the new canonical path via aiBackgroundKey()
  *  4. Verifies the file exists in GCS (skip if missing — don't break the record)
@@ -29,7 +29,7 @@ import { factsTable } from "@workspace/db/schema";
 import { isNotNull, eq } from "drizzle-orm";
 import { objectStorageClient } from "../src/lib/objectStorage";
 import { aiBackgroundKey } from "../src/lib/storageKeys";
-import type { AiMemeImages } from "../src/lib/aiMemePipeline";
+import type { LegacyAiImages } from "../src/lib/legacyAiImagePipeline";
 
 const AI_BG_REF_RE = /^ai_meme_(\d+)_(\w+?)_ref_(.+?)\.(\w+)$/;
 const AI_BG_STD_RE = /^ai_meme_(\d+)_(\w+?)_((?!ref_).+?)\.(\w+)$/;
@@ -76,14 +76,14 @@ async function fileExists(subPath: string): Promise<boolean> {
 }
 
 async function main() {
-  console.log("[fix-ai-backgrounds-db] Loading facts with ai_meme_images...");
+  console.log("[fix-ai-backgrounds-db] Loading facts with legacy_ai_images...");
 
   const facts = await db
-    .select({ id: factsTable.id, aiMemeImages: factsTable.aiMemeImages })
+    .select({ id: factsTable.id, legacyAiImages: factsTable.legacyAiImages })
     .from(factsTable)
-    .where(isNotNull(factsTable.aiMemeImages));
+    .where(isNotNull(factsTable.legacyAiImages));
 
-  console.log(`[fix-ai-backgrounds-db] Found ${facts.length} facts with aiMemeImages\n`);
+  console.log(`[fix-ai-backgrounds-db] Found ${facts.length} facts with legacyAiImages\n`);
 
   let factsUpdated = 0;
   let pathsFixed = 0;
@@ -92,10 +92,10 @@ async function main() {
   let pathsErrors = 0;
 
   for (const fact of facts) {
-    const images = fact.aiMemeImages as AiMemeImages | null;
+    const images = fact.legacyAiImages as LegacyAiImages | null;
     if (!images) continue;
 
-    const newImages: AiMemeImages = { male: [], female: [], neutral: [] };
+    const newImages: LegacyAiImages = { male: [], female: [], neutral: [] };
     let changed = false;
 
     for (const gender of ["male", "female", "neutral"] as const) {
@@ -148,7 +148,7 @@ async function main() {
     if (changed) {
       await db
         .update(factsTable)
-        .set({ aiMemeImages: newImages })
+        .set({ legacyAiImages: newImages })
         .where(eq(factsTable.id, fact.id));
       factsUpdated++;
     }

@@ -21,7 +21,7 @@
 - [Moderation and review](#moderation-and-review)
 - [Taxonomy and enrichment](#taxonomy-and-enrichment)
 - [Visual pipeline and rendering](#visual-pipeline-and-rendering)
-- [Memes and the studio](#memes-and-the-studio)
+- [Overhypes and the studio](#overhypes-and-the-studio)
 - [Public site and sharing](#public-site-and-sharing)
 - [Community and engagement](#community-and-engagement)
 - [Accounts and roles](#accounts-and-roles)
@@ -57,10 +57,10 @@ Two senses, told apart by context:
    video with the fact's caption on it, about the member or a friend. It comes
    in two types, an [Overhype Photo](#overhype-photo) and an
    [Overhype Reel](#overhype-reel). It is what the site called a meme until
-   then. **Until Issue #2297's rename lands it is still stored in the `memes`
-   table with its page at `/m/:slug`**; the rename moves its page to
-   `/o/:slug`, and [Meme](#meme) is the name being retired. Copy a person reads
-   says "Overhype" and never "meme"
+   then ([Meme](#meme), the retired name). It is an `overhypes` row, its page is
+   at `/o/:slug`, its Library tab at `?tab=overhypes`, its routes under
+   `/api/overhypes`, and its stored kind is `overhype` (migration 0254). Copy a
+   person reads says "Overhype" and never "meme"
    ([decision](./decisions.md#2026-12-24--the-word-meme-leaves-the-site-the-finished-thing-is-an-overhype-the-bare-ai-picture-is-an-ai-image-issues-2295-2297)).
    The bare AI picture it may be built on is an [AI Image](#ai-image).
 2. **Overhype fit**, the product's own joke premise as a classification field:
@@ -70,10 +70,9 @@ Two senses, told apart by context:
 
 **An older sense survives in dated records.** From 2026-11-28 to 2026-12-24
 "an Overhype" meant the bare AI picture, now an [AI Image](#ai-image). Issue
-#2297's rename moves the system's own names in two steps, the AI Image's first.
-That one is done: nothing in the code but the brand is named "overhype"
-(`scripts/check-old-names.mjs`), so the word is free for the finished thing,
-whose names (`memes`, `/m/:slug`) follow in the next step
+#2297's rename moved the system's own names in two steps, the AI Image's first
+(migration 0253), then the finished thing's (migration 0254);
+`scripts/check-old-names.mjs` fails a new name that says "meme"
 ([decision](./decisions.md#2026-12-24--the-rename-reaches-the-addresses-and-the-systems-own-names-issue-2297)).
 Plans, decisions, applied migrations and docs not yet updated use the word as it
 was on their date: where one says "memes and Overhypes", read "Overhypes and AI
@@ -96,7 +95,7 @@ stored kind is `ai_image`. Called an Overhype from 2026-11-28 to 2026-12-24
 member-facing copy never says "AI picture"
 ([decision](./decisions.md#2026-12-24--the-word-meme-leaves-the-site-the-finished-thing-is-an-overhype-the-bare-ai-picture-is-an-ai-image-issues-2295-2297)).
 In the Library these are "My AI Images".
-→ [meme-and-video-studio](./meme-and-video-studio.md), plan `docs/plans/PLAN_PHASE7_OVERHYPES.md`
+→ [overhype-studio](./overhype-studio.md), plan `docs/plans/PLAN_PHASE7_OVERHYPES.md`
 
 ### Overhype Photo
 
@@ -445,13 +444,13 @@ of 2026-11-11 they are **examples**: since 2026-11-28 each approved gag needs
 its unstyled male one, with female and pet optional (2026-11-15 had required
 all three; [decision](./decisions.md#2026-11-28--overhypes-an-ai-picture-is-made-from-the-fact-page-has-its-own-shareable-page-and-a-gag-needs-only-its-male-example-issues-1345-1346); a fact may have up to three gags),
 styled ones are optional, and they
-are never offered as meme backgrounds or re-rendered across the catalogue.
+are never offered as Overhype backgrounds or re-rendered across the catalogue.
 Decided 2026-10-06 as a **hard gate on going live**: a fact cannot be active
 without its required examples, and there is no "no-hero fallback". The
 examples are the three subject-kind [render scenarios](#render-scenario);
 members are shown the male one ([decision](./decisions.md#2026-11-28--overhypes-an-ai-picture-is-made-from-the-fact-page-has-its-own-shareable-page-and-a-gag-needs-only-its-male-example-issues-1345-1346)). (The home page's random
 fact, `GET /api/facts/hero`, the other use of "hero", was removed with the
-[Facts page](#facts-page)'s tabs, Issue #1616; the meme builder's example
+[Facts page](#facts-page)'s tabs, Issue #1616; the Overhype builder's example
 media, `hero_examples`, went in launch Phase 4.)
 → [launch-definition](./launch-definition.md)
 
@@ -836,8 +835,8 @@ one applies (or neither) is what [render mode](#render-mode) decides.
 
 **There is no ban on an image containing readable text.** What's excluded is
 narrow and fixed: nothing that identifies or brands the image is baked in as
-rendered text — a meme's caption and the fact's own wording among them, since
-those belong to the meme layer on top, where they stay editable. Signage,
+rendered text — an Overhype's caption and the fact's own wording among them, since
+those belong to the caption layer on top, where they stay editable. Signage,
 screens, and scoreboards that are genuinely part of the scene are allowed, and
 a moderator can lean into or away from them.
 → [visual-pipeline](./visual-pipeline.md)
@@ -856,7 +855,7 @@ is history rather than stale (plan `docs/plans/PLAN_GAG_EXAMPLES.md`).
 The render identity (name + pronouns, reduced to a short prompt-safe form)
 resolved ONCE at attempt-construction and frozen on `render_controls`, so the
 async worker never re-queries the live user. Distinct from the profile's own
-stored name and the meme caption, which are untouched.
+stored name and the Overhype's caption, which are untouched.
 Only the legacy studio's user generate paths built it, and they were deleted with it in launch Phase 4; worker support stays for attempt rows that carry one ([`decisions.md`](./decisions.md#2026-10-22--the-legacy-meme-studio-is-deleted-the-user-generate-route-survives-photo-only-until-pulid-goes)).
 → [visual-pipeline](./visual-pipeline.md#frozen-render-inputs-identity--style-reproducibility)
 
@@ -881,50 +880,47 @@ field of the engine's code definition. The read-only `/admin/ai` page shows them
 
 ---
 
-## Memes and the studio
+## Overhypes and the studio
 
 ### Meme
 
-**The retired name for an [Overhype](#overhype)**, since 2026-12-24. The
-`memes` table, the `/m/:slug` address, the `/api/memes` routes and the
-identifiers built on them still carry the word until Issue #2297 renames them
-(the page to `/o/:slug`; the other new names are proposed in the
-[decision](./decisions.md#2026-12-24--the-rename-reaches-the-addresses-and-the-systems-own-names-issue-2297), not yet approved). Copy a person reads never says "meme";
-it says "Overhype" (an [Overhype Photo](#overhype-photo) or an
-[Overhype Reel](#overhype-reel) where the type matters). The rendered
-artifact itself: a fact rendered to an image. Every tier makes them from their own
-photo or an [AI Image](#ai-image). (Video memes and AI image memes were deleted in
-launch Phase 4; a stored video meme is a soft-deleted row — ledger
-[`docs/retired/README.md`](../retired/README.md).) The entries below, and the
-docs they point to, still say "meme" where they describe that stored thing.
-→ [product-brief](./product-brief.md), [meme-and-video-studio](./meme-and-video-studio.md)
+**The retired name for an [Overhype](#overhype)**, since 2026-12-24
+([decision](./decisions.md#2026-12-24--the-rename-reaches-the-addresses-and-the-systems-own-names-issue-2297)).
+The table was `memes`, the page `/m/:slug` and the routes `/api/memes` until
+migration 0254; none of the old addresses answers. The word survives where it
+is history (dated plans and decisions, applied migrations, the `memes/` prefix
+files stored before the rename are still under), in model instructions, and in
+`internet_meme`, a meme in the ordinary sense. (Video memes and the old AI
+image memes were deleted in launch Phase 4; a stored video one is a
+soft-deleted row — ledger [`docs/retired/README.md`](../retired/README.md).)
+→ [product-brief](./product-brief.md), [overhype-studio](./overhype-studio.md)
 
 ### Studio
 
-Where a user actually builds a meme from a fact — choosing a background,
-composing it with the fact's text, and saving it. Two builders are live: the
-guided builder wizard on a fact's page, and the single-screen remix builder
-that a shared meme's page opens. The older legacy studio was deleted in launch
+Where a user actually builds an Overhype from a fact — choosing a background,
+composing it with the fact's text, and saving it. There is one builder, on a
+fact's page (`/facts/:id/overhype`), which a shared Overhype's page opens too.
+The older legacy studio was deleted in launch
 Phase 4 ([`decisions.md`](./decisions.md#2026-10-22--the-legacy-meme-studio-is-deleted-the-user-generate-route-survives-photo-only-until-pulid-goes)).
-→ [meme-and-video-studio](./meme-and-video-studio.md)
+→ [overhype-studio](./overhype-studio.md)
 
 ### Recipe
 
-How a photo meme is stored: **not a finished picture**, but a
-record of which background was chosen and what text goes with it, composed
-fresh every time someone views it. This is why a composition improvement
-retroactively upgrades existing memes. A meme built on a stored image (an
+The record of how an Overhype was composed: which background was chosen and
+what text goes with it. It is rendered once, when the Overhype is saved, and
+the file made then is what everyone sees
+([overhype-studio](./overhype-studio.md)). An Overhype built on a stored image (an
 upload, or an old AI-generated image) points at that real file.
-→ [meme-and-video-studio](./meme-and-video-studio.md)
+→ [overhype-studio](./overhype-studio.md)
 
 ### Background
 
-What a meme is built on top of before the fact's text is composed over it — the
+What an Overhype is built on top of before the fact's text is composed over it — the
 user's own uploaded photo (the [stock image](#stock-image) and
 [template](#template) alternatives are retired).
 "Background" is the choice the
 [studio](#studio) is organized around.
-→ [meme-and-video-studio](./meme-and-video-studio.md)
+→ [overhype-studio](./overhype-studio.md)
 
 ### Stock image
 
@@ -944,11 +940,11 @@ the backgrounds as they stood are at the tag `pre-cut/templates`. A meme's
 `template_id` column survives as the background label. A fact's tokenized
 template is a different thing ([Fact](#fact)).
 
-### Photo meme
+### Photo Overhype
 
-A meme built from your own uploaded photo. Available to anyone signed in — no paid plan required — because it
-costs nothing extra per meme to produce.
-→ [meme-and-video-studio](./meme-and-video-studio.md)
+An Overhype built from your own uploaded photo. Available to anyone signed in — no paid plan required — because it
+costs nothing extra per Overhype to produce.
+→ [overhype-studio](./overhype-studio.md)
 
 ### AI image meme
 
@@ -960,7 +956,7 @@ stylise toggle and the rest of `/generate` with PuLID in removal 3 (ledger
 [`docs/retired/README.md`](../retired/README.md); lessons
 [`docs/retired/pulid.md`](../retired/pulid.md)). Launch Phase 7 rebuilds AI pictures of a real person on credits
 ([product strategy](./product-strategy.md#what-is-paid)).
-→ [meme-and-video-studio](./meme-and-video-studio.md)
+→ [overhype-studio](./overhype-studio.md)
 
 ---
 
@@ -975,7 +971,7 @@ the picture's own address; downloads and full-screen views keep the original.
 A copy is a representation of its picture, never an object of its own: who may
 see it, its holds and its deletion are its picture's. Phase 1 (Issue #2017)
 copies member uploads; Overhypes and AI Images follow in Phase 2.
-→ [security-model](./security-model.md#authorization--objects-media-and-memes)
+→ [security-model](./security-model.md#authorization--objects-media-and-overhypes)
 
 ### Facts page
 
@@ -1115,7 +1111,7 @@ fact, a search, or the home page produces no rich preview. Not to be confused wi
 
 Sharing a *fact* rewrites the link so whoever opens it sees the fact
 personalized with the name you typed for them. Deliberately different from
-sharing a *meme*, which passes along a finished, already-rendered object as-is.
+sharing an *Overhype*, which passes along a finished, already-rendered object as-is.
 → [public-site-and-sharing](./public-site-and-sharing.md)
 
 ### Merch
@@ -1203,7 +1199,7 @@ also has a row in the users table but is a distinct auth state the tier
 derivation deliberately never promotes out of, precisely so an unregistered
 account doesn't silently gain Registered's capabilities. A
 Registered user can submit facts, comment, rate, and build
-[photo memes](#photo-meme).
+[photo Overhypes](#photo-overhype).
 → [membership-entitlements](./membership-entitlements.md)
 
 ### Unregistered
@@ -1257,9 +1253,9 @@ alone. An admin lifts it with unsuspend. Never written through `is_active`.
 ### Account deletion
 
 An account leaving, through the one deletion engine. A member's own request
-re-authenticates, signs them out, hides their memes and media and starts cancelling billing at
+re-authenticates, signs them out, hides their Overhypes and media and starts cancelling billing at
 once, then purges after **14 days** unless they press "Keep my account". An
-admin's [removal](#remove) purges at once. Their photos, memes and generations
+admin's [removal](#remove) purges at once. Their photos, Overhypes and generations
 go; their facts persist, credited to a [former member](#former-member).
 → [accounts-and-auth](./accounts-and-auth.md#account-deletion)
 

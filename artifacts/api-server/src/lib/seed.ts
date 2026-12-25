@@ -104,20 +104,20 @@ export async function ensureSchema(): Promise<void> {
       ddl: `ALTER TABLE users DROP COLUMN IF EXISTS username`,
     },
     {
-      label: "memes.is_low_res",
-      ddl: `ALTER TABLE memes ADD COLUMN IF NOT EXISTS is_low_res boolean NOT NULL DEFAULT false`,
+      label: "overhypes.is_low_res",
+      ddl: `ALTER TABLE overhypes ADD COLUMN IF NOT EXISTS is_low_res boolean NOT NULL DEFAULT false`,
     },
     {
-      label: "memes.original_width",
-      ddl: `ALTER TABLE memes ADD COLUMN IF NOT EXISTS original_width integer`,
+      label: "overhypes.original_width",
+      ddl: `ALTER TABLE overhypes ADD COLUMN IF NOT EXISTS original_width integer`,
     },
     {
-      label: "memes.original_height",
-      ddl: `ALTER TABLE memes ADD COLUMN IF NOT EXISTS original_height integer`,
+      label: "overhypes.original_height",
+      ddl: `ALTER TABLE overhypes ADD COLUMN IF NOT EXISTS original_height integer`,
     },
     {
-      label: "memes.upload_file_size_bytes",
-      ddl: `ALTER TABLE memes ADD COLUMN IF NOT EXISTS upload_file_size_bytes integer`,
+      label: "overhypes.upload_file_size_bytes",
+      ddl: `ALTER TABLE overhypes ADD COLUMN IF NOT EXISTS upload_file_size_bytes integer`,
     },
     {
       label: "upload_image_metadata table",
@@ -170,12 +170,12 @@ export async function ensureSchema(): Promise<void> {
     // increment 6; lib/codeSettings.ts and lib/settingsRegistry.ts). Seeding
     // them here would re-create, at every boot, rows migration 0222 retired.
     {
-      label: "memes.deleted_at",
-      ddl: `ALTER TABLE memes ADD COLUMN IF NOT EXISTS deleted_at timestamptz`,
+      label: "overhypes.deleted_at",
+      ddl: `ALTER TABLE overhypes ADD COLUMN IF NOT EXISTS deleted_at timestamptz`,
     },
     {
-      label: "memes.IDX_memes_deleted_at",
-      ddl: `CREATE INDEX IF NOT EXISTS "IDX_memes_deleted_at" ON memes (deleted_at) WHERE deleted_at IS NULL`,
+      label: "overhypes.IDX_overhypes_deleted_at",
+      ddl: `CREATE INDEX IF NOT EXISTS "IDX_overhypes_deleted_at" ON overhypes (deleted_at) WHERE deleted_at IS NULL`,
     },
     {
       label: "user_ai_images.add_image_type",

@@ -139,11 +139,11 @@ const SHELL = `<!doctype html>
 <head>
 <meta charset="utf-8" />
 <title>Not found · overhype.me</title>
-<link rel="canonical" href="https://overhype.me/m/zz-check-cloudflare" />
+<link rel="canonical" href="https://overhype.me/o/zz-check-cloudflare" />
 <meta property="og:type" content="website" />
 <meta property="og:site_name" content="overhype.me" />
-<meta property="og:url" content="https://overhype.me/m/zz-check-cloudflare" />
-<meta http-equiv="refresh" content="0;url=https://overhype.me/m/zz-check-cloudflare" />
+<meta property="og:url" content="https://overhype.me/o/zz-check-cloudflare" />
+<meta http-equiv="refresh" content="0;url=https://overhype.me/o/zz-check-cloudflare" />
 </head>
 <body><h1>Not found · overhype.me</h1></body>
 </html>

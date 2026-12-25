@@ -11,7 +11,7 @@
  *   GET  /api/member-pictures/typical-time?look=         how long a new one in that look usually takes
  *   GET  /api/member-pictures/:attemptId                 one picture's state
  *
- * A finished picture is served through `GET /api/memes/ai-user/image`, which
+ * A finished picture is served through `GET /api/overhypes/ai-user/image`, which
  * checks the caller's live `user_ai_images` row. Signed-in, verified members
  * only: `requireEligibleActor` refuses a state-changing request from anyone
  * else, and every route here checks the session itself.
@@ -87,7 +87,7 @@ const commandBody = z.object({
     }),
   ]),
   aspectRatio: z.enum(["landscape", "square", "portrait"]).optional(),
-  // The name the meme's caption carries; never used to draw (plan PLAN_PHASE7_AI_PICTURE_FLOW.md).
+  // The name the Overhype's caption carries; never used to draw (plan PLAN_PHASE7_AI_PICTURE_FLOW.md).
   caption: z.object({
     name: z.string().trim().min(1).max(40),
     pronouns: simplePronounPair.nullable().optional(),
@@ -124,7 +124,7 @@ export interface MemberPictureState {
   /** The shape it was drawn in (its stored render controls). */
   aspectRatio: Shape;
   /**
-   * The name and pronouns its meme caption was meant to carry, and `chosen`
+   * The name and pronouns its Overhype caption was meant to carry, and `chosen`
    * when the member chose them; null for a picture made before it was recorded.
    */
   caption: { name: string; pronouns: string | null; chosen?: true } | null;
@@ -221,7 +221,7 @@ async function statesFor(userId: string, attemptIds: number[] | null, limit = 20
     if (d && d.restricted) {
       out.push({ ...base, status: "done", aiImageId: d.id, hiddenForReview: true });
     } else if (d) {
-      out.push({ ...base, status: "done", aiImageId: d.id, imageUrl: d.isLive ? `/api/memes/ai-user/image?storagePath=${encodeURIComponent(d.storagePath)}` : null, slug: d.isLive ? d.slug : null });
+      out.push({ ...base, status: "done", aiImageId: d.id, imageUrl: d.isLive ? `/api/overhypes/ai-user/image?storagePath=${encodeURIComponent(d.storagePath)}` : null, slug: d.isLive ? d.slug : null });
     } else if (r.generatedImageObjectPath) {
       // Delivered, and the member's copy since removed (deleted and purged):
       // still finished, with nothing to show. Delivery is the attempt's record,

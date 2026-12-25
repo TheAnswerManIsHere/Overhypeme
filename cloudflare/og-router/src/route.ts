@@ -17,12 +17,12 @@ export async function route(request: Request, deps: RouteDeps): Promise<Response
 
   const url = new URL(request.url);
 
-  // ── Meme images, AI Images and OG shells ──────────────────────
+  // ── Overhype images, AI Images and OG shells ──────────────────────
   // A shell naming a recipient is theirs alone: it never touches the cache
   // (plan PLAN_PHASE6_THE_LOOP.md, Proposed Design 2), whatever the origin says.
   if (EDGE_PATH_RE.test(url.pathname)) return serveShellOrImage(request, new URL(edgeUrl(url)), deps);
 
-  // ── Bot-vs-human routing for /m/:slug, /i/:slug, /facts/:id and /@handle
+  // ── Bot-vs-human routing for /o/:slug, /i/:slug, /facts/:id and /@handle
   // The user agent first: a person never pays for building a shell address.
   if (!isbot(request.headers.get("user-agent") ?? "")) return deps.passThrough(request);
   const shellUrl = ogShellUrl(url);

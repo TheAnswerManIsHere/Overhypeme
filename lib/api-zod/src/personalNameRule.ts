@@ -3,7 +3,7 @@
  * be, wherever a name is typed, saved or rendered. The browser and the server
  * both import this module, so the two sides cannot drift — before it, three
  * rules disagreed (the sheet: anything up to 100 characters; the account
- * save: stripped, at most 3 words of 20; the meme download: refused, up to 50).
+ * save: stripped, at most 3 words of 20; the Overhype download: refused, up to 50).
  *
  * A name is one that can be written in English (David, 2026-11-02: the site
  * launches US-only and English-only; other scripts are an internationalization
@@ -17,7 +17,7 @@
  * `'`, whitespace runs become one space, the ends are trimmed. It is at most
  * 50 visible characters. There is no word-count limit.
  *
- * Why: names render into meme fonts with no emoji shapes, and they feed AI
+ * Why: names render into Overhype fonts with no emoji shapes, and they feed AI
  * prompts, where punctuation such as quotes and brackets is the risk. (The
  * 2026-10-21 rule admitted letters in any script; David narrowed it on
  * 2026-11-02.)

@@ -52,7 +52,7 @@ seconds: a parallel burst finished in under two seconds is never refused.
 ## Storage divergence note
 
 The project principle says "Cloudflare R2" but the current artifact persists
-meme images in **Google Cloud Storage** via the Replit sidecar (see
+Overhype images in **Google Cloud Storage** via the Replit sidecar (see
 `artifacts/api-server/src/lib/objectStorage.ts`). Cloudflare here refers only
 to the CDN / WAF / DNS layer in front of the origin — the rate-limit rule is
 unaffected. Consolidating the storage layer to R2 is a separate workstream.
@@ -60,9 +60,9 @@ unaffected. Consolidating the storage layer to R2 is a separate workstream.
 ## Application-layer divergence note
 
 The edge rule covers the two render endpoints. The authenticated save
-endpoint `POST /api/memes` is rate-limited at the application layer instead:
-a rolling 24 h cap counted against the `memes` table (see
-`memes.free_tier_daily_save_cap` / `memes.legendary_tier_daily_save_cap` in
+endpoint `POST /api/overhypes` is rate-limited at the application layer instead:
+a rolling 24 h cap counted against the `overhypes` table (see
+`overhypes.free_tier_daily_save_cap` / `overhypes.legendary_tier_daily_save_cap` in
 `admin_config`). Edge limits cannot read the user's tier and would also fail
 to respect soft-deleted rows.
 

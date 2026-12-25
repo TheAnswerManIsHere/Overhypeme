@@ -207,7 +207,7 @@ entry (David, 2026-10-21; [`decisions.md`](./decisions.md#2026-10-21--the-dev-ad
   store was chosen over a
   DB-backed one.
 
-## Authorization — objects, media, and memes
+## Authorization — objects, media, and Overhypes
 
 The rule that drove the C2/C3 fixes: **authorize by resolved ownership/visibility,
 never by URL shape.** Each surface routes through one shared helper so the
@@ -225,12 +225,12 @@ traps in [`known-failure-patterns.md`](./known-failure-patterns.md)).
   `processAndStoreUserUpload`, `artifacts/api-server/src/lib/userImageUpload.ts`).
   A profile photo is opened and re-encoded in its own declared format (a GIF
   stays animated), so what is stored is pixels the server decoded, never the
-  bytes as sent; its moderation scans read the bytes as sent. A meme photo is
+  bytes as sent; its moderation scans read the bytes as sent. An Overhype photo is
   stored as JPEG with its embedded data cut out (`artifacts/api-server/src/lib/jpegEmbeddedData.ts`):
   the colour profile and orientation tag stay, and a PNG or HEIC is converted
   to JPEG first, its scans reading that converted JPEG before the cut. The
   format rules' one home is
-  [`meme-and-video-studio.md`](./meme-and-video-studio.md). Meme photos
+  [`overhype-studio.md`](./overhype-studio.md). Overhype photos
   stored before #1744 still carry theirs (Issue #1805).
 - **One route takes a photo and stores nothing**: `POST /storage/prepare-heic`
   returns a member's HEIC to that member as a JPEG, for the framing window. It
@@ -241,34 +241,34 @@ traps in [`known-failure-patterns.md`](./known-failure-patterns.md)).
   `storage.ts` is the base gate. `userCanReadObject()` layers the legacy
   `upload_image_metadata` owner fallback + ACL heal; `userOwnsAiReferenceImage()`
   gates an AI Image by its `user_ai_images` owner, and refuses an older AI
-  picture kept only because a meme is made from it (migration 0248). The video IDOR (C2) was a
+  picture kept only because an Overhype is made from it (migration 0248). The video IDOR (C2) was a
   `storagePath → getObjectEntityFile` with no ACL; its fix,
   `uploadPrivateImageToFalCdn`, classified the URL form and authorized each by
   its serving route's policy, failing closed with 403 **before** any download/fal
   upload. The helper went with video in launch Phase 4 (ledger
   [`docs/retired/README.md`](../retired/README.md)); the rule — authorize by the
   serving route's policy before re-hosting private bytes — binds any successor.
-- **Meme visibility** — one rule for memes and AI Images, `memeVisibility.ts`:
-  the audience `canViewMeme(meme, req)` = `public OR owner OR admin`, a
+- **Overhype visibility** — one rule for Overhypes and AI Images, `overhypeVisibility.ts`:
+  the audience `canViewOverhype(overhype, req)` = `public OR owner OR admin`, a
   null-creator private item admin-only (fail closed); `itemAccess` adds the
-  item's state (a meme not `live` by moderation status is not found to everyone, admins included);
+  item's state (an Overhype not `live` by moderation status is not found to everyone, admins included);
   `publiclyListable` is the rule as SQL for every public listing. Proven
   surface by surface in `__tests__/phase6.privacyRule.test.ts` (launch Phase 6,
-  increment 1), which also fails on a route file that reads memes or
+  increment 1), which also fails on a route file that reads Overhypes or
   AI Images without being listed there.
   **`isPublic === false` means owner-only/secret** (David's product call, C3 —
   see [`decisions.md`](./decisions.md)). Every slug-resolving surface gates on it
-  *before* the `deletedAt` 410 branch, so a deleted private meme is a **404**
-  (not 410) to non-owners. One deliberate disclosure: `GET /memes/:slug`
-  answers a **live** private meme with **403 `{ private: true }`** and nothing
-  else, so its page reads "this meme is private" rather than as an error (#591;
+  *before* the `deletedAt` 410 branch, so a deleted private Overhype is a **404**
+  (not 410) to non-owners. One deliberate disclosure: `GET /overhypes/:slug`
+  answers a **live** private Overhype with **403 `{ private: true }`** and nothing
+  else, so its page reads "this Overhype is private" rather than as an error (#591;
   David, 2026-11-21, superseding the 2026-07 "404, not 403" — `decisions.md`).
-  Surfaces: `GET /memes/:slug` + `/image`, the file on `/storage/objects`,
+  Surfaces: `GET /overhypes/:slug` + `/image`, the file on `/storage/objects`,
   the OG shell (`og.ts`), share-copy/share-intents, `POST /memes/:id/heart`
-  (#375, PR #1143), and the fact's public meme listing. (The
+  (#375, PR #1143), and the fact's public Overhype listing. (The
   Zazzle export and redirect went with merch in launch Phase 4; ledger
   [`docs/retired/README.md`](../retired/README.md).)
-- **AI Image visibility is meme visibility** (plan
+- **AI Image visibility is Overhype visibility** (plan
   `docs/plans/PLAN_PHASE7_OVERHYPES.md` §2; Q21: 2). One lookup and one rule,
   `artifacts/api-server/src/lib/aiImages.ts` (`loadOverhype`, `accessOf`, which calls `itemAccess`):
   a public AI Image is open to everyone; a live private one to its owner and
@@ -277,13 +277,13 @@ traps in [`known-failure-patterns.md`](./known-failure-patterns.md)).
   (`/share-copy/i/:slug/:platform`) and preview card (`/og/i/:slug`) answering
   404; a deleted or taken-down AI Image, or one on a fact not live, is **404**
   to everyone, owner included. Its image is publicly edge-cached only while
-  public; otherwise `no-store`. The owner-only `GET /memes/ai-user/image` is
+  public; otherwise `no-store`. The owner-only `GET /overhypes/ai-user/image` is
   unchanged and is never widened for this. Every delivered picture starts
   private (`user_ai_images.is_public` default false, migration 0177), whatever the
   drawing request asked and whatever the member's tier (plan
   `docs/plans/PLAN_ONE_BUILDER.md`), and saving a public Overhype made from it
   does not publish it. Only its owner switches it; publishing is open to every
-  member, and making it private again needs `meme_private_visibility`.
+  member, and making it private again needs `overhype_private_visibility`.
 - **A screen-size copy has no access decision of its own** (Issue #2017; plan
   `docs/plans/PLAN_SCREEN_SIZE_COPIES.md`). A sized request (`?size=` on
   `/storage/objects/*` and the admin member-content image) runs the route's
@@ -303,7 +303,7 @@ traps in [`known-failure-patterns.md`](./known-failure-patterns.md)).
 ## Caching & the Cloudflare worker
 
 Private responses must never be publicly/edge-cached. `setNoStore()` on private
-meme images/objects; the `og-router` worker stores only a 200 the origin declares public (below)
+Overhype images/objects; the `og-router` worker stores only a 200 the origin declares public (below)
 and strips `Set-Cookie` on public-asset paths
 (a `Set-Cookie` downgrades Cloudflare's `public` cache to `private` and breaks OG
 unfurls). See [`architecture-map.md`](./architecture-map.md) for the worker's
@@ -319,10 +319,10 @@ only with that header, for at most five minutes (David, Q1, 2026-11-30: a
 picture made private, deleted or taken down may show from an edge copy for up
 to that long). **A producer decides before it answers**: a route declares
 public intent only once the response is known public, and withdraws it before
-any early return, a 304 included. `/og/m/:slug` withdraws it for an owner's
-or admin's view of a private meme, and `/memes/:slug/image` sets `no-store`
-before its conditional checks (`memes.privacy-cache.test.ts`).
-`/api/memes/ai-user/image` never enters the worker's cache path. The web
+any early return, a 304 included. `/og/o/:slug` withdraws it for an owner's
+or admin's view of a private Overhype, and `/overhypes/:slug/image` sets `no-store`
+before its conditional checks (`overhypes.privacy-cache.test.ts`).
+`/api/overhypes/ai-user/image` never enters the worker's cache path. The web
 app's own server (`artifacts/overhype-me/server/serve.mjs`) gives
 content-hashed `/assets/*` files a year's immutable browser lifetime and
 everything else, `index.html` included, plain `private`.

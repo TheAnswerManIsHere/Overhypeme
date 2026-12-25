@@ -47,7 +47,7 @@ export interface ExportManifest {
   placeholderFactTexts: number;
   embeddingBackfillPredicateCount: number;
   placeholders: MediaPlaceholder[];
-  /** Legacy memes (no recipe) whose bytes the image route reads from `memeKey(slug)`. */
+  /** Finished items stored before recipes, whose bytes the image route looks for by slug. Named as the committed fixture names it. */
   legacyMemeImages: Array<{ slug: string; owner: string | null }>;
   predicates: PredicateRecord;
   predicateCounts: Record<string, Record<string, number>>;
@@ -369,7 +369,7 @@ async function exportWithin(client: pg.Client, opts: ExportOptions): Promise<Exp
           throw err;
         }
         rows.push(o);
-        if (mode === "emit" && table === "memes" && row.image_source == null) {
+        if (mode === "emit" && table === "overhypes" && row.image_source == null) {
           legacyMemeImages.push({ slug: row.permalink_slug as string, owner: typeof row.created_by_id === "string" ? scrubber.userId(row.created_by_id) : null });
         }
       }
@@ -459,9 +459,9 @@ async function exportWithin(client: pg.Client, opts: ExportOptions): Promise<Exp
         }
         return rerender(row, ctx, column, "rendered:attempt", name, pronouns);
       }
-      case "rendered:meme":
+      case "rendered:overhype":
         if (value == null) return value;
-        return rerender(row, ctx, column, "rendered:meme", ctx.syntheticName, pronounsOf(row.created_by_id));
+        return rerender(row, ctx, column, "rendered:overhype", ctx.syntheticName, pronounsOf(row.created_by_id));
       case "embedding-if-kept":
         return row.is_active === true ? value : null;
       case "rekey":
@@ -478,9 +478,9 @@ async function exportWithin(client: pg.Client, opts: ExportOptions): Promise<Exp
         const size = table === "upload_image_metadata" ? { width: Number(row.width), height: Number(row.height) } : undefined;
         return media.noteOrRewrite(v, mediaRole(table, column, row), mode, { table, row: ctx.row }, ctx.ownerSourceId, { isProfile, ...(size ? { size } : {}) });
       }
-      case "meme-route-url": {
+      case "overhype-route-url": {
         const slug = String(row.permalink_slug);
-        if (value !== `/api/memes/${slug}/image`) throw new ShapeStop(ctx.where, column, "a meme image URL that is not the slug's route");
+        if (value !== `/api/overhypes/${slug}/image`) throw new ShapeStop(ctx.where, column, "an Overhype image URL that is not the slug's route");
         return value;
       }
       case "admin-label":
@@ -661,9 +661,9 @@ const VALIDATED_SHAPE_COLUMNS: Array<[string, string, ShapeName]> = [
   ["image_prompt_attempts", "identity_policy", "identityPolicy"],
   ["image_prompt_attempts", "source_image_analysis", "sourceImageAnalysis"],
   ["image_prompt_attempts", "subject_fact_compatibility", "subjectFactCompatibility"],
-  ["memes", "image_source", "imageSource"],
-  ["memes", "text_options", "textOptions"],
-  ["facts", "ai_meme_images", "aiMemeImages"],
+  ["overhypes", "image_source", "imageSource"],
+  ["overhypes", "text_options", "textOptions"],
+  ["facts", "legacy_ai_images", "legacyAiImages"],
 ];
 
 /** The schema paths of a validator's issue list, never its messages (a message can quote the value). */

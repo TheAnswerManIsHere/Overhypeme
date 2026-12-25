@@ -83,22 +83,22 @@ describe("child-safety records", () => {
   });
 
   rule("a case comes from a known source, and only a member's report carries a list of evidence", async (db) => {
-    const picture = "INSERT INTO quarantined_memes (evidence_object_path, source, evidence_versions) VALUES ($1, $2, $3)";
+    const picture = "INSERT INTO quarantined_overhypes (evidence_object_path, source, evidence_versions) VALUES ($1, $2, $3)";
     await db.run(picture, [EVIDENCE, "human_report", '[{"path":"/x"}]']);
     await db.refused(/evidence_versions/, picture, [EVIDENCE, "arachnid", '[{"path":"/x"}]']);
-    await db.refused(/quarantined_memes_source/, picture, [EVIDENCE, "rumour", null]);
+    await db.refused(/quarantined_overhypes_source/, picture, [EVIDENCE, "rumour", null]);
     await db.run("INSERT INTO ncmec_reports (match_source, evidence_uri) VALUES ('human_report', $1)", [EVIDENCE]);
     await db.refused(/match_source/, "INSERT INTO ncmec_reports (match_source, evidence_uri) VALUES ('rumour', $1)", [EVIDENCE]);
   });
 
   rule("a report names a preserved picture that exists, each has one report, and both record only a known origin", async (db) => {
-    const picture = await db.id("INSERT INTO quarantined_memes (evidence_object_path, source, content_origin) VALUES ($1, 'arachnid', 'generated')", [EVIDENCE]);
+    const picture = await db.id("INSERT INTO quarantined_overhypes (evidence_object_path, source, content_origin) VALUES ($1, 'arachnid', 'generated')", [EVIDENCE]);
     const report = "INSERT INTO ncmec_reports (match_source, evidence_uri, quarantine_id, content_origin) VALUES ('arachnid', $1, $2, $3)";
     await db.run(report, [EVIDENCE, picture, "user_upload"]);
     await db.refused(/UQ_ncmec_reports_quarantine/, report, [EVIDENCE, picture, null]);
     await db.refused(/ncmec_reports_quarantine_id_fk/, report, [EVIDENCE, "2147483646", null]);
     await db.refused(/ncmec_reports_content_origin/, report, [EVIDENCE, null, "guess"]);
-    await db.refused(/quarantined_memes_content_origin/, "UPDATE quarantined_memes SET content_origin = 'guess' WHERE id = $1", [picture]);
+    await db.refused(/quarantined_overhypes_content_origin/, "UPDATE quarantined_overhypes SET content_origin = 'guess' WHERE id = $1", [picture]);
   });
 
   rule("the audit ledger admits every action the code can write, and no other", async (db) => {
@@ -113,18 +113,18 @@ describe("child-safety records", () => {
 describe("reports and restrictions", () => {
   rule("a member reports an item once per reason; a legal report may repeat; kinds and reasons are the known ones", async (db) => {
     const member = await db.user();
-    await db.run(REPORT, ["meme", "spam", "member", member]);
-    await db.run(REPORT, ["meme", "harassment", "member", member]);
-    await db.refused(/uq_content_reports_member_once/, REPORT, ["meme", "spam", "member", member]);
-    await db.run(REPORT, ["meme", "minor", "legal", null]);
-    await db.run(REPORT, ["meme", "minor", "legal", null]);
+    await db.run(REPORT, ["overhype", "spam", "member", member]);
+    await db.run(REPORT, ["overhype", "harassment", "member", member]);
+    await db.refused(/uq_content_reports_member_once/, REPORT, ["overhype", "spam", "member", member]);
+    await db.run(REPORT, ["overhype", "minor", "legal", null]);
+    await db.run(REPORT, ["overhype", "minor", "legal", null]);
     await db.refused(/target_kind/, REPORT, ["video", "spam", "member", null]);
-    await db.refused(/category/, REPORT, ["meme", "rude", "member", null]);
+    await db.refused(/category/, REPORT, ["overhype", "rude", "member", null]);
   });
 
   rule("an item is restricted once per report until that is lifted, for a known cause", async (db) => {
-    const restrict = "INSERT INTO content_restrictions (target_kind, target_key, cause, report_id) VALUES ('meme', '42', $1, $2)";
-    const report = await db.id(REPORT, ["meme", "spam", "legal", null]);
+    const restrict = "INSERT INTO content_restrictions (target_kind, target_key, cause, report_id) VALUES ('overhype', '42', $1, $2)";
+    const report = await db.id(REPORT, ["overhype", "spam", "legal", null]);
     const first = await db.id(restrict, ["report", report]);
     await db.refused(/uq_content_restrictions_active/, restrict, ["report", report]);
     await db.run("UPDATE content_restrictions SET lifted_at = now() WHERE id = $1", [first]);
@@ -134,10 +134,10 @@ describe("reports and restrictions", () => {
   });
 
   rule("a copy kept for handling holds something, under a known kind of claim", async (db) => {
-    const claim = await db.id("INSERT INTO preservation_claims (target_kind, target_key, kind) VALUES ('meme', '42', 'copy')");
-    await db.refused(/has_material/, "INSERT INTO handling_copies (claim_id, target_kind, target_key) VALUES ($1, 'meme', '42')", [claim]);
+    const claim = await db.id("INSERT INTO preservation_claims (target_kind, target_key, kind) VALUES ('overhype', '42', 'copy')");
+    await db.refused(/has_material/, "INSERT INTO handling_copies (claim_id, target_kind, target_key) VALUES ($1, 'overhype', '42')", [claim]);
     await db.run("INSERT INTO handling_copies (claim_id, target_kind, target_key, text_content) VALUES ($1, 'comment', '7', 'the words')", [claim]);
-    await db.refused(/preservation_claims_kind/, "INSERT INTO preservation_claims (target_kind, target_key, kind) VALUES ('meme', '42', 'maybe')");
+    await db.refused(/preservation_claims_kind/, "INSERT INTO preservation_claims (target_kind, target_key, kind) VALUES ('overhype', '42', 'maybe')");
   });
 
   rule("a report's match hashes and refused photos go with it, once each, and its hashing state is a known one", async (db) => {
@@ -166,7 +166,7 @@ describe("reports and restrictions", () => {
   });
 
   rule("a copyright report has one notice, one strike and one accepted counter-notice, which carries its restore dates", async (db) => {
-    const report = await db.id(REPORT, ["meme", "copyright", "legal", null]);
+    const report = await db.id(REPORT, ["overhype", "copyright", "legal", null]);
     const notice = "INSERT INTO copyright_notices (report_id, received_at, channel) VALUES ($1, now(), 'form')";
     const id = await db.id(notice, [report]);
     await db.refused(/uq_copyright_notices_report/, notice, [report]);
@@ -185,14 +185,14 @@ describe("reports and restrictions", () => {
 describe("what members do", () => {
   rule("a share names one item of its own kind and a known way, and goes with the item", async (db) => {
     const [member, fact] = [await db.user(), await db.fact()];
-    const meme = await db.id("INSERT INTO memes (fact_id, template_id, image_url, permalink_slug) VALUES ($1, 'classic', '/x.png', $2)", [fact, randomUUID().replace(/-/g, "").slice(0, 16)]);
+    const overhype = await db.id("INSERT INTO overhypes (fact_id, template_id, image_url, permalink_slug) VALUES ($1, 'classic', '/x.png', $2)", [fact, randomUUID().replace(/-/g, "").slice(0, 16)]);
     const aiImage = await db.id("INSERT INTO user_ai_images (user_id, fact_id, gender, storage_path) VALUES ($1, $2, 'male', '/o.png')", [member, fact]);
-    const share = "INSERT INTO share_intents (item_kind, meme_id, ai_image_id, fact_id, user_id, platform) VALUES ($1, $2, $3, $4, $5, $6)";
-    await db.run(share, ["meme", meme, null, null, member, "copy_link"]);
+    const share = "INSERT INTO share_intents (item_kind, overhype_id, ai_image_id, fact_id, user_id, platform) VALUES ($1, $2, $3, $4, $5, $6)";
+    await db.run(share, ["overhype", overhype, null, null, member, "copy_link"]);
     await db.run(share, ["ai_image", null, aiImage, null, member, "whatsapp"]);
     await db.run(share, ["fact", null, null, fact, member, "linkedin"]);
-    await db.refused(/target_check/, share, ["fact", meme, null, null, member, "twitter"]);
-    await db.refused(/target_check/, share, ["fact", meme, null, fact, member, "twitter"]);
+    await db.refused(/target_check/, share, ["fact", overhype, null, null, member, "twitter"]);
+    await db.refused(/target_check/, share, ["fact", overhype, null, fact, member, "twitter"]);
     await db.refused(/platform_check/, share, ["fact", null, null, fact, member, "myspace"]);
     await db.run("DELETE FROM user_ai_images WHERE id = $1", [aiImage]);
     assert.deepEqual(await db.run("SELECT 1 FROM share_intents WHERE ai_image_id = $1", [aiImage]), []);
@@ -203,8 +203,8 @@ describe("what members do", () => {
     const react = "INSERT INTO reactions (user_id, target_type, target_id, reaction_types) VALUES ($1, $2, $3, $4)";
     await db.run(react, [member, "fact", fact, "{like,fire}"]);
     await db.refused(/UQ_reactions_user_target/, react, [member, "fact", fact, "{love}"]);
-    await db.refused(/dislike_exclusive/, react, [member, "meme", fact, "{like,dislike}"]);
-    await db.refused(/vocabulary/, react, [member, "meme", fact, "{heart}"]);
+    await db.refused(/dislike_exclusive/, react, [member, "overhype", fact, "{like,dislike}"]);
+    await db.refused(/vocabulary/, react, [member, "overhype", fact, "{heart}"]);
     await db.refused(/target_type/, react, [member, "video", fact, "{like}"]);
   });
 

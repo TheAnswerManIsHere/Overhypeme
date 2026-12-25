@@ -1,5 +1,5 @@
 /**
- * @purpose Issue #2172: a row written for a member while their account is being deleted never fails the deletion, and an Activity entry for a member whose account has just gone is nothing written, never an error that ends the Activity pass or the heart, decision or meme it belongs to.
+ * @purpose Issue #2172: a row written for a member while their account is being deleted never fails the deletion, and an Activity entry for a member whose account has just gone is nothing written, never an error that ends the Activity pass or the heart, decision or Overhype it belongs to.
  * @subsystem security
  *
  * Every test orders the two sides with a row lock it holds itself, and waits until the other side is waiting

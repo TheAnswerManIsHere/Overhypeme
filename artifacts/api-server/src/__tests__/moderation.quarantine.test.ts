@@ -16,7 +16,7 @@ import { randomUUID } from "node:crypto";
 import { eq, inArray } from "drizzle-orm";
 
 import { db, usersTable } from "@workspace/db";
-import { quarantinedMemesTable, ncmecReportsTable } from "@workspace/db/schema";
+import { quarantinedOverhypesTable, ncmecReportsTable } from "@workspace/db/schema";
 
 import { quarantineImage, type QuarantineImageInput } from "../lib/moderation/quarantine.js";
 import { ObjectStorageService } from "../lib/objectStorage.js";
@@ -47,7 +47,7 @@ describe("moderation/quarantine", () => {
   after(async () => {
     if (cases.length) {
       await db.delete(ncmecReportsTable).where(inArray(ncmecReportsTable.quarantineId, cases));
-      await db.delete(quarantinedMemesTable).where(inArray(quarantinedMemesTable.id, cases));
+      await db.delete(quarantinedOverhypesTable).where(inArray(quarantinedOverhypesTable.id, cases));
     }
     await db.delete(usersTable).where(eq(usersTable.id, USER));
     for (const [k, v] of Object.entries(saved)) {
@@ -60,7 +60,7 @@ describe("moderation/quarantine", () => {
   async function quarantine(input: Partial<QuarantineImageInput> & Pick<QuarantineImageInput, "source" | "evidence">) {
     const result = await quarantineImage({ bytes: BYTES, mimeType: "image/png", userId: USER, ...input });
     cases.push(result.quarantineId);
-    const [row] = await db.select().from(quarantinedMemesTable).where(eq(quarantinedMemesTable.id, result.quarantineId));
+    const [row] = await db.select().from(quarantinedOverhypesTable).where(eq(quarantinedOverhypesTable.id, result.quarantineId));
     const reports = await db.select().from(ncmecReportsTable).where(eq(ncmecReportsTable.quarantineId, result.quarantineId));
     return { result, row: row!, reports };
   }
@@ -107,14 +107,14 @@ describe("moderation/quarantine", () => {
   });
 
   it("a picture that cannot be stored is refused, with no case claiming it was", async () => {
-    const before = (await db.select({ id: quarantinedMemesTable.id }).from(quarantinedMemesTable).where(eq(quarantinedMemesTable.userId, USER))).length;
+    const before = (await db.select({ id: quarantinedOverhypesTable.id }).from(quarantinedOverhypesTable).where(eq(quarantinedOverhypesTable.userId, USER))).length;
     delete process.env.PRIVATE_OBJECT_DIR;
     try {
       await assert.rejects(quarantineImage({ source: "arachnid", bytes: BYTES, mimeType: "image/png", userId: USER, evidence: { source: "arachnid" } }), /PRIVATE_OBJECT_DIR not set/);
     } finally {
       process.env.PRIVATE_OBJECT_DIR = ENV.PRIVATE_OBJECT_DIR;
     }
-    const now = (await db.select({ id: quarantinedMemesTable.id }).from(quarantinedMemesTable).where(eq(quarantinedMemesTable.userId, USER))).length;
+    const now = (await db.select({ id: quarantinedOverhypesTable.id }).from(quarantinedOverhypesTable).where(eq(quarantinedOverhypesTable.userId, USER))).length;
     assert.equal(now, before);
   });
 

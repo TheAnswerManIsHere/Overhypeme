@@ -2,7 +2,7 @@
  * Single source of truth for fal.ai client configuration.
  *
  * Before this module existed, eight separate call sites (videoPipelineRunner,
- * falAutoSubtitle, aiMemePipeline, userImageUpload, createMemeRecord,
+ * falAutoSubtitle, legacyAiImagePipeline, userImageUpload, createOverhypeRecord,
  * the old engine bench, routes/videos.ts, falPricing.ts) each repeated the same
  * three-step dance:
  *
@@ -40,12 +40,12 @@ let configuredKey: string | null = null;
  * set; callers that need a hard fail should use `ensureFalConfigured()`
  * (which throws), not this. Exported separately so callsites can detect
  * "fal is not available in this environment" and skip cleanly (e.g. the
- * NSFW classifier short-circuit in memes.ts).
+ * NSFW classifier short-circuit in overhypes.ts).
  */
 export function getFalApiKey(): string | null {
   // Under the recorded double there is no key and none is needed. A non-secret
   // sentinel lets the gates in front of fal (the NSFW classifier on upload and
-  // meme save) run against the double rather than silently skip.
+  // Overhype save) run against the double rather than silently skip.
   if (aiBackend() === "recorded-double") return FAL_DOUBLE_SENTINEL;
   const k = process.env["FAL_AI_API_KEY"] ?? process.env["FAL_KEY"];
   return k && k.trim() ? k : null;

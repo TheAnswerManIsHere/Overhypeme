@@ -40,7 +40,7 @@ describe("Phase 7 upkeep: a PNG or HEIC photo uploads and is stored as JPEG", ()
   const photos = photoBackgrounds();
   const storage = new ObjectStorageService();
   let png: Buffer;
-  // The route skips the fal NSFW classifier when no fal key is set (see imageTracingMemes.test.ts).
+  // The route skips the fal NSFW classifier when no fal key is set (see imageTracingOverhypes.test.ts).
   let falKey: string | undefined;
   let falKeyAlt: string | undefined;
 
@@ -52,7 +52,7 @@ describe("Phase 7 upkeep: a PNG or HEIC photo uploads and is stored as JPEG", ()
   };
   const upload = (contentType: string, body: Buffer) =>
     request(app())
-      .post("/api/storage/upload-meme")
+      .post("/api/storage/upload-overhype")
       .set("Content-Type", contentType)
       .set(PHOTO_CONFIRMATION_HEADER, PHOTO_CONFIRMATION.version)
       .send(body);
@@ -164,7 +164,7 @@ describe("Phase 7 upkeep: a PNG or HEIC photo uploads and is stored as JPEG", ()
   it("a body some other parser already read is refused, not read as a photo", async () => {
     // The app's JSON parser runs before the upload route; what it leaves is not a photo.
     const json = await request(app())
-      .post("/api/storage/upload-meme")
+      .post("/api/storage/upload-overhype")
       .set("Content-Type", "application/json")
       .set(PHOTO_CONFIRMATION_HEADER, PHOTO_CONFIRMATION.version)
       .send(JSON.stringify(["image/png"]));
@@ -210,7 +210,7 @@ describe("Phase 7 upkeep: a PNG or HEIC photo uploads and is stored as JPEG", ()
     const before = await uploadsCounted();
     assert.equal((await upload("image/webp", Buffer.from("RIFF0000WEBPVP8 "))).status, 415);
     assert.equal((await upload("image/heic", FACE_JPEG)).status, 422);
-    const unconfirmed = await request(app()).post("/api/storage/upload-meme").set("Content-Type", "image/heic").send(PHONE_HEIC);
+    const unconfirmed = await request(app()).post("/api/storage/upload-overhype").set("Content-Type", "image/heic").send(PHONE_HEIC);
     assert.equal(unconfirmed.status, 409, JSON.stringify(unconfirmed.body));
     assert.equal(await uploadsCounted(), before);
   });

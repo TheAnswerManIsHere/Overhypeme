@@ -1,7 +1,7 @@
 /**
  * @purpose The code version a picture was made under (image tracing, plan docs/plans/PLAN_IMAGE_TRACING.md, Settled Decision 6): the full source commit, its date and subject, and the deployment id. The production bundle carries them as constants `build.mjs` writes at build time; a dev or test run reads git once, and a run with neither reports itself as unversioned rather than inventing a version.
  *
- * Overhype.me keeps no hand-numbered version: the commit pins the meme
+ * Overhype.me keeps no hand-numbered version: the commit pins the Overhype
  * generator, the prompt compiler and every other piece of code at once, so a
  * separate number would be a second source of truth for the same fact
  * (David, 2026-11-10). The subject is the pull request's title for a squash

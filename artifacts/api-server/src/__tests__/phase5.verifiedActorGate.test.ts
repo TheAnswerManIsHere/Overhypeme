@@ -162,7 +162,7 @@ describe("the gate's exception table is the plan's", () => {
       Object.fromEntries(Object.entries(PLAN_EXCEPTIONS).map(([k, v]) => [k, [...v].sort()])),
     );
     assert.deepEqual([...MUTATING_GETS], ["GET /link/:provider"]);
-    assert.deepEqual([...ADULT_ONLY].sort(), ["POST /storage/prepare-heic", "POST /storage/upload-avatar", "POST /storage/upload-meme"]);
+    assert.deepEqual([...ADULT_ONLY].sort(), ["POST /storage/prepare-heic", "POST /storage/upload-avatar", "POST /storage/upload-overhype"]);
   });
 
   it("every exception names a route some router declares", () => {
@@ -253,7 +253,7 @@ describe("an account that has not agreed to the current Terms can still stop pay
 describe("anonymous requests are untouched", () => {
   it("an unsafe route reaches its handler with no gate code", async () => {
     // Not one of the gate's exceptions, so only being signed out lets it through to the handler's own 401.
-    const res = await request(createApp()).post("/api/memes").send({});
+    const res = await request(createApp()).post("/api/overhypes").send({});
     assert.equal(res.status, 401, JSON.stringify(res.body));
     assert.ok(!Object.values(REFUSAL_CODE).includes(res.body?.code), JSON.stringify(res.body));
   });
@@ -267,7 +267,7 @@ describe("photo uploads need an adult date of birth (plan S12, T7)", () => {
     return d.toISOString().slice(0, 10);
   }
 
-  for (const path of ["/api/storage/upload-avatar", "/api/storage/upload-meme", "/api/storage/prepare-heic"]) {
+  for (const path of ["/api/storage/upload-avatar", "/api/storage/upload-overhype", "/api/storage/prepare-heic"]) {
     it(`${path}: refused the day before the 18th birthday, admitted on it`, async () => {
       const app = createApp();
       // Under 18 by a day is now the under-age state (launch Phase 14), refused

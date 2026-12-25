@@ -13,7 +13,7 @@
  *      when the upload has a metadata row.
  *
  * Inputs are ALWAYS internal storage references (uploadedObjectPath). The
- * route layer (/memes/ai/:factId/analyze-source) enforces ownership before
+ * route layer (/overhypes/ai/:factId/analyze-source) enforces ownership before
  * calling this. Arbitrary external URLs are forbidden by the route, not by
  * this module — keep the analyzer URL-agnostic so internal admin tooling
  * can also call it on object storage paths.

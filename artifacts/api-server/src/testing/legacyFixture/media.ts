@@ -12,7 +12,7 @@
  * size at each synthetic path, through the real storage service, with the ACL
  * recorded here.
  */
-import { aiBackgroundKey, memeKey, uploadKey } from "../../lib/storageKeys";
+import { aiBackgroundKey, overhypeSlugOfObjectPath, uploadKey } from "../../lib/storageKeys";
 import type { Scrubber } from "./scrub";
 
 export type MediaRole =
@@ -38,18 +38,18 @@ const EXTERNAL_IMAGES: ReadonlyArray<{ host: RegExp; roles?: readonly MediaRole[
   { host: /^https:\/\/(images\.)?pexels\.com\//i },
   // An OAuth provider's avatar: a picture of a person.
   { host: /^https:\/\//i, roles: ["profile-image"] },
-  // The face photo uploaded to fal's storage for an i2i render (defaultReferenceResolver.ts:118-122, aiMemePipeline.ts:622).
+  // The face photo uploaded to fal's storage for an i2i render (defaultReferenceResolver.ts:118-122, legacyAiImagePipeline.ts:622).
   { host: /^https:\/\/([a-z0-9-]+\.)*fal\.media\//i, roles: ["render-reference"] },
 ];
 
 /**
  * Roles whose row may have lost its owner: every upload writer records the uploader (userImageUpload.ts:286-307,
- * aiMemePipeline.ts:950-960, imagePromptJobs.ts:694), and upload_image_metadata.user_id
+ * legacyAiImagePipeline.ts:950-960, imagePromptJobs.ts:694), and upload_image_metadata.user_id
  * empties only when that account is deleted (ON DELETE SET NULL).
  */
 const OWNER_OPTIONAL: ReadonlySet<MediaRole> = new Set(["upload-metadata", "upload-metadata-source"]);
 
-export type MediaKind = "upload" | "ai-background" | "ai-bg-v2" | "meme" | "catalogue" | "stock";
+export type MediaKind = "upload" | "ai-background" | "ai-bg-v2" | "overhype" | "catalogue" | "stock";
 
 export interface MediaAcl {
   owner: string;
@@ -73,7 +73,7 @@ export interface MediaPlaceholder {
 export class MediaPlacementError extends Error {}
 
 /** Path words the storage layout itself uses (storageKeys.ts, objectStorage.ts): kept, so a shape stays legible. */
-const STRUCTURAL_SEGMENTS = new Set(["api", "storage", "objects", "uploads", "ai-backgrounds", "ai-bg-v2", "memes", "restricted", "photos", "files", "a"]);
+const STRUCTURAL_SEGMENTS = new Set(["api", "storage", "objects", "uploads", "ai-backgrounds", "ai-bg-v2", "memes", "overhypes", "restricted", "photos", "files", "a"]);
 /** Vendor hosts the fixture already recognises; any other host is `<host>`. */
 const KNOWN_HOSTS: ReadonlyArray<[RegExp, string]> = [
   [/^(images\.)?pexels\.com$/i, "pexels.com"],
@@ -242,7 +242,7 @@ export class MediaMap {
       };
     }
 
-    // ai-backgrounds/<h2>/<factId>-<gender>[-ref]-<key>.<ext> — the legacy AI pipeline (aiMemePipeline.ts:459-461, 783-795).
+    // ai-backgrounds/<h2>/<factId>-<gender>[-ref]-<key>.<ext> — the legacy AI pipeline (legacyAiImagePipeline.ts:459-461, 783-795).
     m = /^ai-backgrounds\/[0-9a-f]{2}\/(\d+)-([a-z]+)(-ref)?-([^/]+)\.([a-z0-9]+)$/i.exec(sub);
     if (m) {
       const [, factId, gender, ref, , ext] = m;
@@ -264,14 +264,14 @@ export class MediaMap {
       };
     }
 
-    // memes/<h2>/<slug>.<ext> — derived from the meme's slug, which the fixture keeps (routes/memes.ts:609-633).
-    m = /^memes\/[0-9a-f]{2}\/([^/]+)\.([a-z0-9]+)$/i.exec(sub);
+    // overhypes/<h2>/<slug>.<ext>, or memes/… from before the rename — derived from the Overhype's slug, which the fixture keeps.
+    m = /^(?:overhypes|memes)\/[0-9a-f]{2}\/([^/]+)\.([a-z0-9]+)$/i.exec(sub);
     if (m) {
       const [, slug, ext] = m;
-      if (memeKey(slug!, ext) !== sub) {
-        throw new MediaPlacementError(`a meme key whose hash prefix does not match its slug (${referencePattern(p.source)})`);
+      if (overhypeSlugOfObjectPath(`/objects/${sub}`) !== slug) {
+        throw new MediaPlacementError(`an Overhype key whose hash prefix does not match its slug (${referencePattern(p.source)})`);
       }
-      return { path: p.source, kind: "meme", ext: ext!, acl: owner ? { owner, visibility: "public" } : null, roles, ...size };
+      return { path: p.source, kind: "overhype", ext: ext!, acl: owner ? { owner, visibility: "public" } : null, roles, ...size };
     }
 
     // Catalogue assets (style previews, hero examples): written by admin routes as system/public (routes/admin.ts:3256).

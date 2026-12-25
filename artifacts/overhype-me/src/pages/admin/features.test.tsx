@@ -13,7 +13,7 @@ vi.mock("@/components/admin/AdminLayout", () => ({
 
 import AdminFeatures from "./features";
 
-const KEY = "meme_private_visibility";
+const KEY = "overhype_private_visibility";
 beforeEach(() => {
   vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({
     features: [{ key: KEY, displayName: "Private Meme Visibility", description: null }],

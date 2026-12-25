@@ -1,5 +1,5 @@
 /**
- * @purpose Client image prep and upload: downscales to JPEG, or sends the file unchanged with preprocess none (the profile-photo crop editor's square JPEG, a GIF avatar) or when the browser cannot read a meme photo the server converts itself (a PNG or HEIC), then POSTs to /api/storage/upload-meme or upload-avatar and throws on a non-OK response.
+ * @purpose Client image prep and upload: downscales to JPEG, or sends the file unchanged with preprocess none (the profile-photo crop editor's square JPEG, a GIF avatar) or when the browser cannot read an Overhype photo the server converts itself (a PNG or HEIC), then POSTs to /api/storage/upload-overhype or upload-avatar and throws on a non-OK response.
  * @subsystem studio
  */
 import { convertOrSendAsIs } from "./image-types";
@@ -89,7 +89,7 @@ export async function preProcessImageFile(
 // ─── Unified upload helper ───────────────────────────────────────────────────
 //
 // `uploadUserImage` is the single entry point for every user image upload in
-// the app. Use it for meme backgrounds, profile photos, AI reference photos,
+// the app. Use it for Overhype backgrounds, profile photos, AI reference photos,
 // and any future surface that takes an image from the user. It picks the
 // correct server endpoint, preprocesses the file (fit / none),
 // transmits the bytes, and surfaces the server response in a single shape —
@@ -97,12 +97,12 @@ export async function preProcessImageFile(
 // behind one consistent client call.
 
 /**
- * - "meme": private uploads scoped to the meme/AI flows, stored as JPEG.
- *   Endpoint: POST /api/storage/upload-meme, which takes JPEG, PNG and HEIC.
+ * - "Overhype": private uploads scoped to the overhype/AI flows, stored as JPEG.
+ *   Endpoint: POST /api/storage/upload-overhype, which takes JPEG, PNG and HEIC.
  * - "avatar": public profile photo asset (also reused as identity reference).
  *   Endpoint: POST /api/storage/upload-avatar. Accepts JPEG, PNG, WebP, GIF.
  */
-export type UploadUserImageKind = "meme" | "avatar";
+export type UploadUserImageKind = "overhype" | "avatar";
 
 /**
  * - "fit"    — `preProcessImageFile` (downscale to maxDimension, encode JPEG,
@@ -120,7 +120,7 @@ export interface UploadUserImageOptions {
   maxDimension?: number;
   jpegQuality?: number;
   maxUploadBytes?: number;
-  /** A photo of someone else for one AI Image (plan PLAN_OVERHYPE_WHO.md): never kept in the member's photos. Meme uploads only. */
+  /** A photo of someone else for one AI Image (plan PLAN_OVERHYPE_WHO.md): never kept in the member's photos. Overhype uploads only. */
   purpose?: "friend";
 }
 
@@ -133,7 +133,7 @@ export interface UploadUserImageResult {
 }
 
 const ENDPOINTS: Record<UploadUserImageKind, string> = {
-  meme: "/api/storage/upload-meme",
+  overhype: "/api/storage/upload-overhype",
   avatar: "/api/storage/upload-avatar",
 };
 
@@ -152,7 +152,7 @@ export async function uploadUserImage(
   let preHeight: number | null = null;
 
   if (preprocess === "fit") {
-    // The browser's conversion is an optimisation: a meme photo it cannot read
+    // The browser's conversion is an optimisation: an Overhype photo it cannot read
     // (Chrome cannot read a HEIC) goes up as it is if the server converts that
     // type itself (plan PLAN_PHASE7_IMAGE_OFFERING.md §7). An avatar has no such fallback.
     const prepared = await convertOrSendAsIs(
@@ -162,7 +162,7 @@ export async function uploadUserImage(
         jpegQuality: options.jpegQuality,
         maxUploadBytes: options.maxUploadBytes,
       }),
-      options.kind === "meme" ? undefined : new Set(),
+      options.kind === "overhype" ? undefined : new Set(),
     );
     body = prepared.body;
     contentType = prepared.contentType;
@@ -173,7 +173,7 @@ export async function uploadUserImage(
     contentType = file.type || "application/octet-stream";
   }
 
-  const url = options.purpose === "friend" && options.kind === "meme" ? `${ENDPOINTS.meme}?purpose=friend` : ENDPOINTS[options.kind];
+  const url = options.purpose === "friend" && options.kind === "overhype" ? `${ENDPOINTS.overhype}?purpose=friend` : ENDPOINTS[options.kind];
   const res = await fetch(url, {
     method: "POST",
     credentials: "include",

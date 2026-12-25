@@ -66,16 +66,16 @@ export async function maxItView(req: Request, o: AiImageRecord, now = new Date()
 }
 
 /**
- * The answer a refused or unreadable "Max it" press gets, on an AI Image's route and a meme's alike (the client
+ * The answer a refused or unreadable "Max it" press gets, on an AI Image's route and an Overhype's alike (the client
  * reads its one shape, `pictureApi.ts`): `noun` names the item. False when `err` is neither; the route rethrows.
  */
-export function answerMaxItError(res: Response, err: unknown, noun: "AI Image" | "meme"): boolean {
+export function answerMaxItError(res: Response, err: unknown, noun: "AI Image" | "overhype"): boolean {
   if (err instanceof EnlargementSourceUnreadableError) {
     res.status(503).json({ error: "This picture can't be read just now. Try again in a moment.", code: "MAX_IT_RETRY" });
     return true;
   }
   if (!(err instanceof EnlargementRefusedError)) return false;
-  if (err.reason === "not_found") { res.status(404).json({ error: `${noun === "meme" ? "Meme" : "AI Image"} not found` }); return true; }
+  if (err.reason === "not_found") { res.status(404).json({ error: `${noun === "overhype" ? "Overhype" : "AI Image"} not found` }); return true; }
   res.status(403).json({
     error: `This ${noun} can't be maxed now`,
     code: "MAX_IT_REFUSED",

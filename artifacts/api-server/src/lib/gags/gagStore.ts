@@ -430,7 +430,7 @@ export async function approveGagRender(factId: number, gagId: number, attemptId:
  *   - any gag's pick, live or for the next publish (`fact_gag_examples`'
  *     foreign key enforces this too);
  *   - a render still queued or drawing;
- *   - a render a member's picture names (re-checked inventory: members' memes
+ *   - a render a member's picture names (re-checked inventory: members' Overhypes
  *     need their own upload, and gag renders are not mirrored to members'
  *     content, so this catches only an older mirror).
  * A removed gag's renders can be deleted too; the gag row may be gone.

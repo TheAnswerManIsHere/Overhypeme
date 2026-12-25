@@ -4,7 +4,7 @@
  */
 import type { ReactNode } from "react";
 import { Button } from "@/components/ui/Button";
-import { VISIBILITY_COPY } from "@/components/meme-builder/copy";
+import { VISIBILITY_COPY } from "@/components/overhype-builder/copy";
 
 export function LegendaryLockedButton({ icon, label, onRequestUpgrade, testId }: { icon: ReactNode; label: string; onRequestUpgrade: () => void; testId?: string }) {
   return (

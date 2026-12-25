@@ -1,7 +1,7 @@
 /**
  * Acceptance tests for docs/plans/PLAN_MAKING_PAGES.md (Issue #1566) that need
  * the real server: a purchase and the way back, a request whose answer is
- * lost, and a meme really saved. LOCKED once merged: each test maps to one
+ * lost, and an Overhype really saved. LOCKED once merged: each test maps to one
  * plan item in .agents/acceptance/making-pages.json. The stack and its people
  * are purchaseKit.ts's.
  */
@@ -9,7 +9,7 @@ import type { Page } from "@playwright/test";
 import { expect, obligation, test } from "./fixture";
 import { boxOf } from "../helpers/box";
 import {
-  FACT, OTHER_FACT, SOON, buy, confirmPhoto, giveHypium, goBack, hypiumOf, member, memesOf, newPhoto, offerSomeoneElse, aiImagesOf, pressLocked, secondGag, sql, takeOffer, useUpUploads,
+  FACT, OTHER_FACT, SOON, buy, confirmPhoto, giveHypium, goBack, hypiumOf, member, overhypesOf, newPhoto, offerSomeoneElse, aiImagesOf, pressLocked, secondGag, sql, takeOffer, useUpUploads,
 } from "./purchaseKit";
 import { PHONE, inTheOpen, preview } from "./makingPagesKit";
 
@@ -22,9 +22,9 @@ test.beforeAll(() => {
 });
 
 const aiImagePage = `/facts/${FACT}/ai-image`;
-const memePage = `/facts/${FACT}/meme`;
+const overhypePage = `/facts/${FACT}/overhype`;
 const id = (page: Page, testId: string) => page.getByTestId(testId);
-const makeMeme = (page: Page) => page.getByRole("button", { name: "Make my Overhype" });
+const makeOverhype = (page: Page) => page.getByRole("button", { name: "Make my Overhype" });
 const back = async (page: Page, at: string) => { await expect.poll(() => new URL(page.url()).pathname, SOON).toBe(at); };
 
 /** Runs every part to its end whatever becomes of the others, and fails if any failed, saying which. */
@@ -57,28 +57,28 @@ async function asLeft(page: Page): Promise<void> {
   await expect(id(page, "aspect-square")).toHaveAttribute("aria-checked", "true");
   await expect(id(page, "ai-picture-consent-box")).toBeChecked(SOON);
 }
-/** A meme of a friend with every choice made, ready to make. */
-async function aMeme(page: Page): Promise<void> {
-  await page.goto(memePage);
-  await choosePhoto(page, newPhoto("meme.jpg"));
+/** An Overhype of a friend with every choice made, ready to make. */
+async function aOverhype(page: Page): Promise<void> {
+  await page.goto(overhypePage);
+  await choosePhoto(page, newPhoto("overhype.jpg"));
   await id(page, "aspect-square").click();
   await id(page, "caption-who-someone").click();
   await id(page, "caption-someone-name").fill("Sam");
-  // Its photo has arrived: a meme left while one is still uploading is another matter.
-  await expect(makeMeme(page)).toBeEnabled(SOON);
+  // Its photo has arrived: an Overhype left while one is still uploading is another matter.
+  await expect(makeOverhype(page)).toBeEnabled(SOON);
 }
-async function memeAsLeft(page: Page): Promise<void> {
+async function overhypeAsLeft(page: Page): Promise<void> {
   await expect(id(page, "aspect-square")).toHaveAttribute("aria-checked", "true", SOON);
   await expect(id(page, "caption-someone-name")).toHaveValue("Sam");
-  await expect(makeMeme(page)).toBeEnabled(SOON);
+  await expect(makeOverhype(page)).toBeEnabled(SOON);
 }
 
 test("after Pricing, bought or not, both pages are as they were left with the control whose offer was opened in the open, a slow refused photo's included", async ({ browser }) => {
   test.setTimeout(240_000);
   const { page: friend } = await member(browser, "mpfriend", { hypium: 1 });
-  const { page: meme } = await member(browser, "mpmeme");
+  const { page: overhype } = await member(browser, "mpoverhype");
   const refused = await member(browser, "mprefused", { hypium: 1 });
-  for (const p of [friend, meme, refused.page]) await p.setViewportSize(PHONE);
+  for (const p of [friend, overhype, refused.page]) await p.setViewportSize(PHONE);
   await obligation("MNC-1", () => eachToItsEnd({
     "an Overhype, not bought": async () => {
       await anAiImage(friend);
@@ -98,20 +98,20 @@ test("after Pricing, bought or not, both pages are as they were left with the co
       await inTheOpen(id(friend, "watermark-checkbox"), "the watermark, once bought");
       await asLeft(friend);
     },
-    "a meme, not bought and then bought": async () => {
-      await aMeme(meme);
-      await id(meme, "watermark-upgrade").click();
-      await takeOffer(meme);
-      await goBack(meme);
-      await back(meme, memePage);
-      await inTheOpen(id(meme, "watermark-checkbox"), "the meme's watermark");
-      await memeAsLeft(meme);
-      await pressLocked(id(meme, "meme-visibility-private"));
-      await takeOffer(meme);
-      await buy(meme, "monthly");
-      await back(meme, memePage);
-      await inTheOpen(id(meme, "meme-visibility-private"), "the meme's Private");
-      await memeAsLeft(meme);
+    "an Overhype, not bought and then bought": async () => {
+      await aOverhype(overhype);
+      await id(overhype, "watermark-upgrade").click();
+      await takeOffer(overhype);
+      await goBack(overhype);
+      await back(overhype, overhypePage);
+      await inTheOpen(id(overhype, "watermark-checkbox"), "the Overhype's watermark");
+      await overhypeAsLeft(overhype);
+      await pressLocked(id(overhype, "overhype-visibility-private"));
+      await takeOffer(overhype);
+      await buy(overhype, "monthly");
+      await back(overhype, overhypePage);
+      await inTheOpen(id(overhype, "overhype-visibility-private"), "the Overhype's Private");
+      await overhypeAsLeft(overhype);
     },
     "a friend's photo the daily limit refused, slow to come back": async () => {
       const { page } = refused;
@@ -135,12 +135,12 @@ test("after Pricing, bought or not, both pages are as they were left with the co
 test("the Hypium balance on both pages leads to Pricing and back with the work kept", async ({ browser }) => {
   test.setTimeout(150_000);
   const { page: aiImage } = await member(browser, "mpchip", { hypium: 4 });
-  const { page: meme } = await member(browser, "mpchipmeme", { hypium: 4 });
-  for (const p of [aiImage, meme]) await p.setViewportSize(PHONE);
+  const { page: overhype } = await member(browser, "mpchipoverhype", { hypium: 4 });
+  for (const p of [aiImage, overhype]) await p.setViewportSize(PHONE);
   await anAiImage(aiImage);
-  await aMeme(meme);
+  await aOverhype(overhype);
   await obligation("PI-8", async () => {
-    for (const [page, at, left] of [[aiImage, aiImagePage, asLeft], [meme, memePage, memeAsLeft]] as const) {
+    for (const [page, at, left] of [[aiImage, aiImagePage, asLeft], [overhype, overhypePage, overhypeAsLeft]] as const) {
       const chip = id(page, "nav-credits-chip").filter({ visible: true });
       await inTheOpen(chip, "the balance");
       await expect(id(page, "nav-credits-balance").filter({ visible: true })).toHaveText("4");
@@ -216,21 +216,21 @@ test("one press makes one thing: a double press, an Overhype followed slowly, an
       await expect(again).toHaveCount(0, SOON);
       expect([aiImagesOf(lost.email), hypiumOf(lost.email)]).toEqual([1, 0]);
     },
-    "the same meme sent twice": async () => {
+    "the same Overhype sent twice": async () => {
       const { page } = sender;
-      await aMeme(page);
+      await aOverhype(page);
       let first = true;
-      await page.route(/\/api\/memes$/, async (r) => {
+      await page.route(/\/api\/overhypes$/, async (r) => {
         if (r.request().method() !== "POST" || !first) return r.continue();
         first = false;
         await r.fetch();
         return r.abort();
       });
-      await makeMeme(page).click();
+      await makeOverhype(page).click();
       await expect(page.getByRole("alert").first()).toBeVisible(SOON);
-      await makeMeme(page).click();
-      await page.waitForURL(/\/m\/[^/]+$/);
-      expect(memesOf(sender.email)).toBe(1);
+      await makeOverhype(page).click();
+      await page.waitForURL(/\/o\/[^/]+$/);
+      expect(overhypesOf(sender.email)).toBe(1);
       giveHypium(sender.email, 1);
     },
   }));
@@ -261,18 +261,18 @@ test("two tabs' refused photos each stay their own tab's, and neither goes on to
     // The first tab has the other fact loaded already, so that nothing is taken down between the two.
     const go = (to: string) => one.evaluate((address) => window.history.pushState({}, "", address), to);
     const uploads = one.getByRole("button", { name: "Upload new" });
-    await one.goto(`/facts/${OTHER_FACT}/meme`);
+    await one.goto(`/facts/${OTHER_FACT}/overhype`);
     await expect(uploads).toBeVisible();
     await one.evaluate(() => { (window as unknown as { same: boolean }).same = true; });
-    await go(memePage);
+    await go(overhypePage);
     await expect(uploads).toBeVisible();
-    await two.goto(memePage);
+    await two.goto(overhypePage);
     for (const [p, w, h] of [[one, 700, 900], [two, 1100, 800]] as const) {
       await choosePhoto(p, await photoOf(p, w, h));
       await expect(id(p, "limit-offer-cta")).toBeVisible(SOON);
     }
     // Straight on to the other fact: nothing of this one's is offered there.
-    await go(`/facts/${OTHER_FACT}/meme`);
+    await go(`/facts/${OTHER_FACT}/overhype`);
     await expect(uploads).toBeVisible();
     await uploads.click();
     await expect(one.locator('input[type="file"]').first()).toBeAttached();
@@ -281,7 +281,7 @@ test("two tabs' refused photos each stay their own tab's, and neither goes on to
     await expect(again(one)).toHaveCount(0);
     await expect(id(one, "limit-offer-cta")).toHaveCount(0);
     expect(await one.evaluate(() => (window as unknown as { same?: boolean }).same), "it was not a reload").toBe(true);
-    await one.goto(memePage);
+    await one.goto(overhypePage);
     await two.reload();
     for (const p of [one, two]) { await p.getByRole("button", { name: "Upload new" }).click(); await expect(again(p)).toBeVisible(SOON); }
     // There is room again: each tab sends the photo it was refused.
@@ -296,7 +296,7 @@ test("two tabs' refused photos each stay their own tab's, and neither goes on to
   });
 });
 
-// ── MNC-9 · the saved meme is the one in the preview ─────────────────
+// ── MNC-9 · the saved Overhype is the one in the preview ─────────────────
 
 const GRID = 96;
 /** A picture as GRID × GRID average colours. */
@@ -327,7 +327,7 @@ function worstPart(a: number[], b: number[]): { by: number; at: string } {
 test("the saved meme has the caption, layout, crop and marks the preview showed", async ({ browser }) => {
   test.setTimeout(120_000);
   const { page } = await member(browser, "mpsaved");
-  await page.goto(memePage);
+  await page.goto(overhypePage);
   // A tall picture of coloured bands, so where it was cropped can be read back.
   const bands = await page.evaluate(() => {
     const c = document.createElement("canvas");
@@ -337,7 +337,7 @@ test("the saved meme has the caption, layout, crop and marks the preview showed"
     return c.toDataURL("image/jpeg", 0.95).split(",")[1]!;
   });
   await choosePhoto(page, { name: "bands.jpg", mimeType: "image/jpeg", buffer: Buffer.from(bands, "base64") });
-  await expect(makeMeme(page)).toBeEnabled(SOON);
+  await expect(makeOverhype(page)).toBeEnabled(SOON);
   await id(page, "aspect-square").click();
   const canvas = 'canvas[aria-label="Overhype preview"]';
   const settled = async () => {
@@ -355,10 +355,10 @@ test("the saved meme has the caption, layout, crop and marks the preview showed"
     const shown = await settled();
     const moved = apart(shown, middle);
     expect(moved, "the drag moved the picture").toBeGreaterThan(15);
-    await makeMeme(page).click();
-    await page.waitForURL(/\/m\/[^/]+$/);
+    await makeOverhype(page).click();
+    await page.waitForURL(/\/o\/[^/]+$/);
     const slug = new URL(page.url()).pathname.split("/").pop()!;
-    const file = await seen(page, { url: `/api/memes/${slug}/image` });
+    const file = await seen(page, { url: `/api/overhypes/${slug}/image` });
     // Measured: the same picture comes back within 6 in its worst part, a lost watermark differs by 24 there, a changed name by 75.
     const worst = worstPart(file, shown);
     expect(worst.by, `no part of the file differs from the preview (its worst is at ${worst.at})`).toBeLessThan(14);

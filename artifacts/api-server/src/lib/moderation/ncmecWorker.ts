@@ -23,7 +23,7 @@
  *
  * **The plan's backlog-audit ceremony is gone (David, 2026-08-07).** The plan predates
  * the decision that pre-activation rows need no review pipeline: the platform has never
- * been live, so every `ncmec_reports` / `quarantined_memes` row in the database today is
+ * been live, so every `ncmec_reports` / `quarantined_overhypes` row in the database today is
  * a test artifact, not evidence — there is no backlog, only leftovers. The activation
  * runbook deletes them before the switch is thrown; nothing ships tooling to audit,
  * disposition, or individually release them. Consequently there is no

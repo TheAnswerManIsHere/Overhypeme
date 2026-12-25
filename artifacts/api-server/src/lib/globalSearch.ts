@@ -1,25 +1,25 @@
 /**
- * @purpose Global search (plan docs/plans/PLAN_SEARCH_AND_FILTER.md §4, increment 4): one read that serves the nav's suggestions and the results page alike — given a query and optionally one type, the public matches and a total per type, paged within a type. Public-only for every caller, owners and admins included: it reads the existing listing rules (`factPublic`, `publiclyListable` with an AI Image's fact, `publicPageShown`) and adds none. Memes and AI Images match their fact's words only, never a caption or a name (Q8 part 1); tags are the ones public facts carry.
+ * @purpose Global search (plan docs/plans/PLAN_SEARCH_AND_FILTER.md §4, increment 4): one read that serves the nav's suggestions and the results page alike — given a query and optionally one type, the public matches and a total per type, paged within a type. Public-only for every caller, owners and admins included: it reads the existing listing rules (`factPublic`, `publiclyListable` with an AI Image's fact, `publicPageShown`) and adds none. Overhypes and AI Images match their fact's words only, never a caption or a name (Q8 part 1); tags are the ones public facts carry.
  * @subsystem public-site
  */
-import { memeMadeWithAi } from "./madeWithAi";
+import { overhypeMadeWithAi } from "./madeWithAi";
 import { and, asc, desc, eq, sql, type SQL } from "drizzle-orm";
 import { db, usersTable } from "@workspace/db";
-import { factHashtagsTable, factsTable, hashtagsTable, memesTable, userAiImagesTable, type ReactionCounts } from "@workspace/db/schema";
+import { factHashtagsTable, factsTable, hashtagsTable, overhypesTable, userAiImagesTable, type ReactionCounts } from "@workspace/db/schema";
 import { queryWords } from "@workspace/api-zod";
 import { legendaryMarkOf, publicPageShown } from "./contentVisibility";
-import { publiclyListable } from "./memeVisibility";
+import { publiclyListable } from "./overhypeVisibility";
 import { factPublic } from "./reports/restrictions";
 import { aiImageListable } from "./creators";
 import { aiImageUrl } from "./aiImages";
 import { maxedSql } from "./enlargements/files";
 import { profilePictureUrl } from "./profilePicture";
-import { memeDisplayUrl } from "./pictureCopies/memeFile";
+import { overhypeDisplayUrl } from "./pictureCopies/overhypeFile";
 import { buildFactSummaries } from "./factSummaries";
 import { COUNT, allTermsMatch, factFields, factTagNames, factWords, queryTerms } from "./textMatch";
 import { likePrefix } from "./sqlLike";
 
-export const SEARCH_TYPES = ["facts", "creators", "tags", "memes", "ai-images"] as const;
+export const SEARCH_TYPES = ["facts", "creators", "tags", "overhypes", "ai-images"] as const;
 export type SearchType = (typeof SEARCH_TYPES)[number];
 
 export function isSearchType(x: unknown): x is SearchType {
@@ -104,24 +104,24 @@ async function searchTags(q: string, w: Window): Promise<SearchGroup<SearchTag>>
   return group(rows, w, (r) => ({ name: r.name, factCount: r.factCount }), () => db.select(COUNT).from(grouped().as("t")));
 }
 
-// ── Memes and AI Images: their fact's words only, newest first ──
+// ── Overhypes and AI Images: their fact's words only, newest first ──
 
-export interface SearchMeme { id: number; permalinkSlug: string; imageUrl: string; factId: number; aspectRatio: string; createdAt: string; reactionCounts: ReactionCounts; reactionTotal: number; madeWithAi: boolean }
+export interface SearchOverhype { id: number; permalinkSlug: string; imageUrl: string; factId: number; aspectRatio: string; createdAt: string; reactionCounts: ReactionCounts; reactionTotal: number; madeWithAi: boolean }
 export interface SearchAiImage { id: number; slug: string; imageUrl: string; factId: number; createdAt: string; reactionCounts: ReactionCounts; reactionTotal: number; maxed: boolean }
 
 /** A row's fact words, from the joined fact: never a saved caption or a subject's name (Q8 part 1). */
 const factWordsMatch = (q: string) => allTermsMatch(queryTerms(q), (p) => [sql`${factWords(factsTable.text)} ILIKE ${p}`]);
 
-async function searchMemes(q: string, w: Window): Promise<SearchGroup<SearchMeme>> {
-  const where = and(publiclyListable(memesTable), factWordsMatch(q));
-  const rows = await db.select({ m: memesTable, total: TOTAL })
-    .from(memesTable).innerJoin(factsTable, eq(factsTable.id, memesTable.factId))
-    .where(where).orderBy(desc(memesTable.id)).limit(w.limit).offset(w.offset);
+async function searchOverhypes(q: string, w: Window): Promise<SearchGroup<SearchOverhype>> {
+  const where = and(publiclyListable(overhypesTable), factWordsMatch(q));
+  const rows = await db.select({ m: overhypesTable, total: TOTAL })
+    .from(overhypesTable).innerJoin(factsTable, eq(factsTable.id, overhypesTable.factId))
+    .where(where).orderBy(desc(overhypesTable.id)).limit(w.limit).offset(w.offset);
   return group(rows, w, ({ m }) => ({
-    id: m.id, permalinkSlug: m.permalinkSlug, imageUrl: memeDisplayUrl(m), factId: m.factId, aspectRatio: m.aspectRatio ?? "landscape",
+    id: m.id, permalinkSlug: m.permalinkSlug, imageUrl: overhypeDisplayUrl(m), factId: m.factId, aspectRatio: m.aspectRatio ?? "landscape",
     createdAt: m.createdAt.toISOString(), reactionCounts: m.reactionCounts as ReactionCounts, reactionTotal: m.reactionTotal,
-    madeWithAi: memeMadeWithAi(m.imageSource),
-  }), () => db.select(COUNT).from(memesTable).innerJoin(factsTable, eq(factsTable.id, memesTable.factId)).where(where));
+    madeWithAi: overhypeMadeWithAi(m.imageSource),
+  }), () => db.select(COUNT).from(overhypesTable).innerJoin(factsTable, eq(factsTable.id, overhypesTable.factId)).where(where));
 }
 
 async function searchAiImages(q: string, w: Window): Promise<SearchGroup<SearchAiImage>> {
@@ -154,7 +154,7 @@ export async function globalSearch(q: string, opts: { types: readonly SearchType
       case "facts": return searchFacts(q, w, opts.viewerId);
       case "creators": return searchCreators(q, w);
       case "tags": return searchTags(q, w);
-      case "memes": return searchMemes(q, w);
+      case "overhypes": return searchOverhypes(q, w);
       case "ai-images": return searchAiImages(q, w);
     }
   };

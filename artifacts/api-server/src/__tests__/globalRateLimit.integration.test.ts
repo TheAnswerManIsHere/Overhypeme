@@ -86,11 +86,11 @@ describe("global rate limiter", () => {
       assert.equal(blocked.status, 429);
     });
 
-    it("meters OG and meme-asset requests — public-asset status does not imply limiter-exempt", async () => {
+    it("meters OG and Overhype-asset requests — public-asset status does not imply limiter-exempt", async () => {
       const app = appWithLimit(2);
       await request(app).get("/api/og/some-fact-slug");
-      await request(app).get("/api/memes/random-slug-1/image");
-      const blocked = await request(app).get("/api/memes/random-slug-2/image");
+      await request(app).get("/api/overhypes/random-slug-1/image");
+      const blocked = await request(app).get("/api/overhypes/random-slug-2/image");
       assert.equal(blocked.status, 429);
     });
   });
@@ -400,7 +400,7 @@ describe("global rate limiter", () => {
       // requests from one shared IP) never trips the default 12,000/min
       // ceiling, without spending a full simulated minute in CI.
       for (let i = 0; i < 200; i++) {
-        const res = await request(app).get("/api/memes/video-jobs/00000000-0000-0000-0000-000000000000");
+        const res = await request(app).get("/api/overhypes/video-jobs/00000000-0000-0000-0000-000000000000");
         assert.notEqual(res.status, 429, `poll ${i + 1} should not be rate-limited under the default ceiling`);
       }
     });

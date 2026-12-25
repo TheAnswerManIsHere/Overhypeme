@@ -21,7 +21,7 @@ const POLL_MS = 60_000;
 
 /**
  * The notice's height, as a CSS variable on the root element (0px while it is
- * hidden). Shells pinned to the viewport's top (the admin layout, the meme
+ * hidden). Shells pinned to the viewport's top (the admin layout, the Overhype
  * builder) start below it with `top-[var(--read-only-notice-h,0px)]`, so the
  * notice pushes them down instead of covering them; in-flow pages are pushed
  * down by the notice itself.

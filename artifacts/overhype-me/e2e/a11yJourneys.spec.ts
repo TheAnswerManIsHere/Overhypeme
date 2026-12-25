@@ -87,8 +87,8 @@ test.describe("keyboard journeys: signed-out forms", () => {
     await page.goto("/report");
     await expect(page.getByRole("heading", { level: 1, name: /report something/i })).toBeVisible();
     await startOfPage(page);
-    await tabTo(page, page.getByPlaceholder(/overhype\.me\/m\//));
-    await page.keyboard.type(`${new URL(page.url()).origin}/m/a11y-meme`);
+    await tabTo(page, page.getByPlaceholder(/overhype\.me\/o\//));
+    await page.keyboard.type(`${new URL(page.url()).origin}/o/a11y-overhype`);
     // The reasons are one radio group: Tab enters it, Space chooses, the arrows move the choice.
     const radios = page.getByRole("radio");
     await tabTo(page, radios.first());
@@ -103,7 +103,7 @@ test.describe("keyboard journeys: signed-out forms", () => {
     await tabTo(page, page.getByTestId("report-submit"));
     await page.keyboard.press("Enter");
     await expect(page.getByTestId("report-done")).toBeVisible();
-    expect(sent).toMatchObject({ kind: "meme", category: chosen });
+    expect(sent).toMatchObject({ kind: "overhype", category: chosen });
     await expectFocusKept(page, "sending the report");
   });
 
@@ -127,7 +127,7 @@ test.describe("keyboard journeys: signed-out forms", () => {
 
 });
 
-test.describe("keyboard journeys: first visit and the meme builder", () => {
+test.describe("keyboard journeys: first visit and the Overhype builder", () => {
   test.use({ storageState: { cookies: [], origins: [] } });
 
   test("the name sheet on a first visit: type a name, choose pronouns, save, and focus stays on the page", async ({ page }) => {
@@ -148,7 +148,7 @@ test.describe("keyboard journeys: first visit and the meme builder", () => {
     await expectFocusKept(page, "the sheet closing");
   });
 
-  test("the meme builder: ratio and font by the arrow keys, the caption sliders by the keys, Escape leaves", async ({ page }) => {
+  test("the Overhype builder: ratio and font by the arrow keys, the caption sliders by the keys, Escape leaves", async ({ page }) => {
     await page.setViewportSize(DESKTOP);
     // A builder is for members: signed out, it opens Create account (Issue #1731, version 3).
     await signedIn(page, "free");
@@ -157,7 +157,7 @@ test.describe("keyboard journeys: first visit and the meme builder", () => {
     await page.goto("/facts/802");
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
     await page.getByTestId("fact-overhype-me").click();
-    await page.getByTestId("ai-picture-not-ready-make-meme").click();
+    await page.getByTestId("ai-picture-not-ready-make-overhype").click();
     const builder = page.getByRole("main").filter({ has: page.getByRole("heading", { level: 1, name: "Build your Overhype" }) });
     await expect(builder).toBeVisible();
     await expectFocusIn(builder, "the builder opening");
@@ -363,7 +363,7 @@ test.describe("keyboard journeys: submitting and answering", () => {
   });
 
   test("counter-notice: every field and statement by keyboard, then send", async ({ page }) => {
-    await page.route("**/api/copyright/counter-notice/lookup", (r) => r.fulfill({ json: { reference: "CN-KEY", kind: "meme", removedOn: "2026-12-01", what: "A meme", work: "A photo", open: true } }));
+    await page.route("**/api/copyright/counter-notice/lookup", (r) => r.fulfill({ json: { reference: "CN-KEY", kind: "overhype", removedOn: "2026-12-01", what: "An Overhype", work: "A photo", open: true } }));
     let sent: Record<string, unknown> | null = null;
     await page.route(/\/api\/copyright\/counter-notice$/, async (r) => { sent = r.request().postDataJSON(); await r.fulfill({ json: { ok: true } }); });
     await page.goto("/copyright/counter-notice#t=keyboard-token");
@@ -390,12 +390,12 @@ test.describe("keyboard journeys: submitting and answering", () => {
     await expectFocusKept(page, "sending the counter-notice");
   });
 
-  test("the Report control on a meme: a reason by Space, Send by Enter, then Escape gives focus back (Issue #1634)", async ({ page }) => {
+  test("the Report control on an Overhype: a reason by Space, Send by Enter, then Escape gives focus back (Issue #1634)", async ({ page }) => {
     await signedIn(page, "free");
     let sent: Record<string, unknown> | null = null;
     await page.route(/\/api\/reports$/, async (r) => { sent = r.request().postDataJSON(); await r.fulfill({ status: 201, json: { reference: "R-KEYS" } }); });
-    await openEntry(page, INVENTORY.find((e) => e.id === "meme")!);
-    const control = page.getByTestId("report-meme");
+    await openEntry(page, INVENTORY.find((e) => e.id === "overhype")!);
+    const control = page.getByTestId("report-overhype");
     const win = page.getByTestId("report-window");
     await startOfPage(page);
     await tabTo(page, control);
@@ -416,7 +416,7 @@ test.describe("keyboard journeys: submitting and answering", () => {
     await tabTo(page, win.getByTestId("report-send"));
     await page.keyboard.press("Enter");
     await expect(win.getByTestId("report-result")).toBeVisible();
-    expect(sent).toMatchObject({ kind: "meme", category: chosen });
+    expect(sent).toMatchObject({ kind: "overhype", category: chosen });
     await expectFocusIn(win, "sending the report");
     await page.keyboard.press("Escape");
     await expect(win).toBeHidden();

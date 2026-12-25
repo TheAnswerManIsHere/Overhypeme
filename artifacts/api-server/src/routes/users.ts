@@ -1,8 +1,8 @@
 /**
- * @purpose The /users/me routes: profile read and update, notification settings, search history, uploads, own memes and AI images, upload deletion, setting the profile image, onboarding captcha completion, and spend.
+ * @purpose The /users/me routes: profile read and update, notification settings, search history, uploads, own Overhypes and AI images, upload deletion, setting the profile image, onboarding captcha completion, and spend.
  * @subsystem accounts-auth
  */
-import { memeMadeWithAi } from "../lib/madeWithAi";
+import { overhypeMadeWithAi } from "../lib/madeWithAi";
 import { factPublic } from "../lib/reports/restrictions";
 import { friendPhotoState } from "../lib/memberPictures/friendPhoto";
 import { userOwnsUpload } from "../lib/uploadOwnership";
@@ -44,7 +44,7 @@ import { makeProfilePhoto, PhotoNotAvailableError, removeProfilePhoto } from "..
 import { awaitProfilePhotoCheck, profilePhotoRefusal, type ProfilePhotoCheck } from "../lib/profilePhotoCheck";
 import { liveContent, restoreWindowDays } from "../lib/contentVisibility";
 import {
-  deleteAiImage, deleteUpload, listAiImagesPage, listMemesPage, listRecentlyDeleted, listUploadsPage,
+  deleteAiImage, deleteUpload, listAiImagesPage, listOverhypesPage, listRecentlyDeleted, listUploadsPage,
   purgeNow, restoreAiImage, restoreUpload, type ContentChangeResult,
 } from "../lib/myContent";
 import { effectiveTierExpr } from "../lib/membershipState";
@@ -583,7 +583,7 @@ router.post("/users/me/profile-image", async (req: Request, res: Response) => {
     return;
   }
   // Choosing a photo as the profile photo is a new use of it, and the profile
-  // photo is the meme identity source: it must carry the member's
+  // photo is the Overhype identity source: it must carry the member's
   // confirmation (launch Phase 14, increment 5).
   const unconfirmed = await unconfirmedRefusalFor(userId, objectPath);
   if (unconfirmed) { sendRefusal(res, unconfirmed); return; }
@@ -633,10 +633,10 @@ router.delete("/users/me/profile-image", async (req: Request, res: Response) => 
   res.json({ success: true, profileImageUrl: null });
 });
 
-// GET /users/me/memes — one page of the current user's live memes, newest
+// GET /users/me/overhypes — one page of the current user's live Overhypes, newest
 // first; `cursor` is the previous page's `nextCursor` (plan S18).
-const MY_MEMES_PAGE = 48;
-router.get("/users/me/memes", async (req: Request, res: Response) => {
+const MY_OVERHYPES_PAGE = 48;
+router.get("/users/me/overhypes", async (req: Request, res: Response) => {
   if (!req.isAuthenticated()) {
     res.status(401).json({ error: "Unauthorized" });
     return;
@@ -645,19 +645,19 @@ router.get("/users/me/memes", async (req: Request, res: Response) => {
   const filter = parseFilterParam(req.query.q);
   if (!filter.ok) { res.status(400).json({ error: "Invalid filter" }); return; }
   const cursor = typeof req.query.cursor === "string" ? req.query.cursor : undefined;
-  const page = await listMemesPage(req.user.id, { cursor, limit: MY_MEMES_PAGE, q: filter.q });
+  const page = await listOverhypesPage(req.user.id, { cursor, limit: MY_OVERHYPES_PAGE, q: filter.q });
 
-  const viewerReactions = await getViewerReactions(req.user.id, "meme", page.items.map((m) => m.id));
+  const viewerReactions = await getViewerReactions(req.user.id, "overhype", page.items.map((m) => m.id));
 
   res.json({
-    memes: page.items.map(({ imageSource, ...m }) => ({
+    overhypes: page.items.map(({ imageSource, ...m }) => ({
       ...m,
-      madeWithAi: memeMadeWithAi(imageSource),
+      madeWithAi: overhypeMadeWithAi(imageSource),
       createdAt: m.createdAt.toISOString(),
       originalWidth: m.originalWidth ?? null,
       originalHeight: m.originalHeight ?? null,
       uploadFileSizeBytes: m.uploadFileSizeBytes ?? null,
-      // The member's own memes: counts only (F53).
+      // The member's own Overhypes: counts only (F53).
       ...reactionFields(m.reactionCounts, viewerReactions.get(m.id), true),
     })),
     nextCursor: page.nextCursor,
@@ -886,7 +886,7 @@ router.get("/users/me/recently-deleted", async (req: Request, res: Response) => 
 // Ends one of the current user's deleted items' restore window at once; it
 // leaves Recently deleted and the content purger removes it within the hour.
 const PurgeNowBody = z.object({
-  kind: z.enum(["photo", "generated", "meme"]),
+  kind: z.enum(["photo", "generated", "overhype"]),
   key: z.string().trim().min(1).max(512),
 }).strict();
 router.post("/users/me/recently-deleted/purge", async (req: Request, res: Response) => {

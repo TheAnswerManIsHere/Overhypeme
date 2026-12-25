@@ -21,7 +21,7 @@ const record = (over: Record<string, unknown> = {}) => ({
   actorKind: "admin",
   actorUserId: "u1",
   actorEmail: "dana@example.com",
-  memeSlug: null,
+  overhypeSlug: null,
   objectPath: "/objects/ai-bg-v2/5/9-1.png",
   attemptId: 9,
   comparisonCellId: null,
@@ -54,7 +54,7 @@ const TRACED = {
       createdAt: "2026-11-10T12:59:00Z",
     },
     source: null,
-    stillExists: { account: false, meme: null },
+    stillExists: { account: false, overhype: null },
   }],
   tried: ["record id 1234567890123: found"],
   note: null,
@@ -179,14 +179,14 @@ describe("AdminTrace", () => {
   });
 
   it("traces a picture file by its stamp, bytes and watermark, sending the file itself, and says how it matched", async () => {
-    const meme = record({
-      kind: "meme_bake", memeSlug: "abc123", engineId: null, generationRequestId: null, attemptId: null,
+    const overhype = record({
+      kind: "overhype_bake", overhypeSlug: "abc123", engineId: null, generationRequestId: null, attemptId: null,
       watermarkScheme: "trustmark-q/bch5/v1", mime: "image/jpeg",
       snapshot: { caption: "Alex pushes the limit.", identity: { name: "Alex", pronouns: "they/them" } },
     });
     const body = {
       method: "watermark",
-      matches: [{ record: meme, generationRequest: null, source: null, stillExists: { account: true, meme: true } }],
+      matches: [{ record: overhype, generationRequest: null, source: null, stillExists: { account: true, overhype: true } }],
       tried: [
         "metadata: no Overhype.me id in the file (stripped, or never stamped)",
         "exact bytes: no record of these exact bytes (the file has been re-saved, resized or edited)",
@@ -212,9 +212,9 @@ describe("AdminTrace", () => {
 });
 
 describe("AdminTrace — take down a member's meme or photo (#875 R9)", () => {
-  const memeTrace = {
+  const overhypeTrace = {
     ...TRACED,
-    matches: [{ ...TRACED.matches[0]!, record: record({ kind: "meme_bake", memeSlug: "abc123", generationRequestId: null }), generationRequest: null, stillExists: { account: true, meme: true } }],
+    matches: [{ ...TRACED.matches[0]!, record: record({ kind: "overhype_bake", overhypeSlug: "abc123", generationRequestId: null }), generationRequest: null, stillExists: { account: true, overhype: true } }],
   };
 
   it("asks for a reason, sends the takedown, and says what happened", async () => {
@@ -222,7 +222,7 @@ describe("AdminTrace — take down a member's meme or photo (#875 R9)", () => {
     vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
       calls.push({ url: String(url), body: init?.body as string | undefined });
       if (String(url).includes("/takedown")) return { ok: true, json: async () => ({ success: true, wasProfile: false }) } as unknown as Response;
-      return { ok: true, json: async () => memeTrace } as unknown as Response;
+      return { ok: true, json: async () => overhypeTrace } as unknown as Response;
     }));
     render(<AdminTrace />);
     trace("abc123");
@@ -234,12 +234,12 @@ describe("AdminTrace — take down a member's meme or photo (#875 R9)", () => {
     expect(await screen.findByTestId("takedown-done")).toBeTruthy();
     const sent = calls.find((c) => c.url.includes("/takedown"))!;
     expect(sent.url).toBe("/api/admin/content/takedown");
-    expect(JSON.parse(sent.body!)).toEqual({ kind: "meme", key: "abc123", reason: "harassment report" });
+    expect(JSON.parse(sent.body!)).toEqual({ kind: "overhype", key: "abc123", reason: "harassment report" });
   });
 
   it("offers no takedown for a meme already gone, or for a picture that is not a member's", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => ({ ok: true, json: async () => ({
-      ...memeTrace, matches: [{ ...memeTrace.matches[0]!, stillExists: { account: true, meme: false } }],
+      ...overhypeTrace, matches: [{ ...overhypeTrace.matches[0]!, stillExists: { account: true, overhype: false } }],
     }) }) as unknown as Response));
     render(<AdminTrace />);
     trace("abc123");

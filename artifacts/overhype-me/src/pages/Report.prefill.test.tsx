@@ -22,15 +22,15 @@ beforeEach(() => { search = ""; authUser = null; });
 
 describe("Report prefill", () => {
   it("a legal category and the item's link arrive chosen, with the fuller form open", () => {
-    search = new URLSearchParams({ link: "https://overhype.me/m/abc123", category: "about_me" }).toString();
+    search = new URLSearchParams({ link: "https://overhype.me/o/abc123", category: "about_me" }).toString();
     render(<Report />);
-    expect((screen.getByDisplayValue("https://overhype.me/m/abc123") as HTMLInputElement)).toBeTruthy();
+    expect((screen.getByDisplayValue("https://overhype.me/o/abc123") as HTMLInputElement)).toBeTruthy();
     expect((screen.getByLabelText(/picture of me/) as HTMLInputElement).checked).toBe(true);
     expect(screen.getByText(/Signature: type your full name/)).toBeTruthy();
   });
 
   it("a members-only category in the address is not chosen", () => {
-    search = new URLSearchParams({ link: "https://overhype.me/m/abc123", category: "spam" }).toString();
+    search = new URLSearchParams({ link: "https://overhype.me/o/abc123", category: "spam" }).toString();
     render(<Report />);
     expect(screen.getAllByRole("radio").every((r) => !(r as HTMLInputElement).checked)).toBe(true);
     // A visitor is not shown that category, so only Send can tell that it was taken.
@@ -39,7 +39,7 @@ describe("Report prefill", () => {
 
   it("a signed-in member's name and email start filled in from the account; the signature does not", () => {
     authUser = { id: "u1", firstName: "David", lastName: "Franklin", displayName: "Dave", email: "member@example.test" };
-    search = new URLSearchParams({ link: "https://overhype.me/m/abc123", category: "about_me" }).toString();
+    search = new URLSearchParams({ link: "https://overhype.me/o/abc123", category: "about_me" }).toString();
     render(<Report />);
     expect(screen.getByDisplayValue("David Franklin")).toBeTruthy();
     expect(screen.getByDisplayValue("member@example.test")).toBeTruthy();
@@ -49,7 +49,7 @@ describe("Report prefill", () => {
 
   it("a name or email changed on its own comes back, signed in or out; what the page filled in is nothing kept", async () => {
     const settled = () => act(async () => { await Promise.resolve(); });
-    search = new URLSearchParams({ link: "https://overhype.me/m/abc123", category: "copyright" }).toString();
+    search = new URLSearchParams({ link: "https://overhype.me/o/abc123", category: "copyright" }).toString();
     const field = (kind: "name" | "email") => document.querySelector<HTMLInputElement>(`input[autocomplete="${kind}"]`)!;
     for (const who of [{ id: "u1", firstName: "David", lastName: "Franklin", displayName: "Dave", email: "member@example.test" }, null]) {
       for (const kind of ["name", "email"] as const) {
@@ -69,7 +69,7 @@ describe("Report prefill", () => {
 
   // Walk item W32 (Issue #1566): David, "drop the captcha for everyone signed in."
   it("a legal report challenges a signed-out visitor and never a member", () => {
-    search = new URLSearchParams({ link: "https://overhype.me/m/abc123", category: "about_me" }).toString();
+    search = new URLSearchParams({ link: "https://overhype.me/o/abc123", category: "about_me" }).toString();
     const { unmount } = render(<Report />);
     expect(screen.getByTestId("turnstile")).toBeTruthy();
     unmount();
@@ -81,7 +81,7 @@ describe("Report prefill", () => {
 
   it("falls back to the display name, and leaves a signed-out visitor's fields empty", () => {
     authUser = { id: "u2", firstName: null, lastName: null, displayName: "Stacey Rivers", email: "s@example.test" };
-    search = new URLSearchParams({ link: "https://overhype.me/m/abc123", category: "copyright" }).toString();
+    search = new URLSearchParams({ link: "https://overhype.me/o/abc123", category: "copyright" }).toString();
     const { unmount } = render(<Report />);
     expect(screen.getByDisplayValue("Stacey Rivers")).toBeTruthy();
     unmount();

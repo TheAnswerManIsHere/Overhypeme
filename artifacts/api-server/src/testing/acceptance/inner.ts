@@ -12,7 +12,7 @@
  * committed fixture and the prompt pins → the account seed → the server, from
  * a constructed environment through its launcher → journeys 2, 3, 4 and 7 → the
  * server stopped, so its teardown is observed too. (Live mode over the fixture
- * also read one Pexels-only legacy meme until launch Phase 4, removal 6 deleted
+ * also read one Pexels-only legacy Overhype until launch Phase 4, removal 6 deleted
  * stock photos.)
  */
 import { spawn, spawnSync, type ChildProcess } from "node:child_process";

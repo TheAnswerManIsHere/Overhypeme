@@ -1,5 +1,5 @@
 /**
- * @purpose The reaction row on a fact, meme, AI Image or comment (launch Phase 6, increment 4; several per person since Issue #1625): 👍 🔥 😂 ❤️ 🤯 with counts and a small uncounted 👎, each a switch the member turns on or off, any of the five together and 👎 alone, the member's own marked; an optimistic change that restores the previous state and says so when the write fails; signed out, a tap leads to sign-in. The same full row sits on every item, gallery cards and comments included — except on the viewer's own item, where it shows the counts others gave and nothing to press (Phase 17, increment 3; F53, Q57: 1).
+ * @purpose The reaction row on a fact, Overhype, AI Image or comment (launch Phase 6, increment 4; several per person since Issue #1625): 👍 🔥 😂 ❤️ 🤯 with counts and a small uncounted 👎, each a switch the member turns on or off, any of the five together and 👎 alone, the member's own marked; an optimistic change that restores the previous state and says so when the write fails; signed out, a tap leads to sign-in. The same full row sits on every item, gallery cards and comments included — except on the viewer's own item, where it shows the counts others gave and nothing to press (Phase 17, increment 3; F53, Q57: 1).
  * @subsystem community
  */
 import { useEffect, useState } from "react";
@@ -8,7 +8,7 @@ import {
   useSetReaction,
   getGetMyProfileQueryKey,
   type ReactionCounts,
-  type ReactionTargetType,
+  type ReactionTarget,
   type ReactionType,
 } from "@workspace/api-client-react";
 import { useAskBeforeSignedIn } from "@/hooks/use-identity-gate";
@@ -69,6 +69,11 @@ const REACTION_SAVE: FailureSurface = {
   codes: { OWN_CONTENT: "This is yours. Others can react to it, but you can't." },
 };
 
+/** What a row can be on, by its stored kind. */
+type ReactionTargetType = "fact" | "overhype" | "ai_image" | "comment";
+/** The word each kind's address uses, which is how a write names it. */
+const ADDRESS_WORD: Record<ReactionTargetType, ReactionTarget> = { fact: "facts", overhype: "overhypes", ai_image: "ai-images", comment: "comments" };
+
 /** One write in flight per item, across every copy of its row on screen. */
 const reactionKey = (targetType: ReactionTargetType, targetId: number) => ["setReaction", targetType, targetId] as const;
 
@@ -90,8 +95,8 @@ export function syncAfterReaction(queryClient: QueryClient, targetType: Reaction
     void queryClient.invalidateQueries({ queryKey: [LIKED_LIST_KEY] });
   } else if (targetType === "comment") {
     invalidate((k) => /^\/api\/facts\/\d+\/comments$/.test(firstKeyPart(k)));
-  } else if (targetType === "meme") {
-    for (const key of ["listFactMemes", "meme-page", "profile-my-memes"]) void queryClient.invalidateQueries({ queryKey: [key] });
+  } else if (targetType === "overhype") {
+    for (const key of ["listFactOverhypes", "overhype-page", "profile-my-overhypes"]) void queryClient.invalidateQueries({ queryKey: [key] });
   } else {
     void queryClient.invalidateQueries({ queryKey: [pictureKeys.aiImage("")[0]] });
   }
@@ -157,7 +162,7 @@ function ReactionSwitches({
   const mutation = useSetReaction({
     mutation: {
       mutationKey: reactionKey(targetType, targetId),
-      onSuccess: (_res, vars) => syncAfterReaction(queryClient, vars.targetType, vars.targetId),
+      onSuccess: () => syncAfterReaction(queryClient, targetType, targetId),
     },
   });
   // A save for this item is in flight, from this row or another copy of it.
@@ -192,7 +197,7 @@ function ReactionSwitches({
       setMine(next);
       setCounts(applyReactions(prevCounts, prev, next));
       mutation.mutate(
-        { targetType, targetId, data: { reaction: r, on } },
+        { target: ADDRESS_WORD[targetType], targetId, data: { reaction: r, on } },
         {
           onSuccess: (res) => {
             setCounts(res.reactionCounts);

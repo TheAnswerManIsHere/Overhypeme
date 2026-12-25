@@ -1,5 +1,5 @@
 /**
- * @purpose Gives the main buttons beside a meme's or an Overhype's picture their room (docs/plans/PLAN_BUTTONS_IN_VIEW.md, MNC-3): where a long fact above them would push them past the foot of the window, or under a notice or the sign that there is more below, it says how tall the fact may be, and the fact scrolls. Null where they fit, and on a phone, whose buttons are pinned.
+ * @purpose Gives the main buttons beside an Overhype's or an AI Image's picture their room (docs/plans/PLAN_BUTTONS_IN_VIEW.md, MNC-3): where a long fact above them would push them past the foot of the window, or under a notice or the sign that there is more below, it says how tall the fact may be, and the fact scrolls. Null where they fit, and on a phone, whose buttons are pinned.
  * @subsystem public-site
  */
 import { useCallback, useLayoutEffect, useRef, useState } from "react";

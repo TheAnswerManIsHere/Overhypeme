@@ -19,7 +19,7 @@ possible but is not what the money is designed around.
 David, 2026-11-11: *"It's socially awkward to promote yourself so strongly but
 it's a strong social signal to tell a friend how awesome they are."*
 
-Before launch, the one thing to prove is the loop: someone makes a fact or meme
+Before launch, the one thing to prove is the loop: someone makes a fact or Overhype
 about a friend, sends it, and the friend arrives and makes one.
 
 ## What is free
@@ -36,7 +36,7 @@ about a friend, sends it, and the friend arrives and makes one.
 - **Hypium** (Hy) makes AI pictures. 1 Hy is one picture. Hy never
   expire, and there is one balance.
 - **A Hypium pack**, bought once by anyone.
-- **Membership**, monthly or annual: the perks (no watermark, private memes)
+- **Membership**, monthly or annual: the perks (no watermark, private Overhypes)
   plus Hypium added every month. (The photo avatar left the perks on
   2026-11-23: a member's own photo is their picture, for everyone; Issue #849, [the rule](accounts-and-auth.md#a-members-picture).)
 - AI pictures are no longer members-only: anyone holding Hypium can make one.
@@ -52,7 +52,7 @@ membership month (Phase 17 plan 2; it ships with that plan's increment 3).
   themselves, a friend, a pet. A picture's subject is a person or a pet, never
   a car or other object (David, 2026-11-15, Q9;
   [decisions.md](./decisions.md#2026-11-15--a-pictures-subject-is-a-person-or-a-pet-vehicles-objects-and-mascots-are-not-subjects)). No pictures of generic people are sold or
-  offered as meme backgrounds. David: *"The whole purpose of the site is that it
+  offered as Overhype backgrounds. David: *"The whole purpose of the site is that it
   is personalized TO YOU!"*
 - **GPT Image 2.6** draws photoreal pictures; **Nano Banana 2.1** draws styled
   ones; the site picks by the look chosen. Settled: there are no more engine
@@ -102,7 +102,7 @@ one picture it would send; and flags any picture that is broken (David,
   its unstyled **male** example; female and pet examples are optional
   (2026-11-28, [decision](./decisions.md#2026-11-28--overhypes-an-ai-picture-is-made-from-the-fact-page-has-its-own-shareable-page-and-a-gag-needs-only-its-male-example-issues-1345-1346)), superseding the three required on 2026-11-15); styled examples are optional.
 - **One site-wide sample per style** shows what each style looks like.
-- Examples are not re-rendered across the catalogue and are not meme
+- Examples are not re-rendered across the catalogue and are not Overhype
   backgrounds.
 
 ## A friend's photo
@@ -128,7 +128,7 @@ are built before launch, in their own workstream. The rules it keeps:
   chooses stays in their photos (Q37); only the engine's copy of it is deleted,
   once the Overhype settles.
 - "Made with AI" drawn small into the lower left of every Overhype and of every
-  meme made from one, never removable (Q39, Q40); "overhype.me" beside it,
+  Overhype made from one, never removable (Q39, Q40); "overhype.me" beside it,
   which a member with `remove_watermark` may leave off (Q41). The labels beside
   the picture stay, and so does a fast takedown route.
 - United States only at first: built with launch's geography work before the

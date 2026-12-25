@@ -127,7 +127,7 @@ export async function latestCellGenerationRequest(comparisonCellId: number): Pro
 
 export interface FinishImageInput {
   bytes: Buffer;
-  /** The record id, when the picture already carries it in its pixels (a watermarked meme); otherwise one is drawn here. */
+  /** The record id, when the picture already carries it in its pixels (a watermarked Overhype); otherwise one is drawn here. */
   id?: number;
   /** The invisible-watermark scheme the pixels carry `id` in, when they do. */
   watermarkScheme?: string | null;
@@ -143,7 +143,7 @@ export interface FinishImageInput {
   stampAiGenerated?: boolean;
   generationRequestId?: number | null;
   sourceProvenanceId?: number | null;
-  memeSlug?: string | null;
+  overhypeSlug?: string | null;
   objectPath?: string | null;
   attemptId?: number | null;
   comparisonCellId?: number | null;
@@ -193,7 +193,7 @@ export async function finishImage(input: FinishImageInput): Promise<FinishedImag
     generationRequestId: input.generationRequestId ?? null,
     sourceProvenanceId: input.sourceProvenanceId ?? null,
     ...actorColumns(input.actor),
-    memeSlug: input.memeSlug ?? null,
+    overhypeSlug: input.overhypeSlug ?? null,
     objectPath: input.objectPath ?? null,
     attemptId: input.attemptId ?? null,
     comparisonCellId: input.comparisonCellId ?? null,

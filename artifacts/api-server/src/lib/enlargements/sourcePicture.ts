@@ -1,22 +1,22 @@
 /**
- * @purpose A "Max it" source as the meme renderer draws it (PLAN_PHASE17_MEME_MAXIT.md D3, D4): its size with the orientation applied and, for an animated picture, its first frame, which is what eligibility, the planned output and the result check read; and the bytes the upscaler is sent, which are the stored file itself when it already decodes that way, else the renderer's own decode re-encoded losslessly, so an upscaler that ignores the orientation tag or animates nothing still enlarges the picture a meme shows.
+ * @purpose A "Max it" source as the Overhype renderer draws it (PLAN_PHASE17_MEME_MAXIT.md D3, D4): its size with the orientation applied and, for an animated picture, its first frame, which is what eligibility, the planned output and the result check read; and the bytes the upscaler is sent, which are the stored file itself when it already decodes that way, else the renderer's own decode re-encoded losslessly, so an upscaler that ignores the orientation tag or animates nothing still enlarges the picture an Overhype shows.
  * @subsystem visual-pipeline
  */
 import sharp from "sharp";
 import { createCanvas } from "@napi-rs/canvas";
-import { loadBackgroundImage } from "../memeGenerator";
+import { loadBackgroundImage } from "../overhypeGenerator";
 import { sniffImage } from "../provenance/imageFile";
 import type { Size } from "./recipe";
 
 export interface DrawnSource {
-  /** The picture's size as the meme renderer draws it. */
+  /** The picture's size as the Overhype renderer draws it. */
   size: Size;
   /** What the upscaler is sent: the stored bytes, or the renderer's decode as a PNG. */
   bytes: Buffer;
   mime: string;
 }
 
-/** The size the meme renderer draws `bytes` at (see `drawnSource`), or null when it cannot decode them. */
+/** The size the Overhype renderer draws `bytes` at (see `drawnSource`), or null when it cannot decode them. */
 export async function drawnSize(bytes: Buffer): Promise<Size | null> {
   try {
     const img = await loadBackgroundImage(bytes);
@@ -27,7 +27,7 @@ export async function drawnSize(bytes: Buffer): Promise<Size | null> {
 }
 
 /**
- * The stored file `bytes` as the meme renderer draws it, or null when the renderer cannot decode it.
+ * The stored file `bytes` as the Overhype renderer draws it, or null when the renderer cannot decode it.
  * The canvas decoder applies a JPEG's orientation tag and draws an animated picture's first frame;
  * sharp's metadata does neither (measured 2026-12-18: a 300 × 100 JPEG tagged orientation 6 reads
  * 300 × 100 to sharp and 100 × 300 to the canvas), so the canvas answers.

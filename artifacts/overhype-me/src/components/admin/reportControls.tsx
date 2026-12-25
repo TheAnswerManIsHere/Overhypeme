@@ -38,10 +38,10 @@ export function ConfirmedAction(props: { label: string; confirmText: string; var
   );
 }
 
-export type Kind = "meme" | "ai_image" | "photo" | "fact" | "comment";
+export type Kind = "overhype" | "ai_image" | "photo" | "fact" | "comment";
 
 /** What a reported item is, in words. */
-export const KIND: Record<Kind, string> = { meme: "Meme", ai_image: "AI Image", photo: "Photo", fact: "Fact", comment: "Comment" };
+export const KIND: Record<Kind, string> = { overhype: "Meme", ai_image: "AI Image", photo: "Photo", fact: "Fact", comment: "Comment" };
 
 export interface StrikeStanding { recent: number; thirdStrike: boolean }
 

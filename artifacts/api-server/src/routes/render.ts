@@ -4,12 +4,12 @@
  *   POST /api/render-preview   signed-in only               | streams image bytes
  *   POST /api/render-download  same render | streams as Content-Disposition attachment
  *
- * Both endpoints share `composeTracedMeme` from `lib/memeComposite.ts`: the
+ * Both endpoints share `composeTracedOverhype` from `lib/overhypeComposite.ts`: the
  * same drawing for identical inputs, each picture watermarked with its own
  * provenance record id and recorded before it is sent (image tracing, #912),
  * so two renders of one recipe differ only in that invisible mark.
  *
- * Neither endpoint writes to GCS or the memes table — the bytes live only in
+ * Neither endpoint writes to GCS or the Overhypes table — the bytes live only in
  * the response body, and their provenance record. Every call (success, rejected, or errored) is recorded
  * in `transient_renders` for abuse detection. Per-IP rate limiting is
  * enforced at the Cloudflare WAF edge layer; see docs/cloudflare-rate-limits.md.
@@ -30,9 +30,9 @@ import { and, eq, isNull } from "drizzle-orm";
 
 import { setNoStore } from "../lib/cacheHeaders";
 import { can, principalFromRequest } from "../lib/featureAccess";
-import { composeTracedMeme, IdentityProfileMissingError } from "../lib/memeComposite";
+import { composeTracedOverhype, IdentityProfileMissingError } from "../lib/overhypeComposite";
 import { ANONYMOUS_ACTOR, actorForUser } from "../lib/provenance/records";
-import { MemeRenderError } from "../lib/provenance/meme";
+import { OverhypeRenderError } from "../lib/provenance/overhype";
 import { ObjectNotFoundError } from "../lib/objectStorage";
 import {
   RenderRequestBody,
@@ -40,7 +40,7 @@ import {
   type ImageSource,
   type RenderMode,
   type RenderRequest,
-} from "../lib/validators/memeBuilder";
+} from "../lib/validators/overhypeBuilder";
 import { logTransientRender, ipFromRequest } from "../lib/transientRenderLog";
 
 const router: IRouter = Router();
@@ -48,7 +48,7 @@ const router: IRouter = Router();
 /**
  * Slugify a fact's text into a filename-safe stub for the download
  * Content-Disposition header. Capped at 60 chars so the filename stays under
- * Windows / macOS path limits when combined with the meme prefix.
+ * Windows / macOS path limits when combined with the Overhype prefix.
  */
 function factSlug(text: string | null | undefined, factId: number): string {
   if (!text) return `fact-${factId}`;
@@ -270,7 +270,7 @@ router.post("/render-preview", async (req: Request, res: Response) => {
   const { ctx, fact, mode } = resolved;
 
   try {
-    const result = await composeTracedMeme(
+    const result = await composeTracedOverhype(
       {
         factTextTemplate: fact.text ?? fact.canonicalText ?? "",
         name: ctx.parsed.name,
@@ -320,7 +320,7 @@ router.post("/render-download", async (req: Request, res: Response) => {
   const { ctx, fact, mode } = resolved;
 
   try {
-    const result = await composeTracedMeme(
+    const result = await composeTracedOverhype(
       {
         factTextTemplate: fact.text ?? fact.canonicalText ?? "",
         name: ctx.parsed.name,
@@ -373,7 +373,7 @@ interface ErrorContext {
 
 function handleRenderError(req: Request, res: Response, thrown: unknown, ctx: ErrorContext): void {
   // The traced render wraps a failure of the drawing itself; its expected causes keep their own answers.
-  const err = thrown instanceof MemeRenderError ? thrown.cause : thrown;
+  const err = thrown instanceof OverhypeRenderError ? thrown.cause : thrown;
   if (err instanceof IdentityProfileMissingError) {
     res.status(400).json({ error: "identity_profile_missing" });
     void logTransientRender({
@@ -418,5 +418,5 @@ function handleRenderError(req: Request, res: Response, thrown: unknown, ctx: Er
 
 export default router;
 
-// Re-export so consumers can avoid digging into validators/memeBuilder.
+// Re-export so consumers can avoid digging into validators/overhypeBuilder.
 export type { ImageSource };

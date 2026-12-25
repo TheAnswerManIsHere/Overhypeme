@@ -40,7 +40,7 @@ import { ReportControl } from "@/components/reports/ReportControl";
 import { PausedWhenReadOnly } from "@/components/PausedWhenReadOnly";
 import { throwFailure } from "@/lib/failure-copy";
 
-type MemeItem = {
+type OverhypeItem = {
   id: number;
   factId: number;
   templateId: string;
@@ -62,16 +62,16 @@ type MemeItem = {
   madeWithAi?: boolean;
 };
 
-type MemeSort = "top" | "new";
+type OverhypeSort = "top" | "new";
 
-async function fetchMemes(factId: number, visibility: "community" | "my-public" | "my-private", sort: MemeSort): Promise<{ memes: MemeItem[] }> {
-  const res = await fetch(`/api/facts/${factId}/memes?visibility=${visibility}&sort=${sort}`, { credentials: "include" });
-  if (!res.ok) throw new Error("Failed to fetch memes");
-  return res.json() as Promise<{ memes: MemeItem[] }>;
+async function fetchOverhypes(factId: number, visibility: "community" | "my-public" | "my-private", sort: OverhypeSort): Promise<{ overhypes: OverhypeItem[] }> {
+  const res = await fetch(`/api/facts/${factId}/overhypes?visibility=${visibility}&sort=${sort}`, { credentials: "include" });
+  if (!res.ok) throw new Error("Failed to fetch Overhypes");
+  return res.json() as Promise<{ overhypes: OverhypeItem[] }>;
 }
 
 /** The addresses under a fact that make something: pages of their own, chosen before any of the fact page is mounted. */
-const MAKING = new Set(["meme", "ai-image", "picture"]);
+const MAKING = new Set(["overhype", "ai-image", "picture"]);
 
 /** Each fact opens afresh: going straight from one to another never carries a comment, a half-made picture or a photo across. */
 export default function FactDetail() {
@@ -88,8 +88,8 @@ function FactPage() {
   const { isAuthenticated, isLoading: authLoading, user, entitlements } = useAuth();
   const comments = useFactExpansion();
   const card = useRoomForCard();
-  // Told, not derived: whether this member may make a meme private (the Mine tab's hint and its offer).
-  const canSetPrivate = entitlements?.["meme_private_visibility"]?.allowed === true;
+  // Told, not derived: whether this member may make an Overhype private (the Mine tab's hint and its offer).
+  const canSetPrivate = entitlements?.["overhype_private_visibility"]?.allowed === true;
 
   const heroPictures = useHeroPictures(factId ? [factId] : []);
   // Its make buttons know whether it can be drawn, so they go straight to where they lead.
@@ -103,7 +103,7 @@ function FactPage() {
     const query = params.toString();
     setLocation(`${window.location.pathname}${query ? `?${query}` : ""}`, { replace: true });
   };
-  const [memeSort, setMemeSort] = useState<MemeSort>("top");
+  const [overhypeSort, setOverhypeSort] = useState<OverhypeSort>("top");
   const [belowFoldMounted, setBelowFoldMounted] = useState(false);
   const queryClient = useQueryClient();
 
@@ -170,30 +170,30 @@ function FactPage() {
   });
 
   const communityQuery = useQuery({
-    queryKey: ["listFactMemes", factId, "community", memeSort],
-    queryFn: () => fetchMemes(factId, "community", memeSort),
+    queryKey: ["listFactOverhypes", factId, "community", overhypeSort],
+    queryFn: () => fetchOverhypes(factId, "community", overhypeSort),
     enabled: !!factId && belowFoldMounted,
   });
 
   const myPublicQuery = useQuery({
-    queryKey: ["listFactMemes", factId, "my-public", memeSort],
-    queryFn: () => fetchMemes(factId, "my-public", memeSort),
+    queryKey: ["listFactOverhypes", factId, "my-public", overhypeSort],
+    queryFn: () => fetchOverhypes(factId, "my-public", overhypeSort),
     enabled: !!factId && isAuthenticated && belowFoldMounted,
   });
 
   const myPrivateQuery = useQuery({
-    queryKey: ["listFactMemes", factId, "my-private", memeSort],
-    queryFn: () => fetchMemes(factId, "my-private", memeSort),
+    queryKey: ["listFactOverhypes", factId, "my-private", overhypeSort],
+    queryFn: () => fetchOverhypes(factId, "my-private", overhypeSort),
     enabled: !!factId && isAuthenticated && belowFoldMounted,
   });
 
-  const communityMemes = communityQuery.data?.memes ?? [];
-  const myPublicMemes = myPublicQuery.data?.memes ?? [];
-  const myPrivateMemes = myPrivateQuery.data?.memes ?? [];
-  const galleryList = (q: { data?: { memes: MemeItem[] }; isError: boolean }) => ({ count: q.data?.memes.length, failed: q.isError });
+  const communityOverhypes = communityQuery.data?.overhypes ?? [];
+  const myPublicOverhypes = myPublicQuery.data?.overhypes ?? [];
+  const myPrivateOverhypes = myPrivateQuery.data?.overhypes ?? [];
+  const galleryList = (q: { data?: { overhypes: OverhypeItem[] }; isError: boolean }) => ({ count: q.data?.overhypes.length, failed: q.isError });
   const communityEmpty = communityEmptyState(
     galleryList(communityQuery),
-    // Until sign-in is known, whether the viewer has memes here isn't either.
+    // Until sign-in is known, whether the viewer has Overhypes here isn't either.
     authLoading ? [{ count: undefined, failed: false }] : isAuthenticated ? [galleryList(myPublicQuery), galleryList(myPrivateQuery)] : [],
   );
 
@@ -217,13 +217,13 @@ function FactPage() {
     askBefore(() => setShareOpen(true));
   }, [shareOnArrival, contentReady, factId, fact, askBefore]);
 
-  async function handleDeleteMeme(slug: string) {
-    const res = await fetch(`/api/memes/${slug}`, { method: "DELETE", credentials: "include" });
+  async function handleDeleteOverhype(slug: string) {
+    const res = await fetch(`/api/overhypes/${slug}`, { method: "DELETE", credentials: "include" });
     // The toast words the failure from its code and status, never the server's text (Phase 17, increment 1).
     if (!res.ok) await throwFailure(res);
-    await queryClient.invalidateQueries({ queryKey: ["listFactMemes", factId] });
-    // The same meme is listed in your Library and now sits in Recently deleted.
-    void queryClient.invalidateQueries({ queryKey: ["profile-my-memes"] });
+    await queryClient.invalidateQueries({ queryKey: ["listFactOverhypes", factId] });
+    // The same Overhype is listed in your Library and now sits in Recently deleted.
+    void queryClient.invalidateQueries({ queryKey: ["profile-my-overhypes"] });
     void queryClient.invalidateQueries({ queryKey: ["my-recently-deleted"] });
   }
 
@@ -319,7 +319,7 @@ function FactPage() {
           <div className="flex items-baseline justify-between mb-4">
             <h3 className="text-2xl font-display uppercase tracking-wide">Overhypes of this fact</h3>
             <span className="text-sm text-muted-foreground font-medium">
-              {communityMemes.length + myPublicMemes.length + myPrivateMemes.length} total
+              {communityOverhypes.length + myPublicOverhypes.length + myPrivateOverhypes.length} total
             </span>
           </div>
 
@@ -336,7 +336,7 @@ function FactPage() {
             >
               Community
               <span className={cn("text-[10px]", galleryTab === "community" ? "text-muted-foreground" : "opacity-50")}>
-                {communityMemes.length}
+                {communityOverhypes.length}
               </span>
             </button>
             {isAuthenticated && (
@@ -351,7 +351,7 @@ function FactPage() {
               >
                 Mine
                 <span className={cn("text-[10px]", galleryTab === "mine" ? "text-muted-foreground" : "opacity-50")}>
-                  {myPublicMemes.length + myPrivateMemes.length}
+                  {myPublicOverhypes.length + myPrivateOverhypes.length}
                 </span>
               </button>
             )}
@@ -362,10 +362,10 @@ function FactPage() {
             <div className="ml-auto flex items-center gap-2 text-xs">
               <span className="text-muted-foreground font-display tracking-wider uppercase">Sort</span>
               <select
-                value={memeSort}
+                value={overhypeSort}
                 onChange={(e) => {
-                  const next = e.target.value as MemeSort;
-                  askBefore(() => setMemeSort(next));
+                  const next = e.target.value as OverhypeSort;
+                  askBefore(() => setOverhypeSort(next));
                 }}
                 className="bg-secondary border border-border/80 rounded-full px-3 py-1.5 text-xs font-semibold text-foreground hover:border-primary/50 transition-colors focus:border-primary"
                 aria-label="Sort Overhypes"
@@ -376,53 +376,53 @@ function FactPage() {
             </div>
           </div>
 
-          {/* Meme image grid */}
+          {/* Overhype image grid */}
           {(() => {
-            const memes = galleryTab === "community"
-              ? communityMemes
-              : [...myPublicMemes, ...myPrivateMemes];
+            const overhypes = galleryTab === "community"
+              ? communityOverhypes
+              : [...myPublicOverhypes, ...myPrivateOverhypes];
 
-            return memes.length > 0 ? (
-              <div className="grid grid-cols-2 md:grid-cols-3 gap-4 items-start mb-6" data-testid="fact-meme-grid">
-                {memes.map(meme => {
-                  const isMyMeme = galleryTab === "mine" || (!!user?.id && meme.createdById === user.id);
-                  const admin = <AdminMediaInfo fileName={getFileNameFromUrl(meme.imageUrl)} fileSizeBytes={meme.uploadFileSizeBytes} mimeType={getMimeTypeFromUrl(meme.imageUrl)} width={meme.originalWidth} height={meme.originalHeight} />;
+            return overhypes.length > 0 ? (
+              <div className="grid grid-cols-2 md:grid-cols-3 gap-4 items-start mb-6" data-testid="fact-overhype-grid">
+                {overhypes.map(overhype => {
+                  const isMyOverhype = galleryTab === "mine" || (!!user?.id && overhype.createdById === user.id);
+                  const admin = <AdminMediaInfo fileName={getFileNameFromUrl(overhype.imageUrl)} fileSizeBytes={overhype.uploadFileSizeBytes} mimeType={getMimeTypeFromUrl(overhype.imageUrl)} width={overhype.originalWidth} height={overhype.originalHeight} />;
                   const reactions = (
                     <div className="w-full flex items-center px-1 py-1">
                       <ReactionRow
-                        targetType="meme"
-                        targetId={meme.id}
-                        initialCounts={meme.reactionCounts}
-                        initialViewerReactions={meme.viewerReactions}
-                        ownContent={meme.viewerOwns}
+                        targetType="overhype"
+                        targetId={overhype.id}
+                        initialCounts={overhype.reactionCounts}
+                        initialViewerReactions={overhype.viewerReactions}
+                        ownContent={overhype.viewerOwns}
                         stopPropagation
                       />
                     </div>
                   );
                   // Yours: the owner's tile (Share, the lock, the menu). Anyone else's: its page on a tap, and the full reaction row (Phase 17, increment 4).
-                  return isMyMeme ? (
+                  return isMyOverhype ? (
                     <OwnerItemTile
-                      key={meme.id}
-                      kind="meme"
+                      key={overhype.id}
+                      kind="overhype"
                       noun="Overhype"
-                      slug={meme.permalinkSlug}
-                      imageUrl={meme.imageUrl}
-                      isPublic={meme.isPublic}
-                      factId={meme.factId}
-                      createdAt={meme.createdAt}
-                      madeWithAi={meme.madeWithAi === true}
-                      onDelete={() => handleDeleteMeme(meme.permalinkSlug)}
+                      slug={overhype.permalinkSlug}
+                      imageUrl={overhype.imageUrl}
+                      isPublic={overhype.isPublic}
+                      factId={overhype.factId}
+                      createdAt={overhype.createdAt}
+                      madeWithAi={overhype.madeWithAi === true}
+                      onDelete={() => handleDeleteOverhype(overhype.permalinkSlug)}
                       askBefore={askBefore}
                       footer={<>{reactions}{admin}</>}
                     />
                   ) : (
                     <ImageCard
-                      key={meme.id}
-                      src={meme.imageUrl}
+                      key={overhype.id}
+                      src={overhype.imageUrl}
                       alt="Overhype"
-                      href={`/m/${meme.permalinkSlug}`}
+                      href={`/o/${overhype.permalinkSlug}`}
                       noun="Overhype"
-                      madeWithAi={meme.madeWithAi === true}
+                      madeWithAi={overhype.madeWithAi === true}
                       footer={<>{reactions}{admin}</>}
                     />
                   );
@@ -431,7 +431,7 @@ function FactPage() {
             ) : galleryTab === "mine" ? (
               <div className="mb-6 p-8 md:p-10 text-center bg-gradient-to-br from-primary/15 via-primary/5 to-transparent border-2 border-primary/40 rounded-2xl">
                 <p className="text-lg md:text-xl font-bold text-foreground mb-6 max-w-md mx-auto">
-                  <VoiceLine k="factNoMemeOfYours" />
+                  <VoiceLine k="factNoOverhypeOfYours" />
                 </p>
                 <PausedWhenReadOnly>
                 <Button
@@ -446,21 +446,21 @@ function FactPage() {
                 </PausedWhenReadOnly>
               </div>
             ) : (
-              <CommunityGalleryEmpty state={communityEmpty} onRetry={() => void queryClient.invalidateQueries({ queryKey: ["listFactMemes", factId] })} />
+              <CommunityGalleryEmpty state={communityEmpty} onRetry={() => void queryClient.invalidateQueries({ queryKey: ["listFactOverhypes", factId] })} />
             );
           })()}
 
           {/* Visibility hint — only shown in Mine tab when there's content, and only to a
-              member who cannot yet make a meme private, with the offer's button (Phase 17,
-              increment 5; F30). New memes are public by default (the site is for sharing);
+              member who cannot yet make an Overhype private, with the offer's button (Phase 17,
+              increment 5; F30). New Overhypes are public by default (the site is for sharing);
               making one private is a Legendary perk (David, Q15, 2026-11-23; inventory F21). */}
-          {galleryTab === "mine" && isAuthenticated && !canSetPrivate && (myPublicMemes.length + myPrivateMemes.length) > 0 && (
-            <div className="flex flex-wrap gap-3 items-center p-4 bg-secondary rounded-2xl border border-border mt-2" data-testid="fact-private-meme-hint">
+          {galleryTab === "mine" && isAuthenticated && !canSetPrivate && (myPublicOverhypes.length + myPrivateOverhypes.length) > 0 && (
+            <div className="flex flex-wrap gap-3 items-center p-4 bg-secondary rounded-2xl border border-border mt-2" data-testid="fact-private-overhype-hint">
               <Lock className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
               <p className="flex-1 min-w-[12rem] text-xs text-muted-foreground leading-relaxed">
                 Your Overhypes are <strong className="text-foreground">public by default</strong>, so others can find them. Legendary members can make one private from its ⋮ menu.
               </p>
-              <UpgradeOfferButton context="private-meme" testId="fact-private-meme-upgrade" />
+              <UpgradeOfferButton context="private-overhype" testId="fact-private-overhype-upgrade" />
             </div>
           )}
         </div>

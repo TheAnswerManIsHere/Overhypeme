@@ -91,13 +91,13 @@ describe("words being written", () => {
 
   it("once signed in and gone from the page it led to, a sign-in covers nothing written about something else there", () => {
     at("/report");
-    void writingAdapter<string>({ form: "report.meme.1", userId: null, store: "tab" }).save("about meme 1");
-    noteSignInLeadsTo("/report?kind=meme&key=2");
+    void writingAdapter<string>({ form: "report.overhype.1", userId: null, store: "tab" }).save("about Overhype 1");
+    noteSignInLeadsTo("/report?kind=overhype&key=2");
     const moved = (to: string) => { noteSignInOver(to, true); settleGuestWriting(); };
     moved("/login"); moved("/report");
-    expect(Object.values({ ...sessionStorage }).join()).toContain("about meme 1");
-    moved("/m/abc"); moved("/report");
-    expect(writingAdapter<string>({ form: "report.meme.1", userId: "a", store: "tab" }).load()).toBeNull();
+    expect(Object.values({ ...sessionStorage }).join()).toContain("about Overhype 1");
+    moved("/o/abc"); moved("/report");
+    expect(writingAdapter<string>({ form: "report.overhype.1", userId: "a", store: "tab" }).load()).toBeNull();
   });
 
   it("the last save is the page's they were written on, though the member is already on the next one", () => {

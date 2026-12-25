@@ -4,8 +4,8 @@
  */
 import { useRef, useState } from "react";
 import { uploadUserImage } from "@/lib/image-upload";
-import { MEME_PICKER_ACCEPT } from "@/lib/image-types";
-import { toStorageUrl } from "@/components/meme-builder/integration/sourceKinds";
+import { OVERHYPE_PICKER_ACCEPT } from "@/lib/image-types";
+import { toStorageUrl } from "@/components/overhype-builder/integration/sourceKinds";
 import { BusyLabel } from "@/components/ui/BusyLabel";
 import { failureCopy } from "@/lib/failure-copy";
 import { LimitOffer } from "@/components/upgrade/LimitOffer";
@@ -65,7 +65,7 @@ export function FriendPhotoUpload({ factId, photo, onUploaded, onUploadStart }: 
     setFailure(null);
     if (file !== held.waiting?.file) held.forget();
     onUploadStart?.();
-    await follow(uploadUserImage(file, { kind: "meme", purpose: "friend" }).then(
+    await follow(uploadUserImage(file, { kind: "overhype", purpose: "friend" }).then(
       ({ objectPath }): Ended => ({ file, objectPath }),
       (failed: unknown): Ended => ({ file, failed }),
     ));
@@ -76,7 +76,7 @@ export function FriendPhotoUpload({ factId, photo, onUploaded, onUploadStart }: 
       <input
         ref={input}
         type="file"
-        accept={MEME_PICKER_ACCEPT}
+        accept={OVERHYPE_PICKER_ACCEPT}
         className="sr-only"
         onChange={(e) => void choose(e.target.files?.[0])}
         aria-label="Upload a photo of them"

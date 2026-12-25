@@ -5,7 +5,7 @@ per-fact photo library, the `fact_pexels` queue and its lane, the moderation
 Pexels panel, the backfill buttons and the per-user image preferences) were
 deleted in launch Phase 4, removal 6 (#744). Its ledger row is in
 [`README.md`](README.md); the code and docs as they stood are at the tag
-`pre-cut/stock-pexels`, in `docs/ai-context/meme-and-video-studio.md` (the
+`pre-cut/stock-pexels`, in `docs/ai-context/overhype-studio.md` (the
 `imageSource` table), `docs/ai-context/moderation-workflow.md` and
 `docs/manual/6-meme-and-video-studio.md`. Nothing on the roadmap brings stock
 photos back, so this page holds only what a rebuild would otherwise

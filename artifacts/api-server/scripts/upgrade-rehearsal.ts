@@ -23,7 +23,8 @@
  *     too: its deleted jobs counted the same way, and the three tables it
  *     drops whole named in RETIRED_TABLES, each expected gone and reported
  *     under `intendedTableDrops`; and 3.2e's (0167's table, 0169's jobs) and
- *     0170's (the eval_runs table) the same way;
+ *     0170's (the eval_runs table) the same way. The tables 0254 renamed are
+ *     compared under their new names (RENAMED_TABLES);
  *   - relationships resolve: no foreign key has an orphan row;
  *   - sequences are usable: every sequence-backed column's next value is above
  *     the column's largest value, so the next insert cannot collide;
@@ -66,6 +67,9 @@ import {
   rowRetirementLosses,
   taxonomyDropLosses,
 } from "../src/lib/retirementLosses.js";
+
+/** Tables a migration renamed (0254): each is compared under the name it has now, or a rename would read as a lost table. */
+const RENAMED_TABLES: Readonly<Record<string, string>> = { memes: "overhypes", meme_enlargements: "overhype_enlargements", quarantined_memes: "quarantined_overhypes" };
 
 function arg(name: string): string | undefined {
   const i = process.argv.indexOf(`--${name}`);
@@ -162,8 +166,9 @@ async function main(): Promise<void> {
     const heldBack: Record<string, number> = {};
     const droppedTables: Record<string, number> = {};
     for (const [table, n] of before) {
-      const entry = TABLE_CLASSIFICATION[table];
-      const now = counts.get(table);
+      const nowNamed = counts.has(table) ? table : RENAMED_TABLES[table] ?? table;
+      const entry = TABLE_CLASSIFICATION[nowNamed];
+      const now = counts.get(nowNamed);
       if (now === undefined && RETIRED_TABLES.includes(table)) {
         droppedTables[table] = n;
         continue;

@@ -5,7 +5,7 @@ import type { ReactNode } from "react";
 vi.mock("@workspace/replit-auth-web", () => ({
   useAuth: () => ({ user: { displayName: "Raena", pronouns: "she/her", eligibility: "eligible" }, isAuthenticated: true, isLoading: false, status: "resolved" }),
 }));
-vi.mock("wouter", () => ({ useLocation: () => ["/facts/7/meme", () => {}] }));
+vi.mock("wouter", () => ({ useLocation: () => ["/facts/7/overhype", () => {}] }));
 
 import { PersonNameProvider, usePersonName } from "./use-person-name";
 import { useIdentityGate } from "./use-identity-gate";

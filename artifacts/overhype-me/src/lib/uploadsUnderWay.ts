@@ -7,7 +7,7 @@ import { useCallback, useEffect, useRef } from "react";
 interface UnderWay { answer: Promise<unknown>; heldBy: symbol }
 
 /** What a photo is for (`photoFor`), where one place uploads it and another can choose something else. */
-export const memePhotoFor = (factId: string): string => `meme.${factId}`;
+export const overhypePhotoFor = (factId: string): string => `overhype.${factId}`;
 export const friendPhotoFor = (factId: string): string => `friend.${factId}`;
 
 /** By what the photo is for. */

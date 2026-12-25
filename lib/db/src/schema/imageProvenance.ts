@@ -7,7 +7,7 @@ import { sql } from "drizzle-orm";
  * "Trace an image" screen.
  *
  * Neither table has a foreign key, deliberately: every reference is a plain
- * value, so deleting a meme, an upload, an attempt, a fact or an account can
+ * value, so deleting an Overhype, an upload, an attempt, a fact or an account can
  * never cascade into a record or null it. A record outlives its picture
  * (plan, Settled Decision 2). Only the retention purge
  * (`image_provenance.retention_days`, 0 = never) removes records.
@@ -127,8 +127,8 @@ export const PROVENANCE_KINDS = [
   "comparison_cell",
   "workbench",
   "upload",
-  "meme_bake",
-  "meme_live",
+  "overhype_bake",
+  "overhype_live",
   "preview",
   "download",
   // An AI Image's marked copy: its engine picture with "Made with AI" and the watermark drawn in (migration 0181).
@@ -151,13 +151,13 @@ export const imageProvenanceTable = pgTable("image_provenance", {
   id: bigint("id", { mode: "number" }).primaryKey(),
   kind: varchar("kind", { length: 24 }).notNull().$type<ProvenanceKind>(),
   generationRequestId: bigint("generation_request_id", { mode: "number" }),
-  /** The record of the picture this one was made from (a meme's background upload). */
+  /** The record of the picture this one was made from (an Overhype's background upload). */
   sourceProvenanceId: bigint("source_provenance_id", { mode: "number" }),
   actorKind: varchar("actor_kind", { length: 12 }).notNull().$type<ProvenanceActorKind>(),
   actorUserId: varchar("actor_user_id"),
   actorEmail: text("actor_email"),
   /** Lookup keys that outlive their rows: a link resolves through these. */
-  memeSlug: varchar("meme_slug", { length: 16 }),
+  overhypeSlug: varchar("overhype_slug", { length: 16 }),
   objectPath: text("object_path"),
   attemptId: bigint("attempt_id", { mode: "number" }),
   comparisonCellId: bigint("comparison_cell_id", { mode: "number" }),
@@ -181,12 +181,12 @@ export const imageProvenanceTable = pgTable("image_provenance", {
 }, (t) => [
   index("IDX_image_provenance_sha256").on(t.sha256),
   index("IDX_image_provenance_object_path").on(t.objectPath),
-  index("IDX_image_provenance_meme_slug").on(t.memeSlug),
+  index("IDX_image_provenance_overhype_slug").on(t.overhypeSlug),
   index("IDX_image_provenance_attempt_id").on(t.attemptId),
   index("IDX_image_provenance_comparison_cell_id").on(t.comparisonCellId),
   index("IDX_image_provenance_created_at").on(t.createdAt),
   index("IDX_image_provenance_generation_request_id").on(t.generationRequestId),
-  check("image_provenance_kind_check", sql`((kind)::text = ANY (ARRAY[('ai_render'::character varying)::text, ('comparison_cell'::character varying)::text, ('workbench'::character varying)::text, ('upload'::character varying)::text, ('meme_bake'::character varying)::text, ('meme_live'::character varying)::text, ('preview'::character varying)::text, ('download'::character varying)::text, ('ai_marked'::character varying)::text, ('ai_enlarged'::character varying)::text, ('screen_copy'::character varying)::text]))`),
+  check("image_provenance_kind_check", sql`((kind)::text = ANY (ARRAY[('ai_render'::character varying)::text, ('comparison_cell'::character varying)::text, ('workbench'::character varying)::text, ('upload'::character varying)::text, ('overhype_bake'::character varying)::text, ('overhype_live'::character varying)::text, ('preview'::character varying)::text, ('download'::character varying)::text, ('ai_marked'::character varying)::text, ('ai_enlarged'::character varying)::text, ('screen_copy'::character varying)::text]))`),
   check("image_provenance_actor_kind_check", sql`((actor_kind)::text = ANY (ARRAY[('member'::character varying)::text, ('admin'::character varying)::text, ('anonymous'::character varying)::text, ('system'::character varying)::text]))`),
 ]);
 

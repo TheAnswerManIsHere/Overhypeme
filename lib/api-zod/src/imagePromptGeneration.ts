@@ -173,7 +173,7 @@ export type IdentityPreservation = (typeof IDENTITY_PRESERVATION_VALUES)[number]
 // The seven mandatory forbidden text categories that MUST appear (case-insensitive)
 // in `visualPlan.supportingTextPolicy.forbiddenTextTypes` for any plan to validate.
 //
-// SCOPE: these govern OVERLAY / CAPTION text — the meme caption, full fact text,
+// SCOPE: these govern OVERLAY / CAPTION text — the Overhype caption, full fact text,
 // hashtags, watermarks, real logos, and brand marks — which are composited
 // separately and must NEVER be baked into the generated image. They do NOT ban
 // in-WORLD readable scene text (signs, TV titles, scoreboards, documents,
@@ -310,7 +310,7 @@ export interface RenderControls {
  * Platform/moderator policy controlling whether in-WORLD readable text (signs,
  * TV titles, scoreboards, documents, labels) may appear in the rendered image.
  * Distinct from `visualPlan.supportingTextPolicy` (the planner-selected scene
- * text). Overlay/caption text (the meme caption, fact text, hashtags,
+ * text). Overlay/caption text (the Overhype caption, fact text, hashtags,
  * watermarks, logos) is ALWAYS excluded regardless of this policy — that is the
  * separate `MANDATORY_FORBIDDEN_TEXT_TYPES` floor.
  *

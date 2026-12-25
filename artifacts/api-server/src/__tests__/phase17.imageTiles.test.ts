@@ -1,8 +1,8 @@
 /**
  * Phase 17, increment 4 (Issue #875): what every list sends a picture tile.
- * A meme built on an AI Image says it was made with AI on every list that
- * shows memes (the member's own, a fact's, a creator page's, search), and a
- * meme on a photo says it was not; the member's own AI Images carry who can
+ * An Overhype built on an AI Image says it was made with AI on every list that
+ * shows Overhypes (the member's own, a fact's, a creator page's, search), and an
+ * Overhype on a photo says it was not; the member's own AI Images carry who can
  * see each one and their counts, as the owner's counts-only row.
  */
 import { describe, it, before, after } from "node:test";
@@ -14,7 +14,7 @@ import request from "supertest";
 
 import { db } from "@workspace/db";
 import {
-  factsTable, imagePromptAttemptsTable, memesTable, userAiImagesTable, usersTable,
+  factsTable, imagePromptAttemptsTable, overhypesTable, userAiImagesTable, usersTable,
 } from "@workspace/db/schema";
 import { insertLiveFact } from "@workspace/db/live-fact-fixture";
 import { buildPlaceholderFactEnrichment, buildPlaceholderGag } from "@workspace/api-zod";
@@ -22,13 +22,13 @@ import { inArray, like } from "drizzle-orm";
 
 import usersRouter from "../routes/users.js";
 import handlesRouter from "../routes/handles.js";
-import memesRouter from "../routes/memes.js";
+import overhypesRouter from "../routes/overhypes.js";
 import searchRouter from "../routes/search.js";
 import { authMiddleware } from "../middlewares/authMiddleware.js";
 import { createSession, type SessionData } from "../lib/auth.js";
 import { deletionStamp } from "../lib/contentVisibility.js";
 import { generatePermalinkSlug } from "../lib/permalinkSlug.js";
-import { memeMadeWithAi } from "../lib/madeWithAi.js";
+import { overhypeMadeWithAi } from "../lib/madeWithAi.js";
 
 const USER_PREFIX = "t_p17tile_";
 /**
@@ -47,7 +47,7 @@ function makeApp(): Express {
   const app = express();
   app.use(express.json());
   app.use(authMiddleware);
-  app.use(usersRouter, handlesRouter, memesRouter, searchRouter);
+  app.use(usersRouter, handlesRouter, overhypesRouter, searchRouter);
   return app;
 }
 
@@ -66,17 +66,17 @@ async function fact(text: string, submittedById?: string): Promise<number> {
   return row.id;
 }
 
-async function memes(ownerId: string, rows: { factId: number; caption: string | null; isPublic?: boolean; deleted?: boolean; imageSource?: unknown }[]): Promise<{ id: number; slug: string }[]> {
+async function overhypes(ownerId: string, rows: { factId: number; caption: string | null; isPublic?: boolean; deleted?: boolean; imageSource?: unknown }[]): Promise<{ id: number; slug: string }[]> {
   const stamp = await deletionStamp();
   const values = rows.map((r) => {
     const slug = generatePermalinkSlug();
     return {
       factId: r.factId, createdById: ownerId, templateId: "legacy", renderedFactText: r.caption,
-      imageUrl: `/api/memes/${slug}/image`, permalinkSlug: slug, isPublic: r.isPublic ?? true, imageSource: r.imageSource ?? null,
+      imageUrl: `/api/overhypes/${slug}/image`, permalinkSlug: slug, isPublic: r.isPublic ?? true, imageSource: r.imageSource ?? null,
       ...(r.deleted ? stamp : {}),
     };
   });
-  return db.insert(memesTable).values(values as never).returning({ id: memesTable.id, slug: memesTable.permalinkSlug });
+  return db.insert(overhypesTable).values(values as never).returning({ id: overhypesTable.id, slug: overhypesTable.permalinkSlug });
 }
 
 async function aiImage(ownerId: string, factId: number, subject: string, opts: { isPublic?: boolean; deleted?: boolean } = {}): Promise<number> {
@@ -107,7 +107,7 @@ async function cleanup() {
   const users = await db.select({ id: usersTable.id }).from(usersTable).where(like(usersTable.id, `${USER_PREFIX}%`));
   const ids = users.map((u) => u.id);
   if (ids.length) {
-    await db.delete(memesTable).where(inArray(memesTable.createdById, ids));
+    await db.delete(overhypesTable).where(inArray(overhypesTable.createdById, ids));
     await db.delete(userAiImagesTable).where(inArray(userAiImagesTable.userId, ids));
     await db.delete(imagePromptAttemptsTable).where(inArray(imagePromptAttemptsTable.userId, ids));
     await db.delete(factsTable).where(inArray(factsTable.submittedById, ids));
@@ -121,43 +121,43 @@ describe("phase17.imageTiles", () => {
 before(cleanup);
 after(cleanup);
 
-describe("memeMadeWithAi", () => {
+describe("overhypeMadeWithAi", () => {
   it("is true only for a recipe built on an AI Image", () => {
-    assert.equal(memeMadeWithAi({ type: "ai_picture", aiImageId: 1 }), true);
+    assert.equal(overhypeMadeWithAi({ type: "ai_picture", aiImageId: 1 }), true);
     for (const other of [{ type: "upload", uploadKey: "x" }, { type: "identity" }, null, undefined, "ai_picture", {}]) {
-      assert.equal(memeMadeWithAi(other), false, JSON.stringify(other));
+      assert.equal(overhypeMadeWithAi(other), false, JSON.stringify(other));
     }
   });
 });
 
-describe("Every meme list says whether its picture was made with AI (Phase 17, increment 4)", () => {
+describe("Every Overhype list says whether its picture was made with AI (Phase 17, increment 4)", () => {
   it("the member's own, a fact's, a creator page's and search", async () => {
     const app = makeApp();
     const handle = `ptile${RUN}`.slice(0, 20);
     const me = await createUser("Tile Maker", handle);
     const f = await fact(`{NAME} juggles ${K} comets`, me.id);
     const ohId = await aiImage(me.id, f, `Rex${RUN}`);
-    const [onAi, onPhoto] = await memes(me.id, [
+    const [onAi, onPhoto] = await overhypes(me.id, [
       { factId: f, caption: `ai ${K}`, imageSource: { type: "ai_picture", aiImageId: ohId } },
       { factId: f, caption: `photo ${K}`, imageSource: { type: "upload", uploadKey: "/objects/x" } },
     ]);
     const expect = (rows: { id: number; madeWithAi: boolean }[], where: string) => {
       const by = new Map(rows.map((r) => [r.id, r.madeWithAi]));
-      assert.equal(by.get(onAi!.id), true, `${where}: the meme on an AI Image`);
-      assert.equal(by.get(onPhoto!.id), false, `${where}: the meme on a photo`);
+      assert.equal(by.get(onAi!.id), true, `${where}: the Overhype on an AI Image`);
+      assert.equal(by.get(onPhoto!.id), false, `${where}: the Overhype on a photo`);
     };
-    expect((await get(app, me.bearer, "/users/me/memes")).memes, "Library");
-    expect((await get(app, me.bearer, `/facts/${f}/memes`, { visibility: "mine" })).memes, "fact page, Mine");
-    expect((await get(app, null, `/facts/${f}/memes`, { visibility: "community" })).memes, "fact page, Community");
-    expect((await get(app, null, `/creators/${handle}/memes`)).items, "creator page");
-    expect((await get(app, null, "/search", { q: `comets ${K}`, type: "memes" })).groups.memes.items, "search");
+    expect((await get(app, me.bearer, "/users/me/overhypes")).overhypes, "Library");
+    expect((await get(app, me.bearer, `/facts/${f}/overhypes`, { visibility: "mine" })).overhypes, "fact page, Mine");
+    expect((await get(app, null, `/facts/${f}/overhypes`, { visibility: "community" })).overhypes, "fact page, Community");
+    expect((await get(app, null, `/creators/${handle}/overhypes`)).items, "creator page");
+    expect((await get(app, null, "/search", { q: `comets ${K}`, type: "overhypes" })).groups.overhypes.items, "search");
 
     // Deleted, each still says so in Recently deleted.
-    await db.update(memesTable).set(await deletionStamp()).where(inArray(memesTable.id, [onAi!.id, onPhoto!.id]));
+    await db.update(overhypesTable).set(await deletionStamp()).where(inArray(overhypesTable.id, [onAi!.id, onPhoto!.id]));
     const deleted = (await get(app, me.bearer, "/users/me/recently-deleted")).items as { kind: string; slug?: string; madeWithAi?: boolean }[];
-    const bySlug = new Map(deleted.filter((d) => d.kind === "meme").map((d) => [d.slug, d.madeWithAi]));
-    assert.equal(bySlug.get(onAi!.slug), true, "Recently deleted: the meme on an AI Image");
-    assert.equal(bySlug.get(onPhoto!.slug), false, "Recently deleted: the meme on a photo");
+    const bySlug = new Map(deleted.filter((d) => d.kind === "overhype").map((d) => [d.slug, d.madeWithAi]));
+    assert.equal(bySlug.get(onAi!.slug), true, "Recently deleted: the Overhype on an AI Image");
+    assert.equal(bySlug.get(onPhoto!.slug), false, "Recently deleted: the Overhype on a photo");
   });
 });
 

@@ -511,7 +511,7 @@ export default function Onboard() {
               Add a real photo of you
             </h1>
             <p className="text-muted-foreground text-sm leading-relaxed">
-              We use your face so your AI Images and memes actually look like{" "}
+              We use your face so your AI Images and Overhypes actually look like{" "}
               <span className="text-foreground font-semibold">you</span>. One
               photo, reused everywhere — you can change it any time on your
               profile.
@@ -637,7 +637,7 @@ export default function Onboard() {
         <section className="space-y-2" aria-labelledby="onboard-name">
           <h2 id="onboard-name" className="text-sm font-semibold text-foreground">Your name</h2>
           <p className="text-xs text-muted-foreground" data-testid="onboard-name-guidance">
-            Write your name in English letters — the way you'd like it on your memes. Every fact uses this name, and you can change it any time.
+            Write your name in English letters — the way you'd like it on your Overhypes. Every fact uses this name, and you can change it any time.
           </p>
           <input
             aria-labelledby="onboard-name"

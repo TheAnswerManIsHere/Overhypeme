@@ -14,7 +14,7 @@ const menuLabels = () => screen.getAllByRole("menuitem").map((m) => m.textConten
 
 describe("ImageCard: the look", () => {
   it("draws the picture whole, never cropped, and shows Private and Made with AI when asked", () => {
-    render(<ImageCard src="/x.jpg" alt="Meme" href="/m/x" noun="meme" isPrivate madeWithAi />);
+    render(<ImageCard src="/x.jpg" alt="Overhype" href="/o/x" noun="Overhype" isPrivate madeWithAi />);
     const img = screen.getByTestId("tile-picture");
     expect(img.className).toContain("object-contain");
     expect(img.className).not.toContain("object-cover");
@@ -25,7 +25,7 @@ describe("ImageCard: the look", () => {
   });
 
   it("shows neither label when the item is public and not an AI picture", () => {
-    render(<ImageCard src="/x.jpg" href="/m/x" noun="meme" />);
+    render(<ImageCard src="/x.jpg" href="/o/x" noun="Overhype" />);
     expect(screen.queryByTestId("tile-private")).toBeNull();
     expect(screen.queryByTestId("made-with-ai")).toBeNull();
   });
@@ -33,8 +33,8 @@ describe("ImageCard: the look", () => {
 
 describe("ImageCard: what a tap does", () => {
   it("with a page, the picture is a link to it", () => {
-    render(<ImageCard src="/x.jpg" alt="Meme" href="/m/x" />);
-    expect(screen.getByRole("link").getAttribute("href")).toBe("/m/x");
+    render(<ImageCard src="/x.jpg" alt="Overhype" href="/o/x" />);
+    expect(screen.getByRole("link").getAttribute("href")).toBe("/o/x");
   });
 
   it("without one, a tap opens the picture whole in the site's modal, never a new tab", () => {
@@ -58,9 +58,9 @@ describe("ImageCard: screen-size copies (Issue #2017)", () => {
     expect(screen.getByTestId("tile-modal").querySelector("img")!.getAttribute("src")).toBe(src);
   });
 
-  it("a meme's and an AI Image's tile draws its tile copy (Phase 2)", () => {
-    const { unmount } = render(<ImageCard src="/api/memes/abc/image" alt="Meme" href="/m/abc" noun="meme" />);
-    expect(screen.getByTestId("tile-picture").getAttribute("src")).toBe("/api/memes/abc/image?size=tile");
+  it("an Overhype's and an AI Image's tile draws its tile copy (Phase 2)", () => {
+    const { unmount } = render(<ImageCard src="/api/overhypes/abc/image" alt="Overhype" href="/o/abc" noun="Overhype" />);
+    expect(screen.getByTestId("tile-picture").getAttribute("src")).toBe("/api/overhypes/abc/image?size=tile");
     unmount();
     render(<ImageCard src="/api/ai-images/xyz/image" alt="AI Image" href="/i/xyz" noun="AI Image" />);
     expect(screen.getByTestId("tile-picture").getAttribute("src")).toBe("/api/ai-images/xyz/image?size=tile");
@@ -75,8 +75,8 @@ describe("ImageCard: the menu", () => {
 
   it("an owner's holds Share, Download, Make private, Details and Delete, in that order; nothing opens full resolution or copies a link", () => {
     const o = owner(true);
-    render(<ImageCard src="/x.jpg" href="/m/x" noun="meme" deleteKind="meme" {...o} />);
-    fireEvent.click(screen.getByLabelText("More for this meme"));
+    render(<ImageCard src="/x.jpg" href="/o/x" noun="Overhype" deleteKind="overhype" {...o} />);
+    fireEvent.click(screen.getByLabelText("More for this Overhype"));
     expect(menuLabels()).toEqual(["Share", "Download", "Make private", "Details", "Delete"]);
     expect(screen.queryByText(/full resolution/i)).toBeNull();
     expect(screen.queryByText(/copy link/i)).toBeNull();
@@ -84,8 +84,8 @@ describe("ImageCard: the menu", () => {
 
   it("Make private for a member who may not offers Legendary instead of changing it", () => {
     const o = owner(false);
-    render(<ImageCard src="/x.jpg" href="/m/x" noun="meme" deleteKind="meme" {...o} />);
-    fireEvent.click(screen.getByLabelText("More for this meme"));
+    render(<ImageCard src="/x.jpg" href="/o/x" noun="Overhype" deleteKind="overhype" {...o} />);
+    fireEvent.click(screen.getByLabelText("More for this Overhype"));
     fireEvent.click(screen.getByTestId("tile-menu-make-private"));
     expect(o.visibility.onUpgrade).toHaveBeenCalledTimes(1);
     expect(o.visibility.onChange).not.toHaveBeenCalled();
@@ -93,16 +93,16 @@ describe("ImageCard: the menu", () => {
 
   it("a private item offers Make public", () => {
     const o = owner(false, false);
-    render(<ImageCard src="/x.jpg" href="/m/x" noun="meme" deleteKind="meme" {...o} />);
-    fireEvent.click(screen.getByLabelText("More for this meme"));
+    render(<ImageCard src="/x.jpg" href="/o/x" noun="Overhype" deleteKind="overhype" {...o} />);
+    fireEvent.click(screen.getByLabelText("More for this Overhype"));
     fireEvent.click(screen.getByTestId("tile-menu-make-public"));
     expect(o.visibility.onChange).toHaveBeenCalledWith(true);
   });
 
   it("the visible Share on the tile shares, without opening the page", () => {
     const o = owner(true);
-    render(<ImageCard src="/x.jpg" href="/m/x" noun="meme" deleteKind="meme" {...o} />);
-    fireEvent.click(screen.getByLabelText("Share this meme"));
+    render(<ImageCard src="/x.jpg" href="/o/x" noun="Overhype" deleteKind="overhype" {...o} />);
+    fireEvent.click(screen.getByLabelText("Share this Overhype"));
     expect(o.onShare).toHaveBeenCalledTimes(1);
   });
 
@@ -117,18 +117,18 @@ describe("ImageCard: the menu", () => {
   });
 
   it("a tile with nothing to manage has no menu", () => {
-    render(<ImageCard src="/x.jpg" href="/m/x" noun="meme" />);
+    render(<ImageCard src="/x.jpg" href="/o/x" noun="Overhype" />);
     expect(screen.queryByTestId("tile-menu")).toBeNull();
   });
 
   it("a long press on the picture opens the menu, and the tap it ends in does not open the page", () => {
     vi.useFakeTimers();
     const o = owner(true);
-    render(<ImageCard src="/x.jpg" href="/m/x" noun="meme" deleteKind="meme" {...o} />);
+    render(<ImageCard src="/x.jpg" href="/o/x" noun="Overhype" deleteKind="overhype" {...o} />);
     const link = screen.getByRole("link");
     fireEvent.touchStart(link);
     act(() => { vi.advanceTimersByTime(600); });
-    expect(screen.getByLabelText("More for this meme").getAttribute("aria-expanded")).toBe("true");
+    expect(screen.getByLabelText("More for this Overhype").getAttribute("aria-expanded")).toBe("true");
     const click = new MouseEvent("click", { bubbles: true, cancelable: true });
     link.dispatchEvent(click);
     expect(click.defaultPrevented).toBe(true);
@@ -140,7 +140,7 @@ describe("ImageCard: the menu", () => {
   // with none keeps Safari's.
   it("a tile with a menu turns off the phone browser's own long-press menu; one without keeps it", () => {
     const o = owner(true);
-    const { unmount } = render(<ImageCard src="/x.jpg" href="/m/x" noun="meme" deleteKind="meme" {...o} />);
+    const { unmount } = render(<ImageCard src="/x.jpg" href="/o/x" noun="Overhype" deleteKind="overhype" {...o} />);
     expect(screen.getByRole("link").className).toContain("[-webkit-touch-callout:none]");
     expect(screen.getByRole("link").className).toContain("select-none");
     unmount();
@@ -149,19 +149,19 @@ describe("ImageCard: the menu", () => {
   });
 
   it("a tile with no menu leaves the phone browser's own long-press menu alone", () => {
-    render(<ImageCard src="/x.jpg" href="/m/x" noun="meme" />);
+    render(<ImageCard src="/x.jpg" href="/o/x" noun="Overhype" />);
     expect(screen.getByRole("link").className).not.toContain("touch-callout");
   });
 
   it("a short tap opens no menu", () => {
     vi.useFakeTimers();
     const o = owner(true);
-    render(<ImageCard src="/x.jpg" href="/m/x" noun="meme" deleteKind="meme" {...o} />);
+    render(<ImageCard src="/x.jpg" href="/o/x" noun="Overhype" deleteKind="overhype" {...o} />);
     fireEvent.touchStart(screen.getByRole("link"));
     act(() => { vi.advanceTimersByTime(150); });
     fireEvent.touchEnd(screen.getByRole("link"));
     act(() => { vi.advanceTimersByTime(600); });
-    expect(screen.getByLabelText("More for this meme").getAttribute("aria-expanded")).toBe("false");
+    expect(screen.getByLabelText("More for this Overhype").getAttribute("aria-expanded")).toBe("false");
   });
 });
 
@@ -201,12 +201,12 @@ describe("ImageCard: the one delete confirmation", () => {
 
 describe("deleteConfirmCopy", () => {
   it("names the thing, promises the window, and adds only what is true of the kind", () => {
-    const meme = deleteConfirmCopy("meme");
-    expect(meme.title).toBe("Delete this meme?");
-    expect(deleteConfirmCopy("meme", { noun: "Overhype" }).title).toBe("Delete this Overhype?");
-    expect(meme.restore).toBe("You can restore it from Recently deleted in your Library for 30 days.");
-    expect(meme.extra.join(" ")).toMatch(/up to a day/);
-    expect(meme.extra.join(" ")).not.toMatch(/\bHy\b|Hypium/);
+    const overhype = deleteConfirmCopy("overhype");
+    expect(overhype.title).toBe("Delete this Overhype?");
+    expect(deleteConfirmCopy("overhype", { noun: "Overhype" }).title).toBe("Delete this Overhype?");
+    expect(overhype.restore).toBe("You can restore it from Recently deleted in your Library for 30 days.");
+    expect(overhype.extra.join(" ")).toMatch(/up to a day/);
+    expect(overhype.extra.join(" ")).not.toMatch(/\bHy\b|Hypium/);
     expect(deleteConfirmCopy("ai_image").extra).toContain("Its Hypium is not returned.");
     expect(deleteConfirmCopy("photo").extra.join(" ")).not.toMatch(/\bHy\b|Hypium|up to a day|leaves Overhype/);
     expect(deleteConfirmCopy("photo", { windowDays: 14 }).restore).toContain("14 days");

@@ -20,7 +20,7 @@ describe("getSafeReturnTo", () => {
   });
 
   it("preserves query and hash on an otherwise safe path", () => {
-    assert.equal(getSafeReturnTo("/facts/123?tab=memes"), "/facts/123?tab=memes");
+    assert.equal(getSafeReturnTo("/facts/123?tab=overhypes"), "/facts/123?tab=overhypes");
     assert.equal(getSafeReturnTo("/facts/123#comments"), "/facts/123#comments");
     assert.equal(getSafeReturnTo("/f?a=1#b"), "/f?a=1#b");
   });
@@ -106,6 +106,6 @@ describe("getSafeReturnTo", () => {
 describe("getSafeSignupReturnTo — the sign-in page's two sides", () => {
   it("stores no return page for /login or /signup, and keeps an ordinary page", () => {
     for (const p of ["/login", "/login?from=%2Fx", "/signup", "/signup?from=%2Fx"]) assert.equal(getSafeSignupReturnTo(p), null);
-    assert.equal(getSafeSignupReturnTo("/facts/7/meme"), "/facts/7/meme");
+    assert.equal(getSafeSignupReturnTo("/facts/7/overhype"), "/facts/7/overhype");
   });
 });

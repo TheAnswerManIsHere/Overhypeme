@@ -199,7 +199,7 @@ out everywhere, and clearing the per-address sign-in throttle defined once in
 `artifacts/api-server/src/lib/signInThrottle.ts`), Email and support (each list's choice, switched off
 and never on by an admin under the `admin` source, its history, address
 blocks shown and not lifted, contact requests by the account and from its
-address signed out), Content and safety (their pictures, uploads and memes,
+address signed out), Content and safety (their pictures, uploads and Overhypes,
 read-only, newest first; picture attempts in progress or failed with what
 happened to the credit, linking to the trace page by `?q=`; counts of
 submissions, facts, comments, reactions, shares and Someone Else
@@ -248,8 +248,8 @@ gag fold (Issue #982) until its live run is done; the imports and the
 taxonomy backfill are gone. Phase 3 of that plan replaces this page with the
 fact sheet.
 
-**Memes:** **there is no dedicated "all memes" browse/edit admin page.**
-The only meme-facing admin surfaces are the Gags panel (a fact's one to three
+**Overhypes:** **there is no dedicated "all Overhypes" browse/edit admin page.**
+The only Overhype-facing admin surfaces are the Gags panel (a fact's one to three
 gags, each with its required male example and optional female and pet ones
 ([decision](./decisions.md#2026-11-28--overhypes-an-ai-picture-is-made-from-the-fact-page-has-its-own-shareable-page-and-a-gag-needs-only-its-male-example-issues-1345-1346)), editor and test renders; on the moderation
 review's Gags and Test Renders steps, and read-only in the Facts editor's

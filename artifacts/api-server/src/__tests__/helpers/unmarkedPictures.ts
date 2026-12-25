@@ -1,13 +1,13 @@
 /**
  * Leaves the invisible watermark out of the pictures a suite draws. The marker
  * is a neural network that takes about a second a picture, most of the time a
- * suite that saves many memes used to take. The pictures are otherwise drawn as
+ * suite that saves many Overhypes used to take. The pictures are otherwise drawn as
  * always.
  *
  * Only for a suite that never looks at the mark: what a mark says, and that a
- * saved, redrawn or downloaded meme carries one, is held by the suites that read
- * it back (`phase5.memeBake`, `phase4.render.routes`, `pictureCopies`, and one test of
- * `phase17.memeMaxIt.redraw`).
+ * saved, redrawn or downloaded Overhype carries one, is held by the suites that read
+ * it back (`phase5.overhypeBake`, `phase4.render.routes`, `pictureCopies`, and one test of
+ * `phase17.overhypeMaxIt.redraw`).
  *
  * Call it inside a `describe`, never at a file's top level: a shard runs every
  * file in one process, and a top-level hook would take the mark from all of them.

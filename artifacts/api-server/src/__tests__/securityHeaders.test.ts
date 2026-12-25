@@ -56,8 +56,8 @@ function makeApp(mode: Mode): Express {
   const app = express();
   app.use(...securityHeaders());
   app.get("/api/foo", (_req, res) => { res.json({ ok: true }); });
-  app.get("/api/og/m/:slug", (_req, res) => { res.type("html").send("<html></html>"); });
-  app.get("/api/memes/:slug/image", (_req, res) => { res.type("jpeg").send(Buffer.from("x")); });
+  app.get("/api/og/o/:slug", (_req, res) => { res.type("html").send("<html></html>"); });
+  app.get("/api/overhypes/:slug/image", (_req, res) => { res.type("jpeg").send(Buffer.from("x")); });
   app.get("/api/storage/objects/:k", (_req, res) => { res.json({ ok: true }); });
   return app;
 }
@@ -99,7 +99,7 @@ describe("securityHeaders — production env", () => {
   });
 
   it("OG shell: adds img-src for the card image", async () => {
-    const res = await request(makeApp("prod")).get("/api/og/m/abc");
+    const res = await request(makeApp("prod")).get("/api/og/o/abc");
     const csp = res.headers["content-security-policy"];
     assert.match(csp, /img-src 'self' https: data:/);
     assert.match(csp, /default-src 'none'/);
@@ -122,14 +122,14 @@ describe("securityHeaders — CORP baseline", () => {
   // CORP is decided by VISIBILITY, not path: the middleware sets only helmet's
   // safe `same-origin` default; the `cross-origin` relaxation for genuinely
   // public responses is applied by setPublicCors() in the routes (covered in
-  // cacheHeaders.test.ts). This prevents a path like /api/memes/:slug/image —
-  // which also matches the owner-gated /api/memes/ai-user/image and private
-  // memes — from wrongly marking owner-only bytes cross-origin embeddable.
+  // cacheHeaders.test.ts). This prevents a path like /api/overhypes/:slug/image —
+  // which also matches the owner-gated /api/overhypes/ai-user/image and private
+  // Overhypes — from wrongly marking owner-only bytes cross-origin embeddable.
   it("leaves same-origin on every path (incl. image-shaped paths)", async () => {
     for (const path of [
       "/api/foo",
-      "/api/og/m/abc",
-      "/api/memes/abc/image",       // could be a PRIVATE meme — must not be pre-marked cross-origin
+      "/api/og/o/abc",
+      "/api/overhypes/abc/image",       // could be a PRIVATE Overhype — must not be pre-marked cross-origin
       "/api/storage/objects/secret",
     ]) {
       const res = await request(makeApp("prod")).get(path);
@@ -141,7 +141,7 @@ describe("securityHeaders — CORP baseline", () => {
 describe("securityHeaders — CSP reporting (launch Phase 15, increment 3b)", () => {
   it("every route class's policy reports to the collector by report-uri alone, in every environment", async () => {
     for (const mode of ["prod", "dev"] as const) {
-      for (const path of ["/api/foo", "/api/og/m/abc"]) {
+      for (const path of ["/api/foo", "/api/og/o/abc"]) {
         const res = await request(makeApp(mode)).get(path);
         const csp = res.headers["content-security-policy"] ?? "";
         assert.match(csp, /(^|; )report-uri \/api\/csp-report\/api(;|$)/, `${mode} ${path}`);
@@ -152,7 +152,7 @@ describe("securityHeaders — CSP reporting (launch Phase 15, increment 3b)", ()
   });
 
   it("JSON and OG stay script-free", async () => {
-    for (const path of ["/api/foo", "/api/og/m/abc"]) {
+    for (const path of ["/api/foo", "/api/og/o/abc"]) {
       const csp = (await request(makeApp("prod")).get(path)).headers["content-security-policy"] ?? "";
       assert.doesNotMatch(csp, /script-src/, path);
       assert.match(csp, /default-src 'none'/, path);
