@@ -12,6 +12,7 @@ The steps, in order:
 - **Who are we Overhyping?**: **Me** or **Someone Else**, and a clear photo of their face, at least 512 pixels on its shorter side. **My photos** shows only photos we can use: one clear face or pet, at least that size. The rest stay in your library, and you can still put a fact's words on them yourself.
 - **Fact Visual Interpretations**: how the fact is pictured.
 - **Stylize it**: a realistic photo look or a drawn style. The drawn styles come with Legendary. Your free Overhype, the one your free Hy pays for, can use any of them.
+- **Pick an outfit**: put your star in one of our costumes, for people or for pets. See [How do I wear an outfit?](#how-do-i-wear-an-outfit)
 - **Layout**: **Horizontal**, **Square** or **Vertical**. The AI draws your picture in that shape, your Overhype starts in it too, and an example of each is shown.
 - **Watermark**: whether the AI Image carries the Overhype.me watermark.
 - **Make it**: check the cost and start. The button stays at the bottom of the screen and shows the cost. When it can't be pressed, the line above it says why.
@@ -19,6 +20,12 @@ The steps, in order:
 If AI can't draw a fact yet, the builder says so and starts on your own photo instead.
 
 If you leave before you add the words, your AI Image waits in your Library. Open it and choose **Turn this into an Overhype** to finish: that costs no more Hy.
+
+## How do I wear an outfit?
+
+At **Pick an outfit**, tap the row to see them all, tap the one you want, then tap **Done**. We show the outfits that fit your photo: people's outfits for a person, pets' outfits for a pet. It starts on **Whatever the scene calls for**, which leaves the clothes to the fact. An outfit doesn't change the price.
+
+Outfits come with Legendary. The AI Image your free Hy pays for can wear any of them too. Without Legendary you can still look through them all, and tapping one shows you how to get it.
 
 ## Can I Overhype a friend or my pet?
 

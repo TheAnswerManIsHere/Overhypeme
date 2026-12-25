@@ -48,14 +48,30 @@ export function noteSpot(spot: string): void {
   try { window.sessionStorage.setItem(SPOT, JSON.stringify({ path: window.location.pathname, spot })); } catch { /* the page opens at its top */ }
 }
 
-/** The spot this page was left by, once. */
-export function takeSpot(): string | null {
+/** The spot this page was left by, left where it is: for a part of the page that has to open first. */
+export function peekSpot(): string | null {
   try {
     const left = JSON.parse(window.sessionStorage.getItem(SPOT) ?? "null") as { path?: string; spot?: string } | null;
-    if (!left || left.path !== window.location.pathname) return null;
-    window.sessionStorage.removeItem(SPOT);
-    return typeof left.spot === "string" ? left.spot : null;
+    return left?.path === window.location.pathname && typeof left.spot === "string" ? left.spot : null;
   } catch {
     return null;
   }
+}
+
+/** The spot this tab noted, whatever its page, for a purchase that may finish in another tab. */
+export function spotOfThisTab(): string | null {
+  try { return window.sessionStorage.getItem(SPOT); } catch { return null; }
+}
+
+/** The tab the purchase came back in opens where the member left; one with a spot of its own keeps it. */
+export function adoptSpot(spot: unknown): void {
+  if (typeof spot !== "string") return;
+  try { if (!window.sessionStorage.getItem(SPOT)) window.sessionStorage.setItem(SPOT, spot); } catch { /* the page opens at its top */ }
+}
+
+/** The spot this page was left by, once. */
+export function takeSpot(): string | null {
+  const spot = peekSpot();
+  try { if (spot !== null) window.sessionStorage.removeItem(SPOT); } catch { /* it is only read again */ }
+  return spot;
 }

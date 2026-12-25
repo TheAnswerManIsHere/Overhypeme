@@ -1758,6 +1758,13 @@
       "when": 1794039400000,
       "tag": "0250_ai_image_used_in_overhype",
       "breakpoints": true
+    },
+    {
+      "idx": 251,
+      "version": "7",
+      "when": 1794039500000,
+      "tag": "0251_virtual_outfits",
+      "breakpoints": true
     }
   ]
 }

@@ -78,7 +78,7 @@ test("fact page → Overhype me → Continue: the builder opens on the picture j
   await expect(page.getByTestId("picture-source-ai")).toHaveAttribute("aria-checked", "true");
 });
 
-// PROTOTYPE (#2281; plan PLAN_VIRTUAL_OUTFITS.md, Done when).
+// Issue #2281. The real journey is acceptance/virtualOutfits.spec.ts; this holds the unfolded rows' layout.
 for (const [size, viewport] of [["a phone", { width: 390, height: 844 }], ["a computer", { width: 1280, height: 900 }]] as const) {
   test(`Pick an outfit at ${size}'s width: each type is a row whose pictures load and can all be brought into view, a tap chooses one, a trip to Pricing and back keeps it, and it is what is sent`, async ({ page }) => {
     await page.setViewportSize(viewport);
@@ -98,6 +98,7 @@ for (const [size, viewport] of [["a phone", { width: 390, height: 844 }], ["a co
     }));
 
     await page.goto(`/facts/${FACT_ID}/overhype`);
+    await page.getByTestId("ai-picture-outfit-row").click();
     const tiles = page.getByTestId("ai-picture-outfit");
     await expect(tiles).toHaveCount(13);
     await expect(page.getByTestId("ai-picture-outfits").getByRole("heading", { level: 3 })).toHaveText(["Myth and Legend", "Stage Stars"]);
@@ -118,6 +119,8 @@ for (const [size, viewport] of [["a phone", { width: 390, height: 844 }], ["a co
 
     await page.goto("/pricing");
     await page.goBack();
+    await expect(page.getByTestId("ai-picture-outfit-row")).toContainText("Opera Gown");
+    await page.getByTestId("ai-picture-outfit-row").click();
     await expect(page.getByRole("radio", { name: "Opera Gown" })).toBeChecked();
     const back = await boxOf(page.getByRole("radio", { name: "Opera Gown" }));
     expect(back.x + back.width, "the outfit picked is in view in its row").toBeLessThanOrEqual(viewport.width);

@@ -445,6 +445,12 @@ display name, untouched.
 invalid style gets an HTTP 400 before any paid work is enqueued, instead of
 the worker quietly resolving `stylePrompt = ""`.
 
+A picture whose star wears an **outfit** (Issue #2281) sends a second picture,
+the outfit's design, always after the photo, and one more fixed passage,
+`outfitInstruction` (`imagePrompt/outfitRule.ts`), at the end of the identity
+section. The outfit is frozen in the attempt's render controls, so a retry
+and the fallback's recompile dress the star alike.
+
 ## Render-time prompt budget
 
 **The prompt ceiling is 10150 chars** (`MAX_PROMPT_CHARS`,
@@ -452,7 +458,10 @@ the worker quietly resolving `stylePrompt = ""`.
 fund the dedicated bubble pool, and to 10150 on 2026-11-12 so the prompt
 tuner's editable wording has room, all David-approved). It is our own
 ceiling, not the engines': GPT Image 2.6 accepts 32,000 characters and Nano
-Banana 2.1 50,000 (fal schemas, read 2026-11-12). The budget is
+Banana 2.1 50,000 (fal schemas, read 2026-11-12 and again 2026-12-25). An
+outfit brings its own room: for that picture alone the ceiling rises by the
+length of its passage and one space, in every decision `assembleSections`
+makes, so whatever fits without an outfit fits whole with one. The budget is
 split into five reserves, derived from a **measurement of the real
 compiler**, not invented numbers — `measureRequiredPromptBudget()`,
 `measureModeratorAdditionsEmission()`, and `measureBubbleDirectivesEmission()`

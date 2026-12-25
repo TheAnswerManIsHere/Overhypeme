@@ -585,6 +585,15 @@
         "artifacts/api-server/src/routes/memberPictures.ts#GET /facts/:factId/picture-options"
       ]
     },
+    "help/overhypes.md#How do I wear an outfit?": {
+      "covers": [
+        "artifacts/overhype-me/src/components/ai-picture/outfits/OutfitPicker.tsx",
+        "artifacts/overhype-me/src/components/ai-picture/AiPictureFlow.tsx",
+        "artifacts/api-server/src/lib/memberPictures/outfits.ts",
+        "artifacts/api-server/src/lib/memberPictures/membersOnly.ts",
+        "artifacts/api-server/src/lib/featureAccess.ts#ENTITLEMENT_GRID"
+      ]
+    },
     "help/overhypes.md#Something's wrong with my picture": {
       "covers": [
         "artifacts/overhype-me/src/components/ai-picture/OverhypeRedo.tsx",

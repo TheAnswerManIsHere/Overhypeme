@@ -37,7 +37,7 @@ import { liveContent } from "../lib/contentVisibility";
 import { setNoStore } from "../lib/cacheHeaders";
 import { can, principalFromRequest } from "../lib/featureAccess";
 import { countryOf, someoneElseAvailability } from "../lib/memberPictures/someoneElse";
-import { offeredOutfits } from "../lib/memberPictures/outfits";
+import { offeredOutfits, outfitAccessFor } from "../lib/memberPictures/outfits";
 import { activeMembersOnlyLooks, lookAccessFor } from "../lib/memberPictures/looks";
 
 const router: IRouter = Router();
@@ -66,7 +66,7 @@ const commandBody = z.object({
   gagId: z.number().int().positive().nullable().optional(),
   uploadKey: z.string().regex(/^\/objects\//).max(500),
   lookStyleId: z.string().max(64).nullable().optional(),
-  // PROTOTYPE (#2281): an outfit's id, never a picture or words.
+  // An outfit's id, never a picture or words.
   outfitId: z.string().max(64).nullable().optional(),
   subject: z.discriminatedUnion("kind", [
     z.object({ kind: z.literal("me") }),
@@ -243,9 +243,9 @@ router.get("/facts/:factId/picture-options", async (req: Request, res: Response)
   const factId = idParam.safeParse(req.params["factId"]);
   if (!factId.success) { res.status(400).json({ error: "Invalid fact" }); return; }
   const live = await readCreditMode(db); // one read for both credit readers
-  const [gags, credits, nextIsFree, someoneElse, styledLooks, membersOnly] = await Promise.all([
+  const [gags, credits, nextIsFree, someoneElse, styledLooks, membersOnly, virtualOutfits] = await Promise.all([
     availableGags(factId.data), creditBalance(req.user.id, db, live), nextPictureIsFree(req.user.id, db, live), someoneElseAvailability(req),
-    can(principalFromRequest(req), "styled_looks"), activeMembersOnlyLooks(),
+    can(principalFromRequest(req), "styled_looks"), activeMembersOnlyLooks(), can(principalFromRequest(req), "virtual_outfits"),
   ]);
   // An example with a placed oval is shown as its saved copy with the oval baked in (#1910).
   const placed = await validFaceMasks(gags.flatMap((g) => Object.values(g.examples)).filter((id): id is number => id != null));
@@ -275,8 +275,10 @@ router.get("/facts/:factId/picture-options", async (req: Request, res: Response)
     // Which looks this member may not pick now, and whether their free picture opens them (Phase 17 plan 3,
     // L4): the same predicate the command's early check uses. The page never derives a lock from the tier.
     looks: lookAccessFor(membersOnly.map((l) => l.id), { styledLooks, nextIsFree }),
-    // PROTOTYPE (#2281): the outfits to choose from; none on a published deployment, where the step is not shown.
+    // The outfits, for every member to look at, and whether this one may wear them on their next picture (Issue
+    // #2281): the same rule the command and the spend decide by.
     outfits: offeredOutfits(),
+    outfitAccess: outfitAccessFor({ virtualOutfits, nextIsFree }),
   });
 });
 
@@ -337,6 +339,7 @@ router.post("/facts/:factId/member-pictures", async (req: Request, res: Response
       mayRemoveWatermark: body.data.watermark === false ? await can(principalFromRequest(req), "remove_watermark") : false,
       // Read once, here, at admission (Phase 17 plan 3, L3).
       mayUseStyledLooks: await can(principalFromRequest(req), "styled_looks"),
+      mayWearOutfits: body.data.outfitId ? await can(principalFromRequest(req), "virtual_outfits") : false,
       country: countryOf(req),
     });
     const [state] = await statesFor(req.user.id, [handle.attemptId]);

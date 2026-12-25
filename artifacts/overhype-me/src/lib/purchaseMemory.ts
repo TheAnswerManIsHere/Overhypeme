@@ -3,6 +3,7 @@
  * @subsystem membership
  */
 import { adoptDrafts, draftsOfThisTab } from "@/lib/makingDrafts";
+import { adoptSpot, spotOfThisTab } from "@/lib/leavingWork";
 import { checkoutDestination, placeToReturn } from "@/lib/pricingRoute";
 
 const RETURN = "overhype.purchaseReturn.";
@@ -16,8 +17,8 @@ const SIGN_IN_MS = 2 * 60 * 60 * 1000;
 /** The reference's shape, as the server accepts it on a reset link. */
 const REFERENCE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
-/** `drafts`: which unfinished work each page of the tab was on (`lib/makingDrafts.ts`), for a purchase that finishes in another tab. */
-type Kept = { address: string; at: number; drafts?: Record<string, string> };
+/** `drafts`: which unfinished work each page of the tab was on (`lib/makingDrafts.ts`), for a purchase that finishes in another tab. `spot`: the control the member left by (`lib/leavingWork.ts`), for the same. */
+type Kept = { address: string; at: number; drafts?: Record<string, string>; spot?: string | null };
 
 function read(store: () => Storage, key: string, maxAge: number): string | null {
   try {
@@ -29,9 +30,9 @@ function read(store: () => Storage, key: string, maxAge: number): string | null 
   }
 }
 
-function write(store: () => Storage, key: string, address: string, drafts?: Record<string, string>): boolean {
+function write(store: () => Storage, key: string, address: string, work?: Pick<Kept, "drafts" | "spot">): boolean {
   try {
-    store().setItem(key, JSON.stringify({ address, at: Date.now(), ...(drafts ? { drafts } : {}) } satisfies Kept));
+    store().setItem(key, JSON.stringify({ address, at: Date.now(), ...work } satisfies Kept));
     return true;
   } catch {
     return false; // Storage refused: the address in the bar still carries it in this tab.
@@ -58,7 +59,7 @@ function sweep(): void {
 /** Keep the page this account's attempt came from. */
 export function rememberReturn(userId: string, attemptId: string, from: string): void {
   sweep();
-  write(local, returnKey(userId, attemptId), from, draftsOfThisTab());
+  write(local, returnKey(userId, attemptId), from, { drafts: draftsOfThisTab(), spot: spotOfThisTab() });
 }
 
 /** The page this account's attempt came from; never another account's or another attempt's. */
@@ -66,10 +67,12 @@ export function recallReturn(userId: string, attemptId: string): string | null {
   return placeToReturn(read(local, returnKey(userId, attemptId), RETURN_MS));
 }
 
-/** Back in whichever tab this is: open the work the purchase was made from. */
+/** Back in whichever tab this is: open the work the purchase was made from, at the control it was left by. */
 export function adoptReturnedWork(userId: string, attemptId: string): void {
   try {
-    adoptDrafts((JSON.parse(window.localStorage.getItem(returnKey(userId, attemptId)) ?? "null") as Partial<Kept> | null)?.drafts);
+    const kept = JSON.parse(window.localStorage.getItem(returnKey(userId, attemptId)) ?? "null") as Partial<Kept> | null;
+    adoptDrafts(kept?.drafts);
+    adoptSpot(kept?.spot);
   } catch { /* the newest work is opened instead */ }
 }
 

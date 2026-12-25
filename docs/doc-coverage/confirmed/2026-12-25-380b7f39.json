@@ -1,0 +1,111 @@
+{
+  "sections": {
+    "help/hypium-and-membership.md#What does Legendary give me?": {
+      "sources": {
+        "artifacts/api-server/src/lib/featureAccess.ts#FEATURE_KEYS": "ccc73108a3cac3a8f01ab1c1dd3243190290d2cecdec5110454074ccbf9375e3",
+        "artifacts/overhype-me/src/components/pricing/legendaryPerks.ts": "b419cd4dc8a3232da5e8223c5aac3e75320a57639546c0505cf71ae238d9ae3d"
+      }
+    },
+    "help/overhypes.md#Can I Overhype a friend or my pet?": {
+      "sources": {
+        "artifacts/api-server/src/lib/memberPictures/command.ts#requestMemberPicture": "a5052490e83f0733da78a9eba8f4b141a7f8a63e0d4196da9d141a90b937faab",
+        "artifacts/overhype-me/src/components/ai-picture/AiPictureFlow.tsx": "bb1189b60ca546700420afd336bef39c46f093174574450b6fc3f0c3eef5e29c"
+      }
+    },
+    "help/overhypes.md#How do I make an Overhype?": {
+      "sources": {
+        "artifacts/api-server/src/routes/memberPictures.ts#GET /facts/:factId/picture-options": "7634b6dbb7dd80fd32a1efdb452f38c1b8bcb6df7c13eeaeabce444f34039d3a",
+        "artifacts/api-server/src/routes/memberPictures.ts#POST /facts/:factId/member-pictures": "590a40b1b1c8ca42deecdffa9bc410f42da6bc48979dda71fad554338c4af6fe",
+        "artifacts/overhype-me/src/components/ai-picture/AiPictureFlow.tsx": "bb1189b60ca546700420afd336bef39c46f093174574450b6fc3f0c3eef5e29c",
+        "artifacts/overhype-me/src/components/ai-picture/StylePicker.tsx": "a505427df033ce94c0c61066b829618ce16f1e6f406c1b8f6257c1b41f845906"
+      },
+      "text": "0e6558d1f22904fca24ab870253631c7ed9fcfbfb6588edd61c731f7207b8148"
+    },
+    "help/overhypes.md#How do I wear an outfit?": {
+      "text": "202f48b28bbc959e787ef35ddb016c556dfce22e48d0dfa5793fe645cbd907bf",
+      "sources": {
+        "artifacts/api-server/src/lib/featureAccess.ts#ENTITLEMENT_GRID": "65ccc3ab7e72ce28664cbc009eb05ce84f94427e7716123a0960e4a865e6b5a7",
+        "artifacts/api-server/src/lib/memberPictures/membersOnly.ts": "ab08d330c2ece62f12bbaf89efa279f1dfe50cc01920d485d55ded86de171876",
+        "artifacts/api-server/src/lib/memberPictures/outfits.ts": "f1e56bc12535a8ae12123f084e4cc5968c2f5f60c0e71737cf24a2722b08f5ec",
+        "artifacts/overhype-me/src/components/ai-picture/AiPictureFlow.tsx": "bb1189b60ca546700420afd336bef39c46f093174574450b6fc3f0c3eef5e29c",
+        "artifacts/overhype-me/src/components/ai-picture/outfits/OutfitPicker.tsx": "bbadde18eeae32c19e0208e49c09d84559174ef15e7b0710224189f3ba8c6693"
+      }
+    },
+    "help/overhypes.md#What are Fact Visual Interpretations?": {
+      "sources": {
+        "artifacts/api-server/src/routes/memberPictures.ts#GET /facts/:factId/picture-options": "7634b6dbb7dd80fd32a1efdb452f38c1b8bcb6df7c13eeaeabce444f34039d3a"
+      }
+    },
+    "help/overhypes.md#What does it cost?": {
+      "sources": {
+        "artifacts/api-server/src/lib/memberPictures/command.ts#requestMemberPicture": "a5052490e83f0733da78a9eba8f4b141a7f8a63e0d4196da9d141a90b937faab",
+        "artifacts/overhype-me/src/components/ai-picture/AiPictureFlow.tsx": "bb1189b60ca546700420afd336bef39c46f093174574450b6fc3f0c3eef5e29c"
+      }
+    },
+    "help/overhypes.md#Who can see my AI Image?": {
+      "sources": {
+        "artifacts/api-server/src/lib/memberPictures/command.ts#requestMemberPicture": "a5052490e83f0733da78a9eba8f4b141a7f8a63e0d4196da9d141a90b937faab"
+      }
+    },
+    "help/overhypes.md#Why do I have to tick a permission box?": {
+      "sources": {
+        "artifacts/api-server/src/lib/memberPictures/command.ts#requestMemberPicture": "a5052490e83f0733da78a9eba8f4b141a7f8a63e0d4196da9d141a90b937faab",
+        "artifacts/overhype-me/src/components/ai-picture/AiPictureFlow.tsx": "bb1189b60ca546700420afd336bef39c46f093174574450b6fc3f0c3eef5e29c"
+      }
+    },
+    "help/overhypes.md#_intro": {
+      "sources": {
+        "artifacts/overhype-me/src/components/ai-picture/AiPictureFlow.tsx": "bb1189b60ca546700420afd336bef39c46f093174574450b6fc3f0c3eef5e29c"
+      }
+    },
+    "manual/10-payments-and-membership.md#What it does": {
+      "sources": {
+        "artifacts/overhype-me/src/components/pricing/legendaryPerks.ts": "b419cd4dc8a3232da5e8223c5aac3e75320a57639546c0505cf71ae238d9ae3d"
+      }
+    },
+    "manual/11-admin-console.md#How it works > Tuning how the product behaves": {
+      "sources": {
+        "artifacts/api-server/src/lib/featureAccess.ts": "49b7151627417455c7f734718b11f7851cd62f88a9c29e026459c725cc7f3edd"
+      }
+    },
+    "manual/11-admin-console.md#Why it works this way": {
+      "sources": {
+        "artifacts/api-server/src/lib/featureAccess.ts": "49b7151627417455c7f734718b11f7851cd62f88a9c29e026459c725cc7f3edd"
+      }
+    },
+    "manual/5-visual-pipeline.md#How it works > Frozen at the moment of generation, not resolved live": {
+      "sources": {
+        "artifacts/api-server/src/lib/imagePromptAttempts.ts#buildAndEnqueueImagePromptAttempt": "9ee9a7ff87bbad0a69bae57e732775fd34072a50d762d48bf1c2c512bcff57f6"
+      },
+      "text": "109efb718f5c131b63f1504a4ba6853b5f5c810ccaddc60a1a0f2e836201e80a"
+    },
+    "manual/5-visual-pipeline.md#How it works > Render modes: what the engine is asked to preserve": {
+      "sources": {
+        "artifacts/api-server/src/lib/imagePrompt/compilers/nanoBanana2.ts#compileDirect": "172c60e81cc1415c6bb8a4d2eb5ad89bbdac5adba31b2f8001b8c4c1ab317b7e"
+      },
+      "text": "f38d74a41c3f6f1fc18d2e2ee138e60229a36a71bcea4872db58b59fefcd1809"
+    },
+    "manual/5-visual-pipeline.md#How it works > The Visual Concept leads": {
+      "sources": {
+        "artifacts/api-server/src/lib/imagePrompt/compilers/nanoBanana2.ts#assembleSections": "d60a7959c32fa68887726617266a0e03b1063d54fd512a88b787b1eab19b8be7",
+        "artifacts/api-server/src/lib/imagePrompt/compilers/nanoBanana2.ts#compileDirect": "172c60e81cc1415c6bb8a4d2eb5ad89bbdac5adba31b2f8001b8c4c1ab317b7e"
+      },
+      "text": "b65e2b91a98dddd167c46addbbffcc375f03b6dacf3c3ad9d62e287bbc76865f"
+    },
+    "manual/5-visual-pipeline.md#How it works > The engine gets a scene, never bare instructions to avoid text": {
+      "sources": {
+        "artifacts/api-server/src/lib/imagePrompt/compilers/nanoBanana2.ts#compileDirect": "172c60e81cc1415c6bb8a4d2eb5ad89bbdac5adba31b2f8001b8c4c1ab317b7e"
+      }
+    },
+    "manual/5-visual-pipeline.md#What it does": {
+      "sources": {
+        "artifacts/api-server/src/lib/imagePrompt/compilers/nanoBanana2.ts#compileDirect": "172c60e81cc1415c6bb8a4d2eb5ad89bbdac5adba31b2f8001b8c4c1ab317b7e"
+      }
+    },
+    "manual/5-visual-pipeline.md#Why it works this way": {
+      "sources": {
+        "artifacts/api-server/src/lib/imagePrompt/compilers/nanoBanana2.ts#compileDirect": "172c60e81cc1415c6bb8a4d2eb5ad89bbdac5adba31b2f8001b8c4c1ab317b7e"
+      }
+    }
+  }
+}

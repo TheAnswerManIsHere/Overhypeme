@@ -1244,6 +1244,46 @@
     {
       "doc": "help/overhypes.md",
       "section": "How do I make an Overhype?",
+      "text": "Pick an outfit",
+      "kind": "name",
+      "screen": "/facts/:id/overhype",
+      "render": "artifacts/overhype-me/src/components/ai-picture/outfits/OutfitPicker.tsx",
+      "channel": "text",
+      "count": 1
+    },
+    {
+      "doc": "help/overhypes.md",
+      "section": "How do I wear an outfit?",
+      "text": "Pick an outfit",
+      "kind": "name",
+      "screen": "/facts/:id/overhype",
+      "render": "artifacts/overhype-me/src/components/ai-picture/outfits/OutfitPicker.tsx",
+      "channel": "text",
+      "count": 1
+    },
+    {
+      "doc": "help/overhypes.md",
+      "section": "How do I wear an outfit?",
+      "text": "Done",
+      "kind": "name",
+      "screen": "/facts/:id/overhype",
+      "render": "artifacts/overhype-me/src/components/ai-picture/outfits/OutfitPicker.tsx",
+      "channel": "text",
+      "count": 1
+    },
+    {
+      "doc": "help/overhypes.md",
+      "section": "How do I wear an outfit?",
+      "text": "Whatever the scene calls for",
+      "kind": "name",
+      "screen": "/facts/:id/overhype",
+      "render": "artifacts/overhype-me/src/components/ai-picture/outfits/OutfitPicker.tsx",
+      "channel": "text",
+      "count": 1
+    },
+    {
+      "doc": "help/overhypes.md",
+      "section": "How do I make an Overhype?",
       "text": "Layout",
       "kind": "name",
       "screen": "/facts/:id/overhype",
