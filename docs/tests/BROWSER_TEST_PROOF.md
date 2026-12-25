@@ -1375,7 +1375,8 @@ kind came back so in 132 of 400 tries on a loaded machine. Only that answer is
 asked again.
 
 **Cheaper set-up.** Each seeded member signs in once, not about 40 times a run,
-and one wait for a second $5 ring replaces three in a row.
+save where signing in is itself promised: during maintenance, and while another
+account is stopped. One wait for a second $5 ring replaces three in a row.
 
 A resume that turned the read-only switch off in the database alone would show
 only after the server's 30-second copy expires, which no test waits for.

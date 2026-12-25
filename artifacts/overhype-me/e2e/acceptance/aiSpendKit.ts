@@ -124,12 +124,12 @@ export function nextDay(): void {
 
 // ── People ───────────────────────────────────────────────────────────
 
-/** Each member's own signed-in browser, as their first real sign-in left it: no item here is about signing in. */
+/** Each member's own signed-in browser, as their last real sign-in left it. */
 const signedIn = new Map<string, Awaited<ReturnType<BrowserContext["storageState"]>>>();
 
-/** A signed-in member in their own browser. */
-export async function member(browser: Browser, email: string): Promise<Page> {
-  const kept = signedIn.get(email);
+/** A signed-in member in their own browser. `now` signs in through the form whatever came before, for a moment when signing in is itself part of the promise. */
+export async function member(browser: Browser, email: string, now?: "signs in now"): Promise<Page> {
+  const kept = now ? undefined : signedIn.get(email);
   const page = await (await browser.newContext(kept ? { storageState: kept } : {})).newPage();
   page.setDefaultTimeout(SOON.timeout);
   if (!kept) {

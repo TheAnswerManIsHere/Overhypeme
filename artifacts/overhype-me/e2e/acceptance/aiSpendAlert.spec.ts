@@ -139,7 +139,8 @@ test("a delivered picture drawn on bought Hypium never counts as uncovered spend
 
 /** What a member finds while AI is paused for everyone, however it was paused. */
 async function siteIsInMaintenance(browser: Browser, email: string): Promise<void> {
-  const page = await member(browser, email);
+  // Signing in still works in maintenance.
+  const page = await member(browser, email, "signs in now");
   await page.goto(`/facts/${FACT_ID}`);
   await expect(banner(page)).toHaveText(MAINTENANCE, SOON);
   // Browsing works: the fact is there to read.
@@ -319,7 +320,7 @@ test("at $10 in a day one account's new AI work stops until the next day, and no
 
     // Somebody else carries on.
     giveHypium(legendary(1), "given", 1);
-    await makeOverhype(await member(browser, legendary(1)));
+    await makeOverhype(await member(browser, legendary(1), "signs in now"));
 
     // The next day it works again.
     nextDay();
@@ -546,7 +547,7 @@ test("one account's stop never puts the site, or that member, in maintenance", a
   await obligation("MNC-10", async () => {
     await chooseNewPhoto(page);
     await expect(page.getByText(STOPPED).first()).toBeVisible(SOON);
-    for (const p of [page, await member(browser, free(0))]) {
+    for (const p of [page, await member(browser, free(0), "signs in now")]) {
       await p.goto(`/facts/${FACT_ID}`);
       await expect(p.getByTestId("fact-make-meme")).toBeEnabled(SOON);
       await expect(banner(p)).toHaveCount(0);
