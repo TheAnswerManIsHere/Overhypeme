@@ -128,6 +128,7 @@ opens, as one row:
 | Purchase celebration: a full-screen moment for going Legendary and for a Hypium pack (#2186) | production | 2026-12-23 | `main` (pre-launch, nothing downstream) | `artifacts/overhype-me/src/components/checkout/` (`celebration/`; the lab that settled it is gone, its answers in `docs/plans/PLAN_PURCHASE_CELEBRATION.md`) |
 | One fact at a time in the fact lists outside the Facts page (#2202) | production | 2026-12-23 | `main` (pre-launch, nothing downstream) | `artifacts/overhype-me/src/components/facts/hero/` (hardened by `docs/plans/PLAN_FACT_LIST_ONE_AT_A_TIME_LIVE.md`) |
 | Virtual outfits: the star of an Overhype wears an outfit we designed (#2281) | production | 2026-12-25 | `main` (pre-launch, nothing downstream) | `artifacts/overhype-me/src/components/ai-picture/outfits/questions.json`, with `LEDGER.md` beside it |
+| Reel prompt builder: David directs an Overhype Reel in six parts and renders it on Muse Video 2 (#2235) | prototype | 2026-12-25 | `main` (pre-launch, nothing downstream) | none yet: written with the first version's plan |
 
 Overhype.me has users downstream of `main` once it launches (#628), so a
 prototype declared after launch takes the **branch regime** —
