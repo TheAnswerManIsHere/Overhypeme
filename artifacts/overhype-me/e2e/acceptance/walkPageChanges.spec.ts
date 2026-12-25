@@ -630,6 +630,6 @@ test("a fact quoted beside your own comment in Submissions stays a quotation", a
     await expect(page.getByText("Can confirm, I was the moon.")).toBeVisible();
     await expect(page.getByText("Pat parallel parked the moon.")).toBeVisible();
     await expect(page.getByTestId("hero-fact-card")).toHaveCount(0);
-    await expect(page.getByRole("button", { name: /^(make an overhype|overhype me)$/i })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: /^(make a meme|make an overhype|overhype me)$/i })).toHaveCount(0);
   });
 });

@@ -35,7 +35,7 @@ describe("UnifiedUpgradeModal", () => {
     render(<UnifiedUpgradeModal open onClose={() => {}} context="private-overhype" />);
     const text = screen.getByTestId("unified-upgrade-modal").textContent ?? "";
     // No word boundaries: the list's lines run together in the text, "AI Images200 Overhypes a day".
-    expect(text).not.toMatch(/AI Overhype|stylize|face in the Overhype|generation budget/i);
+    expect(text).not.toMatch(/AI (meme|Overhype)|stylize|face in the (meme|Overhype)|generation budget/i);
   });
 
   it("sells the pricing page's Legendary list in every context, no ads and the daily limit included (#1483; Q46)", () => {

@@ -123,7 +123,7 @@ describe("the AI Image page", () => {
     stub();
     const { onBack } = renderFlow();
     expect(screen.getByRole("heading", { name: "Overhype Me" })).toBeTruthy();
-    expect(screen.queryByText(/back to your overhype/i)).toBeNull();
+    expect(screen.queryByText(/back to your (meme|overhype)/i)).toBeNull();
     fireEvent.click(screen.getByTestId("ai-picture-back"));
     expect(onBack).toHaveBeenCalled();
   });

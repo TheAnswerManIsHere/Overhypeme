@@ -13,7 +13,7 @@ import { expect, obligation, test } from "./fixture";
 import { FACT, OTHER_FACT, giveHypium, hypiumOf, member, newBrowser, offerSomeoneElse, secondGag, sql, type Person } from "./purchaseKit";
 import {
   COMPUTER, EXAMPLE, PHONE, SOON, arrivesSignedOut, carryOn, draw, drawPage, drawn, finishedOf, id, imagesOf, inLibrary, leads, madePublic, nothingToDraw, onScreen,
-  opensFor, ownFact, pathOf, photoPage, preview, readyToDraw, save, saveIt, saysNoOverhype, shareWindow, source, staysOnScreen, turnInto, upload, withExamples,
+  opensFor, ownFact, pathOf, photoPage, preview, readyToDraw, save, saveIt, saysNoOldWord, shareWindow, source, staysOnScreen, turnInto, upload, withExamples,
 } from "./oneBuilderKit";
 
 // Every test has members of its own, so they may run side by side.
@@ -166,7 +166,7 @@ test("the builder says Overhype and AI Image and never meme, and its help says w
     for (const tip of await id(page, "help-tip").all()) {
       await tip.click();
       await expect(id(page, "help-tip-content").getByRole("button").first()).toBeVisible();
-      await saysNoOverhype(page, `${where}, a help tip`);
+      await saysNoOldWord(page, `${where}, a help tip`);
       await page.keyboard.press("Escape");
       await expect(id(page, "help-tip-content")).toHaveCount(0);
     }
@@ -175,28 +175,28 @@ test("the builder says Overhype and AI Image and never meme, and its help says w
       // A locked Private says it is disabled, and still answers a press with its offer.
       await id(page, locked).click({ force: true });
       await expect(page.getByRole("dialog")).toBeVisible();
-      await saysNoOverhype(page, `${where}, the ${locked} offer`);
+      await saysNoOldWord(page, `${where}, the ${locked} offer`);
       await page.keyboard.press("Escape");
       await expect(page.getByRole("dialog")).toHaveCount(0);
     }
   };
   await drawn(page, email);
   await obligation("PI-12", async () => {
-    await saysNoOverhype(page, "the finished drawing");
+    await saysNoOldWord(page, "the finished drawing");
     await carryOn(page).click();
     await expect(save(page)).toBeEnabled(SOON);
     await expect(page.getByRole("button", { name: /^make my overhype$/i })).toBeVisible();
     await page.getByRole("button", { name: /advanced options/i }).click();
-    await saysNoOverhype(page, "the caption step");
+    await saysNoOldWord(page, "the caption step");
     await openEverything("the caption step");
     await page.goto(drawPage(OTHER_FACT));
     await expect(draw(page)).toBeVisible();
-    await saysNoOverhype(page, "the drawing step");
+    await saysNoOldWord(page, "the drawing step");
     await expect(page.locator("main")).toContainText("AI Image");
     await openEverything("the drawing step");
     await page.goto(photoPage(OTHER_FACT));
     await expect(save(page)).toBeVisible();
-    await saysNoOverhype(page, "the caption step on their own photo");
+    await saysNoOldWord(page, "the caption step on their own photo");
     await page.goto("/help/ai-images");
     await expect(page.locator("main")).toContainText(/new AI Images? (is|are|starts?)( out)? (private|only)/i, SOON);
   });
@@ -411,17 +411,17 @@ test("a fact card and the whole fact page never say meme", async ({ browser }) =
   await page.goto("/");
   await expect(id(page, "fact-card-overhype").first()).toBeVisible(SOON);
   await obligation("PI-13", async () => {
-    await saysNoOverhype(page, "the list of facts");
+    await saysNoOldWord(page, "the list of facts");
     const mine = page.getByRole("button", { name: /^mine/i });
     const wholePage = async (when: string) => {
       await page.goto(`/facts/${fact}`);
       await expect(id(page, "fact-overhype-me")).toBeVisible(SOON);
       await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
       await expect(mine).toBeVisible(SOON);
-      await saysNoOverhype(page, `the fact page ${when}`);
+      await saysNoOldWord(page, `the fact page ${when}`);
       await mine.click();
       await page.waitForTimeout(500);
-      await saysNoOverhype(page, `the fact page ${when}, on Mine`);
+      await saysNoOldWord(page, `the fact page ${when}, on Mine`);
     };
     await wholePage("with nothing made yet");
     await page.goto(photoPage(fact));
@@ -628,17 +628,17 @@ test("the Overhype and AI Image pages, their share windows and their help never 
       await page.goto(address);
       await expect(id(page, `${kind}-image`)).toBeVisible(SOON);
       await expect(id(page, `${kind}-owner`)).toBeVisible();
-      await saysNoOverhype(page, `the ${noun} page`);
+      await saysNoOldWord(page, `the ${noun} page`);
       for (const tip of await id(page, "help-tip").all()) {
         await tip.click();
         await expect(id(page, "help-tip-content").getByRole("button").first()).toBeVisible();
-        await saysNoOverhype(page, `the ${noun} page's help`);
+        await saysNoOldWord(page, `the ${noun} page's help`);
         await page.keyboard.press("Escape");
         await expect(id(page, "help-tip-content")).toHaveCount(0);
       }
       await id(page, `${kind}-share`).click();
       await expect(shareWindow(page).getByRole("heading", { name: new RegExp(`^share this ${noun}$`, "i") })).toBeVisible(SOON);
-      await saysNoOverhype(page, `the ${noun}'s share window`);
+      await saysNoOldWord(page, `the ${noun}'s share window`);
     }
   });
 });

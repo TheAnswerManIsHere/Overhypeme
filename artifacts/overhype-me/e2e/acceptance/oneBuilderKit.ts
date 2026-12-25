@@ -146,10 +146,10 @@ export async function wordsOf(page: Page): Promise<string> {
     return [document.title, ...roots.map((r) => r.innerText), ...named].filter(Boolean).join("\n");
   });
 }
-/** The screen never calls anything an Overhype. */
-export async function saysNoOverhype(page: Page, where: string): Promise<void> {
+/** The screen never calls anything a meme. */
+export async function saysNoOldWord(page: Page, where: string): Promise<void> {
   const lines = (await wordsOf(page)).split("\n").filter((l) => /\bmemes?\b/i.test(l));
-  expect(lines, `${where} never says "Overhype"`).toEqual([]);
+  expect(lines, `${where} never says "meme"`).toEqual([]);
 }
 
 /** This is the page's one orange button, and the other is not. */

@@ -34,7 +34,7 @@ test("fact page → Overhype me → Continue: the builder opens on the picture j
   await page.getByTestId("fact-overhype-me").click();
   await expect(page).toHaveURL(new RegExp(`/facts/${FACT_ID}/ai-image$`));
   await expect(page.getByRole("heading", { name: "Overhype Me" })).toBeVisible();
-  await expect(page.getByText(/back to your overhype/i)).toHaveCount(0);
+  await expect(page.getByText(/back to your (meme|overhype)/i)).toHaveCount(0);
 
   // The photo's stored check: a pet. No person-or-pet question; one gag, so no interpretations to pick.
   await expect(page.getByText("Pet detected! So cute - Now tell us their name so we can Overhype them.")).toBeVisible();

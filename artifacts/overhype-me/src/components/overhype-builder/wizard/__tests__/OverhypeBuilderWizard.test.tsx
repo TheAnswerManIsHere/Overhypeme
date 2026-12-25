@@ -89,7 +89,7 @@ describe("OverhypeBuilderWizard", () => {
     renderWizard();
     expect(await screen.findByRole("heading", { name: /build your overhype/i }, S2)).toBeTruthy();
     expect(screen.getByTestId("making-foot")).toBeTruthy();
-    expect(screen.queryByRole("heading", { name: /what kind of overhype/i })).toBeNull();
+    expect(screen.queryByRole("heading", { name: /what kind of (meme|overhype)/i })).toBeNull();
     expect(screen.queryByRole("button", { name: /^video$/i })).toBeNull();
     expect(screen.queryByLabelText("Back")).toBeNull();
     expect(screen.queryByRole("progressbar")).toBeNull();

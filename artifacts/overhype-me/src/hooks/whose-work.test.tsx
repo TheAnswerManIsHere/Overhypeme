@@ -84,7 +84,7 @@ describe("signing out", () => {
     page.unmount();
     saveDraft("overhype", "a", "1", overhype, "a late change");
     saveDraft("ai-image", "a", "1", null, "another");
-    expect(JSON.stringify([{ ...localStorage }, { ...sessionStorage }])).not.toMatch(/typed|Overhype|late|another/);
+    expect(JSON.stringify([{ ...localStorage }, { ...sessionStorage }])).not.toMatch(/typed|overhype|late|another/);
   });
 
   it("is told to the other tabs, once each; a tab opened since, or one that has acted on it, does nothing", async () => {

@@ -111,7 +111,7 @@ export function builtOnAnAiImage(i: Item): Item {
   sql(`UPDATE overhypes SET image_source = '{"type": "ai_picture", "aiImageId": 1}'::jsonb WHERE id = :'i'::int;`, { i: i.id });
   return i;
 }
-/** The item's fact goes off the site. An Overhype is then its maker's alone, with nothing to share or make; an Overhype's maker keeps Share, and nothing that needs the fact. */
+/** The item's fact goes off the site. An AI Image is then its maker's alone, with nothing to share or make; an Overhype's maker keeps Share, and nothing that needs the fact. */
 export function withdrawFact(i: Item): void {
   sql("UPDATE facts SET is_active = false WHERE id = :'f'::int;", { f: i.factId });
 }
