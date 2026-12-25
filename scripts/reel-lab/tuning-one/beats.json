@@ -60,5 +60,20 @@
   "by": "eye",
   "proof": 2.1,
   "reaction": 5.6
+ },
+ "g1-muse2-t3-arms": {
+  "by": "eye",
+  "proof": 1.9,
+  "reaction": 9.3
+ },
+ "g1-muse2-t3-jolt": {
+  "by": "eye",
+  "proof": 1.8,
+  "reaction": 9.3
+ },
+ "g1-muse2-t4-action": {
+  "by": "eye",
+  "proof": 2.2,
+  "reaction": 9.2
  }
 }

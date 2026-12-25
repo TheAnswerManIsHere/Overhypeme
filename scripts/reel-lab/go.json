@@ -1,7 +1,11 @@
 {
-  "words": "Let's start tuning a prompt for Muse and then once we're happy with it, I'd like to revisit that better prompt on FLUX 3.1. In fact, I'd like to see one or two of the prompts as they are now of FLUX please.",
+  "words": "Think of the facts as being clips from incredible action movies turned up to 11! ... I want lots of sound effects. I want intense music. ... I'll be curious to see how well you do with that considering how boring the test videos were.",
   "date": "2026-12-24",
   "earlier": [
+    {
+      "words": "Let's start tuning a prompt for Muse and then once we're happy with it, I'd like to revisit that better prompt on FLUX 3.1. In fact, I'd like to see one or two of the prompts as they are now of FLUX please.",
+      "date": "2026-12-24"
+    },
     {
       "words": "q1 run on all engines except MAGI which is very expensive and unlikely to be used or needed.",
       "date": "2026-12-24"

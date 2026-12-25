@@ -1021,19 +1021,31 @@ the file took 1,723 and 2,191 seconds of test time in two runs.
 moment before it, and that music brightens by itself. Fourteen healthy runs read
 1.58 to 3.43 times it, against a limit of 1.5, and one full run failed at 1.42.
 The star is now opened twice on the same picture, once untouched and once with a
-finger on it, and heard at the same musical moments. The finger must make it 1.6
+finger on it, and heard at the same musical moments. The finger must make it 1.9
 times as bright as the untouched run, and 1.5 times as bright as the moments
 before and after it in its own run, as before. Once let go, it may be at most 1.2
 times the untouched run.
 
-| What was tried | Finger down, against untouched | Let go, against untouched | Result |
+**It failed by chance once more** (2026-12-25, Issue #2344), on a healthy build at
+1.53 against a limit then of 1.6. The brightness was one short sample at each look,
+and a busy runner leaves long gaps between looks. It is now the brightest fifth of a
+second since the listening began, looked back for as the loudness already was, so a
+stalled page misses nothing. On a machine given two to three times the work it has
+processors for, 14 healthy runs read both ways:
+
+| | Finger down, against untouched | Let go, against untouched |
+|---|---|---|
+| Before: a sample at each look, 6 of 14 past a limit | 1.55 to 5.02 | 0.75 to 1.97 |
+| Now: looking back, none of 14 | 2.37 to 3.40 | 0.83 to 1.15 |
+
+| What was tried, on a quiet machine | Finger down, against untouched | Let go, against untouched | Result |
 |---|---|---|---|
-| Nothing broken | 2.1 to 2.4 times, in 20 measured runs | 0.98 to 1.01, in 8 | 12 of 12 pass |
-| Crackle removed | 1.0 | 1.0 | 3 of 3 fail |
-| Crackle at half strength | 1.4 | 1.0 | 3 of 3 fail |
-| Crackle that goes on after letting go | 2.2 | 2.5 | 3 of 3 fail |
-| Half a crackle left after letting go | 2.2 | 1.4 | 3 of 3 fail |
-| Crackle all the time | 1.0 | 1.0 | 3 of 3 fail |
+| Nothing broken | 2.44 to 2.46 times | 0.95 to 1.00 | passes |
+| Crackle removed | 1.0 | 1.0 | fails |
+| Crackle at half strength | 1.5 | 1.0 | fails |
+| Crackle that goes on after letting go | 2.5 | 2.6 | fails |
+| Half a crackle left after letting go | 2.4 | 1.3 to 1.4 | fails |
+| Crackle all the time | 1.0 | 1.0 | fails |
 
 | Tests | Faults they notice |
 |---|---|
@@ -1543,6 +1555,11 @@ tap that is ignored only while sound is on pass, so both stay.
 
 No limit is longer than it was. Two are shorter: "none is up" and "the line is
 gone".
+
+**One test needed more time** (2026-12-25, Issue #2355). "Asking about motion" draws
+some 640 frames one by one. In 34 CI runs it took 25 seconds to 2.4 minutes, 90
+seconds in the middle, and twice ran out of its 150 seconds on a healthy build. The
+whole test now has 300. Nothing it checks changed.
 
 ### Email links, `verifyLinkSignsIn`, `cancelEmailChange`, `newestEmailChangeLink` (2026-12-24): 31 tests stay as 29
 

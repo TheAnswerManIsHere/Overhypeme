@@ -66,11 +66,44 @@ how long each clip took to come back, and the key to the letters. **Do not open 
 quote `key.json` to David before he has scored the page.** The money is in
 `ledger.jsonl`.
 
-## Tuning Muse
+## The bake-off is closed
 
-David picked Muse Video 2 on 2026-12-24: the cheapest and the fastest, and level
-with the best on his scores. `tuned.mjs` holds the rewritten briefs and why each
-changed; `compare <clips folder> <new folder>` builds a page that sets them beside
-the first ones, named. FLUX 3.1 was sent two of the first prompts word for word,
-and gets the tuned ones once Muse's are settled. `tuning-one/` holds the beats and
-times of that batch.
+David chose Muse Video 2 on 2026-12-24 and ended all FLUX work the same evening:
+"We're sticking with Muse. The bake-off is complete." `tuned.mjs` holds the
+rewritten briefs and why each changed; `compare <clips folder> <new folder>`
+builds the page that sets Muse's clips side by side with their prompts.
+`tuning-one/` holds the beats and times of the clips sent after round one.
+
+## David's direction for the prompts (2026-12-24)
+
+The facts are "clips from incredible action movies turned up to 11". The first
+test clips were too tame: no music, locked cameras, ordinary bodies. What he
+directs: the setting in broad strokes, the three beats in words with no
+timestamps, what every character and animal does in each beat, what is
+exaggerated beyond normal, the sound and the music, and the camera's moves. An
+AI suggests; he edits. `TURNED_UP` in `tuned.mjs` is the first clip made that
+way.
+
+## What we learned about prompting Muse
+
+Each line rests on clips David scored, one take each, so it is a strong hint and
+not a law.
+
+- **Hands and feet stay where they belong.** Asking for daylight under the star's
+  palms had Muse peel the lawn off the background (2 of 5). Say what stays in
+  contact and that the ground is one solid piece.
+- **Say what stays still and what moves in the frame,** for anything impossible.
+- **Send a close crop of the face** when the star is small in the photo. With it 5
+  and 5, without it 4 and 4, on the same two prompts.
+- **Turn the star to the camera at the moment that matters.** The revolving door
+  went from a back view to a 5.
+- **One camera move a shot, with a reason.** Every first brief was locked off, and
+  David called several dull. Lock it only when the ground itself has to be seen
+  to move.
+- **Give the bystander something to do,** and say it plainly: "hair on end" read as
+  a glitch.
+- **Write in American English and name the accent.**
+- **Leave out anything that looks like a mistake,** such as the spilled coffee.
+- **Show the change, do not cut over it.** The cut version of the fitted sheet lost.
+- **Time each beat, and tie a spoken line to a second.** Muse cut within 0.06 s of
+  the times written and said the line word for word in every clip.

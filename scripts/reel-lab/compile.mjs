@@ -43,7 +43,7 @@ function parts(gag, star, engine, face) {
   const body = star === "cat" ? "face, fur and markings" : "face, hair and build";
   const bound = face
     ? `${s.name} is the ${s.noun} in ${engine.ref} and ${secondRef(engine)}. ${secondRef(engine)} is a close view of ${s.their} face: match that face exactly in every shot. Take ${s.their} hair and build from ${engine.ref}. Ignore the photos' clothes`
-    : `${s.name} is the ${s.noun} in ${engine.ref}. Take ${s.their} ${body} from that photo and keep them the same throughout. Ignore the photo's clothes`;
+    : `${s.name} is the ${s.noun} in ${engine.ref}. Take ${s.their} ${brief.physique ? "face and hair" : body} from that photo and keep them the same throughout. Ignore the photo's clothes`;
   return {
     brief, f, shots, cuts,
     bind: `${bound}, pose and background.${star === "cat" ? "" : ` Here ${s.name} wears ${f(brief.wardrobe)}.`}`,
@@ -51,12 +51,12 @@ function parts(gag, star, engine, face) {
       ? "One continuous take with no cuts."
       : `${shots.length} shots, with ${cuts.length === 1 ? "one hard cut" : "hard cuts"} at ${cuts.map((c) => `${num(c)} s`).join(" and ")} and nowhere else.`,
     camera: brief.camera.move === "locked" ? "The camera is locked off and does not move within a shot." : f(brief.camera.move),
-    look: "Live action, photorealistic, natural light, real time with no slow motion.",
+    look: `${brief.physique ? `${s.name} is ${f(brief.physique)}. ` : ""}Live action, photorealistic, ${brief.music ? "lit and shot like a big action movie" : "natural light"}, real time with no slow motion.`,
     cast: `Also present: ${brief.cast.map(f).join("; ")}.`,
-    sound: `Sound: ${brief.sounds.map(f).join("; ")}.`,
+    sound: `Sound: ${brief.sounds.map(f).join("; ")}.${brief.music ? ` Music: ${f(brief.music)}.` : ""}`,
     quiet: brief.speech.length === 0
-      ? "Nobody speaks. No voice-over. No music."
-      : "Nobody says any other words. No voice-over. No music.",
+      ? `Nobody speaks. No voice-over.${brief.music ? "" : " No music."}`
+      : `Nobody says any other words. No voice-over.${brief.music ? "" : " No music."}`,
     clean: "No subtitles and no on-screen text.",
     says: (beat, write = ({ from, who, voice, line }) => `At ${from} s ${who} says, in ${voice}: "${line}"`) => brief.speech
       .filter((sp) => sp.role === beat.role)
@@ -132,10 +132,13 @@ function lean(gag) {
   return { ...gag, brief: { ...gag.brief, sounds: gag.brief.sounds.slice(0, 1), setting: gag.brief.setting.split(",")[0] } };
 }
 
+/** Brief fields a gag may leave out: an exaggerated body for the star, and a score. */
+const OPTIONAL = ["physique", "music"];
+
 /** A steering variant: the brief with named fields replaced, so one thing changes and the rest stays. */
 export function vary(gag, patch) {
   for (const key of Object.keys(patch)) {
-    if (!(key in gag.brief)) throw new Error(`${gag.id}: a variant changes "${key}", which the brief does not have`);
+    if (!(key in gag.brief) && !OPTIONAL.includes(key)) throw new Error(`${gag.id}: a variant changes "${key}", which the brief does not have`);
   }
   return { ...gag, brief: { ...gag.brief, ...patch } };
 }

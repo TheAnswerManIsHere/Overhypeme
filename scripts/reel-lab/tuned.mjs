@@ -14,6 +14,8 @@
  */
 export const TUNED = {
   // "It kind of misses the idea of the Earth moving down": say what moves in the frame.
+  // This made it worse (David: "terrible"). Asking for daylight under the hands and
+  // toes had the engine peel the lawn off the background. See PUSHUPS below.
   g1: {
     camera: { framing: "Wide side view at ground height, STAR in full profile filling the middle of the frame", move: "locked" },
     cast: ["a jogger in a yellow top, one foot up on the bench, tying a shoe", "a small brown dog lying on the grass", "a paper coffee cup on the bench"],
@@ -133,5 +135,98 @@ export const TUNED = {
       { role: "reaction", at: [5.5, 8], see: "STAR slaps down a perfectly square, flat, crisp folded sheet beside the crumpled one and lifts both hands away. The second person, hair on end, looks at one, then at the other, mouth open." },
     ],
     sounds: ["a deep whoosh as the sheet billows", "quick whip-cracks of cotton", "one flat slap as the folded square lands on the bed"],
+  },
+};
+
+const STAGE = {
+  camera: { framing: "Wide side view at ground height, STAR in full profile on the left, the bench on the right", move: "locked" },
+  cast: ["a jogger in a yellow top, one foot up on the bench, tying a shoe", "a small brown dog lying on the grass", "a paper coffee cup on the bench"],
+  setting: "one solid, unbroken park lawn running back to a line of trees and a city skyline, at midday, a wooden bench standing on the grass",
+};
+
+/**
+ * Pushups again, two ways, both with hands and toes on the grass throughout: the
+ * two versions David liked had that, and the one he did not had lost it.
+ *
+ * `arms`: STAR's head stays level and the ground sinks by the length of the arms,
+ * which is all a pushup's arms can do, so nothing has to come apart.
+ * `jolt`: an ordinary pushup that jolts the Earth, told through what it does to
+ * everything loose. It is what the clip he scored 5 showed.
+ */
+export const PUSHUPS = {
+  arms: {
+    ...STAGE,
+    beats: [
+      { role: "setup", at: [0, 1.5], see: "STAR is at the bottom of a pushup, chest just above the grass, palms and toes flat on the lawn. The jogger ties the shoe on the bench." },
+      { role: "proof", at: [1.5, 5], see: "STAR's arms straighten, but {their} head and shoulders stay level in the frame: the push drives the whole park down by the length of {their} arms. Lawn, bench, trees and skyline sink together as one solid piece. STAR's palms and toes stay pressed flat on the grass the whole time, the body in one straight line from head to heels. The drop is so sudden that the jogger, the cup and the dog are left floating two feet above the bench and the grass for one held beat, then they drop back and land with a bump. STAR's arms bend and the park rises smoothly back up to {their} chest." },
+      { role: "build", at: [5, 8.5], see: "STAR's arms straighten again and the whole park drops again, palms and toes still flat on the grass. The jogger floats up off the bench, eyes wide, arms and legs paddling; coffee floats out of the cup as a round blob. They land with a bump, and the park rises back." },
+      { role: "reaction", at: [8.5, 12], see: "The jogger wraps both arms round the bench before the third push. The park drops again and the jogger rides down with the bench, legs flying up behind. The dog hops just before the drop and lands neatly on four feet. The park rises back. STAR carries on, face calm, lips moving as if counting, with no voice heard." },
+    ],
+    check: [
+      "STAR's palms and toes stay on the grass through all three pushes",
+      "The lawn stays one solid piece and is not separated from the trees and skyline behind it",
+      "The ground, bench and skyline drop when STAR's arms straighten",
+      "The jogger, the cup and the dog hang in the air for a beat on the first push, then land",
+      "There are three separate pushes",
+      "On the third push the jogger holds on to the bench",
+      "The camera does not move and there is no cut",
+      "Nobody speaks",
+    ],
+  },
+  jolt: {
+    ...STAGE,
+    beats: [
+      { role: "setup", at: [0, 1.5], see: "STAR is at the bottom of a pushup, chest just above the grass, palms and toes flat on the lawn. The jogger ties the shoe on the bench." },
+      { role: "proof", at: [1.5, 5], see: "STAR pushes hard, palms and toes flat on the grass, and the whole Earth jolts downward under the push with a deep boom. The lawn, the bench, the trees and the skyline all jerk a foot lower in the frame together, then spring back up, and everything loose is left behind: the jogger, the dog and the cup hang two feet up in the air, daylight beneath each, for one held beat. Then they drop back onto the bench and the grass and land with a bump. STAR lowers {themself} for the next one." },
+      { role: "build", at: [5, 8.5], see: "STAR pushes again, and the Earth jolts down again with a second boom. The jogger hangs in the air, eyes wide, arms and legs paddling; coffee floats out of the cup as a round blob. They land with a bump. STAR lowers {themself} again." },
+      { role: "reaction", at: [8.5, 12], see: "The jogger wraps both arms round the bench before the third push. The Earth jolts down a third time: the jogger's legs fly up behind but the arms hold on. The dog hops just before the jolt and lands neatly on four feet. STAR carries on, face calm, lips moving as if counting, with no voice heard." },
+    ],
+    check: [
+      "STAR's palms and toes stay on the grass through all three pushes",
+      "The lawn stays one solid piece and is not separated from the trees and skyline behind it",
+      "The ground jolts downward on each push",
+      "The jogger, the cup and the dog hang in the air for a beat on the first push, then land",
+      "There are three separate pushes",
+      "On the third push the jogger holds on to the bench",
+      "The camera does not move and there is no cut",
+      "Nobody speaks",
+    ],
+  },
+};
+
+/**
+ * Pushups as David directed it on 2026-12-24: "clips from incredible action
+ * movies turned up to 11". An exaggerated body, the push shown by shockwaves in
+ * the ground, a camera that never sits still, loud effects and a score. Every
+ * earlier brief had forbidden music and locked the camera, which was my reading
+ * of the first notes and not his wish.
+ */
+export const TURNED_UP = {
+  g1: {
+    setting: "a city park at golden hour, low sun flaring through the trees, a skyline behind, a wooden bench on the lawn",
+    physique: "enormously muscular, with huge shoulders and arms that strain the T-shirt, built like an action-movie hero",
+    cast: ["a woman jogger in a yellow top sitting on the bench with a paper cup of coffee", "a small brown dog dozing on the grass by the bench"],
+    camera: { framing: "Low angle at grass level, close in front of STAR, the bench and the skyline behind", move: "The camera never sits still: it starts low at grass level in front of STAR, pushes in fast on the first push, shakes hard with every impact, and sweeps round to the bench for the ending." },
+    beats: [
+      { role: "setup", at: [0, 2], see: "STAR is at the bottom of a pushup, palms flat on the grass, muscles coiled, eyes locked on the ground. Behind, the jogger sips coffee on the bench and the dog dozes." },
+      { role: "proof", at: [2, 6], see: "STAR drives both palms into the ground and the Earth itself is punched downward. A shockwave ring rips outward through the lawn from under {their} hands, the turf ripples like water, cracks spiderweb across the grass, dirt and blades of grass blast into the air, the trees whip and the skyline lurches. The bench bucks, and the jogger, the coffee and the dog are thrown two feet into the air and crash back down. STAR's palms and toes never leave the ground." },
+      { role: "build", at: [6, 9], see: "STAR lowers and drives down again, harder. A bigger shockwave tears across the park and a shallow crater opens under {their} hands. The jogger throws both arms round the bench and clings to it for dear life, legs flying out behind; the coffee erupts out of the cup; the dog scrabbles on the shaking ground." },
+      { role: "reaction", at: [9, 12], see: "The camera sweeps round to the bench. The jogger, hair blown wild, is wrapped round the bench with arms and legs, staring at STAR. The dog stands braced with all four paws wide and barks once. Behind them STAR calmly goes down for another one, and the ground booms again." },
+    ],
+    sounds: ["a huge sub-bass boom on every push", "earth cracking and splitting", "dirt and debris pattering down", "distant car alarms going off", "one dog bark"],
+    music: "a driving, intense orchestral action-movie score, pounding drums and brass, building through the whole clip and hitting hard on every push",
+    counts: [],
+    classes: ["repetition", "animal", "liquid"],
+    check: [
+      "STAR is far more muscular than an ordinary person",
+      "A shockwave spreads through the ground from STAR's hands on each push",
+      "The ground cracks and dirt flies",
+      "The jogger, the coffee and the dog are thrown into the air on the first push",
+      "The jogger clings to the bench",
+      "The dog reacts",
+      "The camera moves through the clip and ends on the bench",
+      "There is loud action-movie music",
+      "Nobody speaks",
+    ],
   },
 };
