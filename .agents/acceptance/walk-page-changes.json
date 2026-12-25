@@ -34,6 +34,10 @@
         {
           "file": "artifacts/overhype-me/e2e/acceptance/walkPageChanges.spec.ts",
           "title": "a hashtag tapped on a card or named in a link filters the facts, shows under the filter and clears there"
+        },
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/walkPageChanges.spec.ts",
+          "title": "a chosen hashtag can be read right under the filter box and clears at a touch, on a phone, a phone held sideways and a computer"
         }
       ]
     },
