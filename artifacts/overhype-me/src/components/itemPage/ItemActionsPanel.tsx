@@ -12,6 +12,7 @@ import { MakeYourOwnButton } from "@/components/loop/MakeYourOwnButton";
 import { VisibilityToggle } from "@/components/meme-builder/parts/VisibilityToggle";
 import type { VisibilityCopy } from "@/components/meme-builder/copy";
 import { DeleteConfirmDialog } from "@/components/ui/DeleteConfirmDialog";
+import { MainButtons } from "@/components/layout/MainButtons";
 import type { ItemActions } from "./itemActions";
 
 /** The outlined large button's look, for the one next step that is a link. */
@@ -80,9 +81,10 @@ export function ItemActionsPanel({ prefix, actions, makeHref, onShare, onMakePub
       </PausedWhenReadOnly>
     );
     primary = actions.signUpLine ? (
-      <div className="space-y-3 rounded-[16px] border border-primary/40 bg-card p-4" data-testid={`${prefix}-sign-up`}>
+      // A card with its line beside the picture; pinned on a phone, the button alone, the line staying in the page (below).
+      <div className="contents md:block md:space-y-3 md:rounded-[16px] md:border md:border-primary/40 md:bg-card md:p-4" data-testid={`${prefix}-sign-up`}>
         {make}
-        <p className="text-center text-sm leading-snug text-muted-foreground">{FREE_SIGN_UP_LINE}</p>
+        <p className="hidden text-center text-sm leading-snug text-muted-foreground md:block">{FREE_SIGN_UP_LINE}</p>
       </div>
     ) : make;
   }
@@ -108,9 +110,10 @@ export function ItemActionsPanel({ prefix, actions, makeHref, onShare, onMakePub
   }
 
   return (
-    <div className="space-y-3">
-      {primary}
-      {next}
+    // Beside the picture its parts belong to the column itself, whose whole height the buttons may travel.
+    <div className="flex flex-col gap-3 md:contents">
+      {actions.primary === "retained" ? primary : <MainButtons place="beside">{primary}{next}</MainButtons>}
+      {actions.signUpLine && <p className="text-center text-sm leading-snug text-muted-foreground md:hidden">{FREE_SIGN_UP_LINE}</p>}
       {actions.makerExtras && maker && <MakerExtras prefix={prefix} busy={busy} visibilitySwitch={actions.visibilitySwitch} {...maker} />}
     </div>
   );
@@ -119,7 +122,7 @@ export function ItemActionsPanel({ prefix, actions, makeHref, onShare, onMakePub
 function MakerExtras({ prefix, busy, visibilitySwitch, whatNow, onDownload, isPublic, canMakePrivate, onSetPublic, onRequestUpgrade, visibilityCopy, onDelete, moreControls }: MakerControls & { prefix: "meme" | "overhype"; busy: boolean; visibilitySwitch: boolean }) {
   const [confirming, setConfirming] = useState(false);
   return (
-    <div className="space-y-4 pt-2" data-testid={`${prefix}-owner`}>
+    <div className="space-y-4 pt-2 md:pt-0" data-testid={`${prefix}-owner`}>
       <section className="space-y-1 rounded-md border border-white/10 bg-white/5 p-4 text-sm" aria-labelledby={`${prefix}-what-now`} data-testid={`${prefix}-what-now`}>
         <h2 id={`${prefix}-what-now`} className="font-display text-lg uppercase tracking-wide">What now?</h2>
         <ul className="list-disc space-y-1 pl-5">

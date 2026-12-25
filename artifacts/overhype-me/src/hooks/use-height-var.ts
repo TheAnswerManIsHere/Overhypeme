@@ -15,7 +15,8 @@ export function useHeightVar(name: `--${string}`): (el: HTMLElement | null) => v
     const write = () => root.style.setProperty(name, `${el.offsetHeight}px`);
     write();
     const sizes = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(write);
-    sizes?.observe(el);
+    // The whole box, so a change of padding alone is seen too.
+    sizes?.observe(el, { box: "border-box" });
     stop.current = () => { sizes?.disconnect(); root.style.removeProperty(name); };
   }, [name]);
 }

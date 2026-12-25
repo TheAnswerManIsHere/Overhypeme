@@ -236,14 +236,16 @@ How it runs here:
   (the same launcher on a database made for the fake Stripe, with an account
   that takes payments, webhooks a spec can hold back, and captured mail),
   `acceptance-celebration` (the purchase job's server again, for the purchase
-  celebration's tests, which draw every WebGL frame on the CPU) or
+  celebration's tests, which draw every WebGL frame on the CPU),
+  `acceptance-buttons` (the production-mode stack on a runner of its own, for
+  the main buttons' tests, which open each page at up to seven screen sizes) or
   `acceptance-auth` (the production-mode stack, whose captured mail gives a
   spec the real emailed links, and whose database is `E2E_DATABASE_URL`, so a
   spec can make a real sign-in old), and import `test` and `obligation` from the
   fixture. The drawing show's job runs on three shards of its
   own (`acceptance-drawing-show-1` to `-3`), and two each run the spending job
   (`acceptance-spend-1` and `-2`), the purchase job (`acceptance-purchase-1`
-  and `-2`) and the celebration job (`acceptance-celebration-1` and `-2`), each half with its own server and database; `acceptance` and
+  and `-2`) and the celebration job (`acceptance-celebration-1` and `-2`), each half with its own server and database; the main buttons' job has one; `acceptance` and
   `acceptance-auth` run in the acceptance shard. All report into the one
   artifact, each test once. The production-mode stack keeps its real limits: ten sign-ups
   an hour from one address, nine of them used by the email-change specs, so a

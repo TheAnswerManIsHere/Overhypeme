@@ -10,6 +10,7 @@ import { useAuth } from "@workspace/replit-auth-web";
 import { Mail, X, CheckCircle, Loader2 } from "lucide-react";
 import { resendVerification } from "@/lib/resendVerification";
 import { PausedWhenReadOnly } from "@/components/PausedWhenReadOnly";
+import { useHeightVar } from "@/hooks/use-height-var";
 
 function EmailVerificationBanner() {
   const { isAuthenticated, isLoading: authLoading } = useAuth();
@@ -88,6 +89,9 @@ function EmailVerificationBanner() {
 }
 
 export function Layout({ children }: { children: React.ReactNode }) {
+  // What follows the page's own content: an item page keeps its buttons in view over it (ItemPageFrame.tsx).
+  const ad = useHeightVar("--page-ad-h");
+  const foot = useHeightVar("--page-footer-h");
   return (
     <>
       <Navbar />
@@ -99,12 +103,12 @@ export function Layout({ children }: { children: React.ReactNode }) {
         {children}
       </main>
       {/* Leaderboard ad above footer — hidden on mobile (tab bar) */}
-      <div className="hidden md:block w-full max-w-7xl mx-auto px-4 py-4">
+      <div ref={ad} className="hidden md:block w-full max-w-7xl mx-auto px-4 py-4">
         <AdSlot slot={import.meta.env.VITE_ADSENSE_SLOT_LEADERBOARD ?? "0987654321"} format="horizontal" />
       </div>
       {/* Every page and screen size: the legal links must be reachable on a phone
           (launch Phase 14). pb-24 on mobile clears the fixed tab bar. */}
-      <footer className="w-full bg-black border-t border-border pt-10 pb-24 md:py-12 mt-auto">
+      <footer ref={foot} className="w-full bg-black border-t border-border pt-10 pb-24 md:py-12 mt-auto">
         <div className="max-w-7xl mx-auto px-4 text-center">
           <div className="hidden md:block font-display text-4xl text-muted-foreground/70 mb-4 uppercase tracking-widest">Overhype.me</div>
           <p className="hidden md:block text-muted-foreground text-sm max-w-md mx-auto">

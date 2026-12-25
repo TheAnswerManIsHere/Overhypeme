@@ -57,6 +57,10 @@
       "runs": "build.yml, E2E Smoke (acceptance): the production-mode stack (5174/8081), mail captured to a directory; its reports join the acceptance job's in the acceptance-results artifact",
       "ci": true
     },
+    "acceptance-buttons": {
+      "runs": "build.yml, E2E Smoke (acceptance-buttons): the production-mode stack (5174/8081), on a runner of its own; its report joins the acceptance job's in the acceptance-results artifact",
+      "ci": true
+    },
     "acceptance-spend": {
       "runs": "build.yml, E2E Smoke (acceptance-spend-1 and -2), split test by test: the acceptance launcher's serve mode with the AI spending controls (5180/8090); its reports join the acceptance job's in the acceptance-results artifact",
       "ci": true
@@ -121,21 +125,21 @@
       "lane": "parallel",
       "reason": "Each test makes its own accounts, facts, memes and Overhypes in the stack's database and changes nothing else.",
       "jobs": [
-        "acceptance-auth"
+        "acceptance-buttons"
       ]
     },
     "acceptance/buttonsInViewLists.spec.ts": {
       "lane": "parallel",
       "reason": "Each test makes its own accounts, facts, memes and Overhypes in the stack's database and changes nothing else.",
       "jobs": [
-        "acceptance-auth"
+        "acceptance-buttons"
       ]
     },
     "acceptance/buttonsInViewScreens.spec.ts": {
       "lane": "parallel",
       "reason": "Each test makes its own accounts, facts, memes and Overhypes in the stack's database and changes nothing else.",
       "jobs": [
-        "acceptance-auth"
+        "acceptance-buttons"
       ]
     },
     "acceptance/cancelEmailChange.spec.ts": {
