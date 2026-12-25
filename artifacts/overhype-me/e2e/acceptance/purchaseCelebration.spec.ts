@@ -11,7 +11,7 @@ import {
   newBrowser, newPhoto, confirmPhoto, offerSomeoneElse, onScreen, OTHER_FACT, payAtTheBank, returnUrlOf, signInHere, SOON, sql, takeOffer, tells, useUpUploads, type Person, type Purchase,
 } from "./purchaseKit";
 import {
-  answerTilt, apart, askedForTilt, buyer, buyFrom, celebrating, contexts, drawingLoud, FIVE, gone, heard, heardAfter, lean, leaveBy, listen, loud, none, noneUp, onPhone, payUntouched, picture, silent, stayed, step, upFor,
+  answerTilt, apart, askedForTilt, buyer, buyFrom, celebrating, contexts, drawingLoud, drawnAt, FIVE, gone, heard, heardAfter, lean, leaveBy, listen, loud, none, noneUp, onPhone, payUntouched, picture, silent, stayed, step, upFor,
 } from "./purchaseCelebrationKit";
 import { boxOf } from "../helpers/box";
 import type { Page } from "@playwright/test";
@@ -415,18 +415,13 @@ test("a device that cannot keep up is given less to draw, then the still, and it
   await page.goto(searched);
   await obligation("PI-9", async () => {
     await buyFrom(page, null, "monthly");
-    const widths = new Set<number>();
     const length = await lasted(page, async (since) => {
-      while (since() < 9_000) {
-        const w = await celebration(page).locator("canvas").evaluateAll((c) => (c[0] as HTMLCanvasElement | undefined)?.width ?? 0);
-        widths.add(w);
-        if (w === 0) break;
-        await page.waitForTimeout(150);
-      }
+      await expect.poll(async () => (await drawnAt(page)).at(-1), { message: "the still, within nine seconds", timeout: Math.max(1, 9_000 - since()), intervals: [150] }).toBe(0);
       await expect(celebration(page).getByText("LEGENDARY", { exact: true })).toBeVisible();
     });
-    expect(widths.size, `lighter in turn, then the still: ${[...widths].join(", ")}`).toBeGreaterThan(2);
-    expect([...widths]).toEqual([...widths].sort((a, b) => b - a));
+    const widths = await drawnAt(page);
+    expect(new Set(widths).size, `lighter in turn, then the still: ${widths.join(", ")}`).toBeGreaterThan(2);
+    expect(widths).toEqual([...widths].sort((a, b) => b - a));
     expect(length).toBeGreaterThan(11); expect(length).toBeLessThan(14.5);
   });
 });

@@ -30,21 +30,25 @@ export interface Phone {
   reducedMotion?: boolean;
 }
 
-interface Kit { step: (frames: number) => void; contexts: number; loud: (recordings?: boolean) => number; asked: number; answer: () => void; allowed: boolean; shown: number; stayed: number; heardAfter: number | null }
+interface Kit { step: (frames: number) => void; contexts: number; loud: (recordings?: boolean) => number; asked: number; answer: () => void; allowed: boolean; shown: number; stayed: number; heardAfter: number | null; widths: number[] }
 type KitWindow = Window & { __celebrationKit: Kit };
 
 function install(o: Phone): void {
-  const kit: Kit = { step: () => {}, contexts: 0, loud: () => 0, asked: 0, answer: () => {}, allowed: !o.soundNeedsTouch, shown: 0, stayed: 0, heardAfter: null };
+  const kit: Kit = { step: () => {}, contexts: 0, loud: () => 0, asked: 0, answer: () => {}, allowed: !o.soundNeedsTouch, shown: 0, stayed: 0, heardAfter: null, widths: [] };
   (window as unknown as KitWindow).__celebrationKit = kit;
 
   // When the celebration now up appeared, and how long the last one stayed, by the page's own clock.
   new MutationObserver(() => {
-    const up = document.querySelector("[data-celebration]") !== null;
+    const now = document.querySelector("[data-celebration]"), up = now !== null;
+    if (up && kit.shown === 0) kit.widths = [];
+    // Every size its picture is drawn at, as it changes; none once the still has taken its place.
+    const canvas = now?.querySelector("canvas"), width = canvas ? (canvas.hasAttribute("width") ? canvas.width : undefined) : kit.widths.length > 0 && up ? 0 : undefined;
+    if (width !== undefined && width !== kit.widths.at(-1)) kit.widths.push(width);
     if (up === kit.shown > 0) return;
     if (!up) kit.stayed = performance.now() - kit.shown;
     kit.shown = up ? performance.now() : 0;
     if (up) kit.heardAfter = null;
-  }).observe(document, { subtree: true, childList: true });
+  }).observe(document, { subtree: true, childList: true, attributes: true, attributeFilter: ["width"] });
 
   if (o.noWebgl) {
     const real = HTMLCanvasElement.prototype.getContext as (this: HTMLCanvasElement, type: string, ...rest: unknown[]) => unknown;
@@ -191,6 +195,8 @@ export async function celebrating(page: Page): Promise<string> {
 /** How long the celebration has been up, in milliseconds, however late the test noticed it. */
 export const upFor = (page: Page): Promise<number> => page.evaluate(() => performance.now() - (window as unknown as KitWindow).__celebrationKit.shown);
 /** How long the one that has just gone was up, in milliseconds. */
+/** The sizes the last celebration was drawn at, in turn, kept by the page itself: a test asking now and then can miss one. 0 is the still. */
+export const drawnAt = (page: Page): Promise<number[]> => page.evaluate(() => (window as unknown as KitWindow).__celebrationKit.widths);
 export const stayed = (page: Page): Promise<number> => page.evaluate(() => (window as unknown as KitWindow).__celebrationKit.stayed);
 /** How long after it appeared this one was first heard, in milliseconds. */
 export async function heardAfter(page: Page): Promise<number> {

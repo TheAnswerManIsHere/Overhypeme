@@ -1376,6 +1376,11 @@ speed.
 - **The page beneath not moving** was tried by turning the wheel down at the
   foot of the page, where nothing can move. It is turned both ways.
 
+**One test failed by chance.** "A device that cannot keep up" looked at the size
+of the picture now and then, and on a slow machine the lighter sizes had come and
+gone before its first look (CI, 2026-12-24: "176, 0"). The page itself keeps
+every size now, in turn.
+
 **What nothing noticed, and one does now:**
 
 - The sound the Buy press starts, which is all an iPhone lets a celebration
