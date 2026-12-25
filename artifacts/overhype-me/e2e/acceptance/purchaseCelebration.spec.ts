@@ -54,8 +54,10 @@ async function stillHalfMadeForSam(page: Page): Promise<void> {
   await expect(id(page, "ai-picture-someone-pronouns")).toHaveValue("she/her");
   await expect(id(page, "aspect-square")).toHaveAttribute("aria-checked", "true");
 }
+/** These words with their own capitals: Playwright finds a plain string whatever its capitals are. */
+const asWritten = (words: string | RegExp) => typeof words === "string" ? new RegExp(words.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/ /g, "\\s+")) : words;
 /** How many lines of the celebration say this and can be seen: text the page holds but hides, or keeps for a screen reader alone, is not said to the buyer. */
-const linesSaying = (page: Page, words: string | RegExp) => celebration(page).getByText(words)
+const linesSaying = (page: Page, words: string | RegExp) => celebration(page).getByText(asWritten(words))
   .evaluateAll((els) => els.filter((el) => el.checkVisibility({ opacityProperty: true, visibilityProperty: true }) && el.getBoundingClientRect().width > 40).length);
 const says = (page: Page, words: string | RegExp) => expect.poll(() => linesSaying(page, words), { message: `the celebration says ${words}, where it can be seen`, ...SOON }).toBeGreaterThan(0);
 const names = (page: Page) => says(page, "Casey Tester");
@@ -124,7 +126,7 @@ test("Pricing opened on its own celebrates over Pricing for a pack and over Prof
     await says(page, "10 Hy added");
     await names(page);
     await leaveBy(page).click();
-    await obligation("MNC-5", () => expect(id(page, "credit-pack-confirmed").filter({ hasText: "10 Hy added", visible: true }), "on screen, with what was added").toHaveCount(1, SOON));
+    await obligation("MNC-5", () => expect(id(page, "credit-pack-confirmed").filter({ hasText: asWritten("10 Hy added"), visible: true }), "on screen, with what was added").toHaveCount(1, SOON));
     await page.goto("/pricing");
     await choose(page, "monthly");
     await payUntouched(page);
