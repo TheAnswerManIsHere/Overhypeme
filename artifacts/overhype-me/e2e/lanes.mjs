@@ -10,7 +10,10 @@
  * - the reason, in words;
  * - the jobs that run it. A job is one CI step's selection, run by
  *   `run-job.mjs <job>` (the `e2e:*` scripts in package.json); a spec may be in
- *   several jobs (the enforced-CSP job repeats journeys from others).
+ *   several jobs where the runs prove different things (`routeLoadSmoke` once
+ *   caught a fault only Vite had, so it runs there and on the built site);
+ * - for a spec added since 2026-12-25, `browserBecause`: one sentence saying
+ *   what a cheaper test could not show, or that it only makes requests.
  *
  * playwright.config.ts builds its two projects from the same file, CI's
  * selection is derived from it, and `scripts/check-e2e-lanes.mjs` fails when a
@@ -25,7 +28,7 @@ export const E2E_DIR = path.dirname(fileURLToPath(import.meta.url));
 export const LANES_FILE = path.join(E2E_DIR, "lanes.json");
 export const LANES = /** @type {const} */ (["parallel", "serial"]);
 
-/** @typedef {{ lane: "parallel" | "serial", reason: string, jobs: string[] }} SpecEntry */
+/** @typedef {{ lane: "parallel" | "serial", reason: string, jobs: string[], browserBecause?: string }} SpecEntry */
 /** @typedef {{ runs: string, ci: boolean }} JobEntry */
 /** @typedef {{ jobs: Record<string, JobEntry>, specs: Record<string, SpecEntry> }} Lanes */
 
@@ -76,13 +79,14 @@ export function specFilter(rel) {
 /**
  * Everything wrong with the classification, as sentences (empty when sound):
  * a spec on disk with no entry, an entry with no file, a lane outside the two,
- * a missing reason, a spec in no job or an undeclared one, and a CI job that
- * no package script runs or that the workflow never runs.
+ * a missing reason, a spec in no job or an undeclared one, a spec outside
+ * `before` that does not say why it needs a browser, and a CI job that no
+ * package script runs or that the workflow never runs.
  *
  * @param {Lanes} lanes
- * @param {{ files: string[], scripts: Record<string, string>, workflow: string }} world
+ * @param {{ files: string[], scripts: Record<string, string>, workflow: string, before: string[] }} world
  */
-export function problems(lanes, { files, scripts, workflow }) {
+export function problems(lanes, { files, scripts, workflow, before }) {
   /** @type {string[]} */
   const out = [];
   const listed = new Set(Object.keys(lanes.specs));
@@ -92,9 +96,13 @@ export function problems(lanes, { files, scripts, workflow }) {
     if (!onDisk.has(f)) out.push(`${f} is listed in e2e/lanes.json but is not a spec file on disk`);
     if (!LANES.includes(e.lane)) out.push(`${f}: lane ${JSON.stringify(e.lane)} is neither "parallel" nor "serial"`);
     if (typeof e.reason !== "string" || e.reason.trim().length < 10) out.push(`${f}: give the reason for its lane in words`);
+    if (!before.includes(f) && (typeof e.browserBecause !== "string" || e.browserBecause.trim().length < 20)) {
+      out.push(`${f}: say in "browserBecause" what a cheaper test could not show, or that it only makes requests (docs/tests/TESTING.md)`);
+    }
     if (!Array.isArray(e.jobs) || e.jobs.length === 0) out.push(`${f} is in no job, so nothing would run it`);
     for (const j of e.jobs ?? []) if (!(j in lanes.jobs)) out.push(`${f}: job ${JSON.stringify(j)} is not declared under "jobs"`);
   }
+  for (const f of before) if (!onDisk.has(f)) out.push(`${f} is gone: take it off the list of specs older than "browserBecause"`);
   for (const [j, def] of Object.entries(lanes.jobs)) {
     if (!Object.values(lanes.specs).some((e) => e.jobs?.includes(j))) out.push(`job ${j} runs no spec`);
     if (typeof def.runs !== "string" || !def.runs.trim()) out.push(`job ${j}: say where it runs`);

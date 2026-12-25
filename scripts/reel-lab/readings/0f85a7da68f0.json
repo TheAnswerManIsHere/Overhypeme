@@ -1,0 +1,38 @@
+{
+  "gag": "g1",
+  "account": "WHO AND WHAT: Alex (face, hair and build from the photo) in a plain grey T-shirt and dark shorts; a jogger in a yellow top with one foot up on a wooden bench, tying a shoe; a small brown dog lying on the grass; a paper coffee cup on the bench. An unbroken park lawn runs back to trees and a city skyline, midday, photorealistic, natural light, real time.\n\nCAMERA: One continuous locked-off wide side view from ground height. No cuts, pans or zooms. Alex is in full profile on the left, the bench on the right.\n\n0 to 1.5 s: Alex holds the bottom of a pushup, chest just above the grass, palms and toes flat on the lawn. The jogger stands on one foot, the other on the bench, hands at the shoe. The dog lies still and the cup sits on the bench.\n\n1.5 to 5 s: Alex's arms straighten, but his head and shoulders stay at the same height on screen. Instead the whole world sinks by an arm's length: lawn, bench, trees and skyline go down together like one rigid slab or backdrop. His palms and toes ride down with the grass, still flat on it, hands under his shoulders, body straight from head to heels and now sloping down towards the feet. The drop is sudden, so the jogger, cup and dog are left hanging about two feet above the bench and grass for a beat, then fall and land with a bump. Then Alex's arms bend, his hands and toes come back up with the ground, and the park rises smoothly to his chest.\n\n5 to 8.5 s: His arms straighten again and the park drops again, hands and toes still planted. The jogger floats up off the bench, wide-eyed, arms and legs paddling like a swimmer. Coffee leaves the cup as a round brown blob. They land with a bump, his arms bend and the park rises.\n\n8.5 to 12 s: Before the third push the jogger wraps both arms round the bench. The park drops and the jogger goes down with the bench, legs flipping up behind. The dog hops just before the drop and lands neatly on all four paws. The park rises back. Alex carries on, calm-faced, lips moving as if counting, silently. It ends with him still doing pushups and the park back at chest level.\n\nSOUND: A deep ground thud on each of the three drops, the cup and shoes landing just after each, quiet birdsong. No speech, voice-over or music. No subtitles or on-screen text.\n\nUnclear: With a ground-height camera, a ground that sinks by a whole arm's length could push the grass, his hands and his feet out of the bottom of the frame, and the prompt does not say what shows below or around the sinking park (it could read as a sliding backdrop, a lift-like platform, or the camera tilting up).\nUnclear: \"His head and shoulders stay level while the park moves\" can easily be drawn as an ordinary pushup with Alex rising, since on screen the two differ only in what is held still.\nUnclear: The jogger is \"left floating two feet above the bench and the grass\" while standing with one foot on each, so it could be the whole body hovering above both or each foot lifted off its own support in an odd split pose; \"the shoes landing\" does not say whether the shoes come off.\nUnclear: In the second push the jogger \"floats up off the bench\" as if rising under their own buoyancy, whereas the first time they are left behind by the falling ground; it could be drawn as weightlessness instead of a fall.\nUnclear: The dog \"hops just before the drop and lands neatly\", which could mean it lands before, during or after the park's drop, and it is not said whether the cup floats on the third push.",
+  "marks": [
+    {
+      "statement": "Alex's palms and toes stay on the grass through all three pushes",
+      "mark": "yes"
+    },
+    {
+      "statement": "The lawn stays one solid piece and is not separated from the trees and skyline behind it",
+      "mark": "yes"
+    },
+    {
+      "statement": "The ground, bench and skyline drop when Alex's arms straighten",
+      "mark": "yes"
+    },
+    {
+      "statement": "The jogger, the cup and the dog hang in the air for a beat on the first push, then land",
+      "mark": "yes"
+    },
+    {
+      "statement": "There are three separate pushes",
+      "mark": "yes"
+    },
+    {
+      "statement": "On the third push the jogger holds on to the bench",
+      "mark": "yes"
+    },
+    {
+      "statement": "The camera does not move and there is no cut",
+      "mark": "yes"
+    },
+    {
+      "statement": "Nobody speaks",
+      "mark": "yes"
+    }
+  ]
+}

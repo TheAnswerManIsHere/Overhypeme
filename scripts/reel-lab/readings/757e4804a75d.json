@@ -1,0 +1,30 @@
+{
+  "gag": "g7",
+  "account": "Three shots, about 8 seconds, hard cuts at 2 s and 5.5 s, live action, real time; the camera creeps slowly closer in each. An American home kitchen counter in soft daylight with one wooden cutting board. Present: Alex (the woman from the reference photo, plain linen apron over white T-shirt), one whole brown onion with a small face (two eyes and a mouth), and a kitchen knife.\n0-2 s: Medium view across the counter, Alex facing camera, onion below, both in frame. She lifts the knife from the board and looks down at the onion. Its eyes travel up the blade to her face and widen.\n2-5.5 s: Hard cut to a close view of the onion on the board, Alex's still hand beside it holding the knife. Its lower lip wobbles, eyes fill, then it sobs, shaking, tears running down its skin and pooling on the board. The knife hand does not move.\n5.5-8 s: Hard cut to a medium close view of Alex's face, evenly lit, onion in the lower foreground. Dry-eyed and unimpressed, she slowly raises one eyebrow. The onion gives one last sniff. Ends.\nSound: a tiny wet sniffle from the onion, small drops landing on wood, quiet kitchen room tone. Nobody speaks, no voice-over, no music, no subtitles or on-screen text.\nNo \"Unclear:\" points of consequence.",
+  "marks": [
+    {
+      "statement": "There is one onion and it has a face with two eyes and a mouth",
+      "mark": "yes"
+    },
+    {
+      "statement": "The onion looks up at Alex",
+      "mark": "yes"
+    },
+    {
+      "statement": "Tears roll down the onion and pool on the board",
+      "mark": "yes"
+    },
+    {
+      "statement": "The knife never cuts the onion",
+      "mark": "yes"
+    },
+    {
+      "statement": "Alex's eyes stay dry and one eyebrow goes up",
+      "mark": "yes"
+    },
+    {
+      "statement": "Nobody speaks, the onion included",
+      "mark": "yes"
+    }
+  ]
+}

@@ -40,9 +40,9 @@ nav a{flex:none;padding:10px 12px;color:var(--ink)}
 :focus-visible{outline:3px solid var(--hot);outline-offset:2px}
 ${css}</style></head><body>`;
 
-export function viewingPage(gags, { standIns }) {
+export function viewingPage(gags, { standIns, blind = true }) {
   const data = JSON.stringify(gags).replace(/</g, "\\u003c");
-  return `${HEAD("Reel blind viewing", "A blind viewing page for short video clips. For each gag, clips A, B, C and so on play side by side, lined up at the setup, the proof shot or the reaction, and the viewer scores each one. Dark screening-room look.", `
+  return `${HEAD(blind ? "Reel blind viewing" : "Reel side by side", !blind ? "A viewing page for short video clips. For each gag, the first version and the later ones play side by side, named, and the viewer scores each one. Dark screening-room look." : "A blind viewing page for short video clips. For each gag, clips A, B, C and so on play side by side, lined up at the setup, the proof shot or the reaction, and the viewer scores each one. Dark screening-room look.", `
 :root{color-scheme:dark;--bg:#121110;--ink:#f3efe8;--soft:#b9b1a4;--line:#38342f;--panel:#1e1c1a;--hot:#ff7a3d}
 .soft{color:var(--soft)}.note{background:var(--hot);color:#1a0d05;padding:12px max(4vw,16px);font-weight:600}
 .bar{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0}
@@ -52,10 +52,10 @@ button[aria-pressed=true]{background:var(--hot);border-color:var(--hot);color:#1
 article{background:var(--panel);border-radius:10px;overflow:hidden}video{display:block;width:100%;background:#000;aspect-ratio:16/9}.tall video{aspect-ratio:9/16}
 .stills{display:grid;grid-template-columns:repeat(3,1fr);gap:2px;margin:2px 0 0}.stills figure{margin:0}.stills img{display:block;width:100%}.stills figcaption{font-size:13px;color:var(--soft);padding:4px 6px}
 .score{padding:10px 12px 14px}.score .bar{margin:6px 0;gap:4px}.score button{padding:0;width:44px}h3{margin:0;font-size:22px}
-textarea{width:100%;min-height:52px;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:8px;font:inherit}
+summary{min-height:44px;padding-top:10px;cursor:pointer}details pre{font:14px/1.5 system-ui,sans-serif;background:var(--bg);margin:0}textarea{width:100%;min-height:52px;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:8px;font:inherit}
 pre{white-space:pre-wrap;background:var(--panel);padding:14px;border-radius:8px}`)}
 ${standIns ? '<div class="note">Dry run: these are stand-in shapes made on this computer. No engine drew them, and there is nothing to score.</div>' : ""}
-<header><h1>Which one is funniest?</h1><p class="soft">Same gag, different engines, names hidden. Line the clips up at the setup, the proof shot or the reaction, then score each from 1 (does not work) to 5 (would share it). Letters are shuffled again for each gag, so A can be a different engine every time.</p></header>
+<header>${blind ? "" : `<h1>Muse, prompt by prompt</h1><p class="soft">Same gag, different prompt. The words sent are under each clip. Line the clips up at the setup, the proof shot or the reaction, then score each from 1 (does not work) to 5 (would share it).</p></header>`}${!blind ? "" : `<h1>Which one is funniest?</h1><p class="soft">Same gag, different engines, names hidden. Line the clips up at the setup, the proof shot or the reaction, then score each from 1 (does not work) to 5 (would share it). Letters are shuffled again for each gag, so A can be a different engine every time.</p></header>`}
 <nav id="nav"></nav><main id="main"></main>
 <main><section><h2>Your scores</h2><p class="soft">Copy these back into the chat.</p><div class="bar"><button id="copy">Copy scores</button><span id="copied" role="status"></span></div><pre id="out">Nothing scored yet.</pre></section></main>
 <script>{
@@ -82,7 +82,7 @@ for(const g of G){
     for(let n=1;n<6;n++){const b=el('button',{textContent:n,onclick:()=>{s().n=n;mark();save()}});b.setAttribute('aria-label',g.title+' '+c.letter+': '+n+' of 5');pts.append(b)}mark();
     const t=el('textarea',{id:'n-'+id,placeholder:'What is wrong or right with it',value:S[id]?.t||'',oninput:e=>{s().t=e.target.value;save()}});t.setAttribute('aria-label','Note on '+g.title+' '+c.letter);
     const st=el('div',{className:'stills'},...['setup','proof','reaction'].map(b=>el('figure',{},el('img',{src:c.stills[b],alt:c.letter+' at the '+b,loading:'lazy'}),el('figcaption',{textContent:b}))));
-    grid.append(el('article',{},v,st,el('div',{className:'score'},el('h3',{textContent:c.letter}),pts,t)));
+    grid.append(el('article',{},v,st,el('div',{className:'score'},el('h3',{textContent:c.letter}),pts,t,...(c.prompt?[el('details',{},el('summary',{textContent:'Read the prompt'}),el('pre',{textContent:c.prompt}))]:[]))));
   });
   hear(-1);
   document.getElementById('main').append(el('section',{id:g.id,className:g.shape==='9:16'?'tall':''},el('h2',{textContent:g.title}),el('p',{textContent:g.fact}),el('p',{className:'soft',textContent:'The shot that proves it: '+g.proof}),bar,snd,grid));

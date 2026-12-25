@@ -1,4 +1,10 @@
 {
-  "words": "q1 run on all engines except MAGI which is very expensive and unlikely to be used or needed.",
-  "date": "2026-12-24"
+  "words": "Let's start tuning a prompt for Muse and then once we're happy with it, I'd like to revisit that better prompt on FLUX 3.1. In fact, I'd like to see one or two of the prompts as they are now of FLUX please.",
+  "date": "2026-12-24",
+  "earlier": [
+    {
+      "words": "q1 run on all engines except MAGI which is very expensive and unlikely to be used or needed.",
+      "date": "2026-12-24"
+    }
+  ]
 }

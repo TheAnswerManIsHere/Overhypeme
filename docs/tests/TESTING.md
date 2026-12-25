@@ -224,6 +224,16 @@ lanes at the same time, so it is not how to run the suite.
   member counts), or needs a quiet stack for a timing it measures. Everything
   else is parallel. A new spec is classified in the same change that adds it;
   its reason is written in words.
+- **A new spec says why it needs a browser**, in its entry's `browserBecause`:
+  one sentence on what a cheaper test could not show, or that it only makes
+  requests. The same check asks for it, and `BEFORE_BROWSER_BECAUSE` there lists
+  the older specs that need not. A behaviour added to a spec that is already
+  here owes the same reason, in the pull request; one reason can cover related
+  cases.
+- **A spec runs in one job unless two runs prove different things.** One that
+  passes on the built site runs only there (`e2e:csp`, `e2e:csp-auth`): that is
+  what visitors get. `routeLoadSmoke` keeps its Vite run too, because it once
+  caught a fault only Vite had.
 - **Each worker is its own member.** The seed writes `workerCopies.count` copies
   of the free and paid accounts (`e2e-test-accounts.json`; copy *k* is the
   address with `+w<k>` before the `@`, copy 0 the address as written), and
@@ -433,8 +443,8 @@ launcher refuses to start on an unmarked database, with any Resend key set, on a
 real deployment, without a mail-sink directory, or when `SITE_BASE_URL` (where
 email links point) is not a localhost URL.
 
-Baseline journey 1 (`e2e/authJourney.spec.ts`) runs on that stack in the per-PR
-E2E job: register through the real form, keep the Secure/SameSite=None session
+Baseline journey 1 (`e2e/authJourney.spec.ts`) runs against that server, behind
+the built site, in the per-PR E2E job (`e2e:csp-auth`): register through the real form, keep the Secure/SameSite=None session
 cookie on a local origin, verify through the captured link, a protected action,
 sign out, recover the password through the captured reset link, the old
 password refused and the new one accepted, and the dev-admin login absent. CI
@@ -442,8 +452,7 @@ gives it its own database (`overhype_e2e_auth`), so the dev server's queue
 worker can never claim its email.
 
 The list-email journey (`e2e/authJourneyEmailList.spec.ts`, launch Phase 12's
-*Definition of Done*; Issue #1513) runs with `e2e:auth`, whose `authJourney`
-filter its name matches: a member turns Fact of the Day on, the
+*Definition of Done*; Issue #1513) runs in the same job: a member turns Fact of the Day on, the
 day's send emails them, they follow that email's unsubscribe link in a fresh
 browser, and the next day's send emails them nothing. The send runs at most
 once per New York day and the server spends the real day a few minutes after
@@ -467,7 +476,7 @@ cd artifacts/api-server && env -i PATH="$PATH" HOME="$HOME" NODE_ENV=production 
   SITE_BASE_URL=http://localhost:5174 ALLOWED_ORIGINS=http://localhost:5174 \
   E2E_MAIL_SINK_DIR=/tmp/overhype-mail node --import tsx/esm src/testing/productionModeLauncher.ts
 cd artifacts/overhype-me && PORT=5174 BASE_PATH=/ API_PROXY_TARGET=http://localhost:8081 pnpm exec vite
-E2E_BASE_URL=http://localhost:5174 E2E_MAIL_SINK_DIR=/tmp/overhype-mail pnpm --filter @workspace/overhype-me run e2e:auth
+E2E_BASE_URL=http://localhost:5174 E2E_MAIL_SINK_DIR=/tmp/overhype-mail pnpm --filter @workspace/overhype-me run e2e:csp-auth
 ```
 
 The launcher's environment is constructed: it refuses any variable outside
@@ -491,7 +500,7 @@ transparent proxy; try that before editing the allowlist. On 2026-12-24,
 
 The journey fails, rather than skipping, when `E2E_MAIL_SINK_DIR` is unset — so
 a run of every spec against the dev stack (`run e2e`) reports it red. Run the named
-suites (`e2e:smoke`, `e2e:surfaces`, `e2e:accounts`, `e2e:auth`) instead.
+suites (`e2e:smoke`, `e2e:surfaces`, `e2e:accounts`, `e2e:csp-auth`) instead.
 
 ---
 
@@ -597,7 +606,7 @@ To start over, drop `overhype_stripe_fake` and run the block again; an
 interrupted run leaves at worst an empty database, which the next run's
 "already exists" refusal names. Never point an older checkout's server at it. The Billing page shows a persistent "Fake Stripe —
 no real account" notice while it is active. CI's dev stack runs on it, and
-`e2e/adminBillingSync.spec.ts` (`e2e:billing`) is in the per-PR gate.
+`e2e/adminBillingSync.spec.ts` (`e2e:csp`) is in the per-PR gate.
 
 Unit tests choose the driver with `__setStripeDriverForTests`, and stub the
 partition read with `__setPartitionReaderForTests` — the test databases are
@@ -823,9 +832,9 @@ outright (`docs/ai-context/decisions.md`).
 - **`E2E Smoke`** — the Playwright suites against the real dev stack
   (api-server + Vite): route-load smoke (the regression net for the
   crash/reload-loop bug class), admin surfaces, described screens, test
-  accounts, photo upload, Billing sync, the production-mode account journey, the
-  UAT capture set, and the journeys under the published site's enforced web CSP
-  (the `enforced-csp` shard: the production build served by `serve.mjs`
+  accounts, photo upload, the UAT capture set, and the journeys under the
+  published site's enforced web CSP, the production-mode account journeys and
+  the Billing sync among them (the `enforced-csp` shard: the production build served by `serve.mjs`
   through `e2e/servers/builtSite.mjs`, failing on any CSP report; Phase 15,
   increment 3f), and the locked acceptance tests (the `acceptance` shard: the
   permanent canary and every feature's acceptance specs, on the dev stack or,
@@ -836,7 +845,7 @@ outright (`docs/ai-context/decisions.md`).
   `testing/acceptance/spendControls.ts`), whose JSON reports
   are the `acceptance-results` artifact the review gate reads; the Shell,
   KITT #370, and `overlay-declarations.md`, *Acceptance lock*). They run as
-  eighteen parallel shards (`E2E Smoke (<shard>)`, the
+  seventeen parallel shards (`E2E Smoke (<shard>)`, the
   `e2e-shard` job; the described screens are two of them, `screens-pages`
   and `screens-member`, since 2026-12-13, and the Facts page's real-time
   gesture checks a third, `facts-phone`, alone on its runner since CI Phase 2a;

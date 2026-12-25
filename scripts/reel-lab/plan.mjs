@@ -9,6 +9,7 @@
  * it, through `patch`, `star` and `detail`.
  */
 import { GAGS, gagById } from "./gags.mjs";
+import { PUSHUPS, TUNED } from "./tuned.mjs";
 import { engineById, priceOf } from "./engines.mjs";
 import { compile, readable, readingHash, vary } from "./compile.mjs";
 import { checkTiming, lintPrompt } from "./checks.mjs";
@@ -31,17 +32,46 @@ export const ROUND_ONE = [
   { gag: "g4", engine: "seedance26f" },
 ];
 
+/** David asked for one or two of round one's prompts, unchanged, on FLUX 3.1: the hardest physics, and the spoken line. */
+export const FLUX_LOOK = ["g1", "g5"].map((gag) => ({ gag, engine: "flux31", label: "FLUX 3.1, first prompt" }));
+
+/**
+ * Muse, tuned. The woman is small in her photo, so she also gets a close crop of
+ * her face; two gags are sent without it as well, to see whether the crop is
+ * what helps.
+ */
+export const MUSE_TUNING = [
+  ...Object.entries(TUNED).map(([gag, patch]) => ({ gag, engine: "muse2", patch, tag: "t2", label: "Tuned", face: gagById(gag).brief.star === "woman" })),
+  ...["g2", "g7"].map((gag) => ({ gag, engine: "muse2", patch: TUNED[gag], tag: "t2-oneface", label: "Tuned, no face close-up" })),
+];
+
+/** Pushups, twice more, and FLUX 3.1 on the two gags whose tuned prompts David scored 5. */
+export const SECOND_PASS = [
+  { gag: "g1", engine: "muse2", patch: PUSHUPS.arms, tag: "t3-arms", label: "New: the park sinks" },
+  { gag: "g1", engine: "muse2", patch: PUSHUPS.jolt, tag: "t3-jolt", label: "New: the Earth jolts" },
+  { gag: "g2", engine: "flux31", patch: TUNED.g2, tag: "t2", face: true, label: "FLUX 3.1, tuned" },
+  { gag: "g5", engine: "flux31", patch: TUNED.g5, tag: "t2", label: "FLUX 3.1, tuned" },
+];
+
+/** The prompt page for David: per gag, Muse's first clip and what replaced it. Muse only, since he closed the bake-off. */
+export const COMPARE = Object.keys(TUNED).flatMap((gag) => [
+  { gag, engine: "muse2", label: "First prompt" },
+  ...[...MUSE_TUNING, ...SECOND_PASS].filter((item) => item.gag === gag && item.engine === "muse2" && item.tag !== "t2-oneface"),
+]);
+
+export const PLANNED = [...ROUND_ONE, ...FLUX_LOOK, ...MUSE_TUNING, ...SECOND_PASS];
+
 /** One planned clip with everything known about it before it is paid for. */
 export function prepare(item, { readingsDir, narrationSeconds = null }) {
   const base = gagById(item.gag);
   const gag = item.patch ? vary(base, item.patch) : base;
   const engine = engineById(item.engine);
-  const request = compile(gag, engine, { star: item.star, detail: item.detail, seed: SEED });
+  const request = compile(gag, engine, { star: item.star, detail: item.detail, seed: SEED, face: item.face });
   const timing = checkTiming(gag, request.star, narrationSeconds);
   const hash = readingHash(request, engine);
   const reading = readingFor(readingsDir, hash);
   const lint = lintPrompt(gag, engine, request);
-  const variant = [item.star, item.detail, item.patch && Object.keys(item.patch).join("+")].filter(Boolean).join("-");
+  const variant = [item.star, item.detail, item.tag ?? (item.patch && Object.keys(item.patch).join("+"))].filter(Boolean).join("-");
   return {
     clip: `${gag.id}-${engine.id}${variant ? `-${variant}` : ""}`,
     gag, engine, request, timing, lint, reading,

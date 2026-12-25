@@ -100,7 +100,7 @@ interface PageKit {
   allowed: boolean;
   /** Starts listening afresh. */
   hush: () => void;
-  /** The loudest fifth of a second since `hush` (or in the last 4.7 s, if that is longer ago), and how bright it is now. */
+  /** The loudest fifth of a second since `hush` (or in the last 4.7 s, if that is longer ago), and the brightest. */
   level: () => { rms: number; bright: number };
   playing: Array<{ seconds: number; offset: number; loop: boolean; at: number }>;
   buzzes: number;
@@ -183,7 +183,7 @@ function install(o: Required<Omit<Browser, "tiltPrompt">> & { tiltPrompt: string
   // Readers at each destination: a short one for what it sounds like now, and long ones that look back. A long one holds only 0.7 s, so
   // each of the others hears the same sound later than the one before, half a second or so at a time: a sound is still heard however long a stalled page goes between two looks, up to 4.7 s.
   const LOOKS_BACK = 9;
-  const taps: Array<{ now: AnalyserNode; past: Array<{ reader: AnalyserNode; late: number }>; from: number }> = [];
+  const taps: Array<{ now: AnalyserNode; past: Array<{ reader: AnalyserNode; high: AnalyserNode; late: number }>; from: number }> = [];
   if (o.noAudio) {
     Object.assign(window, { AudioContext: undefined, webkitAudioContext: undefined });
   } else {
@@ -200,9 +200,19 @@ function install(o: Required<Omit<Browser, "tiltPrompt">> & { tiltPrompt: string
         const now = reader(8192);
         connect.call(this, now);
         // Each overlaps the next by one piece, so no fifth of a second falls between two of them.
-        const past = Array.from({ length: LOOKS_BACK }, (_, i) => ({ reader: reader(32768), late: (i * (32768 - 8192)) / this.context.sampleRate }));
-        for (const { reader: to, late } of past) {
-          if (!late) { connect.call(this, to); continue; }
+        const past = Array.from({ length: LOOKS_BACK }, (_, i) => ({ reader: reader(32768), high: reader(32768), late: (i * (32768 - 8192)) / this.context.sampleRate }));
+        // What lies between 2,500 and 6,000 Hz, where the lightning is and the music hardly reaches: steep enough that none of the music below leaks through.
+        let high: AudioNode = this;
+        for (const type of ["highpass", "highpass", "highpass", "highpass", "highpass", "lowpass", "lowpass"] as const) {
+          const cut = new BiquadFilterNode(this.context, { type, frequency: type === "highpass" ? 2500 : 6000 });
+          connect.call(high, cut);
+          high = cut;
+        }
+        for (const { reader: to, high: too, late } of past) {
+          if (!late) { connect.call(this, to); connect.call(high, too); continue; }
+          const after = new DelayNode(this.context, { maxDelayTime: late, delayTime: late });
+          connect.call(high, after);
+          connect.call(after, too);
           const wait = new DelayNode(this.context, { maxDelayTime: late, delayTime: late });
           connect.call(this, wait);
           connect.call(wait, to);
@@ -221,24 +231,28 @@ function install(o: Required<Omit<Browser, "tiltPrompt">> & { tiltPrompt: string
       let sum = 0, bright = 0;
       for (const { now: t, past, from: since } of taps) {
         if (t.context.state !== "running") continue;
-        const f = new Float32Array(t.frequencyBinCount), piece = t.fftSize, heard = t.context.currentTime - since;
-        t.getFloatFrequencyData(f);
-        let loudest = 0;
-        for (const { reader, late } of past) {
-          // Nothing in this one is from since `hush`, nor in those later still.
-          if (late >= heard) break;
+        const piece = t.fftSize, heard = t.context.currentTime - since;
+        /** The power of the strongest fifth of a second a long reader holds from since `hush`. */
+        const strongest = (reader: AnalyserNode, late: number) => {
           const d = new Float32Array(reader.fftSize);
           reader.getFloatTimeDomainData(d);
           const oldest = Math.max(0, d.length - Math.floor((heard - late) * t.context.sampleRate));
+          let most = 0;
           for (let end = d.length; end - piece >= oldest; end -= piece / 4) {
             let power = 0;
             for (let i = end - piece; i < end; i++) power += (d[i]! * d[i]!) / piece;
-            loudest = Math.max(loudest, power);
+            most = Math.max(most, power);
           }
+          return most;
+        };
+        let loudest = 0, brightest = 0;
+        for (const { reader, high, late } of past) {
+          // Nothing in this one is from since `hush`, nor in those later still.
+          if (late >= heard) break;
+          loudest = Math.max(loudest, strongest(reader, late));
+          brightest = Math.max(brightest, strongest(high, late));
         }
-        sum += loudest;
-        const from = Math.round((2500 / t.context.sampleRate) * t.fftSize), to = Math.round((6000 / t.context.sampleRate) * t.fftSize);
-        for (let i = from; i < to; i++) bright += 10 ** (f[i]! / 10);
+        sum += loudest; bright += brightest;
       }
       return { rms: Math.sqrt(sum), bright: Math.sqrt(bright) };
     };

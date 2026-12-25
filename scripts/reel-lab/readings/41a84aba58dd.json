@@ -1,0 +1,42 @@
+{
+  "gag": "g2",
+  "account": "One continuous live-action shot, no cuts, real time, about 8 seconds. Daytime entrance of an American office tower: a tall round glass drum with a four-winged revolving door on a central steel post, marble lobby behind with a reception desk, a tall stack of papers and a receptionist in a white shirt. Alex (the woman from the two reference photos, face matched closely, dark green coat over office clothes) is inside the lobby. The camera starts outside on the street, holding still with the whole door in frame.\n\n0-2.5 s: Seen through the door glass, Alex strides straight toward the door and camera, face well lit, coat swinging, and winds one arm back.\n\n2.5-5.5 s: She slams the nearest glass wing with her open palm, putting her whole body into it. The wing tears off the post and, upright and intact, shoots around inside the curved drum into the second wing, which tears off into the third, which tears off into the fourth. Three heavy impacts in a row shake the steel frame; no glass breaks. The gust blows the papers off the desk behind her and the receptionist ducks.\n\n5.5-8 s: All four wings lean in a flat stack on one side of the drum, unbroken and ringing. The bare post stands in an open doorway. Alex dusts her palms together and walks out past the post toward the camera, which after the last impact glides slowly backward ahead of her. The clip ends on her framed waist-up, wrecked door behind, the receptionist rising behind the desk in a snow of falling papers.\n\nSound: three big glass-and-metal bangs evenly spaced, a low metallic ringing, papers fluttering, city street noise. Nobody speaks, no voice-over, no music, no text.\n\nUnclear: The wings start at right angles around the post, so how a wing that has left the post travels round the drum and carries the others into one flat stack on one side is hard to picture and could be drawn as a domino sweep or as wings flying loose.\nUnclear: The first wing's blow on the second, then third, then fourth gives three impacts, but Alex's palm slap is also an impact that could sound as a fourth bang.",
+  "marks": [
+    {
+      "statement": "The revolving door has exactly four glass wings at the start",
+      "mark": "yes"
+    },
+    {
+      "statement": "Alex's face is towards the camera for most of the clip",
+      "mark": "yes"
+    },
+    {
+      "statement": "Alex hits one wing with an open hand",
+      "mark": "yes"
+    },
+    {
+      "statement": "The wings come off the post one after another, each set off by the one before",
+      "mark": "yes"
+    },
+    {
+      "statement": "Three separate bangs are heard",
+      "mark": "yes"
+    },
+    {
+      "statement": "At the end the wings are stacked flat together and the post is bare",
+      "mark": "yes"
+    },
+    {
+      "statement": "The glass does not shatter",
+      "mark": "yes"
+    },
+    {
+      "statement": "Papers fly and the receptionist ducks, then rises",
+      "mark": "yes"
+    },
+    {
+      "statement": "Alex walks out through the open doorway towards the camera",
+      "mark": "yes"
+    }
+  ]
+}
