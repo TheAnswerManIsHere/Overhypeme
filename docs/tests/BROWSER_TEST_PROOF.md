@@ -1402,7 +1402,8 @@ speed.
 **One test failed by chance.** "A device that cannot keep up" looked at the size
 of the picture now and then, and on a slow machine the lighter sizes had come and
 gone before its first look (CI, 2026-12-24: "176, 0"). The page itself keeps
-every size now, in turn.
+every size now, in turn, and all three are needed before the still: one lighter
+step missing had passed.
 
 **What nothing noticed, and one does now:**
 

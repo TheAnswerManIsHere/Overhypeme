@@ -420,8 +420,11 @@ test("a device that cannot keep up is given less to draw, then the still, and it
       await expect(celebration(page).getByText("LEGENDARY", { exact: true })).toBeVisible();
     });
     const widths = await drawnAt(page);
-    expect(new Set(widths).size, `lighter in turn, then the still: ${widths.join(", ")}`).toBeGreaterThan(2);
-    expect(widths).toEqual([...widths].sort((a, b) => b - a));
+    // Full, lighter, lightest, and then the still.
+    const drawn = widths.slice(0, -1), said = `lighter in turn, then the still: ${widths.join(", ")}`;
+    expect(drawn.length, said).toBeGreaterThanOrEqual(3);
+    for (let i = 1; i < drawn.length; i++) expect(drawn[i]!, said).toBeLessThan(drawn[i - 1]!);
+    expect(Math.min(...drawn), said).toBeGreaterThan(0);
     expect(length).toBeGreaterThan(11); expect(length).toBeLessThan(14.5);
   });
 });
