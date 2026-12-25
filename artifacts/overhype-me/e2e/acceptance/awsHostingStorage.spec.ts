@@ -14,15 +14,23 @@ test.afterEach(async ({ browser }) => { await Promise.all(browser.contexts().map
 const LIVE = "hosting-live";
 const status = async (page: Page, url: string) => (await page.request.get(url)).status();
 
+const photosOf = async (page: Page) => ((await (await page.request.get("/api/users/me/uploads?transform=raw")).json()) as { uploads: Array<{ objectPath: string }> }).uploads.map((u) => u.objectPath);
 /** A member adds a photo in their Library, and it is their only one. Answers with its stored address. */
 async function addPhoto(page: Page): Promise<string> {
   await page.goto("/library?tab=photos");
   await page.getByTestId("library-add-photo-input").first().setInputFiles(PHOTO);
   await confirmPhoto(page);
   await expect(page.getByText("Photo added", { exact: true }).first()).toBeVisible({ timeout: 60_000 });
-  const { uploads } = (await (await page.request.get("/api/users/me/uploads?transform=raw")).json()) as { uploads: Array<{ objectPath: string }> };
-  expect(uploads, "the photo is in their Library").toHaveLength(1);
-  return uploads[0]!.objectPath;
+  const photos = await photosOf(page);
+  expect(photos, "the photo is in their Library").toHaveLength(1);
+  return photos[0]!;
+}
+/** Made their profile photo, it is anyone's to see. */
+async function showToEveryone(page: Page, anyone: Page, stored: string): Promise<void> {
+  await page.goto("/profile");
+  await page.locator('button[title="Use as profile photo"]').first().click();
+  await expect(page.getByTestId("profile-picture").filter({ visible: true }).first()).toHaveAttribute("src", new RegExp(stored.split("/").pop()!), SOON);
+  await expect.poll(() => status(anyone, `/api/storage${stored}`), { ...SOON, message: "as a profile photo, anyone sees it" }).toBe(200);
 }
 /** Everything a member does with a photo, short of deleting it: added for themselves alone, then shown to everyone as their profile photo, then no longer that. */
 async function addAndShow(browser: Browser, site: Site, who: Prepared["who"]): Promise<{ page: Page; stored: string; url: string; bytes: Buffer }> {
@@ -33,11 +41,7 @@ async function addAndShow(browser: Browser, site: Site, who: Prepared["who"]): P
   const bytes = await (await page.request.get(url)).body();
   expect(bytes.length, "its owner sees it").toBeGreaterThan(1000);
   expect(await status(anyone, url), "nobody else does").toBe(401);
-
-  await page.goto("/profile");
-  await page.locator('button[title="Use as profile photo"]').first().click();
-  await expect(page.getByTestId("profile-picture").filter({ visible: true }).first()).toHaveAttribute("src", new RegExp(stored.split("/").pop()!), SOON);
-  await expect.poll(() => status(anyone, url), { ...SOON, message: "as a profile photo, anyone sees it" }).toBe(200);
+  await showToEveryone(page, anyone, stored);
 
   await page.getByTestId("remove-picture").click();
   await page.getByTestId("remove-picture-yes").click();
@@ -68,23 +72,32 @@ test("a picture keeps its address when the storage behind it changes", async ({ 
   const folder = folderStorage();
   await obligation("MNC-2", async () => {
     const before = await Site.open(db, folder);
+    const worker = before.startWorker();
     const page = await member(browser, before, who);
-    const stored = await addPhoto(page);
+    // One photo anyone may see, one only its owner may, and an Overhype.
+    const shown = await addPhoto(page);
+    await showToEveryone(page, await visitor(browser, before.base), shown);
     const slug = await makeOverhype(page, fact);
-    const addresses = [`/api/storage${stored}`, `/api/overhypes/${slug}/image`];
+    const [hidden, ...others] = (await photosOf(page)).filter((p) => p !== shown);
+    expect([hidden === undefined, others], "the Overhype's own photo joins the first").toEqual([false, []]);
+    const addresses = [`/api/storage${shown}`, `/api/storage${hidden}`, `/api/overhypes/${slug}/image`];
     const pictures = await Promise.all(addresses.map(async (a) => (await page.request.get(a)).body()));
+    worker.stop();
 
     const s3 = await S3.open();
     moveMedia(db, folder, s3);
-    expect(kept(s3, LIVE, stored), "the photo is on the S3 server").not.toHaveLength(0);
+    for (const photo of [shown, hidden!]) expect(kept(s3, LIVE, photo), "the photo is on the S3 server").not.toHaveLength(0);
     const after = await Site.open(db, s3);
+    // Asked first by someone else: the owner's own visit may repair what a move lost.
+    const anyone = await visitor(browser, after.base);
+    expect(await status(anyone, addresses[0]!), "the photo shown to everyone still is").toBe(200);
+    expect(await status(anyone, addresses[1]!), "and the private one is still private").toBe(401);
     const again = await member(browser, after, who);
     for (const [i, address] of addresses.entries()) {
       const served = await again.request.get(address);
       expect(served.status(), `${address} is served`).toBe(200);
       expect((await served.body()).equals(pictures[i]!), `${address} is the same picture`).toBe(true);
     }
-    expect(await status(await visitor(browser, after.base), addresses[0]!), "and as private as it was").toBe(401);
   });
 });
 
