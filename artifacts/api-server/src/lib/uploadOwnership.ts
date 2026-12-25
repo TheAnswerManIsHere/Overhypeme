@@ -14,9 +14,11 @@ import { liveContent } from "./contentVisibility";
  * owned by `userId` and live. Rows with no `user_id` (system-generated) never
  * match: they are not a user's to reference. A photo its owner deleted is not
  * theirs to build with until they restore it (plan S2). A friend's photo
- * (purpose 'friend') is never one of these: it is used only by the Someone Else
- * check and command (`friendPhoto.ts`), never as a member's own photo, a raw
- * Overhype background or anything else (plan PLAN_OVERHYPE_WHO.md, C5).
+ * (purpose 'friend') is never one of these: it is used only through
+ * `friendPhoto.ts`, by the Someone Else check and command and by saving an
+ * Overhype while it is open (`createOverhypeRecord.ts`; PLAN_ONE_BUILDER.md,
+ * PI-28), never as a member's own photo or anything else (plan
+ * PLAN_OVERHYPE_WHO.md, C5).
  */
 export async function userOwnsUpload(uploadKey: string, userId: string | null): Promise<boolean> {
   if (!userId) return false;

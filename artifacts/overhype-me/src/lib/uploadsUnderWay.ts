@@ -2,7 +2,7 @@
  * @purpose A photo still uploading when its making page is left is not lost (docs/plans/PLAN_MAKING_PAGES.md, PI-4 and MNC-1): the upload goes on, and whichever upload box for the same piece of work is on screen when it ends takes its answer, the one that began it if no other has come since. One the member has replaced since, with another upload or another choice, answers nobody.
  * @subsystem studio
  */
-import { useCallback, useEffect, useRef } from "react";
+import { useCallback, useEffect, useRef, useSyncExternalStore } from "react";
 
 interface UnderWay { answer: Promise<unknown>; heldBy: symbol }
 
@@ -12,11 +12,18 @@ export const friendPhotoFor = (factId: string): string => `friend.${factId}`;
 
 /** By what the photo is for. */
 const underWay = new Map<string, UnderWay>();
+const watching = new Set<() => void>();
+const tell = () => watching.forEach((w) => w());
+const watch = (w: () => void) => { watching.add(w); return () => { watching.delete(w); }; };
+
+/** Whether a photo for this work is still uploading, whichever box began it. */
+export const useIsUploading = (photoFor: string): boolean => useSyncExternalStore(watch, () => underWay.has(photoFor));
 
 /** An upload has begun: a later one for the same work takes its place. Answers whether `holder` still holds it once it ends. */
 async function followUpload<T>(photoFor: string, holder: symbol, answer: Promise<T>): Promise<{ answer: T; mine: boolean }> {
   const entry: UnderWay = { answer, heldBy: holder };
   underWay.set(photoFor, entry);
+  tell();
   return settled(photoFor, entry, holder, answer);
 }
 
@@ -30,13 +37,13 @@ function takeOverUpload<T>(photoFor: string, holder: symbol): Promise<{ answer: 
 
 /** The member has chosen something else for this work: an upload still under way no longer decides it. */
 export function letUploadGo(photoFor: string): void {
-  underWay.delete(photoFor);
+  if (underWay.delete(photoFor)) tell();
 }
 
 async function settled<T>(photoFor: string, entry: UnderWay, holder: symbol, answer: Promise<T>): Promise<{ answer: T; mine: boolean }> {
   const said = await answer;
   const mine = entry.heldBy === holder && underWay.get(photoFor) === entry;
-  if (mine) underWay.delete(photoFor);
+  if (mine) letUploadGo(photoFor);
   return { answer: said, mine };
 }
 

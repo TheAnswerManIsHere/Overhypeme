@@ -225,6 +225,25 @@ describe("the AI Image page", () => {
     expect(calls.some((c) => c.method === "GET" && c.url.includes(encodeURIComponent("/objects/uploads/new.jpg")))).toBe(true);
   });
 
+  it("the free way takes a friend's new photo along, and waits for one still uploading instead of leaving it behind", async () => {
+    stub((url) => (url === "/api/facts/3/picture-options" ? options({ credits: 0 }) : undefined));
+    const { onMakeOverhype } = renderFlow();
+    await screen.findByTestId("own-photo-start", undefined, S);
+    fireEvent.click(screen.getByTestId("ai-picture-who-someone"));
+    fireEvent.change(screen.getByTestId("ai-picture-someone-name"), { target: { value: "Mary Jane" } });
+    let arrive = (_: { objectPath: string }) => {};
+    uploadUserImage.mockImplementationOnce(() => new Promise((done) => { arrive = done as typeof arrive; }));
+    uploadFriendPhoto();
+    const start = () => screen.getByTestId("own-photo-start");
+    await waitFor(() => expect(start().hasAttribute("disabled")).toBe(true), S);
+    arrive({ objectPath: "/objects/uploads/friend.jpg" });
+    await waitFor(() => expect(start().hasAttribute("disabled")).toBe(false), S);
+    fireEvent.click(start());
+    expect(onMakeOverhype).toHaveBeenCalledWith(expect.objectContaining({
+      source: { kind: "self-upload", image: { kind: "fresh", objectPath: "/objects/uploads/friend.jpg" } }, photoTab: "upload", captionWho: "someone", friendName: "Mary Jane",
+    }));
+  });
+
   it("#1393: starting a new upload of their photo clears the previous photo's unusable message at once", async () => {
     checks = { "/objects/uploads/friend.jpg": { state: "checked", subject: "unusable", reason: "This photo cannot be used: no face." } };
     stub();
@@ -298,13 +317,15 @@ describe("the AI Image page", () => {
     expect(screen.queryAllByText("This photo cannot be used: no face.").length).toBeGreaterThan(0);
   });
 
-  it("one gag: its example, with nothing to choose; several: Fact Visualizations, each with its male example only", async () => {
+  it("Fact Visualizations: every gag is a card with its male example only, a fact's only one picked already", async () => {
     stub();
     renderFlow();
     await ready();
     expect(screen.getByText("Fact Visualizations")).toBeTruthy();
-    expect(screen.getByTestId("ai-picture-example").querySelector('img[src="/ex/0/m"]')).toBeTruthy();
-    expect(screen.queryByTestId("ai-picture-gag")).toBeNull();
+    const only = screen.getByRole("button", { name: "Visualization 1" });
+    expect(only.querySelector('img[src="/ex/0/m"]')).toBeTruthy();
+    expect(only.getAttribute("aria-pressed")).toBe("true");
+    expect(screen.getAllByTestId("ai-picture-gag")).toHaveLength(1);
     cleanup();
 
     gags = [gag(0), gag(1)];
@@ -916,13 +937,14 @@ describe("the AI Image page says what will happen (plan PLAN_OVERHYPE_GUIDANCE.m
     expect(confirm()).toBeTruthy();
   });
 
-  it("numbers the visible steps in order, with no gap when the fact has nothing to see", async () => {
-    gags = [{ ...gag(0), examples: { male: null, female: null, pet: null } }];
+  it("numbers the visible steps in order, a fact's only visualization without an example picture included", async () => {
+    gags = [{ ...gag(0), examples: { male: null, female: null, pet: null } as never }];
     stub();
     renderFlow();
     await screen.findByTestId("ai-picture-style");
     const numbers = () => screen.getAllByTestId("ai-picture-step-number").map((n) => n.textContent);
-    await waitFor(() => expect(numbers()).toEqual(["Step 1", "Step 2", "Step 3", "Step 4", "Step 5"]), S);
+    await waitFor(() => expect(numbers()).toEqual(["Step 1", "Step 2", "Step 3", "Step 4", "Step 5", "Step 6"]), S);
+    expect(screen.getAllByTestId("ai-picture-gag")).toHaveLength(1);
     cleanup();
 
     gags = [gag(0), gag(1)];

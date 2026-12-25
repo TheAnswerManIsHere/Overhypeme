@@ -4,16 +4,16 @@
  */
 import { FRIEND_PRONOUNS_DEFAULT } from "@/lib/pronouns";
 import { draftToOpen } from "@/lib/makingDrafts";
+import type { MyImageSource } from "@/components/overhype-builder/types";
 import type { OverhypeDraft } from "@/components/overhype-builder/wizard/state/wizardStorage";
 
 /** The choices a photo Overhype starts with. */
-export type PhotoStart = Pick<OverhypeDraft, "source" | "sourceGone" | "aspectRatio" | "captionWho" | "friendName" | "friendPronouns">;
+export type PhotoStart = Pick<OverhypeDraft, "source" | "sourceGone" | "photoTab" | "aspectRatio" | "captionWho" | "friendName" | "friendPronouns">;
 
-/** One about somebody whose photo cannot come along has none, and none is picked for them. */
-export function photoStart(o: { photo: { objectPath: string } | null; photoWithheld: boolean; about: { name: string; pronouns: string } | null; shape: PhotoStart["aspectRatio"] }): PhotoStart {
+/** `photoGone`: with no photo to take along, none is picked for them. A new photo that is not listed with theirs shows under Upload new. */
+export function photoStart(o: { photo: MyImageSource | null; photoGone: boolean; about: { name: string; pronouns: string } | null; shape: PhotoStart["aspectRatio"] }): PhotoStart {
   return {
-    ...(o.photo ? { source: { kind: "self-upload", image: { kind: "library", objectPath: o.photo.objectPath } } } : {}),
-    ...(o.photoWithheld ? { sourceGone: true } : {}),
+    ...(o.photo ? { source: { kind: "self-upload", image: o.photo }, ...(o.photo.kind === "fresh" ? { photoTab: "upload" } : {}) } : o.photoGone ? { sourceGone: true } : {}),
     aspectRatio: o.shape,
     ...(o.about ? { captionWho: "someone", friendName: o.about.name, friendPronouns: o.about.pronouns } : { captionWho: "me" }),
   };

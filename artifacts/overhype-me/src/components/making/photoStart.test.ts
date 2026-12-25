@@ -1,16 +1,22 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { broughtAlong, photoStart, sameStart, spendPhotoStart, takingAlong } from "./photoStart";
 
-const PHOTO = { objectPath: "/objects/uploads/a.jpg" };
-const mine = photoStart({ photo: PHOTO, photoWithheld: false, about: null, shape: "square" });
+const PHOTO = { kind: "library" as const, objectPath: "/objects/uploads/a.jpg" };
+const mine = photoStart({ photo: PHOTO, photoGone: false, about: null, shape: "square" });
 
 describe("what the drawing form hands the photo builder", () => {
   beforeEach(() => window.history.replaceState(null, ""));
 
-  it("carries the photo, the person and the shape, and picks no photo for somebody whose own cannot come", () => {
-    expect(mine).toEqual({ source: { kind: "self-upload", image: { kind: "library", objectPath: PHOTO.objectPath } }, aspectRatio: "square", captionWho: "me" });
-    expect(photoStart({ photo: null, photoWithheld: true, about: { name: "Robin", pronouns: "she/her" }, shape: "portrait" }))
+  it("carries the photo, the person and the shape, and picks no photo for somebody whose own has gone", () => {
+    expect(mine).toEqual({ source: { kind: "self-upload", image: PHOTO }, aspectRatio: "square", captionWho: "me" });
+    expect(photoStart({ photo: null, photoGone: true, about: { name: "Robin", pronouns: "she/her" }, shape: "portrait" }))
       .toEqual({ sourceGone: true, aspectRatio: "portrait", captionWho: "someone", friendName: "Robin", friendPronouns: "she/her" });
+  });
+
+  it("opens on Upload new for a new photo of a friend, which is in no list of the member's", () => {
+    const photo = { kind: "fresh" as const, objectPath: "/objects/uploads/robin.jpg" };
+    expect(photoStart({ photo, photoGone: true, about: { name: "Robin", pronouns: "she/her" }, shape: "square" }))
+      .toEqual({ source: { kind: "self-upload", image: photo }, photoTab: "upload", aspectRatio: "square", captionWho: "someone", friendName: "Robin", friendPronouns: "she/her" });
   });
 
   it("reaches only the account and fact it was for, and once", () => {

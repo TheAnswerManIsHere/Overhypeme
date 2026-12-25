@@ -8,11 +8,11 @@ import { cn } from "@/lib/utils";
  * the fact offers is a card showing its male example, the one example every
  * gag has (§3), whole at its own shape, never cropped to a frame (#1351). The
  * cards sit side by side at every width, one column a gag, two or three
- * (PLAN_MAKING_PAGES.md, PI-12). Tapping one picks it, at once
+ * (PLAN_MAKING_PAGES.md, PI-12); a fact's only one is a card as well, picked already
+ * (PLAN_ONE_BUILDER.md, PI-26). Tapping one picks it, at once
  * (PLAN_ONE_BUILDER.md, PI-16). The gag's one-line description, in the
  * subject's name, is read out with each card, and shown on one that has no
- * example to pick by. A fact with one gag shows that
- * gag's example, with nothing to pick (PI-26).
+ * example to pick by.
  */
 
 /** An example, whole, with a small EXAMPLE band over its foot: drawn on the page, never into the file. */
@@ -42,29 +42,15 @@ interface Props {
   nameIsFallback?: boolean;
 }
 
-/** Whether the fact has anything to show here: a choice, or one gag's example. */
-export const hasVisualizations = (gags: GagOption[]): boolean => gags.length > 1 || !!gags[0]?.examples.male;
-
 export function GagOptions({ step, who, gags, selectedGagId, onSelect, subjectName, subjectPronouns, nameIsFallback }: Props) {
-  const only = gags.length === 1 ? gags[0]!.examples.male : null;
-  if (only) {
-    return (
-      <section className="space-y-2" aria-labelledby="gag-options-heading">
-        <StepHeading step={step} id="gag-options-heading" line={`An example of how AI pictures this fact, starring someone else; yours will star ${who}.`}>
-          Fact Visualizations
-        </StepHeading>
-        <div className="mx-auto w-fit" data-testid="ai-picture-example">
-          <BandedExample src={only} alt="An example of this fact as an AI Image, starring someone else" imageClassName="max-h-64 w-auto" />
-        </div>
-      </section>
-    );
-  }
   return (
     <section className="space-y-2" aria-labelledby="gag-options-heading">
-      <StepHeading step={step} id="gag-options-heading" line={`Pick one. These are examples of different ways to picture this fact, starring someone else; yours will star ${who}.`}>
+      <StepHeading step={step} id="gag-options-heading" line={gags.length > 1
+        ? `Pick one. These are examples of different ways to picture this fact, starring someone else; yours will star ${who}.`
+        : `An example of how AI pictures this fact, starring someone else; yours will star ${who}.`}>
         Fact Visualizations
       </StepHeading>
-      <div className={`grid items-start gap-2 sm:gap-3 ${gags.length > 2 ? "grid-cols-3" : "grid-cols-2"}`}>
+      <div className={`grid items-start gap-2 sm:gap-3 ${gags.length > 2 ? "grid-cols-3" : gags.length > 1 ? "grid-cols-2" : "mx-auto max-w-64"}`}>
         {gags.map((g, i) => {
           const picked = g.gagId === selectedGagId;
           const described = g.description

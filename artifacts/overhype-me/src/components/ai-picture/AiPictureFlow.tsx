@@ -36,7 +36,7 @@ import { peekSpot, registerWork } from "@/lib/leavingWork";
 import { finishDraft, openDraft, readDraft, saveDraft } from "@/lib/makingDrafts";
 import { isReadOnlyRefusal } from "@/lib/readOnlyNotice";
 import { admitted, isWork, onAdmitted, openingOf, type ConsentFor, type AiImageDraft, type AiImageRequest, choicesOf, finishRequest } from "./aiImageDraft";
-import { GagOptions, hasVisualizations } from "./GagOptions";
+import { GagOptions } from "./GagOptions";
 import { DrawingProgress } from "./DrawingProgress";
 import { FriendPhotoUpload, type FriendPhoto } from "./FriendPhotoUpload";
 import { StylePicker } from "./StylePicker";
@@ -64,7 +64,7 @@ import {
 import { BusyLabel } from "@/components/ui/BusyLabel";
 import { HelpTip } from "@/components/help/HelpTip";
 import { failureCopy, failureOf, readFailure } from "@/lib/failure-copy";
-import { friendPhotoFor, letUploadGo } from "@/lib/uploadsUnderWay";
+import { friendPhotoFor, letUploadGo, useIsUploading } from "@/lib/uploadsUnderWay";
 
 /** The Layout step's three fixed examples (plan PLAN_LAYOUT_STEP.md). */
 const AI_IMAGE_LAYOUT_EXAMPLES = layoutExamples("ai-image");
@@ -600,8 +600,10 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
     staleTime: 60_000,
   });
   const typicalMs = typical.isSuccess ? typical.data?.medianMs ?? null : null;
+  // The photo they chose, while it is still on its way.
+  const uploading = useIsUploading(someone ? friendPhotoFor(factId) : `aiImage.${factId}`);
   // The steps are numbered in the order they show: the visualizations step only shows when there is something to see.
-  const visuals = gags && hasVisualizations(gags) ? gags : null;
+  const visuals = gags?.length ? gags : null;
   const steps = ["who", ...(visuals ? ["gag"] : []), "style", ...(outfits.length > 0 ? ["outfit"] : []), "shape", "watermark", "make"] as const;
   const step = (key: (typeof steps)[number]) => steps.indexOf(key) + 1;
 
@@ -759,16 +761,17 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
   const outOfHypium = !!options.data && !options.isError && options.data.gags.length > 0 && !canAfford && !arriving;
   const wayAt = loadFailed ? "load" : waitingForTomorrow ? "photo" : "make";
   const carried = photoStart({
-    photo: who === "me" ? photo : someoneStored,
-    // A friend's new photo is for an AI Image alone, and one they chose that has gone is not replaced for them.
-    photoWithheld: someone ? !someoneStored : photoGone,
+    // A friend's new photo comes along as it is: uploaded once, and still never one of the member's own.
+    photo: !someone ? photo : someoneStored ?? (friendPhoto && { kind: "fresh", objectPath: friendPhoto.objectPath }),
+    // One they chose that has gone is not replaced for them.
+    photoGone: someone || photoGone,
     about: someone || isPet ? { name: drawn.name, pronouns: drawn.pronouns } : null,
     shape,
   });
   const unfinished = showingForm ? unfinishedPhotoOverhype(userId, factId) : null;
   const mayStart = (wayAt !== "make" || outOfHypium || aiRefused) && !unconfirmed && !awaitingWho
     && !(unfinished && sameStart(carried, unfinished));
-  const ownPhoto = <OwnPhotoWay onStart={mayStart ? () => onMakeOverhype(carried) : null} onContinue={unfinished ? () => onMakeOverhype() : null} />;
+  const ownPhoto = <OwnPhotoWay uploading={uploading} onStart={mayStart ? () => onMakeOverhype(carried) : null} onContinue={unfinished ? () => onMakeOverhype() : null} />;
 
   // Its cost, once it is known; one whose answer was lost was paid for when it was first sent, if it was.
   const price = options.data && !options.isError ? (options.data.nextIsFree ? "Free" : "1 Hy") : null;

@@ -98,6 +98,7 @@ const SHARED_CODES: Readonly<Record<string, string>> = {
   someone_else_location: "Overhyping someone else is available in the United States only for now.",
   someone_else_account: "Overhyping someone else is turned off on your account. If you think this is a mistake, write to support@overhype.me.",
   upload_not_owned: "Choose one of your own photos.",
+  friend_photo_closed: "That photo of them has been deleted, as every new photo of a friend is. Upload it again to make this Overhype.",
   ai_picture_not_owned: "Choose one of your own AI Images.",
   profile_photo_hidden: "Your profile photo is hidden while we review a report about it.",
   source_hidden: "This picture is hidden while we review a report about it.",

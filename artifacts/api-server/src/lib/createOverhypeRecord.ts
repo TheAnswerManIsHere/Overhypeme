@@ -14,6 +14,7 @@
  */
 
 import { factPublicForWrite } from "./factWriteGuard";
+import { admitFriendPhoto, FriendPhotoUnavailableError, friendPhotoState } from "./memberPictures/friendPhoto";
 import { isSomeoneAiImage } from "./memberPictures/searchExclusion";
 import { PROFILE_PHOTO_HIDDEN, SOURCE_HIDDEN, factPublic, isRestricted } from "./reports/restrictions";
 import { admitOverhype, alertAdmitted, enterCopyBoundary, type AdmittedCopy } from "./reports/copyMatching";
@@ -202,8 +203,20 @@ export async function createOverhypeRecord(
   // A named upload must be the saver's own (#804): the Overhype's image is made
   // from these bytes and may be public. An identity source is the account's
   // own profile photo, so it is checked by construction, not here.
+  // A photo of a friend they uploaded for an AI Image may back an Overhype too
+  // (David, 2026-12-25; plan PLAN_ONE_BUILDER.md, PI-28), while it is still
+  // open: admitting it holds its cleanup while this save reads it, and the
+  // bake below outlives it. Every other use still refuses it (`userOwnsUpload`).
+  let friendsPhoto = false;
   if (imageSource.type === "upload" && !(await userOwnsUpload(imageSource.uploadKey, userId))) {
-    throw new CreateOverhypeError(403, { error: "upload_not_owned" });
+    friendsPhoto = (await friendPhotoState(imageSource.uploadKey, userId)) !== null;
+    if (!friendsPhoto) throw new CreateOverhypeError(403, { error: "upload_not_owned" });
+    try {
+      await admitFriendPhoto(imageSource.uploadKey, userId);
+    } catch (err) {
+      if (!(err instanceof FriendPhotoUnavailableError)) throw err;
+      throw new CreateOverhypeError(410, { error: "friend_photo_closed", code: "friend_photo_closed", message: "That photo of them has been deleted, as every new photo of a friend is. Upload it again to make this Overhype." });
+    }
   }
   // An AI picture must be one of the saver's own live pictures of this fact,
   // checked here on its own terms: it never passes as an upload, and an
@@ -385,9 +398,9 @@ export async function createOverhypeRecord(
     permalinkSlug: slug,
     textOptions: (textOptions ?? null) as never,
     imageSource: imageSource as never,
-    // Embeds a Someone Else AI Image: kept out of search engines for the Overhype's
+    // Shows someone else, by a Someone Else AI Image or a friend's own photo: kept out of search engines for the Overhype's
     // whole life (plan PLAN_FRIEND_PHOTO_PROTECTIONS.md, intent 7).
-    searchExcluded: imageSource?.type === "ai_picture" ? await isSomeoneAiImage(imageSource.aiImageId) : false,
+    searchExcluded: imageSource?.type === "ai_picture" ? await isSomeoneAiImage(imageSource.aiImageId) : friendsPhoto,
     framingTransform: (framingTransform ?? null) as never,
     isPublic,
     isLowRes: uploadMeta?.isLowRes ?? false,
