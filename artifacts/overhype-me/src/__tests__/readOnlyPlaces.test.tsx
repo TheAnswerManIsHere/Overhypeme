@@ -72,9 +72,10 @@ afterEach(() => { cleanup(); __resetReadOnlyNoticeForTests(); vi.unstubAllGlobal
 describe("while the site is read-only", () => {
   it("a fact page grays out making, reacting and commenting, and gives them back; sharing stays", async () => {
     show(<Route path="/facts/:id" component={FactDetail} />, "/facts/1");
+    // The comments are drawn a moment after the fact, with the rest of what is below the fold.
     const saving = async () => [
       await screen.findByTestId("fact-overhype-me"), screen.getByTestId("fact-make-meme"),
-      screen.getAllByRole("group", { name: "Reactions", hidden: true })[0]!, screen.getByText("POST COMMENT"),
+      screen.getAllByRole("group", { name: "Reactions", hidden: true })[0]!, await screen.findByText("POST COMMENT"),
     ];
     expect((await saving()).map(paused)).toEqual([false, false, false, false]);
     pause(true);
