@@ -528,7 +528,7 @@
         "artifacts/api-server/src/routes/gags.ts": "08a22f09e7361bf184409ef5dea139472c8a96a99d2be01b21db905344a4c5b0",
         "artifacts/api-server/src/routes/reviews.ts": "b56197cd6f1428825568a23e26c2906d79a6b5ecfa609ed2a68f2a64ada30686",
         "artifacts/overhype-me/src/components/admin/gags/ApprovedRenders.tsx": "687cfe87c969e74ab9ad68d969769d9332477e9b587661b2e20a9066cb18d5e2",
-        "artifacts/overhype-me/src/components/admin/gags/GagVersions.tsx": "c721adf551f81f4993e0876785224560f2b516d9aa5ff3b40c34866cabd65bbd",
+        "artifacts/overhype-me/src/components/admin/workspace/Versions.tsx": "c721adf551f81f4993e0876785224560f2b516d9aa5ff3b40c34866cabd65bbd",
         "artifacts/overhype-me/src/components/admin/gags/GagsPanel.tsx": "54d1002ce01f223e6b1577940a06adeaf19a0d8a8f16fc92d25696c0e66aad1f",
         "artifacts/overhype-me/src/components/admin/moderation/BatchViews.tsx": "828ab038bd5ffd0ca07f291093e886486748001c5c09d2c0b2ab063333ce11c7",
         "artifacts/overhype-me/src/components/admin/moderation/keyboard.tsx": "b6c8988cfc74ce23a1b5d8404fe7a2ea180f3d22c92619dc07a75464dc894c46",
@@ -2828,7 +2828,7 @@
         "artifacts/overhype-me/src/components/admin/FinalHashtagsEditor.tsx#FinalHashtagsEditor": "03d7273964dbad1d24990fa286df3ed96b7c5b749336ebb0c10443423b8730c3",
         "artifacts/overhype-me/src/components/admin/SubmissionWording.tsx": "a4c6a5f5917047527461e4f54a1cc2f5fd8f3eb129694e5183cdf2e938bf7f2e",
         "artifacts/overhype-me/src/components/admin/gags/ApprovedRenders.tsx#ApprovedRenders": "81566ad85fd5903becf34b671486710ea2266669db2106de79679b03dc87578f",
-        "artifacts/overhype-me/src/components/admin/gags/GagVersions.tsx#GagVersions": "b24c1dc122927e2b2939b3815f1b6e52fef3277d12c739d563146ef28c279c38",
+        "artifacts/overhype-me/src/components/admin/workspace/Versions.tsx#GagVersions": "b24c1dc122927e2b2939b3815f1b6e52fef3277d12c739d563146ef28c279c38",
         "artifacts/overhype-me/src/components/admin/gags/GagsPanel.tsx#GagsPanel": "9fa0cedbb4943009ba04ab72c4444b612a539f472c3d130737c7a12516ead5d0",
         "artifacts/overhype-me/src/components/admin/moderation/BatchViews.tsx": "828ab038bd5ffd0ca07f291093e886486748001c5c09d2c0b2ab063333ce11c7",
         "artifacts/overhype-me/src/components/admin/moderation/keyboard.tsx": "b6c8988cfc74ce23a1b5d8404fe7a2ea180f3d22c92619dc07a75464dc894c46",
@@ -2856,7 +2856,7 @@
         "artifacts/api-server/src/routes/reviews.ts#POST /admin/reviews/:id/approve-visual-concept": "9b98fdd830bf1400957022ae946349d8afcf29466fbee6b297b32a66d6ebe429",
         "artifacts/api-server/src/routes/reviews.ts#POST /admin/reviews/:id/provisional-approve": "da1104a07838a9b472727da3e243b07ae218f6105456f50c7b6a36b065eff528",
         "artifacts/api-server/src/routes/reviews.ts#approveForProduction": "bf39c8eb7fa0ad3fd6cfbcc6b19758e42ed9a5103633e2913e404b95c7820652",
-        "artifacts/overhype-me/src/components/admin/gags/GagVersions.tsx#GagVersions": "b24c1dc122927e2b2939b3815f1b6e52fef3277d12c739d563146ef28c279c38",
+        "artifacts/overhype-me/src/components/admin/workspace/Versions.tsx#GagVersions": "b24c1dc122927e2b2939b3815f1b6e52fef3277d12c739d563146ef28c279c38",
         "lib/api-zod/src/moderationWorkflow.ts#REVIEW_WORKFLOW_STAGE_VALUES": "2f2a1ede2d97b14e96fb3a98edb4188f65bc55f10f867667086deaa3431c0827"
       }
     },
