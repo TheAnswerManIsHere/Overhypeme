@@ -54,9 +54,10 @@
   The Overhype page always asks for both. A pronouns choice already made is
   hidden, not cleared, and is still saved with the meme. No photo and no
   permission tick. It opens
-  as the unfinished meme left it, or on the caption an Overhype handed over, and
-  sends it with the save as the meme's `name`
-  and `pronouns`; `createMemeRecord` bakes those and falls back to the
+  as the unfinished meme left it, and sends it with the save as the meme's
+  `name` and `pronouns`. On an AI Image none of this is asked: the caption is
+  about whoever the image was drawn as, or the member when it recorded nobody
+  (`docs/plans/PLAN_ONE_BUILDER.md`, PI-17); `createMemeRecord` bakes those and falls back to the
   profile only when they are absent. The member's profile and a picture's
   recorded subject are untouched. The deleted remix builder's
   Legendary stylise toggle and "Try AI mode" upsell went with PuLID (see *AI
