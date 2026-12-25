@@ -7,8 +7,9 @@
 import { describe, it, expect, vi } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { captionFontSize, captionLayout, madeWithAiGeometry, overhypeCaption, OVERHYPE_CANVAS_DIMS, type CaptionLayout } from "@workspace/api-zod";
-import { madeWithAiReserve, sliderRange } from "../captionLayout";
+import { madeWithAiReserve, sliderRange, smallestOnPicture } from "../captionLayout";
 import { AdjustTextSheet } from "../wizard/step2-image/AdjustTextSheet";
+import { FontSizeSlider } from "../wizard/step2-image/sliders/FontSizeSlider";
 
 // Radix's slider measures its thumb with ResizeObserver, which jsdom lacks.
 globalThis.ResizeObserver ??= class { observe() {} unobserve() {} disconnect() {} } as unknown as typeof ResizeObserver;
@@ -192,3 +193,22 @@ describe("Issue #1399: an AI Image's sliders keep the caption clear of Made with
   });
 });
 
+
+// PLAN_ONE_BUILDER.md, increment 7: a caption that opened small to come clear of a head can be made larger and brought back.
+describe("the size control on an AI Image", () => {
+  it("reaches the smallest size automatic placement allows, the same however large the words are made, and a photo's still starts at 32", () => {
+    const usual = captionFontSize({}, "landscape");
+    const at = (fontSize?: number) => smallestOnPicture(captionLayout(measure, {
+      aspectRatio: "landscape", caption: overhypeCaption("", { topText: "David naps.", bottomText: "The world naps." }, "David", "he/him"), style: { fontSize },
+    }), "landscape");
+    expect(at()).toBe(Math.ceil(usual * 0.6));
+    expect(at()).toBeLessThan(32);
+    expect(at(90)).toBe(at());
+    expect(smallestOnPicture(null, "portrait"), "never above its usual start").toBe(32);
+    const { rerender } = render(<FontSizeSlider value={at()} min={at()} max={80} onChange={() => undefined} />);
+    expect(screen.getByRole("slider").getAttribute("aria-valuemin")).toBe(String(at()));
+    expect(screen.getByRole("slider").getAttribute("aria-valuenow")).toBe(String(at()));
+    rerender(<FontSizeSlider value={50} max={80} onChange={() => undefined} />);
+    expect(screen.getByRole("slider").getAttribute("aria-valuemin")).toBe("32");
+  });
+});

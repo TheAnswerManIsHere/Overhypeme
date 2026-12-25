@@ -131,7 +131,7 @@ export async function lookAtPicture(attempt: ImagePromptAttempt, picture: { byte
     return said(boxes ? "answered" : "unusable answer", boxes);
   };
   let timer: NodeJS.Timeout | undefined;
-  const late = new Promise<null>((resolve) => { timer = setTimeout(() => resolve(said("late", null)), allowed); });
+  const late = new Promise<PictureBox[] | null>((resolve) => { timer = setTimeout(() => resolve(said("late", null)), allowed); });
   try {
     // The site's own cost, whoever paid for the picture, and a stop it meets is its own.
     return await Promise.race([

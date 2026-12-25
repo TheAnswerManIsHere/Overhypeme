@@ -55,6 +55,10 @@ import { uploadImageMetadataTable } from "@workspace/db/schema";
 import { sql } from "drizzle-orm";
 import { runMemberPictureSettlementPass, PICTURE_DEADLINE_MS, returnUndeliveredPicture } from "../lib/memberPictures/settlement.js";
 import { __setOutputClassifierForTest } from "../lib/memberPictures/outputCheck.js";
+import { MAX_BOXES, readBoxes } from "../lib/memberPictures/look.js";
+import { __setUtilityLLMClientForTest } from "../lib/utilityLLM.js";
+import { watchForPause } from "../lib/costLedger/pause.js";
+import { JobInvocation, JobOwnershipLostError, runAsInvocation } from "../lib/jobFence.js";
 import { __setReferenceFalUploadForTest } from "../lib/defaultReferenceResolver.js";
 import { imagePromptGenerationHandler, imageGenerationHandler } from "../lib/imagePromptJobs.js";
 import { __setRenderFalForTest } from "../lib/renderFalTransport.js";
@@ -1904,6 +1908,130 @@ describe("Launch Phase 11: what funded a member's picture is decided at admissio
     await requestMemberPicture(await command(userId, factId));
     const granted = await requestMemberPicture(await command(userId, factId));
     assert.equal((await promptJobContext(granted.attemptId)).funding, "unpaid");
+  });
+});
+describe("One builder, increment 7: one look at a finished picture, for its caption (plan PLAN_ONE_BUILDER.md)", () => {
+  const FOUND = [{ kind: "star_head", box_2d: [60, 200, 260, 500] }, { kind: "head", box_2d: [100, 700, 200, 800] }, { kind: "bubble", box_2d: [300, 50, 500, 400] }];
+  const KEPT = [{ kind: "star", x: 0.2, y: 0.06, w: 0.3, h: 0.2 }, { kind: "head", x: 0.7, y: 0.1, w: 0.1, h: 0.1 }, { kind: "bubble", x: 0.05, y: 0.3, w: 0.35, h: 0.2 }];
+  let asked: string[] = [];
+  /** The model's look, answering `raw`; `before` runs as it is sent. */
+  const looking = (raw: string, before: () => Promise<void> = async () => {}) => {
+    asked = [];
+    __setUtilityLLMClientForTest({ chat: { completions: { create: async (body: unknown) => {
+      asked.push(JSON.stringify(body));
+      await before();
+      return { choices: [{ message: { content: raw } }], usage: { prompt_tokens: 1000, completion_tokens: 50, total_tokens: 1050 } };
+    } } } } as never);
+  };
+  afterEach(() => __setUtilityLLMClientForTest(null));
+
+  async function admitted() {
+    const userId = await newMember(1);
+    const { factId } = await liveFact(["{NAME} stares down a hurricane."]);
+    const { attemptId } = await requestMemberPicture(await command(userId, factId));
+    await prompt(attemptId);
+    return { userId, attemptId };
+  }
+  /** The two draws below differ only in what the look did: either way it is one delivery and one Hypium. */
+  async function arrives(attemptId: number, userId: string, boxes: unknown, looks: number) {
+    await assertSettled(attemptId, "delivered");
+    assert.equal(await creditBalance(userId), 0);
+    assert.equal(asked.length, looks, "looks sent");
+    const [pic] = await delivered(attemptId);
+    if (boxes === null) assert.equal(pic!.boxes, null);
+    else {
+      const round = (v: unknown): unknown => JSON.parse(JSON.stringify(v), (_k, x) => (typeof x === "number" ? Math.round(x * 1000) / 1000 : x));
+      assert.deepEqual(round(pic!.boxes), boxes);
+    }
+  }
+  const costRows = (attemptId: number) => db.select().from(userGenerationCostsTable).where(eq(userGenerationCostsTable.jobReferenceId, `look:${attemptId}`));
+
+  it("keeps positions and kinds, is told the scene with THE STAR in it and never a name, and is one row of the member's costs", async () => {
+    const { userId, attemptId } = await admitted();
+    looking(JSON.stringify({ items: FOUND }));
+    assert.equal((await draw(attemptId)).out.ok, true);
+    await arrives(attemptId, userId, KEPT, 1);
+    assert.match(asked[0]!, /THE STAR stares? down a hurricane/);
+    assert.doesNotMatch(asked[0]!, /Jordan|Tester|\{NAME\}/, "no name, and no token left");
+    assert.equal((await costRows(attemptId)).length, 1);
+    assert.ok((await attempt(attemptId)).memberLookClaimedAt);
+  });
+
+  it("nothing found is an empty list; an answer that cannot be right keeps nothing, and is still paid for", async () => {
+    const none = await admitted();
+    looking(JSON.stringify({ items: [] }));
+    await draw(none.attemptId);
+    await arrives(none.attemptId, none.userId, [], 1);
+    const odd = await admitted();
+    looking("a hurricane");
+    await draw(odd.attemptId);
+    await arrives(odd.attemptId, odd.userId, null, 1);
+    assert.equal((await costRows(odd.attemptId)).length, 1);
+
+    const said = (items: unknown[]) => readBoxes(JSON.stringify({ items }));
+    const star = FOUND[0]!;
+    assert.equal(said(FOUND)!.length, 3);
+    for (const [why, items] of [
+      ["two stars", [star, star]], ["past the edge", [{ ...star, box_2d: [0, 0, 1200, 500] }]], ["below zero", [{ ...star, box_2d: [-1, 0, 200, 500] }]],
+      ["no area", [{ ...star, box_2d: [100, 100, 100, 500] }]], ["back to front", [{ ...star, box_2d: [300, 100, 200, 500] }]],
+      ["three numbers", [{ ...star, box_2d: [0, 0, 5] }]], ["a kind nobody asked for", [{ ...star, kind: "hat" }]],
+      ["a crowd past the limit", Array(MAX_BOXES + 1).fill(FOUND[1])],
+    ] as const) assert.equal(said([...items]), null, why);
+  });
+
+  it("the member's spending stop met by the look ends neither the job nor the picture, and records no look", async () => {
+    const { userId, attemptId } = await admitted();
+    looking(JSON.stringify({ items: FOUND }), async () => {
+      await db.update(usersTable).set({ monthlyGenerationLimitOverrideUsd: "0" }).where(eq(usersTable.id, userId));
+      await refuseIfPaused(); // as the seam under the real client does
+    });
+    // The queue reads this same witness, and puts back to wait a job that met a pause.
+    const watched = await watchForPause(() => draw(attemptId));
+    assert.equal(watched.outcome.status === "fulfilled" && watched.outcome.value.out.ok, true);
+    assert.equal(watched.metPause, false);
+    await arrives(attemptId, userId, null, 1);
+    assert.equal((await costRows(attemptId)).length, 0);
+  });
+
+  it("a look already claimed by a run that was lost is never sent again; one lost before its claim still looks", async () => {
+    const lost = await admitted();
+    looking(JSON.stringify({ items: FOUND }));
+    await db.update(imagePromptAttemptsTable).set({ memberLookClaimedAt: new Date() }).where(eq(imagePromptAttemptsTable.id, lost.attemptId));
+    await draw(lost.attemptId);
+    await arrives(lost.attemptId, lost.userId, null, 0);
+
+    const { userId, attemptId } = await admitted();
+    looking(JSON.stringify({ items: FOUND }));
+    const real = ObjectStorageService.prototype.uploadObjectBuffer;
+    ObjectStorageService.prototype.uploadObjectBuffer = async () => { throw new Error("the store is down"); };
+    let failed: Awaited<ReturnType<typeof draw>>;
+    try { failed = await draw(attemptId); } finally { ObjectStorageService.prototype.uploadObjectBuffer = real; }
+    assert.equal(failed.out.ok, false);
+    assert.notEqual((failed.out as { retryable?: boolean }).retryable, false, "the queue runs it again");
+    const { out } = await draw(attemptId);
+    assert.equal(out.ok, true, JSON.stringify(out));
+    await arrives(attemptId, userId, null, 1);
+  });
+
+  it("no look where too little time is left to deliver: near the picture's own deadline, or the job's limit", async () => {
+    const old = await admitted();
+    looking(JSON.stringify({ items: FOUND }));
+    await db.update(imagePromptAttemptsTable).set({ createdAt: new Date(Date.now() - PICTURE_DEADLINE_MS + 25_000) }).where(eq(imagePromptAttemptsTable.id, old.attemptId));
+    await draw(old.attemptId);
+    await arrives(old.attemptId, old.userId, null, 0);
+  });
+
+  it("a run that has lost its job stops at the look's claim, and delivers nothing", async () => {
+    const { attemptId } = await admitted();
+    looking(JSON.stringify({ items: FOUND }));
+    const row = await attempt(attemptId);
+    const { lookAtPicture } = await import("../lib/memberPictures/look.js");
+    const gone = new JobInvocation(2_000_000_000, "image_generation", randomUUID());
+    await assert.rejects(runAsInvocation(gone, () => lookAtPicture(row, { bytes: png, mimeType: "image/png" })), JobOwnershipLostError);
+    assert.equal(asked.length, 0);
+    // The same run with too little of its limit left never gets as far as the claim.
+    const short = new JobInvocation(2_000_000_000, "image_generation", randomUUID(), Date.now() + 25_000);
+    assert.equal(await runAsInvocation(short, () => lookAtPicture(row, { bytes: png, mimeType: "image/png" })), null);
   });
 });
 });
