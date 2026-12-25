@@ -295,6 +295,22 @@ describe("a picture arriving late in a card above, which grows", () => {
     for (let still = 0, last = y, i = 0; still < 4 && i < 200; last = y, i++) { wait(16); still = y === last ? still + 1 : 0; }
     expect(y).toBe(rest(2) + 120);
   });
+
+  it.each([["early in the glide", 100], ["in its last moments, the card all but at rest", 600]])("%s, the card never jumps on screen: it goes on to its place from where it was (Issue #2337)", (_when, after) => {
+    open(12, 1);
+    clicks(1, after);
+    const onScreen = () => first + 2 * PITCH + grown[0]! - y;
+    let was = onScreen();
+    expect(was).toBeGreaterThan(BAR + 12); // still gliding
+    grown = [120, 0];
+    resized();
+    for (let i = 0; i < 100; i++) {
+      expect(onScreen()).toBeLessThanOrEqual(was + 0.5);
+      was = onScreen();
+      wait(16);
+    }
+    expect(y).toBe(rest(2) + 120);
+  });
 });
 
 describe("a control the Tab key reaches (Issue #2216)", () => {

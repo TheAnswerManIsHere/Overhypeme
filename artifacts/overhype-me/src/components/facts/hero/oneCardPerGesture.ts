@@ -185,6 +185,8 @@ export function useOneCardPerGesture({ facts, listRef, cards, page, off = false 
   const anim = useRef<number | null>(null);
   /** The glide's speed now (scroll px/ms), so a wheel click mid-glide carries it on to the next card. */
   const glideV = useRef(0);
+  /** While a glide runs: moves the page by as much as a change of layout has moved its card on screen. */
+  const holdCard = useRef(() => {});
   /** Where the list last put the page for the current card: what tells a card's own content growing from its resting place moving. */
   const placed = useRef<{ id: number; to: number } | null>(null);
   /** The fact at rest, or being glided to; null above the first card or before any swipe. */
@@ -234,8 +236,9 @@ export function useOneCardPerGesture({ facts, listRef, cards, page, off = false 
    * (scroll px/ms), so a release carries the finger's speed straight into the
    * glide: x(t) = (x0 + (v0 + ωx0)t)e^(−ωt), with x the distance from rest.
    * The resting place is re-read every frame; if the card moved (a picture
-   * above it changed its height), the spring restarts from where the page is,
-   * at the speed it had, toward the new place — so the landing never moves.
+   * above it changed its height), the page moves with it, so the card stays
+   * where it was on screen, and the spring restarts from there, at the speed it
+   * had, toward the new place — so the landing never moves (Issue #2337).
    * Under reduced motion the card is placed at once.
    */
   const glideTo = useCallback((factId: number, v0 = 0, dir = 0) => {
@@ -252,10 +255,14 @@ export function useOneCardPerGesture({ facts, listRef, cards, page, off = false 
     if (scrollBehavior() === "auto") { window.scrollTo(0, to); placed.current = { id: factId, to }; return; } // less motion asked for
     const w = SPRING_OMEGA / 1000; // per ms
     let x0 = window.scrollY - to, v = v0, start = performance.now();
+    const cardTop = () => cards.current.get(factId)?.getBoundingClientRect().top ?? 0;
+    /** Where the card was left on screen by the last frame. */
+    let top = cardTop();
+    holdCard.current = () => { const by = cardTop() - top; if (Math.abs(by) > 0.5) window.scrollTo(0, window.scrollY + by); };
     glideV.current = v0;
     const step = (now: number) => {
       const fresh = restOf(factId, at);
-      if (fresh != null && Math.abs(fresh - to!) > 0.5) { to = fresh; x0 = window.scrollY - to; v0 = v; start = now; }
+      if (fresh != null && Math.abs(fresh - to!) > 0.5) { holdCard.current(); to = fresh; x0 = window.scrollY - to; v0 = v; start = now; }
       // Never before the release: a frame's time is when the frame began, which can be a
       // little before the finger lifted, and the spring run back in time steps backwards (Issue #2173).
       const t = Math.max(0, now - start);
@@ -269,10 +276,11 @@ export function useOneCardPerGesture({ facts, listRef, cards, page, off = false 
       glideV.current = (v0 - w * (v0 + w * x0) * t) * e;
       if (Math.abs(x) < 0.5 && Math.abs(v) < 0.02) { window.scrollTo(0, to!); placed.current = { id: factId, to: to! }; anim.current = null; return; }
       window.scrollTo(0, to! + x);
+      top = cardTop();
       anim.current = requestAnimationFrame(step);
     };
     anim.current = requestAnimationFrame(step);
-  }, [restOf, slot, facts, page]);
+  }, [restOf, slot, facts, page, cards]);
 
   /** Whether all of an element shows between the page's bars, once the page has scrolled on by `by`. */
   const whole = useCallback((el: Element, by = 0) => {
@@ -646,11 +654,13 @@ export function useOneCardPerGesture({ facts, listRef, cards, page, off = false 
     };
 
     // A card that changes height while the list is at rest (a late picture
-    // above it) leaves the card at rest where it was; a glide re-reads its
-    // target itself, and a drag follows its anchor.
+    // above it) leaves the card at rest where it was, and one a glide is
+    // bringing in where it is on screen (the glide re-reads its target itself);
+    // a drag follows its anchor.
     // (Absent only outside a browser, as in the unit tests' DOM.)
     const resized = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(() => {
-      if (gesture || anim.current != null || currentId.current == null || pinching || pageZoomed()) return;
+      if (gesture || currentId.current == null || pinching || pageZoomed()) return;
+      if (anim.current != null) { holdCard.current(); return; } // before this frame is painted
       const id = currentId.current;
       const to = restOf(id);
       if (to == null) return;
