@@ -84,6 +84,16 @@ Likewise until the seed, a legal page change ships as an editorial version
 that no account re-accepts, and nobody asks David whether accounts should
 re-accept (David, 2026-11-28; `decisions.md`).
 
+## Questions about tests are ours
+
+No question about a test goes to David: what it checks, how, where, whether it is
+repaired, added or removed, or what to do when a reviewer refuses it. The agent
+decides, asks Astra when a second opinion would help, and reports the outcome.
+This includes a third refusal over one requirement, which the planning contract
+(section 9) would send to him. What the product should do, and what a plan item
+promises, are still his (David, 2026-12-24;
+[`decisions.md`](docs/ai-context/decisions.md)).
+
 ## Every `/maintenance` runs the doc-currency pass
 
 Every `/maintenance` invocation runs

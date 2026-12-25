@@ -323,8 +323,8 @@ Two hashtag tests missed breaks, and never saw a phone held sideways used by tou
   repair were refused, the fourth tried on David's word. What was left in it:
   choices written "#fire (2 facts)". That version is commit 5058a4a8, in PR #2291.
 - **PI-3, a chosen hashtag. Repaired by a test beside it** (David, 2026-12-24,
-  Q4: 1). The old test misses a card's own hashtag not working while another on
-  the page does, a finger's tap ignored, and the chosen hashtag away from the
+  Q4: 1). The old test misses a card's hashtag that is no longer a link while another
+  on the page is, a finger's tap ignored, and the chosen hashtag away from the
   filter box or not to be read. Three versions that changed it were refused. It
   stays as it was, and a second test notices what it misses, by touch on a phone
   and on that phone held sideways, and with a mouse on a computer.
@@ -1369,7 +1369,7 @@ Noticed by nothing, before or after: the `sm` layouts judged by width alone on a
 short screen; and a clicking wheel not recognised by its first event, which
 changes nothing a reader meets, since the next check recognises it.
 
-### Locked: AI spend, `acceptance/aiSpendAlert` (2026-12-24): 21 tests, all kept
+### Locked: AI spend, `acceptance/aiSpendAlert` (2026-12-24): 21 tests became 24
 
 70 faults, one at a time, each against the tests that could notice it. In CI
 the file takes 641 seconds of test time before this change.
@@ -1415,19 +1415,27 @@ proof that members can sign in during maintenance and beside a stopped account.
 A resume that turned the read-only switch off in the database alone would show
 only after the server's 30-second copy expires, which no test waits for.
 
-**Not repaired.** These tests are as they were. David, 2026-12-24: one more try at
-MNC-5 (Q3: 1), none at PI-6 (Q5: 2). The try was refused too: three tests beside the
-old ones, commit 444359b5, noticed a 21st Max it taken, a limit of 5 photos and an
-admin on the list, but would pass a daily photo limit that renews after a week.
+**Three tests added for MNC-5**, beside the two it had, which stay as they were.
+Those passed with a Max it limit of 200, daily or never enforced (they look for
+the digits "20"); a limit of 5 photos a day; the Legendary limit of 200 photos,
+never read; and the member sheet's other billing controls broken, one button
+being there being enough.
 
-- **MNC-5** still passes with a Max it limit of 200, daily or never enforced (it
-  looks for the digits "20"); a limit of 5 photos a day; the Legendary limit of
-  200 photos, never read; the member sheet's other billing controls, where one
-  button being there is enough; and an admin's place on the Costs page's list.
-- **PI-6** spends $10.50, so it still passes with a stop that comes only above
-  $10, or already at $5; and it never tries a new picture from a photo already
-  checked. A version that noticed all three was refused three times, each time
-  for something else the old sequence noticed and the new one did not.
+| Test | What it notices |
+|---|---|
+| 20 Max its a month | the count not said, or wrong; the 20th refused; a 21st taken; places that come back on another day than the membership month's |
+| 20 and 200 photos a day | either limit lower or higher; a day that lasts a week |
+| The billing controls, and an admin on no list | a grant, a revoke, the test-purchase switch or the re-check that does nothing or is not kept; an admin listed |
+
+"End this record" is not tried: it needs a Stripe account, and this stack has none.
+
+**PI-6's $10.50** still passes here with a stop that comes only above $10, or
+already at $5. Three versions that changed the test were refused. The server's own
+test holds the figure instead, in seconds rather than a minute
+(`costLedger.accountStop.test.ts`): work is refused at $10 and not at $9.99, and the
+phone rings at $10 and not at $9.99, with no refusal before it. Not held anywhere
+in a browser: a stopped member asking for a new picture from a photo already
+checked.
 
 ### The purchase celebration, `acceptance/purchaseCelebration` (2026-12-24): 34 tests became 33
 

@@ -13,6 +13,15 @@
 
 ---
 
+### 2026-12-24 · Questions about tests are never David's (Issue #1971)
+
+- **Decision:** what a test checks, how, where, whether it is repaired, added or removed, and what to do when a reviewer refuses it are settled by the agent, with Astra as the second opinion. None of it is put to David, as a question, an option or a request for a waiver.
+- **Why:** David: *"Please stop asking me about tests. I really have no idea what the right answer is to any of your questions. These are all technical issues. You should be figuring this out. If you need a second opinion, feel free to ask Astra."*
+- **What it changes:** after a third refusal over one requirement, `planning-contract.md` (section 9) sends the question to him. Here it goes to Astra instead: a focused question about what would satisfy the requirement, or whether a cheaper test should hold it. The agent then decides, and records any gap it leaves.
+- **What it does not change:** both assessors still have to agree before a locked test changes. What the product should do, and what a plan item promises, are still his.
+- **Reference:** `CLAUDE.md`, *Questions about tests are ours*.
+- **Revisit if:** David asks to be consulted.
+
 ### 2026-12-24 · A page's main buttons are always on screen (Issue #2286)
 
 - **Decision:** on a meme's, an Overhype's and a fact's page the main buttons are on screen when the page opens and stay there however far it is scrolled, on every device: side by side above the tab bar on a phone, beside the picture on a computer's or a tablet's meme and Overhype pages, along the foot of the window on its fact page. The picture gives way to them, whole. A fade and an arrow show while there is more of the page below, and nothing floating (Help, Report a Bug, a notice) covers a button.
