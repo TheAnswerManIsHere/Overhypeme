@@ -278,14 +278,11 @@ test("each account that reaches $5 in a day rings once, on its own, whatever its
     // Exactly $5: the check, and the upload's own safety check at no cost.
     setAi({ usd: { photoCheck: 5, safetyCheck: 0 } });
     expect((await uploadPhoto(page)).status).toBe(200);
-    const rang = (email: string) => expect.poll(() => alerts("ai_spend_account_warning", userId(email)).length, { message: `an alert for ${email}`, ...SOON }).toBeGreaterThan(0);
-    await rang(b);
+    await ringsOnce(page, "ai_spend_account_warning", userId(b));
     await spendOnAPhotoCheck(await member(browser, a), 0.2);
-    await rang(a);
     await spendOnAPhotoCheck(await member(browser, lower), 5.5);
-    // One watch, after all three have rung, for a second ring by any of them.
+    await ringsOnce(page, "ai_spend_account_warning", userId(a));
     await ringsOnce(page, "ai_spend_account_warning", userId(lower));
-    for (const email of [a, b]) expect(alerts("ai_spend_account_warning", userId(email)), `${email} rings once`).toHaveLength(1);
     // Three separate incidents, so one never hides another, and none names a person.
     const rung = alerts("ai_spend_account_warning");
     expect(new Set(rung.map((x) => x.fingerprint.join("|"))).size).toBe(3);
