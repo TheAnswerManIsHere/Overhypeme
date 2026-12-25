@@ -1033,11 +1033,6 @@ times the untouched run.
 | Crackle that goes on after letting go | 2.2 | 2.5 | 3 of 3 fail |
 | Half a crackle left after letting go | 2.2 | 1.4 | 3 of 3 fail |
 | Crackle all the time | 1.0 | 1.0 | 3 of 3 fail |
-**One test can still fail by chance.** The lightning is compared with music that
-brightens by itself. Fourteen healthy runs read 1.58 to 3.43 times it, against a
-limit of 1.5, and one full run failed at 1.42. A fixed limit in its place was
-refused, because it would pass a much weaker crackle. The test is as it was, and
-a comparison with an untouched run is being made.
 
 | Tests | Faults they notice |
 |---|---|
@@ -1045,7 +1040,6 @@ a comparison with an untouched run is being made.
 | Each answers a drag, a tap, a tilt, muted or not (5) | each dead; dead while muted; one animation alone dead |
 | Its own music and tap sounds (5) | no music; no tap sound; one animation's taps silent |
 | Lightning; silence once ready; late music; leaving (2) | crackle always, never, at half strength, or left over; music or taps going on; late music starting; playing on in three ways |
-| Lightning; silence once ready; late music; leaving (2) | crackle always or never; music or taps going on; late music starting; playing on in three ways |
 | Mute; starting muted | mute ignored, or forgotten; the audio claimed while muted; unmuting starts it again |
 | The one button (3); a refusal; nothing held back | no button; sound or tilt alone started; always there; wrong words; asked again after a refusal |
 | Opens into the picture (3 shapes); late or never; after a switch | never opens; cropped, by shape; a late picture lost; Continue waiting for it; another picture shown |
@@ -1374,6 +1368,63 @@ server's checks in `routes.factViews.test.ts`).
 Noticed by nothing, before or after: the `sm` layouts judged by width alone on a
 short screen; and a clicking wheel not recognised by its first event, which
 changes nothing a reader meets, since the next check recognises it.
+
+### Locked: AI spend, `acceptance/aiSpendAlert` (2026-12-24): 21 tests, all kept
+
+70 faults, one at a time, each against the tests that could notice it. In CI
+the file takes 641 seconds of test time before this change.
+
+**Promises that could not fail, and can now:**
+
+| Item | What passed | Now |
+|---|---|---|
+| MNC-1, stopping AI by hand | a stop that let AI run: maintenance refused the photo | the admin's writing helper, open during maintenance, must be refused by the stop |
+| MNC-7, each in its own words | the words were never read | they are, in the answer and on the page |
+
+| Test | Faults it notices |
+|---|---|
+| $25 warning | a figure far higher; ringing at every check; pausing at $25 |
+| $100 pause | never pausing; no ring; pausing at $25; the Costs page's figure ignored |
+| Failed picture; delivered picture | returned spending not counted, or twice; every bought picture counted |
+| Maintenance while paused | none; none for the $100 pause; none for a stop by hand |
+| Stop and resume | trips again at once; never trips again; AI runs on |
+| Read-only switch | a resume that turns it off |
+| Cost and records | two Hypium; costs not recorded; kept 11 months, or for good |
+| $5 ring | not at exactly $5; not with an override; one incident for all; a person named |
+| $10 stop | absent; for everyone; for good; no ring; ringing again |
+| Costs page list | accounts under $5; "stopped" wrong; the link without its member |
+| Member sheet | the figure ignored; 0 as the usual; blank as 0 |
+| Spending unreadable | refuses the member |
+| Refused picture | no stop; the Hypium not returned |
+| Safety check cannot run | lets the upload through |
+| Limits; admin; own words; resent commands; no maintenance | each limit; an admin stopped or listed; codes or words swapped; either replay lost; one stop closing the site |
+
+"Old spending refuses nothing" (PI-1) was given no fault of its own: the block
+it guards against has been removed from the code. **Not tried.**
+
+**The failure of #2289 was the test's proxy.** The server refuses a suspended
+account before reading its photo. Vite's proxy was still sending it, met the
+closed connection and answered an empty 500 of its own. Another refusal of that
+kind came back so in 132 of 400 tries on a loaded machine. Only that answer is
+asked again.
+
+**A remembered sign-in was tried and taken out.** Each member signs in about 40
+times a run, some 80 seconds. Remembering the first sign-in would have lost the
+proof that members can sign in during maintenance and beside a stopped account.
+
+A resume that turned the read-only switch off in the database alone would show
+only after the server's 30-second copy expires, which no test waits for.
+
+**Not repaired, waiting on David's answers.** These tests are as they were.
+
+- **MNC-5** still passes with a Max it limit of 200, daily or never enforced (it
+  looks for the digits "20"); a limit of 5 photos a day; the Legendary limit of
+  200 photos, never read; the member sheet's other billing controls, where one
+  button being there is enough; and an admin's place on the Costs page's list.
+- **PI-6** spends $10.50, so it still passes with a stop that comes only above
+  $10, or already at $5; and it never tries a new picture from a photo already
+  checked. A version that noticed all three was refused three times, each time
+  for something else the old sequence noticed and the new one did not.
 
 ### The purchase celebration, `acceptance/purchaseCelebration` (2026-12-24): 34 tests became 33
 

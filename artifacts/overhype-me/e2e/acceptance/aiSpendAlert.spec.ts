@@ -9,7 +9,7 @@
 import { type Browser, type Page } from "@playwright/test";
 import { expect, obligation, test } from "./fixture";
 import {
-  FACT_ID, SOON, admin, alerts, chooseNewPhoto, costsPanel, free, freshStart, giveHypium, hypium, legendary, makeOverhype, maxIt, member, nextDay,
+  FACT_ID, SOON, admin, alerts, chooseNewPhoto, chooseRefusedPhoto, costsPanel, free, freshStart, giveHypium, hypium, legendary, makeOverhype, maxIt, member, nextDay,
   resumeAi, ringsOnce, setAi, setReadOnlySwitch, spendEarlierHypium, spendOnAPhotoCheck, sql, startDrawing, staysQuiet, stopAi, tryMaxIt, uploadPhoto, userId,
 } from "./aiSpendKit";
 import { csrfToken } from "../helpers/testAccounts";
@@ -192,6 +192,12 @@ test("stopping and resuming AI by hand controls it, and a resumed day pauses onl
   await obligation("MNC-1", async () => {
     await stopAi(david);
     expect((await uploadPhoto(page)).status, "a photo needing a safety check is refused while stopped").toBe(503);
+    // Maintenance refuses that photo too. The admin's writing helper stays open in it, so only the stop itself can refuse this.
+    const helper = await david.request.post("/api/ai/tokenize-enrichment", {
+      headers: { "X-CSRF-Token": await csrfToken(david) },
+      data: { entries: [{ path: "coreSceneOverride", kind: "prose", value: "David lifts his truck with one hand." }], subjectContext: { names: ["David"] } },
+    });
+    expect({ status: helper.status(), body: await helper.json() }, "the stop itself refuses AI work").toMatchObject({ status: 503, body: { code: "AI_PAUSED" } });
     await resumeAi(david);
     await spendOnAPhotoCheck(page, 0.002);
 
@@ -481,10 +487,18 @@ test("a suspended account and an uninvited one are still refused, each in its ow
   const id = userId(uninvited);
   await obligation("MNC-7", async () => {
     sql("UPDATE users SET suspended_at = now() WHERE email = :'email';", { email: suspended });
-    expect((await uploadPhoto(a)).body["code"]).toBe("ACCOUNT_SUSPENDED");
+    expect(await uploadPhoto(a)).toMatchObject({ status: 403, body: { code: "ACCOUNT_SUSPENDED", error: "This account is suspended." } });
+    // And as each of them meets it, on the page where a photo is chosen.
+    await a.goto(`/facts/${FACT_ID}/overhype`);
+    await expect(a.getByRole("heading", { name: "This account is suspended" })).toBeVisible(SOON);
+    await expect(a.getByRole("button", { name: "Upload new" })).toHaveCount(0);
     sql(`UPDATE seed_invites SET joined_user_id = NULL WHERE id::text = ANY (string_to_array(:'kept', ','));`, { kept });
     try {
-      expect((await uploadPhoto(b)).body["code"]).toBe("INVITE_REQUIRED");
+      expect(await uploadPhoto(b)).toMatchObject({ status: 403, body: { code: "INVITE_REQUIRED", error: expect.stringContaining("invite-only") } });
+      await chooseRefusedPhoto(b);
+      // Read in the notice itself: for a moment the page also holds a copy of its words for screen readers.
+      await expect(b.getByLabel("Notifications (F8)").getByText("Overhype.me is invite-only for now", { exact: true })).toBeVisible(SOON);
+      await expect(b.getByRole("heading", { name: "This account is suspended" })).toHaveCount(0);
     } finally {
       sql(`UPDATE seed_invites SET joined_user_id = :'id' WHERE id::text = ANY (string_to_array(:'kept', ','));`, { kept, id });
     }
