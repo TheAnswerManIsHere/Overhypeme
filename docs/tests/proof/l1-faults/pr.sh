@@ -1,0 +1,1 @@
+cd /tmp/claude-0/s/418817875839/scratchpad/probe/artifacts/overhype-me; E2E_CHROMIUM_PATH=/opt/pw-browsers/chromium E2E_BASE_URL=http://localhost:5174 E2E_WORKERS=2 exec node_modules/.bin/playwright test --trace off --project=parallel --reporter=list --output=/tmp/l1pw-probe "$@"
