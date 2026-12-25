@@ -1330,8 +1330,8 @@ describe("an unfinished Overhype", () => {
     cleanup();
 
     const outfits = [
-      { id: "gown", label: "Opera Gown", fits: "person", imagePath: "/images/outfits/gown.webp" },
-      { id: "admiral", label: "Pet Admiral", fits: "pet", imagePath: "/images/outfits/admiral.webp" },
+      { id: "gown", label: "Opera Gown", group: "Stage Stars", fits: "person", imagePath: "/images/outfits/gown.webp" },
+      { id: "admiral", label: "Pet Admiral", group: "Little Legends", fits: "pet", imagePath: "/images/outfits/admiral.webp" },
     ];
     stub((url, _b, method) => (method === "HEAD" ? {} : url === "/api/facts/3/picture-options" ? options({ outfits }) : url === MAKE ? { picture: picture("drawing"), credits: 1 } : undefined));
     renderFlow();
@@ -1340,6 +1340,7 @@ describe("an unfinished Overhype", () => {
     const picked = async (name: string) => (await pick(name)).getAttribute("aria-checked");
     expect(await picked("Whatever the scene calls for")).toBe("true");
     expect(screen.queryByRole("radio", { name: "Pet Admiral" })).toBeNull();
+    expect(screen.getAllByTestId("ai-picture-outfit-group").map((g) => g.querySelector("h3")?.textContent), "only this kind's types").toEqual(["Stage Stars"]);
     fireEvent.click(await pick("Opera Gown"));
     leaveWithWork(() => undefined);
     cleanup();

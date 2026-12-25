@@ -73,11 +73,13 @@ function png(w: number, h: number, at: (x: number, y: number) => [number, number
   return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk("IHDR", head), chunk("IDAT", zlib.deflateSync(raw)), chunk("IEND", Buffer.alloc(0))]);
 }
 
-/** Top left red, top right green, bottom left blue, bottom right white. */
+/** Top left red, top right green, bottom left blue, bottom right white, with a cyan edge all round: a picture zoomed into loses its edge. */
 export const QUADRANT_COLOURS: Record<"tl" | "tr" | "bl" | "br", [number, number, number]> = {
   tl: [220, 30, 30], tr: [30, 190, 60], bl: [40, 60, 220], br: [240, 240, 240],
 };
-const quadrants = (w: number, h: number) => png(w, h, (x, y) => QUADRANT_COLOURS[`${y < h / 2 ? "t" : "b"}${x < w / 2 ? "l" : "r"}` as "tl"]);
+export const EDGE_COLOUR: [number, number, number] = [20, 200, 220];
+const quadrants = (w: number, h: number) => png(w, h, (x, y) =>
+  Math.min(x, y, w - 1 - x, h - 1 - y) < 0.08 * Math.min(w, h) ? EDGE_COLOUR : QUADRANT_COLOURS[`${y < h / 2 ? "t" : "b"}${x < w / 2 ? "l" : "r"}` as "tl"]);
 export const QUADRANTS: Record<Shape, Buffer> = { landscape: quadrants(320, 180), square: quadrants(240, 240), portrait: quadrants(180, 320) };
 /** Another picture altogether: magenta all over. */
 export const MAGENTA_COLOUR: [number, number, number] = [230, 20, 220];
@@ -447,7 +449,10 @@ export class Screen {
   async tap(x = 0.5, y = 0.5): Promise<void> { await this.down(x, y); await this.run(66); await this.up(); }
   /** Leans the phone from however it is being held (45 degrees back), in degrees: right edge down, and top tipped away. */
   async tilt(rollDeg: number, tipDeg: number): Promise<void> {
-    await this.page.evaluate(({ beta, gamma }) => { window.dispatchEvent(new DeviceOrientationEvent("deviceorientation", { alpha: 0, beta, gamma })); }, { beta: 45 + tipDeg, gamma: rollDeg });
+    // A phone held back reports a lean to the side alone in both its angles. Turning `gamma` by itself tips it as well, and a show deaf to the side would answer that.
+    const deg = Math.PI / 180, roll = rollDeg * deg, tip = (45 + tipDeg) * deg;
+    const beta = Math.asin(Math.cos(roll) * Math.sin(tip)) / deg, gamma = Math.atan2(Math.sin(roll), Math.cos(roll) * Math.cos(tip)) / deg;
+    await this.page.evaluate((lean) => { window.dispatchEvent(new DeviceOrientationEvent("deviceorientation", { alpha: 0, ...lean })); }, { beta, gamma });
   }
   async shake(): Promise<void> {
     for (let i = 0; i < 8; i++) {
