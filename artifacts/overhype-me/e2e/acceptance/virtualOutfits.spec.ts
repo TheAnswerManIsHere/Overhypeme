@@ -71,25 +71,35 @@ for (const screen of ["phone", "computer"] as const) {
       for (const type of ["Myth and Legend", "Daredevils", "Champions", "Stage Stars", "Explorers", "Rulers and Rogues", "On the Job", "Gloriously Silly"]) {
         await expect(step(page).getByText(type, { exact: true })).toBeVisible();
       }
-      // It stays open after a pick, so outfits can be compared, until it is folded.
-      await choice(page, TACO).click();
-      await expect(row(page)).toHaveAttribute("aria-expanded", "true");
+      // Picking one folds it away on what was picked, with the row on screen however far down the outfit was.
+      for (const [label, picture] of [[LAST, "balloon-animal"], [TACO, "giant-taco"]] as const) {
+        await unfold(page);
+        await choice(page, label).click();
+        await expect(row(page)).toHaveAttribute("aria-expanded", "false");
+        await expect(outfitsShown(page)).toHaveCount(0);
+        await expect(row(page)).toContainText(label);
+        await expect(row(page).locator(`img[src*="${picture}"]`)).toBeVisible();
+        await onScreen(row(page), "the row, after a pick");
+      }
+      // The row folds it too, and changes nothing.
+      await row(page).click();
+      await expect(choice(page, TACO)).toBeChecked();
       await row(page).click();
       await expect(outfitsShown(page)).toHaveCount(0);
       await expect(row(page)).toContainText(TACO);
-      await expect(row(page).locator('img[src*="giant-taco"]')).toBeVisible();
 
-      // By keyboard, and by Done at the foot of it.
+      // By keyboard: the arrows only look, and pressing one picks it and comes back to the row.
       await row(page).focus();
       await page.keyboard.press("Enter");
+      await choice(page, TACO).focus();
+      await page.keyboard.press("Home");
+      await expect(choice(page, DEFAULT)).toBeFocused();
+      await expect(row(page)).toHaveAttribute("aria-expanded", "true");
       await expect(choice(page, TACO)).toBeChecked();
-      await step(page).getByRole("button", { name: "Done", exact: true }).focus();
       await page.keyboard.press("Enter");
       await expect(outfitsShown(page)).toHaveCount(0);
+      await expect(row(page)).toContainText(DEFAULT);
       await expect(row(page)).toBeFocused();
-      await row(page).click();
-      await step(page).getByRole("button", { name: "Done", exact: true }).click();
-      await expect(row(page)).toHaveAttribute("aria-expanded", "false");
 
       // Every ordinary visit starts folded, however it was left.
       await row(page).click();
@@ -197,6 +207,7 @@ test("going Legendary from an outfit comes back to that outfit, open to them, wi
     await thatWork(page);
     expect(aiImagesOf(email), "nothing was made for them").toBe(0);
     await choice(page, LAST).click();
+    await unfold(page);
     await expect(choice(page, LAST)).toBeChecked();
     // That was one return: the next visit starts folded.
     await page.reload();
@@ -259,6 +270,7 @@ test("a member's one free picture may wear any outfit, the step says so, and the
     await unfold(page);
     await expect(step(page)).toContainText(/your free ai image can wear any outfit/i);
     await choice(page, TACO).click();
+    await unfold(page);
     await expect(choice(page, TACO)).toBeChecked();
     await expect(offer(page)).toHaveCount(0);
     await expect(id(page, "ai-picture-cost")).toContainText(/free/i);
