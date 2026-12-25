@@ -65,7 +65,8 @@
 - **Unfinished work comes back** (`docs/plans/PLAN_UPGRADE_RETURN.md`): an
   unfinished meme or Overhype is kept on the device for a day after its last
   change, per account and fact, each piece of work as its own draft
-  (`artifacts/overhype-me/src/lib/makingDrafts.ts`), so two tabs never
+  (`artifacts/overhype-me/src/lib/makingDrafts.ts`), a caption on an
+  AI Image under that image and apart from the photo work, so two tabs never
   overwrite each other. A tab with none of its own opens the newest, which stays
   the other tab's, reopened or not, and is never written to: the first change
   here, or a link that names something else, starts a draft of its own, and an

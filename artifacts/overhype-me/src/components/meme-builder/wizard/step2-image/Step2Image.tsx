@@ -131,7 +131,7 @@ export function Step2Image({
   );
   // The caption the builder opened with: the wizard state's name/pronouns
   // (seeded from `initialName`/`initialPronouns`, which callers wire up from
-  // the identity, or restored from a draft or an AI Image) over
+  // the identity, or restored from a draft) over
   // viewerContext, which carries only a signed-in account's.
   const [opened] = useState(() => ({
     name: state.name ?? viewerContext.name ?? "",
@@ -362,7 +362,7 @@ export function Step2Image({
         <>
           {/* With nothing to draw, the AI choice is off, and the AI Images they already have of this fact are offered here. */}
           <PictureSource value="photo" onChange={onDraw} drawable={drawable} />
-          {signedIn && !drawable && <AiPictureSelector factId={factId} onPicture={(p) => onAiImage(p.slug)} />}
+          {signedIn && !drawable && <AiPictureSelector factId={factId} onPicture={onAiImage} />}
 
           <SelfUploadSourcePanel
             factId={factId}

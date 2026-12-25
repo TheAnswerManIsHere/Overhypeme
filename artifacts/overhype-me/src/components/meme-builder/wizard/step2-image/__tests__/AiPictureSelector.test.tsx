@@ -32,8 +32,7 @@ describe("the AI Images already drawn of a fact", () => {
     const pick = await screen.findByRole("button", { name: "Use this AI Image" });
     expect(onPicture).not.toHaveBeenCalled();
     fireEvent.click(pick);
-    // Strict: toHaveBeenCalledWith passes over a field that is undefined, which hid an address read under the wrong name.
-    expect(onPicture.mock.calls).toStrictEqual([[{ aiImageId: 41, imageUrl: "/api/memes/ai-user/image?storagePath=a.png", slug: "aB3" }]]);
+    expect(onPicture.mock.calls).toStrictEqual([["aB3"]]);
   });
 
   it("puts no Made with AI pill over a thumbnail, which would cover it (Issue #1424)", async () => {

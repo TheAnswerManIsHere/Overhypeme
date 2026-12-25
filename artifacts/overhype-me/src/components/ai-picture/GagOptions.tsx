@@ -61,6 +61,7 @@ export function GagOptions({ step, who, gags, selectedGagId, onSelect, subjectNa
               onClick={() => onSelect(g.gagId)}
               aria-label={`Interpretation ${i + 1}`}
               aria-describedby={described ? `gag-${g.gagId}-description` : undefined}
+              aria-pressed={picked}
               aria-current={picked ? "true" : undefined}
               className={`w-full rounded-lg border-2 p-1 text-left sm:p-2 transition-colors ${picked ? "border-primary bg-primary/10" : "border-white/15 hover:border-white/30"}`}
               data-testid="ai-picture-gag"

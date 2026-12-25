@@ -11,7 +11,8 @@ import { sizedPictureUrl } from "@/lib/pictureSize";
 
 interface Props {
   factId: string;
-  onPicture: (picture: { aiImageId: number; imageUrl: string; slug: string }) => void;
+  /** One was tapped: its address part, `/o/<slug>`. */
+  onPicture: (slug: string) => void;
 }
 
 export function AiPictureSelector({ factId, onPicture }: Props) {
@@ -45,11 +46,11 @@ export function AiPictureSelector({ factId, onPicture }: Props) {
                   key={f.id}
                   type="button"
                   aria-label="Use this AI Image"
-                  onClick={() => onPicture({ aiImageId: f.id, imageUrl: url, slug: f.permalinkSlug })}
+                  onClick={() => onPicture(f.permalinkSlug)}
                   className="relative rounded border-2 border-transparent"
                 >
                   {/* The whole picture, never cropped (Phase 17, increment 4). */}
-                  {/* Drawn at about 112 CSS px: the thumbnail copy; the builder is handed the canonical URL. */}
+                  {/* Drawn at about 112 CSS px: the thumbnail copy. */}
                   <img src={sizedPictureUrl(url, "thumb")} alt="" className="h-28 w-24 rounded bg-black object-contain" loading="lazy" />
                 </button>
               );

@@ -815,7 +815,7 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
               <BandedExample src={gag.examples.male} alt="An example of this fact as an AI Image, starring someone else" imageClassName="max-h-64 w-auto" />
             </figure>
           )}
-          <AiPictureSelector factId={factId} onPicture={(p) => onFinished(p.slug)} />
+          <AiPictureSelector factId={factId} onPicture={onFinished} />
 
           <section className="space-y-2 rounded-md border border-white/10 bg-white/5 p-4" aria-labelledby="ai-picture-how-label" data-testid="ai-picture-how">
             <h2 id="ai-picture-how-label" className="font-display text-lg uppercase tracking-wide">How it works</h2>
