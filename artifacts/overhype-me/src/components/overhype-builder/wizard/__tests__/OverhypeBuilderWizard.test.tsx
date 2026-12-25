@@ -35,7 +35,7 @@ const VIEWER: ViewerContext = {
   pronouns: "they/them",
 };
 
-// The builder's AI-picture selector reads through the query layer.
+// The AI choice's price is read through the query layer.
 function withQueryClient({ children }: { children: React.ReactNode }) {
   return <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>{children}</QueryClientProvider>;
 }
@@ -47,7 +47,6 @@ function renderWizard(
   const onCancel = vi.fn();
   const onSignedOut = vi.fn();
   const onDraw = vi.fn();
-  const onAiImage = vi.fn();
   const utils = render(
     <OverhypeBuilderWizard
       factId="fact-42"
@@ -57,13 +56,12 @@ function renderWizard(
       onCancel={onCancel}
       onSignedOut={onSignedOut}
       onDraw={onDraw}
-      onAiImage={onAiImage}
       drawable
       {...overrides}
     />,
     { wrapper: withQueryClient },
   );
-  return { ...utils, onComplete, onCancel, onSignedOut, onDraw, onAiImage };
+  return { ...utils, onComplete, onCancel, onSignedOut, onDraw };
 }
 
 const REX = { aiImageId: 7, imageUrl: "/pic/7", aspectRatio: "portrait", caption: { name: "Rex", pronouns: "he/him" } } as const;
@@ -127,7 +125,7 @@ describe("OverhypeBuilderWizard", () => {
     expect(screen.getAllByRole("slider").length).toBeGreaterThanOrEqual(4);
     expect(screen.queryByRole("button", { name: /adjust the text/i })).toBeNull();
     expect(screen.getByRole("button", { name: /advanced options/i }).getAttribute("aria-expanded")).toBe("false");
-    for (const asked of ["picture-source-photo", "caption-who-me", "overhype-layout", "aspect-square", "ai-images-tab"]) expect(screen.queryByTestId(asked), asked).toBeNull();
+    for (const asked of ["picture-source-photo", "caption-who-me", "overhype-layout", "aspect-square"]) expect(screen.queryByTestId(asked), asked).toBeNull();
     expect(screen.queryByRole("button", { name: "Upload new" })).toBeNull();
   });
 
@@ -312,12 +310,10 @@ describe("OverhypeBuilderWizard", () => {
     const PERMALINK = "/o/saved-overhype-77";
     let overhypeBodies: Array<Record<string, unknown>>;
     let uploads: Array<Record<string, unknown>>;
-    let aiImages: object[] = [];
 
     beforeEach(() => {
       overhypeBodies = [];
       uploads = [];
-      aiImages = [];
       track.mockClear();
       window.history.pushState({}, "", "/");
       vi.stubGlobal(
@@ -331,8 +327,6 @@ describe("OverhypeBuilderWizard", () => {
           } else if (url.includes("/api/users/me/uploads")) {
             body = { uploads, uploadCount: uploads.length, maxUploads: 5, displayLimit: 5 };          } else if (url === "/api/member-pictures") {
             body = { pictures: [], credits: 0 };
-          } else if (url.includes("/api/users/me/ai-images")) {
-            body = { images: aiImages, nextCursor: null };
           }
           return Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve(body) } as Response);
         }),
@@ -357,15 +351,6 @@ describe("OverhypeBuilderWizard", () => {
         },
       });
     }
-
-    // PR #2327, round 4: a live fact can stop offering anything to draw after a member drew it.
-    it("with nothing left to draw, an AI Image they already have is offered on the photo step, and opens its own caption step", async () => {
-      aiImages = [{ id: 7, storagePath: "/objects/pic-7", permalinkSlug: "pic-7" }];
-      const { onDraw, onAiImage } = renderWizard({ drawable: false });
-      fireEvent.click(await screen.findByRole("button", { name: "Use this AI Image" }, S2));
-      expect(onAiImage.mock.calls).toEqual([["pic-7"]]);
-      expect(onDraw).not.toHaveBeenCalled();
-    });
 
     // PI-17: the member's own name is never on somebody else's picture, whatever the draft or the account says.
     it.each([
@@ -395,18 +380,6 @@ describe("OverhypeBuilderWizard", () => {
       expect(storedDraft("fact-42@7")).toMatchObject({ source: { aiImageId: 7 }, splitIndex: 2 });
     });
 
-    it("a fact that can be drawn, or a member with no AI Image of it, sees no such list on the photo step", async () => {
-      aiImages = [{ id: 7, storagePath: "/objects/pic-7", permalinkSlug: "pic-7" }];
-      renderWizard();
-      await screen.findByRole("radio", { name: /own photo/i }, S2);
-      expect(screen.queryByTestId("ai-images-tab")).toBeNull();
-      cleanup();
-      aiImages = [];
-      renderWizard({ drawable: false });
-      await screen.findByTestId("picture-source-not-ready", {}, S2);
-      expect(screen.queryByTestId("ai-images-tab")).toBeNull();
-    });
-
     // #724: the create request carries the visitor's name and pronouns, so it
     // goes only from a signed-in session; a selected photo is not proof of it.
     it("a selected-photo draft restored on a signed-out load sends nothing, and asks for sign-in", async () => {
@@ -431,7 +404,6 @@ describe("OverhypeBuilderWizard", () => {
           onCancel={vi.fn()}
           onSignedOut={onSignedOut}
           onDraw={vi.fn()}
-          onAiImage={vi.fn()}
           drawable
         />,
       );
@@ -473,7 +445,6 @@ describe("OverhypeBuilderWizard", () => {
           onCancel={vi.fn()}
           onSignedOut={vi.fn()}
           onDraw={vi.fn()}
-          onAiImage={vi.fn()}
           drawable
         />,
       );

@@ -150,12 +150,12 @@ const ALLOWLIST = [
   {
     file: "artifacts/overhype-me/src/components/ai-picture/pictureApi.ts",
     text: "queued: \"Waiting to start drawing…\",",
-    why: "STATUS_WORDS; both render sites (AiPictureFlow, AiPictureSelector) wrap it in <BusyLabel> while the picture is in flight.",
+    why: "STATUS_WORDS; AiPictureFlow wraps it in <BusyLabel> while the picture is in flight.",
   },
   {
     file: "artifacts/overhype-me/src/components/ai-picture/pictureApi.ts",
     text: "drawing: \"Drawing your AI Image…\",",
-    why: "STATUS_WORDS; both render sites (AiPictureFlow, AiPictureSelector) wrap it in <BusyLabel> while the picture is in flight.",
+    why: "STATUS_WORDS; AiPictureFlow wraps it in <BusyLabel> while the picture is in flight.",
   },
   {
     file: "artifacts/overhype-me/src/components/admin/gags/gagApi.ts",

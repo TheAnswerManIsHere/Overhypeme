@@ -137,7 +137,6 @@ export default function MakingPage() {
       key={pictureSlug ?? "own-photo"}
       picture={picture ?? undefined}
       onPictureGone={() => void pictureRead.refetch()}
-      onAiImage={(slug) => setLocation(captionPath(factId, slug), { replace: true })}
       factId={String(factId)}
       factText={fact.text}
       viewerContext={{
