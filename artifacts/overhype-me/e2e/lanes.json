@@ -204,6 +204,22 @@
         "acceptance-purchase"
       ]
     },
+    "acceptance/oneBuilderPlace.spec.ts": {
+      "lane": "parallel",
+      "reason": "Every test makes its own members, facts and pictures on the purchase acceptance server, and scripts the look at its own pictures alone.",
+      "jobs": [
+        "acceptance-purchase"
+      ],
+      "browserBecause": "Whether words cover a head or a bubble is counted from the pixels a browser really drew and the file the server really saved, with the controls agreeing: a layout test measures boxes, not the letters."
+    },
+    "acceptance/oneBuilderPlaceStop.spec.ts": {
+      "lane": "serial",
+      "reason": "Sets what every AI call on the stack costs and moves its day, so it runs alone and in order with the other spending test.",
+      "jobs": [
+        "acceptance-spend"
+      ],
+      "browserBecause": "The stop is met by the running server between the drawing's last check and its delivery, and what is proved is what the member then sees, is charged and can save."
+    },
     "acceptance/oneBuilderRefused.spec.ts": {
       "lane": "serial",
       "reason": "Sets the AI's answers for the whole stack and starts each test on a new day, as the spending tests do.",
