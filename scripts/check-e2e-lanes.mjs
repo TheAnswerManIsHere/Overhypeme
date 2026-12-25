@@ -54,6 +54,7 @@ export const BEFORE_BROWSER_BECAUSE = [
   "acceptance/oneBuilderCaption.spec.ts",
   "acceptance/oneBuilderFirst.spec.ts",
   "acceptance/oneBuilderRefused.spec.ts",
+  "acceptance/oneBuilderWho.spec.ts",
   "acceptance/purchaseCelebration.spec.ts",
   "acceptance/sharing.spec.ts",
   "acceptance/submitPreviewWords.spec.ts",
