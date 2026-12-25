@@ -28,6 +28,10 @@ export interface MemeBuilderWizardProps {
   onCancel: () => void;
   /** Saving found nobody signed in. */
   onSignedOut: () => void;
+  /** An AI Image instead of a photo: the drawing page. */
+  onDraw: () => void;
+  /** Whether AI has anything to draw for this fact. */
+  drawable: boolean;
 }
 
 /** Escape leaves the page, unless a dialog or menu is open to take it. */
@@ -45,7 +49,7 @@ function useEscape(leave: () => void): void {
   }, []);
 }
 
-export function MemeBuilderWizard({ factId, factText, viewerContext, initialName, initialPronouns, picture, onPictureKept, onComplete, onCancel, onSignedOut }: MemeBuilderWizardProps) {
+export function MemeBuilderWizard({ factId, factText, viewerContext, initialName, initialPronouns, picture, onPictureKept, onComplete, onCancel, onSignedOut, onDraw, drawable }: MemeBuilderWizardProps) {
   const { state, dispatch, sending, afterLeaving, restored } = useWizardState({
     factId,
     userId: viewerContext.userId,
@@ -70,6 +74,8 @@ export function MemeBuilderWizard({ factId, factText, viewerContext, initialName
       onSaved={(result) => onComplete({ kind: "saved", memeId: "", permalinkUrl: result.permalinkUrl })}
       onRequestSignup={onSignedOut}
       onClose={onCancel}
+      onDraw={onDraw}
+      drawable={drawable}
     />
   );
 }

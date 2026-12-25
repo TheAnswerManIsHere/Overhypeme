@@ -140,8 +140,8 @@ export const MEMBER_HELP_PAGES: MemberHelpPageMeta[] = [
         "depth": 2
       },
       {
-        "id": "whats-the-difference-between-overhype-me-and-make-a-meme",
-        "title": "What's the difference between Overhype me and Make a meme?",
+        "id": "what-does-overhype-me-do",
+        "title": "What does Overhype me do?",
         "depth": 2
       },
       {
@@ -172,8 +172,8 @@ export const MEMBER_HELP_PAGES: MemberHelpPageMeta[] = [
     "supportCategory": "content",
     "sections": [
       {
-        "id": "how-do-i-make-a-meme",
-        "title": "How do I make a meme?",
+        "id": "how-do-i-use-my-own-photo",
+        "title": "How do I use my own photo?",
         "depth": 2
       },
       {

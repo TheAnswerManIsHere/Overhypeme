@@ -145,7 +145,7 @@
     },
     {
       "doc": "help/facts.md",
-      "section": "What's the difference between Overhype me and Make a meme?",
+      "section": "What does Overhype me do?",
       "text": "Overhype me",
       "kind": "name",
       "screen": "/facts/:id",
@@ -153,17 +153,6 @@
       "channel": "text",
       "count": 1,
       "testid": "fact-overhype-me"
-    },
-    {
-      "doc": "help/facts.md",
-      "section": "What's the difference between Overhype me and Make a meme?",
-      "text": "Make a meme",
-      "kind": "name",
-      "screen": "/facts/:id",
-      "render": "artifacts/overhype-me/src/pages/FactDetail.tsx",
-      "channel": "text",
-      "count": 1,
-      "testid": "fact-make-meme"
     },
     {
       "doc": "help/facts.md",
@@ -711,17 +700,6 @@
     {
       "doc": "help/home.md",
       "section": "What can I do with a fact in the list?",
-      "text": "Make a meme",
-      "kind": "name",
-      "screen": "/goat",
-      "render": "artifacts/overhype-me/src/components/facts/FactActionCluster.tsx",
-      "channel": "text",
-      "count": 1,
-      "testid": "fact-card-make-meme"
-    },
-    {
-      "doc": "help/home.md",
-      "section": "What can I do with a fact in the list?",
       "text": "Hot Now",
       "kind": "name",
       "screen": "/goat",
@@ -897,18 +875,18 @@
     },
     {
       "doc": "help/making-memes.md",
-      "section": "How do I make a meme?",
-      "text": "Make a meme",
+      "section": "How do I use my own photo?",
+      "text": "Overhype me",
       "kind": "name",
       "screen": "/facts/:id",
       "render": "artifacts/overhype-me/src/pages/FactDetail.tsx",
       "channel": "text",
       "count": 1,
-      "testid": "fact-make-meme"
+      "testid": "fact-overhype-me"
     },
     {
       "doc": "help/making-memes.md",
-      "section": "How do I make a meme?",
+      "section": "How do I use my own photo?",
       "text": "Make my Overhype",
       "kind": "name",
       "screen": "/facts/:id/meme",
@@ -922,21 +900,21 @@
     },
     {
       "doc": "help/making-memes.md",
-      "section": "How do I make a meme?",
-      "text": "Photos",
+      "section": "How do I use my own photo?",
+      "text": "My own photo",
       "kind": "name",
       "screen": "/facts/:id/meme",
-      "render": "artifacts/overhype-me/src/components/meme-builder/wizard/step2-image/Step2Image.tsx",
+      "render": "artifacts/overhype-me/src/components/making/PictureSource.tsx",
       "channel": "text",
       "count": 1
     },
     {
       "doc": "help/making-memes.md",
-      "section": "How do I make a meme?",
-      "text": "AI Images",
+      "section": "How do I use my own photo?",
+      "text": "AI Image",
       "kind": "name",
       "screen": "/facts/:id/meme",
-      "render": "artifacts/overhype-me/src/components/meme-builder/wizard/step2-image/Step2Image.tsx",
+      "render": "artifacts/overhype-me/src/components/making/PictureSource.tsx",
       "channel": "text",
       "count": 1
     },

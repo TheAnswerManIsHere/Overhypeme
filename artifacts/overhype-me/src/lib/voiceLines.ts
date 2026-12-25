@@ -126,9 +126,9 @@ export const VOICE = {
     "You haven't made one yet. The fact is ready. It was born ready; so were you.",
   ]),
   factNoMemesAtAll: rotating("empty", [
-    "No memes of this fact yet. Someone has to go first. It may as well be the best.",
-    "No memes yet. This fact has never been done justice. Until now.",
-    "No memes of this fact yet. First place is still open.",
+    "No Overhypes of this fact yet. Someone has to go first. It may as well be the best.",
+    "No Overhypes yet. This fact has never been done justice. Until now.",
+    "No Overhypes of this fact yet. First place is still open.",
     "Untouched. Be the original. Everyone after you is a tribute.",
   ]),
   creatorNothingPublic: rotating("empty", [

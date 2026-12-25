@@ -90,6 +90,7 @@ ordinary page would still ask.
 | A fresh meme starts on Horizontal; the Overhypes tab opens | another shape first; the tab does nothing |
 | Signed out, Overhype me and Fact of the Day's "Overhype It" are Create account, and come back | no gate; the way back lost |
 | "Overhype It" opens a member's page on Someone Else | the link's choice ignored |
+| An AI Image already made, picked on the drawing page, opens the caption step on it (added 2026-12-25, #2327) | its address read under a name the list does not use, which every faked unit read had passed over |
 | The hero picture opens large | the tap does nothing |
 | Example pictures show whole | cropped |
 | An older picture's label stays on its corner, and the picture fills its space | label moved, or tied to the row; picture sized past the window |

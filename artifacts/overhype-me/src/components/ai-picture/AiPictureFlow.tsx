@@ -18,6 +18,8 @@ import type { AspectRatio, MyImageSource } from "@/components/meme-builder/types
 import { MyImagePicker } from "@/components/meme-builder/parts/MyImagePicker";
 import { WatermarkCheckbox } from "@/components/meme-builder/parts/WatermarkCheckbox";
 import { AspectRatioToggle, layoutExamples } from "@/components/meme-builder/wizard/step2-image/AspectRatioToggle";
+import { PictureSource } from "@/components/making/PictureSource";
+import { AiPictureSelector } from "@/components/meme-builder/wizard/step2-image/AiPictureSelector";
 import { MakeBar, MakingShell, useShownWhenSaid } from "@/components/making/MakingShell";
 import { lookOfferHeadline, UnifiedUpgradeModal, type UpgradeModalContext } from "@/components/upgrade/UnifiedUpgradeModal";
 import { ON_ITS_WAY, useHypiumArriving } from "@/lib/hypiumArrival";
@@ -33,7 +35,7 @@ import { registerWork } from "@/lib/leavingWork";
 import { finishDraft, openDraft, readDraft, saveDraft } from "@/lib/makingDrafts";
 import { isReadOnlyRefusal } from "@/lib/readOnlyNotice";
 import { admitted, isWork, onAdmitted, openingOf, type ConsentFor, type OverhypeDraft, type OverhypeRequest, choicesOf, finishRequest } from "./overhypeDraft";
-import { GagOptions } from "./GagOptions";
+import { BandedExample, GagOptions } from "./GagOptions";
 import { DrawingProgress } from "./DrawingProgress";
 import { FriendPhotoUpload, type FriendPhoto } from "./FriendPhotoUpload";
 import { StylePicker } from "./StylePicker";
@@ -782,6 +784,13 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
           <button type="button" onClick={makeAnother} className="rounded-md border border-white/20 px-4 py-2 text-sm" data-testid="ai-picture-make-another">
             Make another
           </button>
+          {picture.status !== "done" && (
+            <PausedWhenReadOnly>
+              <button type="button" onClick={onMakeMeme} className="ml-2 rounded-md border border-white/20 px-4 py-2 text-sm" data-testid="ai-picture-use-photo">
+                Use my own photo
+              </button>
+            </PausedWhenReadOnly>
+          )}
         </section>
       )}
 
@@ -795,6 +804,14 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
 
       {showingForm && (
         <>
+          <PictureSource value="ai" onChange={onMakeMeme} firstIsFree={options.data?.nextIsFree === true} />
+          {gag?.examples.male && (
+            <figure className="mx-auto w-fit" data-testid="ai-picture-example">
+              <BandedExample src={gag.examples.male} alt="An example of this fact as an AI Image, starring someone else" imageClassName="max-h-64 w-auto" />
+            </figure>
+          )}
+          <AiPictureSelector factId={factId} selectedAiImageId={null} onPicture={(p) => onFinished(p.slug)} drawnOnly />
+
           <section className="space-y-2 rounded-md border border-white/10 bg-white/5 p-4" aria-labelledby="ai-picture-how-label" data-testid="ai-picture-how">
             <h2 id="ai-picture-how-label" className="font-display text-lg uppercase tracking-wide">How it works</h2>
             <ul className="list-disc space-y-1 pl-5 text-sm">

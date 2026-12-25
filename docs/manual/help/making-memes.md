@@ -1,13 +1,13 @@
 <!-- support-category: content -->
 # Making memes
 
-The meme builder puts a fact over a picture to make a meme you can share. Every meme also gets its own page, with its own link.
+The builder puts a fact over a picture to make an Overhype you can share. Every Overhype also gets its own page, with its own link.
 
-## How do I make a meme?
+## How do I use my own photo?
 
-Open a fact and tap **Make a meme**. The preview and the make button stay in view while the choices scroll between them, and when the button can't be pressed, the line above it says why. Pick a picture, check the preview, and choose **Make my Overhype**. It opens on its own page, and if it's public, ready to share.
+Open a fact, tap **Overhype me** and choose **My own photo**, which is free. The preview and the make button stay in view while the choices scroll between them, and when the button can't be pressed, the line above it says why. Pick or upload a photo, check the preview, and choose **Make my Overhype**. It opens on its own page, and if it's public, ready to share.
 
-For the picture, the **Photos** tab uses one of your photos or uploads a new one. The **AI Images** tab uses an AI Image you made of this fact. You need to be signed in to use your own photo.
+To use an AI Image instead, choose **AI Image**. If you already have one of this fact, it's there to use again, for free. You need to be signed in to make an Overhype.
 
 ## Whose name goes in the caption?
 
@@ -17,11 +17,11 @@ Choose **Me** to use your own name and pronouns. Choose **Someone Else** and typ
 
 Open **Adjust the text** to choose where the fact splits between the top and bottom captions, change the text size, and move each caption up or down. **Advanced options** changes the text color, outline, effect and capitals.
 
-**Layout** sets the meme's shape: **Horizontal**, **Square** or **Vertical**, with an example of each. Your picture fills the shape you choose. If any edges are cropped, drag the picture in the preview, or press the arrows under it, to choose what shows. The line under the preview is there only when there is something to move.
+**Layout** sets the Overhype's shape: **Horizontal**, **Square** or **Vertical**, with an example of each. Your picture fills the shape you choose. If any edges are cropped, drag the picture in the preview, or press the arrows under it, to choose what shows. The line under the preview is there only when there is something to move.
 
 ## What if I leave before I save it?
 
-The X at the top takes you back to the fact. Your choices are kept for a day, in this browser. Come back to the same fact and your meme is as you left it. Signing out removes it.
+The X at the top takes you back to the fact. Your choices are kept for a day, in this browser. Come back to the same fact and everything is as you left it. Signing out removes it.
 
 ## Who can see my Overhype?
 

@@ -236,7 +236,7 @@ export function HeroFactCard({ fact, showRank, picture, upright = false, picture
       )}
       <div ref={cardRef} className="border-t border-border/50 px-3.5 py-2.5">
         <div ref={actionsRef}>
-          <FactActionCluster fact={{ ...fact, commentCount: fact.commentCount + commentDelta }} onCommentClick={onCommentClick ?? (() => expansion.toggle(fact.id))} showMakeMeme={!pictureOpensFull} drawable={picture?.source === "example" ? true : null} commentAriaExpanded={expanded} />
+          <FactActionCluster fact={{ ...fact, commentCount: fact.commentCount + commentDelta }} onCommentClick={onCommentClick ?? (() => expansion.toggle(fact.id))} showOverhype={!pictureOpensFull} drawable={picture?.source === "example" ? true : null} commentAriaExpanded={expanded} />
         </div>
         <AnimatePresence>
           {expanded && (

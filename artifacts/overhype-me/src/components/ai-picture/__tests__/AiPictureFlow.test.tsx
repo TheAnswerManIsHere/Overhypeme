@@ -73,6 +73,7 @@ function base(url: string, _body: Record<string, unknown> | undefined, method: s
   }
   if (url.startsWith("/api/users/me/uploads")) return { uploads: [upload("/objects/uploads/me.jpg"), upload("/objects/uploads/pet.jpg")], nextCursor: null };
   if (url === "/api/member-pictures") return { pictures: [], credits: 2 };
+  if (url.startsWith("/api/users/me/ai-images")) return { images: [], nextCursor: null };
   if (url === "/api/look-styles") return [{ id: "comic", label: "Comic", description: "Bold lines", previewImagePath: "/samples/comic.png" }];
   if (url === "/api/facts/3/picture-options") return options();
   return [404, {}];
