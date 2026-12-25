@@ -86,6 +86,7 @@ import { aiPauseReasonOf, memberRefusalFor, pictureEndCode, type AiRefusalReason
 import { sniffImage } from "./provenance/imageFile";
 import { imageJobDedupeKey } from "./imagePromptAttempts";
 import { checkMemberPictureOutput } from "./memberPictures/outputCheck";
+import { lookAtPicture } from "./memberPictures/look";
 import { GENERIC_REJECT_MESSAGE } from "./moderation/types";
 import { logger } from "./logger";
 import { storeMarkedCopy } from "./memberPictures/markedCopy";
@@ -578,19 +579,25 @@ export const imageGenerationHandler: JobHandler = {
     if (memberPicture) {
       let storedPath: string;
       let markedPath: string;
+      let boxes: PictureBox[] | null;
       try {
         // The original and the marked copy every member and public read serves
         // (plan PLAN_OVERHYPE_WHO_2.md), side by side and before the delivery
         // transaction opens; the copy's record names the original's id.
         const originalId = newProvenanceId();
-        [storedPath, markedPath] = await Promise.all([
+        // Beside storing it, one look at where its heads and bubbles are, for
+        // the caption; a look that fails leaves them unknown (plan
+        // PLAN_ONE_BUILDER.md, increment 7).
+        [storedPath, markedPath, boxes] = await Promise.all([
           storeFinished(originalId).then((f) => f.objectPath),
           storeMarkedCopy({
             store: objectStorage, original: buf, sourceProvenanceId: originalId, originalSubPath: subPathFor,
             watermark: attempt.memberWatermark !== false, actor: provenance.actor, attemptId: p.attemptId, factId: attempt.factId,
           }),
+          lookAtPicture(attempt, { bytes: buf, mimeType: sniffImage(buf).mime }),
         ]);
       } catch (err) {
+        rethrowIfOwnershipLost(err);
         return retryRender(p.attemptId, `the finished picture could not be saved (${err instanceof Error ? err.message : String(err)})`);
       }
       // A member's picture is delivered as theirs in one fenced transaction
@@ -608,7 +615,7 @@ export const imageGenerationHandler: JobHandler = {
       // behind each other. A member's first AI Image or Overhype of a fact also
       // holds the fact's row, briefly, for its heat credit (lib/heat.ts), FOR
       // NO KEY UPDATE, which no foreign-key insert waits on.
-      const outcome = await fencedTransaction(db, (tx) => deliverMemberPicture(p.attemptId, storedPath, tx, markedPath));
+      const outcome = await fencedTransaction(db, (tx) => deliverMemberPicture(p.attemptId, storedPath, tx, markedPath, boxes));
       if (outcome === "returned") {
         logger.warn({ attemptId: p.attemptId }, "[imagePromptJobs] member picture finished after its credit was returned; not delivered");
         return terminalFailure(LATE_AFTER_RETURN_ERROR_CODE, RETURNED_MESSAGE);

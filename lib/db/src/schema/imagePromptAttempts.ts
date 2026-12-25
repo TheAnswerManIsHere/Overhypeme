@@ -193,6 +193,12 @@ export const imagePromptAttemptsTable = pgTable("image_prompt_attempts", {
    */
   memberDeliveredAt: timestamp("member_delivered_at", { withTimezone: true }),
   /**
+   * When the finished picture was looked at for its heads and bubbles
+   * (migration 0256): written before the look is sent and never cleared, so a
+   * recovered run does not ask, or pay, again. NULL when no look was made.
+   */
+  memberLookClaimedAt: timestamp("member_look_claimed_at", { withTimezone: true }),
+  /**
    * What delivery actually did (migration 0231; Phase 17 plan 1, Amendment 1, D): publicly available at the
    * moment it was delivered, by the complete access rule, and the decided report under which it arrived
    * already removed (no foreign key: an audit reference). Written once in the delivery transaction. NULL on

@@ -49,6 +49,13 @@ export const userAiImagesTable = pgTable("user_ai_images", {
    */
   markedPath: text("marked_path"),
   /**
+   * Where the finished picture's heads and speech bubbles are, as fractions of
+   * it (migration 0256, plan PLAN_ONE_BUILDER.md, increment 7), so its caption
+   * opens clear of them; an empty list, none were found. NULL, not known: drawn
+   * before it, or the look failed, and the caption opens as it did before.
+   */
+  boxes: jsonb("boxes").$type<Array<{ kind: "star" | "head" | "bubble"; x: number; y: number; w: number; h: number }>>(),
+  /**
    * When an Overhype was first saved from this picture (migration 0250, plan
    * PLAN_ONE_BUILDER.md, PI-10); null, never. Set with the save and never
    * cleared, whatever becomes of that Overhype: it takes the bare picture off

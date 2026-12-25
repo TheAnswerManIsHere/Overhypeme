@@ -395,6 +395,17 @@ export async function watchForPause<T>(fn: () => Promise<T>): Promise<{ outcome:
   return { outcome, metPause: witness.met || thrown != null, reason: witness.reason ?? thrown?.reason ?? null };
 }
 
+/**
+ * Run an optional extra whose own refusal is nobody else's (plan
+ * PLAN_ONE_BUILDER.md, increment 7): a pause or an account stop met inside
+ * `fn` marks no witness outside it, so finished work beside it is neither put
+ * back to wait nor ended. Only for work the caller finishes without: the
+ * refusal itself, the account and the cost record are unchanged.
+ */
+export function withOwnPauseWitness<T>(fn: () => Promise<T>): Promise<T> {
+  return witnesses.run({ met: false, reason: null, parent: undefined }, fn);
+}
+
 // ── Reading and writing the state ────────────────────────────────────
 
 type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
