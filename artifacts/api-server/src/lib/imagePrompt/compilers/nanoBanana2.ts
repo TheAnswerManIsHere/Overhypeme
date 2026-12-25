@@ -30,6 +30,7 @@ import { renderPersonalized, hasUnresolvedFactTokens } from "../../renderCanonic
 import { BASELINE_PIECES, BASELINE_RECIPE, fillPiece, type ResolvedRecipe } from "../recipe";
 import { VIOLENCE_RULE } from "../violenceRule";
 import { LIKENESS_RULE } from "../likenessRule";
+import { outfitInstruction } from "../outfitRule";
 import { IMAGE_PROMPT_GENERATION_VERSION, PROMPT_GENERATION_VERSION_KEY } from "@workspace/api-zod";
 
 
@@ -464,6 +465,8 @@ export interface DirectCompileArgs {
    * intent 3). Read from the stored attempt, never from a request.
    */
   someone?: boolean;
+  /** PROTOTYPE (#2281): the frozen outfit the star wears; its picture is sent after the photo. */
+  outfit?: { lettering: boolean } | null;
 }
 
 /**
@@ -492,7 +495,8 @@ export function compileDirect(args: DirectCompileArgs): CompiledImagePrompt {
   const activeBubbles = args.gag.bubbles.filter((b) => b.entity.trim() && b.text.trim());
   const warnings: PromptWarning[] = moderatorSceneWarnings(coreScene, activeBubbles.length > 0);
 
-  const identity = [fillPiece(r, mode === "human_identity_i2i" ? "identity.person" : "identity.pet"), mode === "nonhuman_subject_i2i" ? DIRECT_PET_INSTRUCTION : ""]
+  const identity = [fillPiece(r, mode === "human_identity_i2i" ? "identity.person" : "identity.pet"), mode === "nonhuman_subject_i2i" ? DIRECT_PET_INSTRUCTION : "",
+    args.outfit ? outfitInstruction(subjectNoun(subjectName, mode), mode === "human_identity_i2i" ? "person" : "pet", args.outfit.lettering) : ""]
     .filter(Boolean).join(" ");
 
   // Speaker bindings come from the gag's own cast.

@@ -44,6 +44,16 @@ export interface PictureOptions {
    * an older server: nothing locked.
    */
   looks?: { locked: string[]; freePictureOpensLooks: boolean };
+  /** PROTOTYPE (#2281): the outfits the star can wear. None, or absent: the step is not shown. */
+  outfits?: OutfitOption[];
+}
+
+export interface OutfitOption {
+  id: string;
+  label: string;
+  /** Whose photo it can go on. */
+  fits: "person" | "pet";
+  imagePath: string;
 }
 
 export interface LookStyle {

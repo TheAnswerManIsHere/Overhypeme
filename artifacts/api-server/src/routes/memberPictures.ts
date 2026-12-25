@@ -37,6 +37,7 @@ import { liveContent } from "../lib/contentVisibility";
 import { setNoStore } from "../lib/cacheHeaders";
 import { can, principalFromRequest } from "../lib/featureAccess";
 import { countryOf, someoneElseAvailability } from "../lib/memberPictures/someoneElse";
+import { offeredOutfits } from "../lib/memberPictures/outfits";
 import { activeMembersOnlyLooks, lookAccessFor } from "../lib/memberPictures/looks";
 
 const router: IRouter = Router();
@@ -65,6 +66,8 @@ const commandBody = z.object({
   gagId: z.number().int().positive().nullable().optional(),
   uploadKey: z.string().regex(/^\/objects\//).max(500),
   lookStyleId: z.string().max(64).nullable().optional(),
+  // PROTOTYPE (#2281): an outfit's id, never a picture or words.
+  outfitId: z.string().max(64).nullable().optional(),
   subject: z.discriminatedUnion("kind", [
     z.object({ kind: z.literal("me") }),
     z.object({
@@ -272,6 +275,8 @@ router.get("/facts/:factId/picture-options", async (req: Request, res: Response)
     // Which looks this member may not pick now, and whether their free picture opens them (Phase 17 plan 3,
     // L4): the same predicate the command's early check uses. The page never derives a lock from the tier.
     looks: lookAccessFor(membersOnly.map((l) => l.id), { styledLooks, nextIsFree }),
+    // PROTOTYPE (#2281): the outfits to choose from; none on a published deployment, where the step is not shown.
+    outfits: offeredOutfits(),
   });
 });
 
@@ -309,6 +314,7 @@ router.post("/facts/:factId/member-pictures", async (req: Request, res: Response
       gagId: body.data.gagId ?? null,
       uploadKey: body.data.uploadKey,
       lookStyleId: body.data.lookStyleId ?? null,
+      ...(body.data.outfitId ? { outfitId: body.data.outfitId } : {}),
       subject: body.data.subject.kind === "pet"
         ? { kind: "pet", name: body.data.subject.name, pronouns: body.data.subject.pronouns?.trim().toLowerCase() ?? null }
         : body.data.subject.kind === "someone"
