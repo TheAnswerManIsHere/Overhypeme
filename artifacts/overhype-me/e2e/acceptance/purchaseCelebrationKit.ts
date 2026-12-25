@@ -143,7 +143,11 @@ function install(o: Phone): void {
   };
   // How long after it appeared a celebration was first heard, however late the test asks.
   window.setInterval(() => { if (kit.shown && kit.heardAfter === null && kit.loud() > 0.002) kit.heardAfter = performance.now() - kit.shown; }, 50);
-  for (const t of ["pointerup", "click", "keydown"]) window.addEventListener(t, () => { kit.allowed = pressing = true; setTimeout(() => { pressing = false; }); }, true);
+  for (const t of ["pointerup", "click", "keydown"]) window.addEventListener(t, (e) => {
+    kit.allowed = true;
+    // A press is the buyer's own. The stand-in payment page presses its button by script, and no phone would take that for one.
+    if (e.isTrusted) { pressing = true; setTimeout(() => { pressing = false; }); }
+  }, true);
 
   for (const E of [window.DeviceOrientationEvent, window.DeviceMotionEvent] as unknown as Array<{ requestPermission?: () => Promise<string> }>) {
     if (o.tiltPrompt) E.requestPermission = () => { kit.asked++; return new Promise((yes) => { const was = kit.answer; kit.answer = () => { was(); yes("granted"); }; }); };

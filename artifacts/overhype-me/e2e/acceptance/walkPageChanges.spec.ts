@@ -10,7 +10,7 @@
  */
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import type { Locator, Page } from "@playwright/test";
+import type { Browser, Locator, Page } from "@playwright/test";
 import { expect as baseExpect, obligation, test } from "./fixture";
 import { factDetail, factSummary, json, memeItem, stubPublicFacts } from "../helpers/apiStubs";
 import { boxOf } from "../helpers/box";
@@ -62,6 +62,38 @@ async function showFacts(page: Page): Promise<void> {
   await expect(sun(page).or(anyway).first()).toBeVisible();
   if (await anyway.isVisible()) await anyway.click();
   await expect(sun(page)).toBeVisible();
+}
+
+/** One of the screens, and how it is used: a finger's tap on a phone, a mouse's click on a computer; held sideways, a phone keeps its filter box behind a button. */
+interface Screen { press: (on: Locator) => Promise<void>; filterBox: () => Promise<Locator> }
+
+/**
+ * The Facts page on a phone, that phone held sideways and a computer. A phone is a touch screen: held sideways, it is
+ * asked to turn upright before it shows its list.
+ */
+async function onEachScreen(browser: Browser, look: (page: Page, screen: Screen) => Promise<void>): Promise<void> {
+  for (const [device, screens] of [[{ hasTouch: true, isMobile: true }, [PHONE, SIDEWAYS]], [{}, [COMPUTER]]] as const) {
+    const context = await browser.newContext({ ...device, viewport: screens[0] });
+    const page = await context.newPage();
+    await serveFacts(page);
+    await seedIdentity(page);
+    for (const size of screens) {
+      const sideways = size === SIDEWAYS;
+      const press = (on: Locator) => ("hasTouch" in device ? on.tap() : on.click());
+      const filterBox = async () => {
+        const box = page.getByPlaceholder(/filter these facts/i);
+        if (sideways && !(await box.isVisible())) await press(page.getByTestId("slim-filter"));
+        await expect(box).toBeVisible();
+        return box;
+      };
+      await page.setViewportSize(size);
+      await page.goto("/goat");
+      if (sideways) await press(page.getByTestId("rotate-show-anyway"));
+      await expect(sun(page)).toBeVisible();
+      await look(page, { press, filterBox });
+    }
+    await context.close();
+  }
 }
 
 // ── The photos' answers ──────────────────────────────────────────────
@@ -169,31 +201,70 @@ test("the Facts page has no # Tags button and no list of hashtags, on a phone, a
   }
 });
 
-test("a hashtag tapped on a card or named in a link filters the facts, shows under the filter and clears there", async ({ page }) => {
-  await serveFacts(page);
-  await seedIdentity(page);
-  for (const screen of SCREENS) {
-    await page.setViewportSize(screen);
-    await page.goto("/goat");
-    await showFacts(page);
+test("a hashtag tapped on a card or named in a link filters the facts, shows under the filter and clears there", async ({ browser }) => {
+  await onEachScreen(browser, async (page, { press, filterBox }) => {
     await expect(sea(page)).toHaveCount(1);
+    /**
+     * Which of a control's words a reader can see: drawn, inside whatever clips them, with nothing over them and in a
+     * colour that is not their background's. Its text and its name to a screen reader are there even when hidden.
+     */
+    const wordsSeen = (control: Locator) => control.evaluate((el) => {
+      let seen = "";
+      const texts = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+      for (let node = texts.nextNode(); node; node = texts.nextNode()) {
+        const holder = node.parentElement!;
+        const range = document.createRange();
+        range.selectNodeContents(node);
+        const { left, right, top, bottom, width, height } = range.getBoundingClientRect();
+        const whole = [left + 1, (left + right) / 2, right - 1].every((x) => el.contains(document.elementFromPoint(x, (top + bottom) / 2)));
+        let clipped = false;
+        for (let box: Element | null = holder; box && el.contains(box); box = box.parentElement) {
+          const b = box.getBoundingClientRect();
+          clipped ||= getComputedStyle(box).overflowX !== "visible" && (left < b.left - 1 || right > b.right + 1);
+        }
+        const style = getComputedStyle(holder);
+        const ink = style.webkitTextFillColor || style.color;
+        const drawn = width > 4 && height > 4 && holder.checkVisibility({ opacityProperty: true, visibilityProperty: true })
+          && !/, 0\)$|\/ 0\)$/.test(ink) && ink !== getComputedStyle(el).backgroundColor;
+        if (whole && !clipped && drawn) seen += node.textContent;
+      }
+      return seen;
+    });
+    /** The chosen hashtag as it shows: its name, on screen, right under the filter box. */
+    const shows = async (tag: string) => {
+      const [box, chip] = [await filterBox(), page.getByRole("button", { name: `Clear #${tag}` })];
+      await expect(chip).toHaveText(`#${tag}`);
+      await expect(chip).toBeInViewport({ ratio: 1 });
+      await expect.poll(() => wordsSeen(chip), `#${tag} can be read`).toBe(`#${tag}`);
+      const [b, c] = [await boxOf(box), await boxOf(chip)];
+      expect(c.y, `#${tag} is under the filter box`).toBeGreaterThanOrEqual(b.y + b.height - 1);
+      expect(c.y - (b.y + b.height), `#${tag} is right under it`).toBeLessThan(60);
+      expect(c.x, `#${tag} is in line with it`).toBeGreaterThanOrEqual(b.x - 24);
+      expect(c.x + c.width).toBeLessThanOrEqual(b.x + b.width + 24);
+      return chip;
+    };
     await obligation("PI-3", async () => {
-      await page.getByRole("link", { name: "#fire" }).first().click();
+      await press(cardOf(page, 9601).getByRole("link", { name: "#fire" }));
       await expect(sea(page)).toHaveCount(0);
       await expect(ocean(page)).toHaveCount(1);
-      await page.getByRole("button", { name: "Clear #fire" }).click();
+      await expect(sun(page)).toHaveCount(1);
+      await press(await shows("fire"));
       await expect(sea(page)).toHaveCount(1);
+      await expect(page.getByRole("button", { name: /^clear #/i })).toHaveCount(0);
 
       // Named in a link: both hashtags are in force, and clearing one keeps the other.
       await page.goto("/goat?tags=fire,water");
       await expect(ocean(page)).toHaveCount(1);
       await expect(sun(page)).toHaveCount(0);
-      await page.getByRole("button", { name: "Clear #water" }).click();
+      await expect(sea(page)).toHaveCount(0);
+      await shows("fire");
+      await press(await shows("water"));
       await expect(sun(page)).toHaveCount(1);
       await expect(sea(page)).toHaveCount(0);
-      await expect(page.getByRole("button", { name: "Clear #fire" })).toBeVisible();
+      await press(await shows("fire"));
+      await expect(sea(page)).toHaveCount(1);
     });
-  }
+  });
 });
 
 test("typing a hashtag's name in the filter finds the facts with that hashtag", async ({ page }) => {

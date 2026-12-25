@@ -292,7 +292,7 @@ time. The welcome-screen test was run alone against its one fault.
 #### Making pages, `makingPages`: 23 tests, two checks repaired
 
 77 faults. The old tests missed eight. Those of MNC-10 are noticed now, those of
-PI-12 wait for the pull request below, and one was harmless (another guard still held Escape; with every guard out, it is noticed).
+PI-12 are not, and one was harmless (another guard still held Escape; with every guard out, it is noticed).
 Most faults were put in together, each aimed at a different test, and told apart
 by the check that failed. 411 seconds of test time before, 347 after: no set-up
 was removed, so read that as the machine, not a saving.
@@ -302,16 +302,34 @@ was removed, so read that as the machine, not a saving.
 | MNC-10, reading order | the make button or Public/Private before the rest: Tab went round the page and found it anyway | going round the page again is a failure |
 | MNC-10, less motion | the arrow over the button bouncing: the page was only looked at from its foot, where the arrow is gone | looked at from the top as well, with the arrow there, and with no screenshot first, which would end a movement that ends by itself |
 
-PI-12 (each example picture whole) was also found unable to fail on a cropped or
-masked picture. Its repair is PR #2291.
+**PI-12 is not repaired.** Its test cannot fail on an example picture that is
+squashed, cropped or masked, on an EXAMPLE band nobody can see, on the words
+under the pictures, or on a larger view that is no larger. Four versions of a
+repair were refused, the fourth tried on David's word. What was left in it: it
+could make a hidden band visible again before looking for it. That version is
+commit 5058a4a8, in PR #2291.
 
 `makingPagesReal` is section L3's.
 
-#### Page changes, `walkPageChanges`: 22 tests
+#### Page changes, `walkPageChanges`: 22 tests, one repaired
 
-Two hashtag tests never saw a phone held sideways, and miss other breaks. Their
-repair is PR #2291. The other 20 tests: 40 faults, all noticed, and every test
-noticed at least one.
+**PI-3, a chosen hashtag.** Its test never saw a phone held sideways: it used a
+small computer window, so the page never asked to be turned upright. It uses a
+touch phone now, tapped, not clicked. 16 faults, all noticed.
+
+| Could not fail on | Repair |
+|---|---|
+| the card's own link lost while another on the page still worked; a finger's tap ignored | the link is the one in its card, tapped on the phones |
+| the chosen hashtags above the filter box or down in the list, without their name, or with it hidden, cut short or in the button's own colour; a × that ignores a finger | each is read off the screen and measured right under the filter box, with its panel open on a sideways phone |
+
+**PI-2, no list of hashtags, is not repaired.** Its test looks only for buttons
+that name a hashtag, and never sees a phone held sideways: a list made of links,
+plain words or a drop-down is missed. Four versions of a repair were refused,
+the fourth tried on David's word. What was left in it: choices written "#fire (2
+facts)". That version is commit 5058a4a8, in PR #2291.
+
+The other 20 tests: 40 faults, all noticed, and every test noticed at least one.
+Most were put in two or three at a time.
 
 ### Email sign-up, the list email and analytics (2026-12-24): 6 tests became 3
 
@@ -1069,7 +1087,8 @@ speed.
 **What nothing noticed, and one does now:**
 
 - The sound the Buy press starts, which is all an iPhone lets a celebration
-  play (`armSound`). The sound test runs in a browser with that rule.
+  play (`armSound`). The sound test runs in a browser with that rule, where only
+  a real press counts: sound prepared by the payment instead is noticed.
 - *Sound on* staying silent after *Sound off*.
 - The buyer's name gone from the still's large lettering.
 - One Back too many after Close: the celebration's own step left behind.
