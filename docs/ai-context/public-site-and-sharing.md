@@ -235,6 +235,23 @@ facts"), so a tab switch's route focus lands on it.
   less `--item-chrome`, which on a phone includes `--foot-h`. On a larger
   screen, where a long fact would push the buttons out of view,
   `useRoomForButtons.ts` limits the fact and it scrolls.
+- **A fact card fits the room its list gives it** (`HeroFactCard`'s `room`):
+  the list measures the height between the bars at rest and the card's picture
+  gives way first, so its buttons are always on screen. With under 120px left
+  for a wide picture it goes beside the fact instead. The Facts page also
+  counts the notices, which a first visit opens with, and gives its first card
+  less when the returning strip is above it. A fact's own card on a computer
+  is given its room by `useRoomForCard.ts`. Free mode (a phone held sideways,
+  shown anyway) has no room, so nothing is made to fit.
+- **A screen with one button to move it on** (`layout/StaysInView.tsx`: the
+  welcome screen, the name window, and the photo crop at sign-up and in
+  Profile) keeps that button in its own place while it is on screen there as
+  the screen opens, and otherwise in the screen's foot (`ScreenFoot`), the rest
+  scrolling behind. It decides from where the button *would* sit, so moving it
+  never changes the answer. A drawing's Continue goes to the making page's
+  locked foot, and the drawing's frame gives way on a short screen.
+- **The notices are read in one place**, `noticesHeight()` in
+  `artifacts/overhype-me/src/lib/pageBars.ts`: count both, never the first-visit one alone.
 
 ## Search
 

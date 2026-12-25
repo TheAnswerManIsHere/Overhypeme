@@ -4,7 +4,7 @@
   "digests": [
     "362ccaa73558696c5a1728ca3f2e78c3db5dda4177b2b69dc203afa3467dac1a"
   ],
-  "builtThrough": 1,
+  "builtThrough": 2,
   "helpers": [
     "artifacts/overhype-me/e2e/acceptance/buttonsInViewKit.ts",
     "artifacts/overhype-me/e2e/acceptance/buttonsInViewScreensKit.ts",
@@ -82,7 +82,7 @@
     },
     "PI-7": {
       "increment": 2,
-      "state": "pending",
+      "state": "required",
       "tests": [
         {
           "file": "artifacts/overhype-me/e2e/acceptance/buttonsInViewScreens.spec.ts",
@@ -96,7 +96,7 @@
     },
     "PI-8": {
       "increment": 2,
-      "state": "pending",
+      "state": "required",
       "tests": [
         {
           "file": "artifacts/overhype-me/e2e/acceptance/buttonsInViewScreens.spec.ts",
@@ -114,7 +114,7 @@
     },
     "PI-9": {
       "increment": 2,
-      "state": "pending",
+      "state": "required",
       "tests": [
         {
           "file": "artifacts/overhype-me/e2e/acceptance/buttonsInViewScreens.spec.ts",
@@ -128,7 +128,7 @@
     },
     "PI-10": {
       "increment": 2,
-      "state": "pending",
+      "state": "required",
       "tests": [
         {
           "file": "artifacts/overhype-me/e2e/acceptance/buttonsInViewLists.spec.ts",

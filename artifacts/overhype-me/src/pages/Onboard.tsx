@@ -13,6 +13,7 @@ import { ADULTS_ONLY_PATH, isAgeRefusedBrowser, isPastAgeMark, markAgeRefusedBro
 import { useAuth } from "@workspace/replit-auth-web";
 import { Camera, Upload, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/Button";
+import { ScreenFoot, type Foot } from "@/components/layout/StaysInView";
 import { Turnstile, type TurnstileHandle } from "@/components/ui/Turnstile";
 import { PronounEditor } from "@/components/ui/PronounEditor";
 import { uploadUserImage } from "@/lib/image-upload";
@@ -146,6 +147,7 @@ export default function Onboard() {
   const photoHeadingRef = useRef<HTMLHeadingElement>(null);
   useFocusWhenLost(photoHeadingRef, step === "photo");
   const [loadError, setLoadError] = useState("");
+  const [foot, setFoot] = useState<Foot>(null);
   const [displayName, setDisplayName] = useState("");
   const nameField = useNameField(displayName, setDisplayName);
   const [pronouns, setPronouns] = useState("");
@@ -501,7 +503,8 @@ export default function Onboard() {
 
   if (step === "photo") {
     return (
-      <div className="min-h-screen bg-background flex items-center justify-center p-4">
+      <div className="min-h-screen bg-background flex flex-col">
+      <div className="flex flex-1 items-center justify-center p-4">
         <div className="w-full max-w-md bg-card border border-border rounded-xl p-8 shadow-lg space-y-6">
           <div className="text-center space-y-2">
             <h1 ref={photoHeadingRef} className="text-3xl font-display uppercase tracking-tight text-foreground">
@@ -550,6 +553,7 @@ export default function Onboard() {
               error={photoError}
               refused={photoRefused}
               onChooseAnother={chooseAnotherAfterRefusal}
+              foot={foot}
             />
           ) : (
             <>
@@ -604,6 +608,8 @@ export default function Onboard() {
             </p>
           </div>
         </div>
+      </div>
+      <ScreenFoot footRef={setFoot} page className="w-full max-w-md px-8" />
       </div>
     );
   }

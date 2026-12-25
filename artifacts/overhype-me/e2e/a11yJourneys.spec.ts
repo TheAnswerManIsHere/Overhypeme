@@ -142,7 +142,7 @@ test.describe("keyboard journeys: first visit and the meme builder", () => {
     await page.keyboard.type("Zorblax");
     await tabTo(page, sheet.getByRole("button", { name: "they/them" }));
     await page.keyboard.press("Space");
-    await tabTo(page, sheet.getByTestId("identity-save"));
+    await tabTo(page, page.getByTestId("identity-save"));
     await page.keyboard.press("Enter");
     await expect(sheet).toBeHidden();
     await expectFocusKept(page, "the sheet closing");
