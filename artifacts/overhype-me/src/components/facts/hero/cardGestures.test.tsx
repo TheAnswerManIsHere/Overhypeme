@@ -313,6 +313,42 @@ describe("a picture arriving late in a card above, which grows", () => {
   });
 });
 
+describe("the screen turning far down the list, which changes the height of every card above (Issue #2287)", () => {
+  /** Opened at card `at`'s neighbour and moved to it, so the list itself has brought it to rest. */
+  const restAt = (at: number) => { open(12, at - 1); wheel(100); expect(resting()).toBe(at); };
+
+  it("keeps the fact at rest though its place is more than a screen away, and again on turning back", () => {
+    restAt(8);
+    for (const by of [-1267, 0, 1267]) {
+      grown = [by, 0];
+      resized();
+      wait(1500);
+      expect(y).toBe(rest(8) + by);
+    }
+  });
+
+  it("keeps it where the browser first cuts the page short and says so before the cards are measured", () => {
+    restAt(11);
+    grown = [-1700, 0];
+    put(rest(11) - 700); // the foot of the shorter page
+    wait(32);
+    resized();
+    wait(1500);
+    expect(y).toBe(rest(11) - 1700);
+  });
+
+  it("leaves a reader who has gone more than a screen past the last fact where they are", () => {
+    restAt(11);
+    const at = rest(11) + SCREEN + 300;
+    put(at);
+    wait(1500);
+    grown = [-200, 0];
+    resized();
+    wait(1500);
+    expect(y).toBe(at);
+  });
+});
+
 describe("a control the Tab key reaches (Issue #2216)", () => {
   /** Tab lands on fact `i`'s Share button; `:focus-visible` is the browser's to say. */
   function tabTo(i: number) {

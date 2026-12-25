@@ -189,6 +189,9 @@ export function useOneCardPerGesture({ facts, listRef, cards, page, off = false 
   const holdCard = useRef(() => {});
   /** Where the list last put the page for the current card: what tells a card's own content growing from its resting place moving. */
   const placed = useRef<{ id: number; to: number } | null>(null);
+  /** Whether the reader has moved the page off that place since. */
+  const wandered = useRef(false);
+  const place = useCallback((id: number, to: number) => { placed.current = { id, to }; wandered.current = false; }, []);
   /** The fact at rest, or being glided to; null above the first card or before any swipe. */
   const currentId = useRef<number | null>(null);
 
@@ -252,7 +255,7 @@ export function useOneCardPerGesture({ facts, listRef, cards, page, off = false 
     let to = restOf(factId, at);
     if (to == null) return;
     currentId.current = factId;
-    if (scrollBehavior() === "auto") { window.scrollTo(0, to); placed.current = { id: factId, to }; return; } // less motion asked for
+    if (scrollBehavior() === "auto") { window.scrollTo(0, to); place(factId, to); return; } // less motion asked for
     const w = SPRING_OMEGA / 1000; // per ms
     let x0 = window.scrollY - to, v = v0, start = performance.now();
     const cardTop = () => cards.current.get(factId)?.getBoundingClientRect().top ?? 0;
@@ -274,13 +277,13 @@ export function useOneCardPerGesture({ facts, listRef, cards, page, off = false 
       // it is: it drives the settle test and a late picture's restart, which
       // the phone's swipe shares.
       glideV.current = (v0 - w * (v0 + w * x0) * t) * e;
-      if (Math.abs(x) < 0.5 && Math.abs(v) < 0.02) { window.scrollTo(0, to!); placed.current = { id: factId, to: to! }; anim.current = null; return; }
+      if (Math.abs(x) < 0.5 && Math.abs(v) < 0.02) { window.scrollTo(0, to!); place(factId, to!); anim.current = null; return; }
       window.scrollTo(0, to! + x);
       top = cardTop();
       anim.current = requestAnimationFrame(step);
     };
     anim.current = requestAnimationFrame(step);
-  }, [restOf, slot, facts, page, cards]);
+  }, [restOf, slot, facts, page, place, cards]);
 
   /** Whether all of an element shows between the page's bars, once the page has scrolled on by `by`. */
   const whole = useCallback((el: Element, by = 0) => {
@@ -427,6 +430,11 @@ export function useOneCardPerGesture({ facts, listRef, cards, page, off = false 
       if (pageZoomed()) return;
       // Free above the first card, a short screen's bars are always shown.
       if (page.slidesBars && chromeHidden() && isShortScreen() && (window.scrollY <= 0 || aboveStart())) setChromeHidden(false);
+      // Off the card at rest while its resting place has not moved: the reader's
+      // doing (a glide that lands clears it). Where that place has moved too, the
+      // page was laid out afresh, and the observer below puts the card back.
+      const was = placed.current;
+      if (was && !wandered.current && Math.abs(window.scrollY - was.to) > AT_REST_PX && Math.abs((restOf(was.id) ?? was.to) - was.to) <= 1) wandered.current = true;
       if (gesture || anim.current != null) return;
       // Out of an open end the reader has left the list: a late picture there moves nothing.
       if (page.openEnds && currentId.current != null && (aboveStart() || pastEnd())) currentId.current = null;
@@ -670,8 +678,13 @@ export function useOneCardPerGesture({ facts, listRef, cards, page, off = false 
       // screen turned, a picture above it arrived) brings it back.
       const last = placed.current;
       if (released.current && last?.id === id && Math.abs(last.to - to) <= 1) return;
-      placed.current = { id, to };
-      if (Math.abs(window.scrollY - to) > 1 && Math.abs(window.scrollY - to) < window.innerHeight) window.scrollTo(0, to);
+      // Turning the screen changes the height of every card above, so far down
+      // the list the card at rest can be screens away (Issue #2287). Only a
+      // reader who has left it that far behind is left alone.
+      const away = Math.abs(window.scrollY - to);
+      if (away >= window.innerHeight && (last?.id !== id || wandered.current)) { placed.current = { id, to }; return; }
+      if (away > 1) window.scrollTo(0, to);
+      place(id, to);
     });
     cards.current.forEach((el) => resized?.observe(el));
 
@@ -710,7 +723,7 @@ export function useOneCardPerGesture({ facts, listRef, cards, page, off = false 
       window.clearTimeout(idle);
       stop();
     };
-  }, [facts, listRef, cards, page, glideTo, nearest, settle, reached, whole, restOf, barsFoot, off]);
+  }, [facts, listRef, cards, page, glideTo, nearest, settle, reached, whole, restOf, place, barsFoot, off]);
 
   // Leaving the page (or the list) always brings a short screen's bars back.
   useEffect(() => () => { if (page.slidesBars) setChromeHidden(false); }, [page]);
