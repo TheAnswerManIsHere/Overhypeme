@@ -65,7 +65,7 @@ describe("an AI Image made into an Overhype", () => {
     photos.setUp();
     owner = `${PREFIX}${randomUUID()}`;
     await db.insert(usersTable).values({
-      id: owner, email: `${owner}@test.local`, displayName: "Owner", pronouns: "they/them", membershipTier: "legendary", emailVerifiedAt: new Date(), onboardingCompletedAt: new Date(),
+      id: owner, email: `${owner}@test.local`, displayName: "Owner", pronouns: "they/them", handle: `usedin${randomUUID().slice(0, 8)}`, membershipTier: "legendary", emailVerifiedAt: new Date(), onboardingCompletedAt: new Date(),
     });
     const f = await insertLiveFact({ text: `${PREFIX}{NAME} outlasts the tide`, enrichment: buildPlaceholderFactEnrichment(), canonicalText: "They outlast the tide" }, buildPlaceholderGag());
     factId = f.id;
@@ -85,18 +85,18 @@ describe("an AI Image made into an Overhype", () => {
     const pic = await aiImage();
     const other = await aiImage();
     assert.deepEqual((await listed()).sort(), [pic.id, other.id].sort());
-    const before = (await loadCreatorHeader(owner))!;
+    assert.equal((await loadCreatorHeader(owner))!.counts.overhypes, 2);
 
     const { memeId } = await save(pic.id);
     const first = await usedAt(pic.id);
     assert.ok(first, "marked by the save");
     assert.equal(await usedAt(other.id), null, "only the picture used");
     assert.deepEqual(await listed(), [other.id]);
-    assert.notDeepEqual(await loadCreatorHeader(owner), before, "the header's counts follow the list");
+    assert.equal((await loadCreatorHeader(owner))!.counts.overhypes, 1, "the header counts what the list shows");
 
     const anon = buildTestApp({ kind: "unauthenticated" }, overhypesRouter);
     assert.equal((await request(anon).get(`/api/overhypes/${pic.slug}`)).status, 200, "its own address still opens for anyone");
-    const mine = await request(buildTestApp({ kind: "authenticated", userId: owner }, express.Router().use(usersRouter))).get("/api/users/me/ai-images");
+    const mine = await request(buildTestApp({ kind: "authenticated", userId: owner }, express.Router().use(usersRouter))).get("/api/users/me/ai-images?imageType=member_picture");
     assert.ok((mine.body.images as Array<{ id: number }>).some((i) => i.id === pic.id), "still in its maker's Library");
 
     await save(pic.id);
