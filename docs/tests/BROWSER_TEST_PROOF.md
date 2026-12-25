@@ -314,20 +314,20 @@ had just left asking for its comments and memes. It leaves for an empty page fir
 
 `makingPagesReal` is section L3's.
 
-#### Page changes, `walkPageChanges`: 22 tests, none repaired yet
+#### Page changes, `walkPageChanges`: 22 tests became 23
 
-Two hashtag tests never see a phone held sideways, and miss other breaks:
+Two hashtag tests missed breaks, and never saw a phone held sideways used by touch:
 
 - **PI-2, no list of hashtags.** It looks only for buttons that name a hashtag: a
   list made of links, plain words or a drop-down is missed. Four versions of a
   repair were refused, the fourth tried on David's word. What was left in it:
   choices written "#fire (2 facts)". That version is commit 5058a4a8, in PR #2291.
-- **PI-3, a chosen hashtag.** It misses a card's own hashtag not working while
-  another on the page does, a finger's tap ignored, and the chosen hashtag away
-  from the filter box or not to be read. Three versions of a repair were refused.
-  What was left in the third: on a sideways phone it opened the filter panel
-  before each clearing, where the old test cleared with it closed. That version
-  is commit 3ff0e89f, in PR #2314.
+- **PI-3, a chosen hashtag. Repaired by a test beside it** (David, 2026-12-24,
+  Q4: 1). The old test misses a card's own hashtag not working while another on
+  the page does, a finger's tap ignored, and the chosen hashtag away from the
+  filter box or not to be read. Three versions that changed it were refused. It
+  stays as it was, and a second test notices what it misses, by touch on a phone
+  and on that phone held sideways, and with a mouse on a computer.
 
 The other 20 tests: 40 faults, all noticed, and every test noticed at least one.
 Most were put in two or three at a time.
@@ -1369,7 +1369,7 @@ Noticed by nothing, before or after: the `sm` layouts judged by width alone on a
 short screen; and a clicking wheel not recognised by its first event, which
 changes nothing a reader meets, since the next check recognises it.
 
-### Locked: AI spend, `acceptance/aiSpendAlert` (2026-12-24): 21 tests, all kept
+### Locked: AI spend, `acceptance/aiSpendAlert` (2026-12-24): 21 tests became 24
 
 70 faults, one at a time, each against the tests that could notice it. In CI
 the file takes 641 seconds of test time before this change.
@@ -1415,13 +1415,21 @@ proof that members can sign in during maintenance and beside a stopped account.
 A resume that turned the read-only switch off in the database alone would show
 only after the server's 30-second copy expires, which no test waits for.
 
-**Not repaired, waiting on David's answers.** These tests are as they were.
+**Three tests added for MNC-5** (David, 2026-12-24, Q3: 1), beside the two it had,
+which stay as they were. Those passed with a Max it limit of 200, daily or never
+enforced (they look for the digits "20"); a limit of 5 photos a day; the Legendary
+limit of 200 photos, never read; the member sheet's other billing controls broken,
+one button being there being enough; and an admin on the Costs page's list.
 
-- **MNC-5** still passes with a Max it limit of 200, daily or never enforced (it
-  looks for the digits "20"); a limit of 5 photos a day; the Legendary limit of
-  200 photos, never read; the member sheet's other billing controls, where one
-  button being there is enough; and an admin's place on the Costs page's list.
-- **PI-6** spends $10.50, so it still passes with a stop that comes only above
+| Test | What it notices |
+|---|---|
+| 20 Max its a month | the count not said, or wrong; the 20th refused; a 21st taken |
+| 20 and 200 photos a day | either limit lower or higher |
+| The billing controls, and an admin on no list | a grant, a revoke, the test-purchase switch or the re-check that does nothing or is not kept; an admin listed |
+
+"End this record" is not tried: it needs a Stripe account, and this stack has none.
+
+**Not repaired: PI-6** (David, 2026-12-24, Q5: 2). It spends $10.50, so it still passes with a stop that comes only above
   $10, or already at $5; and it never tries a new picture from a photo already
   checked. A version that noticed all three was refused three times, each time
   for something else the old sequence noticed and the new one did not.
