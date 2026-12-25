@@ -64,14 +64,14 @@ its web address leads back to the same fact and gag.
    ideas** sit over a gag's words: open while it has none, folded once it
    does. The words are its scene, its speech bubbles and its one-line
    description. Three small tiles choose the male, female or pet picture, and
-   choosing never draws. **"Save" stores the gag and draws nothing; "Save and
-   draw" saves it and asks for one picture of the chosen subject.** The first
-   "Save and draw" also checks that the gag ideas are written and a scene is
-   saved, and only then moves the fact into testing renders. Approving makes the
+   choosing never draws. **Saving a gag draws nothing; drawing saves it first,
+   then asks for one picture of the chosen subject.** The first draw also
+   checks that the gag ideas are written and a scene is saved, and only then
+   moves the fact into testing renders. Approving makes the
    picture on screen that gag's example; an older picture on screen offers no
    approval. Under the picture is **every version** drawn, newest first: any
-   two can be compared with the changed words marked, and "Use these words"
-   brings an earlier version's words back without drawing.
+   two can be compared with the changed words marked, and an earlier version's
+   words can be brought back without drawing.
 
 4. **Approved Renders.** What has been approved: each gag's **[hero render](../ai-context/glossary.md#hero-render)**
    (its male example) and any female and pet examples, the final hashtags,
@@ -130,13 +130,13 @@ moderator asks for it. The live catalogue is never touched by in-progress work.
 Approving for production simply flips the staging fact to live.
 
 Renders are **matched to their input**: a gag whose content has not changed
-keeps its render, and a gag returned to earlier content — "Use these words"
-included — shows that content's render again rather than drawing a new one.
+keeps its render, and a gag returned to earlier content shows that content's
+render again rather than drawing a new one.
 (Until 2026-11-15 every re-approval re-rendered from scratch.)
 
 What a moderator sees as one Gags step is still two stored
-stages underneath — writing gags, then testing renders — and the first "Save
-and draw" is what moves a fact from one to the other. Keeping the stages
+stages underneath — writing gags, then testing renders — and the first draw
+is what moves a fact from one to the other. Keeping the stages
 separate is what keeps a rule from before the merge true: once rendering has
 begun, freshly written gag ideas arrive only as cards to use, and never
 replace a drawn gag or its approved example by themselves.
@@ -286,8 +286,8 @@ or by anyone downstream, as if it did.
   eval on every fact, and the full set of renders shouldn't be drawn until that
   eval passes. That's why the flow was split into an explicit **Visual Concept**
   gate before **Test Renders**. (Launch Phase 13 later put writing and drawing
-  gags on one screen; the gate survives as the check the first "Save and
-  draw" makes.) From 2026-11-15 to 2026-11-25 a save or the
+  gags on one screen; the gate survives as the check the first draw
+  makes.) From 2026-11-15 to 2026-11-25 a save or the
   Gags approval drew one male render by itself; since 2026-11-25 every render is
   drawn when the moderator asks, because a render drawn by itself paid for a
   version that was still changing.
@@ -336,8 +336,8 @@ or by anyone downstream, as if it did.
 
 ## Boundaries & known limitations
 
-- **Nothing draws by itself.** Saving a gag, switching its render window's
-  subject, or bringing back an earlier version draws nothing; every render, male included, is drawn when the moderator asks, on
+- **Nothing draws by itself.** Saving a gag, switching between its male, female
+  and pet pictures, or bringing back an earlier version draws nothing; every render, male included, is drawn when the moderator asks, on
   the moderation screen and the fact sheet alike. Iterating on a gag costs only
   the pictures the moderator chooses to draw, and its female and pet renders
   are usually drawn once the gag works. A render is matched to its input, so a
