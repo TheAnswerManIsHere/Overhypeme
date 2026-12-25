@@ -37,7 +37,7 @@ describe("the words when a redo can't be used", () => {
     expect(redoUnavailableLine("before_month", NEXT)).toContain("made before your current membership month");
   });
   it("offers Legendary to a member who isn't", () => {
-    expect(redoUnavailableLine("not_legendary", null)).toContain("Legendary members can return one Overhype each membership month");
+    expect(redoUnavailableLine("not_legendary", null)).toContain("Legendary members can return one AI Image each membership month");
   });
   it("says nothing for a reason the page answers otherwise", () => {
     expect(redoUnavailableLine("suspended", null)).toBeNull();
@@ -50,7 +50,7 @@ describe("the redo control", () => {
     renderRedo(eligible);
     fireEvent.click(screen.getByTestId("overhype-redo-open"));
     const dialog = screen.getByTestId("overhype-redo-confirm");
-    expect(dialog.textContent).toContain("Your Overhype stays");
+    expect(dialog.textContent).toContain("Your AI Image stays");
     expect(dialog.textContent).toContain("its links keep working");
     expect(dialog.textContent).toContain("Your next one arrives on");
   });
@@ -73,11 +73,11 @@ describe("the redo control", () => {
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     render(<QueryClientProvider client={client}><OverhypeRedo slug="abc123" redo={locked} /></QueryClientProvider>);
     const button = screen.getByTestId("overhype-redo-locked") as HTMLButtonElement;
-    expect(screen.getByTestId("help-tip").getAttribute("data-passage")).toBe("overhypes#can-i-return-an-overhype-im-not-happy-with");
+    expect(screen.getByTestId("help-tip").getAttribute("data-passage")).toBe("overhypes#can-i-return-an-ai-image-im-not-happy-with");
     expect(button.getAttribute("aria-disabled")).toBe("true");
     expect(button.textContent).toContain("LEGENDARY");
     fireEvent.click(button);
-    expect(await screen.findByText("Go Legendary to return an Overhype you're not happy with.")).toBeTruthy();
+    expect(await screen.findByText("Go Legendary to return an AI Image you're not happy with.")).toBeTruthy();
     expect(screen.queryByTestId("overhype-redo-confirm")).toBeNull();
     expect(screen.queryByTestId("overhype-redo-unavailable")).toBeNull();
     expect(redoLocked(locked)).toBe(true);
@@ -118,7 +118,7 @@ describe("Something wrong with this picture?", () => {
     expect(href).toBe(brokenPictureHref("abc123"));
     const search = href.slice(href.indexOf("?"));
     expect(new URLSearchParams(search).get("category")).toBe("bug");
-    expect(messageFrom(search)).toBe(`About my Overhype: ${window.location.origin}/o/abc123\n\nWhat's wrong with the picture: `);
+    expect(messageFrom(search)).toBe(`About my AI Image: ${window.location.origin}/o/abc123\n\nWhat's wrong with the picture: `);
   });
 
   it("the form fills in nothing for a link that isn't one of this site's Overhypes", () => {

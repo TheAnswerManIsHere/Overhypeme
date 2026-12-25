@@ -43,7 +43,7 @@ describe("who sees what (D9)", () => {
 
   it("a Legendary member on someone else's meme reads one line, and a tap offers nothing to buy", () => {
     renderControl(theirs, true);
-    expect(screen.getByTestId("meme-max-it-not-yours").textContent).toBe("You can max only your own memes.");
+    expect(screen.getByTestId("meme-max-it-not-yours").textContent).toBe("You can max only your own Overhypes.");
     fireEvent.click(screen.getByTestId("meme-max-it-locked"));
     expect(screen.queryByRole("dialog")).toBeNull();
   });
@@ -66,8 +66,8 @@ describe("the owner's Max it (D8)", () => {
     expect(screen.getByTestId("meme-max-it-allowance").textContent).toBe("17 of 20 left this month.");
     fireEvent.click(screen.getByTestId("meme-max-it-open"));
     const dialog = screen.getByTestId("meme-max-it-confirm").textContent!;
-    expect(dialog).toContain("the photo this meme was made from");
-    expect(dialog).toContain("your other memes from that photo");
+    expect(dialog).toContain("the photo this Overhype was made from");
+    expect(dialog).toContain("your other Overhypes from that photo");
     expect(dialog).not.toMatch(/face|except/);
     expect(dialog).toContain("no way back");
     expect(dialog).toContain("This uses 1 of your 20 this month.");
@@ -78,7 +78,7 @@ describe("the owner's Max it (D8)", () => {
   it("a meme of an Overhype says it maxes the Overhype itself", () => {
     renderControl({ ...idle, sourceKind: "overhype" });
     fireEvent.click(screen.getByTestId("meme-max-it-open"));
-    expect(screen.getByTestId("meme-max-it-confirm").textContent).toContain("which maxes that Overhype itself");
+    expect(screen.getByTestId("meme-max-it-confirm").textContent).toContain("which maxes that AI Image itself");
   });
 
   it("after a failure, \"try again\" sits on the button that can start: the override where only it can, never a greyed one", () => {
@@ -111,12 +111,12 @@ describe("the owner's Max it (D8)", () => {
     renderControl({ ...idle, available: false, reason: "too_small" });
     expect(screen.getByTestId("meme-max-it-unavailable").textContent).toBe("This picture is too small to max.");
     expect(screen.queryByTestId("meme-max-it-anyway")).toBeNull();
-    expect(maxItUnavailableLine("before_max_it", null, allowance, "meme")).toBe("This meme was made before Max it for memes, so it can't be maxed.");
+    expect(maxItUnavailableLine("before_max_it", null, allowance, "meme")).toBe("This Overhype was made before Max it, so it can't be maxed.");
   });
 
   it("a meme its picture could not make larger: greyed, saying so, with no override (Q1: 1)", () => {
     renderControl({ ...idle, available: false, reason: "already_largest" });
-    expect(screen.getByTestId("meme-max-it-unavailable").textContent).toBe("This meme is already as large as its picture allows.");
+    expect(screen.getByTestId("meme-max-it-unavailable").textContent).toBe("This Overhype is already as large as its picture allows.");
     expect((screen.getByTestId("meme-max-it-open") as HTMLButtonElement).disabled).toBe(true);
     expect(screen.queryByTestId("meme-max-it-anyway")).toBeNull();
     expect(screen.queryByTestId("meme-max-it-allowance")).toBeNull();
@@ -127,9 +127,9 @@ describe("the owner's Max it (D8)", () => {
     expect(screen.getByTestId("meme-max-it-working").textContent).toContain("Maxing its photo");
   });
 
-  it("\"Maxed — preparing your larger meme\" until the larger file is published", () => {
+  it("\"Maxed — preparing your larger Overhype\" until the larger file is published", () => {
     renderControl({ ...idle, state: "preparing", available: false });
-    expect(screen.getByTestId("meme-max-it-preparing").textContent).toContain("Maxed — preparing your larger meme");
+    expect(screen.getByTestId("meme-max-it-preparing").textContent).toContain("Maxed — preparing your larger Overhype");
   });
 
   it("a redraw that failed after its free retries offers Try again, free", async () => {

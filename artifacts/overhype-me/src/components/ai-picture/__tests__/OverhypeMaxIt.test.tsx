@@ -32,7 +32,7 @@ beforeEach(() => { startMaxIt.mockReset(); toast.mockReset(); });
 
 describe("the words when Max it can't start", () => {
   it("names when the allowance renews", () => {
-    expect(maxItUnavailableLine("over_limit", RENEWS, allowance)).toMatch(/^You've maxed 20 Overhypes this month\. You can max more on .+\.$/);
+    expect(maxItUnavailableLine("over_limit", RENEWS, allowance)).toMatch(/^You've maxed 20 AI Images this month\. You can max more on .+\.$/);
   });
   it("says a paused one is for a moment, and an Overhype whose fact is off can't be maxed", () => {
     expect(maxItUnavailableLine("ai_paused", null, allowance)).toContain("paused");
@@ -72,7 +72,7 @@ describe("the Max it control", () => {
     renderMaxIt(idle);
     fireEvent.click(screen.getByTestId("overhype-max-it-open"));
     fireEvent.click(screen.getByTestId("overhype-max-it-confirm-button"));
-    await waitFor(() => expect(toast).toHaveBeenCalledWith(expect.objectContaining({ title: "This Overhype can't be maxed now" })));
+    await waitFor(() => expect(toast).toHaveBeenCalledWith(expect.objectContaining({ title: "This AI Image can't be maxed now" })));
     expect(screen.queryByTestId("overhype-max-it-confirm")).toBeNull();
   });
 
@@ -111,12 +111,12 @@ describe("the Max it control", () => {
     expect(button.textContent).toContain("Max it");
     expect(button.textContent).toContain("LEGENDARY");
     fireEvent.click(button);
-    expect(await screen.findByText("Go Legendary to max your Overhypes.")).toBeTruthy();
+    expect(await screen.findByText("Go Legendary to max your AI Images.")).toBeTruthy();
     expect(screen.queryByTestId("overhype-max-it-confirm")).toBeNull();
     expect(maxItLocked(locked)).toBe(true);
     expect(maxItLocked({ ...locked, run: "done" })).toBe(false);
     expect(maxItLocked(idle)).toBe(false);
-    expect(UPGRADE_OFFERS["max-it-overhype"].headline).toBe("Go Legendary to max your Overhypes.");
+    expect(UPGRADE_OFFERS["max-it-overhype"].headline).toBe("Go Legendary to max your AI Images.");
     expect(offerPerkLines("max-it-overhype")[0]).toBe(LEGENDARY_PERK.maxIt);
     expect(LEGENDARY_PERKS).toContain(LEGENDARY_PERK.maxIt);
   });

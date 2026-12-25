@@ -51,7 +51,7 @@ describe("an Overhype whose fact is off the site, to its owner (Phase 17 plan 1,
     expect(screen.getByTestId("overhype-fact").textContent, "a pulled fact's words stay").toBe("Rex lifts cars.");
     expect(screen.getByTestId("overhype-download")).toBeTruthy();
     expect(screen.getByTestId("overhype-delete")).toBeTruthy();
-    for (const id of ["overhype-share", "overhype-make-public", "overhype-turn-into-meme"]) expect(screen.queryByTestId(id), id).toBeNull();
+    for (const id of ["overhype-share", "overhype-make-public", "overhype-turn-into-overhype"]) expect(screen.queryByTestId(id), id).toBeNull();
     expect(screen.queryByRole("switch")).toBeNull();
     expect(screen.queryByText("See the fact")).toBeNull();
   });
@@ -186,7 +186,7 @@ describe("an Overhype's own page", () => {
   it("its owner is told what to do now, worded for a public or a private one; a visitor never sees it (plan PLAN_OVERHYPE_GUIDANCE.md)", async () => {
     renderAt("/o/rex01", () => ok(owned));
     const whatNow = await screen.findByTestId("overhype-what-now");
-    expect(whatNow.textContent).toContain("Turn it into a meme");
+    expect(whatNow.textContent).toContain("Turn it into an Overhype");
     expect(whatNow.textContent).toContain("Library → My Overhypes");
     expect(screen.getByTestId("overhype-what-now-share").textContent).toContain("anyone with the link");
     cleanup();
@@ -203,16 +203,16 @@ describe("an Overhype's own page", () => {
 
 // One design for both item pages (plan docs/plans/PLAN_ITEM_PAGES.md).
 describe("an Overhype's page — who sees which buttons", () => {
-  it("its maker: Share first, Turn this into a meme next, then Download, the switch and Delete", async () => {
+  it("its maker: Turn this into an Overhype first, Share next, then Download, the switch and Delete", async () => {
     renderAt("/o/rex01", () => ok(owned));
     const share = await screen.findByTestId("overhype-share");
-    const turn = screen.getByTestId("overhype-turn-into-meme");
-    expect(share.compareDocumentPosition(turn) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const turn = screen.getByTestId("overhype-turn-into-overhype");
+    expect(turn.compareDocumentPosition(share) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     for (const id of ["overhype-download", "meme-visibility", "overhype-delete", "overhype-what-now"]) expect(screen.getByTestId(id)).toBeTruthy();
     expect(screen.queryByTestId("overhype-make-public")).toBeNull();
   });
 
-  it("its maker, while private: Make it public to share, which publishes and nothing else", async () => {
+  it("its maker, while private: Make it public to share under it, which publishes and nothing else", async () => {
     const calls: Array<{ init?: RequestInit }> = [];
     renderAt("/o/rex01", (url, init) => { calls.push({ init }); return init?.method === "PATCH" ? ok({ isPublic: true }) : ok({ ...owned, isPublic: false }); });
     fireEvent.click(await screen.findByTestId("overhype-make-public"));
@@ -237,7 +237,7 @@ describe("an Overhype's page — who sees which buttons", () => {
     renderAt("/o/rex01", () => ok({ ...owned, isOwner: false }));
     const make = await screen.findByTestId("make-your-own");
     expect(make.compareDocumentPosition(screen.getByTestId("overhype-share")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    for (const id of ["overhype-owner", "overhype-download", "overhype-turn-into-meme", "overhype-sign-up"]) expect(screen.queryByTestId(id)).toBeNull();
+    for (const id of ["overhype-owner", "overhype-download", "overhype-turn-into-overhype", "overhype-sign-up"]) expect(screen.queryByTestId(id)).toBeNull();
   });
 
   it("signed out: Make your own with the free sign-up line, then Share", async () => {
@@ -260,16 +260,16 @@ describe("an Overhype's address that stopped working (Phase 17, increment 2)", (
     expect(await screen.findByText(/link is missing some characters/)).toBeTruthy();
   });
 
-  it("a plain 404 reads as an Overhype that doesn't exist anymore", async () => {
+  it("a plain 404 reads as an AI Image that doesn't exist anymore", async () => {
     renderAt("/o/nosuch", () => ok({ error: "Overhype not found" }, 404));
-    expect(await screen.findByText(/leads to an Overhype that doesn't exist anymore/)).toBeTruthy();
+    expect(await screen.findByText(/leads to an AI Image that doesn't exist anymore/)).toBeTruthy();
   });
 
   it("a removal says so plainly, and under review says only that", async () => {
     renderAt("/o/gone1", () => ok({ error: "Overhype not available", code: "ITEM_REMOVED", reason: null }, 410));
-    expect(await screen.findByText("This Overhype was removed.")).toBeTruthy();
+    expect(await screen.findByText("This AI Image was removed.")).toBeTruthy();
     cleanup();
     renderAt("/o/held1", () => ok({ error: "Overhype not available", code: "ITEM_UNDER_REVIEW", reason: null }, 410));
-    expect(await screen.findByText("This Overhype isn't available right now.")).toBeTruthy();
+    expect(await screen.findByText("This AI Image isn't available right now.")).toBeTruthy();
   });
 });

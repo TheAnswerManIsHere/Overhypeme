@@ -20,7 +20,7 @@ export type Missing =
   | { kind: "under_review" }
   | { kind: "removed"; reason: "copyright" | "guidelines" | null };
 
-export type MissingItemKind = "fact" | "meme" | "Overhype" | "AI Image";
+export type MissingItemKind = "fact" | "Overhype" | "AI Image";
 
 /**
  * Recognises why from a failed request: the server's item-status codes (410), a malformed address (400),
@@ -46,7 +46,7 @@ function Title({ children }: { children: ReactNode }) {
   return <h1 className="font-display text-3xl uppercase mb-3 text-foreground">{children}</h1>;
 }
 
-/** The words for each case. A fact keeps David's own lines (Q18); a meme or an Overhype removed is plain, never a joke (Q19: 1). */
+/** The words for each case. A fact keeps David's own lines (Q18); an Overhype or an AI Image removed is plain, never a joke (Q19: 1). */
 function Words({ item, missing }: { item: MissingItemKind; missing: Missing }) {
   const a = `${/^[AO]/.test(item) ? "an" : "a"} ${item}`;
   const The = `This ${item}`;
@@ -68,7 +68,7 @@ function Words({ item, missing }: { item: MissingItemKind; missing: Missing }) {
       return (
         <>
           <Title>Deleted by its maker</Title>
-          {item === "meme" ? <p><VoiceLine k="memeGone" /></p> : <p>{The} was deleted by the person who made it.</p>}
+          {item === "Overhype" ? <p><VoiceLine k="memeGone" /></p> : <p>{The} was deleted by the person who made it.</p>}
         </>
       );
     case "removed": {

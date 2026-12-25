@@ -164,7 +164,7 @@ describe("MemeShareModal — whether it may still be shared", () => {
     item = () => new Response("{}", { status: 410 });
     const { onClose } = await renderOpen();
     await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
-    expect((toastSpy.mock.calls[0]?.[0] as { title?: string }).title).toBe("This meme isn't here any more");
+    expect((toastSpy.mock.calls[0]?.[0] as { title?: string }).title).toBe("This Overhype isn't here any more");
   });
 
   it("a check that fails offers nothing to share until it is tried again", async () => {
@@ -230,7 +230,7 @@ describe("MemeShareModal — email goes through the invite route", () => {
     await renderOpen();
     fireEvent.change(screen.getByLabelText(/their email address/i), { target: { value: "pat@example.com" } });
     await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: /send meme/i }));
+      fireEvent.click(screen.getByRole("button", { name: /send overhype/i }));
     });
     await waitFor(() => expect(intentBodies()).toEqual([{ kind: "meme", id: SLUG, platform: "email" }]));
     const [, init] = fetchSpy.mock.calls.find(([u]) => u === "/api/share/invite")!;
@@ -242,7 +242,7 @@ describe("MemeShareModal — email goes through the invite route", () => {
     await renderOpen();
     fireEvent.change(screen.getByLabelText(/their email address/i), { target: { value: "pat@example.com" } });
     await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: /send meme/i }));
+      fireEvent.click(screen.getByRole("button", { name: /send overhype/i }));
     });
     await waitFor(() => expect(toastSpy).toHaveBeenCalled());
     expect(intentBodies()).toEqual([]);

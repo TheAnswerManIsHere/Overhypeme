@@ -5,6 +5,7 @@ import { FactComments } from "./FactComments";
 import { writingAdapter } from "@/lib/writing";
 
 // Minimal mocks — we only exercise the feed composer's draft persistence.
+vi.mock("@/hooks/use-make", () => ({ useMake: () => ({ make: vi.fn(), asking: false }) }));
 vi.mock("@workspace/replit-auth-web", () => ({
   useAuth: () => ({
     isAuthenticated: true,

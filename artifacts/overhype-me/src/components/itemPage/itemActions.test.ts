@@ -10,15 +10,18 @@ const VIEWERS: ItemViewer[] = ["maker", "signed-in", "signed-out"];
 
 describe("itemActions — the approved matrix", () => {
   it.each([
-    ["overhype", "turn-into-meme"],
     ["meme-on-photo", "overhype-it"],
     ["meme-on-overhype", null],
   ] as const)("its maker shares a public %s, with %s as the next step", (kind, next) => {
     expect(itemActions({ kind, viewer: "maker", isPublic: true })).toEqual({ primary: "share", nextStep: next, makerExtras: true, visibilitySwitch: true, signUpLine: false, report: false });
   });
 
-  it.each(KINDS)("its maker is asked to make a private %s public to share it", (kind) => {
+  it.each(["meme-on-photo", "meme-on-overhype"] as const)("its maker is asked to make a private %s public to share it", (kind) => {
     expect(itemActions({ kind, viewer: "maker", isPublic: false }).primary).toBe("make-public");
+  });
+
+  it.each([[true, "share"], [false, "make-public"]] as const)("an AI Image's maker turns it into an Overhype first (public %s), with %s under it (PLAN_ONE_BUILDER.md, PI-9)", (isPublic, next) => {
+    expect(itemActions({ kind: "overhype", viewer: "maker", isPublic })).toEqual({ primary: "turn-into-overhype", nextStep: next, makerExtras: true, visibilitySwitch: true, signUpLine: false, report: false });
   });
 
   it.each(KINDS)("anyone else makes their own from a public %s, then shares", (kind) => {

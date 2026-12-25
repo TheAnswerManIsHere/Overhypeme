@@ -14,6 +14,7 @@ import { __resetReadOnlyNoticeForTests, noteReadOnlyRefusal, setReadOnlyNow } fr
 const toast = vi.fn();
 let onError: ((err: unknown) => void) | undefined;
 
+vi.mock("@/hooks/use-make", () => ({ useMake: () => ({ make: vi.fn(), asking: false }) }));
 vi.mock("@workspace/replit-auth-web", () => ({
   useAuth: () => ({
     isAuthenticated: true,

@@ -255,7 +255,7 @@ describe("GET /api/share-copy/:memeId/email", () => {
 
     assert.equal(res.status, 200);
     assert.equal(res.body.platform, "email");
-    assert.equal(res.body.subject, "A meme of David on overhype.me");
+    assert.equal(res.body.subject, "An Overhype of David on overhype.me");
     assert.ok(res.body.body.startsWith("David thought you"));
     assert.ok(res.body.body.includes(`https://overhype.me/m/${slug}`));
     assert.ok(res.body.body.includes("legends are made up"));

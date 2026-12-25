@@ -7,7 +7,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/Button";
 import { useToast } from "@/hooks/use-toast";
 import { relistItem, type PicturedKind } from "@/lib/relistItem";
-import { KIND_NOUN } from "@/lib/deleteConfirm";
+import { ITEM_NOUN } from "@/lib/itemNoun";
 
 /**
  * The share dialog for a meme or an Overhype: the one set of share options
@@ -59,7 +59,7 @@ export interface MemeShareModalProps {
    * override it.
    */
   fallbackPermalink: string;
-  /** What is shared: a meme, or an Overhype (its share copy and its words). */
+  /** What is shared, for its share copy and its words. */
   kind?: PicturedKind;
 }
 
@@ -69,7 +69,7 @@ export function MemeShareModal({ open, onClose, slug, fallbackPermalink, kind = 
   const { answer, again } = useShareable(open, kind, slug);
   const { toast } = useToast();
   const queryClient = useQueryClient();
-  const noun = KIND_NOUN[kind];
+  const noun = ITEM_NOUN[kind];
   const refusal = answer.state === "private" || answer.state === "gone" ? answer.state : null;
   useEffect(() => {
     if (!refusal) return;

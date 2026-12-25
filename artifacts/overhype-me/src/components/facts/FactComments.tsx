@@ -4,9 +4,8 @@
  */
 import { CreatorName } from "@/components/creators/CreatorName";
 import { useState, useRef, useEffect } from "react";
-import { Link, useLocation } from "wouter";
-import { useSignedIn } from "@/hooks/use-make";
-import { makingHref } from "@/lib/makingAddress";
+import { Link } from "wouter";
+import { useMake } from "@/hooks/use-make";
 import { motion } from "framer-motion";
 import { format } from "date-fns";
 import { Flame, Loader2, CheckCircle2, Trash2, Clock } from "lucide-react";
@@ -105,8 +104,7 @@ export function FactComments({
   onCommentSubmit,
   onCommentError,
 }: Props) {
-  const [, setLocation] = useLocation();
-  const signedIn = useSignedIn();
+  const { make, asking } = useMake(fact.id, null);
   const { isAuthenticated, user } = useAuth();
   const askBefore = useAskBefore();
   const askBeforeSignedIn = useAskBeforeSignedIn();
@@ -520,10 +518,11 @@ export function FactComments({
 
           <PausedWhenReadOnly className="w-full">
           <button
-            onClick={() => setLocation(makingHref({ kind: "overhype", factId: fact.id, signedIn }))}
+            onClick={make}
+            disabled={asking}
             className="w-full h-11 bg-primary text-white rounded-xl font-display font-bold text-sm tracking-widest uppercase flex items-center justify-center gap-2 hover:opacity-90 transition-opacity shadow-[0_4px_16px_rgba(255,101,0,0.25)]"
           >
-            <Flame className="w-4 h-4" /> Make an Overhype of this
+            {asking ? <BusyLabel>One moment…</BusyLabel> : <><Flame className="w-4 h-4" /> Make an Overhype of this</>}
           </button>
           </PausedWhenReadOnly>
 
