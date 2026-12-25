@@ -1379,6 +1379,22 @@ describe("an unfinished AI Image", () => {
     expect(screen.getByTestId("ai-picture-outfit-row").textContent).toContain("Opera Gown");
   });
 
+  it("the choices can't be loaded: the free way takes the friend a draft or a link asks for, never the member's own photo in their place", async () => {
+    keepDraft({ ...ofSam, friendPronouns: "she/her", shape: "square" });
+    stub((url, _b, method) => (url === "/api/facts/3/picture-options" ? [500, {}] : method === "HEAD" ? {} : undefined));
+    const drafted = renderFlow();
+    fireEvent.click(await screen.findByTestId("own-photo-start", undefined, S));
+    expect(drafted.onMakeOverhype).toHaveBeenCalledWith(expect.objectContaining({
+      source: { kind: "self-upload", image: { kind: "fresh", objectPath: FRIEND.objectPath } }, captionWho: "someone", friendName: "Sam", friendPronouns: "she/her", aspectRatio: "square",
+    }));
+    cleanup(); localStorage.clear(); sessionStorage.clear(); drafted.onMakeOverhype.mockClear();
+    const linked = renderFlow({ initialWho: "someone" });
+    fireEvent.click(await screen.findByTestId("own-photo-start", undefined, S));
+    const start = linked.onMakeOverhype.mock.calls[0]![0];
+    expect(start).toMatchObject({ captionWho: "someone", sourceGone: true });
+    expect(start.source).toBeUndefined();
+  });
+
   it("a chosen photo that has gone is asked for, on every visit, and none is picked for the member", async () => {
     keepDraft({ photo: { kind: "library", objectPath: "/objects/uploads/gone.jpg" }, photoPicked: true, shape: "square" });
     stub((_u, _b, method) => (method === "HEAD" ? [404, {}] : undefined));

@@ -600,7 +600,9 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
   });
   const typicalMs = typical.isSuccess ? typical.data?.medianMs ?? null : null;
   // The photo they chose, while it is still on its way.
-  const uploading = useIsUploading(someone ? friendPhotoFor(factId) : aiImagePhotoFor(factId));
+  // For the free way, who they chose stands while the server has not said whether AI may draw a friend: that is no limit on their own words.
+  const forSomeone = someone || awaitingWho;
+  const uploading = useIsUploading(forSomeone ? friendPhotoFor(factId) : aiImagePhotoFor(factId));
   // The steps are numbered in the order they show: the visualizations step only shows when there is something to see.
   const visuals = gags?.length ? gags : null;
   const steps = ["who", ...(visuals ? ["gag"] : []), "style", ...(outfits.length > 0 ? ["outfit"] : []), "shape", "watermark", "make"] as const;
@@ -760,13 +762,13 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
   const wayAt = loadFailed ? "load" : waitingForTomorrow ? "photo" : "make";
   const carried = photoStart({
     // A friend's new photo comes along as it is: uploaded once, and still never one of the member's own.
-    photo: !someone ? photo : someoneStored ?? (friendPhoto && { kind: "fresh", objectPath: friendPhoto.objectPath }),
+    photo: !forSomeone ? photo : someoneStored ?? (friendPhoto && { kind: "fresh", objectPath: friendPhoto.objectPath }),
     // One they chose that has gone is not replaced for them.
-    photoGone: someone || photoGone,
-    about: someone || isPet ? { name: drawn.name, pronouns: drawn.pronouns } : null,
+    photoGone: forSomeone || photoGone,
+    about: forSomeone ? { name: friendName.trim(), pronouns: friendPronouns } : isPet ? { name: drawn.name, pronouns: drawn.pronouns } : null,
     shape,
   });
-  const mayStart = (wayAt !== "make" || outOfHypium || submitError?.aiStopped) && !unconfirmed && !awaitingWho
+  const mayStart = (wayAt !== "make" || outOfHypium || submitError?.aiStopped) && !unconfirmed
     && !(unfinished && sameStart(carried, unfinished));
   const ownPhoto = <OwnPhotoWay uploading={uploading} onStart={mayStart ? () => onMakeOverhype(carried) : null} onContinue={unfinished ? () => onMakeOverhype() : null} />;
 

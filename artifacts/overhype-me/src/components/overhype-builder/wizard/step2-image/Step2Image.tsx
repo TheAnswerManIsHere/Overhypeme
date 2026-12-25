@@ -21,7 +21,7 @@ import { AdvancedOptionsSheet } from "./AdvancedOptionsSheet";
 import { intelligentSplit } from "./sliders/splitLogic";
 import { saveFailureText } from "../util/saveErrorText";
 import { LimitOffer } from "@/components/upgrade/LimitOffer";
-import { throwFailure } from "@/lib/failure-copy";
+import { readFailure, throwFailure } from "@/lib/failure-copy";
 import { buildSaveOverhypePayload } from "../util/saveOverhypePayload";
 import { captionFontOf } from "../../captionFont";
 import { CaptionFontStatus } from "../../parts/CaptionFontPicker";
@@ -34,6 +34,9 @@ import { useBuilderLayout } from "../../hooks/useWideBuilderLayout";
 import { WatermarkCheckbox } from "../../parts/WatermarkCheckbox";
 
 /** The Layout step's three fixed examples (plan PLAN_LAYOUT_STEP.md). */
+/** The save's refusals that are about the chosen photo itself: sending it again can never work. */
+const PHOTO_UNUSABLE = new Set(["friend_photo_closed", "photo_refused", "upload_not_owned"]);
+
 const OVERHYPE_LAYOUT_EXAMPLES = layoutExamples("overhype");
 
 interface Props {
@@ -48,7 +51,7 @@ interface Props {
   onPictureGone?: () => void;
   state: WizardRuntimeState;
   dispatch: (action: WizardAction) => void;
-  /** The state was brought back from a draft, so its background may have gone since. */
+  /** The state came from a draft or the drawing form, so its background may have gone since. */
   restored?: boolean;
   /** The Overhype is being sent; what it answers is called once it is made, even if the member has left. */
   onSending: () => () => void;
@@ -234,6 +237,7 @@ export function Step2Image({
   const captionFontReady = captionFontStatus === "ready";
 
   const handleSelfUploadImageSelect = (next: MyImageSource) => {
+    if (!selfUploadImage) setSaveError(null);
     if (!mounted.current) { onLate({ source: { kind: "self-upload", image: next }, sourceIsDefault: false, sourceGone: false }); return; }
     setSelfUploadImage(next);
     setPhotoIsDefault(false);
@@ -318,6 +322,8 @@ export function Step2Image({
       });
     } catch (err) {
       setSaving(false);
+      // Refused for the photo itself: it is asked for again, with everything else kept.
+      if (!picture && PHOTO_UNUSABLE.has(readFailure(err).code ?? "")) { setChosenGone(true); setSelfUploadImage(null); }
       setSaveError(saveFailureText(err));
       setSaveFailure(err);
     }

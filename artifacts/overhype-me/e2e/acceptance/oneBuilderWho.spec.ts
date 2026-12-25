@@ -65,6 +65,11 @@ test("the form starts with who the Overhype is about, with no explanation, sourc
     await expect(page.locator(`img[src*="${EXAMPLE}"]`).first()).toBeAttached(SOON);
     await noExplanation(page, "the form");
     expect((await headings(page))[0]).toMatch(WHO);
+    // Nor anything to press or fill in. Rows for drawings under way may stand there; this member has none.
+    const before = await page.getByRole("heading", { name: WHO }).evaluate((h) =>
+      [...document.querySelectorAll('main [role="radio"], main [role="slider"], main input, main select, main textarea')]
+        .filter((x) => x.checkVisibility() && !!(h.compareDocumentPosition(x) & Node.DOCUMENT_POSITION_PRECEDING)).map((x) => x.outerHTML.slice(0, 120)));
+    expect(before, "nothing is asked before it").toEqual([]);
     const above = await page.getByRole("heading", { name: WHO }).evaluate((h, example) =>
       [...document.querySelectorAll(`main img[src*="${example}"]`)].filter((i) => !!(h.compareDocumentPosition(i) & Node.DOCUMENT_POSITION_PRECEDING)).length, EXAMPLE);
     expect(above, "no example stands before it").toBe(0);
@@ -286,8 +291,36 @@ test("Make it says what the AI Image costs this member, that it is kept private 
     await expect(makeIt(paid.page)).not.toContainText(/free/i);
     await free.page.goto(drawPage());
     await expect(makeIt(free.page)).toContainText(/free AI Image/i, SOON);
+    // One price, wherever it is said: the button's too.
+    await expect(makeIt(free.page)).not.toContainText("1 Hy");
+    await expect(draw(free.page)).toContainText(/free/i);
+    await expect(draw(free.page)).not.toContainText("1 Hy");
     await expect(makeIt(free.page)).not.toContainText(/usually takes/i);
     for (const { page } of [paid, free]) await expect(makeIt(page)).toContainText(/kept in your Library, private to you/i);
+  });
+});
+
+test("until the price is known, and when it cannot be read, no AI Image is called free", async ({ browser }) => {
+  const { page, email } = await onAPhone(browser, "noprice");
+  let answer = (): void => {};
+  const asked = new Promise<void>((go) => { answer = go; });
+  await page.route(/\/picture-options/, async (r) => { await asked; await r.fulfill({ status: 500, json: { error: "no" } }); });
+  await page.goto(drawPage());
+  const saysNoneFree = async (when: string) => {
+    await expect(page.locator("main"), when).not.toContainText(/free AI Image/i);
+    for (const b of await draw(page).all()) await expect(b, `${when}: the button`).not.toContainText(/free/i);
+  };
+  await obligation("PI-29", async () => {
+    await expect(page.getByRole("heading", { name: WHO })).toBeVisible(SOON);
+    await page.waitForTimeout(1_000);
+    await saysNoneFree("while it is read");
+    answer();
+    await expect(id(page, "ai-picture-load-error")).toBeVisible({ timeout: 40_000 });
+    await saysNoneFree("once it could not be");
+    await freeWay(page).click();
+    await upload(page);
+    await saveIt(page);
+    expect(finishedOf(email)).toMatchObject([{ aiImageId: "" }]);
   });
 });
 

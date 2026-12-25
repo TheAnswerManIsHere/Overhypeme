@@ -357,6 +357,10 @@
         {
           "file": "artifacts/overhype-me/e2e/acceptance/oneBuilderWho.spec.ts",
           "title": "Make it says what the AI Image costs this member, that it is kept private in the Library, and how long one takes only when measured"
+        },
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/oneBuilderWho.spec.ts",
+          "title": "until the price is known, and when it cannot be read, no AI Image is called free"
         }
       ]
     },

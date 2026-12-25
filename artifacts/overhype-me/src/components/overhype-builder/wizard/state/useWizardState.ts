@@ -72,7 +72,7 @@ export interface UseWizardStateReturn {
   sending: () => () => void;
   /** A choice that arrived after the page was left (a photo that was still uploading), kept with the rest of the work. */
   afterLeaving: (choices: Partial<OverhypeDraft>) => void;
-  /** The background was brought back with a draft, so it may have gone since. */
+  /** The background came with a draft or from the drawing form, so it may have gone since. */
   restored: boolean;
 }
 
@@ -84,7 +84,7 @@ export function useWizardState({ factId: fact, userId, initialName, initialProno
     const base: WizardRuntimeState = { ...(initialName ? { name: initialName } : {}), ...(initialPronouns ? { pronouns: initialPronouns } : {}) };
     // Started from the drawing form with its choices: an Overhype of its own, beside any other left unfinished (PLAN_ONE_BUILDER.md, PI-28).
     const brought = picture ? null : broughtAlong(userId, fact);
-    if (brought) return { id: null, borrowed: null, older: null, state: { ...base, ...brought }, restored: false };
+    if (brought) return { id: null, borrowed: null, older: null, state: { ...base, ...brought }, restored: true };
     // The photo builder never opens a caption on an AI Image: one kept among this fact's photo work waits for its picture.
     const kept = userId ? openDraft<OverhypeDraft>("overhype", userId, factId, (d) => !!picture || onPhoto(d)) : null;
     const older = userId && picture && !kept ? keptBefore(userId, fact, picture) : null;
