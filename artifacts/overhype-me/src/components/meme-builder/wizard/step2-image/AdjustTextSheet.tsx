@@ -20,6 +20,8 @@ interface Props {
    * their percentages from it (#1260).
    */
   captionLayout: CaptionLayout | null;
+  /** The screen's own subject: shown under a heading, with nothing to open. */
+  alwaysOpen?: boolean;
   /** The picture's shape, which sets the caption's size until one is chosen. */
   aspectRatio: AspectRatio;
 }
@@ -28,7 +30,8 @@ interface Props {
  * Inline collapsible for the caption's layout controls, in this order (David,
  * 2026-11-25): split position, font size, top position, bottom position.
  * Previously a bottom-drawer; now lives inside the scrollable controls
- * panel so it can never obscure the locked preview above.
+ * panel so it can never obscure the locked preview above. On an AI Image the
+ * screen is about these alone, so they are simply there (`alwaysOpen`).
  */
 export function AdjustTextSheet({
   factText,
@@ -39,6 +42,7 @@ export function AdjustTextSheet({
   onTextOptionsChange,
   captionLayout,
   aspectRatio,
+  alwaysOpen = false,
 }: Props) {
   const [isOpen, setIsOpen] = useState(false);
 
@@ -65,6 +69,49 @@ export function AdjustTextSheet({
   // size it will be drawn at. The track ends at that largest size (David, Q20).
   const fontSize = captionLayout?.fontSize ?? captionFontSize(textOptions, aspectRatio);
 
+  const sliders = (
+    <>
+      <SplitSlider
+        factText={factText}
+        value={Math.min(Math.max(effectiveSplit, 1), Math.max(1, words.length - 1))}
+        onChange={onSplitChange}
+      />
+
+      <FontSizeSlider
+        value={fontSize}
+        max={captionLayout?.largestFit}
+        onChange={(n) => onTextOptionsChange({ ...textOptions, fontSize: n })}
+      />
+
+      <VerticalPositionSlider
+        label="Top position"
+        value={top.value}
+        min={top.min}
+        max={top.max}
+        // The other block is recorded where it is drawn, so the range this
+        // slider was given (measured against that block) stays true.
+        onChange={(v) => onTextOptionsChange({ ...textOptions, topY: v, bottomY: bottomBlock?.yPct ?? textOptions.bottomY })}
+      />
+
+      <VerticalPositionSlider
+        label="Bottom position"
+        value={bottom.value}
+        min={bottom.min}
+        max={bottom.max}
+        onChange={(v) => onTextOptionsChange({ ...textOptions, bottomY: v, topY: topBlock?.yPct ?? textOptions.topY })}
+      />
+    </>
+  );
+
+  if (alwaysOpen) {
+    return (
+      <section className="space-y-5 pb-2" aria-labelledby="adjust-text-heading">
+        <h2 id="adjust-text-heading" className="font-display text-lg uppercase tracking-wide">Adjust the text</h2>
+        {sliders}
+      </section>
+    );
+  }
+
   return (
     <div className="rounded-md border border-border">
       <button
@@ -85,35 +132,7 @@ export function AdjustTextSheet({
 
       {isOpen && (
         <div className="space-y-5 border-t border-border px-4 pb-6 pt-4">
-          <SplitSlider
-            factText={factText}
-            value={Math.min(Math.max(effectiveSplit, 1), Math.max(1, words.length - 1))}
-            onChange={onSplitChange}
-          />
-
-          <FontSizeSlider
-            value={fontSize}
-            max={captionLayout?.largestFit}
-            onChange={(n) => onTextOptionsChange({ ...textOptions, fontSize: n })}
-          />
-
-          <VerticalPositionSlider
-            label="Top position"
-            value={top.value}
-            min={top.min}
-            max={top.max}
-            // The other block is recorded where it is drawn, so the range this
-            // slider was given (measured against that block) stays true.
-            onChange={(v) => onTextOptionsChange({ ...textOptions, topY: v, bottomY: bottomBlock?.yPct ?? textOptions.bottomY })}
-          />
-
-          <VerticalPositionSlider
-            label="Bottom position"
-            value={bottom.value}
-            min={bottom.min}
-            max={bottom.max}
-            onChange={(v) => onTextOptionsChange({ ...textOptions, bottomY: v, topY: topBlock?.yPct ?? textOptions.topY })}
-          />
+          {sliders}
         </div>
       )}
     </div>

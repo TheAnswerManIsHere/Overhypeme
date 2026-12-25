@@ -50,12 +50,8 @@ export default function MakingPage() {
   // The Overhype page's old address.
   const old = sub === "picture";
 
-  // The picture this builder was opened on. Its address goes once a draft holds it, so it is remembered for as long as this builder is.
-  const askedPicture = making === "meme" ? asked.get("picture") : null;
-  const at = `${making}/${factId}`;
-  const opened = useRef<{ at: string; slug: string | null }>({ at: "", slug: null });
-  if (opened.current.at !== at || (askedPicture && askedPicture !== opened.current.slug)) opened.current = { at, slug: askedPicture };
-  const pictureSlug = opened.current.slug;
+  // The AI Image the words go on. Its address keeps it, so a reload or a purchase comes back to it; without one, this is the member's own photo.
+  const pictureSlug = making === "meme" ? asked.get("picture") : null;
   // Read once: a builder that is open is never replaced by a later answer, and the save checks the picture again.
   const pictureRead = useQuery({
     ...overhypeQuery(pictureSlug ?? ""),
@@ -140,7 +136,8 @@ export default function MakingPage() {
     <MemeBuilderWizard
       key={pictureSlug ?? "own-photo"}
       picture={picture ?? undefined}
-      onPictureKept={() => { if (askedPicture) setLocation(makingPath("meme", factId), { replace: true }); }}
+      onPictureGone={() => void pictureRead.refetch()}
+      onAiImage={(slug) => setLocation(captionPath(factId, slug), { replace: true })}
       factId={String(factId)}
       factText={fact.text}
       viewerContext={{
@@ -160,7 +157,7 @@ export default function MakingPage() {
       onDraw={() => setLocation(makingPath("overhype", factId), { replace: true })}
       drawable={fact.canOverhype !== false}
       onCancel={() => { relist(); toFact(); }}
-      onSignedOut={() => setLocation(signupHrefFrom(askedPicture ? captionPath(factId, askedPicture) : makingPath("meme", factId)))}
+      onSignedOut={() => setLocation(signupHrefFrom(pictureSlug ? captionPath(factId, pictureSlug) : makingPath("meme", factId)))}
     />
     </Suspense>
   );

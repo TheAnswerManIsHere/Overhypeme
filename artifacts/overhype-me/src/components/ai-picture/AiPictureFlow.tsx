@@ -9,7 +9,8 @@
  * again that keeps every choice (Issue #1315).
  */
 import { rovingKeys, rovingTabIndex } from "@/lib/rovingFocus";
-import { PHOTO_TOO_SMALL_MESSAGE, isAiAccountRefusal } from "@workspace/api-zod";
+import { PHOTO_TOO_SMALL_MESSAGE, filterNameInput, isAiAccountRefusal } from "@workspace/api-zod";
+import { NameFieldHint, useNameField } from "@/hooks/use-name-field";
 import { isPhotoSizeRefusal } from "@/lib/photo-size";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -219,13 +220,17 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
   const [someoneStored, setSomeoneStored] = useState<MyImageSource | null>(start.someoneStored);
   // "Include Overhype.me watermark" (Q41): ticked for every new Overhype; this one's choice comes back with it.
   const [includeWatermark, setIncludeWatermark] = useState(start.watermark);
-  const [friendName, setFriendName] = useState(start.friendName);
+  // A name kept before the rule reached this form is read through it, unless a request already sent is waiting on it.
+  const kept = (name: string) => (start.request ? name : filterNameInput(name).value);
+  const [friendName, setFriendName] = useState(() => kept(start.friendName));
+  const friendNameField = useNameField(friendName, setFriendName);
   const [friendPronouns, setFriendPronouns] = useState(start.friendPronouns);
   // The permission tick, as what it was given for: it shows as ticked only while all of that is still so.
   const [consentFor, setConsentFor] = useState<ConsentFor | null>(start.consent);
   // Why Someone Else was just refused while the page was open (Issue #1533): the refusal's own sentence.
   const [someoneRefused, setSomeoneRefused] = useState<string | null>(null);
-  const [petName, setPetName] = useState(start.petName);
+  const [petName, setPetName] = useState(() => kept(start.petName));
+  const petNameField = useNameField(petName, setPetName);
   const [petPronouns, setPetPronouns] = useState(start.petPronouns);
   const [gagId, setGagId] = useState<number | null>(start.gagId);
   // The gag the member (or the address) named, as distinct from the first one shown by default.
@@ -810,7 +815,7 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
               <BandedExample src={gag.examples.male} alt="An example of this fact as an AI Image, starring someone else" imageClassName="max-h-64 w-auto" />
             </figure>
           )}
-          <AiPictureSelector factId={factId} selectedAiImageId={null} onPicture={(p) => onFinished(p.slug)} drawnOnly />
+          <AiPictureSelector factId={factId} onPicture={(p) => onFinished(p.slug)} />
 
           <section className="space-y-2 rounded-md border border-white/10 bg-white/5 p-4" aria-labelledby="ai-picture-how-label" data-testid="ai-picture-how">
             <h2 id="ai-picture-how-label" className="font-display text-lg uppercase tracking-wide">How it works</h2>
@@ -857,12 +862,12 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
                   <p className="text-sm">What name and pronoun should we use?</p>
                   <div className="flex gap-2">
                     <input
-                      value={friendName}
-                      onChange={(e) => setFriendName(e.target.value)}
+                      {...friendNameField.inputProps}
                       maxLength={40}
                       placeholder="Their name"
                       aria-label="Their name"
                       className="min-w-0 flex-1 rounded-md border border-white/20 bg-transparent px-3 py-2 text-sm"
+                      aria-describedby={friendNameField.hint ? "someone-name-hint" : undefined}
                       data-testid="ai-picture-someone-name"
                     />
                     <select
@@ -875,6 +880,7 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
                       {PRONOUN_PRESETS.map((p) => <option key={p} value={p}>{p}</option>)}
                     </select>
                   </div>
+                  <NameFieldHint hint={friendNameField.hint} id="someone-name-hint" />
                 </div>
                 <MyImagePicker
                   key="someone"
@@ -944,24 +950,27 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
               ))}
             </div>
             {isPet && (
-              <div className="flex gap-2">
-                <input
-                  value={petName}
-                  onChange={(e) => setPetName(e.target.value)}
-                  maxLength={40}
-                  placeholder="Your pet's name"
-                  aria-label="Your pet's name"
-                  className="min-w-0 flex-1 rounded-md border border-white/20 bg-transparent px-3 py-2 text-sm"
-                  data-testid="ai-picture-pet-name"
-                />
-                <select
-                  value={petPronouns}
-                  onChange={(e) => setPetPronouns(e.target.value)}
-                  aria-label="Your pet's pronouns"
-                  className="rounded-md border border-white/20 bg-secondary px-2 py-2 text-sm"
-                >
-                  {PRONOUN_PRESETS.map((p) => <option key={p} value={p}>{p}</option>)}
-                </select>
+              <div>
+                <div className="flex gap-2">
+                  <input
+                    {...petNameField.inputProps}
+                    maxLength={40}
+                    placeholder="Your pet's name"
+                    aria-label="Your pet's name"
+                    className="min-w-0 flex-1 rounded-md border border-white/20 bg-transparent px-3 py-2 text-sm"
+                    aria-describedby={petNameField.hint ? "pet-name-hint" : undefined}
+                    data-testid="ai-picture-pet-name"
+                  />
+                  <select
+                    value={petPronouns}
+                    onChange={(e) => setPetPronouns(e.target.value)}
+                    aria-label="Your pet's pronouns"
+                    className="rounded-md border border-white/20 bg-secondary px-2 py-2 text-sm"
+                  >
+                    {PRONOUN_PRESETS.map((p) => <option key={p} value={p}>{p}</option>)}
+                  </select>
+                </div>
+                <NameFieldHint hint={petNameField.hint} id="pet-name-hint" />
               </div>
             )}
           </section>

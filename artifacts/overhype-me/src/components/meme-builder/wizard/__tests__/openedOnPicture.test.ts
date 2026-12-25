@@ -1,17 +1,16 @@
-// "Overhype me" ends in the caption step on the picture just drawn, and an AI
-// Image's own page opens it too (docs/plans/PLAN_ONE_BUILDER.md, PI-1): a FRESH
-// builder with that picture as the background, in its shape, and the name and
-// pronouns it was drawn with. Other unfinished work on the fact is neither
-// opened in its place nor lost to it, and the address that names the picture
-// goes only once a draft really holds it.
+// The caption step on an AI Image (docs/plans/PLAN_ONE_BUILDER.md, PI-1, PI-17
+// and PI-19): the picture and its shape are always its own, and what the member
+// chose on it is kept under that picture, apart from the photo work of the same
+// fact. A caption kept before 2026-12-25, among the photo work, is found from
+// its own picture alone, moved there, and never opens the photo builder.
 import { describe, it, expect, beforeEach, vi, afterEach } from "vitest";
-import { renderHook } from "@testing-library/react";
-import { saveDraft } from "@/lib/makingDrafts";
+import { act, renderHook } from "@testing-library/react";
+import { draftIds, saveDraft } from "@/lib/makingDrafts";
 import { useWizardState } from "../state/useWizardState";
 import type { MemeDraft, OpeningPicture } from "../state/wizardStorage";
 
 const FACT = "fact-9";
-const draft: MemeDraft = {
+const photo: MemeDraft = {
   source: { kind: "self-upload", image: { kind: "library", objectPath: "/objects/uploads/1.jpg" } },
   aspectRatio: "landscape",
   framingOffset: { x: 0.2, y: -0.1 },
@@ -23,45 +22,78 @@ const draft: MemeDraft = {
   splitIndex: 3,
 };
 const rex: OpeningPicture = { aiImageId: 7, imageUrl: "/pic/7", aspectRatio: "portrait", caption: { name: "Rex", pronouns: "he/him" } };
+/** As the caption step kept one before each picture had its own place. */
+const before = (aiImageId: number, splitIndex: number): MemeDraft => ({ source: { kind: "ai-picture", aiImageId, imageUrl: `/pic/${aiImageId}` }, aspectRatio: "square", captionWho: "someone", friendName: "Samantha", isPublic: false, includeWatermark: false, splitIndex });
+/** Kept by a page that is gone, as after a real reload: this page has never seen it. */
+const keptEarlier = (draft: MemeDraft) => {
+  const key = `overhype.making.draft.meme.u1.${FACT}.${saveDraft("meme", "u1", FACT, null, draft)}`;
+  window.localStorage.setItem(key, JSON.stringify({ ...JSON.parse(window.localStorage.getItem(key)!), mark: "an earlier page's" }));
+  window.sessionStorage.clear();
+};
+const inPlace = (place: string) => draftIds("meme", "u1", place);
 
-const kept = vi.fn();
 const open = (picture?: OpeningPicture) =>
-  renderHook(() => useWizardState({ factId: FACT, userId: "u1", initialName: "Seed", initialPronouns: "they/them", picture, onPictureKept: kept }));
+  renderHook(() => useWizardState({ factId: FACT, userId: "u1", initialName: "Seed", initialPronouns: "they/them", picture }));
 
-beforeEach(() => { window.sessionStorage.clear(); window.localStorage.clear(); kept.mockClear(); });
+beforeEach(() => { window.sessionStorage.clear(); window.localStorage.clear(); });
 afterEach(() => vi.restoreAllMocks());
 
 describe("a builder opened on an AI Image", () => {
-  it("starts fresh on it, in its shape and drawn name, over any stored draft, and a reload finds it and the other work", () => {
-    saveDraft("meme", "u1", FACT, null, draft);
+  it("starts fresh on it, in its shape, over the photo work of the fact, and each comes back to its own", () => {
+    saveDraft("meme", "u1", FACT, null, photo);
     const { result, unmount } = open(rex);
-    expect(result.current.state).toMatchObject({ source: { kind: "ai-picture", aiImageId: 7, imageUrl: "/pic/7" }, aspectRatio: "portrait", name: "Rex", pronouns: "he/him" });
-    expect(result.current.state.framingOffset).not.toEqual(draft.framingOffset);
+    expect(result.current.state).toMatchObject({ source: { kind: "ai-picture", aiImageId: 7, imageUrl: "/pic/7" }, aspectRatio: "portrait" });
+    expect(result.current.state.framingOffset).not.toEqual(photo.framingOffset);
     expect(result.current.state.splitIndex).not.toBe(3);
-    expect(kept).toHaveBeenCalledTimes(1);
+    act(() => result.current.dispatch({ type: "set", choices: { splitIndex: 2 } }));
     unmount();
-    const reloaded = open();
-    expect(reloaded.result.current.state).toMatchObject({ source: { kind: "ai-picture", aiImageId: 7 }, aspectRatio: "portrait" });
-    // The other one under way is still there, as its own.
-    expect(Object.values(window.localStorage).filter((v) => String(v).includes('"friendName":"Alex"'))).toHaveLength(1);
+    expect(open(rex).result.current.state).toMatchObject({ splitIndex: 2, aspectRatio: "portrait" });
+    expect(open().result.current.state).toMatchObject({ source: photo.source, friendName: "Alex", splitIndex: 3 });
+    expect(open({ ...rex, aiImageId: 8 }).result.current.state.splitIndex).not.toBe(2);
   });
 
-  it("opens on it even when this browser keeps nothing, and then never says it was kept", () => {
-    saveDraft("meme", "u1", FACT, null, draft);
+  it("opens on it even when this browser keeps nothing", () => {
+    saveDraft("meme", "u1", FACT, null, photo);
     vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => { throw new DOMException("full", "QuotaExceededError"); });
+    expect(open(rex).result.current.state).toMatchObject({ source: { kind: "ai-picture", aiImageId: 7 }, aspectRatio: "portrait" });
+  });
+
+  it("finds a caption kept on it among the photo work, in the picture's own shape, and moves it to its place", () => {
+    keptEarlier(before(7, 2));
+    window.sessionStorage.clear();
+    keptEarlier(before(8, 4));
     const { result } = open(rex);
-    expect(result.current.state).toMatchObject({ source: { kind: "ai-picture", aiImageId: 7 }, name: "Rex" });
-    expect(kept).not.toHaveBeenCalled();
+    expect(result.current.state).toMatchObject({ splitIndex: 2, isPublic: false, includeWatermark: false, aspectRatio: "portrait", source: { aiImageId: 7 } });
+    expect(inPlace(`${FACT}@7`)).toHaveLength(1);
+    expect(inPlace(FACT), "another picture's stays where it is").toHaveLength(1);
+    expect(open({ ...rex, aiImageId: 8 }).result.current.state).toMatchObject({ splitIndex: 4 });
   });
 
-  it("one with no recorded name keeps the builder's own", () => {
-    const { result } = open({ ...rex, aspectRatio: "square", caption: null });
-    expect(result.current.state).toMatchObject({ name: "Seed", pronouns: "they/them", aspectRatio: "square" });
+  it("once it is made, an earlier caption that could not be moved does not come back", () => {
+    keptEarlier(before(7, 2));
+    const full = vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => { throw new DOMException("full", "QuotaExceededError"); });
+    const { result } = open(rex);
+    act(() => result.current.sending()());
+    full.mockRestore();
+    expect(inPlace(FACT)).toHaveLength(0);
   });
 
-  it("with no picture named, the stored draft is restored as before", () => {
-    saveDraft("meme", "u1", FACT, null, draft);
-    const { result } = open();
-    expect(result.current.state).toMatchObject({ friendName: "Alex", splitIndex: 3, framingOffset: draft.framingOffset });
+  it("leaves an earlier caption where it was when it cannot be moved", () => {
+    keptEarlier(before(7, 2));
+    vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => { throw new DOMException("full", "QuotaExceededError"); });
+    expect(open(rex).result.current.state).toMatchObject({ splitIndex: 2 });
+    expect(inPlace(FACT)).toHaveLength(1);
+  });
+
+  it("never opens the photo builder on one, and opens the photo work kept beside it", () => {
+    saveDraft("meme", "u1", FACT, null, photo);
+    window.sessionStorage.clear();
+    keptEarlier(before(7, 2));
+    expect(open().result.current.state).toMatchObject({ source: photo.source, friendName: "Alex", splitIndex: 3, framingOffset: photo.framingOffset });
+    window.localStorage.clear(); window.sessionStorage.clear();
+    keptEarlier(before(7, 2));
+    const alone = open().result.current;
+    expect(alone.state.source).toBeUndefined();
+    expect(alone.state.splitIndex).not.toBe(2);
   });
 });

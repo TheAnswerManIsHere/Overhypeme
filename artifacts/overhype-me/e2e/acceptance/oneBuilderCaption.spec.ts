@@ -55,6 +55,10 @@ const factWithPronouns = (): string => sql(`
   VALUES (:id, 1, '{"coreSceneOverride": "One person guides the moon into a parking space."}', now(), true);
   COMMIT;
   SELECT :id;`);
+/** The AI Image is of this fact of the test's own instead: such a fact has too little to it to be drawn here. */
+const ofFact = (slug: string, fact: string): void => {
+  sql("UPDATE user_ai_images SET fact_id = :fact WHERE permalink_slug = :'slug';", { fact, slug });
+};
 /** Nothing on the caption step asks which picture, or which shape. */
 async function asksNoPictureOrShape(page: Page): Promise<void> {
   await expect(source(page, "ai")).toHaveCount(0);
@@ -91,7 +95,8 @@ test("after an AI Image the caption step asks for no picture, person or layout, 
 test("an AI Image keeps the name and pronouns it was drawn with when the member's profile changes, after a reload too", async ({ browser }) => {
   const { page, email } = await onAPhone(browser, "profile", { hypium: 1 });
   const fact = factWithPronouns();
-  const image = await drawn(page, email, { fact });
+  const image = await drawn(page, email);
+  ofFact(image.slug, fact);
   sql("UPDATE users SET display_name = 'Renamed Person', pronouns = 'she/her' WHERE email = :'email';", { email });
   await obligation("PI-17", async () => {
     await page.goto(`/o/${image.slug}`);
@@ -224,9 +229,11 @@ test("My own photo opens on a photo, and choosing the AI Image again opens its c
 test("a fact with nothing to draw opens on a photo with an AI Image's caption unfinished, and still offers that image", async ({ browser }) => {
   const { page, email } = await onAPhone(browser, "undrawable", { hypium: 1 });
   const fact = ownFact();
-  const image = await drawn(page, email, { fact });
+  const image = await drawn(page, email);
+  ofFact(image.slug, fact);
   await obligation("PI-19", async () => {
-    await carryOn(page).click();
+    await page.goto(`/o/${image.slug}`);
+    await turnInto(page).click();
     await textControls(page);
     const size = await smaller(page);
     await nothingToDraw(page, fact);

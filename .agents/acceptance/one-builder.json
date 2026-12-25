@@ -5,7 +5,7 @@
     "f6a2d6a79b78581f8df7047db59acd7710ae1d8d63c3fe85320ecacb737b88b2",
     "7fc0119b739aa0331cdb9d953eb29f4bf296d9b28e56df7144dd4d8f9ab4409f"
   ],
-  "builtThrough": 3,
+  "builtThrough": 4,
   "helpers": [
     "artifacts/overhype-me/e2e/acceptance/aiSpendKit.ts",
     "artifacts/overhype-me/e2e/acceptance/oneBuilderKit.ts",
@@ -158,7 +158,7 @@
     },
     "PI-15": {
       "increment": 4,
-      "state": "pending",
+      "state": "required",
       "tests": [
         {
           "file": "artifacts/overhype-me/e2e/acceptance/oneBuilderCaption.spec.ts",
@@ -168,7 +168,7 @@
     },
     "PI-16": {
       "increment": 4,
-      "state": "pending",
+      "state": "required",
       "tests": [
         {
           "file": "artifacts/overhype-me/e2e/acceptance/oneBuilderCaption.spec.ts",
@@ -182,7 +182,7 @@
     },
     "PI-17": {
       "increment": 4,
-      "state": "pending",
+      "state": "required",
       "tests": [
         {
           "file": "artifacts/overhype-me/e2e/acceptance/oneBuilderCaption.spec.ts",
@@ -200,7 +200,7 @@
     },
     "PI-18": {
       "increment": 4,
-      "state": "pending",
+      "state": "required",
       "tests": [
         {
           "file": "artifacts/overhype-me/e2e/acceptance/oneBuilderCaption.spec.ts",
@@ -210,7 +210,7 @@
     },
     "PI-19": {
       "increment": 4,
-      "state": "pending",
+      "state": "required",
       "tests": [
         {
           "file": "artifacts/overhype-me/e2e/acceptance/oneBuilderCaption.spec.ts",
@@ -228,7 +228,7 @@
     },
     "PI-20": {
       "increment": 4,
-      "state": "pending",
+      "state": "required",
       "tests": [
         {
           "file": "artifacts/overhype-me/e2e/acceptance/oneBuilderCaption.spec.ts",

@@ -12,7 +12,7 @@ The steps, in order:
 - **Who are we Overhyping?**: **Me** or **Someone Else**, and a clear photo of their face, at least 512 pixels on its shorter side. **My photos** shows only photos we can use: one clear face or pet, at least that size. The rest stay in your library, and you can still put a fact's words on them yourself.
 - **Fact Visual Interpretations**: how the fact is pictured.
 - **Stylize it**: a realistic photo look or a drawn style. The drawn styles come with Legendary. Your free Overhype, the one your free Hy pays for, can use any of them.
-- **Layout**: **Horizontal**, **Square** or **Vertical**. The AI draws your picture in that shape, your Overhype starts in it too, and an example of each is shown.
+- **Layout**: **Horizontal**, **Square** or **Vertical**. The AI draws your picture in that shape, your Overhype keeps it, and an example of each is shown.
 - **Watermark**: whether the AI Image carries the Overhype.me watermark.
 - **Make it**: check the cost and start. The button stays at the bottom of the screen and shows the cost. When it can't be pressed, the line above it says why.
 
@@ -32,7 +32,7 @@ When you Overhype someone else, you confirm they agreed to it. Read the words be
 
 ## What are Fact Visual Interpretations?
 
-Each one is a different way of picturing the same fact, shown side by side. The pictures are marked EXAMPLE because they star someone else; yours will show the person or pet you chose. Tap one to see it larger and choose it.
+Each one is a different way of picturing the same fact, shown side by side. The pictures are marked EXAMPLE because they star someone else; yours will show the person or pet you chose. Tap the one you want and it's chosen.
 
 ## What does it cost?
 

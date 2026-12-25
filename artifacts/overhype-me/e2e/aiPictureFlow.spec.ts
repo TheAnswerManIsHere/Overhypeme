@@ -55,7 +55,7 @@ test("fact page → Overhype me → Continue: the builder opens on the picture j
 
   // Done, it holds on the finished picture; Continue opens the caption step on it (docs/plans/PLAN_ONE_BUILDER.md, PI-1).
   await page.getByTestId("ai-picture-continue").click();
-  await expect(page).toHaveURL(new RegExp(`/facts/${FACT_ID}/meme$`));
+  await expect(page).toHaveURL(new RegExp(`/facts/${FACT_ID}/meme\\?picture=${SLUG}$`));
   await expect(page.getByRole("button", { name: "Make my Overhype" })).toBeVisible();
   await expect(page.getByTestId("aspect-square")).toHaveAttribute("aria-checked", "true");
   await expect(page.getByTestId("meme-layout").locator("img").first()).toHaveAttribute("src", /layout-examples\/meme-horizontal\.webp$/);
@@ -74,7 +74,7 @@ test("fact page → Overhype me → Continue: the builder opens on the picture j
   // Its own page is the other way in.
   await page.goto(`/o/${SLUG}`);
   await page.getByTestId("overhype-turn-into-overhype").click();
-  await expect(page).toHaveURL(new RegExp(`/facts/${FACT_ID}/meme$`));
+  await expect(page).toHaveURL(new RegExp(`/facts/${FACT_ID}/meme\\?picture=${SLUG}$`));
   await expect(page.getByTestId("picture-source-ai")).toHaveAttribute("aria-checked", "true");
 });
 
@@ -133,7 +133,7 @@ test("an AI Image you already have, picked on the drawing page, opens the captio
   const { commands } = await stubOverhypes(page, { finished: true });
   await page.goto(`/facts/${FACT_ID}/overhype`);
   await page.getByRole("button", { name: "Use this AI Image" }).click();
-  await expect(page).toHaveURL(new RegExp(`/facts/${FACT_ID}/meme$`));
+  await expect(page).toHaveURL(new RegExp(`/facts/${FACT_ID}/meme\\?picture=${SLUG}$`));
   await expect(page.getByRole("button", { name: "Make my Overhype" })).toBeVisible();
   await expect.poll(async () => (await keptMeme(page, FACT_ID))["source"]).toMatchObject({ kind: "ai-picture", aiImageId: 77 });
   expect(commands).toHaveLength(0);
@@ -256,7 +256,7 @@ test("Someone Else from a stored photo (plan PLAN_OVERHYPE_WHO_2.md): the profil
   await expect(page.getByTestId("ai-picture-drawing-progress")).toBeVisible();
   finish();
   await page.getByTestId("ai-picture-continue").click();
-  await expect(page).toHaveURL(new RegExp(`/facts/${FACT_ID}/meme$`), { timeout: 15_000 });
+  await expect(page).toHaveURL(new RegExp(`/facts/${FACT_ID}/meme\\?picture=${SLUG}$`), { timeout: 15_000 });
   expect(commands[0]).toMatchObject({ uploadKey: "/objects/uploads/mary.jpg", subject: { kind: "someone", name: "Mary Jane", consent: "person", consentVersion: TICK.version } });
   expect(commands[0]!["watermark"]).toBeUndefined();
 
