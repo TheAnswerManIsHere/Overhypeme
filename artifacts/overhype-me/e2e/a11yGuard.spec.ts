@@ -69,7 +69,7 @@ test.describe("accessibility guard: coverage", () => {
     expect(report.uncovered, "declarations with no entry in e2e/a11y/inventory.ts").toEqual([]);
     expect(report.orphaned, "inventory entries naming a declaration App.tsx no longer has").toEqual([]);
     // The route with three surfaces has three entries (plan, Settled Decisions).
-    expect(INVENTORY.filter((e) => e.declaration === "/facts/:id/:sub?").map((e) => e.id).sort()).toEqual(["fact", "meme-builder", "ai-image-builder"]);
+    expect(INVENTORY.filter((e) => e.declaration === "/facts/:id/:sub?").map((e) => e.id).sort()).toEqual(["ai-image-builder", "fact", "meme-builder"]);
     const ids = INVENTORY.map((e) => e.id);
     expect(ids.filter((id, i) => ids.indexOf(id) !== i), "duplicate entry ids").toEqual([]);
   });
@@ -142,6 +142,13 @@ test.describe("accessibility guard: baseline", () => {
 });
 
 /**
+ * Scans whose id changed with the page's name (docs/plans/PLAN_OVERHYPE_RENAME.md, increment 1), old to new, so an
+ * earlier baseline is read in today's ids. Only the id is translated: the rule, element, state and deadline still have
+ * to match. Increment 2 removes these two.
+ */
+const RENAMED_SCANS: Record<string, string> = { overhype: "ai-image", "overhype-builder": "ai-image-builder" };
+
+/**
  * The baseline this change started from; "absent" before the guard lands on main.
  * CI checks out a merge commit (a pull request) or a squash commit (`main`), and
  * its first parent is `main` as this change met it. `main`'s newest commit is the
@@ -161,7 +168,8 @@ function baselineBefore(): BaselineEntry[] | "absent" {
     before = git("merge-base", "origin/main", "HEAD").trim();
   }
   if (!git("ls-tree", "--name-only", "--full-tree", before, "--", rel).trim()) return "absent";
-  return (JSON.parse(git("show", `${before}:${rel}`)) as { entries: BaselineEntry[] }).entries;
+  const { entries } = JSON.parse(git("show", `${before}:${rel}`)) as { entries: BaselineEntry[] };
+  return entries.map((e) => ({ ...e, entry: RENAMED_SCANS[e.entry] ?? e.entry }));
 }
 
 // ── The scans ───────────────────────────────────────────────────────────────

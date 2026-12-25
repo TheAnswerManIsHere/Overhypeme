@@ -676,11 +676,7 @@ test("interpretations are side by side on a phone, each whole with an EXAMPLE ba
     await expect(page.getByText(/pick one/i)).toBeVisible();
     await expect(page.getByText(/these are examples/i)).toBeVisible();
     await id(page, "ai-picture-gag").nth(1).click();
-    const large = id(page, "ai-picture-gag-dialog");
-    await expect(large).toBeVisible();
-    await banded(large, shapes[1]!, "the larger view");
-    await id(page, "ai-picture-gag-select").click();
-    await expect(large).toHaveCount(0);
+    await expect(page.getByRole("dialog")).toHaveCount(0);
     await expect(id(page, "ai-picture-gag").nth(1)).toHaveAttribute("aria-current", "true");
   });
 });

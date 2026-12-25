@@ -166,11 +166,6 @@ BEGIN
   UPDATE activity_feed SET metadata = jsonb_set(metadata, '{href}', to_jsonb(regexp_replace(metadata->>'href', '^/o/', '/i/'))) WHERE metadata->>'href' LIKE '/o/%';
   GET DIAGNOSTICS n = ROW_COUNT;
   RAISE NOTICE '0253: activity_feed href: % converted', n;
-
-  UPDATE async_jobs SET payload = regexp_replace(payload::text, '(://[^/"\\\s]+)/o/([A-Za-z0-9]{4,16})(?![A-Za-z0-9/])', '\1/i/\2', 'g')::jsonb
-    WHERE queue = 'email' AND status = 'pending' AND attempts = 0 AND payload::text ~ '://[^/"\\\s]+/o/[A-Za-z0-9]{4,16}(?![A-Za-z0-9/])';
-  GET DIAGNOSTICS n = ROW_COUNT;
-  RAISE NOTICE '0253: unsent email naming an AI Image''s address: % converted', n;
 END $$;
 --> statement-breakpoint
 -- ── The same rules, in the new words ────────────────────────────────────────

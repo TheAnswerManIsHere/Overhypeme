@@ -310,7 +310,7 @@ describe("MemeShareModal — Twitter button", () => {
     const openSpy = vi.fn();
     vi.stubGlobal("open", openSpy);
 
-    const intentUrl = `https://twitter.com/intent/tweet?text=hi&url=${encodeURIComponent(FALLBACK)}&hashtags=aiImage`;
+    const intentUrl = `https://twitter.com/intent/tweet?text=hi&url=${encodeURIComponent(FALLBACK)}&hashtags=overhype`;
     mockFetch((url) => {
       if (url.includes("/api/share-copy/")) {
         return { platform: "twitter", url: FALLBACK, text: "hi", hashtags: ["ai_image"], intentUrl };

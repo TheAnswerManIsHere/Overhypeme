@@ -313,8 +313,9 @@ describe("the AI Image page", () => {
     expect(document.querySelector('img[src="/ex/1/m"]')).toBeTruthy();
     expect(document.querySelector('img[src="/ex/1/f"]')).toBeNull();
     expect(document.querySelector('img[src="/ex/1/p"]')).toBeNull();
-    fireEvent.click(screen.getAllByRole("button", { name: "Interpretation 2: view larger" }).at(-1)!);
-    fireEvent.click(await screen.findByText("Select this visual interpretation", {}, S));
+    fireEvent.click(screen.getAllByRole("button", { name: "Interpretation 2" }).at(-1)!);
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.getAllByRole("button", { name: "Interpretation 2" }).at(-1)!.getAttribute("aria-current")).toBe("true");
     await waitFor(() => expect(screen.getAllByTestId("ai-picture-confirm").at(-1)!.hasAttribute("disabled")).toBe(false), S);
     fireEvent.click(screen.getAllByTestId("ai-picture-confirm").at(-1)!);
     await waitFor(() => expect(sent()).toHaveLength(1), S);

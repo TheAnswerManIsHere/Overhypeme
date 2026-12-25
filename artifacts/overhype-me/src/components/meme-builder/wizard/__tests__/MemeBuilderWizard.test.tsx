@@ -17,6 +17,12 @@ const S2 = { timeout: 5000 };
 
 // jsdom decodes no image: every photo here reads as one that meets the minimum size.
 vi.mock("@/lib/photo-size", async (orig) => ({ ...(await orig<typeof import("@/lib/photo-size")>()), readPhotoSize: async () => ({ width: 900, height: 900 }) }));
+// What the preview draws is on a canvas, so what it was given is read here.
+const { shown } = vi.hoisted(() => ({ shown: { props: null as null | { name: string; pronouns: string; aspectRatio: string } } }));
+vi.mock("../step2-image/LockedPreview", async (original) => {
+  const real = await original<typeof import("../step2-image/LockedPreview")>();
+  return { ...real, LockedPreview: (props: React.ComponentProps<typeof real.LockedPreview>) => { shown.props = props; return <real.LockedPreview {...props} />; } };
+});
 // Radix's sliders measure their thumbs, which jsdom cannot.
 globalThis.ResizeObserver ??= class { observe() {} unobserve() {} disconnect() {} } as unknown as typeof ResizeObserver;
 if (!URL.createObjectURL) URL.createObjectURL = () => "blob:photo";
@@ -41,6 +47,7 @@ function renderWizard(
   const onCancel = vi.fn();
   const onSignedOut = vi.fn();
   const onDraw = vi.fn();
+  const onAiImage = vi.fn();
   const utils = render(
     <MemeBuilderWizard
       factId="fact-42"
@@ -50,13 +57,16 @@ function renderWizard(
       onCancel={onCancel}
       onSignedOut={onSignedOut}
       onDraw={onDraw}
+      onAiImage={onAiImage}
       drawable
       {...overrides}
     />,
     { wrapper: withQueryClient },
   );
-  return { ...utils, onComplete, onCancel, onSignedOut, onDraw };
+  return { ...utils, onComplete, onCancel, onSignedOut, onDraw, onAiImage };
 }
+
+const REX = { aiImageId: 7, imageUrl: "/pic/7", aspectRatio: "portrait", caption: { name: "Rex", pronouns: "he/him" } } as const;
 
 /** A fact whose words change with the pronouns, so the builder asks for a friend's. */
 const PRONOUN_FACT = "{NAME} does not sleep. {Subj} {waits|wait}.";
@@ -110,13 +120,15 @@ describe("MemeBuilderWizard", () => {
     expect(onCancel).toHaveBeenCalledTimes(1);
   });
 
-  it("opened on an AI Image drawn of someone, keeps their name with it, so a reload still has both", async () => {
-    const picture = { aiImageId: 7, imageUrl: "/pic/7", aspectRatio: "portrait", caption: { name: "Rex", pronouns: "he/him" } } as const;
-    const { unmount } = renderWizard({ picture });
-    await waitFor(() => expect(storedDraft()).toMatchObject({ source: { kind: "ai-picture", aiImageId: 7 }, aspectRatio: "portrait", captionWho: "someone", friendName: "Rex" }), S2);
-    unmount();
-    renderWizard();
-    expect(((await screen.findByTestId("caption-someone-name", {}, S2)) as HTMLInputElement).value).toBe("Rex");
+  // PI-17 and PI-18: what the picture settled is not asked again, and the screen is about the words.
+  it("on an AI Image asks for no picture, person or layout, and has the text controls open and Advanced options closed", async () => {
+    renderWizard({ picture: REX });
+    expect(await screen.findByRole("heading", { name: "Adjust the text" }, S2)).toBeTruthy();
+    expect(screen.getAllByRole("slider").length).toBeGreaterThanOrEqual(4);
+    expect(screen.queryByRole("button", { name: /adjust the text/i })).toBeNull();
+    expect(screen.getByRole("button", { name: /advanced options/i }).getAttribute("aria-expanded")).toBe("false");
+    for (const asked of ["picture-source-photo", "caption-who-me", "meme-layout", "aspect-square", "ai-images-tab"]) expect(screen.queryByTestId(asked), asked).toBeNull();
+    expect(screen.queryByRole("button", { name: "Upload new" })).toBeNull();
   });
 
   it("opens on neither another fact's draft nor another account's, and an untouched builder keeps nothing", async () => {
@@ -216,50 +228,25 @@ describe("MemeBuilderWizard", () => {
     });
   });
 
-  // PR #2327, round 6: the picture chosen last is the background, whenever an earlier upload ends.
-  describe("a photo still uploading when they go back to their AI Image", () => {
-    const AI = { aiImageId: 7, imageUrl: "/pic/7", aspectRatio: "square", caption: null } as const;
-    let answer: () => void;
-    let saved: Array<{ imageSource?: unknown }>;
-    const backToAiMidUpload = async () => {
-      answer = undefined as never;
-      saved = [];
-      vi.stubGlobal("fetch", vi.fn((url: string, init?: RequestInit) => {
-        if (String(url).includes("/upload-meme")) return new Promise((ok) => { answer = () => ok(new Response(JSON.stringify({ objectPath: "/objects/uploads/late.jpg", width: 900, height: 900, isLowRes: false, fileSizeBytes: 1 }))); });
-        if (String(url).endsWith("/api/memes") && init?.method === "POST") saved.push(JSON.parse(String(init.body)));
-        return Promise.resolve(new Response(JSON.stringify({ uploads: [], pictures: [], images: [], nextCursor: null, memeId: 77, permalinkUrl: "/m/saved-meme-77" })));
-      }));
-      const view = renderWizard({ picture: AI });
-      fireEvent.click(await screen.findByRole("radio", { name: /own photo/i }, S2));
-      fireEvent.click(screen.getByRole("button", { name: "Upload new" }));
-      fireEvent.change(view.container.querySelector('input[type="file"]')!, { target: { files: [new File(["x"], "f.jpg", { type: "image/jpeg" })] } });
+  // PR #2327, round 6: a photo still arriving is the photo work's, never the AI Image's.
+  it("a photo still uploading when they go to an AI Image arrives as their photo, and the AI Image keeps its own", async () => {
+    let answer: (() => void) | undefined;
+    vi.stubGlobal("fetch", vi.fn((url: string) => {
+      if (String(url).includes("/upload-meme")) return new Promise((ok) => { answer = () => ok(new Response(JSON.stringify({ objectPath: "/objects/uploads/late.jpg", width: 900, height: 900, isLowRes: false, fileSizeBytes: 1 }))); });
+      return Promise.resolve(new Response(JSON.stringify({ uploads: [], pictures: [], images: [], nextCursor: null })));
+    }));
+    try {
+      const photo = renderWizard();
+      fireEvent.click(await screen.findByRole("button", { name: "Upload new" }, S2));
+      fireEvent.change(photo.container.querySelector('input[type="file"]')!, { target: { files: [new File(["x"], "f.jpg", { type: "image/jpeg" })] } });
       await waitFor(() => expect(answer).toBeTypeOf("function"), S2);
-      fireEvent.click(screen.getByRole("radio", { name: /AI Image/ }));
-      return view;
-    };
-    const arrive = async () => { answer(); await act(async () => { await new Promise((r) => setTimeout(r, 50)); }); };
-    afterEach(() => vi.unstubAllGlobals());
-
-    it("arrives as their photo, and the AI Image stays in the draft and in what is saved", async () => {
-      await backToAiMidUpload();
-      await arrive();
-      expect(storedDraft().source).toMatchObject({ kind: "ai-picture", aiImageId: 7 });
-      fireEvent.click(screen.getByRole("radio", { name: /own photo/i }));
+      photo.unmount();
+      renderWizard({ picture: REX });
+      await waitFor(() => expect(storedDraft("fact-42@7").source).toMatchObject({ kind: "ai-picture", aiImageId: 7 }), S2);
+      answer!();
       await waitFor(() => expect(storedDraft().source).toMatchObject({ image: { objectPath: "/objects/uploads/late.jpg" } }), S2);
-      fireEvent.click(screen.getByRole("radio", { name: /AI Image/ }));
-      const make = screen.getByRole("button", { name: "Make my Overhype" }) as HTMLButtonElement;
-      await waitFor(() => expect(make.disabled).toBe(false), S2);
-      fireEvent.click(make);
-      await waitFor(() => expect(saved).toHaveLength(1), S2);
-      expect(saved[0].imageSource).toMatchObject({ type: "ai_picture", aiImageId: 7 });
-    });
-
-    it("leaves the AI Image in the draft when the page is left first", async () => {
-      const { unmount } = await backToAiMidUpload();
-      unmount();
-      await arrive();
-      expect(storedDraft().source).toMatchObject({ kind: "ai-picture", aiImageId: 7 });
-    });
+      expect(storedDraft("fact-42@7").source).toMatchObject({ kind: "ai-picture", aiImageId: 7 });
+    } finally { vi.unstubAllGlobals(); }
   });
 
   it("comes back with every choice: shape, a friend not yet named, no watermark, Private and the open picker tab", async () => {
@@ -372,17 +359,40 @@ describe("MemeBuilderWizard", () => {
     }
 
     // PR #2327, round 4: a live fact can stop offering anything to draw after a member drew it.
-    it("with nothing left to draw, an AI Image they already have is offered on the photo step and saved as the background", async () => {
+    it("with nothing left to draw, an AI Image they already have is offered on the photo step, and opens its own caption step", async () => {
       aiImages = [{ id: 7, storagePath: "/objects/pic-7", permalinkSlug: "pic-7" }];
-      const { onDraw } = renderWizard({ drawable: false });
+      const { onDraw, onAiImage } = renderWizard({ drawable: false });
       fireEvent.click(await screen.findByRole("button", { name: "Use this AI Image" }, S2));
-      await waitFor(() => expect(screen.getByRole("radio", { name: /AI Image/ }).getAttribute("aria-checked")).toBe("true"));
-      const make = screen.getByRole("button", { name: "Make my Overhype" }) as HTMLButtonElement;
+      expect(onAiImage.mock.calls).toEqual([["pic-7"]]);
+      expect(onDraw).not.toHaveBeenCalled();
+    });
+
+    // PI-17: the member's own name is never on somebody else's picture, whatever the draft or the account says.
+    it.each([
+      ["who it was drawn as", { name: "Rex", pronouns: "he/him" }, "Rex", "he/him"],
+      ["they/them where no pronouns were recorded", { name: "Rex", pronouns: null }, "Rex", "they/them"],
+      ["the name without what a caption cannot carry", { name: "Rex \u{1F43E}", pronouns: "he/him" }, "Rex", "he/him"],
+      ["the member, when it recorded nobody", null, "Alex", "they/them"],
+      ["the member, when nothing of the name is left", { name: "\u{1F43E}", pronouns: "he/him" }, "Alex", "they/them"],
+    ])("an AI Image is saved in its own shape, about %s, as the preview showed it", async (_what, caption, name, pronouns) => {
+      keepDraft({ source: { kind: "ai-picture", aiImageId: 7, imageUrl: "/pic/7" }, aspectRatio: "square", captionWho: "someone", friendName: "Samantha", friendPronouns: "she/her" });
+      renderWizard({ picture: { ...REX, caption }, factText: PRONOUN_FACT });
+      const make = await screen.findByRole("button", { name: "Make my Overhype" }, S2) as HTMLButtonElement;
       await waitFor(() => expect(make.disabled).toBe(false), S2);
+      expect(shown.props).toMatchObject({ name, pronouns, aspectRatio: "portrait" });
       fireEvent.click(make);
       await waitFor(() => expect(memeBodies).toHaveLength(1), S2);
-      expect(memeBodies[0].imageSource).toMatchObject({ type: "ai_picture", aiImageId: 7 });
-      expect(onDraw).not.toHaveBeenCalled();
+      expect(memeBodies[0]).toMatchObject({ imageSource: { type: "ai_picture", aiImageId: 7 }, aspectRatio: "portrait", name, pronouns });
+    });
+
+    it("an AI Image that has gone says so to its page, and saves nothing over the work on it", async () => {
+      const plain = fetch;
+      vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => (init?.method === "HEAD" ? { ok: false, status: 404 } as Response : plain(url, init))));
+      saveDraft("meme", "user-1", "fact-42@7", null, { source: { kind: "ai-picture", aiImageId: 7, imageUrl: "/pic/7" }, splitIndex: 2 });
+      const onPictureGone = vi.fn();
+      renderWizard({ picture: REX, onPictureGone });
+      await waitFor(() => expect(onPictureGone).toHaveBeenCalled(), S2);
+      expect(storedDraft("fact-42@7")).toMatchObject({ source: { aiImageId: 7 }, splitIndex: 2 });
     });
 
     it("a fact that can be drawn, or a member with no AI Image of it, sees no such list on the photo step", async () => {
@@ -421,6 +431,7 @@ describe("MemeBuilderWizard", () => {
           onCancel={vi.fn()}
           onSignedOut={onSignedOut}
           onDraw={vi.fn()}
+          onAiImage={vi.fn()}
           drawable
         />,
       );
@@ -462,6 +473,7 @@ describe("MemeBuilderWizard", () => {
           onCancel={vi.fn()}
           onSignedOut={vi.fn()}
           onDraw={vi.fn()}
+          onAiImage={vi.fn()}
           drawable
         />,
       );
@@ -670,22 +682,19 @@ describe("MemeBuilderWizard", () => {
       }
     });
 
-    it("a background that has gone is asked for, a photo or an AI Image, on every visit, and none is picked", async () => {
+    it("a background that has gone is asked for on every visit, and none is picked", async () => {
       uploads = [{ objectPath: "/objects/uploads/555.jpg", width: 1200, height: 800, isLowRes: false, fileSizeBytes: 1000, createdAt: "2026-01-01T00:00:00Z", transform: null, sourceObjectPath: null, factId: null, transformParamsHash: null, isProfile: false }];
       const plain = fetch;
       vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => (init?.method === "HEAD" ? { ok: false, status: 404 } as Response : plain(url, init))));
-      for (const source of [PHOTO, { kind: "ai-picture", aiImageId: 5, imageUrl: "/gone.jpg" }] as const) {
-        localStorage.clear(); sessionStorage.clear();
-        keepDraft({ source, aspectRatio: "square" });
-        for (const visit of ["first", "second"]) {
-          const { unmount } = renderWizard({ viewerContext: VIEWER });
-          await waitFor(() => expect(storedDraft(), visit).toMatchObject({ sourceGone: true, aspectRatio: "square" }), S2);
-          await waitFor(() => expect(document.querySelector('img[src*="555.jpg"]')).toBeTruthy(), S2);
-          await new Promise((done) => setTimeout(done, 100));
-          expect(storedDraft().source, visit).toBeUndefined();
-          expect((screen.getByRole("button", { name: "Make my Overhype" }) as HTMLButtonElement).disabled).toBe(true);
-          unmount();
-        }
+      keepDraft({ source: PHOTO, aspectRatio: "square" });
+      for (const visit of ["first", "second"]) {
+        const { unmount } = renderWizard({ viewerContext: VIEWER });
+        await waitFor(() => expect(storedDraft(), visit).toMatchObject({ sourceGone: true, aspectRatio: "square" }), S2);
+        await waitFor(() => expect(document.querySelector('img[src*="555.jpg"]')).toBeTruthy(), S2);
+        await new Promise((done) => setTimeout(done, 100));
+        expect(storedDraft().source, visit).toBeUndefined();
+        expect((screen.getByRole("button", { name: "Make my Overhype" }) as HTMLButtonElement).disabled).toBe(true);
+        unmount();
       }
       renderWizard({ viewerContext: VIEWER });
       fireEvent.click((await waitFor(() => document.querySelector('img[src*="555.jpg"]')!.closest("button")!, S2)));

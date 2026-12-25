@@ -43,7 +43,6 @@ async function anAiImageOfAFriend(page: Page, friend = "Sam"): Promise<void> {
   await uploadNew(page, "friend.jpg");
   await expect(id(page, "ai-picture-friend-preview")).toBeVisible();
   await id(page, "ai-picture-gag").nth(1).click();
-  await id(page, "ai-picture-gag-select").click();
   await id(page, "aspect-square").click();
   await tick(page).check(SOON);
 }
@@ -466,7 +465,6 @@ test("a link that names a gag or Someone Else opens on what it names, over an un
   const gags = sql("SELECT id FROM fact_gags WHERE fact_id = :fact AND removed_at IS NULL ORDER BY slot;", { fact: String(FACT) }).split("\n");
   await page.goto(aiImagePage);
   await id(page, "ai-picture-gag").nth(1).click();
-  await id(page, "ai-picture-gag-select").click();
   await id(page, "aspect-square").click();
   await obligation("MNC-6", async () => {
     await page.goto(`${aiImagePage}?gag=${gags[0]}`);

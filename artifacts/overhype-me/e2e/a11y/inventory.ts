@@ -74,7 +74,7 @@ async function searchResults(page: Page): Promise<void> {
       creators: group([{ handle: "a11ymaker", displayName: "Ada Maker", avatarUrl: null }]),
       tags: group([{ name: "math", factCount: 1 }]),
       memes: group([{ id: 9001, permalinkSlug: MEME_SLUG, imageUrl: `/api/memes/${MEME_SLUG}/image`, factId: 501, aspectRatio: "square", createdAt: "2026-12-01T00:00:00Z", reactionCounts: NO_REACTIONS, reactionTotal: 0 }]),
-      aiImages: group([]),
+      "ai-images": group([]),
     },
   }));
 }
@@ -102,7 +102,7 @@ async function creatorStubs(page: Page): Promise<void> {
   await page.route(/\/api\/creators\/chuck$/, (r) => json(r, {
     creator: {
       handle: "chuck", displayName: "Chuck Norris", avatarUrl: null, pronouns: "he/him", memberSince: "2026-10-01T00:00:00Z",
-      counts: { memes: 1, aiImages: 0, facts: 0 }, reactionsReceived: 3, isYou: false,
+      counts: { memes: 1, "ai-images": 0, facts: 0 }, reactionsReceived: 3, isYou: false,
     },
   }));
   await page.route(/\/api\/creators\/chuck\/memes(\?.*)?$/, (r) => json(r, {

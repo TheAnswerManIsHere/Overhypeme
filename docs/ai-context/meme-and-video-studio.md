@@ -54,9 +54,10 @@
   The Overhype page always asks for both. A pronouns choice already made is
   hidden, not cleared, and is still saved with the meme. No photo and no
   permission tick. It opens
-  as the unfinished meme left it, or on the caption an AI Image handed over, and
-  sends it with the save as the meme's `name`
-  and `pronouns`; `createMemeRecord` bakes those and falls back to the
+  as the unfinished meme left it, and sends it with the save as the meme's
+  `name` and `pronouns`. On an AI Image none of this is asked: the caption is
+  about whoever the image was drawn as, or the member when it recorded nobody
+  (`docs/plans/PLAN_ONE_BUILDER.md`, PI-17); `createMemeRecord` bakes those and falls back to the
   profile only when they are absent. The member's profile and a picture's
   recorded subject are untouched. The deleted remix builder's
   Legendary stylise toggle and "Try AI mode" upsell went with PuLID (see *AI
@@ -65,7 +66,8 @@
 - **Unfinished work comes back** (`docs/plans/PLAN_UPGRADE_RETURN.md`): an
   unfinished meme or AI Image is kept on the device for a day after its last
   change, per account and fact, each piece of work as its own draft
-  (`artifacts/overhype-me/src/lib/makingDrafts.ts`), so two tabs never
+  (`artifacts/overhype-me/src/lib/makingDrafts.ts`), a caption on an
+  AI Image under that image and apart from the photo work, so two tabs never
   overwrite each other. A tab with none of its own opens the newest, which stays
   the other tab's, reopened or not, and is never written to: the first change
   here, or a link that names something else, starts a draft of its own, and an

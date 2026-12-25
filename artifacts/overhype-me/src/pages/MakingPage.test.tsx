@@ -1,5 +1,5 @@
 /**
- * @purpose Proves how a finished drawing reaches the caption step (docs/plans/PLAN_ONE_BUILDER.md, PI-1): the page opens the builder on the picture its address names only once the server's owner read says it can be used, offers a failed read again without redrawing or opening other work, sends one that cannot be used to its own page, and gives the address up only when the builder has kept the picture. And how the picture's two sources lead to each other (PI-5): choosing the other replaces the page, and a fact AI cannot draw starts on the member's own photo.
+ * @purpose Proves how a finished drawing reaches the caption step (docs/plans/PLAN_ONE_BUILDER.md, PI-1): the page opens the builder on the picture its address names only once the server's owner read says it can be used, offers a failed read again without redrawing or opening other work, sends one that cannot be used to its own page, and keeps the picture in the address, so a reload or a purchase comes back to it. And how the picture's two sources lead to each other (PI-5): choosing the other replaces the page, and a fact AI cannot draw starts on the member's own photo.
  * @subsystem studio
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -24,7 +24,7 @@ vi.mock("@/hooks/use-fact-address", () => ({
   useFactAddress: () => ({ sub, addressOk: true, factId: 42, fact: { id: 42, text: "{NAME} waits.", canDrawAiImage }, factLoading: false, factError: null, refetchFact: vi.fn() }),
 }));
 vi.mock("@/components/layout/Layout", () => ({ Layout: ({ children }: { children: React.ReactNode }) => <>{children}</> }));
-type Props = { picture?: object; onDraw: () => void; drawable: boolean; onPictureKept?: () => void; onSignedOut: () => void };
+type Props = { picture?: object; onDraw: () => void; drawable: boolean; onPictureGone?: () => void; onAiImage: (slug: string) => void; onSignedOut: () => void };
 const { wizard } = vi.hoisted(() => ({ wizard: { props: null as unknown, mounts: 0 } }));
 vi.mock("@/components/meme-builder/wizard", async () => {
   const { useEffect } = await import("react");
@@ -62,16 +62,15 @@ describe("the caption step opened on an AI Image", () => {
     expect(location.history).toEqual(["/facts/42/meme?picture=rex01"]);
   });
 
-  it("opens on the owner read's picture, and drops it from the address only once it is kept, without starting again", async () => {
+  it("opens on the owner read's picture, which stays in the address, and sends one that has since gone to its own page", async () => {
     const location = open("/facts/42/meme?picture=rex01");
     await screen.findByTestId("wizard");
     expect(asked).toHaveBeenCalledWith("/api/ai-images/rex01");
     expect(props().picture).toEqual({ aiImageId: 7, imageUrl: "/pic/7", aspectRatio: "portrait", caption: { name: "Rex", pronouns: "he/him" } });
     expect(location.history.at(-1)).toBe("/facts/42/meme?picture=rex01");
-    act(() => props().onPictureKept!());
-    expect(location.history).toEqual(["/facts/42/meme"]);
-    expect(wizard.mounts).toBe(1);
-    expect(props().picture).toBeTruthy();
+    answers = [ok({}, 404)];
+    act(() => props().onPictureGone!());
+    await waitFor(() => expect(location.history).toEqual(["/o/rex01"]));
   });
 
   it("a read that fails offers it again, opening nothing else meanwhile", async () => {
@@ -130,6 +129,8 @@ describe("the picture's two sources", () => {
     expect(props().drawable).toBe(true);
     act(() => props().onDraw());
     expect(photo.history).toEqual(["/facts/42/ai-image"]);
+    act(() => props().onAiImage("rex01"));
+    expect(photo.history).toEqual(["/facts/42/meme?picture=rex01"]);
   });
 
   it("a member starts on their own photo when AI has nothing to draw", async () => {

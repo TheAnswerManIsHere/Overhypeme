@@ -86,14 +86,26 @@ function setOurs(kind: MakingKind, userId: string, factId: string, id: string, o
   try { tab().setItem(oursKey(kind, userId, factId), own ? id : BORROWED + id); } catch { /* the newest is opened instead */ }
 }
 
-/** The work to open: this tab's own, else the newest of this account's on this fact. Null when there is none. */
-export function openDraft<T>(kind: MakingKind, userId: string, factId: string): OpenDraft<T> | null {
+/** This account's drafts on this fact that `wanted` answers for, newest first. */
+function draftsOf<T>(kind: MakingKind, userId: string, factId: string, wanted: (data: T) => boolean) {
+  const prefix = DRAFTS + place(kind, userId, factId);
+  return keysOf(local, prefix).map((key) => ({ key, id: key.slice(prefix.length), stored: readStored(key)! }))
+    .filter((d) => d.stored && wanted(d.stored.data as T)).sort((a, b) => b.stored.savedAt - a.stored.savedAt);
+}
+
+/** The newest draft `wanted` answers for, read without opening it. */
+export function newestDraft<T>(kind: MakingKind, userId: string, factId: string, wanted: (data: T) => boolean): { id: string; data: T } | null {
+  const [found] = draftsOf(kind, userId, factId, wanted);
+  return found ? { id: found.id, data: found.stored.data as T } : null;
+}
+
+/** The work to open: this tab's own, else the newest of this account's on this fact, of what `wanted` answers for. Null when there is none. */
+export function openDraft<T>(kind: MakingKind, userId: string, factId: string, wanted: (data: T) => boolean = () => true): OpenDraft<T> | null {
   // What has lapsed goes, whoever's it was.
   for (const key of keysOf(local, DRAFTS)) if (!readStored(key)) drop(local, key);
   const mark = ours(kind, userId, factId);
-  const prefix = DRAFTS + place(kind, userId, factId);
-  const all = keysOf(local, prefix).map((key) => ({ key, id: key.slice(prefix.length), stored: readStored(key)! })).filter((d) => d.stored);
-  const found = all.find((d) => d.id === mark?.id) ?? all.sort((a, b) => b.stored.savedAt - a.stored.savedAt)[0];
+  const all = draftsOf(kind, userId, factId, wanted);
+  const found = all.find((d) => d.id === mark?.id) ?? all[0];
   if (!found) return null;
   seen.set(found.key, found.stored.mark);
   const own = mark !== null && mark.own && mark.id === found.id;

@@ -215,7 +215,7 @@ const DESCRIBED: RenderPage[] = [
             creators: group([{ handle: "featherstonehaughton", displayName: LONG_NAME, avatarUrl: null }]),
             tags: group([{ name: "extraordinarilylongtagname", factCount: 1 }]),
             memes: group([{ id: 9001, permalinkSlug: "a11y-meme", imageUrl: "/api/memes/a11y-meme/image", factId: 501, aspectRatio: "landscape", createdAt: "2026-12-01T00:00:00Z", reactionCounts: NO_REACTIONS, reactionTotal: 0 }]),
-            aiImages: group([]),
+            "ai-images": group([]),
           },
         }));
       },

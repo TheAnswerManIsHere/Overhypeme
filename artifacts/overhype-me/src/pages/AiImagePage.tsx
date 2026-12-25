@@ -185,7 +185,7 @@ function AiImageView({ aiImage: o, signedIn }: { aiImage: AiImageView; signedIn:
               // What its maker can do now (plan PLAN_OVERHYPE_GUIDANCE.md): every visit, no first-run state.
               whatNow: retained ? [
                 "Download it, or delete it, below.",
-                <>It's kept in <Link href="/library?tab=aiImages" className="underline">your Library</Link>.</>,
+                <>It's kept in <Link href="/library?tab=ai-images" className="underline">your Library</Link>.</>,
               ] : [
                 "Turn it into an Overhype by adding the words. That's free.",
                 <span data-testid="ai-image-what-now-share">
@@ -194,7 +194,7 @@ function AiImageView({ aiImage: o, signedIn }: { aiImage: AiImageView; signedIn:
                     : "It's private, so its link opens for you alone. Make it public to share it."}
                 </span>,
                 "Change who can see it, or delete it, below.",
-                <>It's kept in <Link href="/library?tab=aiImages" className="underline">your Library</Link>.</>,
+                <>It's kept in <Link href="/library?tab=ai-images" className="underline">your Library</Link>.</>,
               ],
               // The picture as it is served: an older one without the drawn mark is not re-marked; a maxed one downloads larger.
               onDownload: download,

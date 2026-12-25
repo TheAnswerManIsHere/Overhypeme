@@ -5,8 +5,9 @@
 -- Usable ONLY while it can be established that no process has written under the
 -- new names: the rehearsal, or a release cancelled before the new code started.
 -- Starting the new release counts as writing (its background work does). After
--- that, fix forward. Delete 0253's row from the migration ledger with it, or the
--- runner will not apply 0253 again.
+-- that, fix forward. Run it whole, in one transaction (`psql -1 -v
+-- ON_ERROR_STOP=1 -f`): its last statement takes 0253's row out of the migration
+-- ledger, so the runner applies 0253 again the next time it runs.
 
 -- ── The rules that would refuse the conversion go first ─────────────────────
 ALTER TABLE "reactions" DROP CONSTRAINT IF EXISTS "reactions_target_type_check";
@@ -141,11 +142,6 @@ BEGIN
   UPDATE activity_feed SET metadata = jsonb_set(metadata, '{href}', to_jsonb(regexp_replace(metadata->>'href', '^/i/', '/o/'))) WHERE metadata->>'href' LIKE '/i/%';
   GET DIAGNOSTICS n = ROW_COUNT;
   RAISE NOTICE '0253 reverse: activity_feed href: % converted', n;
-
-  UPDATE async_jobs SET payload = regexp_replace(payload::text, '(://[^/"\\\s]+)/i/([A-Za-z0-9]{4,16})(?![A-Za-z0-9/])', '\1/o/\2', 'g')::jsonb
-    WHERE queue = 'email' AND status = 'pending' AND attempts = 0 AND payload::text ~ '://[^/"\\\s]+/i/[A-Za-z0-9]{4,16}(?![A-Za-z0-9/])';
-  GET DIAGNOSTICS n = ROW_COUNT;
-  RAISE NOTICE '0253 reverse: unsent email naming an AI Image''s address: % converted', n;
 END $$;
 --> statement-breakpoint
 -- ── The same rules, in the new words ────────────────────────────────────────
@@ -179,3 +175,6 @@ CREATE TRIGGER "picture_enlargements_names_source" BEFORE INSERT ON "picture_enl
 --> statement-breakpoint
 CREATE TRIGGER "picture_enlargements_source_fixed" BEFORE UPDATE ON "picture_enlargements"
   FOR EACH ROW EXECUTE FUNCTION picture_enlargement_source_fixed();
+--> statement-breakpoint
+-- ── The ledger: 0253 is no longer applied (the row is known by its journal `when`) ──
+DELETE FROM "drizzle"."__drizzle_migrations" WHERE "created_at" = 1794212300000;

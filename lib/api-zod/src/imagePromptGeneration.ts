@@ -348,7 +348,7 @@ export interface RenderPolicy {
 }
 
 /**
- * Phase 1 global default render policy for AI Image's current adult/general
+ * Phase 1 global default render policy for Overhype.me's current adult/general
  * mode: in-world text allowed (silently — no line unless required/guided), and
  * action-hero violence allowed at "strong" intensity when the fact requires it,
  * without gratuitous gore. The absence of `guidance` keeps the "allow" modes

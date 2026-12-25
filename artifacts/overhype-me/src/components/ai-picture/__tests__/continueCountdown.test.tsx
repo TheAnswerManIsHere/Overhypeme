@@ -65,7 +65,7 @@ describe("the drawing screen says what is happening and what comes next (plan PL
       const guide = screen.getByTestId("ai-picture-drawing-guide");
       expect(guide.textContent).toContain("We're drawing your AI Image now.");
       expect(guide.textContent).toContain("then you add the words");
-      expect(screen.getByTestId("ai-picture-drawing-library").getAttribute("href")).toBe("/library?tab=aiImages");
+      expect(screen.getByTestId("ai-picture-drawing-library").getAttribute("href")).toBe("/library?tab=ai-images");
       expect(screen.queryByTestId("ai-picture-long-wait")).toBeNull();
     },
   );

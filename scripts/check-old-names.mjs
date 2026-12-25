@@ -47,7 +47,7 @@ export const KEPT = [
   { name: /^overhype$/, file: /\/meme-builder\/copy\.ts$/, why: "whose audience the switch sets: the finished thing" },
   { name: /^overhype-(\$|abc|\[)?$|^overhype$/, file: /\/lib\/download(\.test)?\.ts$|routes\/render\.ts$|phase4\.render|MemePage\.test|ShareOptions\.tsx$/, why: "the finished thing's file name when it is saved" },
   { name: /^overhypes?$/, file: /handleRule\.ts$|handles\.test\.ts$/, why: "handles nobody may take" },
-  { name: /^overhype(\/overhypeme)?$/, file: /codeSettings|productionConfig|taxonomy|[hH]ashtag|routes\.reviews|routes\/ai\.ts$|routes\.ai\.test|adminFactSheet\.test|redundantMechanism|shareCopy\.test|settings/, why: "the app's name as a hashtag" },
+  { name: /^overhype(\/overhypeme)?$/, file: /codeSettings|productionConfig|taxonomy|[hH]ashtag|routes\.reviews|routes\/ai\.ts$|routes\.ai\.test|adminFactSheet\.test|redundantMechanism|shareCopy\.test|MemeShareModal\.test|settings/, why: "the app's name as a hashtag" },
   { name: /^overhype$/, file: /stripe|Stripe|costLedger\.bills|excludedClassesInventory|membershipCredits/, why: "the app tag on the Stripe account's objects" },
   { name: /^\.?overhype_(app|audit_\w+|credit\w*|membership|max_quantity|price|currency|amount|delivery\w*|visit)|metadata\.overhype_membership/, why: "brand-prefixed Stripe metadata, database roles and cookies" },
   { name: /overhype_(test|baseline|acceptance|e2e|app_exists)|^overhype$/, file: /setup-test-db|test-?db|\.sh$|databaseRules|acceptance-run|testDatabase|migrate|baseline|purchaseKit|docker/i, why: "the database's name, role and password" },
@@ -56,6 +56,7 @@ export const KEPT = [
   { name: /^overhype\.[a-z]/, why: "brand-prefixed browser-storage and database settings" },
   { name: /^x-overhype-/, why: "a brand-prefixed header" },
   { name: /OVERHYPE_(SOURCE_COMMIT|GUIDANCE_UAT)|overhypeApp/, why: "brand-prefixed settings of the build, and the app itself" },
+  { name: /^overhype(-builder)?$/, file: /e2e\/a11yGuard\.spec\.ts$/, why: "the two scans' old ids, to read an earlier baseline" },
   { name: /PLAN_\w*OVERHYPE\w*/, why: "a dated plan's file" },
 ];
 

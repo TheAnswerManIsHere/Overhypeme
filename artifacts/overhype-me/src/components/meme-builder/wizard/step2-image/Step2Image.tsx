@@ -5,9 +5,9 @@ import {
   type UpgradeModalContext,
 } from "../../../upgrade/UnifiedUpgradeModal";
 import { VisibilityToggle } from "../../parts/VisibilityToggle";
-import { PictureSource, type PictureSourceKind } from "@/components/making/PictureSource";
+import { PictureSource } from "@/components/making/PictureSource";
 import { MakeBar, MakingShell, useShownWhenSaid } from "@/components/making/MakingShell";
-import type { MemeDraft, MemeSource } from "../state/wizardStorage";
+import type { MemeDraft, MemeSource, OpeningPicture } from "../state/wizardStorage";
 import type { WizardAction, WizardRuntimeState } from "../state/useWizardState";
 import { LockedPreview } from "./LockedPreview";
 import { AspectRatioToggle, layoutExamples } from "./AspectRatioToggle";
@@ -15,6 +15,7 @@ import { SelfUploadSourcePanel } from "./SelfUploadSourcePanel";
 import { AiPictureSelector } from "./AiPictureSelector";
 import { AdjustTextSheet } from "./AdjustTextSheet";
 import { CaptionWhoControl, initialCaptionWho, type CaptionWho } from "./CaptionWhoControl";
+import { filterNameInput, normalizePersonalName } from "@workspace/api-zod";
 import { FRIEND_PRONOUNS_DEFAULT } from "@/lib/pronouns";
 import { wordsChangeWithPronouns } from "@/lib/render-fact";
 import { useCaptionLayout } from "../../captionLayout";
@@ -33,7 +34,6 @@ import { useStillThere } from "@/hooks/use-still-there";
 import { track } from "@/lib/analytics";
 import { useBuilderLayout } from "../../hooks/useWideBuilderLayout";
 import { WatermarkCheckbox } from "../../parts/WatermarkCheckbox";
-import { letUploadGo, memePhotoFor } from "@/lib/uploadsUnderWay";
 
 /** The Layout step's three fixed examples (plan PLAN_LAYOUT_STEP.md). */
 const MEME_LAYOUT_EXAMPLES = layoutExamples("meme");
@@ -44,6 +44,12 @@ interface Props {
   /** From `facts.split_token_index` when present — overrides the client-side `intelligentSplit` default. */
   factSplitTokenIndex?: number | null;
   viewerContext: ViewerContext;
+  /** The AI Image the words go on: its picture, shape, name and pronouns are settled, so nothing asks for them. Without one, the member's own photo. */
+  picture?: OpeningPicture;
+  /** That picture is no longer there. */
+  onPictureGone?: () => void;
+  /** Another AI Image they already have of this fact. */
+  onAiImage: (slug: string) => void;
   state: WizardRuntimeState;
   dispatch: (action: WizardAction) => void;
   /** The state was brought back from a draft, so its background may have gone since. */
@@ -72,10 +78,9 @@ interface SaveMemeResponse {
 
 /**
  * The meme builder's form, on its own page (`MakingShell`). Owns:
- *   - the picture: the member's own photo, or an AI Image they already have
- *   - aspect ratio, framing drag
- *   - name/pronouns inline fields
- *   - the collapsible panels (adjust text, advanced)
+ *   - on the member's own photo: the photo, who it is about, the layout and framing
+ *   - on an AI Image: none of those, which came with the picture; the text controls, open
+ *   - the text controls and the advanced options
  *   - "Make my Overhype" save flow (saved directly)
  *
  * Live re-renders flow directly into `LockedPreview` — `LivePreview` coalesces
@@ -87,6 +92,9 @@ export function Step2Image({
   factText,
   factSplitTokenIndex,
   viewerContext,
+  picture,
+  onPictureGone,
+  onAiImage,
   state,
   dispatch,
   restored = false,
@@ -123,7 +131,7 @@ export function Step2Image({
   );
   // The caption the builder opened with: the wizard state's name/pronouns
   // (seeded from `initialName`/`initialPronouns`, which callers wire up from
-  // the identity, or restored from a draft or an AI Image) over
+  // the identity, or restored from a draft) over
   // viewerContext, which carries only a signed-in account's.
   const [opened] = useState(() => ({
     name: state.name ?? viewerContext.name ?? "",
@@ -144,12 +152,15 @@ export function Step2Image({
   const [who, setWho] = useState<CaptionWho>(() => (signedIn ? state.captionWho ?? initialCaptionWho(opened, me) : "me"));
   const [friendName, setFriendName] = useState(state.friendName ?? (who === "someone" ? opened.name : ""));
   const [friendPronouns, setFriendPronouns] = useState(state.friendPronouns ?? (who === "someone" ? opened.pronouns : FRIEND_PRONOUNS_DEFAULT));
-  const { name, pronouns } = !signedIn
-    ? opened
+  // An AI Image is about whoever it was drawn as, whatever the account says now; one that recorded nobody is the member's own.
+  const drawnName = normalizePersonalName(filterNameInput(picture?.caption?.name ?? "").value);
+  const { name, pronouns } = drawnName ? { name: drawnName, pronouns: picture?.caption?.pronouns ?? FRIEND_PRONOUNS_DEFAULT }
+    : picture ? me
+    : !signedIn ? opened
     : who === "someone" ? { name: friendName.trim(), pronouns: friendPronouns } : me;
   const asksPronouns = useMemo(() => wordsChangeWithPronouns(factText), [factText]);
   // Someone Else needs their name before the meme can be made, and says so.
-  const captionNameMissing = signedIn && who === "someone" && !name;
+  const captionNameMissing = !picture && signedIn && who === "someone" && !name;
   const [textOptions, setTextOptions] = useState<MemeTextOptions>(state.textOptions ?? {});
   const [selfUploadImage, setSelfUploadImage] = useState<MyImageSource | null>(
     state.source?.kind === "self-upload" ? state.source.image : null,
@@ -158,12 +169,6 @@ export function Step2Image({
   const [photoIsDefault, setPhotoIsDefault] = useState(state.sourceIsDefault ?? false);
   // The background they chose has gone: nothing is picked for them until they choose.
   const [chosenGone, setChosenGone] = useState(state.sourceGone ?? false);
-  // One of the member's own AI pictures, when it is the background (launch Phase 7).
-  const [aiPicture, setAiPicture] = useState<{ aiImageId: number; imageUrl: string } | null>(
-    state.source?.kind === "ai-picture" ? { aiImageId: state.source.aiImageId, imageUrl: state.source.imageUrl } : null,
-  );
-  // Which source is chosen; a builder opened on an AI Image opens on that.
-  const [pickerTab, setPickerTab] = useState<"photos" | "ai-images">(state.pickerTab ?? (state.source?.kind === "ai-picture" ? "ai-images" : "photos"));
   const [photoTab, setPhotoTab] = useState(state.photoTab ?? "library");
   const [saveError, setSaveError] = useState<string | null>(null);
   // The failed save itself, for the Legendary offer beside a daily limit (Phase 17, increment 5).
@@ -179,22 +184,22 @@ export function Step2Image({
   const [splitIndex, setSplitIndex] = useState(state.splitIndex ?? defaultSplitIndex);
 
   const source = useMemo<MemeSource | undefined>(
-    () => aiPicture ? { kind: "ai-picture", ...aiPicture } : selfUploadImage ? { kind: "self-upload", image: selfUploadImage } : undefined,
-    [aiPicture, selfUploadImage],
+    () => picture ? { kind: "ai-picture", aiImageId: picture.aiImageId, imageUrl: picture.imageUrl } : selfUploadImage ? { kind: "self-upload", image: selfUploadImage } : undefined,
+    [picture, selfUploadImage],
   );
   const sourceGone = chosenGone && !source;
   // Every choice, into the wizard's state, which keeps it as the draft.
   const chosenSplit = splitIndex === defaultSplitIndex ? undefined : splitIndex;
   useEffect(() => {
     dispatch({ type: "set", choices: {
-      aspectRatio, framingOffset, name, pronouns, textOptions, isPublic, includeWatermark, pickerTab, photoTab,
+      aspectRatio, framingOffset, name, pronouns, textOptions, isPublic, includeWatermark, photoTab,
       splitIndex: chosenSplit,
-      ...(signedIn ? { captionWho: who, friendName, friendPronouns } : {}),
+      ...(signedIn && !picture ? { captionWho: who, friendName, friendPronouns } : {}),
       source,
-      sourceIsDefault: !aiPicture && photoIsDefault,
+      sourceIsDefault: !picture && photoIsDefault,
       sourceGone,
     } });
-  }, [aspectRatio, framingOffset, name, pronouns, textOptions, isPublic, includeWatermark, pickerTab, photoTab, chosenSplit, signedIn, who, friendName, friendPronouns, source, sourceGone, aiPicture, photoIsDefault, dispatch]);
+  }, [aspectRatio, framingOffset, name, pronouns, textOptions, isPublic, includeWatermark, photoTab, chosenSplit, signedIn, who, friendName, friendPronouns, source, sourceGone, picture, photoIsDefault, dispatch]);
 
   // Task #507: previously this auto-picked `kind:"primary"` as the implicit
   // default. The profile photo is now just a tagged library entry, so the
@@ -205,14 +210,13 @@ export function Step2Image({
   // Background URL for the live preview. An AI Image is drawn here from its
   // unmarked picture, served to its owner only, like a photo; the marks are
   // drawn into the file only when Make my Overhype saves it (Issue #1399).
-  // `aiPicture.imageUrl`, the marked copy, stays the picker's thumbnail.
   const backgroundUrl = useMemo(() => {
-    if (aiPicture) return `/api/memes/ai-picture/${aiPicture.aiImageId}/original?factId=${encodeURIComponent(String(factId))}`;
+    if (picture) return `/api/memes/ai-picture/${picture.aiImageId}/original?factId=${encodeURIComponent(String(factId))}`;
     if (selfUploadImage) {
       return `/api/storage/objects${selfUploadImage.objectPath.replace(/^\/objects/, "")}`;
     }
     return null;
-  }, [selfUploadImage, aiPicture, factId]);
+  }, [selfUploadImage, picture, factId]);
 
   // Map split index into top/bottom text via the existing fact-text words.
   const memeTextOptions: MemeTextOptions = useMemo(() => {
@@ -226,9 +230,9 @@ export function Step2Image({
   }, [textOptions, factText, splitIndex]);
 
   // The layout the preview is drawing, for the position sliders (#1260).
-  const captionLayout = useCaptionLayout({ factText, name, pronouns, textOptions: memeTextOptions, aspectRatio, madeWithAi: !!aiPicture });
+  const captionLayout = useCaptionLayout({ factText, name, pronouns, textOptions: memeTextOptions, aspectRatio, madeWithAi: !!picture });
 
-  const sourceSelected = !!selfUploadImage || !!aiPicture;
+  const sourceSelected = !!source;
   const mounted = useRef(true);
   useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
   // The meme is saved in the face the preview shows, so saving waits until
@@ -237,51 +241,23 @@ export function Step2Image({
   const captionFontStatus = useCaptionFont(captionFontId).status;
   const captionFontReady = captionFontStatus === "ready";
 
-  // Choosing a photo makes it the background again. One still uploading when they went back to their AI Image is
-  // their photo once it arrives, but the AI Image, chosen since, stays the background, on this page and in the draft.
   const handleSelfUploadImageSelect = (next: MyImageSource) => {
-    if (pickerTab === "ai-images" && aiPicture) {
-      setSelfUploadImage(next);
-      setPhotoIsDefault(false);
-      return;
-    }
     if (!mounted.current) { onLate({ source: { kind: "self-upload", image: next }, sourceIsDefault: false, sourceGone: false }); return; }
-    setAiPicture(null);
     setSelfUploadImage(next);
     setPhotoIsDefault(false);
     setChosenGone(false);
   };
-  // The picker's own default pick never replaces an AI picture already used as the background.
+  // The picker's own default pick, not a choice.
   const handleSelfUploadImageAutoSelect = (next: MyImageSource) => {
     setSelfUploadImage(next);
     setPhotoIsDefault(true);
-  };
-  // Where the picture comes from. An AI Image already here is set aside for a photo and comes back; with none, AI means drawing one.
-  const setAside = useRef<typeof aiPicture>(null);
-  const chooseSource = (next: PictureSourceKind) => {
-    if (next === "photo") {
-      setAside.current = aiPicture;
-      setAiPicture(null);
-    } else {
-      if (!setAside.current) { onDraw(); return; }
-      setAiPicture(setAside.current);
-    }
-    setPickerTab(next === "photo" ? "photos" : "ai-images");
-    setChosenGone(false);
-  };
-  const aiHere = !!aiPicture || !!setAside.current;
-  const pickAiImage = (p: { aiImageId: number; imageUrl: string }) => {
-    letUploadGo(memePhotoFor(factId));
-    setAiPicture({ aiImageId: p.aiImageId, imageUrl: p.imageUrl });
-    setPickerTab("ai-images");
-    setChosenGone(false);
   };
   // A background brought back that has since gone is asked for again.
   const [broughtBack] = useState(restored ? backgroundUrl : null);
   useStillThere(broughtBack, () => {
     if (backgroundUrl !== broughtBack) return;
-    setChosenGone(!!aiPicture || !photoIsDefault);
-    setAiPicture(null);
+    if (picture) { onPictureGone?.(); return; }
+    setChosenGone(!photoIsDefault);
     setSelfUploadImage(null);
   });
   // Back at the control they left by.
@@ -376,58 +352,51 @@ export function Step2Image({
       onFramingChange={setFramingOffset}
       fill={wide}
       includeWatermark={watermark}
-      madeWithAi={!!aiPicture}
+      madeWithAi={!!picture}
     />
   );
 
   const controls = (
     <>
-      <PictureSource value={pickerTab === "photos" ? "photo" : "ai"} onChange={chooseSource} drawable={drawable || aiHere} alreadyDrawn={aiHere} />
-      {/* With nothing to draw, the AI choice is off, and the AI Images they already have of this fact are offered here. */}
-      {signedIn && !drawable && !aiHere && <AiPictureSelector factId={factId} selectedAiImageId={null} onPicture={pickAiImage} drawnOnly />}
+      {!picture && (
+        <>
+          {/* With nothing to draw, the AI choice is off, and the AI Images they already have of this fact are offered here. */}
+          <PictureSource value="photo" onChange={onDraw} drawable={drawable} />
+          {signedIn && !drawable && <AiPictureSelector factId={factId} onPicture={onAiImage} />}
 
-      {signedIn && (
-        <CaptionWhoControl
-          who={who}
-          onWho={setWho}
-          friendName={friendName}
-          onFriendName={setFriendName}
-          friendPronouns={friendPronouns}
-          onFriendPronouns={setFriendPronouns}
-          asksPronouns={asksPronouns}
-        />
-      )}
-
-      <section className="space-y-1.5" data-testid="meme-layout">
-        <h3 className="text-xs uppercase tracking-wider text-muted-foreground">Layout</h3>
-        <p id="layout-meme-line" className="text-xs text-muted-foreground">
-          Your picture fills this shape. If any edges are cropped, drag the picture in the preview to choose what shows.
-        </p>
-        <AspectRatioToggle value={aspectRatio} onChange={setAspectRatio} examples={MEME_LAYOUT_EXAMPLES} descriptionId="layout-meme-line" />
-      </section>
-
-      <div hidden={pickerTab !== "photos"}>
-        <SelfUploadSourcePanel
-          factId={factId}
-          selected={selfUploadImage}
-          onSelect={handleSelfUploadImageSelect}
-          onAutoSelect={sourceGone ? null : handleSelfUploadImageAutoSelect}
-          initialTab={photoTab}
-          onTabChange={setPhotoTab}
-        />
-      </div>
-      {pickerTab === "ai-images" && (
-        <div className="space-y-3">
-          <AiPictureSelector
+          <SelfUploadSourcePanel
             factId={factId}
-            selectedAiImageId={aiPicture?.aiImageId ?? null}
-            onPicture={pickAiImage}
+            selected={selfUploadImage}
+            onSelect={handleSelfUploadImageSelect}
+            onAutoSelect={sourceGone ? null : handleSelfUploadImageAutoSelect}
+            initialTab={photoTab}
+            onTabChange={setPhotoTab}
           />
-          {drawable && <button type="button" onClick={onDraw} className="text-sm underline" data-testid="builder-draw-new">Draw a new one, 1 Hy</button>}
-        </div>
+
+          {signedIn && (
+            <CaptionWhoControl
+              who={who}
+              onWho={setWho}
+              friendName={friendName}
+              onFriendName={setFriendName}
+              friendPronouns={friendPronouns}
+              onFriendPronouns={setFriendPronouns}
+              asksPronouns={asksPronouns}
+            />
+          )}
+
+          <section className="space-y-1.5" data-testid="meme-layout">
+            <h3 className="text-xs uppercase tracking-wider text-muted-foreground">Layout</h3>
+            <p id="layout-meme-line" className="text-xs text-muted-foreground">
+              Your picture fills this shape. If any edges are cropped, drag the picture in the preview to choose what shows.
+            </p>
+            <AspectRatioToggle value={aspectRatio} onChange={setAspectRatio} examples={MEME_LAYOUT_EXAMPLES} descriptionId="layout-meme-line" />
+          </section>
+        </>
       )}
 
       <AdjustTextSheet
+        alwaysOpen={!!picture}
         factText={factText}
         defaultSplitIndex={defaultSplitIndex}
         splitIndex={splitIndex}

@@ -122,9 +122,7 @@ function expected(start: Record<string, unknown[]>): Record<string, unknown[]> {
     if (r["metadata"]?.itemKind) r["metadata"].itemKind = to(r["metadata"].itemKind);
     if (r["metadata"]?.href?.startsWith("/o/")) r["metadata"].href = `/i/${r["metadata"].href.slice(3)}`;
   }
-  for (const r of out["async_jobs"]!) if (r["queue"] === "email" && r["status"] === "pending" && r["attempts"] === 0) {
-    r["payload"] = JSON.parse(JSON.stringify(r["payload"]).replaceAll("overhype.me/o/ImageSlug1", "overhype.me/i/ImageSlug1"));
-  }
+  // async_jobs is left alone: an email already queued goes out as composed, tried or not (the plan's settled decision).
   return out;
 }
 /** Rows in one order whatever their kind is called. */
@@ -184,6 +182,24 @@ describe("migration 0253: the bare picture is stored as an AI Image", { concurre
       await run(c, reverse);
       assert.deepEqual(sorted(await everything(c)), sorted(start));
       assert.deepEqual(await rules(c), startRules);
+    });
+  });
+
+  it("a publish cancelled before the new release started: the reverse gives back the old kinds and the runner applies the change again", async () => {
+    await copy(async (c) => {
+      const client = c as unknown as pg.PoolClient;
+      const ledger = async () => (await c.query(`SELECT hash FROM drizzle.__drizzle_migrations ORDER BY hash`)).rows.map((r) => r.hash);
+      const held = async () => (await c.query(`SELECT target_kind FROM content_restrictions WHERE target_key = $1 ORDER BY 1`, [String(N)])).rows.map((r) => r.target_kind);
+      const [start, applied] = [await everything(c), await ledger()];
+      await applyMigrations(client);
+      const done = await everything(c);
+      assert.deepEqual(sorted(done), sorted(expected(start)));
+      assert.deepEqual([(await ledger()).length, await held()], [applied.length + 1, ["ai_image", "meme"]]);
+      await run(c, reverse);
+      assert.deepEqual(sorted(await everything(c)), sorted(start));
+      assert.deepEqual([await ledger(), await held()], [applied, ["meme", "overhype"]], "the release being replaced sees every restriction again");
+      await applyMigrations(client);
+      assert.deepEqual([sorted(await everything(c)), await held()], [sorted(done), ["ai_image", "meme"]]);
     });
   });
 

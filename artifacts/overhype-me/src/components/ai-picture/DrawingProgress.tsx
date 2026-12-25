@@ -128,7 +128,7 @@ export function DrawingProgress({ picture, readFailed, onContinue, foot }: Props
           <p className="text-sm font-medium">We're drawing your AI Image now.</p>
           <p className="text-sm text-muted-foreground">
             When it's done you'll see it here, then you add the words. You can leave: it keeps drawing and will be waiting in{" "}
-            <Link href="/library?tab=aiImages" className="underline" data-testid="ai-picture-drawing-library">your Library</Link>.
+            <Link href="/library?tab=ai-images" className="underline" data-testid="ai-picture-drawing-library">your Library</Link>.
           </p>
         </div>
       )}
