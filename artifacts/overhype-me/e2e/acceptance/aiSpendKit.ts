@@ -233,8 +233,8 @@ export async function uploadPhoto(page: Page): Promise<Answer> {
 }
 
 /** Upload a photo and wait for its check, whose price is `usd`: the simplest way a member spends. */
-export async function spendOnAPhotoCheck(page: Page, usd: number): Promise<void> {
-  setAi({ usd: { photoCheck: usd } });
+export async function spendOnAPhotoCheck(page: Page, usd: number, others: NonNullable<Controls["usd"]> = {}): Promise<void> {
+  setAi({ usd: { photoCheck: usd, ...others } });
   const up = await uploadPhoto(page);
   expect(up.status, `the upload is taken: ${JSON.stringify(up.body)}`).toBe(200);
   const objectPath = String(up.body["objectPath"]);

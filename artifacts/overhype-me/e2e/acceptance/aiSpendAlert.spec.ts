@@ -299,8 +299,13 @@ test("at $10 in a day one account's new AI work stops until the next day, and no
   const command = (await drew).postDataJSON() as Record<string, unknown>;
   const overhype = page.url();
   const had = await hypium(page);
-  await spendOnAPhotoCheck(page, 10.5);
+  nextDay(); // the picture's own costs are yesterday's, so the day is counted from nothing
   await obligation("PI-6", async () => {
+    // Short of $10 nothing stops: the photo that brings the day to exactly $10 is taken.
+    await spendOnAPhotoCheck(page, 9.9, { safetyCheck: 0 });
+    await staysQuiet(page, "ai_spend_account_stop");
+    await spendOnAPhotoCheck(page, 0.1, { safetyCheck: 0 });
+    expect(sql("SELECT sum(cost_usd) = 10 FROM ai_account_costs WHERE user_id = :'id' AND day = (now() AT TIME ZONE 'utc')::date;", { id: userId(email) }), "the day is at $10 and no more").toBe("t");
     await ringsOnce(page, "ai_spend_account_stop", userId(email));
     // Every way this member can start AI work, in the agreed words.
     await tryMaxIt(page);

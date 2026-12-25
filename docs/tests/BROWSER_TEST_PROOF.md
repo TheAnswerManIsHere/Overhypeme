@@ -1379,6 +1379,7 @@ the file takes 641 seconds of test time before this change.
 | Item | What passed | Now |
 |---|---|---|
 | MNC-1, stopping AI by hand | a stop that let AI run: maintenance refused the photo | the admin's writing helper, open during maintenance, must be refused by the stop |
+| PI-6, stopped at $10 | $10.50 was spent, so a stop only above $10, or already at $5, passed | nothing stops at $9.90; at exactly $10 the phone rings and work stops |
 | PI-6, a stopped account's new work | a new picture from a photo already checked was never tried | tried, and refused in the agreed words |
 | MNC-7, each in its own words | the words were never read | they are, in the answer and on the page |
 
