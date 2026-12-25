@@ -239,6 +239,8 @@ export async function loadFixtureRows(
     await client.query(migrationSql("0253_ai_image_kind"));
     // 0254 again, whole: the loaded rows take today's names, as on a migrated database.
     await client.query(migrationSql(RENAME));
+    // 0255 again, whole: the loaded labels of the Features screen take today's words.
+    await client.query(migrationSql("0255_feature_labels"));
     await client.query(`INSERT INTO drizzle.__drizzle_migrations (hash, created_at)
       SELECT x.hash, x.created_at::bigint FROM json_to_recordset($1::json) AS x(hash text, created_at text)
        WHERE NOT EXISTS (SELECT 1 FROM drizzle.__drizzle_migrations m WHERE m.hash = x.hash)`, [JSON.stringify(ledger)]);

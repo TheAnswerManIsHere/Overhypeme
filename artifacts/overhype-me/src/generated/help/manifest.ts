@@ -376,12 +376,12 @@ export const HELP_DOCS: HelpDocMeta[] = [
     ]
   },
   {
-    "slug": "6-meme-and-video-studio",
+    "slug": "6-overhype-studio",
     "kind": "chapter",
     "number": 6,
-    "title": "Meme Studio",
-    "file": "docs/manual/6-meme-and-video-studio.md",
-    "githubUrl": "https://github.com/TheAnswerManIsHere/Overhypeme/blob/main/docs/manual/6-meme-and-video-studio.md",
+    "title": "Overhype Studio",
+    "file": "docs/manual/6-overhype-studio.md",
+    "githubUrl": "https://github.com/TheAnswerManIsHere/Overhypeme/blob/main/docs/manual/6-overhype-studio.md",
     "sections": [
       {
         "id": "what-it-does",
@@ -464,8 +464,8 @@ export const HELP_DOCS: HelpDocMeta[] = [
         "depth": 3
       },
       {
-        "id": "sharing-a-meme-makes-a-rich-preview-everywhere-else",
-        "title": "Sharing a meme makes a rich preview everywhere else",
+        "id": "sharing-an-overhype-makes-a-rich-preview-everywhere-else",
+        "title": "Sharing an Overhype makes a rich preview everywhere else",
         "depth": 3
       },
       {

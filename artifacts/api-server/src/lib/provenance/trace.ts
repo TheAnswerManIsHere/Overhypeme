@@ -177,9 +177,9 @@ export async function traceIdOrLink(raw: string): Promise<TraceResult> {
   }
   if (parsed.kind === "overhype") {
     const rows = (await db.select().from(imageProvenanceTable).where(eq(imageProvenanceTable.overhypeSlug, parsed.slug))).sort(NEWEST_FIRST);
-    tried.push(`meme link ${parsed.slug}: ${rows.length} record${rows.length === 1 ? "" : "s"}`);
+    tried.push(`Overhype link ${parsed.slug}: ${rows.length} record${rows.length === 1 ? "" : "s"}`);
     const note = rows.length === 0 && (await db.select({ id: overhypesTable.id }).from(overhypesTable).where(eq(overhypesTable.permalinkSlug, parsed.slug)).limit(1)).length > 0
-      ? "This meme was made before image tracing began, so it has no provenance record."
+      ? "This Overhype was made before image tracing began, so it has no provenance record."
       : null;
     return { method: rows.length ? "link" : null, matches: await expand(rows), tried, note };
   }
@@ -232,7 +232,7 @@ export async function traceIdOrLink(raw: string): Promise<TraceResult> {
     return { method: rows.length ? "link" : null, matches: await expand(rows), tried, note, attempt: unfinished };
   }
   if (parsed.kind === "object") return traceObjectPath(parsed.objectPath, tried);
-  tried.push("not an id or a link this screen recognises (a record id, a meme link, or an image link from the admin or member screens)");
+  tried.push("not an id or a link this screen recognises (a record id, an Overhype link, or an image link from the admin or member screens)");
   return { method: null, matches: [], tried, note: null };
 }
 
@@ -284,7 +284,7 @@ export async function traceImageFile(file: Buffer): Promise<TraceResult> {
   if (!reading.ok) {
     tried.push(`watermark: could not be read (${reading.err instanceof Error ? reading.err.message : String(reading.err)})`);
   } else if (!reading.r) {
-    tried.push("watermark: none found (a picture made before memes were watermarked, one cropped too hard, or not ours)");
+    tried.push("watermark: none found (a picture made before Overhypes were watermarked, one cropped too hard, or not ours)");
   } else {
     const { id, trimmed, corrected } = reading.r;
     const rows = await db.select().from(imageProvenanceTable).where(eq(imageProvenanceTable.id, id));

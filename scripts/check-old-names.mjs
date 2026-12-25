@@ -35,7 +35,7 @@ export const SKIPPED = [
   { path: /^artifacts\/api-server\/scripts\/(migrate-ai-backgrounds(-v2)?|fix-ai-backgrounds-db|migrate-storage-keys)\.ts$/, why: "one-off moves of files already stored, by the names those files have" },
   { path: /^artifacts\/api-server\/src\/lib\/aiDouble\/recordings\//, why: "recorded model requests: changing one falsifies the record" },
   { path: /^artifacts\/overhype-me\/e2e\/acceptance\/rename[A-Z]\w*(\.spec)?\.ts$/, why: "the acceptance tests of the rename, written to hold before, between and after its steps" },
-  { path: /^scripts\/(__tests__\/)?check-old-names(\.test)?\.mjs$/, why: "this check" },
+  { path: /^scripts\/(__tests__\/)?check-(old-names|currency-word)(\.test)?\.mjs$/, why: "this check, and the word check, which name the word to refuse it" },
   { path: /^artifacts\/overhype-me\/src\/generated\/(help|memberHelp|legal)\//, why: "generated from the Manual, member help and the legal pages, whose words are the word check's" },
   { path: /\.(md|png|jpe?g|webp|ico|svg|mp3|onnx|woff2?|ttf|snap)$/, why: "prose, pictures, sound and models" },
 ];
@@ -57,10 +57,6 @@ export const KEPT = [
   { name: /^meme$/, file: /routes\.reactions\.test\.ts$/, why: "a stored kind of before the rename, which is refused" },
   { name: /^\\b\)?memes?$|^memes?$/, file: /(AiImagePage|UnifiedUpgradeModal)\.test\.tsx$|oneBuilderKit\.ts$/, why: "a test that the word is not on the page" },
   { name: /^memes?(\\n[a-z]*)?$/, file: /(factEnrichment|reading|referenceResearch|visualConcepts|imagePrompt)Config\.ts$/, why: "a model instruction: changing its words changes what the model does" },
-  // Renamed with what names them, in the plan's later increments; each entry goes with its increment.
-  { name: /^memes$|meme-bake/, file: /recurringTasks\.ts$/, why: "increment 4: an admin screen's sentences" },
-  { name: /^meme\$?$/, file: /components\/admin\/factSheet\/FactSheet\.tsx$/, why: "increment 4: an admin screen's sentence" },
-  { name: /^\/meme$/, file: /admin\/trace\.test\.tsx$/, why: "increment 4: an admin screen's sentence" },
 ];
 
 // The word in its three cases, never the letters where two words meet ("OneTimeMembership").

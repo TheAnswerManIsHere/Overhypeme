@@ -381,13 +381,14 @@ have been. PR #1245's build report found it.)
 What to check after a publish, and the ways back from a bad one, are
 [`deploy-and-rollback.md`](../engineering/deploy-and-rollback.md).
 
-### One-off: the first publish that carries migrations 0253 and 0254 (the rename)
+### One-off: the first publish that carries migrations 0253, 0254 and 0255 (the rename)
 
 *Delete this subsection once that publish has happened* (plan
 `docs/plans/PLAN_OVERHYPE_RENAME.md`, *Publishing*; Issue #2297). Migration 0253
 renames `share_intents.overhype_id` and converts the stored kind everywhere it
 is an identity. Migration 0254 renames the tables `memes`, `meme_enlargements`
 and `quarantined_memes`, their columns, and the finished item's stored kind.
+Migration 0255 rewords the Features screen's labels and nothing else.
 Replit applies its own structural change to production before
 the app's migrations run, and for a renamed table or column it offers a
 drop-and-add or a guessed rename, which here would drop every Overhype, so
@@ -412,8 +413,8 @@ for other faults; it does not apply here).
    answers from the app.
 3. **Claude** runs the release's migrations against production with the
    migration-only command, `pnpm --filter @workspace/db run migrate` (not
-   `boot-database.ts`), and reads the log of 0253 and of 0254: every line that
-   reports a remainder says `0 left`. Each stops whole, changing nothing, on a kind or
+   `boot-database.ts`), and reads the log of 0253, 0254 and 0255: every line that
+   reports a remainder says `0 left` (0255 names any label it did not know; that stops nothing). Each stops whole, changing nothing, on a kind or
    reference it cannot read.
 4. **David publishes.** Replit's comparison should offer no change to
    `share_intents`, `picture_enlargements`, `activity_type`, `overhypes`,
@@ -438,6 +439,7 @@ paused, or failed), production stays paused, and which case it is decides:
 
 - **The new release never started** (its log shows no start): Claude runs the
   reverses, newest first, each whole and in one transaction:
+  `lib/db/migrations/reverse/0255_feature_labels.sql`, then
   `lib/db/migrations/reverse/0254_overhype_kind.sql`, then
   `lib/db/migrations/reverse/0253_ai_image_kind.sql`. Each gives back the old
   names and kinds and takes its own migration out of the migration

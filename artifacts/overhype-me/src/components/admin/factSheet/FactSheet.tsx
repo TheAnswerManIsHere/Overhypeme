@@ -223,7 +223,7 @@ function OverviewTab({ fact, hashtags }: { fact: FactSheetView; hashtags: Hashta
           <Field label="Approved comments" mono>{fact.commentCount}</Field>
           <Field label="All comments, any status" mono>{fact.usage.comments}</Field>
           <Field label="Shares" mono>{fact.shareCount}</Field>
-          <Field label="Member memes" mono>{fact.usage.overhypes}</Field>
+          <Field label="Member Overhypes" mono>{fact.usage.overhypes}</Field>
           <Field label="Member AI Images" mono>{fact.usage.aiPictures}</Field>
         </Fields>
       </Group>
@@ -427,7 +427,7 @@ const CONFIRM = {
   deactivate: {
     testId: "deactivate",
     confirmTestId: "deactivate-fact-confirm",
-    text: "Takes the fact off the site. Members' memes, pictures and comments are kept, and so are any unpublished changes. It can be reactivated later.",
+    text: "Takes the fact off the site. Members' Overhypes, pictures and comments are kept, and so are any unpublished changes. It can be reactivated later.",
     label: "Deactivate",
     icon: EyeOff,
   },
@@ -470,7 +470,7 @@ export function attachedWords(fact: Pick<FactSheetView, "usage">): string | null
   // counter of approved comments (commentCount).
   const { overhypes, aiPictures, comments } = fact.usage;
   const parts = [
-    overhypes ? `${overhypes} meme${overhypes === 1 ? "" : "s"}` : null,
+    overhypes ? `${overhypes} Overhype${overhypes === 1 ? "" : "s"}` : null,
     aiPictures ? `${aiPictures} AI Image${aiPictures === 1 ? "" : "s"}` : null,
     comments ? `${comments} comment${comments === 1 ? "" : "s"}` : null,
   ].filter((p): p is string => p != null);
