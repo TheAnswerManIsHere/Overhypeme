@@ -86,7 +86,7 @@ export function MakingShell({ title, closeLabel, onClose, signedIn, testId, clos
       </div>
 
       {foot && (
-        <div ref={button} className={cn("sticky bottom-0 z-20 bg-[#111] px-4 pb-[max(env(safe-area-inset-bottom),12px)] pt-2", column)} data-testid="making-foot">
+        <div ref={button} className={cn("sticky bottom-0 z-20 hidden bg-[#111] px-4 pb-[max(env(safe-area-inset-bottom),12px)] pt-2 has-[button]:block", column)} data-testid="making-foot">
           {/* Above a notice too, where one sits over the button. */}
           <MoreBelow className="absolute inset-x-0 bottom-[calc(100%+var(--floor-notices-h,0px))] from-[#111]" />
           <div className={cn("mx-auto", preview ? "max-w-md" : "max-w-2xl")}>{foot}</div>

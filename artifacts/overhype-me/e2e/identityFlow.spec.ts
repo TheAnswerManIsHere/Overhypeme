@@ -25,7 +25,7 @@ async function expectNoSheet(page: Page): Promise<void> {
 async function saveIdentity(page: Page, name: string): Promise<void> {
   const s = sheet(page);
   await s.getByTestId("identity-name-input").fill(name);
-  await s.getByTestId("identity-save").click();
+  await page.getByTestId("identity-save").click();
   await expect(sheet(page)).toHaveCount(0);
 }
 
@@ -118,7 +118,7 @@ test("an open sheet takes up a name another tab stores, and saving keeps it", as
   await expect(s.getByRole("heading", { name: /pick your pronouns/i })).toBeVisible();
   await expect(s.getByTestId("identity-name-input")).toHaveValue("Alex");
   await s.getByRole("button", { name: "they/them" }).click();
-  await s.getByTestId("identity-save").click();
+  await page.getByTestId("identity-save").click();
   expect(await stored(page)).toEqual({ name: "Alex", pronouns: "they/them" });
 });
 
@@ -137,20 +137,40 @@ test("keyboard focus moves into the ask and cannot leave it", async ({ page }) =
   }
 });
 
-test("on a short phone with custom pronouns open, the ask scrolls by hand from its headline to its save button", async ({ page }) => {
+test("on a short phone with custom pronouns open, the save button is on screen throughout and the ask scrolls by hand to its last choice", async ({ page }) => {
   await page.setViewportSize(SHORT_PHONE);
   await page.goto("/?displayName=Raena");
   const s = sheet(page);
   await expect(s).toBeVisible();
   await s.getByRole("button", { name: /^custom(\.\.\.|…)$/i }).click();
-  const save = s.getByTestId("identity-save");
+  // Its button is at the foot of the screen, outside the part that scrolls (Issue #2286).
+  const save = page.getByTestId("identity-save");
+  await expect(save).toBeInViewport({ ratio: 1 });
   const headline = s.getByRole("heading", { level: 1 });
   // A wheel turn over it, as a hand would: scrolling from code also moves a panel that a hand cannot.
   await page.mouse.move(SHORT_PHONE.width / 2, SHORT_PHONE.height / 2);
-  await wheelDownTo(page, save);
+  await wheelDownTo(page, s.getByTestId("identity-close"));
   await expect(headline).not.toBeInViewport();
+  await expect(save).toBeInViewport({ ratio: 1 });
   await page.mouse.wheel(0, -3000);
   await expect(headline).toBeInViewport({ ratio: 1 });
+});
+
+test("when the sign-in check fails on a short phone's first visit, the welcome screen's button is over both notices", async ({ browser }) => {
+  const context = await browser.newContext({ viewport: { width: 320, height: 568 }, storageState: { cookies: [], origins: [] } });
+  const page = await context.newPage();
+  await stubPublicFacts(page, { facts: [] });
+  await page.route("**/api/auth/user", (r) => r.fulfill({ status: 500, json: { error: "down" } }));
+  await page.goto("/");
+  await expect(page.getByTestId("welcome-screen")).toBeVisible();
+  await expect(page.getByTestId("auth-failed-banner")).toBeVisible();
+  await expect(page.getByTestId("analytics-notice")).toBeVisible();
+  const topmost = (name: RegExp) => page.getByRole("button", { name }).evaluate((el) => {
+    const r = el.getBoundingClientRect();
+    return [r.top + 3, r.bottom - 3].every((y) => el.contains(document.elementFromPoint(r.left + r.width / 2, y)));
+  });
+  for (const name of [/^hype me$/i, /^retry$/i, /^got it$/i]) await expect.poll(() => topmost(name), { message: String(name) }).toBe(true);
+  await context.close();
 });
 
 test("signing out clears the browser copy, so Home is a first visit again", async ({ page }) => {

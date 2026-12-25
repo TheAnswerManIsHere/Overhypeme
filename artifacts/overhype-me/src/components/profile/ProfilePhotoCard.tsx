@@ -12,6 +12,7 @@ import { Camera, Eraser, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { PausedWhenReadOnly } from "@/components/PausedWhenReadOnly";
 import { useCelebrating } from "@/components/checkout/celebration/showing";
+import { ScreenFoot, type Foot } from "@/components/layout/StaysInView";
 import { PhotoCropEditor } from "@/components/PhotoCropEditor";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { CLIENT_MAX_UPLOAD_BYTES, CLIENT_MAX_UPLOAD_MB, uploadUserImage } from "@/lib/image-upload";
@@ -178,6 +179,7 @@ export interface ProfilePhoto {
 
 /** The picture's state and operations, shared by the photo card and the identity card's Add Photo. */
 export function useProfilePhoto(): ProfilePhoto {
+  const [foot, setFoot] = useState<Foot>(null);
   const queryClient = useQueryClient();
   const [uploading, setUploading] = useState(false);
   // Set while the photo is being checked before it becomes the profile photo (plan PLAN_PROFILE_PHOTO_CHECK.md).
@@ -415,7 +417,7 @@ export function useProfilePhoto(): ProfilePhoto {
         onChange={handlePhotoChange}
       />
       <Dialog open={cropFile !== null && !celebrating} onOpenChange={(open) => { if (!open && !uploading) setCropFile(null); }}>
-        <DialogContent className="max-w-sm" data-testid="profile-photo-crop-dialog">
+        <DialogContent scrolls foot={<ScreenFoot footRef={setFoot} page={false} className="px-6" />} className="max-w-sm" data-testid="profile-photo-crop-dialog">
           <DialogTitle className="font-display uppercase tracking-tight">Frame your photo</DialogTitle>
           <DialogDescription className="text-xs">
             Put your face in the circle.
@@ -436,6 +438,7 @@ export function useProfilePhoto(): ProfilePhoto {
               refused={cropRefused}
               onChooseAnother={chooseAnotherAfterRefusal}
               cancelLabel="Cancel"
+              foot={foot}
             />
           )}
           {cropFile && cropError && <LimitOffer failure={uploadFailure} />}
