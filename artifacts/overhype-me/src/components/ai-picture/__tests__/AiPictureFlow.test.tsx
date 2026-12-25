@@ -1315,6 +1315,7 @@ describe("an unfinished AI Image", () => {
     const pick = (name: string) => screen.findByRole("radio", { name }, S);
     const picked = async (name: string) => (await pick(name)).getAttribute("aria-checked");
     expect(screen.queryByRole("radio", { name: "Opera Gown" }), "it opens folded").toBeNull();
+    expect(screen.getByTestId("ai-picture-outfit-row").textContent).toContain("Whatever the scene calls for");
     expect(screen.getByTestId("ai-picture-outfit-row").textContent).toContain("Show outfits");
     await unfold();
     expect(await picked("Whatever the scene calls for")).toBe("true");
@@ -1350,6 +1351,8 @@ describe("an unfinished AI Image", () => {
     renderFlow();
     await ready();
     fireEvent.click(await screen.findByTestId("ai-picture-outfit-row", {}, S));
+    // Without Legendary the outfits are apart from the default, so each has a Tab stop of its own.
+    for (const name of ["Whatever the scene calls for", "Opera Gown"]) expect((await screen.findByRole("radio", { name }, S)).tabIndex, name).toBe(0);
     fireEvent.click(await screen.findByRole("radio", { name: "Opera Gown" }, S));
     fireEvent.click(confirm());
     expect((await screen.findByText(words, {}, S)).getAttribute("role")).toBe("alert");
