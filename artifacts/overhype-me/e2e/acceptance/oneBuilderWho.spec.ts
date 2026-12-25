@@ -51,7 +51,12 @@ async function chooseNew(page: Page, name: string): Promise<string> {
   return (await chosenPhotos(page).getAttribute("src"))!;
 }
 /** The form's photo is checked, and nothing but the balance is in the way. */
-const onlyHyMissing = (page: Page) => expect(id(page, "ai-picture-blocker")).toContainText(/no Hypium left/i, { timeout: 60_000 });
+/** Words on screen: `toContainText` alone also finds words the page keeps hidden. */
+async function reads(where: Locator, words: string | RegExp, timeout = SOON.timeout): Promise<void> {
+  await expect(where).toBeVisible({ timeout });
+  await expect(where).toContainText(words, { timeout, useInnerText: true });
+}
+const onlyHyMissing = (page: Page) => reads(id(page, "ai-picture-blocker"), /no Hypium left/i, 60_000);
 /** Longer than any choice takes to be kept. */
 const aMoment = (page: Page) => page.waitForTimeout(500);
 
@@ -286,17 +291,17 @@ test("Make it says what the AI Image costs this member, that it is kept private 
   const makeIt = (page: Page) => page.locator('main section[data-spot="make"]');
   await obligation("PI-29", async () => {
     await paid.page.goto(drawPage());
-    await expect(makeIt(paid.page)).toContainText("1 Hy", SOON);
-    await expect(makeIt(paid.page)).toContainText(/usually takes/i, SOON);
+    await reads(makeIt(paid.page), "1 Hy");
+    await reads(makeIt(paid.page), /usually takes/i);
     await expect(makeIt(paid.page)).not.toContainText(/free/i);
     await free.page.goto(drawPage());
-    await expect(makeIt(free.page)).toContainText(/free AI Image/i, SOON);
+    await reads(makeIt(free.page), /free AI Image/i);
     // One price, wherever it is said: the button's too.
     await expect(makeIt(free.page)).not.toContainText("1 Hy");
-    await expect(draw(free.page)).toContainText(/free/i);
+    await reads(draw(free.page), /free/i);
     await expect(draw(free.page)).not.toContainText("1 Hy");
     await expect(makeIt(free.page)).not.toContainText(/usually takes/i);
-    for (const { page } of [paid, free]) await expect(makeIt(page)).toContainText(/kept in your Library, private to you/i);
+    for (const { page } of [paid, free]) await reads(makeIt(page), /kept in your Library, private to you/i);
   });
 });
 
