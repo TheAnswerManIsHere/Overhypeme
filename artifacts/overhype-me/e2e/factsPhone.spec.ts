@@ -188,7 +188,7 @@ test.describe("on a phone, by touch", () => {
   test("a landscape or square picture is whole under the fact, and the card rests whole with the next in sight, on a short phone with the strip", async ({ page }) => {
     const size = { width: 375, height: 667 };
     await returning(page);
-    await open(page, size, { shapes: { 9100: "square", 9101: "landscape" } });
+    await open(page, size, { shapes: { 9100: "square", 9101: "landscape", 9102: "square" } });
     await expect(page.getByTestId("returning-strip")).toBeVisible();
     /** Whole, across the card, between the fact and the actions, and no taller than its shape. */
     const under = async (id: number, shape: number) => {
@@ -203,8 +203,13 @@ test.describe("on a phone, by touch", () => {
       expect(await card.getByTestId("hero-picture").locator("img").evaluate((e) => getComputedStyle(e).objectFit)).toBe("contain");
       return box;
     };
-    await under(9100, 1);
-    for (const id of [9100, 9101]) { await swipe(page, size.height - 120, size.height - 260); await rests(page, id); }
+    // Under the strip the first card has too little room below its fact, so its picture is beside it, still whole (PLAN_BUTTONS_IN_VIEW.md, PI-10).
+    const first = cardOf(page, 9100);
+    await expect(first).toHaveAttribute("data-picture-side", "right");
+    expect(await first.getByTestId("hero-picture").locator("img").evaluate((e) => getComputedStyle(e).objectFit)).toBe("contain");
+    for (const id of [9100, 9101, 9102]) { await swipe(page, size.height - 120, size.height - 260); await rests(page, id); if (id === 9102) await under(id, 1); else if (id === 9101) await under(id, 16 / 9); }
+    await swipe(page, size.height - 260, size.height - 120);
+    await rests(page, 9101);
     const box = await under(9101, 16 / 9);
     const nav = (await boxOf(page.locator("[data-bottom-nav]"))).y;
     expect(box.y + box.height).toBeLessThanOrEqual(nav);

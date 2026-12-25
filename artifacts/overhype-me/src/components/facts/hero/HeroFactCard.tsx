@@ -114,7 +114,7 @@ export function HeroFactCard({ fact, showRank, picture, upright = false, picture
     ro?.observe(el);
     return () => ro?.disconnect();
   }, []);
-  const bodyH = `min(${HERO_BODY_H}, max(${SHORT_BODY_MIN_PX}px, calc(var(--hero-room, 1000vh) - ${actionsH + ACTION_ROW_CHROME_PX}px)))`;
+  const bodyH = room === null ? HERO_BODY_H : `min(${HERO_BODY_H}, max(${SHORT_BODY_MIN_PX}px, ${room - actionsH - ACTION_ROW_CHROME_PX}px))`;
   const shortBodyStyle = { height: `max(${SHORT_BODY_MIN_PX}px, calc(var(--hero-room, 100svh) - ${actionsH + ACTION_ROW_CHROME_PX}px))` };
 
   // The picture opens the fact's page too. The fact's text is the same link
