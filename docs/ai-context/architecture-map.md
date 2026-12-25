@@ -475,7 +475,7 @@ deliberately excludes them and points here instead.
   `lib/productionStructureCheck.ts`, run as
   `scripts/production-structure-check.ts` through the Replit connector after
   every production publish): production read in a read-only transaction and
-  compared, by `structure()` from `lib/productionAdopt.ts`, with a reference
+  compared, by `structure()` in the same file, with a reference
   the migration runner builds in a scratch database on dev's server; the
   migration ledger compared by journal tag; the audit boundary's state as
   context. The list it sits in:

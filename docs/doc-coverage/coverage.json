@@ -2658,7 +2658,6 @@
           "artifacts/api-server/src/lib/jobFence.ts",
           "artifacts/api-server/src/lib/operationalAlerts.ts",
           "artifacts/api-server/src/lib/operationalHealth.ts",
-          "artifacts/api-server/src/lib/productionAdopt.ts",
           "artifacts/api-server/src/lib/productionStructureCheck.ts",
           "artifacts/api-server/src/lib/recurringTasks.ts",
           "artifacts/api-server/src/lib/renderFalTransport.ts",
@@ -3323,7 +3322,6 @@
       "engineering/migrations-and-backfills.md": {
         "covers": [
           "artifacts/api-server/scripts/config-diff.ts",
-          "artifacts/api-server/scripts/production-adopt.ts",
           "artifacts/api-server/scripts/run-test.sh",
           "artifacts/api-server/scripts/upgrade-rehearsal.ts",
           "artifacts/api-server/src/index.ts",
@@ -3343,13 +3341,6 @@
           "artifacts/api-server/src/lib/operationalAlerts.ts",
           "lib/db/runbooks/app-role-retire.sql",
           "lib/db/src/index.ts"
-        ]
-      },
-      "engineering/production-reset.md": {
-        "covers": [
-          "artifacts/api-server/scripts/production-reset.ts",
-          "artifacts/api-server/src/lib/productionReset.ts",
-          "@subsystem:data-lifecycle"
         ]
       }
     },
