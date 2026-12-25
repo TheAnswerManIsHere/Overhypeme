@@ -7,7 +7,7 @@
  */
 import type { Browser, Locator, Page } from "@playwright/test";
 import { expect, obligation, test } from "./fixture";
-import { FACT, OTHER_FACT, giveHypium, hypiumOf, member, offerSomeoneElse, secondGag, type Person } from "./purchaseKit";
+import { FACT, OTHER_FACT, giveHypium, hypiumOf, member, offerSomeoneElse, secondGag, sql, type Person } from "./purchaseKit";
 import { EXAMPLE, PHONE, SOON, draw, drawPage, drawn, finishedOf, id, imagesOf, nothingToDraw, ownFact, photoPage, readyToDraw, save, saveIt, upload, withExamples } from "./oneBuilderKit";
 
 test.describe.configure({ mode: "parallel" });
@@ -72,7 +72,7 @@ test("the form starts with who the Overhype is about, with no explanation, sourc
   });
 });
 
-test("Fact Visualizations lets a member pick between two, and shows a fact's only one with nothing to pick", async ({ browser }) => {
+test("Fact Visualizations shows every visualization a fact has as a card to pick, its only one too", async ({ browser }) => {
   const { page } = await onAPhone(browser, "visuals", { hypium: 1 });
   await withExamples(page);
   await page.goto(drawPage());
@@ -85,9 +85,9 @@ test("Fact Visualizations lets a member pick between two, and shows a fact's onl
     await expect(page.getByText(/interpretation/i)).toHaveCount(0);
     await page.goto(drawPage(ownFact()));
     await expect(page.getByRole("heading", { name: /fact visualizations/i })).toBeVisible(SOON);
+    await expect(id(page, "ai-picture-gag"), "its only one is a card too").toHaveCount(1, SOON);
+    await expect(page.getByRole("button", { name: "Visualization 1" })).toHaveAttribute("aria-pressed", "true");
     await expect(page.locator(`main img[src*="${EXAMPLE}"]`)).toHaveCount(1, SOON);
-    await expect(id(page, "ai-picture-gag"), "nothing to press").toHaveCount(0);
-    await expect(page.getByText(/pick one/i)).toHaveCount(0);
   });
 });
 
@@ -203,22 +203,30 @@ test("the free way takes the choices with it in a browser that keeps nothing", a
   });
 });
 
-test("a friend's photo uploaded for an AI Image is not taken along, and no other is picked in its place", async ({ browser }) => {
-  const { page } = await onAPhone(browser, "friendphoto");
+test("a friend's photo uploaded for an AI Image comes along to the free way, is not asked for again, and is never kept with the member's photos", async ({ browser }) => {
+  const { page, email } = await onAPhone(browser, "friendphoto");
   await page.goto(photoPage(OTHER_FACT));
-  await upload(page, "mine.jpg");
-  await expect(save(page)).toBeEnabled(SOON);
+  const mine = await chooseNew(page, "mine.jpg");
   await page.goto(drawPage());
   await id(page, "ai-picture-who-someone").click();
   await id(page, "ai-picture-someone-name").fill("Robin");
+  await id(page, "ai-picture-someone-pronouns").selectOption("she/her");
   await upload(page, "robin.jpg");
-  await aMoment(page);
+  await onlyHyMissing(page);
+  const robin = sql(`SELECT m.object_path FROM upload_image_metadata m JOIN users u ON u.id = m.user_id WHERE u.email = :'email' AND m.purpose = 'friend';`, { email }).trim();
   await obligation("PI-28", async () => {
+    const sentAgain: string[] = [];
+    page.on("request", (q) => { if (q.method() === "POST" && /\/storage\/|photo-confirmation/.test(q.url())) sentAgain.push(q.url()); });
     await freeWay(page).click();
     await expect(page.getByRole("textbox", { name: /their name/i })).toHaveValue("Robin", SOON);
-    await page.waitForLoadState("networkidle");
-    await expect(chosenPhotos(page), "no photo is picked for them").toHaveCount(0);
-    await expect(save(page)).toBeDisabled();
+    await saveIt(page);
+    expect(sentAgain, "nothing is uploaded or confirmed a second time").toEqual([]);
+    expect(finishedOf(email)).toMatchObject([{ aiImageId: "", text: expect.stringContaining("Robin") as string }]);
+    expect(sql(`SELECT m.image_source->>'uploadKey' FROM overhypes m JOIN users u ON u.id = m.created_by_id WHERE u.email = :'email';`, { email }).trim(), "made on the friend's own photo").toBe(robin);
+    await page.goto(photoPage(OTHER_FACT));
+    const listed = page.locator('main button > img[src*="/objects/uploads/"]');
+    await expect(listed.first()).toBeVisible(SOON);
+    expect(await listed.evaluateAll((all) => all.map((i) => i.getAttribute("src"))), "only the member's own photo is listed").toEqual([mine]);
   });
 });
 
