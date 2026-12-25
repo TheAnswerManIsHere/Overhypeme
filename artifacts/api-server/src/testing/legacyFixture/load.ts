@@ -208,6 +208,8 @@ export async function loadFixtureRows(
     // 0248 again, whole: the old AI pictures no meme needs are left out, as on
     // a migrated database. Their files are never written, so nothing is queued.
     await client.query(migrationSql("0248_old_ai_pictures"));
+    // 0250 again, whole: an AI Image a loaded Overhype names is marked, as on a migrated database.
+    await client.query(migrationSql("0250_ai_image_used_in_overhype"));
     retiredFiles = new Set((await client.query<{ path: string }>(
       `DELETE FROM stored_file_deletions WHERE reason = 'old_ai_pictures' RETURNING path`)).rows.map((r) => r.path));
     rowCounts["user_ai_images"] = Number((await client.query<{ n: string }>(`SELECT count(*)::text AS n FROM user_ai_images`)).rows[0]!.n);

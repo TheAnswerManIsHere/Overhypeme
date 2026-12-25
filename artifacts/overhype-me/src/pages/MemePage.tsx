@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { ITEM_NOUN } from "@/lib/itemNoun";
 import { MissingItem, missingOf } from "@/components/MissingItem";
 import { pickVoiceLine } from "@/lib/voiceLines";
 import { useNoIndex } from "@/lib/useNoIndex";
@@ -101,7 +102,7 @@ export default function MemePage() {
       <Layout>
         <div className="max-w-xl mx-auto mt-20 p-8 bg-card border border-border rounded-[20px] text-center" data-testid="meme-private">
           <Lock className="w-16 h-16 text-muted-foreground mx-auto mb-4" />
-          <h2 className="text-3xl font-display uppercase mb-2">This Meme Is Private</h2>
+          <h2 className="text-3xl font-display uppercase mb-2">This Overhype Is Private</h2>
           <p className="text-muted-foreground mb-6">
             {user
               ? "Its creator has kept it to themselves."
@@ -124,7 +125,7 @@ export default function MemePage() {
     );
   }
 
-  if (error || !meme) return <MissingItem item="meme" missing={missingOf(error)} onRetry={() => void refetch()} />;
+  if (error || !meme) return <MissingItem item="Overhype" missing={missingOf(error)} onRetry={() => void refetch()} />;
 
   // The one decision both item pages render (plan PLAN_ITEM_PAGES.md). Its
   // maker is the signed-in account that made it, never a role: an admin who
@@ -166,7 +167,7 @@ export default function MemePage() {
       body: JSON.stringify({ isPublic: next }),
     });
     if (!ok) return;
-    toast(next ? { title: pickVoiceLine("madePublic", { noun: "meme" }) } : { title: "Your meme is private", description: CACHED_COPY_NOTICE });
+    toast(next ? { title: pickVoiceLine("madePublic", { noun: ITEM_NOUN.meme }) } : { title: "Your Overhype is private", description: CACHED_COPY_NOTICE });
     void relistItem(queryClient, "meme", slug);
   };
   const handleDelete = async () => {
@@ -175,7 +176,7 @@ export default function MemePage() {
     void queryClient.invalidateQueries({ queryKey: ["profile-my-memes"] });
     void queryClient.invalidateQueries({ queryKey: ["my-recently-deleted"] });
     if (factId) void queryClient.invalidateQueries({ queryKey: ["listFactMemes", factId] });
-    toast({ title: "Meme deleted", description: "You can restore it from Recently deleted in your Library." });
+    toast({ title: "Overhype deleted", description: "You can restore it from Recently deleted in your Library." });
     setLocation("/library?tab=deleted");
   };
 
@@ -195,7 +196,7 @@ export default function MemePage() {
         // beside it (David, UAT T1, Q6: 1); the picture's description carries it instead.
         picture={{
           src: meme.imageUrl,
-          alt: meme.factText || "Meme",
+          alt: meme.factText || "Overhype",
           onOpen: () => setFullOpen(true),
           overlay: meme.maxed ? <MaxedLabel className="absolute right-2 top-2" /> : undefined,
         }}
@@ -236,9 +237,9 @@ export default function MemePage() {
                     ? "Share it: anyone with the link can see it."
                     : "It's private, so its link opens for you alone. Make it public to share it."}
                 </span>,
-                ...(kind === "meme-on-photo" ? ["Overhype it to see this fact drawn as an AI picture."] : []),
+                ...(kind === "meme-on-photo" ? ["Overhype it to see this fact drawn by AI."] : []),
                 "Change who can see it, or delete it, below.",
-                <>It's kept in <Link href="/library?tab=memes" className="underline">Library → My Memes</Link>.</>,
+                <>It's kept in <Link href="/library?tab=memes" className="underline">your Library</Link>.</>,
               ],
               onDownload: () => askBefore(download),
               isPublic: meme.isPublic,
@@ -270,10 +271,10 @@ export default function MemePage() {
       <PictureModal
         open={fullOpen}
         onOpenChange={setFullOpen}
-        title={meme.maxed ? "This meme, maxed" : "This meme"}
-        description={meme.factText || "A meme"}
+        title={meme.maxed ? "This Overhype, maxed" : "This Overhype"}
+        description={meme.factText || "An Overhype"}
         src={fullUrl}
-        alt={meme.factText || "Meme"}
+        alt={meme.factText || "Overhype"}
         testId="meme-full-view"
       />
     </Layout>

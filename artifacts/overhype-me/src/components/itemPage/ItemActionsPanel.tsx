@@ -12,6 +12,7 @@ import { MakeYourOwnButton } from "@/components/loop/MakeYourOwnButton";
 import { VisibilityToggle } from "@/components/meme-builder/parts/VisibilityToggle";
 import type { VisibilityCopy } from "@/components/meme-builder/copy";
 import { DeleteConfirmDialog } from "@/components/ui/DeleteConfirmDialog";
+import { ITEM_NOUN } from "@/lib/itemNoun";
 import { MainButtons } from "@/components/layout/MainButtons";
 import type { ItemActions } from "./itemActions";
 
@@ -42,7 +43,7 @@ interface Props {
   onShare: () => void;
   /** The maker's "Make it public to share": the visibility change, nothing else. */
   onMakePublic: () => void;
-  onTurnIntoMeme?: () => void;
+  onTurnIntoOverhype?: () => void;
   /** "Overhype it"'s destination; null hides it (the meme's fact is not available). */
   overhypeItHref?: string | null;
   busy: boolean;
@@ -51,11 +52,19 @@ interface Props {
   retainedNotice?: ReactNode;
 }
 
-export function ItemActionsPanel({ prefix, actions, makeHref, onShare, onMakePublic, onTurnIntoMeme, overhypeItHref, busy, maker, retainedNotice }: Props) {
+export function ItemActionsPanel({ prefix, actions, makeHref, onShare, onMakePublic, onTurnIntoOverhype, overhypeItHref, busy, maker, retainedNotice }: Props) {
   const share = (primary: boolean) => (
     <Button variant={primary ? "primary" : "outline"} size="lg" className="w-full gap-2" onClick={onShare} data-testid={`${prefix}-share`}>
       <Share2 className="h-4 w-4" /> Share
     </Button>
+  );
+
+  const makePublic = (primary: boolean) => (
+    <PausedWhenReadOnly className="w-full">
+      <Button variant={primary ? "primary" : "outline"} size="lg" className="w-full gap-2" onClick={onMakePublic} disabled={busy} data-testid={`${prefix}-make-public`}>
+        <Globe className="h-4 w-4" /> Make it public to share
+      </Button>
+    </PausedWhenReadOnly>
   );
 
   let primary: ReactNode;
@@ -66,11 +75,12 @@ export function ItemActionsPanel({ prefix, actions, makeHref, onShare, onMakePub
       </p>
     );
   } else if (actions.primary === "share") primary = share(true);
-  else if (actions.primary === "make-public") {
+  else if (actions.primary === "make-public") primary = makePublic(true);
+  else if (actions.primary === "turn-into-overhype") {
     primary = (
       <PausedWhenReadOnly className="w-full">
-        <Button variant="primary" size="lg" className="w-full gap-2" onClick={onMakePublic} disabled={busy} data-testid={`${prefix}-make-public`}>
-          <Globe className="h-4 w-4" /> Make it public to share
+        <Button variant="primary" size="lg" className="w-full gap-2" onClick={onTurnIntoOverhype} data-testid={`${prefix}-turn-into-overhype`}>
+          <Wand2 className="h-4 w-4" /> Turn this into an Overhype
         </Button>
       </PausedWhenReadOnly>
     );
@@ -91,15 +101,8 @@ export function ItemActionsPanel({ prefix, actions, makeHref, onShare, onMakePub
 
   let next: ReactNode = null;
   if (actions.nextStep === "share") next = share(false);
-  else if (actions.nextStep === "turn-into-meme" && onTurnIntoMeme) {
-    next = (
-      <PausedWhenReadOnly className="w-full">
-        <Button variant="outline" size="lg" className="w-full gap-2" onClick={onTurnIntoMeme} data-testid={`${prefix}-turn-into-meme`}>
-          <Wand2 className="h-4 w-4" /> Turn this into a meme
-        </Button>
-      </PausedWhenReadOnly>
-    );
-  } else if (actions.nextStep === "overhype-it" && overhypeItHref) {
+  else if (actions.nextStep === "make-public") next = makePublic(false);
+  else if (actions.nextStep === "overhype-it" && overhypeItHref) {
     next = (
       <PausedWhenReadOnly className="w-full">
         <Link href={overhypeItHref} className={OUTLINE_LINK} data-testid={`${prefix}-overhype-it`}>
@@ -155,7 +158,7 @@ function MakerExtras({ prefix, busy, visibilitySwitch, whatNow, onDownload, isPu
         </button>
       </PausedWhenReadOnly>
       {/* The one delete confirmation (Phase 17, increment 4). */}
-      <DeleteConfirmDialog open={confirming} onOpenChange={setConfirming} kind={prefix} onConfirm={onDelete} />
+      <DeleteConfirmDialog open={confirming} onOpenChange={setConfirming} kind={prefix} noun={ITEM_NOUN[prefix]} onConfirm={onDelete} />
     </div>
   );
 }

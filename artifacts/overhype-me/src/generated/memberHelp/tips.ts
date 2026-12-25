@@ -29,14 +29,14 @@ export const MEMBER_TIPS: Record<string, MemberTip> = {
     "section": "who-can-see-my-overhype",
     "title": "Who can see my Overhype?"
   },
-  "overhypes#can-i-return-an-overhype-im-not-happy-with": {
-    "text": "If you're Legendary, yes: one redo each membership month. On your Overhype's page, or from its menu in My Overhypes, choose Return for 1 Hy. The 1 Hy goes back to your balance, and the Overhype stays in your Library with its links still working.",
+  "overhypes#can-i-return-an-ai-image-im-not-happy-with": {
+    "text": "If you're Legendary, yes: one redo each membership month. On your AI Image's page, or from its menu in My Overhypes in your Library, choose Return for 1 Hy. The 1 Hy goes back to your balance, and the AI Image stays in your Library with its links still working.",
     "page": "overhypes",
-    "section": "can-i-return-an-overhype-im-not-happy-with",
-    "title": "Can I return an Overhype I'm not happy with?"
+    "section": "can-i-return-an-ai-image-im-not-happy-with",
+    "title": "Can I return an AI Image I'm not happy with?"
   },
   "overhypes#what-is-max-it": {
-    "text": "If you're Legendary, Max it on your Overhype's page makes a sharper, larger version of it. Tap the picture to see it full screen, or download it: both give you the maxed version. Everywhere else keeps the usual size, so pages stay quick, with a Maxed label on it.",
+    "text": "If you're Legendary, Max it on your AI Image's page makes a sharper, larger version of it. Tap the picture to see it full screen, or download it: both give you the maxed version. Everywhere else keeps the usual size, so pages stay quick, with a Maxed label on it.",
     "page": "overhypes",
     "section": "what-is-max-it",
     "title": "What is \"Max it\"?"

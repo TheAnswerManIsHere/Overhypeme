@@ -264,7 +264,8 @@ pages to its end). The nav's suggestions and the results page both call it, so a
 suggestion never shows what results would not. It is **public-only for every
 caller**, owners and admins included: facts pass `factPublic()`, creators
 `publicPageShown()`, memes `publiclyListable`, Overhypes `overhypeListable()`
-(which adds the fact's `factPublic()`, as `artifacts/api-server/src/lib/creators.ts` does), and tags
+(which adds the fact's `factPublic()` and leaves out an AI Image once a finished
+Overhype has been made from it, `used_in_overhype_at`; as `artifacts/api-server/src/lib/creators.ts` does), and tags
 are those carried by at least one public fact — a total counts nothing its
 rows would not show. Memes and Overhypes match their fact's words only, never
 a saved caption or a subject's name (David, Q8 part 1). Order within a type,
@@ -325,7 +326,7 @@ balance after it and the account balance never moves). Per list:
 - **Creator pages** (`artifacts/api-server/src/lib/creators.ts`, `GET /creators/:handle/:kind?q=`):
   a public surface, so memes and Overhypes match their fact's words only, never
   the name of whoever they are about (Q8 part 1); facts their words and tags.
-  Each list keeps `publiclyListable` / `factPublic`; the filter only narrows.
+  Each list keeps `publiclyListable` / `overhypeListable` / `factPublic`; the filter only narrows.
 - **Activity** (`artifacts/api-server/src/routes/activity.ts`): exactly the words each card
   shows, as the one formatter words them (`artifacts/api-server/src/lib/activityFormat.ts`, `activityWords`): its
   label, text, excerpt and details. The retired kinds (a member's own just-done actions)

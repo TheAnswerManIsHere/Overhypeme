@@ -7,6 +7,7 @@
  * user activation, and an `await` uses that window up, so the copy and links
  * arrive as props, already loaded.
  */
+import { ITEM_NOUN } from "@/lib/itemNoun";
 import { pickVoiceLine } from "@/lib/voiceLines";
 import { withShareMarker } from "@/lib/shareMarker";
 import { Fragment, useRef, useState, type ReactNode } from "react";
@@ -50,7 +51,7 @@ export interface ShareOptionsProps {
 /** The email button names what it sends (David, 2026-12-10: "Send {thing being sent}"). */
 export function sendLabel(item: ShareItem | null): string {
   if (!item) return "Send invite";
-  return item.kind === "overhype" ? "Send Overhype" : item.kind === "meme" ? "Send meme" : "Send fact";
+  return `Send ${item.kind === "fact" ? "fact" : ITEM_NOUN[item.kind]}`;
 }
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;

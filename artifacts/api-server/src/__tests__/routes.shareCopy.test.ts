@@ -255,14 +255,14 @@ describe("GET /api/share-copy/:memeId/email", () => {
 
     assert.equal(res.status, 200);
     assert.equal(res.body.platform, "email");
-    assert.equal(res.body.subject, "A meme of David on overhype.me");
+    assert.equal(res.body.subject, "An Overhype of David on overhype.me");
     assert.ok(res.body.body.startsWith("David thought you"));
     assert.ok(res.body.body.includes(`https://overhype.me/m/${slug}`));
     assert.ok(res.body.body.includes("legends are made up"));
     assert.match(res.body.intentUrl, /^mailto:\?/);
     // mailto: bodies must use %20, not + — Outlook renders the + literally.
     assert.doesNotMatch(res.body.intentUrl, /\+/);
-    assert.match(res.body.intentUrl, /subject=A%20meme%20of%20David/);
+    assert.match(res.body.intentUrl, /subject=An%20Overhype%20of%20David/);
   });
 });
 

@@ -18,7 +18,7 @@ The steps, in order:
 
 If AI can't draw a fact yet, the builder says so and starts on your own photo instead.
 
-If you leave before you add the words, your AI Image waits in your Library. Open it and choose **Turn this into a meme** to finish: that costs no more Hy.
+If you leave before you add the words, your AI Image waits in your Library. Open it and choose **Turn this into an Overhype** to finish: that costs no more Hy.
 
 ## Can I Overhype a friend or my pet?
 
@@ -64,44 +64,48 @@ New AI Images are private: only you can see one, and its link won't open for any
 
 You can make an AI Image public from its page or from your Library. Making it private again is a Legendary feature. AI Images made before December 2026 may already be public; each one's page shows who can see it.
 
+Once you've made a public AI Image into an Overhype, the picture no longer shows on your public page or in search. Its own link still works, and it stays in your Library.
+
 Who can see your finished Overhype is a separate choice, made when you add the words: see [Making memes](https://overhype.me/help/making-memes).
 
-## What can I do on an Overhype's page?
+## What can I do on an AI Image's page?
 
-On your own Overhype you'll see **Share** (or **Make it public to share** while it's private), **Turn this into a meme**, **Download**, the public or private switch, **Max it** (see *What is "Max it"?* below), **Return for 1 Hy** when your monthly redo can take it, **Something wrong with this picture?**, and last **Delete**. The switch, Max it and Return each have a question-mark button beside them that opens their help. Private, Max it and Return come with Legendary: without it, they're shown greyed out, and tapping one opens the Legendary offer for it. Tap the picture to see it full screen. Deleted Overhypes go to **Recently Deleted** in your Library.
+On your own AI Image you'll see **Turn this into an Overhype**, which adds the words and is free, then **Share** (or **Make it public to share** while it's private), **Download**, the public or private switch, **Max it** (see *What is "Max it"?* below), **Return for 1 Hy** when your monthly redo can take it, **Something wrong with this picture?**, and last **Delete**. The switch, Max it and Return each have a question-mark button beside them that opens their help. Private, Max it and Return come with Legendary: without it, they're shown greyed out, and tapping one opens the Legendary offer for it. Tap the picture to see it full screen. Deleted AI Images go to **Recently Deleted** in your Library.
 
 On a phone or tablet, sharing starts with **Send the link** and **Share the picture**. Each opens your phone's own list of apps. A picture goes out without its link. On a computer you get **Copy link**, a button for each network, and a download. Anyone can share a public one or download it there, signed in or not.
 
-On someone else's Overhype, **Make your own** starts one of your own from the same fact.
+On someone else's AI Image, **Make your own** starts an Overhype of your own from the same fact.
 
-## Can I return an Overhype I'm not happy with?
+For the page of a finished Overhype, see [Making memes](https://overhype.me/help/making-memes).
 
-If you're Legendary, yes: one redo each membership month. On your Overhype's page, or from its menu in **My Overhypes**, choose **Return for 1 Hy**. The 1 Hy goes back to your balance, and the Overhype stays in your Library with its links still working.
+## Can I return an AI Image I'm not happy with?
 
-The redo works on an Overhype made in your current membership month, which runs from the day of the month you became Legendary. If you've used it, the page shows the date the next one arrives, and your [profile](https://overhype.me/profile) shows whether this month's is still available.
+If you're Legendary, yes: one redo each membership month. On your AI Image's page, or from its menu in **My Overhypes** in your Library, choose **Return for 1 Hy**. The 1 Hy goes back to your balance, and the AI Image stays in your Library with its links still working.
+
+The redo works on an AI Image made in your current membership month, which runs from the day of the month you became Legendary. If you've used it, the page shows the date the next one arrives, and your [profile](https://overhype.me/profile) shows whether this month's is still available.
 
 ## What is "Max it"?
 
-If you're Legendary, **Max it** on your Overhype's page makes a sharper, larger version of it. Tap the picture to see it full screen, or download it: both give you the maxed version. Everywhere else keeps the usual size, so pages stay quick, with a **Maxed** label on it.
+If you're Legendary, **Max it** on your AI Image's page makes a sharper, larger version of it. Tap the picture to see it full screen, or download it: both give you the maxed version. Everywhere else keeps the usual size, so pages stay quick, with a **Maxed** label on it.
 
-You can max each of your Overhypes once, within a monthly allowance that the page shows beside the button (your month runs from the day of the month you became Legendary). There's no way back to the smaller version afterwards, so download it first if you want to keep it. Maxing usually takes under a minute; you can leave the page and it carries on. If it fails, nothing changes and it doesn't count, so you can try again. Pictures you've already maxed stay maxed if your membership ends.
+You can max each of your AI Images once, within a monthly allowance that the page shows beside the button (your month runs from the day of the month you became Legendary). There's no way back to the smaller version afterwards, so download it first if you want to keep it. Maxing usually takes under a minute; you can leave the page and it carries on. If it fails, nothing changes and it doesn't count, so you can try again. Pictures you've already maxed stay maxed if your membership ends.
 
-**Max it** is on your own memes' pages too. It never enlarges the finished meme: it maxes the picture the meme was made from (your Overhype, or your photo, your profile photo included), then redraws the meme from the larger picture with the same words, framing and marks. Every meme of yours from that picture gets a larger full-screen view and download, earlier and later ones alike, for free; the picture itself counts once against your allowance, whichever page you maxed it from. Your photo itself is kept as it is.
+**Max it** is on your own Overhypes' pages too. It never enlarges the finished Overhype: it maxes the picture the Overhype was made from (your AI Image, or your photo, your profile photo included), then redraws the Overhype from the larger picture with the same words, framing and marks. Every Overhype of yours from that picture gets a larger full-screen view and download, earlier and later ones alike, for free; the picture itself counts once against your allowance, whichever page you maxed it from. Your photo itself is kept as it is.
 
-Some pictures don't need it. A picture under 512 pixels on its shorter side is too small to max. One already 3,000 pixels or more on its shorter side doesn't need it, though you can choose **Max it anyway**; at 24 megapixels or more there's no override. Nothing Max it makes is ever larger than 36 megapixels. A meme made from a very wide photo, a long strip, can't be made any larger, because the photo's enlargement still doesn't fill the meme's frame: its page says it's already as large as its picture allows, and no Max it is used.
+Some pictures don't need it. A picture under 512 pixels on its shorter side is too small to max. One already 3,000 pixels or more on its shorter side doesn't need it, though you can choose **Max it anyway**; at 24 megapixels or more there's no override. Nothing Max it makes is ever larger than 36 megapixels. An Overhype made from a very wide photo, a long strip, can't be made any larger, because the photo's enlargement still doesn't fill the Overhype's frame: its page says it's already as large as its picture allows, and no Max it is used.
 
 ## Something's wrong with my picture
 
 What happens depends on what went wrong:
 
 - **It never arrived.** If drawing fails, the Hy it used comes back to you automatically. You don't need to do anything.
-- **It arrived, but it's broken.** The subject is missing, or the picture is badly corrupted: choose **Something wrong with this picture?** on your Overhype's page. It opens the contact form with your Overhype's link filled in. We look at it, and if the picture is unusable we add 1 Hy back to your balance.
-- **It's fine, you just don't like it.** That's what the Legendary monthly redo is for: see *Can I return an Overhype I'm not happy with?* above.
+- **It arrived, but it's broken.** The subject is missing, or the picture is badly corrupted: choose **Something wrong with this picture?** on your AI Image's page. It opens the contact form with your AI Image's link filled in. We look at it, and if the picture is unusable we add 1 Hy back to your balance.
+- **It's fine, you just don't like it.** That's what the Legendary monthly redo is for: see *Can I return an AI Image I'm not happy with?* above.
 
-## What happens to my Overhype if its fact is taken off the site?
+## What happens to my AI Image if its fact is taken off the site?
 
-It stays yours. You can still open it from **My Overhypes**, download it and delete it, and only you can see it while the fact is off. You can't share it, make it public or turn it into a meme until the fact comes back, and then it goes back to who could see it before.
+It stays yours. You can still open it from **My Overhypes** in your Library, download it and delete it, and only you can see it while the fact is off. You can't share it, make it public or turn it into an Overhype until the fact comes back, and then it goes back to who could see it before.
 
-## Do I get my Hypium back if my Overhype is removed?
+## Do I get my Hypium back if my AI Image is removed?
 
-Yes, if we remove the picture itself, for example after a report or a copyright complaint: the 1 Hy it cost comes back to your balance, once, and your Hypium history shows it. If an Overhype is only being looked at, nothing is taken yet. Deleting an Overhype yourself doesn't return its Hypium.
+Yes, if we remove the picture itself, for example after a report or a copyright complaint: the 1 Hy it cost comes back to your balance, once, and your Hypium history shows it. If an AI Image is only being looked at, nothing is taken yet. Deleting an AI Image yourself doesn't return its Hypium.

@@ -39,8 +39,9 @@ const choose = (label: RegExp) => fireEvent.click(screen.getByLabelText(label));
 
 describe("ReportControl", () => {
   it("names what it reports to assistive technology", () => {
-    render(<ReportControl kind="overhype" targetKey="o1" />);
-    expect(screen.getByRole("button", { name: "Report this Overhype" })).toBeTruthy();
+    render(<><ReportControl kind="overhype" targetKey="o1" /><ReportControl kind="meme" targetKey="m1" /></>);
+    expect(screen.getByTestId("report-overhype").getAttribute("aria-label")).toBe("Report this AI Image");
+    expect(screen.getByTestId("report-meme").getAttribute("aria-label")).toBe("Report this Overhype");
   });
 
   it("signed out: only the legal categories, and a legal choice continues to the fuller form with the item and category", () => {
@@ -90,7 +91,7 @@ describe("ReportControl", () => {
     openWindow();
     choose(/Harassment or hate/);
     fireEvent.click(screen.getByTestId("report-send"));
-    await screen.findByText(/already reported this meme/);
+    await screen.findByText(/already reported this Overhype/);
   });
 
   it("rate-limited and failed keep the form and say why", async () => {

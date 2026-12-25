@@ -491,7 +491,7 @@
         "artifacts/api-server/src/routes/memes.ts#POST /memes"
       ]
     },
-    "help/making-memes.md#What can I do on a meme's page?": {
+    "help/making-memes.md#What can I do on an Overhype's page?": {
       "covers": [
         "artifacts/overhype-me/src/components/itemPage/itemActions.ts",
         "artifacts/overhype-me/src/components/itemPage/ItemActionsPanel.tsx",
@@ -558,7 +558,7 @@
         "lib/api-zod/src/maxIt.ts"
       ]
     },
-    "help/overhypes.md#Can I return an Overhype I'm not happy with?": {
+    "help/overhypes.md#Can I return an AI Image I'm not happy with?": {
       "covers": [
         "artifacts/overhype-me/src/components/ai-picture/OverhypeRedo.tsx",
         "artifacts/api-server/src/lib/credits/redo.ts",
@@ -567,7 +567,7 @@
         "artifacts/overhype-me/src/components/library/OwnerItemTile.tsx"
       ]
     },
-    "help/overhypes.md#Do I get my Hypium back if my Overhype is removed?": {
+    "help/overhypes.md#Do I get my Hypium back if my AI Image is removed?": {
       "covers": [
         "artifacts/api-server/src/lib/memberPictures/removalReturn.ts",
         "artifacts/api-server/src/lib/credits/pictures.ts#returnRemovedPictureCredit",
@@ -599,7 +599,7 @@
         "artifacts/api-server/src/routes/memberPictures.ts#GET /facts/:factId/picture-options"
       ]
     },
-    "help/overhypes.md#What can I do on an Overhype's page?": {
+    "help/overhypes.md#What can I do on an AI Image's page?": {
       "covers": [
         "artifacts/overhype-me/src/pages/OverhypePage.tsx",
         "artifacts/overhype-me/src/components/itemPage/itemActions.ts",
@@ -619,7 +619,7 @@
         "lib/api-zod/src/launchCatalogue.ts#LAUNCH_OFFER_VALUES"
       ]
     },
-    "help/overhypes.md#What happens to my Overhype if its fact is taken off the site?": {
+    "help/overhypes.md#What happens to my AI Image if its fact is taken off the site?": {
       "covers": [
         "artifacts/api-server/src/routes/overhypes.ts#GET /overhypes/:slug",
         "artifacts/api-server/src/routes/overhypes.ts#PATCH /overhypes/:slug/visibility",
