@@ -332,6 +332,7 @@ export const LEGACY_FIXTURE_ALLOWLIST: readonly TableClassification[] = [
     memberReferenceCleanupError: "drop",
     memberWatermark: "drop",
     memberDeliveredAt: "drop",
+    memberLookClaimedAt: "drop",
     memberDeliveredPublic: "drop",
     memberArrivalReportId: "drop",
     memberPacing: "drop",
@@ -523,7 +524,7 @@ export const LEGACY_FIXTURE_ALLOWLIST: readonly TableClassification[] = [
     attemptId: "drop", gagId: "drop", lookStyleId: "drop",
     // 0177: an AI Image's permalink and visibility; is_public takes its default (private).
     permalinkSlug: "drop", isPublic: "drop", markedPath: "drop",
-    reactionTotal: "drop", usedInOverhypeAt: "drop", reactionCounts: "drop",
+    reactionTotal: "drop", usedInOverhypeAt: "drop", reactionCounts: "drop", boxes: "drop",
   }),
   include(s.commentsTable, {
     id: "keep", factId: "ref:facts", authorId: "map-user", text: "prose", status: "keep",

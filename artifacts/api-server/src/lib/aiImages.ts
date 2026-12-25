@@ -2,6 +2,7 @@
  * @purpose An AI Image read by its permalink (plan docs/plans/PLAN_PHASE7_OVERHYPES.md §2): a member's finished picture (`user_ai_images`, `image_type = 'member_picture'`) with its slug, audience, fact, shape and the name it was drawn with. Who may see it is the Overhype rule exactly (`itemAccess`, lib/overhypeVisibility.ts): public to everyone; a private one to its owner and admins. A deleted one is not found; one whose fact is not live is its owner's alone (`retained`) and not found to anyone else. The one lookup the page, image, share-copy and preview routes share.
  * @subsystem studio
  */
+import type { PictureBox } from "@workspace/api-zod";
 import { isSomeoneSubject } from "./imagePrompt/likenessRule";
 import { factOffSql, rowRestricted, type FactOff } from "./reports/restrictions";
 import type { Request } from "express";
@@ -66,6 +67,8 @@ export interface AiImageRecord {
   factReading: { template: string; name: string; pronouns: string } | null;
   /** Drawn of someone else (the attempt's stored subject): kept out of search engines (plan PLAN_FRIEND_PHOTO_PROTECTIONS.md, intent 7). */
   someone: boolean;
+  /** Where its heads and bubbles are (migration 0256), for its owner's caption; null when that is not known. */
+  boxes: PictureBox[] | null;
 }
 
 /** A picture's shape, from the attempt's stored aspect: portrait unless it says landscape or square. */
@@ -103,7 +106,7 @@ async function loadAiImageWhere(which: SQL): Promise<AiImageRecord | null> {
   const [row] = await db
     .select({
       id: a.id, slug: a.permalinkSlug, ownerId: a.userId, isPublic: a.isPublic, isLive: liveContent(a), restricted: rowRestricted("ai_image"),
-      factId: a.factId, storagePath: a.storagePath, markedPath: a.markedPath, createdAt: a.createdAt, reactionCounts: a.reactionCounts,
+      factId: a.factId, storagePath: a.storagePath, markedPath: a.markedPath, boxes: a.boxes, createdAt: a.createdAt, reactionCounts: a.reactionCounts,
       factOff: factOffSql(), factTemplate: factsTable.text, factCanonical: factsTable.canonicalText,
       renderControls: imagePromptAttemptsTable.renderControls,
       memberSubject: imagePromptAttemptsTable.memberSubject,
@@ -131,6 +134,7 @@ async function loadAiImageWhere(which: SQL): Promise<AiImageRecord | null> {
     factText: factReading ? renderPersonalized(factReading.template, factReading.name, factReading.pronouns) : (row.factCanonical ?? template),
     factReading,
     someone: isSomeoneSubject(row.memberSubject),
+    boxes: row.boxes,
   };
 }
 

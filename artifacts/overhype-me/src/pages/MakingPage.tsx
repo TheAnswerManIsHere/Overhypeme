@@ -31,7 +31,7 @@ const OverhypeBuilderWizard = lazyWithRetry(() => loadOverhype().then(m => ({ de
 /** What a builder opens with from its maker's own usable picture of this fact; null when it is not one. */
 function openingOn(read: AiImageView | "private" | null | undefined, factId: number): OpeningPicture | null {
   if (!read || read === "private" || !read.isOwner || read.factId !== factId || read.factOff || !read.aiImageId) return null;
-  return { aiImageId: read.aiImageId, imageUrl: read.imageUrl, aspectRatio: read.aspectRatio, caption: read.drawnAs ?? null };
+  return { aiImageId: read.aiImageId, imageUrl: read.imageUrl, aspectRatio: read.aspectRatio, caption: read.drawnAs ?? null, boxes: read.boxes ?? null };
 }
 
 export default function MakingPage() {

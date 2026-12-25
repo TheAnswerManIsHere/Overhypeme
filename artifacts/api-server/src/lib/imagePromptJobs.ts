@@ -28,6 +28,7 @@
  * surface it to the user.
  */
 
+import type { PictureBox } from "@workspace/api-zod";
 import { eq } from "drizzle-orm";
 import {
   db,

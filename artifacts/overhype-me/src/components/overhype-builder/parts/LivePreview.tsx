@@ -45,6 +45,12 @@ interface Props {
   madeWithAi?: boolean;
   /** The picture it has loaded and is drawing, or null: how far that one overhangs the canvas is what dragging can move. */
   onPicture?: (size: { w: number; h: number } | null) => void;
+  /** Whether that picture could not be loaded. */
+  onPictureFailed?: (failed: boolean) => void;
+  /** Raised to ask for a picture that could not be loaded again. */
+  pictureTry?: number;
+  /** Where the words go is still being worked out: they are not drawn until it is. */
+  captionWaiting?: boolean;
 }
 
 /**
@@ -74,6 +80,9 @@ export function LivePreview({
   includeWatermark = true,
   madeWithAi = false,
   onPicture,
+  onPictureFailed,
+  pictureTry = 0,
+  captionWaiting = false,
 }: Props) {
   const internalCanvasRef = useRef<HTMLCanvasElement>(null);
   const canvasRef = externalCanvasRef ?? internalCanvasRef;
@@ -87,7 +96,8 @@ export function LivePreview({
   const { status: watermarkStatus } = useCaptionFont(WATERMARK_FONT_ID);
 
   // Cached by URL so redraws do not reload it.
-  const bgImage = useLoadedImage(backgroundUrl);
+  const { image: bgImage, failed } = useLoadedImage(backgroundUrl, pictureTry);
+  useEffect(() => { onPictureFailed?.(failed); }, [failed, onPictureFailed]);
   useEffect(() => { onPicture?.(bgImage ? { w: bgImage.width, h: bgImage.height } : null); }, [bgImage, onPicture]);
 
   useEffect(() => {
@@ -109,7 +119,7 @@ export function LivePreview({
       // caption never jumps to clear the mark, and the mark is never drawn in a
       // fallback face. A failed face still shows the caption (#872).
       const markFaceSettled = watermarkStatus !== "loading";
-      const captionReady = fontStatus === "ready" && (!madeWithAi || markFaceSettled);
+      const captionReady = !captionWaiting && fontStatus === "ready" && (!madeWithAi || markFaceSettled);
       drawOverhype(ctx, {
         image: bgImage,
         drawImage: (image, x, y, w, h) => ctx.drawImage(image, x, y, w, h),
@@ -143,6 +153,7 @@ export function LivePreview({
     framingOffset?.y,
     includeWatermark,
     madeWithAi,
+    captionWaiting,
   ]);
 
   return (
@@ -161,17 +172,19 @@ export function LivePreview({
 }
 
 /** An image loaded once per URL, so redraws never recreate it (which would re-fire `onload` and flicker). */
-function useLoadedImage(url: string | null): HTMLImageElement | null {
+function useLoadedImage(url: string | null, attempt: number): { image: HTMLImageElement | null; failed: boolean } {
   const [image, setImage] = useState<HTMLImageElement | null>(null);
+  const [failed, setFailed] = useState(false);
   useEffect(() => {
+    setFailed(false);
     if (!url) { setImage(null); return; }
     let cancelled = false;
     const img = new Image();
     img.crossOrigin = "anonymous";
     img.onload = () => { if (!cancelled) setImage(img); };
-    img.onerror = () => { if (!cancelled) setImage(null); };
+    img.onerror = () => { if (!cancelled) { setImage(null); setFailed(true); } };
     img.src = url;
     return () => { cancelled = true; };
-  }, [url]);
-  return image;
+  }, [url, attempt]);
+  return { image, failed };
 }
