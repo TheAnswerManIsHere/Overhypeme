@@ -31,6 +31,7 @@ export type UpgradeModalContext =
   | "max-it-overhype"
   | "max-it-meme"
   | "look-overhype"
+  | "outfit-overhype"
   | "watermark-meme"
   | "watermark-overhype"
   | "meme-limit"
@@ -42,6 +43,8 @@ interface Props {
   context: UpgradeModalContext;
   /** Optional override for the headline. Defaults to the context's own. */
   headline?: string;
+  /** The place to come back to, where the control pressed is one of many: its `data-spot`. Defaults to the context's own. */
+  spot?: string;
 }
 
 /**
@@ -50,9 +53,9 @@ interface Props {
  */
 export const upgradeNavigation = pageNavigation;
 
-function navigateToUpgrade(context: UpgradeModalContext) {
+function navigateToUpgrade(context: UpgradeModalContext, at?: string) {
   leaveWithWork(() => {
-    const spot = SPOTS[context];
+    const spot = at ?? SPOTS[context];
     if (spot) noteSpot(spot);
     upgradeNavigation.go(pricingHrefHere());
   });
@@ -82,6 +85,8 @@ export const UPGRADE_OFFERS: Readonly<Record<UpgradeModalContext, Offer>> = {
   "max-it-meme": { headline: "Go Legendary to max your Overhypes.", unlock: "maxIt" },
   // A members-only look (Phase 17 plan 3, L5): the picker passes a headline naming the look (`lookOfferHeadline`).
   "look-overhype": { headline: "Go Legendary to make Overhypes in every look.", unlock: "looks" },
+  // An outfit (Issue #2281): the step passes a headline naming the one pressed (`outfitOfferHeadline`).
+  "outfit-overhype": { headline: "Go Legendary to wear any of our outfits.", unlock: "outfits" },
   "watermark-meme": { headline: "Go Legendary to make Overhypes without the watermark.", unlock: "watermark" },
   "watermark-overhype": { headline: "Go Legendary to make Overhypes without the watermark.", unlock: "watermark" },
   "meme-limit": { headline: "Go Legendary to save more Overhypes today.", unlock: "memeLimit" },
@@ -97,6 +102,11 @@ export function lookOfferHeadline(lookLabel: string): string {
   return `Go Legendary to make Overhypes in ${lookLabel}.`;
 }
 
+/** The headline of the offer a locked outfit opens: it names the outfit (Issue #2281). */
+export function outfitOfferHeadline(outfitLabel: string): string {
+  return `Go Legendary to wear the ${outfitLabel}.`;
+}
+
 /** The offer's perk lines: the one being unlocked first, then credits and the rest of the pricing list. */
 export function offerPerkLines(context: UpgradeModalContext): string[] {
   const { unlock } = UPGRADE_OFFERS[context];
@@ -104,18 +114,28 @@ export function offerPerkLines(context: UpgradeModalContext): string[] {
   return [lead, LEGENDARY_CREDITS_PERK, ...LEGENDARY_PERKS.filter((perk) => perk !== lead)];
 }
 
-export function UnifiedUpgradeModal({ open, onClose, context, headline }: Props) {
+export function UnifiedUpgradeModal({ open, onClose, context, headline, spot }: Props) {
   const title = headline ?? UPGRADE_OFFERS[context].headline;
   const [lead, ...rest] = offerPerkLines(context);
 
   const handleUpgrade = () => {
     // MBFO-5 WIRE-UP: replace with Stripe Embedded Checkout in-modal.
-    navigateToUpgrade(context);
+    navigateToUpgrade(context, spot);
   };
 
   return (
     <Dialog open={open} onOpenChange={(next) => { if (!next) onClose(); }}>
-      <DialogContent data-testid="unified-upgrade-modal">
+      {/* The perks scroll on a short screen; the two buttons are always in view. */}
+      <DialogContent
+        scrolls
+        data-testid="unified-upgrade-modal"
+        foot={(
+          <div className="flex flex-col gap-2 p-6 pt-2">
+            <Button type="button" onClick={handleUpgrade} data-testid="unified-upgrade-cta">Go Legendary</Button>
+            <Button type="button" variant="ghost" onClick={onClose}>Not now</Button>
+          </div>
+        )}
+      >
         <DialogHeader>
           <div className="flex items-center justify-center gap-2 text-[#ff6b35]">
             <Crown className="w-6 h-6" aria-hidden="true" />
@@ -141,19 +161,6 @@ export function UnifiedUpgradeModal({ open, onClose, context, headline }: Props)
             </li>
           ))}
         </ul>
-
-        <div className="flex flex-col gap-2 pt-2">
-          <Button
-            type="button"
-            onClick={handleUpgrade}
-            data-testid="unified-upgrade-cta"
-          >
-            Go Legendary
-          </Button>
-          <Button type="button" variant="ghost" onClick={onClose}>
-            Not now
-          </Button>
-        </div>
       </DialogContent>
     </Dialog>
   );

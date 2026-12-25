@@ -32,7 +32,8 @@ import { engineFamilyOf, liveRecipeVersionIdForFamily } from "./imagePrompt/reci
 import { currentEnginePacing } from "./memberPictures/pacing";
 import { assertCanSpendPicture, lockAccountForSpend, pictureFunding, pictureHasLedgerRow, spendPictureCredit } from "./credits/pictures";
 import { withCostContext } from "./costLedger/context";
-import { lookIsMembersOnly, StyledLookRefusedError } from "./memberPictures/looks";
+import { lookIsMembersOnly, styledLookRefused } from "./memberPictures/looks";
+import { mayUseMembersOnly, outfitRefused } from "./memberPictures/membersOnly";
 import { lotIsFree } from "./credits/ledger";
 import type { FrozenOutfit } from "./imagePrompt/outfitRule";
 
@@ -40,7 +41,7 @@ import type { FrozenOutfit } from "./imagePrompt/outfitRule";
 export type RenderControlsWithRefs = RenderControls & {
   styleId?: string | null;
   referenceImageUrl?: string | null;
-  /** PROTOTYPE (#2281): the outfit the star wears, frozen at queue time. Absent when none was chosen. */
+  /** The outfit the star wears, frozen at queue time. Absent when none was chosen. */
   outfit?: FrozenOutfit;
   /** The look, resolved once and frozen at queue time (`styleResolution.ts`); the worker reads it, never the look's row. */
   resolvedRenderStyle?: ResolvedRenderStyleSnapshot;
@@ -144,6 +145,8 @@ export interface BuildImagePromptAttemptArgs {
      * a members-only look is then admitted only on the free Hy (L1).
      */
     styledLooks?: boolean;
+    /** The same for `virtual_outfits`: absent, an outfit is admitted only on the free Hy (Issue #2281). */
+    virtualOutfits?: boolean;
   };
 }
 
@@ -319,14 +322,13 @@ export async function buildAndEnqueueImagePromptAttempt(
   const promptJob = { queue: IMAGE_PROMPT_QUEUE, payload: { attemptId: attempt!.id }, dedupeKey: promptJobDedupeKey(attempt!.id) };
   if (member) {
     const lotId = await spendPictureCredit(args.userId!, attempt!.id, tx);
-    // Members-only looks (Phase 17 plan 3, L1; Q80: 3): decided here, under the account lock, on the kind of
-    // lot this spend actually drew. Without `styled_looks`, a members-only look is admitted only when the
+    // Members-only looks (Phase 17 plan 3, L1; Q80: 3) and outfits (Issue #2281): decided here, under the account lock, on the kind of
+    // lot this spend actually drew. Without its entitlement, either is admitted only when the
     // spend drew the member's free Hy; a bought, granted or redo Hy is refused, and the whole admission
     // (attempt, job, spend) rolls back with it. So two requests cannot both ride one free Hy.
-    if (!member.styledLooks && resolvedRenderStyle.selection === "selected"
-      && await lookIsMembersOnly(resolvedRenderStyle.styleId, tx) && !(await lotIsFree(lotId, tx))) {
-      throw new StyledLookRefusedError(resolvedRenderStyle.styleId ?? "");
-    }
+    const look = resolvedRenderStyle.selection === "selected" && !member.styledLooks && await lookIsMembersOnly(resolvedRenderStyle.styleId, tx);
+    const outfit = !!(args.renderControls as RenderControlsWithRefs | null | undefined)?.outfit && !member.virtualOutfits;
+    if ((look || outfit) && !mayUseMembersOnly(false, await lotIsFree(lotId, tx))) throw look ? styledLookRefused() : outfitRefused();
     const funding = await pictureFunding(lotId, tx);
     await withCostContext({ kind: "member_picture", initiator: "member", funding }, () => enqueueJob(promptJob, tx));
   } else {

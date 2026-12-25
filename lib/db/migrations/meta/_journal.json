@@ -1765,6 +1765,13 @@
       "when": 1794125800000,
       "tag": "0251_reel_takes",
       "breakpoints": true
+    },
+    {
+      "idx": 252,
+      "version": "7",
+      "when": 1794212200000,
+      "tag": "0252_virtual_outfits",
+      "breakpoints": true
     }
   ]
 }

@@ -24,7 +24,7 @@ export function useReturnSpot(ready: boolean): void {
       frame = 0;
       const place = document.querySelector(`[data-spot="${CSS.escape(spot)}"]`);
       if (!place) return;
-      place.scrollIntoView({ block: "center", behavior: "instant" as ScrollBehavior });
+      place.scrollIntoView({ block: "center", inline: "center", behavior: "instant" as ScrollBehavior });
       // Found: what is above it may still change its place for a moment, and then it is left alone.
       settle ??= setTimeout(stop, SETTLE_MS);
     };

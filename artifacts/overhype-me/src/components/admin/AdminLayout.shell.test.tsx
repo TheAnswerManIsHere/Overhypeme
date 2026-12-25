@@ -47,6 +47,28 @@ const sidebar = () => screen.getByTitle(/(Collapse|Expand) sidebar/).closest("as
 const entries = (menu: HTMLElement) => within(menu).getAllByRole("link");
 const labels = (menu: HTMLElement) => entries(menu).map((a) => a.querySelector("span.flex-1")?.textContent);
 
+describe("the page's own scroll", () => {
+  it("takes keyboard focus while it scrolls and nothing in it does, and not otherwise", async () => {
+    // jsdom lays nothing out, so the pane is given a page taller than itself.
+    const height = vi.spyOn(HTMLElement.prototype, "scrollHeight", "get").mockReturnValue(900);
+    try {
+      open();
+      const pane = screen.getByText("the page").parentElement!;
+      expect(pane.getAttribute("tabindex")).toBe("0");
+      const button = document.createElement("button");
+      pane.append(button);
+      await waitFor(() => expect(pane.getAttribute("tabindex")).toBeNull());
+      button.remove();
+      await waitFor(() => expect(pane.getAttribute("tabindex")).toBe("0"));
+      height.mockReturnValue(0);
+      pane.append(document.createElement("p"));
+      await waitFor(() => expect(pane.getAttribute("tabindex")).toBeNull());
+    } finally {
+      height.mockRestore();
+    }
+  });
+});
+
 describe("the admin menu", () => {
   it("lists every screen in its order and lights the open one alone", () => {
     open("/admin/facts");

@@ -73,7 +73,7 @@ describe("Pricing — offers come from the catalogue", () => {
     expect(screen.getByTestId("pricing-offer-legendary-terms").textContent).toBe("Billed monthly. Cancel any time.");
     expect(within(card("legendary")).getByText("Recommended")).toBeTruthy();
     // Perks first, then the Hy: 20 Hy is two packs' $5.98, so $4.99 saves 17%.
-    expect(card("legendary").textContent).toContain("Every look, no watermark, no ads, private Overhypes. 20 Hy every month — twice a pack. One redo each membership month. Save 17% on included Hy versus packs. Hy never expire.");
+    expect(card("legendary").textContent).toContain("Every look and outfit, no watermark, no ads, private Overhypes. 20 Hy every month — twice a pack. One redo each membership month. Save 17% on included Hy versus packs. Hy never expire.");
 
     fireEvent.click(screen.getByTestId("pricing-interval-year"));
     expect(screen.getByTestId("pricing-offer-legendary-price").textContent).toBe("$39.99/yr");

@@ -1,10 +1,10 @@
 /**
- * @purpose PROTOTYPE (Issue #2281; plan PLAN_VIRTUAL_OUTFITS.md): the outfits we designed that the star of an Overhype can wear. The server's one list, which of them a photo can wear, and the wording that puts one on. A request names an outfit by id only; what is drawn from it is frozen on the picture's render controls (`FrozenOutfit`), so every later step reads it there. Never offered on a published deployment.
+ * @purpose The outfits we designed that the star of an Overhype can wear. The server's one list, which of them a photo can wear, and the wording that puts one on. A request names an outfit by id only; what is drawn from it is frozen on the picture's render controls (`FrozenOutfit`), so every later step reads it there. Which members may wear one, and the refusal, are here too: outfits come with Legendary (`virtual_outfits`; plan PLAN_VIRTUAL_OUTFITS_LIVE.md, Issue #2281).
  * @subsystem visual-pipeline
  */
-import { isPublishedDeployment } from "../env";
 import { resolveBundledPictureUrl } from "../defaultReferenceResolver";
 import type { FrozenOutfit } from "../imagePrompt/outfitRule";
+import { mayUseMembersOnly } from "./membersOnly";
 
 /** The design at the size the engines are priced for, as the star's photo is. */
 const OUTFIT_MAX_EDGE_PX = 1024;
@@ -123,15 +123,24 @@ const GROUPS: readonly OutfitGroup[] = [
 
 const OUTFITS: readonly Outfit[] = GROUPS.flatMap((g) => g.outfits.map((o) => ({ ...o, group: g.title, fits: g.fits })));
 
-/** What the page offers: empty on a published deployment. */
+/** What the page offers, to every member: one who may not wear them yet can still look. */
 export function offeredOutfits(): Array<{ id: string; label: string; group: string; fits: OutfitFits; imagePath: string }> {
-  if (isPublishedDeployment()) return [];
   return OUTFITS.map((o) => ({ id: o.id, label: o.label, group: o.group, fits: o.fits, imagePath: `/images/outfits/${o.id}.webp` }));
 }
 
-/** The outfit a request named, while it is offered; else null. */
+/** The outfit a request named, or null when there is none by that id. */
 export function offeredOutfit(id: string): Outfit | null {
-  return isPublishedDeployment() ? null : OUTFITS.find((o) => o.id === id) ?? null;
+  return OUTFITS.find((o) => o.id === id) ?? null;
+}
+
+/** The page's answer: whether this member's next picture may wear an outfit, and whether only their free one can. */
+export interface OutfitAccess { locked: boolean; freePictureOpensOutfits: boolean }
+
+export function outfitAccessFor(member: { virtualOutfits: boolean; nextIsFree: boolean }): OutfitAccess {
+  return {
+    locked: !mayUseMembersOnly(member.virtualOutfits, member.nextIsFree),
+    freePictureOpensOutfits: !member.virtualOutfits && member.nextIsFree,
+  };
 }
 
 export async function freezeOutfit(outfit: Outfit): Promise<FrozenOutfit> {

@@ -32,7 +32,7 @@ export interface OverhypeDraft {
   petPronouns: string;
   gagId: number | null;
   lookStyleId: string | null;
-  /** PROTOTYPE (#2281). Left out when none is chosen, so work kept before outfits existed still reads as the same choices. */
+  /** The outfit chosen (Issue #2281). Left out when none is chosen, so work kept before outfits existed still reads as the same choices. */
   outfitId?: string;
   shape: AspectRatio;
   watermark: boolean;
