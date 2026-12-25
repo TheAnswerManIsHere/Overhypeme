@@ -150,7 +150,7 @@ function numbers(over: Partial<NumbersData> = {}): NumbersData {
 describe("numberTiles", () => {
   it("names AI pictures AI Images and keeps the eight in order", () => {
     expect(numberTiles(numbers()).map((t) => t.label)).toEqual([
-      "New members", "Facts submitted", "Memes made", "Shared with a friend", "Friend links opened", "AI Images made", "Paying members", "Money in − AI cost",
+      "New members", "Facts submitted", "Overhypes made", "Shared with a friend", "Friend links opened", "AI Images made", "Paying members", "Money in − AI cost",
     ]);
   });
 

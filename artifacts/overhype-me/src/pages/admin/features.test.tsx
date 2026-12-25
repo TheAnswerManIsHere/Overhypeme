@@ -16,7 +16,7 @@ import AdminFeatures from "./features";
 const KEY = "overhype_private_visibility";
 beforeEach(() => {
   vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({
-    features: [{ key: KEY, displayName: "Private Meme Visibility", description: null }],
+    features: [{ key: KEY, displayName: "Private Overhypes", description: null }],
     tiers: ["admin", "legendary", "registered", "unregistered"],
     permissions: ["unregistered", "registered", "legendary", "admin"].map((tier) => ({ tier, featureKey: KEY, enabled: tier === "legendary" || tier === "admin" })),
   }), { status: 200 })));
@@ -28,10 +28,10 @@ it("shows each tier's column in order, ticks what it includes, and has no contro
   const grid = within(await screen.findByRole("table"));
   expect(grid.getAllByRole("columnheader").map((h) => h.firstElementChild?.firstElementChild?.textContent ?? h.textContent)).toEqual(["Feature", "Unregistered", "Registered", "Legendary", "Admin"]);
   expect(grid.getAllByRole("cell").slice(1).map((c) => [c.querySelector("[title]")!.getAttribute("title"), c.querySelector("svg")!.getAttribute("aria-label")])).toEqual([
-    ["Private Meme Visibility: not included for Unregistered", "Not included"],
-    ["Private Meme Visibility: not included for Registered", "Not included"],
-    ["Private Meme Visibility: included for Legendary", "Included"],
-    ["Private Meme Visibility: included for Admin", "Included"],
+    ["Private Overhypes: not included for Unregistered", "Not included"],
+    ["Private Overhypes: not included for Registered", "Not included"],
+    ["Private Overhypes: included for Legendary", "Included"],
+    ["Private Overhypes: included for Admin", "Included"],
   ]);
   expect(screen.queryAllByRole("button")).toEqual([]);
   expect(screen.queryAllByRole("checkbox")).toEqual([]);

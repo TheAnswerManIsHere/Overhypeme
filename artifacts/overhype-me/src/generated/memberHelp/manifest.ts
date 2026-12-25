@@ -167,8 +167,8 @@ export const MEMBER_HELP_PAGES: MemberHelpPageMeta[] = [
     ]
   },
   {
-    "slug": "making-memes",
-    "title": "Making memes",
+    "slug": "making-overhypes",
+    "title": "Making Overhypes",
     "supportCategory": "content",
     "sections": [
       {

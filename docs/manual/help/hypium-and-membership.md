@@ -13,7 +13,7 @@ Your balance shows at the top of every page and on the pricing page. The **Hypiu
 
 ## What can I do for free?
 
-You can browse and personalise every fact for anyone you like, react, comment, submit facts, and make memes with your own photo. The pricing page shows what each offer includes, including anything free for new accounts.
+You can browse and personalise every fact for anyone you like, react, comment, submit facts, and make Overhypes with your own photo. The pricing page shows what each offer includes, including anything free for new accounts.
 
 ## Should I buy a Hypium pack or go Legendary?
 
@@ -46,7 +46,7 @@ It also gives you:
 
 ## What happens to what I was doing when I upgrade?
 
-You come back to the page you left, whether you buy or not, with what you were doing as you left it. That covers an unfinished AI Image or meme, a fact, a comment, a support message, a report and what you typed on your profile. If a photo was refused because you'd used up the day's uploads, it's still there too: choose **Upload it now**.
+You come back to the page you left, whether you buy or not, with what you were doing as you left it. That covers an unfinished AI Image or Overhype, a fact, a comment, a support message, a report and what you typed on your profile. If a photo was refused because you'd used up the day's uploads, it's still there too: choose **Upload it now**.
 
 When you buy, a short celebration plays over that page first. Tap and tilt your phone to play with it. Close it whenever you like, or let it finish: it ends by itself.
 

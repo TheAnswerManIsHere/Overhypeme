@@ -1,5 +1,5 @@
 /**
- * @purpose Help addresses that moved, so an old link still opens its answer (Phase 17 plan 2, increment 1; PLAN_PHASE17_HYPIUM_PRICES.md, A2): the currency's rename from credits to Hypium renamed one page and four of its passages. The finished thing's rename moved "who can see it" on its page, and the builder's one entrance two more passages (plan docs/plans/PLAN_ONE_BUILDER.md). The bare picture's own page and passages took new names with no old address kept (plan docs/plans/PLAN_OVERHYPE_RENAME.md). Read wherever a help address is opened (the help page and the in-app panel); holds string literals only.
+ * @purpose Help addresses that moved, so an old link still opens its answer (Phase 17 plan 2, increment 1; PLAN_PHASE17_HYPIUM_PRICES.md, A2): the currency's rename from credits to Hypium renamed one page and four of its passages. The pages and passages about an Overhype and an AI Image took new names with no old address kept (plan docs/plans/PLAN_OVERHYPE_RENAME.md). Read wherever a help address is opened (the help page and the in-app panel); holds string literals only.
  * @subsystem public-site
  */
 
@@ -16,8 +16,6 @@ export const MOVED_HELP_SECTIONS: Readonly<Record<string, Readonly<Record<string
     "what-happens-to-my-credits-if-i-delete-my-account": "what-happens-to-my-hypium-if-i-delete-my-account",
     "i-paid-but-my-credits-havent-arrived": "i-paid-but-my-hypium-hasnt-arrived",
   },
-  facts: { "whats-the-difference-between-overhype-me-and-make-a-meme": "what-does-overhype-me-do" },
-  "making-memes": { "how-do-i-make-a-meme": "how-do-i-use-my-own-photo", "who-can-see-my-meme": "who-can-see-my-overhype", "what-can-i-do-on-a-memes-page": "what-can-i-do-on-an-overhypes-page" },
   "your-profile": { "where-can-i-see-my-credits": "where-can-i-see-my-hypium" },
 };
 

@@ -340,7 +340,7 @@ describe("POST /share/invite — an Overhype's or an AI Image's link (launch Pha
     assert.equal(res.status, 200);
     const [row] = await db.select().from(asyncJobsTable).where(whereEmailTo(body.recipientEmail));
     const mail = emailPayload(row!);
-    assert.match(mail.subject, /sent you a meme on Overhype\.me/);
+    assert.match(mail.subject, /sent you an Overhype on Overhype\.me/);
     assert.match(mail.text, new RegExp(`https://[^/\\s]+/o/${OVERHYPE_SLUG}\\?s=1&utm_source=email`), "the permalink on our address, only the share marker and the mail tagging added");
     assert.doesNotMatch(mail.text, /evil\.example|displayName|#frag/);
   });

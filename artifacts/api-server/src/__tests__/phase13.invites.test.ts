@@ -233,7 +233,7 @@ describe("sending", () => {
     // The Seed ask (launch Phase 18, Q35: 1), in both parts.
     for (const part of [email.text, email.html!]) {
       assert.match(part, /submit at least three facts/);
-      assert.match(part, /make and share at least one meme/);
+      assert.match(part, /make and share at least one Overhype/);
       assert.match(part, /tell us about anything that seems/);
     }
   });

@@ -15,13 +15,13 @@ If you try to leave with something typed but not saved, we ask first, so nothing
 
 ## What is my profile picture for?
 
-Your profile picture is a photo of your face. It's shown as your picture and stars in the AI Images and memes you make. Adding one is free.
+Your profile picture is a photo of your face. It's shown as your picture and stars in the AI Images and Overhypes you make. Adding one is free.
 
 Change it on the **Your picture** card under **You**: upload a new one or pick another of your photos. A new profile picture needs one clear face or pet and at least 512 pixels on its shorter side; **Pick from your uploads** shows only the photos that have both. You can also remove it.
 
 ## What is my handle and public page?
 
-Your handle is the address of your public page, which shows your name, pronouns and the memes, Overhypes and facts you've made public. Anyone can see it. Nothing private ever appears there, and once you've turned an AI Image into an Overhype, the Overhype appears in its place.
+Your handle is the address of your public page, which shows your name, pronouns and the Overhypes, AI Images and facts you've made public. Anyone can see it. Nothing private ever appears there, and once you've turned an AI Image into an Overhype, the Overhype appears in its place.
 
 Change it on the **Your handle** card. How often you can change it is limited, and the card shows when you can next change it. Links to your old handle still lead to your page for a while.
 

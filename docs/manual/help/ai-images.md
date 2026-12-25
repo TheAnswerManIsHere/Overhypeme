@@ -5,7 +5,7 @@ An AI Image is a picture of a fact that AI draws from a photo, starring you, a f
 
 ## How do I make an Overhype?
 
-Open a fact and tap **Overhype me**. It starts on an AI Image, with an example of the fact; for a free one made from your own photo, see [Making memes](https://overhype.me/help/making-memes). Choose who's in it and a photo, pick how the fact is pictured, then tap **Make it**. When your AI Image is drawn, it opens with the fact's words already on it. Change anything you like, then tap **Make my Overhype**. Your Overhype opens on its own page, ready to share. You need to be signed in with a verified email.
+Open a fact and tap **Overhype me**. It starts on an AI Image, with an example of the fact; for a free one made from your own photo, see [Making Overhypes](https://overhype.me/help/making-overhypes). Choose who's in it and a photo, pick how the fact is pictured, then tap **Make it**. When your AI Image is drawn, it opens with the fact's words already on it. Change anything you like, then tap **Make my Overhype**. Your Overhype opens on its own page, ready to share. You need to be signed in with a verified email.
 
 The steps, in order:
 
@@ -73,7 +73,7 @@ You can make an AI Image public from its page or from your Library. Making it pr
 
 Once you've made a public AI Image into an Overhype, the picture no longer shows on your public page or in search. Its own link still works, and it stays in your Library.
 
-Who can see your finished Overhype is a separate choice, made when you add the words: see [Making memes](https://overhype.me/help/making-memes).
+Who can see your finished Overhype is a separate choice, made when you add the words: see [Making Overhypes](https://overhype.me/help/making-overhypes).
 
 ## What can I do on an AI Image's page?
 
@@ -83,7 +83,7 @@ On a phone or tablet, sharing starts with **Send the link** and **Share the pict
 
 On someone else's AI Image, **Make your own** starts an Overhype of your own from the same fact.
 
-For the page of a finished Overhype, see [Making memes](https://overhype.me/help/making-memes).
+For the page of a finished Overhype, see [Making Overhypes](https://overhype.me/help/making-overhypes).
 
 ## Can I return an AI Image I'm not happy with?
 

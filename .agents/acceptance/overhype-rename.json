@@ -4,7 +4,7 @@
   "digests": [
     "e218e369c8d4a535a7efaadae77b295cc8bbeddf7f3c42a4a6b0079204a1905a"
   ],
-  "builtThrough": 2,
+  "builtThrough": 4,
   "helpers": [
     "artifacts/overhype-me/e2e/acceptance/purchaseKit.ts",
     "artifacts/overhype-me/e2e/acceptance/renameKit.ts",
@@ -87,7 +87,7 @@
     },
     "PI-8": {
       "increment": 3,
-      "state": "pending",
+      "state": "required",
       "tests": [
         {
           "file": "artifacts/overhype-me/e2e/acceptance/renameWords.spec.ts",
@@ -97,7 +97,7 @@
     },
     "PI-9": {
       "increment": 3,
-      "state": "pending",
+      "state": "required",
       "tests": [
         {
           "file": "artifacts/overhype-me/e2e/acceptance/renameWords.spec.ts",
@@ -107,7 +107,7 @@
     },
     "PI-10": {
       "increment": 3,
-      "state": "pending",
+      "state": "required",
       "tests": [
         {
           "file": "artifacts/overhype-me/e2e/acceptance/renameWords.spec.ts",
@@ -117,7 +117,7 @@
     },
     "PI-11": {
       "increment": 4,
-      "state": "pending",
+      "state": "required",
       "tests": [
         {
           "file": "artifacts/overhype-me/e2e/acceptance/renameWords.spec.ts",

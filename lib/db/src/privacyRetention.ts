@@ -26,7 +26,7 @@ export interface OffDatabaseStore {
 
 export const OFF_DATABASE_STORES: Readonly<Record<string, OffDatabaseStore>> = {
   "media-backup": {
-    holds: "copies of stored photos, memes and pictures, and a full database dump in each restore point",
+    holds: "copies of stored photos, Overhypes and pictures, and a full database dump in each restore point",
     period: "a copy stays while any retained restore point includes it: about 7 days after it is removed from live storage (restore points are kept 7 days, mediaBackup/config.ts BACKUP_RETENTION_DAYS), and the latest complete restore point is kept until a newer one replaces it (mediaBackup/expiry.ts)",
     mechanism: "app job",
   },
@@ -66,12 +66,12 @@ export const OFF_DATABASE_STORES: Readonly<Record<string, OffDatabaseStore>> = {
     mechanism: "provider setting",
   },
   "fal-member-reference": {
-    holds: "a copy of a member's photo (a friend's, or the member's own), for drawing one Overhype",
-    period: "recorded before it is sent and deleted once its Overhype is ready or has failed (a friend's photo: when the photo is cleaned up), within minutes of the account's deletion or the photo's takedown; set to expire after 3 days in any case (vendorCleanup.ts, MEMBER_REFERENCE_UPLOAD_LIFECYCLE)",
+    holds: "a copy of a member's photo (a friend's, or the member's own), for drawing one AI Image",
+    period: "recorded before it is sent and deleted once its AI Image is ready or has failed (a friend's photo: when the photo is cleaned up), within minutes of the account's deletion or the photo's takedown; set to expire after 3 days in any case (vendorCleanup.ts, MEMBER_REFERENCE_UPLOAD_LIFECYCLE)",
     mechanism: "app job",
   },
   "fal-enlargement-source": {
-    holds: "a copy of a member's finished Overhype, for enlarging it (\"Max it\")",
+    holds: "a copy of a member's finished AI Image, for enlarging it (\"Max it\")",
     period: "recorded before it is sent and deleted once the larger version is ready or has failed; set to expire after 1 day in any case (enlargements/recipe.ts, ENLARGEMENT_UPLOAD_LIFECYCLE)",
     mechanism: "app job",
   },
@@ -158,32 +158,32 @@ export const PRIVACY_RETENTION_ROWS: readonly PrivacyRetentionRow[] = [
     covers: ["sessions", "email_verification_tokens", "password_reset_tokens", "oauth_pending_states", "pending_sign_in_identities"],
   },
   {
-    information: "Photos, memes and pictures you delete",
+    information: "Photos, Overhypes and pictures you delete",
     howLong: "Removed 30 days after you delete them. Our backups keep them about 7 more days after that; if newer backups fail, the latest complete backup is kept until a newer one replaces it",
     covers: ["overhypes", "upload_image_metadata", "picture_copies", "user_ai_images", "share_intents", "media-backup"],
   },
   {
-    information: "A photo of someone else you upload for an Overhype",
-    howLong: "Used for that one Overhype only and never kept in your photos. Deleted once the Overhype is ready, or 24 hours after you upload it if you never finish; an Overhype already being drawn may finish first. The copy given to fal.ai for drawing is deleted at the same time and expires after 3 days in any case. Our backups keep it about 7 more days, under the same backup rule",
+    information: "A photo of someone else you upload for an AI Image",
+    howLong: "Used for that one AI Image only and never kept in your photos. Deleted once the AI Image is ready, or 24 hours after you upload it if you never finish; an AI Image already being drawn may finish first. The copy given to fal.ai for drawing is deleted at the same time and expires after 3 days in any case. Our backups keep it about 7 more days, under the same backup rule",
     covers: ["upload_image_metadata", "fal-member-reference", "media-backup"],
   },
   {
-    information: "A photo of someone else you choose from your photos for an Overhype",
-    howLong: "Stays in your photos until you delete it, like any of your photos. The copy given to fal.ai for drawing is deleted once the Overhype is ready or has failed, and expires after 3 days in any case",
+    information: "A photo of someone else you choose from your photos for an AI Image",
+    howLong: "Stays in your photos until you delete it, like any of your photos. The copy given to fal.ai for drawing is deleted once the AI Image is ready or has failed, and expires after 3 days in any case",
     covers: ["upload_image_metadata", "image_prompt_attempts", "fal-member-reference"],
   },
   {
-    information: "An Overhype or photo you max",
-    howLong: "Its larger version is kept with the Overhype or photo and deleted with it, under the same rules. Each meme you made from it gets a larger version too, kept with the meme and deleted with it. The copy given to fal.ai to enlarge it is deleted once the larger version is ready or has failed, and expires after 1 day in any case. A note of each Overhype or photo you maxed is kept so your allowance counts it, until your account is deleted",
+    information: "An AI Image or photo you max",
+    howLong: "Its larger version is kept with the AI Image or photo and deleted with it, under the same rules. Each Overhype you made from it gets a larger version too, kept with the Overhype and deleted with it. The copy given to fal.ai to enlarge it is deleted once the larger version is ready or has failed, and expires after 1 day in any case. A note of each AI Image or photo you maxed is kept so your allowance counts it, until your account is deleted",
     covers: ["picture_enlargements", "overhype_enlargements", "fal-enlargement-source"],
   },
   {
-    information: "Your own photo, when you make an Overhype of yourself or your pet",
-    howLong: "Stays in your photos until you delete it. The copy given to fal.ai for drawing is deleted once the Overhype is ready or has failed, and expires after 3 days in any case. We keep a note that each copy was deleted, which stops naming your account when your account is deleted",
+    information: "Your own photo, when you make an AI Image of yourself or your pet",
+    howLong: "Stays in your photos until you delete it. The copy given to fal.ai for drawing is deleted once the AI Image is ready or has failed, and expires after 3 days in any case. We keep a note that each copy was deleted, which stops naming your account when your account is deleted",
     covers: ["upload_image_metadata", "image_prompt_attempts", "fal-member-reference", "vendor_file_cleanups"],
   },
   {
-    information: "Your photos, memes and pictures when your account is deleted",
+    information: "Your photos, Overhypes and pictures when your account is deleted",
     howLong: "Removed when the deletion takes effect, then kept in our backups about 7 more days, under the same backup rule",
     covers: ["overhypes", "upload_image_metadata", "user_ai_images", "media-backup"],
   },
@@ -221,7 +221,7 @@ export const PRIVACY_RETENTION_ROWS: readonly PrivacyRetentionRow[] = [
   },
   {
     information: "Your confirmation that you know the person in a friend's photo, have their permission and that they're 18 or older (or have a pet's owner's permission)",
-    howLong: "3 years from the day you made that Overhype, even if your account, the picture or the fact is deleted first; it holds your account id, the picture, which confirmation and its wording, never the photo",
+    howLong: "3 years from the day you made that AI Image, even if your account, the picture or the fact is deleted first; it holds your account id, the picture, which confirmation and its wording, never the photo",
     covers: ["someone_permission_events"],
   },
   {
@@ -286,7 +286,7 @@ export const PRIVACY_RETENTION_ROWS: readonly PrivacyRetentionRow[] = [
   },
   {
     information: "Pictures made by AI, at fal.ai",
-    howLong: "For an Overhype, made from a photo of you, your pet or someone else, we delete the request and the pictures it made at fal.ai once the Overhype is ready or has failed. Other pictures: fal.ai is asked to delete each picture after 30 days and keeps its request for up to 90 days. Pictures made before we put this in place follow fal.ai's account settings. We keep our own copy as described above",
+    howLong: "For an AI Image, made from a photo of you, your pet or someone else, we delete the request and the pictures it made at fal.ai once the AI Image is ready or has failed. Other pictures: fal.ai is asked to delete each picture after 30 days and keeps its request for up to 90 days. Pictures made before we put this in place follow fal.ai's account settings. We keep our own copy as described above",
     covers: ["fal-generated"],
   },
   {
@@ -305,8 +305,8 @@ export const PRIVACY_RETENTION_ROWS: readonly PrivacyRetentionRow[] = [
     covers: ["content_reports", "content_restrictions", "preservation_claims", "handling_copies", "report_match_hashes"],
   },
   {
-    information: "When we agree that an Overhype of someone else shows them without their permission",
-    howLong: "A short code calculated from the photo file (a hash, which cannot recreate the photo or recognise a face), so the same photo cannot be used again to make an Overhype of someone else, kept while the removal stands and deleted when it is reversed. A note that making Overhypes of other people was turned off on the account that made it, and when it was restored, kept as the record of what we did until the account is deleted",
+    information: "When we agree that an AI Image of someone else shows them without their permission",
+    howLong: "A short code calculated from the photo file (a hash, which cannot recreate the photo or recognise a face), so the same photo cannot be used again to make an AI Image of someone else, kept while the removal stands and deleted when it is reversed. A note that making AI Images of other people was turned off on the account that made it, and when it was restored, kept as the record of what we did until the account is deleted",
     covers: ["someone_else_refused_photos", "someone_else_account_restrictions"],
   },
   {

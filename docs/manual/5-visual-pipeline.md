@@ -2,10 +2,10 @@
 
 > How a fact becomes an AI-rendered image, whoever it's personalized for —
 > the shared pipeline behind moderation's [test renders](../ai-context/glossary.md#test-renders) and the admin
-> renders. (End users' AI image memes went with PuLID in launch Phase 4 and
+> renders. (End users' earlier AI pictures went with PuLID in launch Phase 4 and
 > came back in Phase 7 as [AI Images](../ai-context/glossary.md#ai-image), drawn by this same pipeline; ledger [`docs/retired/README.md`](../retired/README.md).)
-> It isn't the only way Overhype.me produces a meme;
-> [`6-meme-and-video-studio.md`](./6-meme-and-video-studio.md) covers the other
+> It isn't the only way Overhype.me produces an Overhype;
+> [`6-overhype-studio.md`](./6-overhype-studio.md) covers the other
 > paths. The
 > moderator's experience of *using* this machinery — writing and approving
 > a [Visual Concept](../ai-context/glossary.md#visual-concept) — is [`3-moderation.md`](./3-moderation.md)'s chapter; this
@@ -74,7 +74,7 @@ editor warns from 60 that a shorter line renders more reliably: the engine
 letters short lines more faithfully. A line may carry personalization
 tokens, which become the name of whoever the picture is about before the
 engine sees them, so no raw token is ever lettered. A balloon is drawn as a clean comic-style graphic
-even on a photorealistic picture: that is the intended meme look, not a
+even on a photorealistic picture: that is the intended comic look, not a
 style clash. Lettering is still the engine's, so one mis-lettered or
 misplaced balloon is not a regression; a pattern across renders is.
 
@@ -110,9 +110,9 @@ whatever happened to be true by the time a worker got to it.
 There's no rule anywhere in this pipeline against an image containing
 [readable text](../ai-context/glossary.md#readable-text-policy). What's actually excluded is narrow and fixed: nothing that
 identifies or brands the image is ever baked into the image itself as
-rendered text — a meme's caption and the fact's own wording are two
+rendered text — an Overhype's caption and the fact's own wording are two
 examples; the [spec](../ai-context/visual-pipeline.md) carries the exact,
-complete list. Those belong to the meme layer on top of the image, not
+complete list. Those belong to the caption layer on top of the image, not
 inside it. Signage, screens, scoreboards, or other text that's genuinely
 part of the scene is allowed, and a moderator can lean into or away from
 it for a given fact.
@@ -147,7 +147,7 @@ it for a given fact.
 - **No blanket ban on in-image text, because the exclusion that actually
   matters is much narrower.** The real risk is the engine baking a caption
   or watermark into the picture itself, where it can't be edited or
-  localized like the meme layer on top can be. Signage or a scoreboard that's
+  localized like the caption layer on top can be. Signage or a scoreboard that's
   genuinely part of the scene doesn't carry that risk, so banning all
   in-image text would trade a real problem for a much larger, unnecessary
   restriction on what a scene can depict.
@@ -179,7 +179,7 @@ it for a given fact.
 - Rationale: the visual-pipeline entries in
   [`decisions.md`](../ai-context/decisions.md).
 
-**Next:** chapter 6 — [`6-meme-and-video-studio.md`](./6-meme-and-video-studio.md),
-what an end user actually makes: photo memes, built outside this pipeline.
+**Next:** chapter 6 — [`6-overhype-studio.md`](./6-overhype-studio.md),
+what an end user actually makes: Overhypes, whose words are put on outside this pipeline.
 
 *Verified against `0ea4ed8` (2026-08-08) · claim inventory in PR #361.*

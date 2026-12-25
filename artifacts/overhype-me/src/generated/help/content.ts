@@ -13,7 +13,7 @@ const LOADERS: Record<string, () => Promise<{ html: string }>> = {
   "3-moderation": () => import("./content/3-moderation"),
   "4-taxonomy-and-enrichment": () => import("./content/4-taxonomy-and-enrichment"),
   "5-visual-pipeline": () => import("./content/5-visual-pipeline"),
-  "6-meme-and-video-studio": () => import("./content/6-meme-and-video-studio"),
+  "6-overhype-studio": () => import("./content/6-overhype-studio"),
   "7-public-site-and-sharing": () => import("./content/7-public-site-and-sharing"),
   "8-community-and-engagement": () => import("./content/8-community-and-engagement"),
   "9-accounts-and-auth": () => import("./content/9-accounts-and-auth"),

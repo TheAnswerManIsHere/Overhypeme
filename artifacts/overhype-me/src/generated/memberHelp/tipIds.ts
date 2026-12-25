@@ -13,8 +13,8 @@ export const MEMBER_TIP_IDS = [
   "ai-images#why-do-i-have-to-tick-a-permission-box",
   "getting-started#what-is-my-handle",
   "hypium-and-membership#what-is-hypium",
-  "making-memes#what-is-the-watermark",
-  "making-memes#who-can-see-my-overhype",
+  "making-overhypes#what-is-the-watermark",
+  "making-overhypes#who-can-see-my-overhype",
   "submitting-facts#what-does-preview-check"
 ] as const;
 

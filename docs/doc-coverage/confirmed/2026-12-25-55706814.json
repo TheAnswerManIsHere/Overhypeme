@@ -1,0 +1,255 @@
+{
+  "sections": {
+    "manual/10-payments-and-membership.md#What it does": {
+      "text": "6b3b987b8c20e1f529f1b2c5756ce0c6ce4bcb36926114c2ed3e5d6c5a423528",
+      "sources": {}
+    },
+    "manual/11-admin-console.md#Boundaries & known limitations": {
+      "text": "caa3f5c52ffb064fbb1d059c726ea6ebb0ccea5fad81934e5a21f2d8d87aa8f3",
+      "sources": {
+        "artifacts/overhype-me/src/pages/admin/dashboardModel.ts": "6fdd5425a496e8cc256fc692e97462d4bea592138f8d5ba6768f20318dfeaea1"
+      }
+    },
+    "manual/11-admin-console.md#How it works > Managing people": {
+      "sources": {
+        "artifacts/overhype-me/src/components/admin/AccountDeletionsPanel.tsx": "bb5b64475b91cbdab6afa10b963b1cb00286ac304f173cebd7cda4cbf29510f7"
+      }
+    },
+    "manual/11-admin-console.md#How it works > Reviewing content": {
+      "sources": {
+        "artifacts/overhype-me/src/pages/admin/facts.tsx": "fcb6e522891e2b735a7bd5bf260060e5023bd2e167c6a1b1806176c358143171"
+      }
+    },
+    "manual/11-admin-console.md#How it works > The dashboard: what needs you now": {
+      "text": "68ebf8015e76006971b9959c0eefa7ece041785c75b3e062a822c5d2eb2ee11f",
+      "sources": {
+        "artifacts/overhype-me/src/pages/admin/dashboardModel.ts": "6fdd5425a496e8cc256fc692e97462d4bea592138f8d5ba6768f20318dfeaea1"
+      }
+    },
+    "manual/11-admin-console.md#How it works > Watching the machinery": {
+      "sources": {
+        "artifacts/overhype-me/src/pages/admin/operations.tsx": "4b9da862abd849d64a319b55afca75afba4f1636d03743c0ee284ad9600c19ed"
+      }
+    },
+    "manual/3-moderation.md#How it works > Taking a fact down, and bringing it back": {
+      "text": "7bb31f6bb72632fcc50c86af593bf51bfa46b045226603606548d623ddef2fc2",
+      "sources": {}
+    },
+    "manual/3-moderation.md#The other moderation system: legal and safety > What happens to refused content": {
+      "text": "a543751ddd78a3f1d4d539426bf508d5e8a0315cd5404e32db128100ddfe6ce2",
+      "sources": {}
+    },
+    "manual/3-moderation.md#The other moderation system: legal and safety > What it does": {
+      "text": "95e3fd3c3a3e4aca76647a6338a1cf95441d9d57356f247ce5e909bce319d75f",
+      "sources": {}
+    },
+    "manual/4-taxonomy-and-enrichment.md#How it works > For the admin (the fact sheet's Analysis and taxonomy tab)": {
+      "sources": {
+        "artifacts/overhype-me/src/components/admin/factSheet/FactSheet.tsx": "3742a091fa4e58d83e4579e9db503ed5e5f5dfaad2dd7785453c7f18232c1d6c"
+      }
+    },
+    "manual/5-visual-pipeline.md#Going deeper": {
+      "text": "e6ad1b5812924060929cfd6669eb364f27553c4fbb53ad0009c6238151bdefff",
+      "sources": {}
+    },
+    "manual/5-visual-pipeline.md#How it works > Speech and thought bubbles are compiler language, not moderator prose": {
+      "text": "c2c3b16c44907f167753bd2fc706f1c00ad465843624d00ff0ba0dbed0508f1f",
+      "sources": {}
+    },
+    "manual/5-visual-pipeline.md#How it works > The engine gets a scene, never bare instructions to avoid text": {
+      "text": "35a25fc514bd1be792418b200f12d60acf32b6c44181eba02d3fa0aed4f61a08",
+      "sources": {}
+    },
+    "manual/5-visual-pipeline.md#Why it works this way": {
+      "text": "1aeaa97d880337771081fd116d8dbc6b4259db931f57ce0773a2dae8b2b0bcd4",
+      "sources": {}
+    },
+    "manual/5-visual-pipeline.md#_intro": {
+      "text": "163f746ac135fa13a67b8bf2d80ca5b63f0458daa9d5de5bf8d2806b3ff17f62",
+      "sources": {}
+    },
+    "manual/6-overhype-studio.md#Boundaries & known limitations": {
+      "text": "6ef9c36cc4b594b0056242298b72d28401b37c1014be1a869b76bc441141f1ef",
+      "sources": {
+        "artifacts/api-server/src/lib/createOverhypeRecord.ts#createOverhypeRecord": "372e2f87c047e31956df1fc8096bbde3443fff65fc267750be214caeb93b032c",
+        "artifacts/overhype-me/src/components/overhype-builder/wizard/step2-image/Step2Image.tsx": "58615d76ba3182615dda79895c4ebc720c9ec24bb7b0afd4ff904560a4c6c3a7"
+      }
+    },
+    "manual/6-overhype-studio.md#Going deeper": {
+      "text": "1f5034d3ecfc3483a04cc2058b8b274b750ecb07b58c97cf9a6d0a040f56b805",
+      "sources": {}
+    },
+    "manual/6-overhype-studio.md#How it works": {
+      "text": "5ae438610cf16e31eb584a453d76f45d94f6d1bb14751446ac4e99e3e37c33a8",
+      "sources": {}
+    },
+    "manual/6-overhype-studio.md#How it works > Building a background": {
+      "text": "1783cd7bb2cabb6f737b1167d586e015baa4e274c133c20e68b74de8f563f5dc",
+      "sources": {
+        "artifacts/api-server/src/routes/storage.ts#POST /storage/upload-overhype": "3b3e586c86cf562c13d69b18a633d243f1379194627d0da42e63ed507cd1263a",
+        "artifacts/overhype-me/src/components/loop/MakeYourOwnButton.tsx": "c927c51787f329217c4e92dd8b33942006f231a17561a188d79dd2c5f79fdeb8",
+        "artifacts/overhype-me/src/components/overhype-builder/hooks/useUploadModeration.ts": "531d1d8b71a878c16cf1ccd222c3156d978eaf4d6cb06ac95d5ebf0e6bb6d3d4",
+        "artifacts/overhype-me/src/components/overhype-builder/parts/SelfUploadZone.tsx": "21f638c6724412e09ed28bec169c4e5ab2180b671502921c9212ba726edc1b51",
+        "artifacts/overhype-me/src/components/overhype-builder/wizard/step2-image/Step2Image.tsx": "58615d76ba3182615dda79895c4ebc720c9ec24bb7b0afd4ff904560a4c6c3a7",
+        "artifacts/overhype-me/src/lib/image-types.ts": "174b9d97d5b2f42f6ebd38dbb33c4522bf7a70b4602b0177d2f7f5c02dcbc8b4",
+        "artifacts/overhype-me/src/lib/image-upload.ts#preProcessImageFile": "2d624c60da9e3b156a39b912a38c5704cf556b0f9bb12b18c69c102dce39421b",
+        "artifacts/overhype-me/src/lib/image-upload.ts#uploadUserImage": "9ff865cd4a17cc8f5b764b6591578a6068ac6d8c2003a1b0266d3f68b8cd9d97",
+        "artifacts/overhype-me/src/lib/loop-journey.ts": "73eb00102900c92cd7898c23930e9aa43d21c746eb5520705bc8edc96cb86afe",
+        "artifacts/overhype-me/src/pages/FactDetail.tsx": "bb5e911055f9aba80058a66a9ae4a3bcfe5f4b8fd69128e5740229e09de3c91f"
+      }
+    },
+    "manual/6-overhype-studio.md#How it works > What actually gets saved": {
+      "text": "4e3e9e3d8361d0feda06393a8dc1b69be072ccd094cf8f0d8ac806373eb3a1bc",
+      "sources": {
+        "artifacts/api-server/src/lib/createOverhypeRecord.ts#createOverhypeRecord": "372e2f87c047e31956df1fc8096bbde3443fff65fc267750be214caeb93b032c",
+        "artifacts/api-server/src/lib/createOverhypeRecord.ts#resolveOverhypeDecisions": "891598da07067a78af41bf46008e870bea9dd0675181c5f5f0646e7ff3696dc2",
+        "artifacts/api-server/src/lib/overhypeBake.ts#renderOverhypeRecipe": "c88581abc479795d064a77d69236c2a7b1341bdfa5e4b6a0a1173f54545aec37",
+        "artifacts/api-server/src/lib/overhypeBake.ts#storeOverhypeFile": "99533d384822241bebf98bbc5c0de9c6499edd0fb4e820bc4453c938ee90078c",
+        "artifacts/api-server/src/routes/overhypes.ts#GET /overhypes/:slug/image": "bfb20daea84b3b172bcd394273d70b20deaeee8f2561032c0ba3c35ddc960328",
+        "artifacts/api-server/src/routes/overhypes.ts#POST /overhypes": "9f7a4d24b9674b7aad6433853514c4b0a4e874937717a0f951bead4e07c39856"
+      }
+    },
+    "manual/6-overhype-studio.md#How it works > Where your media lives": {
+      "text": "d8433336a80b23fbbc10963022bb89aef41f949d83fe943fe1b8c053be37a513",
+      "sources": {
+        "artifacts/api-server/src/lib/overhypeBake.ts#storeOverhypeFile": "99533d384822241bebf98bbc5c0de9c6499edd0fb4e820bc4453c938ee90078c",
+        "artifacts/api-server/src/lib/storageKeys.ts#overhypeKey": "ce88ea644290c74cf6ee8900727c3656ef7866716d59e10de0324b8b50e3936f",
+        "artifacts/api-server/src/lib/storageKeys.ts#uploadKey": "7b43364cc0251400620573b4eebba612932cc76a45d9ccb240cb52baa6e802f8",
+        "artifacts/api-server/src/routes/storage.ts#POST /storage/upload-overhype": "3b3e586c86cf562c13d69b18a633d243f1379194627d0da42e63ed507cd1263a"
+      }
+    },
+    "manual/6-overhype-studio.md#What it does": {
+      "text": "dbfafb45aa7cb624686cae68b2b31d3ae606f423d61428f95e178e05029710c2",
+      "sources": {
+        "artifacts/api-server/src/lib/createOverhypeRecord.ts#createOverhypeRecord": "372e2f87c047e31956df1fc8096bbde3443fff65fc267750be214caeb93b032c",
+        "artifacts/api-server/src/lib/overhypeBake.ts#renderOverhypeRecipe": "c88581abc479795d064a77d69236c2a7b1341bdfa5e4b6a0a1173f54545aec37",
+        "artifacts/overhype-me/src/components/overhype-builder/wizard/OverhypeBuilderWizard.tsx#OverhypeBuilderWizard": "c78ea55d4ce584b82a4fdfa3ae429b46374f482fcc86a774b8540fdbe42faa4a"
+      }
+    },
+    "manual/6-overhype-studio.md#Why it works this way": {
+      "text": "d2cfd90da3d6c7cd6138fc9ff97a6dd0e2e3899f4fca943fb378ba7830769b9a",
+      "sources": {
+        "artifacts/api-server/src/lib/createOverhypeRecord.ts#createOverhypeRecord": "372e2f87c047e31956df1fc8096bbde3443fff65fc267750be214caeb93b032c",
+        "artifacts/api-server/src/lib/overhypeBake.ts#renderOverhypeRecipe": "c88581abc479795d064a77d69236c2a7b1341bdfa5e4b6a0a1173f54545aec37",
+        "artifacts/api-server/src/routes/overhypes.ts#GET /overhypes/:slug/image": "bfb20daea84b3b172bcd394273d70b20deaeee8f2561032c0ba3c35ddc960328"
+      }
+    },
+    "manual/6-overhype-studio.md#_intro": {
+      "text": "0c502574b9546aad9ad8bd4b62858e13a07b888bf9c2e184fd942e6c7b0fb54a",
+      "sources": {}
+    },
+    "manual/7-public-site-and-sharing.md#Boundaries & known limitations": {
+      "text": "d279b342866b22aaa58db4925179a5026b765fb61f132cab3f8afc6eba3e494f",
+      "sources": {}
+    },
+    "manual/7-public-site-and-sharing.md#Going deeper": {
+      "text": "20b88bd858c101d67b40b1b1c74914e6b143e73ff2258b6861661f501ba92e9e",
+      "sources": {}
+    },
+    "manual/7-public-site-and-sharing.md#How it works > Counting the friends who open a share": {
+      "text": "92cfd56d412b24951f7e9337f21e4fcc37150a52a4b15f5b957957a0298163d5",
+      "sources": {}
+    },
+    "manual/7-public-site-and-sharing.md#How it works > Merch": {
+      "text": "99ecd26ad24b7d6eb1fdfc272da1fb6183c94bea98d524fba695ea2c6698402b",
+      "sources": {}
+    },
+    "manual/7-public-site-and-sharing.md#How it works > Search": {
+      "text": "74ab2ec2c9c78af86cd96befca43b45dd99e63d9a2e1470f7c858e17adc63eaf",
+      "sources": {}
+    },
+    "manual/7-public-site-and-sharing.md#How it works > Sharing an Overhype makes a rich preview everywhere else": {
+      "text": "168d324d4b9a689f99cfd1e51c2fab9871f43b82848745ceff6aa90bb1a1178a",
+      "sources": {
+        "artifacts/api-server/src/lib/gags/exampleImage.ts": "e7ca85c8b9323a4311e5e578c1a7b0880bbc497e1e254d6be018e4f92e699b4a",
+        "artifacts/api-server/src/routes/og.ts#GET /og/creators/:handle": "deb2037802481b1aab878ad1b86453b163b8d33c3a1c483e51d8ac6d3eb68b23",
+        "artifacts/api-server/src/routes/og.ts#GET /og/facts/:factId": "9494c268ec35bd06dfa4e7e8ef897cfe8147b6567dd8943283270f7af2c32df6",
+        "artifacts/api-server/src/routes/og.ts#GET /og/facts/:factId/image": "e28a1e3c4f6369674b7ef0907af359dd6a79d9d26c4ba8cb83fa292f69651f20",
+        "artifacts/api-server/src/routes/og.ts#GET /og/i/:slug": "23a42e0e463504113165c9bbede6742f81af0ea47d9bc0b57dc72e540202d81f",
+        "artifacts/api-server/src/routes/og.ts#GET /og/o/:slug": "226e56153f9068d59366d3e0b89480712e04203e8b31a0786b93e2cc8329649b",
+        "artifacts/api-server/src/routes/og.ts#factCardImage": "4e7672ebf010c8dfe3b3fc45a0bf02dac1abd8cc3a987624a09cc3caaae75708",
+        "artifacts/api-server/src/routes/share.ts#POST /share/invite": "a73e3eac5ec2b9f291a2939ba1729068aaa9f1fd83caaa40e0c39656bf370eb6",
+        "artifacts/api-server/src/routes/shareCopy.ts#GET /share-copy/:overhypeId/:platform": "967e1527a50ad8adc7449aceb39e01bb8b943aeb7c6662581d89cc19fd80a2d1",
+        "artifacts/api-server/src/routes/shareIntents.ts#POST /share-intents": "9ddccaedffcc1296cb7c910711f8a954a213d964d65fb84109808fc8bc8e5da4",
+        "artifacts/overhype-me/src/components/share/OverhypeShareModal.tsx": "ae4057c9856742f2e4a887afa88417537fcd7d9284b516ec0fc08067dbd6c1da",
+        "artifacts/overhype-me/src/components/share/ShareOptions.tsx#ShareOptions": "6a7a7f22580fb1d337344b9dfc36036bef5f1537d70e50c7b4a027307ebb522f",
+        "artifacts/overhype-me/src/components/share/factShareText.ts": "5935093be25058223654012223ca47794741ac2f4eb277ddd62c90bd50fa20fa",
+        "artifacts/overhype-me/src/pages/OverhypePage.tsx#OverhypePage": "87142a23f468eb8d60c1dd13e3543b592f879d6c87246137628868705cc8d144"
+      }
+    },
+    "manual/7-public-site-and-sharing.md#How it works > Your library, and your public creator page": {
+      "text": "657831645f88058622e4cccdae56a7d4766ab7696d615e964f36a288d4df05a4",
+      "sources": {}
+    },
+    "manual/7-public-site-and-sharing.md#What it does": {
+      "text": "1887c358ec57081bf6f1e5069c110aa41b7ec84162b3b6faac607d1db528ff43",
+      "sources": {}
+    },
+    "manual/7-public-site-and-sharing.md#Why it works this way": {
+      "text": "bcea79a88cd773975a3253f6e402d5329fea8f43a5fa65071cb22851ed58fdd9",
+      "sources": {}
+    },
+    "manual/7-public-site-and-sharing.md#_intro": {
+      "text": "667bea3395d3580636af76fc0ebb49c3c0e15d01d72a6e8abda7300e15f86dda",
+      "sources": {}
+    },
+    "manual/8-community-and-engagement.md#How it works > Hearting something": {
+      "text": "6b84c3ef3b382b37b56ac21845d0f6fca35e66f0594d904dd7d1c02dd426df6c",
+      "sources": {}
+    },
+    "manual/8-community-and-engagement.md#How it works > Your activity feed": {
+      "text": "59f6e0bd2e278049a76fa24965fc928cb55a94efeeae5ca1ec1622eeac095524",
+      "sources": {}
+    },
+    "manual/8-community-and-engagement.md#What it does": {
+      "text": "74ea08355ddbedc9b711193a96cfb1ea01ae50dee618d855c453379436328196",
+      "sources": {}
+    },
+    "manual/8-community-and-engagement.md#Why it works this way": {
+      "text": "6af5a4a171c1825ce09544e5900950688072cadd4d32dcb93a1e151f5c4209f2",
+      "sources": {}
+    },
+    "manual/8-community-and-engagement.md#_intro": {
+      "text": "199dd10169b2294887b18e0328239cdd143a3e6a91cab1d3ab8813ac1d7e19b9",
+      "sources": {}
+    },
+    "manual/9-accounts-and-auth.md#Boundaries & known limitations": {
+      "text": "2d0422b2f37ce8b88a89ad6d1636217cd5fd27c8115e55275bbd426025319d59",
+      "sources": {}
+    },
+    "manual/9-accounts-and-auth.md#How it works > Deleting things from your Library": {
+      "text": "1c6e8e2b3356ed13689d724f41c6510c5d9d404c968168aee4ffce2a77e8126a",
+      "sources": {}
+    },
+    "manual/9-accounts-and-auth.md#How it works > Signing in": {
+      "text": "5e8fdff73eb5da9859d03d196f3a3a6936932cd26e778544c0e9f4a0dcaea348",
+      "sources": {}
+    },
+    "manual/9-accounts-and-auth.md#How it works > When an account is deleted": {
+      "text": "12beab752b16da66425f27392d2b3401cc1745d26b3dfd813081edf9f8f79ab3",
+      "sources": {
+        "artifacts/overhype-me/src/components/admin/AccountDeletionsPanel.tsx": "bb5b64475b91cbdab6afa10b963b1cb00286ac304f173cebd7cda4cbf29510f7"
+      }
+    },
+    "manual/9-accounts-and-auth.md#How it works > When an account is suspended": {
+      "text": "26383705c9734c758000043521aa4350f95a3017de3254d05f13e0f379da229c",
+      "sources": {}
+    },
+    "manual/9-accounts-and-auth.md#What it does": {
+      "text": "769e842661c50daeba5eea555a61d461638589da8f0cd5ca216f7d76b9f39aee",
+      "sources": {}
+    },
+    "manual/9-accounts-and-auth.md#Why it works this way": {
+      "text": "b7ace55e4dec83208bb91990b6f2b5cb14469037815c3a705fb6f315fc0922e1",
+      "sources": {}
+    },
+    "manual/README.md#Contents": {
+      "text": "99eff7d36ea27af6bec3defcc796c6cb98fd9884c1fea3327dba457f763d94e0",
+      "sources": {}
+    },
+    "manual/README.md#How to read this manual": {
+      "text": "d0ceab5703783a61b872927dacb4911c6dc7feb9a32732ee58c467e24ec2d47e",
+      "sources": {}
+    }
+  }
+}

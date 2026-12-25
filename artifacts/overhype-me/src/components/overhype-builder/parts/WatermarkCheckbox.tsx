@@ -54,7 +54,7 @@ export function WatermarkCheckbox({ checked, onChange, canRemove, onRequestUpgra
         {VISIBILITY_COPY.lockBadge}
       </button>
     )}
-    <HelpTip passage="making-memes#what-is-the-watermark" label="the watermark" />
+    <HelpTip passage="making-overhypes#what-is-the-watermark" label="the watermark" />
     </div>
   );
 }

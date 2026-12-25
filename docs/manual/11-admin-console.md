@@ -86,7 +86,7 @@ bottom:
   long the oldest has waited, the stuck count, and the facts that went live
   this week. Each stage opens the moderation queue narrowed to it.
 - **The numbers** — the past week's figures, in whole days, against the
-  week before: new members, facts submitted, memes made, shares with
+  week before: new members, facts submitted, Overhypes made, shares with
   a friend, friend links opened, [AI Images](../ai-context/glossary.md#ai-image) made, paying members, and money
   in against AI cost. The days are UTC days, because that is how costs are
   recorded, and the heading says so.
@@ -330,8 +330,8 @@ section.
   day the counter began — a week before then reads "not yet collected"
   rather than zero (see
   [`7-public-site-and-sharing.md`](./7-public-site-and-sharing.md#counting-the-friends-who-open-a-share)).
-- **There's no dedicated screen for browsing or managing every meme the
-  way there is for facts.** The only meme-facing admin surfaces today
+- **There's no dedicated screen for browsing or managing every Overhype the
+  way there is for facts.** The only Overhype-facing admin surfaces today
   are the ones tied to moderation and to a [legal/safety](../ai-context/glossary.md#legalsafety-moderation) review path that
   doesn't yet have a purpose-built interface of its own.
 - **One screen's `?` points at a neighbouring chapter rather than its
