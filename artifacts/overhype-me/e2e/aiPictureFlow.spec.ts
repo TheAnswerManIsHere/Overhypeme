@@ -82,38 +82,47 @@ test("fact page → Overhype me → Continue: the builder opens on the picture j
 
 // PROTOTYPE (#2281; plan PLAN_VIRTUAL_OUTFITS.md, Done when).
 for (const [size, viewport] of [["a phone", { width: 390, height: 844 }], ["a computer", { width: 1280, height: 900 }]] as const) {
-  test(`Pick an outfit at ${size}'s width: its pictures load and fit, a tap chooses one, a trip to Pricing and back keeps it, and it is what is sent`, async ({ page }) => {
+  test(`Pick an outfit at ${size}'s width: each type is a row whose pictures load and can all be brought into view, a tap chooses one, a trip to Pricing and back keeps it, and it is what is sent`, async ({ page }) => {
     await page.setViewportSize(viewport);
     await signedIn(page, "paid");
     await stubPublicFacts(page, { facts: [factDetail({ id: FACT_ID, text: FACT_TEXT, canOverhype: true })] });
     const { commands } = await stubOverhypes(page);
     await page.route(/\/api\/users\/me\/uploads\/subject-check/, (r) => json(r, { path: "/objects/uploads/rex.jpg", subjectCheck: { state: "checked", subject: "person" } }));
-    const outfit = (id: string, label: string, fits: string) => ({ id, label, fits, imagePath: `/images/outfits/${id}.webp` });
+    const outfit = (id: string, label: string, group: string, fits = "person") => ({ id, label, group, fits, imagePath: `/images/outfits/${id}.webp` });
     await page.route(new RegExp(`/api/facts/${FACT_ID}/picture-options$`), (r) => json(r, {
       gags: [{ gagId: 9, slot: 1, description: null, examples: { male: null, female: null, pet: null } }],
       choice: false, credits: 3, nextIsFree: false, someoneElse: SOMEONE_ELSE_OFFERED,
-      outfits: [outfit("rams-head-tunic", "Ram's-Head Tunic", "person"), outfit("stunt-jumpsuit", "Stunt Jumpsuit", "person"), outfit("opera-gown", "Opera Gown", "person"), outfit("prizefighter", "Prizefighter", "person"), outfit("cat-admiral", "Pet Admiral", "pet")],
+      outfits: [
+        ...["rams-head-tunic", "dragon-scale-knight", "storm-wizard", "frost-monarch", "sun-champion", "forest-guardian"].map((id) => outfit(id, id, "Myth and Legend")),
+        ...["glam-rocker", "disco-legend", "ringmaster", "stage-magician", "one-man-band"].map((id) => outfit(id, id, "Stage Stars")), outfit("opera-gown", "Opera Gown", "Stage Stars"),
+        outfit("cat-admiral", "Pet Admiral", "Little Legends", "pet"),
+      ],
     }));
 
     await page.goto(`/facts/${FACT_ID}/overhype`);
     const tiles = page.getByTestId("ai-picture-outfit");
-    await expect(tiles).toHaveCount(5);
+    await expect(tiles).toHaveCount(13);
+    await expect(page.getByTestId("ai-picture-outfits").getByRole("heading", { level: 3 })).toHaveText(["Myth and Legend", "Stage Stars"]);
     await tiles.first().scrollIntoViewIfNeeded();
     for (const img of await tiles.locator("img").all()) {
       await img.scrollIntoViewIfNeeded();
       await expect.poll(() => img.evaluate((el: HTMLImageElement) => el.complete && el.naturalWidth > 0)).toBe(true);
     }
     for (const tile of await tiles.all()) {
+      await tile.scrollIntoViewIfNeeded();
       const box = await boxOf(tile);
       expect(box.x).toBeGreaterThanOrEqual(0);
       expect(box.x + box.width).toBeLessThanOrEqual(viewport.width);
     }
+    expect(await page.evaluate(() => document.documentElement.scrollWidth), "the page itself never slides").toBeLessThanOrEqual(viewport.width);
     await tiles.filter({ hasText: "Opera Gown" }).click();
     await expect(page.getByRole("radio", { name: "Opera Gown" })).toBeChecked();
 
     await page.goto("/pricing");
     await page.goBack();
     await expect(page.getByRole("radio", { name: "Opera Gown" })).toBeChecked();
+    const back = await boxOf(page.getByRole("radio", { name: "Opera Gown" }));
+    expect(back.x + back.width, "the outfit picked is in view in its row").toBeLessThanOrEqual(viewport.width);
     await page.getByTestId("ai-picture-confirm").click();
     await expect.poll(() => commands.length).toBe(1);
     expect(commands[0]).toMatchObject({ outfitId: "opera-gown" });

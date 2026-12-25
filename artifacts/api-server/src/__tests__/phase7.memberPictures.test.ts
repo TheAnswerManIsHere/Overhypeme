@@ -1325,6 +1325,7 @@ describe("Who are we Overhyping?: Someone Else and a friend's photo (plan PLAN_O
   it("every outfit offered has its design and its tile, and the page is told of them", async () => {
     const offered = offeredOutfits();
     assert.ok(offered.some((o) => o.fits === "person") && offered.some((o) => o.fits === "pet"));
+    assert.equal(new Set(offered.map((o) => o.id)).size, offered.length, "no id twice: the second would be drawn as the first");
     for (const o of offered) {
       assert.match((await freezeOutfit(offeredOutfit(o.id)!)).imageUrl, /^https:/);
       await access(new URL(`../../../overhype-me/public${o.imagePath}`, import.meta.url));
