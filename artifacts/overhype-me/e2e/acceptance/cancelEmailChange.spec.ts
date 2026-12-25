@@ -4,8 +4,11 @@
  * each test maps to one plan item in .agents/acceptance/cancel-email-change.json.
  *
  * They run against the production-mode stack (the `acceptance-auth` job),
- * because its captured mail holds the real links. Each test signs up its own
- * member, so none shares an address, a pending change or a request allowance.
+ * because its captured mail holds the real links. Each test has its own member,
+ * so none shares an address, a pending change or a request allowance. One test
+ * is about signing up, and does it through the real form; the others' members
+ * are prepared in the stack's own database, as set-up leaves them, and sign in
+ * through the real form.
  */
 import { execFileSync } from "node:child_process";
 import { type Page } from "@playwright/test";
@@ -13,12 +16,16 @@ import { expect, obligation, test } from "./fixture";
 import { clickFinishSetUp } from "../helpers/finishSetUp";
 import { capturedEmails, mailSinkDir, waitForEmailLink } from "../helpers/mailSink";
 import { followSeededInvite } from "../helpers/seedInvite";
+import { signInThroughForm, TEST_ACCOUNT_PASSWORD } from "../helpers/testAccounts";
+import { passingTurnstile } from "../helpers/turnstile";
+import { makeAccount, sqlOn } from "./walkRemovalsKit";
 
-const PASSWORD = "acceptance-password-1";
 /** Above the mail worker's poll interval, so a queued message has time to be captured. */
 const MAIL_WAIT = { timeout: 45_000, intervals: [1_000] };
 /** Shorter than the test's own limit, so an unbuilt control fails inside its obligation step. */
 const SOON = { timeout: 10_000 };
+
+const HOUR = 60 * 60 * 1_000;
 
 // Independent members, so the tests may run side by side.
 test.describe.configure({ mode: "parallel" });
@@ -29,10 +36,29 @@ function address(label: string): string {
   return `cancel-${label}+${Date.now()}-${process.pid}-${sequence}@example.test`;
 }
 
-/** Signs up a member through the real form and the emailed link, finishes set-up, and opens Profile. */
+function databaseUrl(): string {
+  const url = process.env["E2E_DATABASE_URL"];
+  if (!url) throw new Error("E2E_DATABASE_URL is not set: it names the database of the stack under test (see the acceptance shard in build.yml).");
+  return url;
+}
+const sql = sqlOn(databaseUrl);
+
+/** A member who has finished signing up, just signed in through the real form, on Profile. */
 async function newMember(page: Page): Promise<string> {
   mailSinkDir(); // fail fast, with the reason, when not given the production-mode stack
+  const { email } = makeAccount(sql, "free");
+  await signInThroughForm(page, email, TEST_ACCOUNT_PASSWORD);
+  await openProfile(page);
+  await expect(currentAddress(page)).toHaveText(email);
+  return email;
+}
+
+/** Signs up a member through the real form and the emailed link, finishes set-up, and opens Profile. */
+async function signUpMember(page: Page): Promise<string> {
+  mailSinkDir(); // fail fast, with the reason, when not given the production-mode stack
   const email = address("member");
+  // Set-up's human check answers by itself, so this never waits on Cloudflare's frame (Issue #2238).
+  await passingTurnstile(page);
   await followSeededInvite(page);
   const registeredAt = new Date();
   await page.goto("/login");
@@ -41,7 +67,7 @@ async function newMember(page: Page): Promise<string> {
   await page.getByPlaceholder(/How facts will address you/).fill("Casey Tester");
   await page.getByPlaceholder("First").fill("Casey");
   await page.getByPlaceholder("Last").fill("Tester");
-  await page.getByPlaceholder("Min 8 characters").fill(PASSWORD);
+  await page.getByPlaceholder("Min 8 characters").fill(TEST_ACCOUNT_PASSWORD);
   await page.getByRole("button", { name: /create account/i }).click();
   await expect(page.getByRole("heading", { name: "CHECK YOUR EMAIL" })).toBeVisible();
 
@@ -74,8 +100,7 @@ const cancelChange = (page: Page) => notice(page).getByRole("button", { name: "C
  * server itself no longer takes it as proof of who is asking. They stay signed in.
  */
 async function makeSignInOld(page: Page): Promise<void> {
-  const url = process.env["E2E_DATABASE_URL"];
-  if (!url) throw new Error("E2E_DATABASE_URL is not set: it names the database of the stack under test (see the acceptance shard in build.yml).");
+  const url = databaseUrl();
   const sid = (await page.context().cookies()).find((c) => c.name === "sid")?.value;
   if (!sid) throw new Error("this browser holds no session to age");
   const aged = execFileSync("psql", [url, "-qAt", "-v", "ON_ERROR_STOP=1", "-v", `sid=${sid}`], {
@@ -210,7 +235,7 @@ test("asking for a change needs proof, emails both addresses, and the link chang
     await page.getByTestId("profile-email-password").fill("not-the-password");
     await page.getByTestId("profile-email-confirm-password").click();
     await expect(page.getByText("That password is not right.")).toBeVisible();
-    await page.getByTestId("profile-email-password").fill(PASSWORD);
+    await page.getByTestId("profile-email-password").fill(TEST_ACCOUNT_PASSWORD);
     await page.getByTestId("profile-email-confirm-password").click();
     await expect(notice(page)).toContainText(to);
 
@@ -237,18 +262,45 @@ test("Resend sends another link that works", async ({ page }) => {
 });
 
 test("a sixth change request within the hour is refused", async ({ page }) => {
-  await newMember(page);
+  const email = await newMember(page);
+  /** Moves this member's own count of requests back, in the stack's marked test database. */
+  const minutesPass = (minutes: number): void => {
+    const moved = sql(
+      `UPDATE rate_limit_counters SET expires_at = expires_at - make_interval(mins => :'minutes'::int)
+        WHERE key_raw LIKE 'rl|users.email-change|%' || (SELECT id FROM users WHERE email = :'email') || '%' RETURNING 1;`,
+      { minutes: String(minutes), email },
+    );
+    expect(moved, "this member's one count was moved").toBe("1");
+  };
 
   await obligation("MNC-3", async () => {
-    for (let i = 1; i <= 5; i++) await requestChange(page, address(`request${i}`));
+    const answer = () => page.waitForResponse((r) => r.request().method() === "PATCH" && new URL(r.url()).pathname === "/api/users/me");
+    const asked = Date.now();
+    await requestChange(page, address("request1"));
+    const taken = Date.now();
+    for (let i = 2; i <= 5; i++) await requestChange(page, address(`request${i}`));
+    const sixth = answer();
+    const pressed = Date.now();
     await submitChange(page, address("sixth"));
+    const refusal = await sixth;
     await expect(page.getByText(/too many email change requests/i)).toBeVisible();
+    // An hour from the first of them, by the server's own word: it says how many seconds are left, rounded up.
+    const left = Number((await refusal.allHeaders())["retry-after"]) * 1_000;
+    expect(Date.now() + left, "the hour is not shorter").toBeGreaterThanOrEqual(asked + HOUR);
+    expect(pressed + left, "nor longer").toBeLessThanOrEqual(taken + HOUR + 1_000);
+    // And it does as it says: still refused close to the end, and allowed once it is over.
+    minutesPass(55);
+    const early = answer();
+    await submitChange(page, address("early"));
+    expect((await early).status(), "55 minutes on").toBe(429);
+    minutesPass(5);
+    await requestChange(page, address("later"));
   });
 });
 
 test("a sign-up verification link still verifies the new account", async ({ page }) => {
   await obligation("MNC-4", async () => {
-    const email = await newMember(page);
+    const email = await signUpMember(page);
     await expect(currentAddress(page)).toHaveText(email);
     await expect(card(page).getByText("Verified", { exact: true })).toBeVisible();
   });
