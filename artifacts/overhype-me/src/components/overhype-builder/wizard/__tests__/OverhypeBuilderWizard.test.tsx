@@ -46,7 +46,6 @@ function renderWizard(
   const onComplete = vi.fn();
   const onCancel = vi.fn();
   const onSignedOut = vi.fn();
-  const onDraw = vi.fn();
   const utils = render(
     <OverhypeBuilderWizard
       factId="fact-42"
@@ -55,13 +54,12 @@ function renderWizard(
       onComplete={onComplete}
       onCancel={onCancel}
       onSignedOut={onSignedOut}
-      onDraw={onDraw}
       drawable
       {...overrides}
     />,
     { wrapper: withQueryClient },
   );
-  return { ...utils, onComplete, onCancel, onSignedOut, onDraw };
+  return { ...utils, onComplete, onCancel, onSignedOut };
 }
 
 const REX = { aiImageId: 7, imageUrl: "/pic/7", aspectRatio: "portrait", caption: { name: "Rex", pronouns: "he/him" } } as const;
@@ -93,23 +91,15 @@ describe("OverhypeBuilderWizard", () => {
     expect(screen.queryByRole("progressbar")).toBeNull();
   });
 
-  // PLAN_ONE_BUILDER.md, PI-5: the picture's source is the first question.
-  it("opens on the member's own photo, and AI Image goes to drawing one", async () => {
-    const { onDraw } = renderWizard();
-    const ai = await screen.findByRole("radio", { name: /AI Image/ }, S2);
-    expect(screen.getByRole("radio", { name: /own photo/i }).getAttribute("aria-checked")).toBe("true");
-    expect(ai.getAttribute("aria-checked")).toBe("false");
-    fireEvent.click(ai);
-    expect(onDraw).toHaveBeenCalledTimes(1);
-  });
-
-  it("a fact AI cannot draw offers the photo alone, and says why", async () => {
-    const { onDraw } = renderWizard({ drawable: false });
-    const ai = (await screen.findByRole("radio", { name: /AI Image/ }, S2)) as HTMLButtonElement;
-    expect(ai.disabled).toBe(true);
-    fireEvent.click(ai);
-    expect(onDraw).not.toHaveBeenCalled();
-    expect(screen.getByTestId("picture-source-not-ready")).toBeTruthy();
+  // PLAN_ONE_BUILDER.md, PI-30.
+  it("starts with the photo, with no choice of source, and says why only where AI has nothing to draw", async () => {
+    renderWizard();
+    expect(await screen.findByRole("button", { name: "Upload new" }, S2)).toBeTruthy();
+    expect(screen.queryByRole("radio", { name: /AI Image|own photo/i })).toBeNull();
+    expect(screen.queryByTestId("photo-only")).toBeNull();
+    cleanup();
+    renderWizard({ drawable: false });
+    expect((await screen.findByTestId("photo-only", undefined, S2)).textContent).toContain("AI can't draw it");
   });
 
   it("close button invokes onCancel", () => {
@@ -125,7 +115,7 @@ describe("OverhypeBuilderWizard", () => {
     expect(screen.getAllByRole("slider").length).toBeGreaterThanOrEqual(4);
     expect(screen.queryByRole("button", { name: /adjust the text/i })).toBeNull();
     expect(screen.getByRole("button", { name: /advanced options/i }).getAttribute("aria-expanded")).toBe("false");
-    for (const asked of ["picture-source-photo", "caption-who-me", "overhype-layout", "aspect-square"]) expect(screen.queryByTestId(asked), asked).toBeNull();
+    for (const asked of ["caption-who-me", "overhype-layout", "aspect-square"]) expect(screen.queryByTestId(asked), asked).toBeNull();
     expect(screen.queryByRole("button", { name: "Upload new" })).toBeNull();
   });
 
@@ -403,7 +393,6 @@ describe("OverhypeBuilderWizard", () => {
           onComplete={vi.fn()}
           onCancel={vi.fn()}
           onSignedOut={onSignedOut}
-          onDraw={vi.fn()}
           drawable
         />,
       );
@@ -444,7 +433,6 @@ describe("OverhypeBuilderWizard", () => {
           onComplete={onComplete}
           onCancel={vi.fn()}
           onSignedOut={vi.fn()}
-          onDraw={vi.fn()}
           drawable
         />,
       );

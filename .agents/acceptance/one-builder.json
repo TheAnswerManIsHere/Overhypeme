@@ -64,7 +64,7 @@
       "tests": [
         {
           "file": "artifacts/overhype-me/e2e/acceptance/oneBuilder.spec.ts",
-          "title": "the builder first asks for an AI Image or the member's own photo, and both reach the same caption step"
+          "title": "an AI Image and the member's own photo both reach the caption step, the photo for no Hy"
         }
       ]
     },
@@ -164,7 +164,7 @@
       "tests": [
         {
           "file": "artifacts/overhype-me/e2e/acceptance/oneBuilderCaption.spec.ts",
-          "title": "on your own photo the picker comes straight after the choice of source, above who it is about and the layout"
+          "title": "on your own photo the picker comes first, above who it is about and the layout"
         }
       ]
     },
@@ -216,7 +216,7 @@
       "tests": [
         {
           "file": "artifacts/overhype-me/e2e/acceptance/oneBuilderCaption.spec.ts",
-          "title": "My own photo opens on a photo, and choosing the AI Image again opens its caption as it was left"
+          "title": "the photo builder opens on a photo, and choosing the AI Image again opens its caption as it was left"
         },
         {
           "file": "artifacts/overhype-me/e2e/acceptance/oneBuilderCaption.spec.ts",
@@ -261,8 +261,8 @@
       "state": "required",
       "tests": [
         {
-          "file": "artifacts/overhype-me/e2e/acceptance/oneBuilderFirst.spec.ts",
-          "title": "How it works comes first, above the choice of picture, with either choice selected"
+          "file": "artifacts/overhype-me/e2e/acceptance/oneBuilderWho.spec.ts",
+          "title": "the form starts with who the Overhype is about, with no explanation, source or example before it"
         }
       ]
     },
@@ -271,20 +271,8 @@
       "state": "required",
       "tests": [
         {
-          "file": "artifacts/overhype-me/e2e/acceptance/oneBuilderFirst.spec.ts",
-          "title": "How it works gives the steps in order and both prices, and where an AI Image is kept"
-        },
-        {
-          "file": "artifacts/overhype-me/e2e/acceptance/oneBuilderFirst.spec.ts",
-          "title": "a member whose next AI Image is free is told so on both choices, one opened directly included"
-        },
-        {
-          "file": "artifacts/overhype-me/e2e/acceptance/oneBuilderFirst.spec.ts",
-          "title": "without the options the photo choice claims nothing free of AI, and still makes an Overhype"
-        },
-        {
-          "file": "artifacts/overhype-me/e2e/acceptance/oneBuilderFirst.spec.ts",
-          "title": "where AI has nothing to draw, How it works offers the member's own photo alone"
+          "file": "artifacts/overhype-me/e2e/acceptance/oneBuilderWho.spec.ts",
+          "title": "Make it says what the AI Image costs this member, that it is kept private in the Library, and how long one takes only when measured"
         }
       ]
     },
@@ -294,7 +282,7 @@
       "tests": [
         {
           "file": "artifacts/overhype-me/e2e/acceptance/oneBuilderFirst.spec.ts",
-          "title": "the first screen lists no AI Image the member already has, whichever choice is selected"
+          "title": "neither the drawing form nor the photo builder lists an AI Image the member already has"
         },
         {
           "file": "artifacts/overhype-me/e2e/acceptance/oneBuilderFirst.spec.ts",

@@ -38,8 +38,15 @@ export const save = (page: Page): Locator => page.getByRole("button", { name: /^
 export const preview = (page: Page): Locator => page.locator('canvas[aria-label$="preview" i]');
 export const draw = (page: Page): Locator => id(page, "ai-picture-confirm");
 export const carryOn = (page: Page): Locator => id(page, "ai-picture-continue");
-export const source = (page: Page, which: "ai" | "photo"): Locator =>
-  id(page, "picture-source").getByRole("radio", { name: which === "ai" ? /AI Image/ : /own photo/i });
+/** The drawing form, by its first question. */
+export const onTheForm = (page: Page): Promise<void> => expect(id(page, "ai-picture-who")).toBeVisible(SOON);
+/** The photo builder: a photo to choose, and an Overhype to make of it. */
+export async function onThePhotoBuilder(page: Page): Promise<void> {
+  await expect(save(page)).toBeVisible(SOON);
+  await expect(page.getByRole("button", { name: "Upload new" })).toBeVisible(SOON);
+}
+/** A choice between an AI Image and the member's own photo, which no screen asks for. */
+export const source = (page: Page): Locator => page.getByRole("radio", { name: /AI Image|own photo/i });
 
 /** Choose a photo nobody has uploaded before. */
 export async function upload(page: Page, name = "photo.jpg"): Promise<void> {
