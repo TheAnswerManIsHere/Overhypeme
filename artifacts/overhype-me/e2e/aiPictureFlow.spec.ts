@@ -127,6 +127,18 @@ for (const [size, viewport] of [["a phone", { width: 390, height: 844 }], ["a co
   });
 }
 
+test("an AI Image you already have, picked on the drawing page, opens the caption step on that picture and draws nothing", async ({ page }) => {
+  await signedIn(page, "paid");
+  await stubPublicFacts(page, { facts: [factDetail({ id: FACT_ID, text: FACT_TEXT, canOverhype: true })] });
+  const { commands } = await stubOverhypes(page, { finished: true });
+  await page.goto(`/facts/${FACT_ID}/overhype`);
+  await page.getByRole("button", { name: "Use this AI Image" }).click();
+  await expect(page).toHaveURL(new RegExp(`/facts/${FACT_ID}/meme$`));
+  await expect(page.getByRole("button", { name: "Make my Overhype" })).toBeVisible();
+  await expect.poll(async () => (await keptMeme(page, FACT_ID))["source"]).toMatchObject({ kind: "ai-picture", aiImageId: 77 });
+  expect(commands).toHaveLength(0);
+});
+
 test("a fresh Overhype on your own photo starts on Horizontal, and choosing AI Image opens the drawing page", async ({ page }) => {
   await signedIn(page, "paid");
   await stubPublicFacts(page, { facts: [factDetail({ id: FACT_ID, text: FACT_TEXT, canOverhype: true })] });
