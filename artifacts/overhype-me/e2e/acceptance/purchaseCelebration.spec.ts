@@ -54,7 +54,11 @@ async function stillHalfMadeForSam(page: Page): Promise<void> {
   await expect(id(page, "ai-picture-someone-pronouns")).toHaveValue("she/her");
   await expect(id(page, "aspect-square")).toHaveAttribute("aria-checked", "true");
 }
-const names = (page: Page) => expect(celebration(page)).toContainText("Casey Tester");
+/** How many lines of the celebration say this and can be seen: text the page holds but hides, or keeps for a screen reader alone, is not said to the buyer. */
+const linesSaying = (page: Page, words: string | RegExp) => celebration(page).getByText(words)
+  .evaluateAll((els) => els.filter((el) => el.checkVisibility({ opacityProperty: true, visibilityProperty: true }) && el.getBoundingClientRect().width > 40).length);
+const says = (page: Page, words: string | RegExp) => expect.poll(() => linesSaying(page, words), { message: `the celebration says ${words}, where it can be seen`, ...SOON }).toBeGreaterThan(0);
+const names = (page: Page) => says(page, "Casey Tester");
 /** The still's own large words, in order, those that are seen: the name may be broken over lines, and the line beneath the picture says it too. */
 const largeWords = (page: Page) => celebration(page).getByText("LEGENDARY", { exact: true }).evaluate((el) => [...el.parentElement!.children]
   .filter((line) => line.checkVisibility({ opacityProperty: true, visibilityProperty: true }) && line.getBoundingClientRect().height > 20)
@@ -74,7 +78,7 @@ test("a pack bought from an Overhype about somebody else celebrates over that pa
     await celebrating(page);
     await at(page, overhypePage);
     await coversTheScreen(page);
-    await expect(celebration(page)).toContainText("10 Hy added");
+    await says(page, "10 Hy added");
     await names(page);
     await expect(celebration(page)).not.toContainText("Sam");
   });
@@ -92,13 +96,13 @@ test("several packs in one payment, and each Legendary, say exactly what was bou
   await obligation("PI-1", async () => {
     await payUntouched(page);
     await celebrating(page);
-    await expect(celebration(page)).toContainText("30 Hy added");
+    await says(page, "30 Hy added");
     await leaveBy(page).click();
     for (const [what, hy] of [["monthly", /20 Hy every month/], ["annual", /240 Hy for the year/]] as const) {
       await buyFrom(page, searched, what);
       await celebrating(page);
-      await expect(celebration(page)).toContainText(BOUGHT[what]);
-      await expect(celebration(page)).toContainText(hy);
+      await says(page, BOUGHT[what]);
+      await says(page, hy);
       // What it comes with, never that it has arrived.
       await expect(celebration(page)).not.toContainText(/added|you now have/i);
       await names(page);
@@ -117,7 +121,7 @@ test("Pricing opened on its own celebrates over Pricing for a pack and over Prof
     await celebrating(page);
     expect(new URL(page.url()).pathname).toBe("/pricing");
     await coversTheScreen(page);
-    await expect(celebration(page)).toContainText("10 Hy added");
+    await says(page, "10 Hy added");
     await names(page);
     await leaveBy(page).click();
     await obligation("MNC-5", () => expect(id(page, "credit-pack-confirmed").filter({ hasText: "10 Hy added", visible: true }), "on screen, with what was added").toHaveCount(1, SOON));
@@ -127,8 +131,8 @@ test("Pricing opened on its own celebrates over Pricing for a pack and over Prof
     await celebrating(page);
     expect(new URL(page.url()).pathname).toBe("/profile");
     await coversTheScreen(page);
-    await expect(celebration(page)).toContainText(/you're legendary/i);
-    await expect(celebration(page)).toContainText("20 Hy every month");
+    await says(page, /you're legendary/i);
+    await says(page, "20 Hy every month");
     await names(page);
     await leaveBy(page).click();
     await obligation("MNC-5", async () => {
@@ -296,7 +300,7 @@ test("where the phone holds the sound, one line asks and one tap starts it", asy
     await onPhone(person, bank, { soundNeedsTouch: true });
     await bank.goto(url.pathname + url.search);
     await celebrating(bank);
-    await expect(celebration(bank)).toContainText(/tap for sound/i, SOON);
+    await expect.poll(() => linesSaying(bank, /tap for sound/i), { message: "one line asks, where it can be seen", ...SOON }).toBe(1);
     expect(await loud(bank)).toBe(0);
     await tap(bank);
     await heard(bank);
@@ -387,7 +391,7 @@ for (const [who, phone] of [["with reduced motion", { reducedMotion: true }], ["
       await buyFrom(page, null, "monthly");
       await celebrating(page);
       await expect(celebration(page).locator("canvas")).toHaveCount(0);
-      for (const word of [/you're legendary/i, /casey tester/i, /20 Hy every month/i]) await expect(celebration(page)).toContainText(word);
+      for (const word of [/you're legendary/i, /casey tester/i, /20 Hy every month/i]) await says(page, word);
       await expect(celebration(page).getByText("LEGENDARY", { exact: true })).toBeVisible();
       await expect.poll(() => largeWords(page), "their whole name as large, on however many lines").toMatch(/^casey tester legendary$/i);
       const mute = celebration(page).getByRole("button", { name: "Mute" });
@@ -417,7 +421,8 @@ test("a device that cannot keep up is given less to draw, then the still, and it
     await buyFrom(page, null, "monthly");
     const length = await lasted(page, async (since) => {
       await expect.poll(async () => (await drawnAt(page)).at(-1), { message: "the still, within nine seconds", timeout: Math.max(1, 9_000 - since()), intervals: [150] }).toBe(0);
-      await expect(celebration(page).getByText("LEGENDARY", { exact: true })).toBeVisible();
+      // The picture going is not the still coming: its words are up within the same nine seconds.
+      await expect(celebration(page).getByText("LEGENDARY", { exact: true })).toBeVisible({ timeout: Math.max(1, 9_000 - since()) });
     });
     const widths = await drawnAt(page);
     // Full, lighter, lightest, and then the still.
@@ -548,7 +553,7 @@ test("Legendary asks about motion on the first touch and stops its story while t
     await buyFrom(page, null, "monthly");
     await celebrating(page);
     await step(page, 3);
-    await expect(celebration(page)).toContainText(/motion/i);
+    await says(page, /motion/i);
     await tap(page); await step(page, 2);
     expect(await askedForTilt(page)).toBeGreaterThan(0);
     // The question stays up for longer than the whole story, and none of it is missed behind it.

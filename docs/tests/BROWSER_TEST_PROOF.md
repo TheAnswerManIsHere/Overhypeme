@@ -1392,6 +1392,9 @@ speed.
 - **Profile's own confirmation of a membership** was looked for as the word
   "Legendary", which Profile shows anyway. It is looked for in its own words. The
   pack's was read without being seen, so a hidden one passed.
+- **What the celebration says** was read as text the page holds, so words that
+  were hidden passed, and so did two lines asking for the tap that starts the
+  sound. They must be seen, and one line must ask.
 - **After Pricing opened on its own**, neither celebration's words were read. The
   buyer's name and what they bought are.
 - **"Tap for sound" while it is already heard** passed as soon as the line
