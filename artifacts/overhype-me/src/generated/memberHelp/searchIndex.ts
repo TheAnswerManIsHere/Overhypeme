@@ -62,7 +62,7 @@ export const MEMBER_HELP_SEARCH_INDEX: MemberHelpSearchEntry[] = [
     "doc": "getting-started",
     "section": "why-do-i-have-to-finish-set-up",
     "sectionTitle": "Why do I have to finish set-up?",
-    "text": "Why do I have to finish set-up? Until set-up is done you can sign in and look around, but you can't post, react, comment or make memes. Set-up only appears once, and if you leave halfway your answers are kept for when you come back."
+    "text": "Why do I have to finish set-up? Until set-up is done you can sign in and look around, but you can't post, react, comment or make Overhypes. Set-up only appears once, and if you leave halfway your answers are kept for when you come back."
   },
   {
     "doc": "getting-started",
@@ -74,7 +74,7 @@ export const MEMBER_HELP_SEARCH_INDEX: MemberHelpSearchEntry[] = [
     "doc": "getting-started",
     "section": "what-is-my-handle",
     "sectionTitle": "What is my handle?",
-    "text": "What is my handle? Your handle is the address of your public page, where the memes, AI Images and facts you make public are shown. As you type, we tell you whether it's available and show the address it gives you. You can change your handle later from your profile ."
+    "text": "What is my handle? Your handle is the address of your public page, where the Overhypes, AI Images and facts you make public are shown. As you type, we tell you whether it's available and show the address it gives you. You can change your handle later from your profile ."
   },
   {
     "doc": "getting-started",
@@ -92,7 +92,7 @@ export const MEMBER_HELP_SEARCH_INDEX: MemberHelpSearchEntry[] = [
     "doc": "getting-started",
     "section": "should-i-add-a-photo",
     "sectionTitle": "Should I add a photo?",
-    "text": "Should I add a photo? After set-up we offer to add a real photo of you. It becomes your profile picture and stars in your AI Images and memes. It's optional: choose Skip for now and add one later on your profile. The photo needs to be at least 512 pixels on its shorter side, so the AI has enough of your face to work with. Most phone photos are much bigger."
+    "text": "Should I add a photo? After set-up we offer to add a real photo of you. It becomes your profile picture and stars in your AI Images and Overhypes. It's optional: choose Skip for now and add one later on your profile. The photo needs to be at least 512 pixels on its shorter side, so the AI has enough of your face to work with. Most phone photos are much bigger."
   },
   {
     "doc": "finding-facts",
@@ -152,7 +152,7 @@ export const MEMBER_HELP_SEARCH_INDEX: MemberHelpSearchEntry[] = [
     "doc": "facts",
     "section": "what-does-overhype-me-do",
     "sectionTitle": "What does Overhype me do?",
-    "text": "What does Overhype me do? Overhype me opens the builder, where you make an Overhype: a picture with the fact's words on it. First pick your picture. An AI Image shows you, a friend or your pet acting out the fact, and uses Hypium. Your own photo is free. Then add the words and share it. See AI Images and Making memes for each way."
+    "text": "What does Overhype me do? Overhype me opens the builder, where you make an Overhype: a picture with the fact's words on it. First pick your picture. An AI Image shows you, a friend or your pet acting out the fact, and uses Hypium. Your own photo is free. Then add the words and share it. See AI Images and Making Overhypes for each way."
   },
   {
     "doc": "facts",
@@ -179,49 +179,49 @@ export const MEMBER_HELP_SEARCH_INDEX: MemberHelpSearchEntry[] = [
     "text": "What are the Community and Mine tabs? Community shows Overhypes other people made from this fact. Mine shows the ones you made; a Private label marks a private one. Sort either list by Top or Newest . Your Overhypes are public unless you make them private. Making an Overhype private is part of Legendary ."
   },
   {
-    "doc": "making-memes",
-    "section": "making-memes",
-    "sectionTitle": "Making memes",
-    "text": "Making memes The builder puts a fact over a picture to make an Overhype you can share. Every Overhype also gets its own page, with its own link."
+    "doc": "making-overhypes",
+    "section": "making-overhypes",
+    "sectionTitle": "Making Overhypes",
+    "text": "Making Overhypes The builder puts a fact over a picture to make an Overhype you can share. Every Overhype also gets its own page, with its own link."
   },
   {
-    "doc": "making-memes",
+    "doc": "making-overhypes",
     "section": "how-do-i-use-my-own-photo",
     "sectionTitle": "How do I use my own photo?",
     "text": "How do I use my own photo? Open a fact, tap Overhype me and choose My own photo , which is free. The preview and the make button stay in view while the choices scroll between them, and when the button can't be pressed, the line above it says why. Pick or upload a photo, check the preview, and choose Make my Overhype . It opens on its own page, and if it's public, ready to share. To use an AI Image instead, choose AI Image . To use one you already have, open it from your Library and tap Turn this into an Overhype : that's free, and it comes back with whatever you had changed on it. You need to be signed in to make an Overhype."
   },
   {
-    "doc": "making-memes",
+    "doc": "making-overhypes",
     "section": "whose-name-goes-in-the-caption",
     "sectionTitle": "Whose name goes in the caption?",
     "text": "Whose name goes in the caption? On your own photo, choose Me to use your own name and pronouns, or Someone Else and type their name to make the caption about a friend. If the fact's words change with their pronouns, you're asked for those too. The picture stays the one you chose. On an AI Image nothing is asked: the caption is about whoever the image was drawn as."
   },
   {
-    "doc": "making-memes",
+    "doc": "making-overhypes",
     "section": "how-do-i-change-how-the-text-looks",
     "sectionTitle": "How do I change how the text looks?",
     "text": "How do I change how the text looks? Adjust the text sets where the fact splits between the top and bottom captions, the text size, and how high or low each caption sits. On an AI Image it is already open; on your own photo, tap it to open it. Advanced options changes the text color, outline, effect and capitals. On your own photo, Layout sets the Overhype's shape: Horizontal , Square or Vertical , with an example of each. Your picture fills the shape you choose. If any edges are cropped, drag the picture in the preview, or press the arrows under it, to choose what shows. An AI Image keeps the shape it was drawn in. The line under the preview is there only when there is something to move."
   },
   {
-    "doc": "making-memes",
+    "doc": "making-overhypes",
     "section": "what-if-i-leave-before-i-save-it",
     "sectionTitle": "What if I leave before I save it?",
     "text": "What if I leave before I save it? The X at the top takes you back to the fact. Your choices are kept for a day, in this browser. Come back to the same fact and everything is as you left it. Signing out removes it."
   },
   {
-    "doc": "making-memes",
+    "doc": "making-overhypes",
     "section": "who-can-see-my-overhype",
     "sectionTitle": "Who can see my Overhype?",
     "text": "Who can see my Overhype? New Overhypes are public, so anyone with the link can see them and they can appear in the fact's gallery. Private Overhypes are only for you: they stay out of the gallery and their link won't open for anyone else. Making Overhypes private is a Legendary feature. You can change who can see an Overhype later from its page. If you make one private, someone who already loaded it may still see their copy for a little while."
   },
   {
-    "doc": "making-memes",
+    "doc": "making-overhypes",
     "section": "what-is-the-watermark",
     "sectionTitle": "What is the watermark?",
     "text": "What is the watermark? The Include Overhype.me watermark box adds a small overhype.me mark to your Overhype. Legendary members can untick it; tap LEGENDARY beside the box to see what Legendary gives. An Overhype made from an AI Image always keeps its Made with AI mark."
   },
   {
-    "doc": "making-memes",
+    "doc": "making-overhypes",
     "section": "what-can-i-do-on-an-overhypes-page",
     "sectionTitle": "What can I do on an Overhype's page?",
     "text": "What can I do on an Overhype's page? If it's your Overhype, you'll see Share (or Make it public to share while it's private), Download , the public or private switch, Max it (Legendary; see What is \"Max it\"? in the AI Images help) and Delete . One made on your photo also offers Overhype it . Tap the picture to see it full screen; once it's maxed, the full-screen view and the download are the larger version, with a Maxed label. On a phone or tablet, sharing starts with Send the link and Share the picture . Each opens your phone's own list of apps. A picture goes out without its link. On a computer you get Copy link , a button for each network, and a download. Anyone can share a public one or download it there, signed in or not. On someone else's Overhype, Make your own starts one of your own from the same fact. Deleted Overhypes go to Recently Deleted in your Library , where you can restore them."
@@ -236,7 +236,7 @@ export const MEMBER_HELP_SEARCH_INDEX: MemberHelpSearchEntry[] = [
     "doc": "ai-images",
     "section": "how-do-i-make-an-overhype",
     "sectionTitle": "How do I make an Overhype?",
-    "text": "How do I make an Overhype? Open a fact and tap Overhype me . It starts on an AI Image, with an example of the fact; for a free one made from your own photo, see Making memes . Choose who's in it and a photo, pick how the fact is pictured, then tap Make it . When your AI Image is drawn, it opens with the fact's words already on it. Change anything you like, then tap Make my Overhype . Your Overhype opens on its own page, ready to share. You need to be signed in with a verified email. The steps, in order: Who are we Overhyping? : Me or Someone Else , and a clear photo of their face, at least 512 pixels on its shorter side. My photos shows only photos we can use: one clear face or pet, at least that size. The rest stay in your library, and you can still put a fact's words on them yourself. Fact Visual Interpretations : how the fact is pictured. Stylize it : a realistic photo look or a drawn style. The drawn styles come with Legendary. Your free AI Image, the one your free Hy pays for, can use any of them. Pick an outfit : put your star in one of our costumes, for people or for pets. See How do I wear an outfit? Layout : Horizontal , Square or Vertical . The AI draws your picture in that shape, your Overhype keeps it, and an example of each is shown. Watermark : whether the AI Image carries the Overhype.me watermark. Make it : check the cost and start. The button stays at the bottom of the screen and shows the cost. When it can't be pressed, the line above it says why. If AI can't draw a fact yet, the builder says so and starts on your own photo instead. If you leave before you add the words, your AI Image waits in your Library. Open it and choose Turn this into an Overhype to finish: that costs no more Hy."
+    "text": "How do I make an Overhype? Open a fact and tap Overhype me . It starts on an AI Image, with an example of the fact; for a free one made from your own photo, see Making Overhypes . Choose who's in it and a photo, pick how the fact is pictured, then tap Make it . When your AI Image is drawn, it opens with the fact's words already on it. Change anything you like, then tap Make my Overhype . Your Overhype opens on its own page, ready to share. You need to be signed in with a verified email. The steps, in order: Who are we Overhyping? : Me or Someone Else , and a clear photo of their face, at least 512 pixels on its shorter side. My photos shows only photos we can use: one clear face or pet, at least that size. The rest stay in your library, and you can still put a fact's words on them yourself. Fact Visual Interpretations : how the fact is pictured. Stylize it : a realistic photo look or a drawn style. The drawn styles come with Legendary. Your free AI Image, the one your free Hy pays for, can use any of them. Pick an outfit : put your star in one of our costumes, for people or for pets. See How do I wear an outfit? Layout : Horizontal , Square or Vertical . The AI draws your picture in that shape, your Overhype keeps it, and an example of each is shown. Watermark : whether the AI Image carries the Overhype.me watermark. Make it : check the cost and start. The button stays at the bottom of the screen and shows the cost. When it can't be pressed, the line above it says why. If AI can't draw a fact yet, the builder says so and starts on your own photo instead. If you leave before you add the words, your AI Image waits in your Library. Open it and choose Turn this into an Overhype to finish: that costs no more Hy."
   },
   {
     "doc": "ai-images",
@@ -284,13 +284,13 @@ export const MEMBER_HELP_SEARCH_INDEX: MemberHelpSearchEntry[] = [
     "doc": "ai-images",
     "section": "who-can-see-my-ai-image",
     "sectionTitle": "Who can see my AI Image?",
-    "text": "Who can see my AI Image? New AI Images are private: only you can see one, and its link won't open for anyone else. Making an Overhype from it doesn't change that, even when the Overhype is public. You can make an AI Image public from its page or from your Library. Making it private again is a Legendary feature. AI Images made before December 2026 may already be public; each one's page shows who can see it. Once you've made a public AI Image into an Overhype, the picture no longer shows on your public page or in search. Its own link still works, and it stays in your Library. Who can see your finished Overhype is a separate choice, made when you add the words: see Making memes ."
+    "text": "Who can see my AI Image? New AI Images are private: only you can see one, and its link won't open for anyone else. Making an Overhype from it doesn't change that, even when the Overhype is public. You can make an AI Image public from its page or from your Library. Making it private again is a Legendary feature. AI Images made before December 2026 may already be public; each one's page shows who can see it. Once you've made a public AI Image into an Overhype, the picture no longer shows on your public page or in search. Its own link still works, and it stays in your Library. Who can see your finished Overhype is a separate choice, made when you add the words: see Making Overhypes ."
   },
   {
     "doc": "ai-images",
     "section": "what-can-i-do-on-an-ai-images-page",
     "sectionTitle": "What can I do on an AI Image's page?",
-    "text": "What can I do on an AI Image's page? On your own AI Image you'll see Turn this into an Overhype , which adds the words and is free, then Share (or Make it public to share while it's private), Download , the public or private switch, Max it (see What is \"Max it\"? below), Return for 1 Hy when your monthly redo can take it, Something wrong with this picture? , and last Delete . The switch, Max it and Return each have a question-mark button beside them that opens their help. Private, Max it and Return come with Legendary: without it, they're shown greyed out, and tapping one opens the Legendary offer for it. Tap the picture to see it full screen. Deleted AI Images go to Recently Deleted in your Library. On a phone or tablet, sharing starts with Send the link and Share the picture . Each opens your phone's own list of apps. A picture goes out without its link. On a computer you get Copy link , a button for each network, and a download. Anyone can share a public one or download it there, signed in or not. On someone else's AI Image, Make your own starts an Overhype of your own from the same fact. For the page of a finished Overhype, see Making memes ."
+    "text": "What can I do on an AI Image's page? On your own AI Image you'll see Turn this into an Overhype , which adds the words and is free, then Share (or Make it public to share while it's private), Download , the public or private switch, Max it (see What is \"Max it\"? below), Return for 1 Hy when your monthly redo can take it, Something wrong with this picture? , and last Delete . The switch, Max it and Return each have a question-mark button beside them that opens their help. Private, Max it and Return come with Legendary: without it, they're shown greyed out, and tapping one opens the Legendary offer for it. Tap the picture to see it full screen. Deleted AI Images go to Recently Deleted in your Library. On a phone or tablet, sharing starts with Send the link and Share the picture . Each opens your phone's own list of apps. A picture goes out without its link. On a computer you get Copy link , a button for each network, and a download. Anyone can share a public one or download it there, signed in or not. On someone else's AI Image, Make your own starts an Overhype of your own from the same fact. For the page of a finished Overhype, see Making Overhypes ."
   },
   {
     "doc": "ai-images",
@@ -380,13 +380,13 @@ export const MEMBER_HELP_SEARCH_INDEX: MemberHelpSearchEntry[] = [
     "doc": "your-profile",
     "section": "what-is-my-profile-picture-for",
     "sectionTitle": "What is my profile picture for?",
-    "text": "What is my profile picture for? Your profile picture is a photo of your face. It's shown as your picture and stars in the AI Images and memes you make. Adding one is free. Change it on the Your picture card under You : upload a new one or pick another of your photos. A new profile picture needs one clear face or pet and at least 512 pixels on its shorter side; Pick from your uploads shows only the photos that have both. You can also remove it."
+    "text": "What is my profile picture for? Your profile picture is a photo of your face. It's shown as your picture and stars in the AI Images and Overhypes you make. Adding one is free. Change it on the Your picture card under You : upload a new one or pick another of your photos. A new profile picture needs one clear face or pet and at least 512 pixels on its shorter side; Pick from your uploads shows only the photos that have both. You can also remove it."
   },
   {
     "doc": "your-profile",
     "section": "what-is-my-handle-and-public-page",
     "sectionTitle": "What is my handle and public page?",
-    "text": "What is my handle and public page? Your handle is the address of your public page, which shows your name, pronouns and the memes, Overhypes and facts you've made public. Anyone can see it. Nothing private ever appears there, and once you've turned an AI Image into an Overhype, the Overhype appears in its place. Change it on the Your handle card. How often you can change it is limited, and the card shows when you can next change it. Links to your old handle still lead to your page for a while."
+    "text": "What is my handle and public page? Your handle is the address of your public page, which shows your name, pronouns and the Overhypes, AI Images and facts you've made public. Anyone can see it. Nothing private ever appears there, and once you've turned an AI Image into an Overhype, the Overhype appears in its place. Change it on the Your handle card. How often you can change it is limited, and the card shows when you can next change it. Links to your old handle still lead to your page for a while."
   },
   {
     "doc": "your-profile",
@@ -428,7 +428,7 @@ export const MEMBER_HELP_SEARCH_INDEX: MemberHelpSearchEntry[] = [
     "doc": "hypium-and-membership",
     "section": "what-can-i-do-for-free",
     "sectionTitle": "What can I do for free?",
-    "text": "What can I do for free? You can browse and personalise every fact for anyone you like, react, comment, submit facts, and make memes with your own photo. The pricing page shows what each offer includes, including anything free for new accounts."
+    "text": "What can I do for free? You can browse and personalise every fact for anyone you like, react, comment, submit facts, and make Overhypes with your own photo. The pricing page shows what each offer includes, including anything free for new accounts."
   },
   {
     "doc": "hypium-and-membership",
@@ -446,7 +446,7 @@ export const MEMBER_HELP_SEARCH_INDEX: MemberHelpSearchEntry[] = [
     "doc": "hypium-and-membership",
     "section": "what-happens-to-what-i-was-doing-when-i-upgrade",
     "sectionTitle": "What happens to what I was doing when I upgrade?",
-    "text": "What happens to what I was doing when I upgrade? You come back to the page you left, whether you buy or not, with what you were doing as you left it. That covers an unfinished AI Image or meme, a fact, a comment, a support message, a report and what you typed on your profile. If a photo was refused because you'd used up the day's uploads, it's still there too: choose Upload it now . When you buy, a short celebration plays over that page first. Tap and tilt your phone to play with it. Close it whenever you like, or let it finish: it ends by itself. What you were doing is kept for a day, on this device and for your account only. Support messages, reports and profile changes stay in the browser tab you started them in, so finish them there. Signing out removes everything we kept."
+    "text": "What happens to what I was doing when I upgrade? You come back to the page you left, whether you buy or not, with what you were doing as you left it. That covers an unfinished AI Image or Overhype, a fact, a comment, a support message, a report and what you typed on your profile. If a photo was refused because you'd used up the day's uploads, it's still there too: choose Upload it now . When you buy, a short celebration plays over that page first. Tap and tilt your phone to play with it. Close it whenever you like, or let it finish: it ends by itself. What you were doing is kept for a day, on this device and for your account only. Support messages, reports and profile changes stay in the browser tab you started them in, so finish them there. Signing out removes everything we kept."
   },
   {
     "doc": "hypium-and-membership",
@@ -470,7 +470,7 @@ export const MEMBER_HELP_SEARCH_INDEX: MemberHelpSearchEntry[] = [
     "doc": "signing-in",
     "section": "signing-in",
     "sectionTitle": "Signing in",
-    "text": "Signing in Sign in to react, comment, submit facts and make memes and AI Images. You can use your email and a password, Google, or Apple."
+    "text": "Signing in Sign in to react, comment, submit facts and make Overhypes and AI Images. You can use your email and a password, Google, or Apple."
   },
   {
     "doc": "signing-in",
@@ -548,7 +548,7 @@ export const MEMBER_HELP_SEARCH_INDEX: MemberHelpSearchEntry[] = [
     "doc": "account-status",
     "section": "this-account-is-suspended",
     "sectionTitle": "This account is suspended",
-    "text": "This account is suspended While an account is suspended you can't sign in, post, vote or make memes. We don't show the reason on this screen. You can still contact support or sign out. If you think it's a mistake, contact us and a person will look into it."
+    "text": "This account is suspended While an account is suspended you can't sign in, post, vote or make Overhypes. We don't show the reason on this screen. You can still contact support or sign out. If you think it's a mistake, contact us and a person will look into it."
   },
   {
     "doc": "account-status",
@@ -560,19 +560,19 @@ export const MEMBER_HELP_SEARCH_INDEX: MemberHelpSearchEntry[] = [
     "doc": "account-status",
     "section": "why-am-i-asked-to-agree-to-the-terms-again",
     "sectionTitle": "Why am I asked to agree to the Terms again?",
-    "text": "Why am I asked to agree to the Terms again? We ask once, and again only if the Terms of Service or Privacy Policy change. Read them, tick the box, and choose Agree and continue to post, vote and make memes again. Not now — just look around lets you keep browsing for this visit, but you can't post until you agree. If you'd rather leave, you can still cancel your membership from your profile without agreeing first. The documents themselves are described in Privacy and terms ."
+    "text": "Why am I asked to agree to the Terms again? We ask once, and again only if the Terms of Service or Privacy Policy change. Read them, tick the box, and choose Agree and continue to post, vote and make Overhypes again. Not now — just look around lets you keep browsing for this visit, but you can't post until you agree. If you'd rather leave, you can still cancel your membership from your profile without agreeing first. The documents themselves are described in Privacy and terms ."
   },
   {
     "doc": "account-status",
     "section": "your-account-is-scheduled-for-deletion",
     "sectionTitle": "Your account is scheduled for deletion",
-    "text": "Your account is scheduled for deletion After you ask to delete your account, it's hidden and you're signed out everywhere. Until the date shown, you can sign in and choose Keep my account to bring everything back. On that date your account, memes, photos and images are removed for good. Facts, comments and suggestions you submitted stay on the site, credited to a former member. Once deletion has started it can't be stopped."
+    "text": "Your account is scheduled for deletion After you ask to delete your account, it's hidden and you're signed out everywhere. Until the date shown, you can sign in and choose Keep my account to bring everything back. On that date your account, Overhypes, photos and images are removed for good. Facts, comments and suggestions you submitted stay on the site, credited to a former member. Once deletion has started it can't be stopped."
   },
   {
     "doc": "account-status",
     "section": "i-changed-my-mind-about-deleting",
     "sectionTitle": "I changed my mind about deleting",
-    "text": "I changed my mind about deleting Sign in before the date in your email, and you'll be taken to the screen with Keep my account . Choose it and your memes, photos and images come back where they were. We email you to confirm."
+    "text": "I changed my mind about deleting Sign in before the date in your email, and you'll be taken to the screen with Keep my account . Choose it and your Overhypes, photos and images come back where they were. We email you to confirm."
   },
   {
     "doc": "contacting-us",
@@ -608,25 +608,25 @@ export const MEMBER_HELP_SEARCH_INDEX: MemberHelpSearchEntry[] = [
     "doc": "contacting-us",
     "section": "should-i-contact-you-or-report-something",
     "sectionTitle": "Should I contact you or report something?",
-    "text": "Should I contact you or report something? To tell us about a meme, AI Image, fact or photo that breaks the rules, use Report something instead: reports go straight to review. For anything else, including your account or billing, use the contact page. The report page is linked at the bottom of the site's pages. See Reporting something ."
+    "text": "Should I contact you or report something? To tell us about an Overhype, AI Image, fact or photo that breaks the rules, use Report something instead: reports go straight to review. For anything else, including your account or billing, use the contact page. The report page is linked at the bottom of the site's pages. See Reporting something ."
   },
   {
     "doc": "contacting-us",
     "section": "what-should-i-include",
     "sectionTitle": "What should I include?",
-    "text": "What should I include? Say what you were trying to do, what happened, and the page you were on. If it's about a particular meme, AI Image or fact, include its link. Never send your password."
+    "text": "What should I include? Say what you were trying to do, what happened, and the page you were on. If it's about a particular Overhype, AI Image or fact, include its link. Never send your password."
   },
   {
     "doc": "reporting",
     "section": "reporting-something",
     "sectionTitle": "Reporting something",
-    "text": "Reporting something Use Report something to tell us about a meme, AI Image, fact or photo that shouldn't be on Overhype.me. Every report is reviewed."
+    "text": "Reporting something Use Report something to tell us about an Overhype, AI Image, fact or photo that shouldn't be on Overhype.me. Every report is reviewed."
   },
   {
     "doc": "reporting",
     "section": "how-do-i-report-something",
     "sectionTitle": "How do I report something?",
-    "text": "How do I report something? Paste the link to the meme, AI Image, fact or photo, choose what's wrong with it, and add anything we should know. Then choose Send report . The Report something link is at the bottom of the site's pages."
+    "text": "How do I report something? Paste the link to the Overhype, AI Image, fact or photo, choose what's wrong with it, and add anything we should know. Then choose Send report . The Report something link is at the bottom of the site's pages."
   },
   {
     "doc": "reporting",
@@ -674,7 +674,7 @@ export const MEMBER_HELP_SEARCH_INDEX: MemberHelpSearchEntry[] = [
     "doc": "privacy-and-terms",
     "section": "what-happens-when-a-document-changes",
     "sectionTitle": "What happens when a document changes?",
-    "text": "What happens when a document changes? If the Terms of Service or Privacy Policy change in a way you need to agree to, we ask you once to agree to the new version before you post, vote or make memes again. You can keep browsing in the meantime."
+    "text": "What happens when a document changes? If the Terms of Service or Privacy Policy change in a way you need to agree to, we ask you once to agree to the new version before you post, vote or make Overhypes again. You can keep browsing in the meantime."
   },
   {
     "doc": "privacy-and-terms",

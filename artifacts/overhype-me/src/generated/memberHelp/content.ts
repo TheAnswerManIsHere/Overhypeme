@@ -8,7 +8,7 @@ const LOADERS: Record<string, () => Promise<{ html: string }>> = {
   "getting-started": () => import("./content/getting-started"),
   "finding-facts": () => import("./content/finding-facts"),
   "facts": () => import("./content/facts"),
-  "making-memes": () => import("./content/making-memes"),
+  "making-overhypes": () => import("./content/making-overhypes"),
   "ai-images": () => import("./content/ai-images"),
   "submitting-facts": () => import("./content/submitting-facts"),
   "your-profile": () => import("./content/your-profile"),

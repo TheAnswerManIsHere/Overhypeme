@@ -102,9 +102,9 @@ function productMetadata(tag: OfferTag): Record<string, string> {
 
 /** What a created product says to a buyer; its numbers are the definition's, so the wording check passes it. */
 function productDescription(tag: OfferTag): string {
-  if (tag === "membership") return "Legendary membership on Overhype.me: no watermark, private memes, and Hypium with every payment.";
+  if (tag === "membership") return "Legendary membership on Overhype.me: no watermark, private Overhypes, and Hypium with every payment.";
   const pack = LAUNCH_OFFERS.find((o) => o.key === "pack")!;
-  return `${pack.hy} Hypium for Overhype.me. One Hypium makes one Overhype. Hypium never expires.`;
+  return `${pack.hy} Hypium for Overhype.me. One Hypium makes one AI Image. Hypium never expires.`;
 }
 
 /** An active product that can carry this offer as defined: its tag, its name and this offer's Hy. */

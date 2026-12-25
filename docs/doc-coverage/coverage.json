@@ -473,7 +473,7 @@
         "artifacts/api-server/src/routes/seedInvites.ts#POST /invite/open"
       ]
     },
-    "help/making-memes.md#How do I change how the text looks?": {
+    "help/making-overhypes.md#How do I change how the text looks?": {
       "covers": [
         "artifacts/overhype-me/src/components/overhype-builder/wizard/step2-image/AdjustTextSheet.tsx",
         "artifacts/overhype-me/src/components/overhype-builder/wizard/step2-image/AdvancedOptionsSheet.tsx",
@@ -482,7 +482,7 @@
         "lib/api-zod/src/overhypeAspectRatios.ts"
       ]
     },
-    "help/making-memes.md#How do I use my own photo?": {
+    "help/making-overhypes.md#How do I use my own photo?": {
       "covers": [
         "artifacts/overhype-me/src/components/facts/FactActionCluster.tsx",
         "artifacts/overhype-me/src/components/overhype-builder/wizard/step2-image/Step2Image.tsx",
@@ -490,7 +490,7 @@
         "artifacts/api-server/src/routes/overhypes.ts#POST /overhypes"
       ]
     },
-    "help/making-memes.md#What can I do on an Overhype's page?": {
+    "help/making-overhypes.md#What can I do on an Overhype's page?": {
       "covers": [
         "artifacts/overhype-me/src/components/itemPage/itemActions.ts",
         "artifacts/overhype-me/src/components/itemPage/ItemActionsPanel.tsx",
@@ -500,7 +500,7 @@
         "artifacts/overhype-me/src/pages/Library.tsx#RecentlyDeletedPanel"
       ]
     },
-    "help/making-memes.md#What is the watermark?": {
+    "help/making-overhypes.md#What is the watermark?": {
       "covers": [
         "artifacts/overhype-me/src/components/overhype-builder/parts/WatermarkCheckbox.tsx",
         "artifacts/api-server/src/lib/createOverhypeRecord.ts#createOverhypeRecord",
@@ -508,14 +508,14 @@
         "artifacts/api-server/src/lib/madeWithAi.ts"
       ]
     },
-    "help/making-memes.md#What if I leave before I save it?": {
+    "help/making-overhypes.md#What if I leave before I save it?": {
       "covers": [
         "artifacts/overhype-me/src/lib/makingDrafts.ts",
         "artifacts/overhype-me/src/components/overhype-builder/wizard/state/useWizardState.ts",
         "artifacts/overhype-me/src/hooks/use-sign-out.ts#useForgetThisBrowser"
       ]
     },
-    "help/making-memes.md#Who can see my Overhype?": {
+    "help/making-overhypes.md#Who can see my Overhype?": {
       "covers": [
         "artifacts/overhype-me/src/components/overhype-builder/parts/VisibilityToggle.tsx",
         "artifacts/api-server/src/lib/createOverhypeRecord.ts#createOverhypeRecord",
@@ -526,13 +526,13 @@
         "artifacts/overhype-me/src/lib/cachedCopyNotice.ts"
       ]
     },
-    "help/making-memes.md#Whose name goes in the caption?": {
+    "help/making-overhypes.md#Whose name goes in the caption?": {
       "covers": [
         "artifacts/overhype-me/src/components/overhype-builder/wizard/step2-image/CaptionWhoControl.tsx",
         "artifacts/overhype-me/src/components/overhype-builder/wizard/step2-image/Step2Image.tsx"
       ]
     },
-    "help/making-memes.md#_intro": {
+    "help/making-overhypes.md#_intro": {
       "covers": [
         "artifacts/overhype-me/src/components/overhype-builder/wizard/step2-image/Step2Image.tsx",
         "artifacts/overhype-me/src/pages/OverhypePage.tsx"

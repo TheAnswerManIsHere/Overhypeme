@@ -14,7 +14,7 @@ The Terms of Service, the Privacy Policy, the Copyright Policy and the Community
 
 ## What happens when a document changes?
 
-If the Terms of Service or Privacy Policy change in a way you need to agree to, we ask you once to agree to the new version before you post, vote or make memes again. You can keep browsing in the meantime.
+If the Terms of Service or Privacy Policy change in a way you need to agree to, we ask you once to agree to the new version before you post, vote or make Overhypes again. You can keep browsing in the meantime.
 
 ## What is the notice about measuring visits?
 

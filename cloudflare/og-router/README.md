@@ -50,7 +50,7 @@ public, and the Worker would store it for up to five minutes.
 ```bash
 # 1. Confirm the published origin declares intent correctly. A throwaway query
 #    param makes each request a fresh key, so it reaches the origin.
-curl -sI "https://overhype.me/api/memes/<a public slug>/image?verify=$(date +%s)" | grep -i x-origin-cache-control
+curl -sI "https://overhype.me/api/overhypes/<a public slug>/image?verify=$(date +%s)" | grep -i x-origin-cache-control
 #    → present, starting "public".
 #    A private Overhype's card fetched as its signed-in owner must carry no
 #    x-origin-cache-control (the release check runs this with a test account).
@@ -67,19 +67,19 @@ The `account_id` and `zone_id` are wired in `wrangler.toml`. After a deploy,
 ## How crawlers reach the OG HTML
 
 ```
-Twitterbot →  GET overhype.me/m/abc
+Twitterbot →  GET overhype.me/o/abc
               │
               ▼
   Cloudflare Worker (this)
               │  isbot(ua) === true
               ▼
-  fetch(overhype.me/api/og/m/abc) → api-server returns OG shell
+  fetch(overhype.me/api/og/o/abc) → api-server returns OG shell
 ```
 
 Humans:
 
 ```
-Chrome →  GET overhype.me/m/abc
+Chrome →  GET overhype.me/o/abc
           │
           ▼
   Cloudflare Worker (this)
@@ -93,8 +93,8 @@ Chrome →  GET overhype.me/m/abc
 ```bash
 pnpm --filter @workspace/og-router run dev
 # in another shell:
-curl -A "Twitterbot/1.0" http://localhost:8787/m/somesample
-curl -A "Mozilla/5.0 (Macintosh)" http://localhost:8787/m/somesample
+curl -A "Twitterbot/1.0" http://localhost:8787/o/somesample
+curl -A "Mozilla/5.0 (Macintosh)" http://localhost:8787/o/somesample
 ```
 
 ## The daily maintenance call

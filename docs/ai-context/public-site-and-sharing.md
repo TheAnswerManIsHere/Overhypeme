@@ -480,7 +480,7 @@ og:image").
 **Privacy is enforced before any OG content is built** —
 `itemAccess(overhype, req)` answers a non-viewer before the removed branch
 specifically so a private Overhype's existence can't be inferred from
-404-vs-410, and the private-meme fallback is `Cache-Control: no-store` so
+404-vs-410, and the private-Overhype fallback is `Cache-Control: no-store` so
 Cloudflare never publicly caches a should-be-private card. An owner or admin
 who can view a private Overhype gets its rich card, also `no-store`, never
 declared public. A soft-deleted
@@ -499,7 +499,7 @@ order.
 **Scope is Overhype and AI Image permalinks only.** Neither the worker nor the shell route
 handles `/facts/:id`, `/search`, or the
 homepage — `index.html` has zero `og:*`/`twitter:*` tags of any kind, so
-sharing any non-meme URL produces no rich preview at all, not even a
+sharing any URL but an Overhype's or an AI Image's produces no rich preview at all, not even a
 generic sitewide fallback.
 
 ## Merch
@@ -616,7 +616,7 @@ chapters*), built by `generate:help`'s second output into
   opening tab, share count), `artifacts/api-server/src/lib/factTabs.ts`, `hashtags.ts`, `og.ts`, `share.ts`,
   `shareCopy.ts`, `shareIntents.ts`.
 - `artifacts/api-server/src/lib/overhypeVisibility.ts` (`canViewOverhype`, the
-  one shared gate behind OG/share/library-memes).
+  one shared gate behind OG/share/library-overhypes).
 - `cloudflare/og-router/src/index.ts` — bot routing, header handling.
 - `App.tsx` — the redirect routes (the old Top Facts addresses and the admin
   redirects) worth checking before assuming a page is live.
