@@ -9,7 +9,7 @@
 import { type Browser, type Page } from "@playwright/test";
 import { expect, obligation, test } from "./fixture";
 import {
-  FACT_ID, SOON, admin, alerts, chooseNewPhoto, costsPanel, free, freshStart, giveHypium, hypium, legendary, makeOverhype, maxIt, member, nextDay,
+  FACT_ID, SOON, admin, alerts, chooseNewPhoto, chooseRefusedPhoto, costsPanel, free, freshStart, giveHypium, hypium, legendary, makeOverhype, maxIt, member, nextDay,
   resumeAi, ringsOnce, setAi, setReadOnlySwitch, spendEarlierHypium, spendOnAPhotoCheck, sql, startDrawing, staysQuiet, stopAi, tryMaxIt, uploadPhoto, userId,
 } from "./aiSpendKit";
 import { csrfToken } from "../helpers/testAccounts";
@@ -305,7 +305,7 @@ test("at $10 in a day one account's new AI work stops until the next day, and no
     await spendOnAPhotoCheck(page, 9.9, { safetyCheck: 0 });
     await staysQuiet(page, "ai_spend_account_stop");
     await spendOnAPhotoCheck(page, 0.1, { safetyCheck: 0 });
-    expect(sql("SELECT sum(cost_usd) = 10 FROM ai_account_costs WHERE user_id = :'id' AND day = (now() AT TIME ZONE 'utc')::date;", { id: userId(email) }), "the day is at $10 and no more").toBe("t");
+    await expect.poll(() => sql("SELECT sum(cost_usd) = 10 FROM ai_account_costs WHERE user_id = :'id' AND day = (now() AT TIME ZONE 'utc')::date;", { id: userId(email) }), { message: "the day is at $10 and no more", ...SOON }).toBe("t");
     await ringsOnce(page, "ai_spend_account_stop", userId(email));
     // Every way this member can start AI work, in the agreed words.
     await tryMaxIt(page);
@@ -511,8 +511,9 @@ test("a suspended account and an uninvited one are still refused, each in its ow
     sql(`UPDATE seed_invites SET joined_user_id = NULL WHERE id::text = ANY (string_to_array(:'kept', ','));`, { kept });
     try {
       expect(await uploadPhoto(b)).toMatchObject({ status: 403, body: { code: "INVITE_REQUIRED", error: expect.stringContaining("invite-only") } });
-      await chooseNewPhoto(b);
-      await expect(b.getByText("Overhype.me is invite-only for now")).toBeVisible(SOON);
+      await chooseRefusedPhoto(b);
+      // Read in the notice itself: for a moment the page also holds a copy of its words for screen readers.
+      await expect(b.getByLabel("Notifications (F8)").getByText("Overhype.me is invite-only for now", { exact: true })).toBeVisible(SOON);
       await expect(b.getByRole("heading", { name: "This account is suspended" })).toHaveCount(0);
     } finally {
       sql(`UPDATE seed_invites SET joined_user_id = :'id' WHERE id::text = ANY (string_to_array(:'kept', ','));`, { kept, id });
