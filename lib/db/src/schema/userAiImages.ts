@@ -48,6 +48,13 @@ export const userAiImagesTable = pgTable("user_ai_images", {
    * before it, which serve the original.
    */
   markedPath: text("marked_path"),
+  /**
+   * When an Overhype was first saved from this picture (migration 0250, plan
+   * PLAN_ONE_BUILDER.md, PI-10); null, never. Set with the save and never
+   * cleared, whatever becomes of that Overhype: it takes the bare picture off
+   * its maker's public page and out of search.
+   */
+  usedInOverhypeAt: timestamp("used_in_overhype_at", { withTimezone: true }),
   /** An Overhype's reactions (0199): the sum of the five counted ones, and each one's count. */
   reactionTotal: integer("reaction_total").notNull().default(0),
   reactionCounts: jsonb("reaction_counts").$type<ReactionCounts>().notNull().default({}),

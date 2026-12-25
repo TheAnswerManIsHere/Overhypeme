@@ -3,7 +3,7 @@
  * @subsystem studio
  */
 import { memeMadeWithAi } from "./madeWithAi";
-import { and, desc, eq, isNotNull, lt, sql, type AnyColumn, type SQL } from "drizzle-orm";
+import { and, desc, eq, isNotNull, isNull, lt, sql, type AnyColumn, type SQL } from "drizzle-orm";
 import { db, usersTable } from "@workspace/db";
 import { factsTable, memesTable, userAiImagesTable, type ReactionCounts } from "@workspace/db/schema";
 import { legendaryMarkOf, publicPageShown } from "./contentVisibility";
@@ -16,11 +16,12 @@ import { maxedSql } from "./enlargements/files";
 import { profilePictureUrl } from "./profilePicture";
 import { memeDisplayUrl } from "./pictureCopies/memeFile";
 
-/** The public Overhypes, as SQL over user_ai_images joined to facts. */
+/** The public AI Images, as SQL over user_ai_images joined to facts: not one already made into an Overhype, which stands in its place (plan PLAN_ONE_BUILDER.md, PI-10). */
 export function overhypeListable(): SQL {
   return and(
     eq(userAiImagesTable.imageType, MEMBER_PICTURE_IMAGE_TYPE),
     isNotNull(userAiImagesTable.permalinkSlug),
+    isNull(userAiImagesTable.usedInOverhypeAt),
     publiclyListable(userAiImagesTable),
     factPublic(),
   )!;
