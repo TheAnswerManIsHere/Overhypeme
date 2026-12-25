@@ -11,7 +11,7 @@ import {
   newBrowser, newPhoto, confirmPhoto, offerSomeoneElse, onScreen, OTHER_FACT, payAtTheBank, returnUrlOf, signInHere, SOON, sql, takeOffer, tells, useUpUploads, type Person, type Purchase,
 } from "./purchaseKit";
 import {
-  answerTilt, apart, askedForTilt, buyer, buyFrom, celebrating, contexts, drawingLoud, FIVE, gone, heard, heardAfter, lean, leaveBy, listen, loud, none, onPhone, payUntouched, picture, silent, stayed, step, upFor,
+  answerTilt, apart, askedForTilt, buyer, buyFrom, celebrating, contexts, drawingLoud, drawnAt, FIVE, gone, heard, heardAfter, lean, leaveBy, listen, loud, none, noneUp, onPhone, payUntouched, picture, silent, stayed, step, upFor,
 } from "./purchaseCelebrationKit";
 import { boxOf } from "../helpers/box";
 import type { Page } from "@playwright/test";
@@ -23,6 +23,8 @@ test.use({ launchOptions: { args: ["--autoplay-policy=document-user-activation-r
 test.describe.configure({ mode: "parallel" });
 
 test.beforeAll(() => offerSomeoneElse());
+// Each person's browser goes with its test. Left open, its pages keep asking and drawing beside every test after it.
+test.afterEach(async ({ browser }) => { await Promise.all(browser.contexts().map((c) => c.close())); });
 
 const id = (page: Page, testId: string) => page.getByTestId(testId);
 const at = async (page: Page, path: string): Promise<void> => { await expect.poll(() => { const u = new URL(page.url()); return u.pathname + u.search; }, SOON).toBe(path); };
@@ -52,7 +54,17 @@ async function stillHalfMadeForSam(page: Page): Promise<void> {
   await expect(id(page, "ai-picture-someone-pronouns")).toHaveValue("she/her");
   await expect(id(page, "aspect-square")).toHaveAttribute("aria-checked", "true");
 }
-const names = (page: Page) => expect(celebration(page)).toContainText("Casey Tester");
+/** These words with their own capitals: Playwright finds a plain string whatever its capitals are. */
+const asWritten = (words: string | RegExp) => typeof words === "string" ? new RegExp(words.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/ /g, "\\s+")) : words;
+/** How many lines of the celebration say this and can be seen: text the page holds but hides, or keeps for a screen reader alone, is not said to the buyer. */
+const linesSaying = (page: Page, words: string | RegExp) => celebration(page).getByText(asWritten(words))
+  .evaluateAll((els) => els.filter((el) => el.checkVisibility({ opacityProperty: true, visibilityProperty: true }) && el.getBoundingClientRect().width > 40).length);
+const says = (page: Page, words: string | RegExp) => expect.poll(() => linesSaying(page, words), { message: `the celebration says ${words}, where it can be seen`, ...SOON }).toBeGreaterThan(0);
+const names = (page: Page) => says(page, "Casey Tester");
+/** The still's own large words, in order, those that are seen: the name may be broken over lines, and the line beneath the picture says it too. */
+const largeWords = (page: Page) => celebration(page).getByText("LEGENDARY", { exact: true }).evaluate((el) => [...el.parentElement!.children]
+  .filter((line) => line.checkVisibility({ opacityProperty: true, visibilityProperty: true }) && line.getBoundingClientRect().height > 20)
+  .map((line) => line.textContent!.trim()).join(" "));
 async function coversTheScreen(page: Page): Promise<void> {
   const box = await boxOf(celebration(page)), view = page.viewportSize()!;
   expect(box.x <= 0 && box.y <= 0 && box.x + box.width >= view.width && box.y + box.height >= view.height, `covers the screen: ${JSON.stringify(box)}`).toBe(true);
@@ -68,7 +80,7 @@ test("a pack bought from an Overhype about somebody else celebrates over that pa
     await celebrating(page);
     await at(page, overhypePage);
     await coversTheScreen(page);
-    await expect(celebration(page)).toContainText("10 Hy added");
+    await says(page, "10 Hy added");
     await names(page);
     await expect(celebration(page)).not.toContainText("Sam");
   });
@@ -86,13 +98,13 @@ test("several packs in one payment, and each Legendary, say exactly what was bou
   await obligation("PI-1", async () => {
     await payUntouched(page);
     await celebrating(page);
-    await expect(celebration(page)).toContainText("30 Hy added");
+    await says(page, "30 Hy added");
     await leaveBy(page).click();
     for (const [what, hy] of [["monthly", /20 Hy every month/], ["annual", /240 Hy for the year/]] as const) {
       await buyFrom(page, searched, what);
       await celebrating(page);
-      await expect(celebration(page)).toContainText(BOUGHT[what]);
-      await expect(celebration(page)).toContainText(hy);
+      await says(page, BOUGHT[what]);
+      await says(page, hy);
       // What it comes with, never that it has arrived.
       await expect(celebration(page)).not.toContainText(/added|you now have/i);
       await names(page);
@@ -102,7 +114,7 @@ test("several packs in one payment, and each Legendary, say exactly what was bou
   });
 });
 
-test("Pricing opened on its own celebrates over Pricing for a pack and over Profile for a membership", async ({ browser }) => {
+test("Pricing opened on its own celebrates over Pricing for a pack and over Profile for a membership, with their own confirmations beneath it", async ({ browser }) => {
   const { page } = await buyer(browser, "cel-alone");
   await page.goto("/pricing");
   await obligation("PI-2", async () => {
@@ -111,12 +123,24 @@ test("Pricing opened on its own celebrates over Pricing for a pack and over Prof
     await celebrating(page);
     expect(new URL(page.url()).pathname).toBe("/pricing");
     await coversTheScreen(page);
+    await says(page, "10 Hy added");
+    await names(page);
     await leaveBy(page).click();
+    await obligation("MNC-5", () => expect(id(page, "credit-pack-confirmed").filter({ hasText: asWritten("10 Hy added"), visible: true }), "on screen, with what was added").toHaveCount(1, SOON));
     await page.goto("/pricing");
     await choose(page, "monthly");
     await payUntouched(page);
     await celebrating(page);
     expect(new URL(page.url()).pathname).toBe("/profile");
+    await coversTheScreen(page);
+    await says(page, /you're legendary/i);
+    await says(page, "20 Hy every month");
+    await names(page);
+    await leaveBy(page).click();
+    await obligation("MNC-5", async () => {
+      expect(new URL(page.url()).pathname).toBe("/profile");
+      await expect(page.getByText(/you're now legendary! your membership is active/i)).toBeVisible(SOON);
+    });
   });
 });
 
@@ -139,7 +163,7 @@ test("any five packs' celebrations in a row are five different ones, whatever el
         await page.route(/\/celebration\/stage/, (r) => r.abort());
         await buyFrom(page, searched, "pack");
         await tells(page, /10 Hy added/);
-        await expect(celebration(page)).toHaveCount(0);
+        await noneUp(page);
         await page.unroute(/\/celebration\/stage/);
       }
     }
@@ -241,15 +265,24 @@ test("an early touch never shortens it, and playing near the end holds it open f
 
 // ── Sound ────────────────────────────────────────────────────────────
 
-test("it is heard from the start with no touch inside it, and silent the moment it is left", async ({ browser }) => {
-  const { page } = await buyer(browser, "cel-sound", { steady: true });
+test("it is heard from the start with no touch inside it, again after its mute is pressed twice, and silent the moment it is left", async ({ browser }) => {
+  const { page } = await buyer(browser, "cel-sound", { steady: true, soundNeedsPress: true });
   await page.goto(searched);
   await obligation("PI-5", async () => {
     await buyFrom(page, null, "monthly");
     const which = await celebrating(page);
     // Its own first sound, by the page's clock and before its second. The Sky opens on a swell, heard at 3.1 seconds; the others are heard by 2.1.
     expect(await heardAfter(page), `${which}'s opening`).toBeLessThan(which === "sky" ? 3_800 : 3_000);
-    await expect(celebration(page)).not.toContainText(/tap for sound/i);
+    // Read once: asked again and again, this would pass as soon as the line changed for the invitation.
+    expect(await celebration(page).textContent()).not.toMatch(/tap for sound/i);
+    // Muted and then not, inside the one celebration: it is heard again.
+    await obligation("PI-6", async () => {
+      const mute = celebration(page).getByRole("button", { name: "Mute" });
+      await mute.click();
+      await silent(page);
+      await mute.click();
+      await heard(page);
+    });
     await leaveBy(page).click();
     await silent(page);
   });
@@ -269,11 +302,12 @@ test("where the phone holds the sound, one line asks and one tap starts it", asy
     await onPhone(person, bank, { soundNeedsTouch: true });
     await bank.goto(url.pathname + url.search);
     await celebrating(bank);
-    await expect(celebration(bank)).toContainText(/tap for sound/i, SOON);
+    await expect.poll(() => linesSaying(bank, /tap for sound/i), { message: "one line asks, where it can be seen", ...SOON }).toBe(1);
     expect(await loud(bank)).toBe(0);
     await tap(bank);
     await heard(bank);
-    await expect(celebration(bank)).not.toContainText(/tap for sound/i);
+    // Gone at once, and not only when the line changes for the invitation.
+    await expect(celebration(bank)).not.toContainText(/tap for sound/i, { timeout: 2_000 });
   });
 });
 
@@ -359,8 +393,9 @@ for (const [who, phone] of [["with reduced motion", { reducedMotion: true }], ["
       await buyFrom(page, null, "monthly");
       await celebrating(page);
       await expect(celebration(page).locator("canvas")).toHaveCount(0);
-      for (const word of [/you're legendary/i, /casey tester/i, /20 Hy every month/i]) await expect(celebration(page)).toContainText(word);
+      for (const word of [/you're legendary/i, /casey tester/i, /20 Hy every month/i]) await says(page, word);
       await expect(celebration(page).getByText("LEGENDARY", { exact: true })).toBeVisible();
+      await expect.poll(() => largeWords(page), "their whole name as large, on however many lines").toMatch(/^casey tester legendary$/i);
       const mute = celebration(page).getByRole("button", { name: "Mute" });
       await heard(page);
       await mute.click();
@@ -386,18 +421,17 @@ test("a device that cannot keep up is given less to draw, then the still, and it
   await page.goto(searched);
   await obligation("PI-9", async () => {
     await buyFrom(page, null, "monthly");
-    const widths = new Set<number>();
     const length = await lasted(page, async (since) => {
-      while (since() < 9_000) {
-        const w = await celebration(page).locator("canvas").evaluateAll((c) => (c[0] as HTMLCanvasElement | undefined)?.width ?? 0);
-        widths.add(w);
-        if (w === 0) break;
-        await page.waitForTimeout(150);
-      }
-      await expect(celebration(page).getByText("LEGENDARY", { exact: true })).toBeVisible();
+      await expect.poll(async () => (await drawnAt(page)).at(-1), { message: "the still, within nine seconds", timeout: Math.max(1, 9_000 - since()), intervals: [150] }).toBe(0);
+      // The picture going is not the still coming: its words are up within the same nine seconds.
+      await expect(celebration(page).getByText("LEGENDARY", { exact: true })).toBeVisible({ timeout: Math.max(1, 9_000 - since()) });
     });
-    expect(widths.size, `lighter in turn, then the still: ${[...widths].join(", ")}`).toBeGreaterThan(2);
-    expect([...widths]).toEqual([...widths].sort((a, b) => b - a));
+    const widths = await drawnAt(page);
+    // Full, lighter, lightest, and then the still.
+    const drawn = widths.slice(0, -1), said = `lighter in turn, then the still: ${widths.join(", ")}`;
+    expect(drawn.length, said).toBeGreaterThanOrEqual(3);
+    for (let i = 1; i < drawn.length; i++) expect(drawn[i]!, said).toBeLessThan(drawn[i - 1]!);
+    expect(Math.min(...drawn), said).toBeGreaterThan(0);
     expect(length).toBeGreaterThan(11); expect(length).toBeLessThan(14.5);
   });
 });
@@ -521,7 +555,7 @@ test("Legendary asks about motion on the first touch and stops its story while t
     await buyFrom(page, null, "monthly");
     await celebrating(page);
     await step(page, 3);
-    await expect(celebration(page)).toContainText(/motion/i);
+    await says(page, /motion/i);
     await tap(page); await step(page, 2);
     expect(await askedForTilt(page)).toBeGreaterThan(0);
     // The question stays up for longer than the whole story, and none of it is missed behind it.
@@ -558,7 +592,8 @@ test("the return is W17's in full, after it ends and when the page is reloaded d
     await onScreen(kept);
     await page.waitForTimeout(500);
     const brought = await where();
-    await page.mouse.move(160, 300); await page.mouse.wheel(0, 900); await tap(page);
+    // Both ways, unevenly: the control is near the foot of the page, which a turn down alone could not move.
+    await page.mouse.move(160, 300); await page.mouse.wheel(0, 900); await page.mouse.wheel(0, -600); await tap(page);
     await gone(page);
     await stillHalfMadeForSam(page);
     expect(Math.abs(await where() - brought), "the page beneath was not moved").toBeLessThan(5);
@@ -587,7 +622,8 @@ test("it plays once: not on reload, Back or Forward, not when an old checkout is
     await tap(page);
     await leaveBy(page).click();
     await page.reload(); await none(page);
-    await page.goBack(); await none(page, 1_000);
+    // One Back leaves the page: the celebration's own step went with it.
+    await page.goBack(); await expect.poll(() => new URL(page.url()).pathname, SOON).toBe("/pricing"); await none(page, 1_000);
     await page.goForward(); await none(page, 1_000);
     await buyFrom(page, `/facts/${OTHER_FACT}`, "pack");
     await celebrating(page);
@@ -687,7 +723,7 @@ test("nothing celebrates a payment that is abandoned, expired or not yet settled
     await expire(await person.checkout());
     await page.reload();
     await expect(id(page, "checkout-start-again")).toBeVisible(SOON);
-    await expect(celebration(page)).toHaveCount(0);
+    await noneUp(page);
     // Paid, but the confirmation itself is kept waiting.
     let letGo = () => {};
     await page.route(/\/api\/stripe\/checkout\/confirm$/, async (r) => { await new Promise<void>((go) => { letGo = go; }); await r.continue(); });
@@ -741,25 +777,6 @@ test("when its code cannot be fetched the short message says it, the page is usa
     await page.unroute(/\/celebration\/stage/);
     await page.reload();
     await none(page);
-  });
-});
-
-test("Pricing opened on its own keeps its own confirmations beneath the celebration", async ({ browser }) => {
-  const { page } = await buyer(browser, "cel-confirmed");
-  await page.goto("/pricing");
-  await obligation("MNC-5", async () => {
-    await choose(page, "pack");
-    await payUntouched(page);
-    await celebrating(page);
-    await leaveBy(page).click();
-    await expect(id(page, "credit-pack-confirmed")).toContainText("10 Hy added", SOON);
-    await page.goto("/pricing");
-    await choose(page, "monthly");
-    await payUntouched(page);
-    await celebrating(page);
-    await leaveBy(page).click();
-    expect(new URL(page.url()).pathname).toBe("/profile");
-    await expect(page.getByText(/legendary/i).first()).toBeVisible(SOON);
   });
 });
 
@@ -829,7 +846,8 @@ test("it is never shown to another account that signs in before it could play", 
     await swap;
     await at(page, searched);
     await none(page, 4_000);
-    await expect(page.getByText(/10 Hy added/)).toHaveCount(0);
+    // Looked at once: the message goes by itself after eight seconds.
+    expect(await page.getByText(/10 Hy added/).count(), "nothing said to them").toBe(0);
   });
 });
 

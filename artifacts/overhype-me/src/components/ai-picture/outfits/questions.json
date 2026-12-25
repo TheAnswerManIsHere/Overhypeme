@@ -2,12 +2,14 @@
   "feature": "Virtual outfits (Issue #2281)",
   "plan": "docs/plans/PLAN_VIRTUAL_OUTFITS.md",
   "answeredIn": "session chat",
-  "version": 1,
+  "version": 2,
+  "answered": {
+    "version 1": { "worth": "yes, a lot", "place": "yes", "favourites": "keep them all, add dozens more, and group them by type", "clash": "funny" }
+  },
   "questions": [
-    { "id": "worth", "type": "choice", "text": "Does picking an outfit make an Overhype more fun to make and share?", "options": ["yes, a lot", "a little", "no"] },
-    { "id": "place", "type": "choice", "text": "Is the outfit step in the right place, after the look and before the layout?", "options": ["yes", "earlier", "later"] },
-    { "id": "favourites", "type": "text", "text": "Which outfits would you keep, and which would you drop?" },
-    { "id": "clash", "type": "choice", "text": "When the outfit fights the joke, is that funny or wrong?", "options": ["funny", "wrong", "depends on the fact"] },
+    { "id": "browse", "type": "choice", "text": "Is it easy to find an outfit you like among this many?", "options": ["yes", "too much scrolling", "too many outfits"] },
+    { "id": "drop", "type": "text", "text": "Which outfits, if any, would you drop?" },
+    { "id": "more", "type": "text", "text": "Which types or outfits are missing?" },
     { "id": "notes", "type": "text", "text": "Anything else?" }
   ]
 }

@@ -23,26 +23,32 @@ export interface Phone {
   noWebgl?: boolean;
   /** Hold sound until a touch, whatever came before, as a phone does on a page it has only just loaded. */
   soundNeedsTouch?: boolean;
+  /** Only an audio session started inside a press is ever heard, as on an iPhone: the page having been touched is not enough. */
+  soundNeedsPress?: boolean;
   /** Ask before tilt, as an iPhone does. The question stays up until `answerTilt`. */
   tiltPrompt?: boolean;
   reducedMotion?: boolean;
 }
 
-interface Kit { step: (frames: number) => void; contexts: number; loud: (recordings?: boolean) => number; asked: number; answer: () => void; allowed: boolean; shown: number; stayed: number; heardAfter: number | null }
+interface Kit { step: (frames: number) => void; contexts: number; loud: (recordings?: boolean) => number; asked: number; answer: () => void; allowed: boolean; shown: number; stayed: number; heardAfter: number | null; widths: number[] }
 type KitWindow = Window & { __celebrationKit: Kit };
 
 function install(o: Phone): void {
-  const kit: Kit = { step: () => {}, contexts: 0, loud: () => 0, asked: 0, answer: () => {}, allowed: !o.soundNeedsTouch, shown: 0, stayed: 0, heardAfter: null };
+  const kit: Kit = { step: () => {}, contexts: 0, loud: () => 0, asked: 0, answer: () => {}, allowed: !o.soundNeedsTouch, shown: 0, stayed: 0, heardAfter: null, widths: [] };
   (window as unknown as KitWindow).__celebrationKit = kit;
 
   // When the celebration now up appeared, and how long the last one stayed, by the page's own clock.
   new MutationObserver(() => {
-    const up = document.querySelector("[data-celebration]") !== null;
+    const now = document.querySelector("[data-celebration]"), up = now !== null;
+    if (up && kit.shown === 0) kit.widths = [];
+    // Every size its picture is drawn at, as it changes; none once the still has taken its place.
+    const canvas = now?.querySelector("canvas"), width = canvas ? (canvas.hasAttribute("width") ? canvas.width : undefined) : kit.widths.length > 0 && up ? 0 : undefined;
+    if (width !== undefined && width !== kit.widths.at(-1)) kit.widths.push(width);
     if (up === kit.shown > 0) return;
     if (!up) kit.stayed = performance.now() - kit.shown;
     kit.shown = up ? performance.now() : 0;
     if (up) kit.heardAfter = null;
-  }).observe(document, { subtree: true, childList: true });
+  }).observe(document, { subtree: true, childList: true, attributes: true, attributeFilter: ["width"] });
 
   if (o.noWebgl) {
     const real = HTMLCanvasElement.prototype.getContext as (this: HTMLCanvasElement, type: string, ...rest: unknown[]) => unknown;
@@ -114,13 +120,15 @@ function install(o: Phone): void {
   }
 
   // Everything that reaches the speakers, whichever context it came from.
-  const Real = window.AudioContext, ears: AnalyserNode[] = [], recorded = new WeakSet<BaseAudioContext>();
+  const Real = window.AudioContext, ears: AnalyserNode[] = [], pressed = new WeakSet<BaseAudioContext>(), recorded = new WeakSet<BaseAudioContext>();
+  let pressing = false;
+  const may = (a: BaseAudioContext) => kit.allowed && (!o.soundNeedsPress || pressed.has(a));
   class Counted extends Real {
-    constructor(opts?: AudioContextOptions) { super(opts); kit.contexts++; if (!kit.allowed) void super.suspend(); }
-    override get state() { return kit.allowed ? super.state : "suspended"; }
+    constructor(opts?: AudioContextOptions) { super(opts); kit.contexts++; if (!may(this)) void super.suspend(); }
+    override get state(): AudioContextState { return may(this) ? super.state : "suspended"; }
     /** The drawing screen plays recordings; a celebration's sounds are made in code. That tells whose sound it is. */
     override decodeAudioData(...a: Parameters<AudioContext["decodeAudioData"]>) { recorded.add(this); return super.decodeAudioData(...a); }
-    override resume() { return kit.allowed ? super.resume() : new Promise<void>(() => { /* held until a touch */ }); }
+    override resume() { if (pressing) pressed.add(this); return may(this) ? super.resume() : new Promise<void>(() => { /* held until a touch */ }); }
   }
   Object.assign(window, { AudioContext: Counted, webkitAudioContext: Counted });
   const connect = AudioNode.prototype.connect as (this: AudioNode, ...a: unknown[]) => unknown;
@@ -139,7 +147,11 @@ function install(o: Phone): void {
   };
   // How long after it appeared a celebration was first heard, however late the test asks.
   window.setInterval(() => { if (kit.shown && kit.heardAfter === null && kit.loud() > 0.002) kit.heardAfter = performance.now() - kit.shown; }, 50);
-  for (const t of ["pointerup", "click", "keydown"]) window.addEventListener(t, () => { kit.allowed = true; }, true);
+  for (const t of ["pointerup", "click", "keydown"]) window.addEventListener(t, (e) => {
+    kit.allowed = true;
+    // A press is the buyer's own. The stand-in payment page presses its button by script, and no phone would take that for one.
+    if (e.isTrusted) { pressing = true; setTimeout(() => { pressing = false; }); }
+  }, true);
 
   for (const E of [window.DeviceOrientationEvent, window.DeviceMotionEvent] as unknown as Array<{ requestPermission?: () => Promise<string> }>) {
     if (o.tiltPrompt) E.requestPermission = () => { kit.asked++; return new Promise((yes) => { const was = kit.answer; kit.answer = () => { was(); yes("granted"); }; }); };
@@ -183,6 +195,8 @@ export async function celebrating(page: Page): Promise<string> {
 /** How long the celebration has been up, in milliseconds, however late the test noticed it. */
 export const upFor = (page: Page): Promise<number> => page.evaluate(() => performance.now() - (window as unknown as KitWindow).__celebrationKit.shown);
 /** How long the one that has just gone was up, in milliseconds. */
+/** The sizes the last celebration was drawn at, in turn, kept by the page itself: a test asking now and then can miss one. 0 is the still. */
+export const drawnAt = (page: Page): Promise<number[]> => page.evaluate(() => (window as unknown as KitWindow).__celebrationKit.widths);
 export const stayed = (page: Page): Promise<number> => page.evaluate(() => (window as unknown as KitWindow).__celebrationKit.stayed);
 /** How long after it appeared this one was first heard, in milliseconds. */
 export async function heardAfter(page: Page): Promise<number> {
@@ -190,9 +204,12 @@ export async function heardAfter(page: Page): Promise<number> {
   await expect.poll(at, { message: "something reaches the speakers", timeout: SOON.timeout }).not.toBeNull();
   return (await at())!;
 }
+/** None is up now. Looked at once: one that is playing ends by itself, so asking until there is none would always be answered. */
+export async function noneUp(page: Page): Promise<void> { expect(await page.locator("[data-celebration]").count(), "no celebration is up").toBe(0); }
+/** None has come. A pack's, the shortest, is up for over five seconds, longer than any wait here, so one that came is still there to be seen. */
 export async function none(page: Page, forMs = 2_500): Promise<void> {
   await page.waitForTimeout(forMs);
-  await expect(celebration(page)).toHaveCount(0);
+  await noneUp(page);
 }
 /** Off the page: one a window beneath has hidden from screen readers is still on the screen, so it is not looked for by its role. */
 export async function gone(page: Page, within = 20_000): Promise<void> { await expect(page.locator("[data-celebration]")).toHaveCount(0, { timeout: within }); }

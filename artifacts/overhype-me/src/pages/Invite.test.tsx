@@ -39,6 +39,8 @@ describe("Invite", () => {
     const [url, init] = fetchSpy.mock.calls[0]!;
     expect(url).toBe("/api/invite/open");
     expect(init!.method).toBe("POST");
+    // The answer's cookie is the invite: without it, sign-up is refused.
+    expect(init!.credentials).toBe("include");
     expect(JSON.parse(String(init!.body))).toEqual({ token: TOKEN });
     fireEvent.click(screen.getByText("Create my account"));
     expect(setLocation).toHaveBeenCalledWith("/signup");

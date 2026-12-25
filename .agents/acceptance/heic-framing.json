@@ -43,7 +43,7 @@
       "tests": [
         {
           "file": "artifacts/overhype-me/e2e/acceptance/heicFraming.spec.ts",
-          "title": "Profile: the wait says what it is doing, and cancelling it leaves everything as it was"
+          "title": "Profile: one HEIC is one photo, one of today's uploads and one question, its wait says so and can be cancelled, and nothing before it is saved"
         },
         {
           "file": "artifacts/overhype-me/e2e/acceptance/heicFraming.spec.ts",
@@ -57,11 +57,11 @@
       "tests": [
         {
           "file": "artifacts/overhype-me/e2e/acceptance/heicFraming.spec.ts",
-          "title": "one HEIC is one photo, one of today's uploads and one question, and nothing before it is saved"
+          "title": "Profile: one HEIC is one photo, one of today's uploads and one question, its wait says so and can be cancelled, and nothing before it is saved"
         },
         {
           "file": "artifacts/overhype-me/e2e/acceptance/heicFraming.spec.ts",
-          "title": "a framing that fails to save is kept, and the photo is not sent instead"
+          "title": "a HEIC the browser can open is framed at once with nothing sent first, and a framing that then fails to save is kept, the photo not sent instead"
         }
       ]
     },
@@ -85,7 +85,7 @@
       "tests": [
         {
           "file": "artifacts/overhype-me/e2e/acceptance/heicFraming.spec.ts",
-          "title": "a photo the browser can open is framed at once, whatever it is called, with nothing sent first"
+          "title": "a HEIC the browser can open is framed at once with nothing sent first, and a framing that then fails to save is kept, the photo not sent instead"
         }
       ]
     },

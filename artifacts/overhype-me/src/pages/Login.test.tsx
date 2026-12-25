@@ -334,6 +334,8 @@ describe("Login — Create account filled in from the invite (#1600)", () => {
   it("fills in First, Last and Email from a named invite, orders the fields, and Display Name reads First Last", async () => {
     invited({ firstName: "Sam", lastName: "Lee", email: "sam@example.com" });
     await waitFor(() => expect(field("First").value).toBe("Sam"));
+    // The invite is a cookie the followed link left: a read without it is a stranger's.
+    expect((fetchMock.mock.calls.find((c) => c[0] === "/api/invite/registration") as [string, RequestInit])[1].credentials).toBe("include");
     expect(field("Last").value).toBe("Lee");
     expect(field("your@email.com").value).toBe("sam@example.com");
     expect(displayName().value).toBe("Sam Lee");
