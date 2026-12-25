@@ -1033,6 +1033,11 @@ times the untouched run.
 | Crackle that goes on after letting go | 2.2 | 2.5 | 3 of 3 fail |
 | Half a crackle left after letting go | 2.2 | 1.4 | 3 of 3 fail |
 | Crackle all the time | 1.0 | 1.0 | 3 of 3 fail |
+**One test can still fail by chance.** The lightning is compared with music that
+brightens by itself. Fourteen healthy runs read 1.58 to 3.43 times it, against a
+limit of 1.5, and one full run failed at 1.42. A fixed limit in its place was
+refused, because it would pass a much weaker crackle. The test is as it was, and
+a comparison with an untouched run is being made.
 
 | Tests | Faults they notice |
 |---|---|
@@ -1040,6 +1045,7 @@ times the untouched run.
 | Each answers a drag, a tap, a tilt, muted or not (5) | each dead; dead while muted; one animation alone dead |
 | Its own music and tap sounds (5) | no music; no tap sound; one animation's taps silent |
 | Lightning; silence once ready; late music; leaving (2) | crackle always, never, at half strength, or left over; music or taps going on; late music starting; playing on in three ways |
+| Lightning; silence once ready; late music; leaving (2) | crackle always or never; music or taps going on; late music starting; playing on in three ways |
 | Mute; starting muted | mute ignored, or forgotten; the audio claimed while muted; unmuting starts it again |
 | The one button (3); a refusal; nothing held back | no button; sound or tilt alone started; always there; wrong words; asked again after a refusal |
 | Opens into the picture (3 shapes); late or never; after a switch | never opens; cropped, by shape; a late picture lost; Continue waiting for it; another picture shown |
