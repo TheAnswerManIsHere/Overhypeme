@@ -16,7 +16,11 @@
  * The stack and its people are purchaseKit.ts's: the real server, whose AI
  * answers are scripted, so an AI Image is really drawn, charged for and kept.
  */
-import { randomInt } from "node:crypto";
+import { execFileSync } from "node:child_process";
+import { createHash, randomInt } from "node:crypto";
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 import type { Browser, Locator, Page } from "@playwright/test";
 import { expect as baseExpect } from "./fixture";
 import { confirmPhoto } from "../helpers/photoConfirmation";
@@ -68,8 +72,24 @@ export const column = (i: Item, name: string): string => sql(`SELECT ${name} FRO
 
 /** A part of an item's page, tile or window, by its own name: its prefix is the kind's word, which changes. */
 export const part = (page: Page | Locator, name: string): Locator => page.getByTestId(new RegExp(`^(meme|overhype|ai-image)-${name}$`));
-/** What the page asked for has arrived. A page that keeps asking (a drawing followed, a list refreshed) is read as it stands after a while. */
-export const settled = (page: Page): Promise<void> => page.waitForLoadState("networkidle", { timeout: 6_000 }).catch(() => undefined);
+/**
+ * The page has what it asked for: nothing on it says it is loading, and its words have stopped changing. Read from the page and not from its
+ * network, because a press that changes the screen without a page load starts requests the browser's own "idle" no longer waits for.
+ * A page that never rests (a drawing followed) is read as it stands after a while.
+ */
+export async function settled(page: Page): Promise<void> {
+  await page.waitForLoadState("networkidle", { timeout: 4_000 }).catch(() => undefined);
+  let last = "", still = 0;
+  for (let i = 0; i < 40 && still < 3; i += 1) {
+    await page.waitForTimeout(200);
+    const now = await page.evaluate(() => {
+      const busy = [...document.querySelectorAll('.animate-pulse, .animate-spin, [aria-busy="true"]')].some((el) => el.checkVisibility()) || /\b(Loading|Searching)…/.test(document.body.innerText);
+      return busy ? "" : `${location.href}\n${document.body.innerText}\n${document.querySelectorAll("main a[href], main img").length}`;
+    });
+    still = now && now === last ? still + 1 : 0;
+    last = now;
+  }
+}
 export const pathOf = (page: Page): string => new URL(page.url()).pathname;
 export const slugAt = (page: Page): string => pathOf(page).split("/").pop()!;
 /** The item's picture, large on its own page. */
@@ -109,7 +129,6 @@ export async function bytesShown(page: Page): Promise<string> {
   const src = await picture(page).getAttribute("src");
   const res = await page.request.get(src!);
   expect(res.ok(), `the picture at ${src} is served`).toBe(true);
-  const { createHash } = await import("node:crypto");
   return createHash("sha256").update(await res.body()).digest("hex");
 }
 
@@ -246,6 +265,28 @@ export async function twins(person: Person): Promise<Record<Kind, Item>> {
   return { aiImage: { ...aiImage, id }, finished: { ...finished, id } };
 }
 
+// ── News ─────────────────────────────────────────────────────────────
+
+/**
+ * Writes the news of this member's finished drawings now. The server does it every five minutes, from its first pass on, by the same function:
+ * a test neither waits for that nor depends on having started after it.
+ */
+export function writeNews(email: string): void {
+  const dir = process.env["E2E_PURCHASE_CONTROL_DIR"]!;
+  const read = (name: string) => fs.readFileSync(path.join(dir, name), "utf8").trim();
+  const id = sql("SELECT id FROM users WHERE email = :'email';", { email });
+  execFileSync(process.execPath, ["--import", "tsx/esm", "-e", `(async () => {
+    const { recordSpan } = await import("./src/lib/activityPass.ts");
+    await recordSpan({ from: new Date(Date.now() - 3600_000), to: new Date(Date.now() + 1_000), users: [process.env.MEMBER] });
+  })().then(() => process.exit(0), (err) => { console.error(err); process.exit(1); });`], {
+    cwd: path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../../api-server"), encoding: "utf8",
+    env: {
+      PATH: process.env["PATH"], HOME: process.env["HOME"], NODE_ENV: "development", DATABASE_URL: read("database-url"), STORAGE_BACKEND: "local-double",
+      STORAGE_DOUBLE_DIR: read("storage-dir"), PRIVATE_OBJECT_DIR: "/acceptance-bucket/private", PUBLIC_OBJECT_SEARCH_PATHS: "/acceptance-bucket/public", MEMBER: id,
+    },
+  });
+}
+
 // ── What other people do to an item ──────────────────────────────────
 
 /** React to the item whose page is open. */
@@ -271,17 +312,23 @@ export async function fromItsOwnAddress(page: Page): Promise<void> {
   await page.unroute(/\/api\/reports\/legal$/);
   await page.route(/\/api\/reports\/legal$/, (r) => r.continue({ headers: { ...r.request().headers(), "x-forwarded-for": address } }));
 }
+/** The report this page has just sent, by the reference it shows its sender: other tests report things at the same time. */
+export async function reportSent(page: Page): Promise<string> {
+  const thanks = page.getByTestId("report-done");
+  await expect(thanks, "the report arrived").toBeVisible();
+  const reference = (await thanks.innerText()).match(/reference R-([0-9A-Z]+)/)?.[1];
+  expect(reference, "the page gives the report's reference").toBeTruthy();
+  return String(parseInt(reference!, 36));
+}
 /** Someone says the item at this address is an intimate picture of them, without their permission: it is hidden at once. Answers the report. */
 export async function reportAsMe(page: Page, address: string): Promise<string> {
-  const before = sql("SELECT COALESCE(max(id), 0) FROM content_reports;");
   await fromItsOwnAddress(page);
   await page.goto(`/report?category=about_me&link=${encodeURIComponent(new URL(address, page.url()).href)}`);
   await page.getByRole("checkbox", { name: /intimate/i }).check();
   await page.getByRole("checkbox", { name: /good faith/i }).check();
   await page.getByLabel(/^signature/i).fill("Casey Tester");
   await page.getByTestId("report-submit").click();
-  await expect(page.getByTestId("report-done"), "the report arrived").toBeVisible();
-  return sql("SELECT max(id) FROM content_reports WHERE id > :b;", { b: before });
+  return reportSent(page);
 }
 
 /** David, signed in to the admin console. */
@@ -319,12 +366,22 @@ export function ownFact(text: string, by?: string): string {
     SELECT :id;`, { text, by: by ?? "" });
 }
 
-/** Many more of one kind for a member, copied from one of theirs, for what only a full collection shows. */
+/**
+ * Many more of one kind for a member, copied from one of theirs, for what only a full collection shows. Private, so
+ * they never crowd another test's items out of a search, a gallery or a public page.
+ */
 export function copies(i: Item, how: number): void {
   const { table } = names()[i.kind];
   const columns = sql(`SELECT string_agg(quote_ident(column_name), ', ') FROM information_schema.columns
-                        WHERE table_schema = 'public' AND table_name = :'t' AND column_name NOT IN ('id', 'permalink_slug', 'attempt_id') AND is_generated = 'NEVER';`, { t: table });
-  sql(`INSERT INTO ${table} (permalink_slug, ${columns}) SELECT substr(md5(gen_random_uuid()::text), 1, 10), ${columns} FROM ${table}, generate_series(1, :n) WHERE id = :id;`, { n: String(how), id: i.id });
+                        WHERE table_schema = 'public' AND table_name = :'t' AND column_name NOT IN ('id', 'permalink_slug', 'attempt_id', 'is_public') AND is_generated = 'NEVER';`, { t: table });
+  sql(`INSERT INTO ${table} (permalink_slug, is_public, ${columns}) SELECT substr(md5(gen_random_uuid()::text), 1, 10), false, ${columns} FROM ${table}, generate_series(1, :n) WHERE id = :id;`, { n: String(how), id: i.id });
+}
+
+/** Search by one kind shows that kind alone: a kind the page does not know falls back to showing every kind. */
+export async function onlyKind(page: Page, heading: RegExp): Promise<void> {
+  await expect(page.locator("main").getByRole("heading", { level: 2 })).toHaveCount(1);
+  await expect(page.locator("main").getByRole("heading", { level: 2, name: heading })).toBeVisible();
+  await expect(page.locator("main").getByRole("link", { name: /^all results for/i })).toBeVisible();
 }
 
 /** While this is on, the member's newest drawing reads as still going (or as failed), whatever the scripted AI has done with it. */

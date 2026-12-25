@@ -14,12 +14,15 @@
 import type { Browser, Page } from "@playwright/test";
 import { ogShellUrl } from "../../../../cloudflare/og-router/src/ogShellPath";
 import { PHOTO_CONFIRMATION_HEADER } from "../helpers/photoConfirmation";
+import { followSeededInvite } from "../helpers/seedInvite";
 import { csrfToken } from "../helpers/testAccounts";
 import { obligation, test } from "./fixture";
-import { FACT, OTHER_FACT, member, newBrowser, newPhoto, offerSomeoneElse, secondGag, signInHere, account, sql, type Person } from "./purchaseKit";
+import {
+  FACT, OTHER_FACT, account, address, createAccountHere, emailedAddress, member, newBrowser, newPhoto, offerSomeoneElse, secondGag, setUp, signInHere, sql, type Person,
+} from "./purchaseKit";
 import {
   DRAWN, SOON, addressOf, admin, build, bytesShown, carryOn, column, copies, decide, dialog, draw, drawingReads, drawn, drawnOf, expect, fromItsOwnAddress, inLibrary, itemsOf, names,
-  onAPhoto, onAnAiImage, opensFor, ownFact, ownWord, part, pathOf, progress, react, readyToDraw, reportAsMe, save, saveIt, setPublic, settled, shareLink, tabs, twins, upload,
+  onAPhoto, onAnAiImage, onlyKind, opensFor, ownFact, ownWord, part, pathOf, progress, react, readyToDraw, reportAsMe, reportSent, save, saveIt, setPublic, settled, shareLink, tabs, twins, upload, writeNews,
   type Item, type Kind,
 } from "./renameKit";
 
@@ -93,8 +96,8 @@ test("an AI Image lives at /i/, and everything the product hands out for it lead
   const image = await drawn(maker);
   await obligation("PI-1", async () => {
     await livesAt(browser, maker, image, `/i/${image.slug}`, `/o/${image.slug}`);
-    // Written by the server's minute-by-minute pass.
-    await expect(async () => expect(await activity(maker.page, image.slug), "the news that it is ready").toEqual([`/i/${image.slug}`])).toPass({ timeout: 150_000, intervals: [5_000] });
+    writeNews(maker.email);
+    expect(await activity(maker.page, image.slug), "the news that it is ready").toEqual([`/i/${image.slug}`]);
   });
 });
 
@@ -122,8 +125,21 @@ test("the Library keeps bare pictures under My AI Images, search finds them as A
     await dialog(page).getByRole("button", { name: "Cancel" }).click();
 
     await page.goto(`/search?q=${word}&type=ai-images`);
-    await expect(page.getByRole("heading", { name: /^ai images 1$/i })).toBeVisible();
+    await onlyKind(page, /^ai images 1$/i);
     await expect(page.locator(`main a[href="/i/${image.slug}"]`)).toBeVisible();
+
+    // Deleted, it is shown and found as what it is, and comes back.
+    await page.goto("/library?tab=ai-images");
+    await tile.getByTestId("tile-menu").click();
+    await page.getByTestId("tile-menu-delete").click();
+    await dialog(page).getByTestId("delete-confirm-delete").click();
+    await expect.poll(() => shown(page, { image })).toEqual([]);
+    await page.goto("/library?tab=deleted");
+    await expect(page.getByRole("img", { name: /^deleted ai image$/i })).toBeVisible();
+    await page.getByTestId("list-filter").getByRole("textbox").fill("AI Image");
+    await expect(page.getByTestId("list-filter-count")).toHaveText(/\b1\b/);
+    await page.getByRole("button", { name: /^restore$/i }).click();
+    await expect(page.getByRole("img", { name: /^deleted ai image$/i })).toHaveCount(0);
 
     // The picture's own page promises the member their Library.
     await page.goto(`/i/${image.slug}`);
@@ -184,13 +200,11 @@ test("an AI Image opens for the same people with the same picture, reactions, sh
 
 /** Reports a picture as involving a minor, on the site's own form. Answers the report. */
 async function reportMinor(page: Page, address: string): Promise<string> {
-  const before = sql("SELECT COALESCE(max(id), 0) FROM content_reports;");
   await fromItsOwnAddress(page);
   await page.goto(`/report?category=minor&link=${encodeURIComponent(new URL(address, page.url()).href)}`);
   await page.getByRole("checkbox", { name: /good faith/i }).check();
   await page.getByTestId("report-submit").click();
-  await expect(page.getByTestId("report-done")).toBeVisible();
-  return sql("SELECT max(id) FROM content_reports WHERE id > :b;", { b: before });
+  return reportSent(page);
 }
 async function handToChildSafety(david: Page, report: string): Promise<string> {
   await david.goto(`/admin/reports?report=${report}`);
@@ -300,7 +314,7 @@ test("the Library opens on My Overhypes, with every finished Overhype and nothin
     expect(await shown(page, all)).toEqual(["onAi", "onPhoto"]);
 
     await page.goto(`/search?q=${word}&type=overhypes`);
-    await expect(page.getByRole("heading", { name: /^overhypes 2$/i })).toBeVisible();
+    await onlyKind(page, /^overhypes 2$/i);
     expect(await shown(page, all)).toEqual(["onAi", "onPhoto"]);
     await page.goto(`/search?q=${word}`);
     await expect(page.getByRole("heading", { name: /^overhypes 2$/i })).toBeVisible();
@@ -557,6 +571,18 @@ test("every way into the builder still arrives with what it carried", async ({ b
     await signInHere(newcomer.page, newcomer.email);
     await expect(gag(newcomer.page)).toHaveAttribute("aria-current", "true");
     expect(pathOf(newcomer.page)).toBe(builder);
+    // Creating an account on the way: by the emailed link and set-up, still to the gag they chose.
+    const joining = (await newBrowser(browser)).page;
+    const [joiner, since] = [address("joins"), new Date()];
+    await followSeededInvite(joining);
+    await joining.goto(`${builder}?gag=${gags[1]}`);
+    await joining.waitForURL(/\/(signup|login)/);
+    await createAccountHere(joining, joiner);
+    await joining.goto(await emailedAddress(joiner, "/verify-email", since));
+    await setUp(joining);
+    await joining.getByRole("button", { name: /skip/i }).click();
+    await expect(gag(joining)).toHaveAttribute("aria-current", "true");
+    expect(pathOf(joining)).toBe(builder);
   });
 });
 

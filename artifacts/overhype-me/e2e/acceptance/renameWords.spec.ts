@@ -18,10 +18,11 @@ import { ogShellUrl } from "../../../../cloudflare/og-router/src/ogShellPath";
 import { capturedEmails, type CapturedEmail } from "../helpers/mailSink";
 import { TEST_ACCOUNT_PASSWORD, csrfToken } from "../helpers/testAccounts";
 import { obligation, test } from "./fixture";
+import { choice, handedOver, visit } from "./sharingKit";
 import { FACT, OTHER_FACT, account, member, newBrowser, newPhoto, setUp, signInHere, sql } from "./purchaseKit";
 import {
   Said, WRITTEN, addressOf, admin, build, copies, decide, dialog, drawn, expect, inLibrary, itemsOf, names, onAPhoto, ownFact, ownWord, part, picture, react, reportAsMe, save,
-  setPublic, settled, shareLink, tabs, upload, wordsOf, type Item,
+  setPublic, settled, tabs, upload, wordsOf, writeNews, type Item,
 } from "./renameKit";
 
 test.describe.configure({ mode: "parallel" });
@@ -34,9 +35,10 @@ const h1 = (page: Page) => page.getByRole("heading", { level: 1 });
 const anyHeading = (page: Page) => page.getByRole("heading");
 const remove = (i: Item): string => sql(`UPDATE ${names()[i.kind].table} SET deleted_at = now(), purge_after = now() + interval '30 days' WHERE id = :id;`, { id: i.id });
 /** Presses a locked control, reads the offer it opens and closes it. */
-async function readOffer(page: Page, said: Said, control: Locator, where: string): Promise<void> {
+async function readOffer(page: Page, said: Said, control: Locator, where: string, says?: RegExp): Promise<void> {
   await control.first().click({ force: true });
   await expect(dialog(page), `${where} opens its offer`).toContainText(/go legendary/i);
+  if (says) await expect(dialog(page).getByRole("listitem").first(), `${where} names what it unlocks`).toHaveText(says);
   await said.page(page, where);
   await page.keyboard.press("Escape");
   await expect(dialog(page)).toHaveCount(0);
@@ -168,7 +170,7 @@ test("pricing, sign-up, set-up, photo confirmation, reporting, support and every
       const locked = (name: RegExp) => page.locator("main").getByRole("button", { name });
       await readOffer(page, said, locked(/^max it \(comes with legendary\)/i), `Max it at ${address}`);
       await readOffer(page, said, locked(/^private/i), `Private at ${address}`);
-      if (address === atImage) await readOffer(page, said, locked(/^return .*\(comes with legendary\)/i), "the monthly return");
+      if (address === atImage) await readOffer(page, said, locked(/^return .*\(comes with legendary\)/i), "the monthly return", /return an ai image/i);
     }
     await build(page, "photo", OTHER_FACT);
     await readOffer(page, said, page.getByTestId("watermark-upgrade"), "the watermark");
@@ -256,13 +258,14 @@ test("pricing and the offers say one Hy makes an AI Image and an Overhype on you
       // Nothing it says Hypium or a free one buys is an Overhype.
       expect(words.split("\n").filter((l) => /(\d|one|first|free) (hy|hypium)?\s*(makes|free)?\s*(one |an )?overhype( free| per)/i.test(l))).toEqual([]);
     }
-    // The offer met where the Hypium runs out.
+    // The offer met where the Hypium runs out states both too.
     await build(page, "ai", OTHER_FACT);
     await page.getByTestId("ai-picture-who-me").click();
     await upload(page);
-    await expect(page.locator("main").getByText(/\bhy(pium)?\b/i).filter({ visible: true }).first()).toBeVisible();
-    const said = (await wordsOf(page)).split("\n").filter((l) => /\b1 hy\b|hypium/i.test(l));
-    expect(said.filter((l) => /overhype(?!\.me)/i.test(l) && !/ai image|free/i.test(l)), "what it says Hypium buys is an AI Image").toEqual([]);
+    const offer = page.getByTestId("out-of-credits-offer");
+    await expect(offer).toBeVisible();
+    await expect(offer).toHaveText(oneHy);
+    await expect(offer).toHaveText(freeOwn);
   });
 });
 
@@ -276,6 +279,8 @@ test("what the server writes for a member, a link preview and shared text say Ov
   const image = await drawn(maker);
   const made = await onAPhoto(maker, fact);
   setPublic(image, true);
+  const returner = await member(browser, "serverreturn", { hypium: 1, legendary: true });
+  const returned = await drawn(returner);
   const at = { made: await addressOf(page, made), image: await addressOf(page, image) };
   await obligation("PI-7", async () => {
     const said = new Said();
@@ -283,24 +288,31 @@ test("what the server writes for a member, a link preview and shared text say Ov
     const report = await reportAsMe(reader.page, at.made);
     await decide(await admin(browser), report, "dismiss");
 
+    writeNews(maker.email);
     // Activity, each line naming the thing it is about.
     await page.goto("/activity");
     await expect(page.locator("main")).toContainText("1 person reacted to your Overhype.");
     await expect(page.locator("main")).toContainText("1 person reacted to your AI Image.");
     await expect(page.locator("main")).toContainText("Your Overhype is back on the site.");
-    // Written by the server's minute-by-minute pass.
-    await expect(async () => { await page.reload(); await expect(page.locator("main")).toContainText(/your ai image is ready/i, { timeout: 4_000 }); }).toPass({ timeout: 150_000, intervals: [5_000] });
+    await expect(page.locator("main")).toContainText(/your ai image is ready/i);
     await said.page(page, "the maker's activity");
     await submitter.page.goto("/activity");
     await expect(submitter.page.locator("main")).toContainText("Someone made an Overhype from your fact.");
     await said.page(submitter.page, "the submitter's activity");
 
-    // The Hypium statement: what was bought with it is an AI Image.
-    await page.goto("/profile#membership");
-    await expect(page.locator("#membership")).toContainText(/AI Image/);
-    const statement = await page.locator("#membership").innerText();
-    expect(statement.split("\n").filter((l) => /(you|your|we)\b.*overhype(?!\.me)/i.test(l) && /generated|started|couldn't be made|spent|returned/i.test(l)), "no line calls the picture an Overhype").toEqual([]);
-    said.text("the Hypium statement", statement);
+    // The Hypium statement: the drawing's own line, and the line for one returned.
+    const statement = async (who: Page, line: RegExp, is: RegExp) => {
+      await who.goto("/profile#membership");
+      const lines = who.locator("#membership").getByText(line);
+      await expect(lines.first(), `the statement has a line ${line}`).toBeVisible();
+      for (const words of await lines.allInnerTexts()) expect(words, "a picture is an AI Image").toMatch(is);
+      said.text("the Hypium statement", await who.locator("#membership").innerText());
+    };
+    await statement(page, /^you (generated|drew|made) an? /i, /AI Image/);
+    await returner.page.goto(await addressOf(returner.page, returned));
+    await part(returner.page, "redo-open").click();
+    await part(returner.page, "redo-confirm-button").click();
+    await statement(returner.page, /back for a returned/i, /AI Image/);
 
     // Refusals, in the server's own words.
     const headers = { "X-CSRF-Token": await csrfToken(reader.page) };
@@ -327,9 +339,26 @@ test("what the server writes for a member, a link preview and shared text say Ov
     await expect(page.getByText(/saved the most overhypes allowed today/i).filter({ visible: true }).first()).toBeVisible();
     await said.page(page, "the daily limit, on screen");
 
-    // What Share hands to another app, and what a pasted link shows there.
-    await reader.page.goto(at.made);
-    await shareLink(reader.page);
+    // What Share hands to another app, on a phone, for each of them.
+    const phone = await visit(browser, "iPhone", "files", { id: "", email: reader.email });
+    const fetched: Array<Promise<string>> = [];
+    phone.page.on("response", (r) => { if (r.url().includes("/api/share-copy/")) fetched.push(r.text()); });
+    for (const kind of ["made", "image"] as const) {
+      await phone.page.goto(at[kind]);
+      await phone.page.locator("main").getByRole("button", { name: "Share", exact: true }).click();
+      await expect.poll(() => fetched.length, "the words come from the server, for each way of sharing").toBe(3);
+      await settled(phone.page);
+      await choice.link(phone.page).click();
+      await expect.poll(async () => (await handedOver(phone.page)).length).toBe(1);
+      const [sent] = await handedOver(phone.page);
+      expect(new URL(sent!.url!).pathname).toBe(at[kind]);
+      const all = [sent!.title, sent!.text, ...await Promise.all(fetched.splice(0))].join("\n");
+      expect(all).toContain("overhype.me");
+      // The bare picture is never handed over as an Overhype; the site's own name is not one.
+      if (kind === "image") expect(all.replace(/overhype\.me/gi, "")).not.toMatch(/overhype/i);
+      said.text(`the words the ${kind} is shared with`, all);
+    }
+    // What a pasted link shows there.
     const preview = async (address: string): Promise<string> => {
       const shell = ogShellUrl(new URL(address, visitor.page.url() === "about:blank" ? page.url() : visitor.page.url()));
       const html = await (await visitor.page.request.get(shell!.pathname, { headers: { "user-agent": "Twitterbot/1.0" } })).text();
@@ -347,18 +376,7 @@ test("what the server writes for a member, a link preview and shared text say Ov
     expect(gone).toMatch(/this overhype/i);
     said.text("a removed one's preview", gone);
     said.text("a removed one", await read(item(made.slug)));
-    // The words an AI Image is shared with, as its Share window fetches them.
-    const answers: Array<Promise<string>> = [];
-    page.on("response", (r) => { if (r.url().includes("/api/share-copy/")) answers.push(r.text()); });
-    await page.goto(at.image);
-    await part(page, "share").click();
-    await expect(dialog(page)).toBeVisible();
-    await expect.poll(() => answers.length).toBeGreaterThan(2);
-    await settled(page);
-    const shareCopy = (await Promise.all(answers)).join("\n");
-    expect(shareCopy, "an AI Image is shared as one").toMatch(/AI Image/);
-    said.text("an AI Image's share text", shareCopy);
-    said.never(15);
+    said.never(17);
   });
 });
 
@@ -427,7 +445,16 @@ async function mail(to: string, subject: RegExp, since: Date): Promise<CapturedE
   await expect.poll(() => !!newest(), { message: `an email to ${to}: ${subject}`, timeout: 60_000, intervals: [1_000] }).toBe(true);
   return newest()!;
 }
-const words = (m: CapturedEmail): string => [m.subject, m.text, m.html.replace(/<style[\s\S]*?<\/style>/g, "").replace(/&nbsp;/g, " ").replace(/<[^>]+>/g, "\n")].join("\n");
+/** Both forms of an email: its plain text, and the words its HTML shows, as a browser reads them. */
+async function words(page: Page, m: CapturedEmail): Promise<string> {
+  const shown = await page.evaluate((html) => {
+    const email = new DOMParser().parseFromString(html, "text/html");
+    email.querySelectorAll("style, script, title").forEach((el) => el.remove());
+    return [...email.querySelectorAll("*")].flatMap((el) => [el.getAttribute("alt") ?? "", ...[...el.childNodes].filter((n) => n.nodeType === Node.TEXT_NODE).map((n) => n.textContent ?? "")]).map((t) => t.trim()).filter(Boolean).join("\n");
+  }, m.html);
+  expect(shown.length, `the email "${m.subject}" has words in its HTML`).toBeGreaterThan(20);
+  return [m.subject, m.text, shown].join("\n");
+}
 
 test("every email about an account, an invitation, a report, support or something shared says Overhype and AI Image", async ({ browser }) => {
   const maker = await member(browser, "mail", { hypium: 1 });
@@ -453,29 +480,33 @@ test("every email about an account, an invitation, a report, support or somethin
       await dialog(reader.page).getByLabel("Their email address").fill(friend);
       await dialog(reader.page).getByRole("button", { name: /^send (?!the link)/i }).click();
       const sent = await mail(friend, noun, since);
-      said.text(`sharing ${kind}`, words(sent));
+      said.text(`sharing ${kind}`, await words(david, sent));
       expect(sent.text).toContain(at[kind]);
+      // Every link to it in the HTML part, the button's included.
+      const links = [...sent.html.matchAll(/href="([^"]+)"/g)].map((m) => m[1]!).filter((l) => l.includes(at[kind].split("/").pop()!)).map((l) => new URL(l).pathname);
+      expect(links.length, "the HTML part links to it").toBeGreaterThan(0);
+      expect([...new Set(links)]).toEqual([at[kind]]);
     }
     // A report: hidden, removed, put back.
     const upheld = await reportAsMe(reader.page, at.made);
-    said.text("hidden while reviewed", words(await mail(email, /^your overhype is hidden/i, since)));
+    said.text("hidden while reviewed", await words(david, await mail(email, /^your overhype is hidden/i, since)));
     await decide(david, upheld, "uphold");
-    said.text("stays hidden", words(await mail(email, /^your overhype stays hidden/i, since)));
+    said.text("stays hidden", await words(david, await mail(email, /^your overhype stays hidden/i, since)));
     const dismissed = await reportAsMe(reader.page, at.image);
-    said.text("the AI Image is hidden", words(await mail(email, /^your ai image is hidden/i, since)));
+    said.text("the AI Image is hidden", await words(david, await mail(email, /^your ai image is hidden/i, since)));
     await decide(david, dismissed, "dismiss");
-    said.text("the AI Image is back", words(await mail(email, /^a report about your ai image is closed/i, since)));
+    said.text("the AI Image is back", await words(david, await mail(email, /^a report about your ai image is closed/i, since)));
     // An invitation.
     const invited = `invited-${made.slug.toLowerCase()}@example.test`;
     await post("/api/admin/invites", { people: [{ email: invited, firstName: "Sam", lastName: "Friend" }] });
     const invitation = await mail(invited, /invited/i, since);
     expect(invitation.text).toMatch(/make and share at least one Overhype/i);
-    said.text("an invitation", words(invitation));
+    said.text("an invitation", await words(david, invitation));
     // Support asks to look, and the page its link opens.
     const id = sql("SELECT id FROM users WHERE email = :'email';", { email });
     await post(`/api/admin/users/${id}/support-access`, {});
     const ask = await mail(email, /look|account|access/i, since);
-    said.text("support asking to look", words(ask));
+    said.text("support asking to look", await words(david, ask));
     const allow = ask.text.match(/https?:\/\/\S+support-access\/allow\S*/)![0];
     await page.goto(new URL(allow).pathname + new URL(allow).hash);
     await expect(page.getByRole("heading", { name: /look at your account\?/i })).toBeVisible();
@@ -485,9 +516,9 @@ test("every email about an account, an invitation, a report, support or somethin
     const readerId = sql("SELECT id FROM users WHERE email = :'email';", { email: reader.email });
     await askToLeave(reader.page);
     await leave(reader.page);
-    said.text("an account on its way out", words(await mail(reader.email, /delet/i, since)));
+    said.text("an account on its way out", await words(david, await mail(reader.email, /delet/i, since)));
     await post(`/api/admin/users/${readerId}/deletion/cancel`, {});
-    said.text("staying after all", words(await mail(reader.email, /cancel|kept|back|stay/i, since)));
+    said.text("staying after all", await words(david, await mail(reader.email, /cancel|kept|back|stay/i, since)));
     said.never(11);
   });
 });
