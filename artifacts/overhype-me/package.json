@@ -40,6 +40,7 @@
     "e2e:acceptance-spend": "node e2e/run-job.mjs acceptance-spend",
     "e2e:acceptance-purchase": "node e2e/run-job.mjs acceptance-purchase",
     "e2e:acceptance-celebration": "node e2e/run-job.mjs acceptance-celebration",
+    "e2e:acceptance-hosting": "node e2e/run-job.mjs acceptance-hosting",
     "e2e:rendering": "playwright test -c playwright.rendering.config.ts"
   },
   "devDependencies": {

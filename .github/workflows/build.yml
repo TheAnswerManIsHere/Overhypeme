@@ -792,6 +792,11 @@ jobs:
           - shard: acceptance-celebration-2
             celebration: 2/2
             ownserver: true
+          # The move to AWS (Issue #2386): each test starts the app's own
+          # container image in its separate roles, on a database of its own.
+          - shard: acceptance-hosting
+            hosting: true
+            ownserver: true
           # The drawing show's locked tests (PR #2176) draw every WebGL frame
           # on the CPU: beside the rest they took the acceptance shard past its
           # 45 minutes and themselves past their own limit. So they run apart,
@@ -1163,6 +1168,12 @@ jobs:
           E2E_BASE_URL=http://localhost:5181 E2E_PURCHASE_CONTROL_DIR=/tmp/purchase-controls E2E_MAIL_SINK_DIR=/tmp/purchase-controls/mail \
             E2E_WORKERS=2 E2E_JSON_REPORT_DIR="$RUNNER_TEMP/acceptance-results" \
             pnpm --filter @workspace/overhype-me run e2e:acceptance-celebration --shard=${{ matrix.celebration }}
+
+      - name: Run the hosting acceptance tests
+        if: matrix.hosting
+        run: |
+          E2E_JSON_REPORT_DIR="$RUNNER_TEMP/acceptance-results" \
+            pnpm --filter @workspace/overhype-me run e2e:acceptance-hosting
 
       # This shard's part of the evidence, for reading when the run is red.
       # The `E2E Smoke` job joins the parts into the one artifact the gate reads.
