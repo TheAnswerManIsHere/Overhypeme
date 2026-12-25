@@ -1781,7 +1781,7 @@
         "artifacts/api-server/src/routes/gags.ts#POST /admin/gags/approve-batch",
         "artifacts/api-server/src/routes/gags.ts#GET /admin/gags/renders-to-review",
         "artifacts/overhype-me/src/components/admin/gags/GagsPanel.tsx#GagsPanel",
-        "artifacts/overhype-me/src/components/admin/workspace/Versions.tsx#GagVersions",
+        "artifacts/overhype-me/src/components/admin/workspace/Versions.tsx#VersionStrip",
         "artifacts/overhype-me/src/components/admin/gags/ApprovedRenders.tsx#ApprovedRenders",
         "artifacts/overhype-me/src/components/admin/moderation/BatchViews.tsx",
         "artifacts/overhype-me/src/components/admin/moderation/keyboard.tsx",
@@ -1806,7 +1806,7 @@
         "lib/api-zod/src/moderationWorkflow.ts#REVIEW_WORKFLOW_STAGE_VALUES",
         "artifacts/api-server/src/lib/gags/gagStore.ts#sameRenderedGag",
         "artifacts/api-server/src/lib/gags/prefill.ts",
-        "artifacts/overhype-me/src/components/admin/workspace/Versions.tsx#GagVersions",
+        "artifacts/overhype-me/src/components/admin/workspace/Versions.tsx#VersionStrip",
         "artifacts/api-server/src/routes/reviews.ts#POST /admin/reviews/:id/approve-visual-concept"
       ]
     },

@@ -1,0 +1,94 @@
+{
+  "sections": {
+    "legal/privacy.md#How long we keep it": {
+      "sources": {
+        "lib/db/src/retentionSchedule.ts": "9a84ad18eb0a41850339c3d1c78fda28af27d6dce8b84561a2c07809ab1dba0f"
+      }
+    },
+    "manual/10-payments-and-membership.md#How it works > For the admin": {
+      "sources": {
+        "artifacts/api-server/src/lib/adminDashboard.ts": "a1aa6e7c58070da005b6a5629842f964cef0e8382548dcf5be017d300749e4e5"
+      }
+    },
+    "manual/11-admin-console.md#Boundaries & known limitations": {
+      "sources": {
+        "artifacts/api-server/src/lib/adminDashboard.ts": "a1aa6e7c58070da005b6a5629842f964cef0e8382548dcf5be017d300749e4e5",
+        "artifacts/overhype-me/src/components/admin/helpMap.ts": "655516c595a98b1c63bd6648cac72c7a6aa0366b00b68d80e2b60b012233c745"
+      }
+    },
+    "manual/11-admin-console.md#How it works > Getting in and finding your way around": {
+      "text": "10bbc92fce28a092615310dc762f30cfe2baa5ca49ed00d464f34727125caf5e",
+      "sources": {
+        "artifacts/api-server/src/lib/adminDashboard.ts#menuCounts": "207ce38631dfa8e47bb8e4647db66a0557d1599ae2990b7e422d29cd7648fa84",
+        "artifacts/api-server/src/lib/adminDashboard.ts#menuCountsOf": "1ffbb395ddd5e9588c7b02f2905154356fb3523199d6bf39737ce47d30c079b4",
+        "artifacts/overhype-me/src/components/admin/AdminLayout.tsx": "84e9647dee99fdda69ea893492becfa1c3cbda3db393821302811b00868977f7"
+      }
+    },
+    "manual/11-admin-console.md#How it works > Reading this manual without leaving the console": {
+      "sources": {
+        "artifacts/overhype-me/src/components/admin/helpMap.ts": "655516c595a98b1c63bd6648cac72c7a6aa0366b00b68d80e2b60b012233c745"
+      }
+    },
+    "manual/11-admin-console.md#How it works > Reviewing content": {
+      "text": "ca31b7abeaa10db995f9f76e051df4359b78e033b09d6ccef24ecc60ad329d41",
+      "sources": {
+        "artifacts/overhype-me/src/components/admin/moderation/keyboard.tsx": "485ece4733f456a1e0bc958439e6a4fb778bdabb10341a6f5182d296a7cbf2e1",
+        "artifacts/overhype-me/src/pages/admin/facts.tsx": "317e3b6767604fcbc9f040da9211594c852eabdf1dc0effa9480a3214b5ee80f",
+        "artifacts/overhype-me/src/pages/admin/moderation.tsx#FactReviewsPanel": "aaf63a9b3d0e75854049335ad6a304bb5a72736c8867bdb84c91576f674387c4",
+        "artifacts/overhype-me/src/pages/admin/moderation.tsx#ReviewModal": "f70bcc8b798f8ca67c0192617cd48d16bcca4a20f8748a37d89768bf96f3df31"
+      }
+    },
+    "manual/11-admin-console.md#How it works > The dashboard: what needs you now": {
+      "sources": {
+        "artifacts/api-server/src/lib/adminDashboard.ts": "a1aa6e7c58070da005b6a5629842f964cef0e8382548dcf5be017d300749e4e5"
+      }
+    },
+    "manual/11-admin-console.md#What it does": {
+      "sources": {
+        "artifacts/overhype-me/src/components/admin/AdminLayout.tsx": "84e9647dee99fdda69ea893492becfa1c3cbda3db393821302811b00868977f7"
+      }
+    },
+    "manual/11-admin-console.md#Why it works this way": {
+      "sources": {
+        "artifacts/api-server/src/lib/adminDashboard.ts": "a1aa6e7c58070da005b6a5629842f964cef0e8382548dcf5be017d300749e4e5"
+      }
+    },
+    "manual/3-moderation.md#Boundaries & known limitations": {
+      "text": "12b30108406c405f0b8ad4a38c12fc00a43d9910b9847df3830bae752e875891",
+      "sources": {
+        "artifacts/overhype-me/src/components/admin/gags/ApprovedRenders.tsx#ApprovedRenders": "f6af9a0bd7ac2d2a619d3f97ee58142ee1752baee41f1514268c3f7776898a7a"
+      }
+    },
+    "manual/3-moderation.md#What it does": {
+      "text": "aa4fea4e2c3d30ba667d8b197d24ede25bdf41bee5c5b1f312fdc4ee15fd3623",
+      "sources": {
+        "artifacts/overhype-me/src/pages/admin/moderation.tsx#WIZARD_STEPS": "283d5c92251f2b16deb1956696aef189bd25185ecb229fa6f8fc5338997bd85b"
+      }
+    },
+    "manual/3-moderation.md#Why it works this way": {
+      "text": "1a636967e46a7079aebfd09ed4d6b01104fbabead4398251a76524504008a538",
+      "sources": {
+        "artifacts/overhype-me/src/pages/admin/moderation.tsx#ReviewModal": "f70bcc8b798f8ca67c0192617cd48d16bcca4a20f8748a37d89768bf96f3df31"
+      }
+    },
+    "manual/4-taxonomy-and-enrichment.md#How it works > For the admin (the fact sheet's Analysis and taxonomy tab)": {
+      "sources": {
+        "artifacts/overhype-me/src/components/admin/factSheet/FactSheet.tsx": "9b5f97d4b63973ddace826b6f93330ac71903d0c4bf54a0b6180d36d26950c20"
+      }
+    },
+    "manual/5-visual-pipeline.md#Going deeper": {
+      "text": "eb84f99393b3274ef7a385bd22581e6be2c5c4f3937594530dc443a1ee493aec",
+      "sources": {}
+    },
+    "manual/5-visual-pipeline.md#How it works > Speech and thought bubbles are compiler language, not moderator prose": {
+      "sources": {
+        "artifacts/overhype-me/src/components/admin/BubbleEditor.tsx#BubbleEditor": "e155680f35c8326559eb52aadf6ec23cd979cfbbb93f8323b7cdf8fcbc1acf15"
+      }
+    },
+    "manual/7-public-site-and-sharing.md#How it works > Counting the friends who open a share": {
+      "sources": {
+        "artifacts/api-server/src/lib/adminDashboard.ts": "a1aa6e7c58070da005b6a5629842f964cef0e8382548dcf5be017d300749e4e5"
+      }
+    }
+  }
+}

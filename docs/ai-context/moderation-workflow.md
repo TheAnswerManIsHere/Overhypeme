@@ -315,7 +315,7 @@ on long prep or render work: poll until terminal.
 - `artifacts/overhype-me/src/pages/admin/moderation.tsx` — the review modal
   and the queue.
 - `artifacts/overhype-me/src/components/admin/gags/` — the workbench
-  (`GagsPanel.tsx`), drawn versions (`GagVersions.tsx`), Approved Renders
+  (`GagsPanel.tsx`), drawn versions (`VersionStrip.tsx`), Approved Renders
   (`ApprovedRenders.tsx`).
 - `artifacts/overhype-me/src/components/admin/moderation/BatchViews.tsx` —
   the queue's batch views.

@@ -174,13 +174,13 @@
     },
     "manual/3-moderation.md#How it works > For the moderator (four steps)": {
       "sources": {
-        "artifacts/overhype-me/src/components/admin/workspace/Versions.tsx#GagVersions": "30ef78c04eb02aef70387318d978218944f7e96fa98b26517440d6d9b11e4ae6",
+        "artifacts/overhype-me/src/components/admin/gags/GagVersions.tsx#GagVersions": "30ef78c04eb02aef70387318d978218944f7e96fa98b26517440d6d9b11e4ae6",
         "artifacts/overhype-me/src/pages/admin/moderation.tsx#ReviewModal": "4fa3c8f0e13295f65da570785c05aa44136d1df92a043329ea25da524288b65a"
       }
     },
     "manual/3-moderation.md#How it works > Underneath (plain-language machinery)": {
       "sources": {
-        "artifacts/overhype-me/src/components/admin/workspace/Versions.tsx#GagVersions": "30ef78c04eb02aef70387318d978218944f7e96fa98b26517440d6d9b11e4ae6"
+        "artifacts/overhype-me/src/components/admin/gags/GagVersions.tsx#GagVersions": "30ef78c04eb02aef70387318d978218944f7e96fa98b26517440d6d9b11e4ae6"
       }
     },
     "manual/3-moderation.md#Why it works this way": {
