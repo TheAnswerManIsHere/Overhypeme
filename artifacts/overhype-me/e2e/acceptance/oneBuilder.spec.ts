@@ -34,7 +34,7 @@ const publish = (slug: string) => sql("UPDATE user_ai_images SET is_public = tru
 
 // ── Increment 1 · a drawn picture goes straight to its caption ───────
 
-test("Continue opens the caption step on the picture just drawn, ready to save, and its words still adjustable", async ({ browser }) => {
+test("Continue opens the caption step on the picture just drawn, ready to save and still adjustable", async ({ browser }) => {
   const { page, email } = await onAPhone(browser, "caption", { hypium: 1 });
   const image = await drawn(page, email, { friend: "Sam", shape: "square" });
   await obligation("PI-1", async () => {
