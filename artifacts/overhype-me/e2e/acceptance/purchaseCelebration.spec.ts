@@ -11,7 +11,7 @@ import {
   newBrowser, newPhoto, confirmPhoto, offerSomeoneElse, onScreen, OTHER_FACT, payAtTheBank, returnUrlOf, signInHere, SOON, sql, takeOffer, tells, useUpUploads, type Person, type Purchase,
 } from "./purchaseKit";
 import {
-  answerTilt, apart, askedForTilt, buyer, buyFrom, celebrating, contexts, drawingLoud, FIVE, gone, heard, heardAfter, lean, leaveBy, listen, loud, none, onPhone, payUntouched, picture, silent, stayed, step, upFor,
+  answerTilt, apart, askedForTilt, buyer, buyFrom, celebrating, contexts, drawingLoud, FIVE, gone, heard, heardAfter, lean, leaveBy, listen, loud, none, noneUp, onPhone, payUntouched, picture, silent, stayed, step, upFor,
 } from "./purchaseCelebrationKit";
 import { boxOf } from "../helpers/box";
 import type { Page } from "@playwright/test";
@@ -23,6 +23,8 @@ test.use({ launchOptions: { args: ["--autoplay-policy=document-user-activation-r
 test.describe.configure({ mode: "parallel" });
 
 test.beforeAll(() => offerSomeoneElse());
+// Each person's browser goes with its test. Left open, its pages keep asking and drawing beside every test after it.
+test.afterEach(async ({ browser }) => { await Promise.all(browser.contexts().map((c) => c.close())); });
 
 const id = (page: Page, testId: string) => page.getByTestId(testId);
 const at = async (page: Page, path: string): Promise<void> => { await expect.poll(() => { const u = new URL(page.url()); return u.pathname + u.search; }, SOON).toBe(path); };
@@ -102,7 +104,7 @@ test("several packs in one payment, and each Legendary, say exactly what was bou
   });
 });
 
-test("Pricing opened on its own celebrates over Pricing for a pack and over Profile for a membership", async ({ browser }) => {
+test("Pricing opened on its own celebrates over Pricing for a pack and over Profile for a membership, with their own confirmations beneath it", async ({ browser }) => {
   const { page } = await buyer(browser, "cel-alone");
   await page.goto("/pricing");
   await obligation("PI-2", async () => {
@@ -112,11 +114,18 @@ test("Pricing opened on its own celebrates over Pricing for a pack and over Prof
     expect(new URL(page.url()).pathname).toBe("/pricing");
     await coversTheScreen(page);
     await leaveBy(page).click();
+    await obligation("MNC-5", () => expect(id(page, "credit-pack-confirmed")).toContainText("10 Hy added", SOON));
     await page.goto("/pricing");
     await choose(page, "monthly");
     await payUntouched(page);
     await celebrating(page);
     expect(new URL(page.url()).pathname).toBe("/profile");
+    await coversTheScreen(page);
+    await leaveBy(page).click();
+    await obligation("MNC-5", async () => {
+      expect(new URL(page.url()).pathname).toBe("/profile");
+      await expect(page.getByText(/you're now legendary! your membership is active/i)).toBeVisible(SOON);
+    });
   });
 });
 
@@ -139,7 +148,7 @@ test("any five packs' celebrations in a row are five different ones, whatever el
         await page.route(/\/celebration\/stage/, (r) => r.abort());
         await buyFrom(page, searched, "pack");
         await tells(page, /10 Hy added/);
-        await expect(celebration(page)).toHaveCount(0);
+        await noneUp(page);
         await page.unroute(/\/celebration\/stage/);
       }
     }
@@ -241,15 +250,24 @@ test("an early touch never shortens it, and playing near the end holds it open f
 
 // ── Sound ────────────────────────────────────────────────────────────
 
-test("it is heard from the start with no touch inside it, and silent the moment it is left", async ({ browser }) => {
-  const { page } = await buyer(browser, "cel-sound", { steady: true });
+test("it is heard from the start with no touch inside it, again after its mute is pressed twice, and silent the moment it is left", async ({ browser }) => {
+  const { page } = await buyer(browser, "cel-sound", { steady: true, soundNeedsPress: true });
   await page.goto(searched);
   await obligation("PI-5", async () => {
     await buyFrom(page, null, "monthly");
     const which = await celebrating(page);
     // Its own first sound, by the page's clock and before its second. The Sky opens on a swell, heard at 3.1 seconds; the others are heard by 2.1.
     expect(await heardAfter(page), `${which}'s opening`).toBeLessThan(which === "sky" ? 3_800 : 3_000);
-    await expect(celebration(page)).not.toContainText(/tap for sound/i);
+    // Read once: asked again and again, this would pass as soon as the line changed for the invitation.
+    expect(await celebration(page).textContent()).not.toMatch(/tap for sound/i);
+    // Muted and then not, inside the one celebration: it is heard again.
+    await obligation("PI-6", async () => {
+      const mute = celebration(page).getByRole("button", { name: "Mute" });
+      await mute.click();
+      await silent(page);
+      await mute.click();
+      await heard(page);
+    });
     await leaveBy(page).click();
     await silent(page);
   });
@@ -273,7 +291,8 @@ test("where the phone holds the sound, one line asks and one tap starts it", asy
     expect(await loud(bank)).toBe(0);
     await tap(bank);
     await heard(bank);
-    await expect(celebration(bank)).not.toContainText(/tap for sound/i);
+    // Gone at once, and not only when the line changes for the invitation.
+    await expect(celebration(bank)).not.toContainText(/tap for sound/i, { timeout: 2_000 });
   });
 });
 
@@ -361,6 +380,7 @@ for (const [who, phone] of [["with reduced motion", { reducedMotion: true }], ["
       await expect(celebration(page).locator("canvas")).toHaveCount(0);
       for (const word of [/you're legendary/i, /casey tester/i, /20 Hy every month/i]) await expect(celebration(page)).toContainText(word);
       await expect(celebration(page).getByText("LEGENDARY", { exact: true })).toBeVisible();
+      await expect(celebration(page).getByText(/^casey( tester)?$/i).first(), "their name as large, on one line or two").toBeVisible();
       const mute = celebration(page).getByRole("button", { name: "Mute" });
       await heard(page);
       await mute.click();
@@ -558,7 +578,8 @@ test("the return is W17's in full, after it ends and when the page is reloaded d
     await onScreen(kept);
     await page.waitForTimeout(500);
     const brought = await where();
-    await page.mouse.move(160, 300); await page.mouse.wheel(0, 900); await tap(page);
+    // Both ways, unevenly: the control is near the foot of the page, which a turn down alone could not move.
+    await page.mouse.move(160, 300); await page.mouse.wheel(0, 900); await page.mouse.wheel(0, -600); await tap(page);
     await gone(page);
     await stillHalfMadeForSam(page);
     expect(Math.abs(await where() - brought), "the page beneath was not moved").toBeLessThan(5);
@@ -587,7 +608,8 @@ test("it plays once: not on reload, Back or Forward, not when an old checkout is
     await tap(page);
     await leaveBy(page).click();
     await page.reload(); await none(page);
-    await page.goBack(); await none(page, 1_000);
+    // One Back leaves the page: the celebration's own step went with it.
+    await page.goBack(); await expect.poll(() => new URL(page.url()).pathname, SOON).toBe("/pricing"); await none(page, 1_000);
     await page.goForward(); await none(page, 1_000);
     await buyFrom(page, `/facts/${OTHER_FACT}`, "pack");
     await celebrating(page);
@@ -687,7 +709,7 @@ test("nothing celebrates a payment that is abandoned, expired or not yet settled
     await expire(await person.checkout());
     await page.reload();
     await expect(id(page, "checkout-start-again")).toBeVisible(SOON);
-    await expect(celebration(page)).toHaveCount(0);
+    await noneUp(page);
     // Paid, but the confirmation itself is kept waiting.
     let letGo = () => {};
     await page.route(/\/api\/stripe\/checkout\/confirm$/, async (r) => { await new Promise<void>((go) => { letGo = go; }); await r.continue(); });
@@ -741,25 +763,6 @@ test("when its code cannot be fetched the short message says it, the page is usa
     await page.unroute(/\/celebration\/stage/);
     await page.reload();
     await none(page);
-  });
-});
-
-test("Pricing opened on its own keeps its own confirmations beneath the celebration", async ({ browser }) => {
-  const { page } = await buyer(browser, "cel-confirmed");
-  await page.goto("/pricing");
-  await obligation("MNC-5", async () => {
-    await choose(page, "pack");
-    await payUntouched(page);
-    await celebrating(page);
-    await leaveBy(page).click();
-    await expect(id(page, "credit-pack-confirmed")).toContainText("10 Hy added", SOON);
-    await page.goto("/pricing");
-    await choose(page, "monthly");
-    await payUntouched(page);
-    await celebrating(page);
-    await leaveBy(page).click();
-    expect(new URL(page.url()).pathname).toBe("/profile");
-    await expect(page.getByText(/legendary/i).first()).toBeVisible(SOON);
   });
 });
 
@@ -829,7 +832,8 @@ test("it is never shown to another account that signs in before it could play", 
     await swap;
     await at(page, searched);
     await none(page, 4_000);
-    await expect(page.getByText(/10 Hy added/)).toHaveCount(0);
+    // Looked at once: the message goes by itself after eight seconds.
+    expect(await page.getByText(/10 Hy added/).count(), "nothing said to them").toBe(0);
   });
 });
 
