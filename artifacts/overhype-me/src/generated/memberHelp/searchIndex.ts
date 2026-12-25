@@ -188,19 +188,19 @@ export const MEMBER_HELP_SEARCH_INDEX: MemberHelpSearchEntry[] = [
     "doc": "making-memes",
     "section": "how-do-i-use-my-own-photo",
     "sectionTitle": "How do I use my own photo?",
-    "text": "How do I use my own photo? Open a fact, tap Overhype me and choose My own photo , which is free. The preview and the make button stay in view while the choices scroll between them, and when the button can't be pressed, the line above it says why. Pick or upload a photo, check the preview, and choose Make my Overhype . It opens on its own page, and if it's public, ready to share. To use an AI Image instead, choose AI Image . If you already have one of this fact, it's there to use again, for free. You need to be signed in to make an Overhype."
+    "text": "How do I use my own photo? Open a fact, tap Overhype me and choose My own photo , which is free. The preview and the make button stay in view while the choices scroll between them, and when the button can't be pressed, the line above it says why. Pick or upload a photo, check the preview, and choose Make my Overhype . It opens on its own page, and if it's public, ready to share. To use an AI Image instead, choose AI Image . If you already have one of this fact, it's there to use again, for free, with whatever you had changed on it. You need to be signed in to make an Overhype."
   },
   {
     "doc": "making-memes",
     "section": "whose-name-goes-in-the-caption",
     "sectionTitle": "Whose name goes in the caption?",
-    "text": "Whose name goes in the caption? Choose Me to use your own name and pronouns. Choose Someone Else and type their name to make the caption about a friend. If the fact's words change with their pronouns, you're asked for those too. The picture stays the one you chose."
+    "text": "Whose name goes in the caption? On your own photo, choose Me to use your own name and pronouns, or Someone Else and type their name to make the caption about a friend. If the fact's words change with their pronouns, you're asked for those too. The picture stays the one you chose. On an AI Image nothing is asked: the caption is about whoever the image was drawn as."
   },
   {
     "doc": "making-memes",
     "section": "how-do-i-change-how-the-text-looks",
     "sectionTitle": "How do I change how the text looks?",
-    "text": "How do I change how the text looks? Open Adjust the text to choose where the fact splits between the top and bottom captions, change the text size, and move each caption up or down. Advanced options changes the text color, outline, effect and capitals. Layout sets the Overhype's shape: Horizontal , Square or Vertical , with an example of each. Your picture fills the shape you choose. If any edges are cropped, drag the picture in the preview, or press the arrows under it, to choose what shows. The line under the preview is there only when there is something to move."
+    "text": "How do I change how the text looks? Adjust the text sets where the fact splits between the top and bottom captions, the text size, and how high or low each caption sits. On an AI Image it is already open; on your own photo, tap it to open it. Advanced options changes the text color, outline, effect and capitals. On your own photo, Layout sets the Overhype's shape: Horizontal , Square or Vertical , with an example of each. Your picture fills the shape you choose. If any edges are cropped, drag the picture in the preview, or press the arrows under it, to choose what shows. An AI Image keeps the shape it was drawn in. The line under the preview is there only when there is something to move."
   },
   {
     "doc": "making-memes",
@@ -236,7 +236,13 @@ export const MEMBER_HELP_SEARCH_INDEX: MemberHelpSearchEntry[] = [
     "doc": "overhypes",
     "section": "how-do-i-make-an-overhype",
     "sectionTitle": "How do I make an Overhype?",
-    "text": "How do I make an Overhype? Open a fact and tap Overhype me . It starts on an AI Image, with an example of the fact; for a free one made from your own photo, see Making memes . Choose who's in it and a photo, pick how the fact is pictured, then tap Make it . When your AI Image is drawn, it opens with the fact's words already on it. Change anything you like, then tap Make my Overhype . Your Overhype opens on its own page, ready to share. You need to be signed in with a verified email. The steps, in order: Who are we Overhyping? : Me or Someone Else , and a clear photo of their face, at least 512 pixels on its shorter side. My photos shows only photos we can use: one clear face or pet, at least that size. The rest stay in your library, and you can still put a fact's words on them yourself. Fact Visual Interpretations : how the fact is pictured. Stylize it : a realistic photo look or a drawn style. The drawn styles come with Legendary. Your free Overhype, the one your free Hy pays for, can use any of them. Layout : Horizontal , Square or Vertical . The AI draws your picture in that shape, your Overhype starts in it too, and an example of each is shown. Watermark : whether the AI Image carries the Overhype.me watermark. Make it : check the cost and start. The button stays at the bottom of the screen and shows the cost. When it can't be pressed, the line above it says why. If AI can't draw a fact yet, the builder says so and starts on your own photo instead. If you leave before you add the words, your AI Image waits in your Library. Open it and choose Turn this into an Overhype to finish: that costs no more Hy."
+    "text": "How do I make an Overhype? Open a fact and tap Overhype me . It starts on an AI Image, with an example of the fact; for a free one made from your own photo, see Making memes . Choose who's in it and a photo, pick how the fact is pictured, then tap Make it . When your AI Image is drawn, it opens with the fact's words already on it. Change anything you like, then tap Make my Overhype . Your Overhype opens on its own page, ready to share. You need to be signed in with a verified email. The steps, in order: Who are we Overhyping? : Me or Someone Else , and a clear photo of their face, at least 512 pixels on its shorter side. My photos shows only photos we can use: one clear face or pet, at least that size. The rest stay in your library, and you can still put a fact's words on them yourself. Fact Visual Interpretations : how the fact is pictured. Stylize it : a realistic photo look or a drawn style. The drawn styles come with Legendary. Your free Overhype, the one your free Hy pays for, can use any of them. Pick an outfit : put your star in one of our costumes, for people or for pets. See How do I wear an outfit? Layout : Horizontal , Square or Vertical . The AI draws your picture in that shape, your Overhype keeps it, and an example of each is shown. Watermark : whether the AI Image carries the Overhype.me watermark. Make it : check the cost and start. The button stays at the bottom of the screen and shows the cost. When it can't be pressed, the line above it says why. If AI can't draw a fact yet, the builder says so and starts on your own photo instead. If you leave before you add the words, your AI Image waits in your Library. Open it and choose Turn this into an Overhype to finish: that costs no more Hy."
+  },
+  {
+    "doc": "overhypes",
+    "section": "how-do-i-wear-an-outfit",
+    "sectionTitle": "How do I wear an outfit?",
+    "text": "How do I wear an outfit? At Pick an outfit , tap the row to see them all, tap the one you want, then tap Done . We show the outfits that fit your photo: people's outfits for a person, pets' outfits for a pet. It starts on Whatever the scene calls for , which leaves the clothes to the fact. An outfit doesn't change the price. Outfits come with Legendary. The AI Image your free Hy pays for can wear any of them too. Without Legendary you can still look through them all, and tapping one shows you how to get it."
   },
   {
     "doc": "overhypes",
@@ -254,7 +260,7 @@ export const MEMBER_HELP_SEARCH_INDEX: MemberHelpSearchEntry[] = [
     "doc": "overhypes",
     "section": "what-are-fact-visual-interpretations",
     "sectionTitle": "What are Fact Visual Interpretations?",
-    "text": "What are Fact Visual Interpretations? Each one is a different way of picturing the same fact, shown side by side. The pictures are marked EXAMPLE because they star someone else; yours will show the person or pet you chose. Tap one to see it larger and choose it."
+    "text": "What are Fact Visual Interpretations? Each one is a different way of picturing the same fact, shown side by side. The pictures are marked EXAMPLE because they star someone else; yours will show the person or pet you chose. Tap the one you want and it's chosen."
   },
   {
     "doc": "overhypes",
@@ -434,7 +440,7 @@ export const MEMBER_HELP_SEARCH_INDEX: MemberHelpSearchEntry[] = [
     "doc": "hypium-and-membership",
     "section": "what-does-legendary-give-me",
     "sectionTitle": "What does Legendary give me?",
-    "text": "What does Legendary give me? Legendary adds Hypium: 20 Hy every month on Monthly, or 240 Hy up front on Annual. It also gives you: No Overhype.me watermark on your Overhypes and AI Images (“Made with AI” always stays) Private Overhypes, only you can see them, and AI Images made private again after you publish them Every look for your Overhypes: Anime, 3D Cartoon, Caricature, Retro Photo and Painting One redo each membership month: return an Overhype you're not happy with and get its Hy back Max it: a sharper version of your Overhypes and AI Images, up to three times as wide and tall, for full screen and downloads (20 a month) Save up to 200 Overhypes a day No ads"
+    "text": "What does Legendary give me? Legendary adds Hypium: 20 Hy every month on Monthly, or 240 Hy up front on Annual. It also gives you: No Overhype.me watermark on your Overhypes and AI Images (“Made with AI” always stays) Private Overhypes, only you can see them, and AI Images made private again after you publish them Every look for your Overhypes: Anime, 3D Cartoon, Caricature, Retro Photo and Painting Virtual outfits: put the star of your Overhypes in any of our costumes, for people and pets One redo each membership month: return an Overhype you're not happy with and get its Hy back Max it: a sharper version of your Overhypes and AI Images, up to three times as wide and tall, for full screen and downloads (20 a month) Save up to 200 Overhypes a day No ads"
   },
   {
     "doc": "hypium-and-membership",

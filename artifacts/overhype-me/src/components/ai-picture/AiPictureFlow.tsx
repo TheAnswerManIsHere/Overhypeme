@@ -9,7 +9,8 @@
  * again that keeps every choice (Issue #1315).
  */
 import { rovingKeys, rovingTabIndex } from "@/lib/rovingFocus";
-import { PHOTO_TOO_SMALL_MESSAGE, isAiAccountRefusal } from "@workspace/api-zod";
+import { PHOTO_TOO_SMALL_MESSAGE, filterNameInput, isAiAccountRefusal } from "@workspace/api-zod";
+import { NameFieldHint, useNameField } from "@/hooks/use-name-field";
 import { isPhotoSizeRefusal } from "@/lib/photo-size";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -21,7 +22,7 @@ import { AspectRatioToggle, layoutExamples } from "@/components/meme-builder/wiz
 import { PictureSource } from "@/components/making/PictureSource";
 import { AiPictureSelector } from "@/components/meme-builder/wizard/step2-image/AiPictureSelector";
 import { MakeBar, MakingShell, useShownWhenSaid } from "@/components/making/MakingShell";
-import { lookOfferHeadline, UnifiedUpgradeModal, type UpgradeModalContext } from "@/components/upgrade/UnifiedUpgradeModal";
+import { lookOfferHeadline, outfitOfferHeadline, UnifiedUpgradeModal, type UpgradeModalContext } from "@/components/upgrade/UnifiedUpgradeModal";
 import { ON_ITS_WAY, useHypiumArriving } from "@/lib/hypiumArrival";
 import { OutOfCreditsOffer } from "@/components/upgrade/OutOfCreditsOffer";
 import { PausedWhenReadOnly } from "@/components/PausedWhenReadOnly";
@@ -31,7 +32,7 @@ import { useWriter } from "@/hooks/use-writer";
 import { toStorageUrl } from "@/components/meme-builder/integration/sourceKinds";
 import { useReturnSpot } from "@/hooks/use-return-spot";
 import { useStillThere } from "@/hooks/use-still-there";
-import { registerWork } from "@/lib/leavingWork";
+import { peekSpot, registerWork } from "@/lib/leavingWork";
 import { finishDraft, openDraft, readDraft, saveDraft } from "@/lib/makingDrafts";
 import { isReadOnlyRefusal } from "@/lib/readOnlyNotice";
 import { admitted, isWork, onAdmitted, openingOf, type ConsentFor, type OverhypeDraft, type OverhypeRequest, choicesOf, finishRequest } from "./overhypeDraft";
@@ -39,7 +40,7 @@ import { BandedExample, GagOptions } from "./GagOptions";
 import { DrawingProgress } from "./DrawingProgress";
 import { FriendPhotoUpload, type FriendPhoto } from "./FriendPhotoUpload";
 import { StylePicker } from "./StylePicker";
-import { OutfitPicker } from "./outfits/OutfitPicker";
+import { DEFAULT_OUTFIT_LABEL, isOutfitSpot, OUTFIT_SPOT, OutfitPicker, outfitSpot } from "./outfits/OutfitPicker";
 import { StepHeading } from "./StepHeading";
 import { typicalWords } from "./show/pacing";
 import {
@@ -57,6 +58,7 @@ import {
   STATUS_WORDS,
   type MemberPictureState,
   type StoredSubjectCheck,
+  type OutfitOption,
 } from "./pictureApi";
 import { BusyLabel } from "@/components/ui/BusyLabel";
 import { HelpTip } from "@/components/help/HelpTip";
@@ -219,23 +221,29 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
   const [someoneStored, setSomeoneStored] = useState<MyImageSource | null>(start.someoneStored);
   // "Include Overhype.me watermark" (Q41): ticked for every new Overhype; this one's choice comes back with it.
   const [includeWatermark, setIncludeWatermark] = useState(start.watermark);
-  const [friendName, setFriendName] = useState(start.friendName);
+  // A name kept before the rule reached this form is read through it, unless a request already sent is waiting on it.
+  const kept = (name: string) => (start.request ? name : filterNameInput(name).value);
+  const [friendName, setFriendName] = useState(() => kept(start.friendName));
+  const friendNameField = useNameField(friendName, setFriendName);
   const [friendPronouns, setFriendPronouns] = useState(start.friendPronouns);
   // The permission tick, as what it was given for: it shows as ticked only while all of that is still so.
   const [consentFor, setConsentFor] = useState<ConsentFor | null>(start.consent);
   // Why Someone Else was just refused while the page was open (Issue #1533): the refusal's own sentence.
   const [someoneRefused, setSomeoneRefused] = useState<string | null>(null);
-  const [petName, setPetName] = useState(start.petName);
+  const [petName, setPetName] = useState(() => kept(start.petName));
+  const petNameField = useNameField(petName, setPetName);
   const [petPronouns, setPetPronouns] = useState(start.petPronouns);
   const [gagId, setGagId] = useState<number | null>(start.gagId);
   // The gag the member (or the address) named, as distinct from the first one shown by default.
   const [gagChosen, setGagChosen] = useState<number | null>(start.gagId);
   const [lookStyleId, setLookStyleId] = useState<string | null>(start.lookStyleId);
   const [outfitId, setOutfitId] = useState(start.outfitId);
+  // Back from an offer opened in the outfit step: it opens unfolded, at the outfit pressed.
+  const [outfitsOpen] = useState(() => isOutfitSpot(peekSpot()));
   const [shape, setShape] = useState<AspectRatio>(start.shape);
   // The Legendary offer open, and for which locked control (Phase 17, increment 5): null when closed.
   // With its headline when it names something, a members-only look (Phase 17 plan 3, L5).
-  const [upgrade, setUpgrade] = useState<{ context: UpgradeModalContext; headline?: string } | null>(null);
+  const [upgrade, setUpgrade] = useState<{ context: UpgradeModalContext; headline?: string; spot?: string } | null>(null);
   const [activeId, setActiveId] = useState<number | null>(initialAttemptId);
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(start.request ? UNSURE : null);
@@ -346,7 +354,7 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
   const subject = check?.state === "checked" && check.subject !== "unusable" ? check.subject : null;
   // A tick for a person is not one for a pet, nor the other way round: judged by its own photo, never another on screen.
   useEffect(() => { if (consentFor && consentFor.photo === uploadKey && subject && consentFor.kind !== subject) setConsentFor(null); }, [consentFor, uploadKey, subject]);
-  // PROTOTYPE (#2281): an outfit goes with the kind of photo it was picked for; a photo of the other kind, or an outfit
+  // An outfit (Issue #2281) goes with the kind of photo it was picked for; a photo of the other kind, or an outfit
   // no longer offered, puts it back to whatever the scene calls for. While the photo is being read, it waits.
   const outfits = options.data?.outfits ?? [];
   const outfit = outfits.find((o) => o.id === outfitId && o.fits === subject) ?? null;
@@ -574,6 +582,9 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
   const lockedIds = options.data?.looks?.locked;
   const lockedLooks = useMemo(() => new Set(lockedIds ?? []), [lockedIds]);
   const chosenLook = looks.data?.find((l) => l.id === lookStyleId) ?? null;
+  // Outfits, by the same answer: a chosen one that has become locked stays shown, and holds Make it (Issue #2281).
+  const outfitsLocked = options.data?.outfitAccess?.locked === true;
+  const offerOutfits = (o: OutfitOption | null) => setUpgrade({ context: "outfit-overhype", headline: o ? outfitOfferHeadline(o.label) : undefined, spot: o ? outfitSpot(o.id) : OUTFIT_SPOT });
   // Who the Overhype will show, in the style sample's caption.
   const whoWords = someone ? (drawn.name || "the person you pick") : isPet ? (drawn.name || "your pet") : "you";
 
@@ -610,6 +621,7 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
     if (options.data.gags.length === 0) return "This fact has nothing to draw yet.";
     if (!canAfford) return arriving ? "Make it is disabled until your Hypium arrives." : "You have no Hypium left for an AI Image.";
     if (chosenLook && lockedLooks.has(chosenLook.id)) return `Make it is disabled: ${chosenLook.label} comes with Legendary. Pick another look.`;
+    if (outfit && outfitsLocked) return `Make it is disabled: ${outfit.label} comes with Legendary. Pick “${DEFAULT_OUTFIT_LABEL}”, or go Legendary.`;
     if (someone && !tick) return "Make it is disabled while the permission wording loads…";
     if (someone && !consent) return "Make it is disabled until you tick the box to confirm you have permission.";
     return null;
@@ -679,12 +691,10 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
         pending.current = null;
         setUnconfirmed(false);
         setSubmitError(failureCopy(failure, { fallback: "We couldn't start your AI Image. Try again." }));
-        // A members-only look refused (L1): the offer naming it opens, and the locks are read again.
-        if (failure.code === "look_members_only") {
-          setUpgrade({ context: "look-overhype", headline: chosenLook ? lookOfferHeadline(chosenLook.label) : undefined });
-          void queryClient.invalidateQueries({ queryKey: pictureKeys.options(factId) });
-        }
-        if (failure.code === "outfit_unavailable") void queryClient.invalidateQueries({ queryKey: pictureKeys.options(factId) });
+        // A members-only look (L1) or outfit (Issue #2281) refused: the offer naming it opens, and what is offered is read again.
+        if (failure.code === "look_members_only") setUpgrade({ context: "look-overhype", headline: chosenLook ? lookOfferHeadline(chosenLook.label) : undefined });
+        if (failure.code === "outfit_members_only") offerOutfits(outfit);
+        if (["look_members_only", "outfit_members_only", "outfit_unavailable"].includes(failure.code ?? "")) void queryClient.invalidateQueries({ queryKey: pictureKeys.options(factId) });
         return;
       }
       // Refused before it was looked at, because the site is in maintenance, which says so by itself: nothing started.
@@ -810,7 +820,7 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
               <BandedExample src={gag.examples.male} alt="An example of this fact as an AI Image, starring someone else" imageClassName="max-h-64 w-auto" />
             </figure>
           )}
-          <AiPictureSelector factId={factId} selectedAiImageId={null} onPicture={(p) => onFinished(p.slug)} drawnOnly />
+          <AiPictureSelector factId={factId} onPicture={onFinished} />
 
           <section className="space-y-2 rounded-md border border-white/10 bg-white/5 p-4" aria-labelledby="ai-picture-how-label" data-testid="ai-picture-how">
             <h2 id="ai-picture-how-label" className="font-display text-lg uppercase tracking-wide">How it works</h2>
@@ -857,12 +867,12 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
                   <p className="text-sm">What name and pronoun should we use?</p>
                   <div className="flex gap-2">
                     <input
-                      value={friendName}
-                      onChange={(e) => setFriendName(e.target.value)}
+                      {...friendNameField.inputProps}
                       maxLength={40}
                       placeholder="Their name"
                       aria-label="Their name"
                       className="min-w-0 flex-1 rounded-md border border-white/20 bg-transparent px-3 py-2 text-sm"
+                      aria-describedby={friendNameField.hint ? "someone-name-hint" : undefined}
                       data-testid="ai-picture-someone-name"
                     />
                     <select
@@ -875,6 +885,7 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
                       {PRONOUN_PRESETS.map((p) => <option key={p} value={p}>{p}</option>)}
                     </select>
                   </div>
+                  <NameFieldHint hint={friendNameField.hint} id="someone-name-hint" />
                 </div>
                 <MyImagePicker
                   key="someone"
@@ -944,24 +955,27 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
               ))}
             </div>
             {isPet && (
-              <div className="flex gap-2">
-                <input
-                  value={petName}
-                  onChange={(e) => setPetName(e.target.value)}
-                  maxLength={40}
-                  placeholder="Your pet's name"
-                  aria-label="Your pet's name"
-                  className="min-w-0 flex-1 rounded-md border border-white/20 bg-transparent px-3 py-2 text-sm"
-                  data-testid="ai-picture-pet-name"
-                />
-                <select
-                  value={petPronouns}
-                  onChange={(e) => setPetPronouns(e.target.value)}
-                  aria-label="Your pet's pronouns"
-                  className="rounded-md border border-white/20 bg-secondary px-2 py-2 text-sm"
-                >
-                  {PRONOUN_PRESETS.map((p) => <option key={p} value={p}>{p}</option>)}
-                </select>
+              <div>
+                <div className="flex gap-2">
+                  <input
+                    {...petNameField.inputProps}
+                    maxLength={40}
+                    placeholder="Your pet's name"
+                    aria-label="Your pet's name"
+                    className="min-w-0 flex-1 rounded-md border border-white/20 bg-transparent px-3 py-2 text-sm"
+                    aria-describedby={petNameField.hint ? "pet-name-hint" : undefined}
+                    data-testid="ai-picture-pet-name"
+                  />
+                  <select
+                    value={petPronouns}
+                    onChange={(e) => setPetPronouns(e.target.value)}
+                    aria-label="Your pet's pronouns"
+                    className="rounded-md border border-white/20 bg-secondary px-2 py-2 text-sm"
+                  >
+                    {PRONOUN_PRESETS.map((p) => <option key={p} value={p}>{p}</option>)}
+                  </select>
+                </div>
+                <NameFieldHint hint={petNameField.hint} id="pet-name-hint" />
               </div>
             )}
           </section>
@@ -988,7 +1002,11 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
           )}
 
           {outfits.length > 0 && (
-            <OutfitPicker step={step("outfit")} who={whoWords} outfits={outfits} kind={subject} value={outfit?.id ?? null} onChange={(id) => setOutfitId(id ?? undefined)} />
+            <OutfitPicker
+              step={step("outfit")} who={whoWords} outfits={outfits} kind={subject} value={outfit?.id ?? null} onChange={(id) => setOutfitId(id ?? undefined)}
+              locked={outfitsLocked} freePictureOpensOutfits={options.data?.outfitAccess?.freePictureOpensOutfits === true}
+              onLocked={offerOutfits} startOpen={outfitsOpen}
+            />
           )}
 
           <section className="space-y-2">
@@ -1028,7 +1046,7 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
           </section>
         </>
       )}
-      {upgrade && <UnifiedUpgradeModal open onClose={() => setUpgrade(null)} context={upgrade.context} headline={upgrade.headline} />}
+      {upgrade && <UnifiedUpgradeModal open onClose={() => setUpgrade(null)} context={upgrade.context} headline={upgrade.headline} spot={upgrade.spot} />}
     </OverhypeShell>
   );
 }

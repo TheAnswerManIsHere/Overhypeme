@@ -55,30 +55,32 @@ test("fact page → Overhype me → Continue: the builder opens on the picture j
 
   // Done, it holds on the finished picture; Continue opens the caption step on it (docs/plans/PLAN_ONE_BUILDER.md, PI-1).
   await page.getByTestId("ai-picture-continue").click();
-  await expect(page).toHaveURL(new RegExp(`/facts/${FACT_ID}/meme$`));
+  await expect(page).toHaveURL(new RegExp(`/facts/${FACT_ID}/meme\\?picture=${SLUG}$`));
   await expect(page.getByRole("button", { name: "Make my Overhype" })).toBeVisible();
-  await expect(page.getByTestId("aspect-square")).toHaveAttribute("aria-checked", "true");
-  await expect(page.getByTestId("meme-layout").locator("img").first()).toHaveAttribute("src", /layout-examples\/meme-horizontal\.webp$/);
-  await expect(page.getByTestId("picture-source-ai")).toHaveAttribute("aria-checked", "true");
-  await expect.poll(async () => (await keptMeme(page, FACT_ID))["source"]).toMatchObject({ kind: "ai-picture", aiImageId: 77 });
-  expect(await keptMeme(page, FACT_ID)).toMatchObject({ aspectRatio: "square", captionWho: "someone", friendName: "Rex", friendPronouns: "he/him" });
+  // The picture settled its shape and name, so the screen asks for neither: it is about the words.
+  await expect(page.getByRole("heading", { name: "Adjust the text" })).toBeVisible();
+  for (const settled of ["meme-layout", "picture-source-ai", "caption-who-me"]) await expect(page.getByTestId(settled)).toHaveCount(0);
+  await expect.poll(async () => (await keptMeme(page, `${FACT_ID}@77`))["source"]).toMatchObject({ kind: "ai-picture", aiImageId: 77 });
+  expect(await keptMeme(page, `${FACT_ID}@77`)).toMatchObject({ aspectRatio: "square" });
+  expect(await keptMeme(page, FACT_ID), "nothing among the fact's photo work").toEqual({});
   await expect(page.getByTestId("ai-picture-open")).toHaveCount(0);
   expect(commands).toHaveLength(1);
   expect(commands[0]).toMatchObject({ subject: { kind: "pet", name: "Rex" }, aspectRatio: "square" });
   for (const gone of ["caption", "isPublic"]) expect(commands[0]![gone]).toBeUndefined();
 
-  // The address let the picture go once the draft held it; after a reload that draft restores Square.
+  // The address keeps the picture, so a reload is still about it.
   await page.reload();
-  await expect(page.getByTestId("aspect-square")).toHaveAttribute("aria-checked", "true");
+  await expect(page.getByRole("heading", { name: "Adjust the text" })).toBeVisible();
+  await expect(page).toHaveURL(new RegExp(`picture=${SLUG}$`));
 
   // Its own page is the other way in.
   await page.goto(`/o/${SLUG}`);
   await page.getByTestId("overhype-turn-into-overhype").click();
-  await expect(page).toHaveURL(new RegExp(`/facts/${FACT_ID}/meme$`));
-  await expect(page.getByTestId("picture-source-ai")).toHaveAttribute("aria-checked", "true");
+  await expect(page).toHaveURL(new RegExp(`/facts/${FACT_ID}/meme\\?picture=${SLUG}$`));
+  await expect(page.getByRole("heading", { name: "Adjust the text" })).toBeVisible();
 });
 
-// PROTOTYPE (#2281; plan PLAN_VIRTUAL_OUTFITS.md, Done when).
+// Issue #2281. The real journey is acceptance/virtualOutfits.spec.ts; this holds the unfolded rows' layout.
 for (const [size, viewport] of [["a phone", { width: 390, height: 844 }], ["a computer", { width: 1280, height: 900 }]] as const) {
   test(`Pick an outfit at ${size}'s width: each type is a row whose pictures load and can all be brought into view, a tap chooses one, a trip to Pricing and back keeps it, and it is what is sent`, async ({ page }) => {
     await page.setViewportSize(viewport);
@@ -98,6 +100,7 @@ for (const [size, viewport] of [["a phone", { width: 390, height: 844 }], ["a co
     }));
 
     await page.goto(`/facts/${FACT_ID}/overhype`);
+    await page.getByTestId("ai-picture-outfit-row").click();
     const tiles = page.getByTestId("ai-picture-outfit");
     await expect(tiles).toHaveCount(13);
     await expect(page.getByTestId("ai-picture-outfits").getByRole("heading", { level: 3 })).toHaveText(["Myth and Legend", "Stage Stars"]);
@@ -118,6 +121,8 @@ for (const [size, viewport] of [["a phone", { width: 390, height: 844 }], ["a co
 
     await page.goto("/pricing");
     await page.goBack();
+    await expect(page.getByTestId("ai-picture-outfit-row")).toContainText("Opera Gown");
+    await page.getByTestId("ai-picture-outfit-row").click();
     await expect(page.getByRole("radio", { name: "Opera Gown" })).toBeChecked();
     const back = await boxOf(page.getByRole("radio", { name: "Opera Gown" }));
     expect(back.x + back.width, "the outfit picked is in view in its row").toBeLessThanOrEqual(viewport.width);
@@ -133,9 +138,9 @@ test("an AI Image you already have, picked on the drawing page, opens the captio
   const { commands } = await stubOverhypes(page, { finished: true });
   await page.goto(`/facts/${FACT_ID}/overhype`);
   await page.getByRole("button", { name: "Use this AI Image" }).click();
-  await expect(page).toHaveURL(new RegExp(`/facts/${FACT_ID}/meme$`));
+  await expect(page).toHaveURL(new RegExp(`/facts/${FACT_ID}/meme\\?picture=${SLUG}$`));
   await expect(page.getByRole("button", { name: "Make my Overhype" })).toBeVisible();
-  await expect.poll(async () => (await keptMeme(page, FACT_ID))["source"]).toMatchObject({ kind: "ai-picture", aiImageId: 77 });
+  await expect.poll(async () => (await keptMeme(page, `${FACT_ID}@77`))["source"]).toMatchObject({ kind: "ai-picture", aiImageId: 77 });
   expect(commands).toHaveLength(0);
 });
 
@@ -256,7 +261,7 @@ test("Someone Else from a stored photo (plan PLAN_OVERHYPE_WHO_2.md): the profil
   await expect(page.getByTestId("ai-picture-drawing-progress")).toBeVisible();
   finish();
   await page.getByTestId("ai-picture-continue").click();
-  await expect(page).toHaveURL(new RegExp(`/facts/${FACT_ID}/meme$`), { timeout: 15_000 });
+  await expect(page).toHaveURL(new RegExp(`/facts/${FACT_ID}/meme\\?picture=${SLUG}$`), { timeout: 15_000 });
   expect(commands[0]).toMatchObject({ uploadKey: "/objects/uploads/mary.jpg", subject: { kind: "someone", name: "Mary Jane", consent: "person", consentVersion: TICK.version } });
   expect(commands[0]!["watermark"]).toBeUndefined();
 

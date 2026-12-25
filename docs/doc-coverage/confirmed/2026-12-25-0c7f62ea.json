@@ -1,0 +1,104 @@
+{
+  "sections": {
+    "help/facts.md#What does Overhype me do?": {
+      "sources": {
+        "artifacts/overhype-me/src/components/meme-builder/wizard/step2-image/Step2Image.tsx#Step2Image": "0e347b729b66d86be60cf0073d22c12f17cd421dadd6d5114a07045c7bc6eb2c"
+      }
+    },
+    "help/hypium-and-membership.md#What happens to what I was doing when I upgrade?": {
+      "sources": {
+        "artifacts/overhype-me/src/lib/makingDrafts.ts": "6638b939e3667ea5e827cf0adc7e57cb80840141f0c3248c627938acb32b9404"
+      }
+    },
+    "help/making-memes.md#How do I change how the text looks?": {
+      "sources": {
+        "artifacts/overhype-me/src/components/meme-builder/wizard/step2-image/AdjustTextSheet.tsx": "797efa858be6b3912e64ea4e781b4ab3dcadbd29d38b670e569fe92e046226de"
+      },
+      "text": "99031ff03c5f774723a232cf573298e053ed5aa2c13d1b63666e6b5653226362"
+    },
+    "help/making-memes.md#How do I use my own photo?": {
+      "sources": {
+        "artifacts/overhype-me/src/components/meme-builder/wizard/step2-image/AiPictureSelector.tsx": "280d89567733def5cab18ca6e96c6f7f6e66d387c56a44f552923458a982eabb",
+        "artifacts/overhype-me/src/components/meme-builder/wizard/step2-image/Step2Image.tsx": "5c81b3591dc68f7e9690d74e8a62fd3de9303c36e72f870ffc43a90a5257bde2"
+      },
+      "text": "348f50f1a3a45aa2f5f8d9ec61cce27a3ae2149f802a10fe1f2ca4a03dfaf633"
+    },
+    "help/making-memes.md#What if I leave before I save it?": {
+      "sources": {
+        "artifacts/overhype-me/src/components/meme-builder/wizard/state/useWizardState.ts": "de55fab459fe0577f484b418fdaef22502cc1d7d1df04207b7b03fcaf16caa1d",
+        "artifacts/overhype-me/src/lib/makingDrafts.ts": "6638b939e3667ea5e827cf0adc7e57cb80840141f0c3248c627938acb32b9404"
+      }
+    },
+    "help/making-memes.md#Whose name goes in the caption?": {
+      "sources": {
+        "artifacts/overhype-me/src/components/meme-builder/wizard/step2-image/Step2Image.tsx": "5c81b3591dc68f7e9690d74e8a62fd3de9303c36e72f870ffc43a90a5257bde2"
+      },
+      "text": "18f0776dcba657f22a0f1be4287576172edbea88070852c07e4db31a02bc941f"
+    },
+    "help/making-memes.md#_intro": {
+      "sources": {
+        "artifacts/overhype-me/src/components/meme-builder/wizard/step2-image/Step2Image.tsx": "5c81b3591dc68f7e9690d74e8a62fd3de9303c36e72f870ffc43a90a5257bde2"
+      }
+    },
+    "help/overhypes.md#Can I Overhype a friend or my pet?": {
+      "sources": {
+        "artifacts/overhype-me/src/components/ai-picture/AiPictureFlow.tsx": "97fb4a438affeba3690bf23ba2d5ba7d823f321732c948b4e4a97cf01b06ddaf"
+      }
+    },
+    "help/overhypes.md#How do I make an Overhype?": {
+      "text": "9aae69a086c8c828d91503fa9d848af0c4f301e199230d337c62669560fbbcc6",
+      "sources": {
+        "artifacts/overhype-me/src/components/ai-picture/AiPictureFlow.tsx": "97fb4a438affeba3690bf23ba2d5ba7d823f321732c948b4e4a97cf01b06ddaf",
+        "artifacts/overhype-me/src/components/ai-picture/GagOptions.tsx": "4f67cf422757262e891f28bbf1257339828e25586a43e438496c15897e449bb5"
+      }
+    },
+    "help/overhypes.md#How do I wear an outfit?": {
+      "sources": {
+        "artifacts/overhype-me/src/components/ai-picture/AiPictureFlow.tsx": "97fb4a438affeba3690bf23ba2d5ba7d823f321732c948b4e4a97cf01b06ddaf"
+      }
+    },
+    "help/overhypes.md#What are Fact Visual Interpretations?": {
+      "sources": {
+        "artifacts/overhype-me/src/components/ai-picture/GagOptions.tsx": "4f67cf422757262e891f28bbf1257339828e25586a43e438496c15897e449bb5"
+      },
+      "text": "93263405107ec52b322f7e9e15ecf8f693a21241fb5796e57ddf095ad64a3c8b"
+    },
+    "help/overhypes.md#What does it cost?": {
+      "sources": {
+        "artifacts/overhype-me/src/components/ai-picture/AiPictureFlow.tsx": "97fb4a438affeba3690bf23ba2d5ba7d823f321732c948b4e4a97cf01b06ddaf"
+      }
+    },
+    "help/overhypes.md#What if I leave before I make it?": {
+      "sources": {
+        "artifacts/overhype-me/src/lib/makingDrafts.ts": "6638b939e3667ea5e827cf0adc7e57cb80840141f0c3248c627938acb32b9404"
+      }
+    },
+    "help/overhypes.md#Why do I have to tick a permission box?": {
+      "sources": {
+        "artifacts/overhype-me/src/components/ai-picture/AiPictureFlow.tsx": "97fb4a438affeba3690bf23ba2d5ba7d823f321732c948b4e4a97cf01b06ddaf"
+      }
+    },
+    "help/overhypes.md#_intro": {
+      "sources": {
+        "artifacts/overhype-me/src/components/ai-picture/AiPictureFlow.tsx": "97fb4a438affeba3690bf23ba2d5ba7d823f321732c948b4e4a97cf01b06ddaf"
+      }
+    },
+    "manual/6-meme-and-video-studio.md#Boundaries & known limitations": {
+      "sources": {
+        "artifacts/overhype-me/src/components/meme-builder/wizard/step2-image/Step2Image.tsx": "5c81b3591dc68f7e9690d74e8a62fd3de9303c36e72f870ffc43a90a5257bde2"
+      }
+    },
+    "manual/6-meme-and-video-studio.md#How it works > Building a background": {
+      "sources": {
+        "artifacts/overhype-me/src/components/meme-builder/wizard/step2-image/AiPictureSelector.tsx": "280d89567733def5cab18ca6e96c6f7f6e66d387c56a44f552923458a982eabb",
+        "artifacts/overhype-me/src/components/meme-builder/wizard/step2-image/Step2Image.tsx": "5c81b3591dc68f7e9690d74e8a62fd3de9303c36e72f870ffc43a90a5257bde2"
+      },
+      "text": "98bf9781e5e90633719b18cb858abbb8183a27e6a3e606247305431f45520e88"
+    },
+    "manual/6-meme-and-video-studio.md#What it does": {
+      "sources": {
+        "artifacts/overhype-me/src/components/meme-builder/wizard/MemeBuilderWizard.tsx#MemeBuilderWizard": "e181047e189372721f257b070c7a0d319f1580bf2fafdcc5676ed79ed5ff0ba0"
+      }
+    }
+  }
+}

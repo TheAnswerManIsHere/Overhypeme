@@ -819,6 +819,14 @@ caricature, retro photo and painting; its copy lives in code
 chosen look is drawn on Nano Banana 2.1, no look on GPT Image 2.6.
 → [visual-pipeline](./visual-pipeline.md)
 
+### Outfit
+
+One of our own costume designs the star of an Overhype can wear, for a person
+or for a pet, chosen at **Pick an outfit**. Wearing one comes with Legendary,
+or with the picture a member's free Hy pays for. "Whatever the scene calls
+for" is the default and means no outfit.
+→ [membership-entitlements](./membership-entitlements.md)
+
 ### Reference image
 
 Image material the engine is asked to preserve something from — a real

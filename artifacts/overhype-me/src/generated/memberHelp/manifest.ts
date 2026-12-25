@@ -219,6 +219,11 @@ export const MEMBER_HELP_PAGES: MemberHelpPageMeta[] = [
         "depth": 2
       },
       {
+        "id": "how-do-i-wear-an-outfit",
+        "title": "How do I wear an outfit?",
+        "depth": 2
+      },
+      {
         "id": "can-i-overhype-a-friend-or-my-pet",
         "title": "Can I Overhype a friend or my pet?",
         "depth": 2

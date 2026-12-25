@@ -190,6 +190,13 @@
         "acceptance-purchase"
       ]
     },
+    "acceptance/oneBuilderCaption.spec.ts": {
+      "lane": "parallel",
+      "reason": "Every test makes its own members and pictures on the purchase acceptance server, as the other purchase specs do.",
+      "jobs": [
+        "acceptance-purchase"
+      ]
+    },
     "acceptance/oneBuilderRefused.spec.ts": {
       "lane": "serial",
       "reason": "Sets the AI's answers for the whole stack and starts each test on a new day, as the spending tests do.",
@@ -209,6 +216,22 @@
       "reason": "Signs in as its worker's own free account, reads stubbed lists and writes nothing. Touches carry their own timestamps and nothing is judged until the page has stopped, so its independent tests run across workers.",
       "jobs": [
         "acceptance"
+      ]
+    },
+    "acceptance/renameItems.spec.ts": {
+      "lane": "parallel",
+      "reason": "Every test makes its own members, facts and items on the purchase acceptance server, as the other purchase specs do.",
+      "browserBecause": "Follows each item through the product's own links, tiles, menus and share window as different signed-in people: what a link leads to and who it opens for is only true of the whole site.",
+      "jobs": [
+        "acceptance-purchase"
+      ]
+    },
+    "acceptance/renameWords.spec.ts": {
+      "lane": "parallel",
+      "reason": "Every test makes its own members, facts and items on the purchase acceptance server and reads only its own mail; what it reads of the admin screens it leaves as it was.",
+      "browserBecause": "Reads every word a person or a screen reader meets on screens really reached, menus, offers and notices included. A check of the source reads strings, not what a screen joins them into.",
+      "jobs": [
+        "acceptance-purchase"
       ]
     },
     "acceptance/sharing.spec.ts": {

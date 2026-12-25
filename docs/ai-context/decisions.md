@@ -13,6 +13,23 @@
 
 ---
 
+### 2026-12-25 · After an AI Image, the caption screen is only about the words (Issues #2295, #2353)
+
+- **Decision:** the caption screen on an AI Image asks for no picture, person or layout: those came with the image. Its text controls are open and are the screen's subject; **Advanced options** stays closed. Changing who, the shape or the picture means drawing another. On a member's own photo those questions stay, with the photo picker straight after the choice of source, above who it is about and the layout. Pressing a Fact Visual Interpretation chooses it, with no second screen.
+- **Why:** David, on the UAT's screenshots: *"Just tap to select and that's it. Don't ask to pick the picture at this point, we've already done that. Don't ask who were Overhyping, that's already been done. Don't ask for the layout again after it's been chosen in the AI image generator. This screen should only be for adjusting the text."*
+- **On Claude's recommendation:** what a member had changed on an AI Image is kept under that image, apart from the photo work on the same fact; a name typed for a friend or pet follows the caption's own naming rule as it is typed, since it can no longer be corrected afterwards; an image that recorded no name is captioned as the member.
+- **Reference:** [`PLAN_ONE_BUILDER.md`](../plans/PLAN_ONE_BUILDER.md), increment 4.
+- **Revisit if:** members ask to change the name or shape of a finished AI Image without drawing it again.
+
+### 2026-12-25 · Virtual outfits are a Legendary perk, sold before Seed (Issue #2281)
+
+- **Decision:** the star of an Overhype can wear one of the outfits we designed. Wearing one comes with Legendary. A member's one free Hy may also be used on any outfit, as with looks. Everyone can look through them all; pressing a locked one opens the offer naming it. The step opens folded, as one row.
+- **Why:** David, on seeing 53 of them: *"It's easy to find but takes up too much room by default. We're going to make it a legendary feature so it'll be locked for standard users but we should make the selection collapsed unless they expand it."* He chose to build it before Seed over a recommendation to wait.
+- **What it settles:** any outfit goes on any fact, and one that fights the joke is funny, not wrong. All 53 stay; one that draws badly is corrected, not removed. People's and pets' outfits stay apart. Original designs only: no recognisable characters, brands or team kits, and nothing revealing or humiliating.
+- **The free Hy** (David, 2026-12-24): Astra recommended keeping outfits locked there too, without having seen that decision. It stands.
+- **Reference:** `docs/plans/PLAN_VIRTUAL_OUTFITS_LIVE.md`; [`membership-entitlements.md`](membership-entitlements.md), *Virtual outfits*.
+- **Revisit if:** outfits in Overhype Reels are built, or an outfit is ever sold on its own.
+
 ### 2026-12-24 · Questions about tests are never David's (Issue #1971)
 
 - **Decision:** what a test checks, how, where, whether it is repaired, added or removed, and what to do when a reviewer refuses it are settled by the agent, with Astra as the second opinion. None of it is put to David, as a question, an option or a request for a waiver.

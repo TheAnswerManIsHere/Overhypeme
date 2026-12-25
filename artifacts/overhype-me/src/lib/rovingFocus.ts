@@ -1,5 +1,5 @@
 /**
- * @purpose Arrow keys for the app's own radio groups and tab lists (Issue #1596, launch accessibility pass, increment 2), as the WAI-ARIA Authoring Practices give them: the group is one Tab stop — its chosen item — and the arrow keys, Home and End move the choice within it. A radio group takes all four arrows; a horizontal tab list takes Left and Right, a vertical one Up and Down. Moving the choice activates the item the way a click does, so each widget keeps its one onClick.
+ * @purpose Arrow keys for the app's own radio groups and tab lists (Issue #1596, launch accessibility pass, increment 2), as the WAI-ARIA Authoring Practices give them: the group is one Tab stop — its chosen item — and the arrow keys, Home and End move the choice within it. A radio group takes all four arrows; a horizontal tab list takes Left and Right, a vertical one Up and Down. Moving the choice activates the item the way a click does, so each widget keeps its one onClick; an item whose press opens something instead (a locked choice) is only reached.
  * @subsystem frontend-shell
  */
 import type { KeyboardEvent as ReactKeyboardEvent } from "react";
@@ -36,5 +36,6 @@ export function rovingKeys(e: ReactKeyboardEvent<HTMLElement>): void {
   e.preventDefault();
   const target = items[next]!;
   target.focus();
-  if (next !== at) target.click();
+  // One marked `data-arrows="look"` does something other than being chosen when it is pressed: the arrows only reach it.
+  if (next !== at && target.dataset.arrows !== "look") target.click();
 }

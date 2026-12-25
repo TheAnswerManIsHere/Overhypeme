@@ -36,7 +36,7 @@ The [compiled prompt](../ai-context/glossary.md#compiled-prompt) sent to the ima
 Concept, verbatim (once [tokenized](../ai-context/glossary.md#tokenize) for whoever the fact is being personalized
 for). Everything the pipeline adds after it — identity handling, an
 instruction to fill in whatever the Concept leaves unstated, the bubbles,
-room for the caption, the look, the engine's safety rules — is fixed wording,
+room for the caption, the look, the outfit if one was chosen, the engine's safety rules — is fixed wording,
 the same for every fact. A sentence a later section would just repeat is
 left out rather than sent twice. This is why a moderator authoring a scene doesn't need to think about
 the rest of the prompt at all — they're writing the description that
@@ -91,9 +91,13 @@ one. Which mode applies is inferred automatically from the available
 image material, with room for a human override when the automatic read is
 wrong.
 
+A member can also put the picture's star in one of our outfits. The engine
+then gets a second picture, the outfit's own design, after the photo, and is
+told to take only the clothes from it.
+
 ### Frozen at the moment of generation, not resolved live
 
-The specific identity and [visual style](../ai-context/glossary.md#look-style) a render uses are locked in the
+The specific identity, [visual style](../ai-context/glossary.md#look-style) and [outfit](../ai-context/glossary.md#outfit) a render uses are locked in the
 instant generation is requested — not re-looked-up later by whatever worker
 happens to pick up the job. That matters because a render doesn't
 necessarily run the moment it's requested, and identity or style

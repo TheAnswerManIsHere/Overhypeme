@@ -22,12 +22,13 @@ import { analyzeSourceImage } from "../sourceImageAnalysis";
 import { userOwnsUpload } from "../uploadOwnership";
 import { clampPronouns, PROMPT_IDENTITY_SNAPSHOT_VERSION, reducePromptName, type PromptIdentitySnapshot } from "../imagePrompt/promptIdentity";
 import { creditBalance, nextPictureIsFree } from "../credits/ledger";
-import { lookIsMembersOnly, mayPickMembersOnlyLook, STYLED_LOOK_REFUSED_MESSAGE, StyledLookRefusedError } from "./looks";
+import { lookIsMembersOnly, styledLookRefused } from "./looks";
 import { NoCreditError } from "../credits/pictures";
 import { CreditModeUnreadableError } from "../credits/mode";
 import { recordCost } from "../memberCosts";
 import { uploadMemberReference } from "./reference";
 import { freezeOutfit, offeredOutfit } from "./outfits";
+import { MembersOnlyRefusedError, mayUseMembersOnly, outfitRefused } from "./membersOnly";
 import { admitFriendPhoto, friendPhotoState, friendReferenceUrl, FriendPhotoUnavailableError } from "./friendPhoto";
 import { cleanVendorCopyNow, linkVendorCopyToAttempt } from "../vendorCleanup";
 import { logger } from "../logger";
@@ -84,6 +85,7 @@ type MemberPictureErrorCode =
   | AiAccountRefusalCode
   | "look_members_only"
   | "outfit_unavailable"
+  | "outfit_members_only"
   | typeof PHOTO_TOO_SMALL_CODE
   | typeof PHOTO_SIZE_UNREADABLE_CODE
   | (typeof SOMEONE_ELSE_REFUSALS)[keyof typeof SOMEONE_ELSE_REFUSALS]["error"];
@@ -110,7 +112,7 @@ export interface MemberPictureCommand {
   uploadKey: string;
   /** A look style id; null is photoreal. */
   lookStyleId: string | null;
-  /** PROTOTYPE (#2281): the outfit the star wears, by id; absent or null is whatever the scene calls for. */
+  /** The outfit the star wears, by id; absent or null is whatever the scene calls for. */
   outfitId?: string | null;
   /**
    * Who the picture stars: the member, their pet (named by the member), or
@@ -159,6 +161,8 @@ export interface MemberPictureCommand {
    * (Phase 17 plan 3, L3). Absent is false: a members-only look is then admitted only on the free Hy.
    */
   mayUseStyledLooks?: boolean;
+  /** The same for `virtual_outfits` (Issue #2281). Absent is false: an outfit is then admitted only on the free Hy. */
+  mayWearOutfits?: boolean;
   /**
    * The request's country as the edge reported it (`someoneElse.ts`); null or
    * absent when none was supplied. Read only for Someone Else, and never part
@@ -180,7 +184,7 @@ const PHOTO_CHECK_ENDPOINT = { endpointId: "openai/vision-photo-check", estimate
 
 /** A hash of everything the command asks for, so a reused request id is recognised as the same picture or refused. */
 function fingerprintOf(cmd: MemberPictureCommand): string {
-  const { userId: _u, requestId: _r, mayRemoveWatermark: _w, mayUseStyledLooks: _s, country: _c, ...asked } = cmd;
+  const { userId: _u, requestId: _r, mayRemoveWatermark: _w, mayUseStyledLooks: _s, mayWearOutfits: _o, country: _c, ...asked } = cmd;
   // The subject carries the tick's wording version when the page sent one
   // (plan PLAN_FRIEND_PHOTO_PROTECTIONS.md, intent 5), so it is fingerprinted with it.
   const parts: unknown[] = [asked.factId, asked.gagId, asked.uploadKey, asked.lookStyleId, asked.subject, asked.aspectRatio];
@@ -213,8 +217,8 @@ const friendPhotoRefusal = (reason: FriendPhotoUnavailableError["reason"]) => re
   ? new MemberPictureError("friend_photo_closed", new FriendPhotoUnavailableError("closed").message, 409)
   : new MemberPictureError("friend_photo_required", "Upload a photo of them for this Overhype.", 422);
 
-/** A members-only look this member may not pick now (Phase 17 plan 3, L1, L2): a coded 403. */
-const styledLookRefusal = () => new MemberPictureError("look_members_only", STYLED_LOOK_REFUSED_MESSAGE, 403);
+/** A members-only look (Phase 17 plan 3, L1, L2) or an outfit (Issue #2281) this member may not use now: a coded 403. */
+const membersOnlyRefusal = (err: MembersOnlyRefusedError) => new MemberPictureError(err.code, err.message, 403);
 
 const noCredit = (balance: number) => new MemberPictureError("no_credit", new NoCreditError(balance).message, 402);
 /** Which credits count could not be read (the stored Stripe mode): refused, never guessed, and nothing spent. Anything else is returned as it is, to be thrown. */
@@ -340,13 +344,17 @@ export async function requestMemberPicture(cmd: MemberPictureCommand): Promise<M
   // early check can see makes no AI call. The same predicate as the picker's answer (L4). The spend
   // re-decides on the lot it actually draws (L1). A retry of a free styled picture whose Hy is already
   // spent is that picture, so its identity is read again before refusing.
+  // An outfit is refused here by the same rule (Issue #2281).
   const styledLooks = cmd.mayUseStyledLooks === true;
-  if (!styledLooks && await lookIsMembersOnly(cmd.lookStyleId)) {
+  const virtualOutfits = cmd.mayWearOutfits === true;
+  const lockedLook = !styledLooks && await lookIsMembersOnly(cmd.lookStyleId);
+  const lockedOutfit = !virtualOutfits && outfit !== null;
+  if (lockedLook || lockedOutfit) {
     const nextIsFree = await nextPictureIsFree(cmd.userId).catch((err: unknown) => { throw unreadableModeRefusal(err); });
-    if (!mayPickMembersOnlyLook({ styledLooks, nextIsFree })) {
+    if (!mayUseMembersOnly(false, nextIsFree)) {
       const first = await existingHandle(cmd);
       if (first) return first;
-      throw styledLookRefusal();
+      throw membersOnlyRefusal(lockedLook ? styledLookRefused() : outfitRefused());
     }
   }
 
@@ -436,6 +444,7 @@ export async function requestMemberPicture(cmd: MemberPictureCommand): Promise<M
           referenceUrl: storedSomeone ? referenceImageUrl : null,
           watermark: cmd.watermark ?? null,
           styledLooks,
+          virtualOutfits,
         },
       });
       referenceRecorded = true;
@@ -454,14 +463,14 @@ export async function requestMemberPicture(cmd: MemberPictureCommand): Promise<M
       // the first's unique (account, request id). Either way it re-reads its
       // identity first and answers with the first's picture (Codex review,
       // PR #1300); a different command still gets the refusal.
-      const sameCommand = err instanceof NoCreditError || err instanceof TooManyPicturesInProgressError || err instanceof StyledLookRefusedError
+      const sameCommand = err instanceof NoCreditError || err instanceof TooManyPicturesInProgressError || err instanceof MembersOnlyRefusedError
         || (err as { code?: string }).code === "23505" || /UQ_ipa_member_request/.test(String((err as Error).message));
       if (sameCommand) {
         const first = await existingHandle(cmd);
         if (first) return first;
       }
       if (err instanceof NoCreditError) throw noCredit(err.balance);
-      if (err instanceof StyledLookRefusedError) throw styledLookRefusal();
+      if (err instanceof MembersOnlyRefusedError) throw membersOnlyRefusal(err);
       if (err instanceof TooManyPicturesInProgressError) throw new MemberPictureError("too_many_in_progress", err.message, 429);
       throw unreadableModeRefusal(err);
     }

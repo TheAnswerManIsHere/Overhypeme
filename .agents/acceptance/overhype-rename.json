@@ -1,0 +1,237 @@
+{
+  "feature": "overhype-rename",
+  "plan": "docs/plans/PLAN_OVERHYPE_RENAME.md",
+  "digests": [
+    "e218e369c8d4a535a7efaadae77b295cc8bbeddf7f3c42a4a6b0079204a1905a"
+  ],
+  "builtThrough": 0,
+  "helpers": [
+    "artifacts/overhype-me/e2e/acceptance/purchaseKit.ts",
+    "artifacts/overhype-me/e2e/acceptance/renameKit.ts",
+    "artifacts/overhype-me/e2e/acceptance/sharingKit.ts"
+  ],
+  "items": {
+    "PI-1": {
+      "increment": 1,
+      "state": "pending",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/renameItems.spec.ts",
+          "title": "an AI Image lives at /i/, and everything the product hands out for it leads there"
+        }
+      ]
+    },
+    "PI-2": {
+      "increment": 1,
+      "state": "pending",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/renameItems.spec.ts",
+          "title": "the Library keeps bare pictures under My AI Images, search finds them as AI Images, and a link that promises them shows them"
+        }
+      ]
+    },
+    "PI-3": {
+      "increment": 2,
+      "state": "pending",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/renameItems.spec.ts",
+          "title": "a finished Overhype lives at /o/, and everything the product hands out for it leads there"
+        }
+      ]
+    },
+    "PI-4": {
+      "increment": 2,
+      "state": "pending",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/renameItems.spec.ts",
+          "title": "the Library opens on My Overhypes, with every finished Overhype and nothing else, and search finds them as Overhypes"
+        }
+      ]
+    },
+    "PI-5": {
+      "increment": 2,
+      "state": "pending",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/renameWords.spec.ts",
+          "title": "no Library, public page, search, profile or activity screen calls anything a meme"
+        },
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/renameWords.spec.ts",
+          "title": "pricing, sign-up, set-up, photo confirmation, reporting, support and every dead end say Overhype"
+        }
+      ]
+    },
+    "PI-6": {
+      "increment": 2,
+      "state": "pending",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/renameWords.spec.ts",
+          "title": "pricing and the offers say one Hy makes an AI Image and an Overhype on your own photo is free"
+        }
+      ]
+    },
+    "PI-7": {
+      "increment": 2,
+      "state": "pending",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/renameWords.spec.ts",
+          "title": "what the server writes for a member, a link preview and shared text say Overhype and AI Image"
+        }
+      ]
+    },
+    "PI-8": {
+      "increment": 3,
+      "state": "pending",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/renameWords.spec.ts",
+          "title": "member help says Overhype and AI Image on every page, in every heading and address, and its links lead somewhere"
+        }
+      ]
+    },
+    "PI-9": {
+      "increment": 3,
+      "state": "pending",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/renameWords.spec.ts",
+          "title": "every email about an account, an invitation, a report, support or something shared says Overhype and AI Image"
+        }
+      ]
+    },
+    "PI-10": {
+      "increment": 3,
+      "state": "pending",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/renameWords.spec.ts",
+          "title": "the four legal pages say Overhype and AI Image, the retention table included"
+        }
+      ]
+    },
+    "PI-11": {
+      "increment": 4,
+      "state": "pending",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/renameWords.spec.ts",
+          "title": "the admin console, its help and its Features screen say Overhype and AI Image"
+        }
+      ]
+    },
+    "MNC-1": {
+      "increment": 1,
+      "state": "required",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/renameItems.spec.ts",
+          "title": "an AI Image opens for the same people with the same picture, reactions, shares, reports and news"
+        }
+      ]
+    },
+    "MNC-2": {
+      "increment": 2,
+      "state": "required",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/renameItems.spec.ts",
+          "title": "a finished Overhype opens for the same people with the same picture, reactions, shares, reports and news, its larger file included"
+        }
+      ]
+    },
+    "MNC-3": {
+      "increment": 2,
+      "state": "required",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/renameItems.spec.ts",
+          "title": "an Overhype and an AI Image that share a number keep their own reactions, shares, heat and news"
+        }
+      ]
+    },
+    "MNC-4": {
+      "increment": 2,
+      "state": "required",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/renameItems.spec.ts",
+          "title": "each Library collection filters, counts, deletes, restores, publishes and labels its own items"
+        },
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/renameItems.spec.ts",
+          "title": "a full Library collection pages, a hidden item shows its card, and a drawing or a failure waits with the AI Images"
+        }
+      ]
+    },
+    "MNC-5": {
+      "increment": 2,
+      "state": "required",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/renameWords.spec.ts",
+          "title": "a fact, a name, a tag and a comment that say meme are shown as they were written"
+        }
+      ]
+    },
+    "MNC-6": {
+      "increment": 2,
+      "state": "required",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/renameItems.spec.ts",
+          "title": "a photo confirmed under earlier words is not asked about again"
+        },
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/renameItems.spec.ts",
+          "title": "an upload form opened before a change of words is told to reload and confirm, and uploads nothing"
+        }
+      ]
+    },
+    "MNC-7": {
+      "increment": 2,
+      "state": "required",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/renameItems.spec.ts",
+          "title": "every way into the builder still arrives with what it carried"
+        }
+      ]
+    },
+    "MNC-8": {
+      "increment": 3,
+      "state": "required",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/renameWords.spec.ts",
+          "title": "publishing the legal pages again asks nobody who had agreed to agree again"
+        }
+      ]
+    },
+    "MNC-9": {
+      "increment": 2,
+      "state": "required",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/renameItems.spec.ts",
+          "title": "a free member still may not make an Overhype private or pass the daily limit, and a Legendary member still may"
+        }
+      ]
+    },
+    "MNC-10": {
+      "increment": 1,
+      "state": "required",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/renameItems.spec.ts",
+          "title": "a report, a restriction and a child-safety case stay with their own item, though an AI Image and an Overhype share a number"
+        }
+      ]
+    }
+  }
+}

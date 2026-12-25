@@ -313,8 +313,9 @@ describe("the Overhype page", () => {
     expect(document.querySelector('img[src="/ex/1/m"]')).toBeTruthy();
     expect(document.querySelector('img[src="/ex/1/f"]')).toBeNull();
     expect(document.querySelector('img[src="/ex/1/p"]')).toBeNull();
-    fireEvent.click(screen.getAllByRole("button", { name: "Interpretation 2: view larger" }).at(-1)!);
-    fireEvent.click(await screen.findByText("Select this visual interpretation", {}, S));
+    fireEvent.click(screen.getAllByRole("button", { name: "Interpretation 2" }).at(-1)!);
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.getAllByRole("button", { name: "Interpretation 2" }).at(-1)!.getAttribute("aria-current")).toBe("true");
     await waitFor(() => expect(screen.getAllByTestId("ai-picture-confirm").at(-1)!.hasAttribute("disabled")).toBe(false), S);
     fireEvent.click(screen.getAllByTestId("ai-picture-confirm").at(-1)!);
     await waitFor(() => expect(sent()).toHaveLength(1), S);
@@ -1297,7 +1298,7 @@ describe("an unfinished Overhype", () => {
     }
   });
 
-  // PROTOTYPE (#2281; plan PLAN_VIRTUAL_OUTFITS.md).
+  // Issue #2281; docs/plans/PLAN_VIRTUAL_OUTFITS_LIVE.md.
   it("the outfit step shows only when outfits are offered, its tiles follow the photo's kind, a photo of the other kind puts it back to the default, and leaving and returning keeps it", async () => {
     checks = { "/objects/uploads/pet.jpg": { state: "checked", subject: "pet" } };
     stub((_u, _b, method) => (method === "HEAD" ? {} : undefined));
@@ -1313,8 +1314,11 @@ describe("an unfinished Overhype", () => {
     stub((url, _b, method) => (method === "HEAD" ? {} : url === "/api/facts/3/picture-options" ? options({ outfits }) : url === MAKE ? { picture: picture("drawing"), credits: 1 } : undefined));
     renderFlow();
     await ready();
+    const unfold = async () => fireEvent.click(await screen.findByTestId("ai-picture-outfit-row", {}, S));
     const pick = (name: string) => screen.findByRole("radio", { name }, S);
     const picked = async (name: string) => (await pick(name)).getAttribute("aria-checked");
+    expect(screen.queryByRole("radio", { name: "Opera Gown" }), "it opens folded").toBeNull();
+    await unfold();
     expect(await picked("Whatever the scene calls for")).toBe("true");
     expect(screen.queryByRole("radio", { name: "Pet Admiral" })).toBeNull();
     expect(screen.getAllByTestId("ai-picture-outfit-group").map((g) => g.querySelector("h3")?.textContent), "only this kind's types").toEqual(["Stage Stars"]);
@@ -1323,6 +1327,8 @@ describe("an unfinished Overhype", () => {
     cleanup();
 
     renderFlow();
+    await waitFor(() => expect(screen.getByTestId("ai-picture-outfit-row").textContent).toContain("Opera Gown"), S);
+    await unfold();
     await waitFor(async () => expect(await picked("Opera Gown")).toBe("true"), S);
     fireEvent.click(tile("pet.jpg"));
     await pick("Pet Admiral");
@@ -1335,6 +1341,22 @@ describe("an unfinished Overhype", () => {
     fireEvent.click(confirm());
     await waitFor(() => expect(sent()).toHaveLength(1), S);
     expect(sent()[0]).toMatchObject({ outfitId: "gown" });
+  });
+
+  it("an outfit refused by the server shows its words, opens the offer naming it, and stays chosen", async () => {
+    const words = "Outfits come with Legendary.";
+    const outfits = [{ id: "gown", label: "Opera Gown", group: "Stage Stars", fits: "person", imagePath: "/images/outfits/gown.webp" }];
+    stub((url, _b, method) => (method === "HEAD" ? {} : url === "/api/facts/3/picture-options" ? options({ outfits, outfitAccess: { locked: false, freePictureOpensOutfits: true } })
+      : url === MAKE ? [403, { error: "outfit_members_only", message: words, memberMessage: words }] : undefined));
+    renderFlow();
+    await ready();
+    fireEvent.click(await screen.findByTestId("ai-picture-outfit-row", {}, S));
+    fireEvent.click(await screen.findByRole("radio", { name: "Opera Gown" }, S));
+    fireEvent.click(confirm());
+    expect((await screen.findByText(words, {}, S)).getAttribute("role")).toBe("alert");
+    expect((await screen.findByTestId("unified-upgrade-modal", {}, S)).textContent).toContain("Opera Gown");
+    fireEvent.click(screen.getByText("Not now"));
+    expect(screen.getByTestId("ai-picture-outfit-row").textContent).toContain("Opera Gown");
   });
 
   it("a chosen photo that has gone is asked for, on every visit, and none is picked for the member", async () => {

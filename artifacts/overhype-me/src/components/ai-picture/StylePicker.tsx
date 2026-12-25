@@ -1,6 +1,6 @@
 import { useState } from "react";
-import { ChevronDown, Crown, Maximize2 } from "lucide-react";
-import { Button } from "@/components/ui/Button";
+import { ChevronDown, Maximize2 } from "lucide-react";
+import { LegendaryNotice } from "./LegendaryNotice";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { lookPreviewUrl, type LookStyle } from "./pictureApi";
 import { ExampleMark } from "./ExampleMark";
@@ -105,18 +105,10 @@ export function StylePicker({ looks, value, onChange, step, who, locked, freePic
       {freePictureOpensLooks && <p className="text-xs text-muted-foreground" data-testid="ai-picture-style-free-line">{FREE_LOOKS_LINE}</p>}
       {chosen?.description && <p className="text-xs text-muted-foreground">{chosen.description}</p>}
       {lockedShown && (
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-[#ff6b35]/40 px-3 py-2" data-testid="ai-picture-style-locked">
-          <p className="flex items-center gap-1.5 text-sm">
-            <Crown aria-hidden className="h-4 w-4 shrink-0 text-[#ff6b35]" />
-            <span>
-              {lockedShown.label} comes with Legendary.{" "}
-              {browsing ? `Your AI Image stays on ${selectedLabel}.` : "Pick another look to make this AI Image."}
-            </span>
-          </p>
-          <Button type="button" variant="outlinePrimary" size="sm" onClick={() => onLockedLook?.(lockedShown)} data-testid="ai-picture-style-legendary">
-            Go Legendary
-          </Button>
-        </div>
+        <LegendaryNotice name="style" onGo={() => onLockedLook?.(lockedShown)}>
+          {lockedShown.label} comes with Legendary.{" "}
+          {browsing ? `Your AI Image stays on ${selectedLabel}.` : "Pick another look to make this AI Image."}
+        </LegendaryNotice>
       )}
       {sample && chosen && (
         <>
