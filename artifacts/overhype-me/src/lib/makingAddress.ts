@@ -1,5 +1,5 @@
 /**
- * @purpose Where a make button leads (docs/plans/PLAN_MAKING_PAGES.md, PI-10): the one function every "Make a meme", "Overhype me" and "Make your own" asks, given what is made, the fact, whether the visitor is signed in and whether the fact can be drawn. Signed out, it is Create account, which says why and returns to the making page, so the fact page is never passed through.
+ * @purpose Where a make button leads (docs/plans/PLAN_MAKING_PAGES.md, PI-10): the one function every "Overhype me" and "Make your own" asks, given what is made, the fact, whether the visitor is signed in and whether the fact can be drawn. Signed out, it is Create account, which says why and returns to the making page, so the fact page is never passed through.
  * @subsystem public-site
  */
 import { signupHrefFrom } from "@/lib/safe-return-to";
@@ -26,7 +26,7 @@ export interface MakingVisit {
 }
 
 /**
- * The address. A fact with nothing to draw offers a meme on its own page
+ * The address. A fact with nothing to draw offers their own photo on its own page
  * (Q26: 1), rather than a sign-up for something that cannot be made.
  */
 export function makingHref({ kind, factId, signedIn, drawable = true }: MakingVisit): string {

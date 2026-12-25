@@ -20,7 +20,6 @@ import { signedIn } from "./a11y/open";
 import { seedIdentity } from "./helpers/identity";
 import { FACT_ID, FACT_TEXT, SLUG, PIXEL, SOMEONE_ELSE_OFFERED, TICK, json, overhypePage, stubOverhypes, upload } from "./helpers/overhypeStubs";
 import { expectPictureFillsItsSpace } from "./helpers/itemPage";
-import { anyLineOf } from "./helpers/voiceLines";
 import { boxOf } from "./helpers/box";
 import { keptMeme } from "./helpers/memeDraft";
 import { wheelDownTo } from "./helpers/wheel";
@@ -32,7 +31,6 @@ test("fact page → Overhype me → Continue: the builder opens on the picture j
   const { commands, finish } = await stubOverhypes(page);
 
   await page.goto(`/facts/${FACT_ID}`);
-  await expect(page.getByTestId("fact-make-meme")).toBeVisible();
   await page.getByTestId("fact-overhype-me").click();
   await expect(page).toHaveURL(new RegExp(`/facts/${FACT_ID}/overhype$`));
   await expect(page.getByRole("heading", { name: "Overhype Me" })).toBeVisible();
@@ -61,7 +59,7 @@ test("fact page → Overhype me → Continue: the builder opens on the picture j
   await expect(page.getByRole("button", { name: "Make my Overhype" })).toBeVisible();
   await expect(page.getByTestId("aspect-square")).toHaveAttribute("aria-checked", "true");
   await expect(page.getByTestId("meme-layout").locator("img").first()).toHaveAttribute("src", /layout-examples\/meme-horizontal\.webp$/);
-  await expect(page.getByTestId("picker-tab-overhypes")).toHaveAttribute("aria-selected", "true");
+  await expect(page.getByTestId("picture-source-ai")).toHaveAttribute("aria-checked", "true");
   await expect.poll(async () => (await keptMeme(page, FACT_ID))["source"]).toMatchObject({ kind: "ai-picture", aiImageId: 77 });
   expect(await keptMeme(page, FACT_ID)).toMatchObject({ aspectRatio: "square", captionWho: "someone", friendName: "Rex", friendPronouns: "he/him" });
   await expect(page.getByTestId("ai-picture-open")).toHaveCount(0);
@@ -77,7 +75,7 @@ test("fact page → Overhype me → Continue: the builder opens on the picture j
   await page.goto(`/o/${SLUG}`);
   await page.getByTestId("overhype-turn-into-meme").click();
   await expect(page).toHaveURL(new RegExp(`/facts/${FACT_ID}/meme$`));
-  await expect(page.getByTestId("picker-tab-overhypes")).toHaveAttribute("aria-selected", "true");
+  await expect(page.getByTestId("picture-source-ai")).toHaveAttribute("aria-checked", "true");
 });
 
 // PROTOTYPE (#2281; plan PLAN_VIRTUAL_OUTFITS.md, Done when).
@@ -129,31 +127,41 @@ for (const [size, viewport] of [["a phone", { width: 390, height: 844 }], ["a co
   });
 }
 
-test("a fresh meme starts on Horizontal and on Photos, and the Overhypes tab opens", async ({ page }) => {
+test("an AI Image you already have, picked on the drawing page, opens the caption step on that picture and draws nothing", async ({ page }) => {
+  await signedIn(page, "paid");
+  await stubPublicFacts(page, { facts: [factDetail({ id: FACT_ID, text: FACT_TEXT, canOverhype: true })] });
+  const { commands } = await stubOverhypes(page, { finished: true });
+  await page.goto(`/facts/${FACT_ID}/overhype`);
+  await page.getByRole("button", { name: "Use this AI Image" }).click();
+  await expect(page).toHaveURL(new RegExp(`/facts/${FACT_ID}/meme$`));
+  await expect(page.getByRole("button", { name: "Make my Overhype" })).toBeVisible();
+  await expect.poll(async () => (await keptMeme(page, FACT_ID))["source"]).toMatchObject({ kind: "ai-picture", aiImageId: 77 });
+  expect(commands).toHaveLength(0);
+});
+
+test("a fresh Overhype on your own photo starts on Horizontal, and choosing AI Image opens the drawing page", async ({ page }) => {
   await signedIn(page, "paid");
   await stubPublicFacts(page, { facts: [factDetail({ id: FACT_ID, text: FACT_TEXT, canOverhype: true })] });
   await stubOverhypes(page);
   await page.goto(`/facts/${FACT_ID}/meme`);
-  await expect(page.getByTestId("picker-tab-photos")).toHaveAttribute("aria-selected", "true");
+  await expect(page.getByTestId("picture-source-photo")).toHaveAttribute("aria-checked", "true");
   // A fresh meme starts on Horizontal (plan PLAN_LAYOUT_STEP.md, T-4).
   await expect(page.getByTestId("aspect-landscape")).toHaveAttribute("aria-checked", "true");
-  await page.getByTestId("picker-tab-overhypes").click();
-  // A rotating voice line: any of its lines may show (Issue #1877).
-  await expect(page.getByTestId("overhypes-empty")).toHaveText(anyLineOf("builderNoOverhype"));
+  await page.getByTestId("picture-source-ai").click();
+  await expect(page).toHaveURL(new RegExp(`/facts/${FACT_ID}/overhype$`));
+  await expect(page.getByTestId("picture-source-ai")).toHaveAttribute("aria-checked", "true");
 });
 
-test("a signed-out visitor's Overhype me goes straight to Create account (Issue #1731, version 3); every fact's page shows Overhype me and Make a meme, its card has no small Make a meme, and a fact with nothing to draw offers a meme instead (#1350)", async ({ page }) => {
+test("a signed-out visitor's Overhype me goes straight to Create account (Issue #1731, version 3); every fact's page shows Overhype me, and a fact with nothing to draw offers your own photo instead (#1350)", async ({ page }) => {
   await seedIdentity(page);
   await stubPublicFacts(page, { facts: [
     factDetail({ id: FACT_ID, text: FACT_TEXT, canOverhype: true }),
     factDetail({ id: FACT_ID + 1, text: "{NAME} has nothing to draw yet.", canOverhype: false }),
   ] });
-  // A fact with nothing drawable yet still shows both buttons (David, #1350).
+  // A fact with nothing drawable yet still shows its button (David, #1350).
   await page.goto(`/facts/${FACT_ID + 1}`);
-  await expect(page.getByTestId("fact-make-meme")).toBeVisible();
   await expect(page.getByTestId("fact-overhype-me")).toBeVisible();
-  await expect(page.getByTestId("fact-card-make-meme")).toHaveCount(0);
-  // Pressing it says the visuals aren't ready and offers a meme instead (Q26: 1),
+  // Pressing it says the visuals aren't ready and offers your own photo instead (Q26: 1),
   // with no sign-up panel in the way, and that opens the meme builder.
   await page.getByTestId("fact-overhype-me").click();
   await expect(page.getByTestId("ai-picture-not-ready")).toContainText("visuals aren't ready yet");
@@ -164,7 +172,6 @@ test("a signed-out visitor's Overhype me goes straight to Create account (Issue 
   await page.waitForURL((u) => u.pathname === "/signup" && u.searchParams.get("from") === `/facts/${FACT_ID + 1}/meme`);
 
   await page.goto(`/facts/${FACT_ID}`);
-  await expect(page.getByTestId("fact-card-make-meme")).toHaveCount(0);
   await page.getByTestId("fact-overhype-me").click();
   await page.waitForURL((u) => u.pathname === "/signup" && u.searchParams.get("from") === `/facts/${FACT_ID}/overhype`);
   await expect(page.getByText("To create an Overhype, you'll need to create an account first.")).toBeVisible();
@@ -187,7 +194,7 @@ test("a signed-out visitor sees the fact page's hero card with its picture, no s
   await page.getByTestId("picture-lightbox-close").click();
   await expect(page.getByTestId("picture-lightbox")).toHaveCount(0);
   await expect(page.getByTestId("fact-examples")).toHaveCount(0);
-  await expect(page.getByTestId("fact-make-meme")).toBeVisible();
+  await expect(page.getByTestId("fact-overhype-me")).toBeVisible();
 });
 
 test("Fact Visual Interpretations show each example image whole, whatever its shape (#1351)", async ({ page }) => {

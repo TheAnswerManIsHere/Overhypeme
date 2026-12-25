@@ -32,9 +32,9 @@ export function CommunityGalleryEmpty({ state, onRetry }: { state: GalleryEmptyS
   return (
     <div className="py-12 px-4 text-center border-2 border-dashed border-border rounded-2xl mb-6" data-testid="fact-gallery-empty" data-state={state}>
       <p className="text-muted-foreground">
-        {state === "loading" ? <BusyLabel>Loading memes…</BusyLabel>
-          : state === "failed" ? <>The memes didn't load. <button type="button" className="font-semibold underline underline-offset-2" onClick={onRetry} data-testid="fact-gallery-retry">Try again</button></>
-          : state === "only-yours" ? "No memes from anyone else yet. What you made is under Mine."
+        {state === "loading" ? <BusyLabel>Loading Overhypes…</BusyLabel>
+          : state === "failed" ? <>The Overhypes didn't load. <button type="button" className="font-semibold underline underline-offset-2" onClick={onRetry} data-testid="fact-gallery-retry">Try again</button></>
+          : state === "only-yours" ? "No Overhypes from anyone else yet. What you made is under Mine."
           : <VoiceLine k="factNoMemesAtAll" />}
       </p>
     </div>

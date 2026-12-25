@@ -87,9 +87,15 @@ export default function MakingPage() {
     if (away) setLocation(signupHrefFrom(`${location}${search ? `?${search}` : ""}`), { replace: true });
   }, [away, location, search, setLocation]);
 
+  // With nothing for AI to draw, a member starts on their own photo (PI-5); following a drawing already made still opens it.
+  const photoOnly = signedIn === true && making === "overhype" && !old && !asked.get("attempt") && fact?.canOverhype === false;
+  useEffect(() => {
+    if (photoOnly) setLocation(makingPath("meme", factId), { replace: true });
+  }, [photoOnly, factId, setLocation]);
+
   if (!addressOk) return <MissingItem item="fact" missing={{ kind: "bad_address" }} />;
   if (!factLoading && factError) return <MissingItem item="fact" missing={missingOf(factError)} onRetry={() => void refetchFact()} />;
-  if (factLoading || away || old) return <MakingLoading />;
+  if (factLoading || away || old || photoOnly) return <MakingLoading />;
   if (!fact) return <MissingItem item="fact" missing={{ kind: "not_found" }} />;
   // Not known to be signed in, or the name still being asked for: nothing is mounted that could make anything.
   if (signedIn === null || (signedIn && !builderReady)) return <MakingLoading />;
@@ -115,7 +121,7 @@ export default function MakingPage() {
           initialAttemptId={Number(asked.get("attempt")) || null}
           canRemoveWatermark={entitlements?.["remove_watermark"]?.allowed === true}
           drawable={fact.canOverhype !== false}
-          onMakeMeme={() => setLocation(makingHref({ kind: "meme", factId, signedIn }))}
+          onMakeMeme={() => setLocation(makingHref({ kind: "meme", factId, signedIn }), { replace: signedIn })}
           onBack={toFact}
           onNearlyFinished={captionStepSoon}
           onFinished={(slug) => setLocation(captionPath(factId, slug), { replace: true })}
@@ -151,6 +157,8 @@ export default function MakingPage() {
         if (result.kind === "saved" && result.permalinkUrl) setLocation(result.permalinkUrl, { state: JUST_SAVED });
         else toFact();
       }}
+      onDraw={() => setLocation(makingPath("overhype", factId), { replace: true })}
+      drawable={fact.canOverhype !== false}
       onCancel={() => { relist(); toFact(); }}
       onSignedOut={() => setLocation(signupHrefFrom(askedPicture ? captionPath(factId, askedPicture) : makingPath("meme", factId)))}
     />

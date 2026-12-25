@@ -13,7 +13,7 @@
       "tests": [
         {
           "file": "artifacts/overhype-me/e2e/acceptance/walkPageChanges.spec.ts",
-          "title": "a fact's page offers Make a meme once, under the fact, and nothing after the gallery repeats it"
+          "title": "a fact's page offers Overhype me once, under the fact, and nothing after the gallery repeats it"
         }
       ]
     },
@@ -117,7 +117,7 @@
       "tests": [
         {
           "file": "artifacts/overhype-me/e2e/acceptance/walkPageChanges.spec.ts",
-          "title": "the Mine tab with no memes of yours offers its own Make a meme of this"
+          "title": "the Mine tab with none of yours offers its own Make an Overhype of this"
         }
       ]
     },

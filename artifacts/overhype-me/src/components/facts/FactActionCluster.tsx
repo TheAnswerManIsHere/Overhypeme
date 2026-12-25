@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { MessageSquare, Flame, Wand2 } from "lucide-react";
+import { MessageSquare, Flame } from "lucide-react";
 import { FactSummary } from "@workspace/api-client-react";
 import { ReactionRow } from "@/components/reactions/ReactionRow";
 import { ShareModal } from "@/components/ShareModal";
@@ -14,16 +14,15 @@ type Props = {
   /** ARIA state for the comment button — used by callers that toggle an
       inline expansion below the cluster. */
   commentAriaExpanded?: boolean;
-  /** The fact's two actions at the row's end, "Overhype me" first and "Make a
-      meme" second, as on the fact page (#1360, plan PLAN_OVERHYPE_WHO.md). The
-      fact page leaves them out: its own full-width buttons are the page's way
-      in (#1350). */
-  showMakeMeme?: boolean;
+  /** The fact's one way into the builder at the row's end, "Overhype me"
+      (Q5: 1, plan PLAN_ONE_BUILDER.md). The fact page leaves it out: its own
+      full-width button is the page's way in (#1350). */
+  showOverhype?: boolean;
   /** Whether the fact has anything to draw, where the card can tell; the fact is read first otherwise, for a visitor who would be sent to sign up. */
   drawable?: boolean | null;
 };
 
-export function FactActionCluster({ fact, onCommentClick, commentAriaExpanded, showMakeMeme = true, drawable = null }: Props) {
+export function FactActionCluster({ fact, onCommentClick, commentAriaExpanded, showOverhype = true, drawable = null }: Props) {
   const { make, asking } = useMake(fact.id, drawable);
 
   const [shareOpen, setShareOpen] = useState(false);
@@ -45,16 +44,11 @@ export function FactActionCluster({ fact, onCommentClick, commentAriaExpanded, s
     askBefore(onCommentClick);
   };
 
-  const handleMakeMeme = (e: React.MouseEvent) => {
-    e.stopPropagation();
-    make("meme");
-  };
-
   // Every fact offers "Overhype me": a fact with nothing to draw yet says so
-  // there and offers a meme instead (Q26: 1).
+  // there and offers their own photo instead (Q26: 1).
   const handleOverhype = (e: React.MouseEvent) => {
     e.stopPropagation();
-    make("overhype");
+    make();
   };
 
   return (
@@ -99,10 +93,10 @@ export function FactActionCluster({ fact, onCommentClick, commentAriaExpanded, s
         </button>
       </div>
 
-      {/* The fact's two actions, as on the fact page: "Overhype me" the main
-          one, "Make a meme" the second; grayed out while read-only (#1109, #1360). */}
-      {showMakeMeme && (
-      <div className="flex flex-shrink-0 items-center gap-2" data-testid="fact-card-actions">
+      {/* The fact's one way in, as on the fact page; grayed out while read-only (#1109, #1360).
+          On a phone it has a line of its own: at the right end of a short row it sits under the page's help button. */}
+      {showOverhype && (
+      <div className="flex flex-shrink-0 items-center gap-2 max-md:basis-full" data-testid="fact-card-actions">
         <PausedWhenReadOnly className="flex-shrink-0">
         <button
           onClick={handleOverhype}
@@ -112,16 +106,6 @@ export function FactActionCluster({ fact, onCommentClick, commentAriaExpanded, s
         >
           <Flame className="w-3 h-3" />
           {asking ? <BusyLabel>One moment…</BusyLabel> : "Overhype me"}
-        </button>
-        </PausedWhenReadOnly>
-        <PausedWhenReadOnly className="flex-shrink-0">
-        <button
-          onClick={handleMakeMeme}
-          data-testid="fact-card-make-meme"
-          className="flex-shrink-0 flex items-center gap-1.5 rounded-full border border-border/80 bg-secondary text-foreground font-display font-bold uppercase tracking-[0.1em] hover:bg-secondary/80 active:scale-95 transition-all px-3 py-1.5 text-[11px] max-[359px]:px-2 max-[359px]:tracking-normal"
-        >
-          <Wand2 className="w-3 h-3" />
-          Make a meme
         </button>
         </PausedWhenReadOnly>
       </div>

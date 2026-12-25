@@ -11,16 +11,18 @@ import { deleteConfirmCopy, type DeleteKind } from "@/lib/deleteConfirm";
 import { useToast } from "@/hooks/use-toast";
 import { failureCopy, DELETE_REFUSALS } from "@/lib/failure-copy";
 
-export function DeleteConfirmDialog({ open, onOpenChange, kind, onConfirm }: {
+export function DeleteConfirmDialog({ open, onOpenChange, kind, noun, onConfirm }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   kind: DeleteKind;
+  /** What this surface calls it, where that is not the kind's own word. */
+  noun?: string;
   /** Runs the delete. A rejection is said here, in the failure-copy words, and keeps the dialog open. */
   onConfirm: () => Promise<unknown> | void;
 }) {
   const [busy, setBusy] = useState(false);
   const { toast } = useToast();
-  const copy = deleteConfirmCopy(kind);
+  const copy = deleteConfirmCopy(kind, { noun });
   const runDelete = async () => {
     setBusy(true);
     try {

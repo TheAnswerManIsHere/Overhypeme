@@ -74,16 +74,16 @@ describe("while the site is read-only", () => {
     show(<Route path="/facts/:id" component={FactDetail} />, "/facts/1");
     // The comments are drawn a moment after the fact, with the rest of what is below the fold.
     const saving = async () => [
-      await screen.findByTestId("fact-overhype-me"), screen.getByTestId("fact-make-meme"),
+      await screen.findByTestId("fact-overhype-me"),
       screen.getAllByRole("group", { name: "Reactions", hidden: true })[0]!, await screen.findByText("POST COMMENT"),
     ];
-    expect((await saving()).map(paused)).toEqual([false, false, false, false]);
+    expect((await saving()).map(paused)).toEqual([false, false, false]);
     pause(true);
-    expect((await saving()).map(paused)).toEqual([true, true, true, true]);
+    expect((await saving()).map(paused)).toEqual([true, true, true]);
     const share = screen.getAllByTitle("Share")[0] as HTMLButtonElement;
     expect([paused(share), share.disabled]).toEqual([false, false]);
     pause(false);
-    expect((await saving()).map(paused)).toEqual([false, false, false, false]);
+    expect((await saving()).map(paused)).toEqual([false, false, false]);
   });
 
   it("a making page's button is grayed out", () => {

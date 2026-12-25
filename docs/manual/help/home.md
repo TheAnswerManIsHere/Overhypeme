@@ -34,7 +34,7 @@ Your filter stays as you move between tabs. If nothing matches, the page says so
 
 ## What can I do with a fact in the list?
 
-Each fact card has the same actions as a fact's own page: reactions, comments, **Share**, **Overhype me** and **Make a meme**. Tap the fact itself to open its page.
+Each fact card has the same actions as a fact's own page: reactions, comments, **Share** and **Overhype me**. Tap the fact itself to open its page.
 
 Each card shows the fact in your name, its hashtags, its picture and, on **Hot Now** and **G.O.A.T**, its number, with its actions along the bottom. Tapping the fact's words or its picture opens its page. On a phone the cards come one per swipe. Comments open under the card, and a comment you started stays where you left it.
 

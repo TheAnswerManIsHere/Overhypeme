@@ -154,7 +154,7 @@ test.describe("Meme builder on wide screens (Issue #850)", () => {
     const colour = page.getByRole("button", { name: /^Text color / }).nth(2);
     await colour.click();
     // The member's photo picker (a builder is for members, Issue #1731, version 3).
-    const parts = await Promise.all([page.locator('[data-testid^="picker-tab-"]').first(), page.getByTestId("advanced-options-trigger"), page.getByTestId("caption-who-me")].map((l) => l.elementHandle()));
+    const parts = await Promise.all([page.getByTestId("picture-source-photo"), page.getByTestId("advanced-options-trigger"), page.getByTestId("caption-who-me")].map((l) => l.elementHandle()));
 
     for (const [turned, layout] of [[SIDEWAYS, "wide"], [UPRIGHT, "stacked"]] as const) {
       await page.setViewportSize(turned);
@@ -170,13 +170,14 @@ test.describe("Meme builder on wide screens (Issue #850)", () => {
   test("Escape closes an open tip first and then the builder, whose hold on the document goes with it", async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await seedIdentity(page);
-    await stubPublicFacts(page, { facts: [factDetail({ id: 856, text: FACT_TEXT })] });
+    await stubPublicFacts(page, { facts: [factDetail({ id: 856, text: FACT_TEXT, canOverhype: false })] });
     await page.goto("/facts/856");
     const held = () => page.evaluate(() => { const s = getComputedStyle(document.documentElement); return [s.scrollPaddingTop, s.scrollPaddingBottom, document.documentElement.style.cssText.includes("--making")]; });
     await expect(page.getByTestId("hero-fact-card").first()).toBeVisible();
     const before = await held();
     expect(before[2], "nothing of the builder's on another page").toBe(false);
-    await page.getByTestId("fact-make-meme").click();
+    // Nothing for AI to draw: the button opens the builder on the member's own photo.
+    await page.getByTestId("fact-overhype-me").click();
     await expect(page.getByRole("button", { name: "Make my Overhype" })).toBeVisible();
     // Every part of the hold, so none can be on the fact's page already and pass unnoticed.
     const inside = await held();

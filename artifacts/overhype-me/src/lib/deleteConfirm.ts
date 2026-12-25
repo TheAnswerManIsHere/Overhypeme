@@ -24,9 +24,9 @@ export interface DeleteConfirmCopy {
   extra: string[];
 }
 
-export function deleteConfirmCopy(kind: DeleteKind, windowDays: number = CONTENT_RESTORE_WINDOW_DAYS): DeleteConfirmCopy {
+export function deleteConfirmCopy(kind: DeleteKind, { windowDays = CONTENT_RESTORE_WINDOW_DAYS, noun = KIND_NOUN[kind] }: { windowDays?: number; noun?: string } = {}): DeleteConfirmCopy {
   return {
-    title: `Delete this ${KIND_NOUN[kind]}?`,
+    title: `Delete this ${noun}?`,
     restore: `You can restore it from Recently deleted in your Library for ${windowDays} days.`,
     extra: EXTRA[kind],
   };

@@ -184,7 +184,7 @@ const DESCRIBED: RenderPage[] = [
     id: "fact", title: "A fact",
     keys: [
       { name: "fact text", kind: "block", locate: (p) => p.locator("h1").first() },
-      { name: "Make a meme", kind: "control", locate: tid("fact-make-meme") },
+      { name: "Overhype me", kind: "control", locate: tid("fact-overhype-me") },
     ],
     exceptions: [IMAGE_CARD_MENU],
     states: ["ordinary", "long"],

@@ -144,11 +144,10 @@ async function siteIsInMaintenance(browser: Browser, email: string): Promise<voi
   await expect(banner(page)).toHaveText(MAINTENANCE, SOON);
   // Browsing works: the fact is there to read.
   await expect(page.getByText(/Time waits for no one/).first()).toBeVisible();
-  // Making an Overhype or a meme does not, and says why.
-  await expect(grayedOut(page, /overhype me/i).first()).toBeVisible();
-  const meme = grayedOut(page, /make a meme/i).first();
-  await expect(meme).toBeVisible();
-  await meme.hover();
+  // Making an Overhype does not, and says why.
+  const make = grayedOut(page, /overhype me/i).first();
+  await expect(make).toBeVisible();
+  await make.hover();
   await expect(page.getByTestId("read-only-explanation")).toHaveText(MAINTENANCE);
   // Nor does submitting a fact or adding a photo.
   await page.goto("/library");
@@ -234,7 +233,7 @@ test("read-only mode an admin switched on outlasts an AI pause and its resume", 
 
     await setReadOnlySwitch(david, false);
     await page.reload();
-    await expect(page.getByTestId("fact-make-meme")).toBeEnabled(SOON);
+    await expect(page.getByTestId("fact-overhype-me")).toBeEnabled(SOON);
     await expect(banner(page)).toHaveCount(0);
   });
 });
@@ -640,7 +639,7 @@ test("one account's stop never puts the site, or that member, in maintenance", a
     await expect(page.getByText(STOPPED).first()).toBeVisible(SOON);
     for (const p of [page, await member(browser, free(0))]) {
       await p.goto(`/facts/${FACT_ID}`);
-      await expect(p.getByTestId("fact-make-meme")).toBeEnabled(SOON);
+      await expect(p.getByTestId("fact-overhype-me")).toBeEnabled(SOON);
       await expect(banner(p)).toHaveCount(0);
     }
     // The stopped member still does everything that needs no AI.
