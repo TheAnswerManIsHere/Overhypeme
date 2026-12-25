@@ -12,8 +12,8 @@ import type { Browser } from "@playwright/test";
 import { expect, obligation, test } from "./fixture";
 import { FACT, OTHER_FACT, giveHypium, hypiumOf, member, newBrowser, offerSomeoneElse, secondGag, sql, type Person } from "./purchaseKit";
 import {
-  COMPUTER, EXAMPLE, PHONE, SOON, arrivesSignedOut, carryOn, draw, drawPage, drawn, finishedOf, id, imagesOf, inLibrary, leads, madePublic, nothingToDraw, onScreen,
-  opensFor, ownFact, pathOf, photoPage, preview, readyToDraw, save, saveIt, saysNoOldWord, shareWindow, source, staysOnScreen, turnInto, upload, withExamples,
+  COMPUTER, PHONE, SOON, arrivesSignedOut, carryOn, draw, drawPage, drawn, finishedOf, id, imagesOf, inLibrary, leads, madePublic, nothingToDraw, onScreen, onTheForm, onThePhotoBuilder,
+  opensFor, ownFact, pathOf, photoPage, preview, readyToDraw, save, saveIt, saysNoOldWord, shareWindow, source, staysOnScreen, turnInto, upload,
 } from "./oneBuilderKit";
 
 // Every test has members of its own, so they may run side by side.
@@ -350,17 +350,10 @@ test("a private Overhype lands on its page offering to make it public, with no s
 
 // ── Increment 2 · one way in ─────────────────────────────────────────
 
-test("the builder first asks for an AI Image or the member's own photo, and both reach the same caption step", async ({ browser }) => {
+test("an AI Image and the member's own photo both reach the caption step, the photo for no Hy", async ({ browser }) => {
   const { page, email } = await onAPhone(browser, "source", { hypium: 1 });
-  await withExamples(page);
-  await page.goto(drawPage());
-  await expect(draw(page)).toBeVisible();
+  await page.goto(photoPage());
   await obligation("PI-5", async () => {
-    await expect(source(page, "ai")).toBeChecked(SOON);
-    await expect(source(page, "ai")).toHaveAccessibleName(/1 Hy/);
-    await expect(source(page, "photo")).toHaveAccessibleName(/free/i);
-    await expect(page.locator(`img[src*="${EXAMPLE}"]`).first(), "the gag's example shows without scrolling").toBeInViewport({ ratio: 0.5 });
-    await source(page, "photo").click();
     await upload(page);
     await expect(save(page)).toBeEnabled(SOON);
     await expect(preview(page)).toBeVisible();
@@ -388,7 +381,7 @@ test("a fact offers one button, Overhype me, on its card and on its page", async
     await expect(id(page, "fact-overhype-me")).toHaveText(/^\s*overhype me\s*$/i, SOON);
     await expect(offers).toHaveCount(0);
     await id(page, "fact-overhype-me").click();
-    await expect(source(page, "ai")).toBeChecked(SOON);
+    await onTheForm(page);
   });
 });
 
@@ -397,8 +390,8 @@ test("the old meme builder's address opens the one builder on the member's own p
   await page.goto(photoPage());
   await expect(page.getByRole("button", { name: "Upload new" })).toBeVisible(SOON);
   await obligation("PI-7", async () => {
-    await expect(source(page, "photo")).toBeChecked(SOON);
-    await expect(source(page, "ai")).toBeVisible();
+    await onThePhotoBuilder(page);
+    await expect(source(page)).toHaveCount(0);
     await upload(page);
     await saveIt(page);
     expect(finishedOf(email)).toMatchObject([{ aiImageId: "" }]);

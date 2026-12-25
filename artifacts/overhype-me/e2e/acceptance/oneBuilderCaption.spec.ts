@@ -9,7 +9,7 @@ import type { Browser, Locator, Page } from "@playwright/test";
 import { boxOf } from "../helpers/box";
 import { expect, obligation, test } from "./fixture";
 import { FACT, OTHER_FACT, giveHypium, goBack, member, offerSomeoneElse, secondGag, sql, takeOffer, type Person } from "./purchaseKit";
-import { PHONE, SOON, carryOn, draw, drawPage, drawn, finishedOf, id, inLibrary, nothingToDraw, ownFact, photoPage, preview, readyToDraw, save, saveIt, source, turnInto, upload } from "./oneBuilderKit";
+import { PHONE, SOON, carryOn, draw, drawPage, drawn, finishedOf, id, inLibrary, nothingToDraw, onThePhotoBuilder, ownFact, photoPage, preview, readyToDraw, save, saveIt, source, turnInto, upload } from "./oneBuilderKit";
 
 test.describe.configure({ mode: "parallel" });
 test.beforeAll(() => {
@@ -66,8 +66,7 @@ const ofFact = (slug: string, fact: string): void => {
 };
 /** Nothing on the caption step asks which picture, or which shape. */
 async function asksNoPictureOrShape(page: Page): Promise<void> {
-  await expect(source(page, "ai")).toHaveCount(0);
-  await expect(source(page, "photo")).toHaveCount(0);
+  await expect(source(page)).toHaveCount(0);
   await expect(page.getByRole("radio", { name: /horizontal|square|vertical/i })).toHaveCount(0);
   await expect(page.getByRole("button", { name: /upload new|my photos|draw a new one|this ai image|used as your background/i })).toHaveCount(0);
 }
@@ -143,14 +142,14 @@ test("the caption step on an AI Image has its text controls open and Advanced op
   });
 });
 
-test("on your own photo the picker comes straight after the choice of source, above who it is about and the layout", async ({ browser }) => {
+test("on your own photo the picker comes first, above who it is about and the layout", async ({ browser }) => {
   const { page } = await onAPhone(browser, "order");
   await page.goto(photoPage());
-  await expect(source(page, "photo")).toBeChecked(SOON);
+  await onThePhotoBuilder(page);
   await obligation("PI-15", async () => {
     const top = async (l: Locator) => (await boxOf(l.first())).y;
     const picker = await top(page.getByRole("button", { name: "Upload new" }));
-    expect(picker, "below the choice of source").toBeGreaterThan(await top(source(page, "photo")));
+    await expect(source(page), "no choice of source above it").toHaveCount(0);
     expect(picker, "above who it is about").toBeLessThan(await top(asksWho(page)));
     expect(picker, "above the layout").toBeLessThan(await top(id(page, "aspect-square")));
   });
@@ -188,7 +187,7 @@ test("an interpretation with no example picture shows its description on its car
   });
 });
 
-test("My own photo opens on a photo, and choosing the AI Image again opens its caption as it was left", async ({ browser }) => {
+test("the photo builder opens on a photo, and choosing the AI Image again opens its caption as it was left", async ({ browser }) => {
   const { page, email } = await onAPhone(browser, "switch", { hypium: 2 });
   const other = await drawn(page, email);
   const image = await drawn(page, email);
@@ -198,10 +197,8 @@ test("My own photo opens on a photo, and choosing the AI Image again opens its c
     const first = await valueOf(slider(page, /font size/i));
     const size = await smaller(page);
     const toMyPhoto = async () => {
-      await page.goto(drawPage());
-      await source(page, "photo").click();
-      await expect(source(page, "photo")).toBeChecked(SOON);
-      await expect(page.getByRole("button", { name: "Upload new" })).toBeVisible();
+      await page.goto(photoPage());
+      await onThePhotoBuilder(page);
     };
     const opensAt = async (slug: string, sized: number) => {
       await fromTheLibrary(page, slug);
@@ -210,7 +207,7 @@ test("My own photo opens on a photo, and choosing the AI Image again opens its c
     };
     await toMyPhoto();
     await page.reload();
-    await expect(source(page, "photo")).toBeChecked(SOON);
+    await onThePhotoBuilder(page);
     await opensAt(image.slug, size);
     await opensAt(other.slug, first);
     // One made on a photo in between is made on the photo, and takes nothing of the caption with it.
@@ -241,8 +238,7 @@ test("a fact with nothing to draw opens on a photo with an AI Image's caption un
     const size = await smaller(page);
     await nothingToDraw(page, fact);
     await page.goto(drawPage(fact));
-    await expect(source(page, "photo")).toBeChecked(SOON);
-    await expect(page.getByRole("button", { name: "Upload new" })).toBeVisible();
+    await onThePhotoBuilder(page);
     await fromTheLibrary(page, image.slug);
     await textControls(page);
     await expect.poll(() => valueOf(slider(page, /font size/i)), SOON).toBe(size);
@@ -264,8 +260,7 @@ test("Make your own on somebody's photo Overhype opens on a photo with an AI Ima
     await smaller(page);
     await page.goto(shared);
     await page.getByRole("link", { name: /make your own/i }).or(page.getByRole("button", { name: /make your own/i })).first().click();
-    await expect(source(page, "photo")).toBeChecked(SOON);
-    await expect(page.getByRole("button", { name: "Upload new" })).toBeVisible();
+    await onThePhotoBuilder(page);
   });
 });
 

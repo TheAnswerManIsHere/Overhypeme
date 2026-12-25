@@ -1,5 +1,5 @@
 /**
- * @purpose A friend's photo, uploaded for one Someone Else AI Image (plan docs/plans/PLAN_OVERHYPE_WHO.md): open for 24 hours or until its AI Image is delivered, used only by the Someone Else check and command, with one tracked copy handed to the image engine, then cleaned from live storage and from the engine. The only writer of `upload_image_metadata`'s friend columns.
+ * @purpose A friend's photo, uploaded for one Someone Else AI Image (plan docs/plans/PLAN_OVERHYPE_WHO.md): open for 24 hours or until its AI Image is delivered, used only by the Someone Else check and command and by an Overhype saved on it meanwhile (`createOverhypeRecord.ts`), with one tracked copy handed to the image engine, then cleaned from live storage and from the engine. The only writer of `upload_image_metadata`'s friend columns.
  * @subsystem visual-pipeline
  *
  * The lifecycle, in the plan's words:

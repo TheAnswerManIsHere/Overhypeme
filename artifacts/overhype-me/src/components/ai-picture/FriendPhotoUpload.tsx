@@ -1,5 +1,5 @@
 /**
- * @purpose Someone Else's new photo (plan docs/plans/PLAN_OVERHYPE_WHO.md): the picker's upload tab under Someone Else, sent as a friend's photo so the server keeps it out of the member's photos and deletes it once its AI Image is made. A stored photo chosen from the library instead stays the member's (PLAN_OVERHYPE_WHO_2.md, Q37).
+ * @purpose Someone Else's new photo (plan docs/plans/PLAN_OVERHYPE_WHO.md): the picker's upload tab under Someone Else, sent as a friend's photo so the server keeps it out of the member's photos and deletes it once its AI Image is made, or after a day; the free Overhype may be made on it meanwhile (PLAN_ONE_BUILDER.md, PI-28). A stored photo chosen from the library instead stays the member's (PLAN_OVERHYPE_WHO_2.md, Q37).
  * @subsystem visual-pipeline
  */
 import { useRef, useState } from "react";
@@ -91,7 +91,7 @@ export function FriendPhotoUpload({ factId, photo, onUploaded, onUploadStart }: 
       >
         {busy ? <BusyLabel>Uploading…</BusyLabel> : photo ? "Use a different photo" : "Upload a photo of them"}
       </button>
-      <p className="text-xs text-muted-foreground">Used for this AI Image only. It's never kept with your photos, and it's deleted soon after.</p>
+      <p className="text-xs text-muted-foreground">Used only for what you make of them here. It's never kept with your photos, and it's deleted within about a day.</p>
       {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
       {error && <LimitOffer failure={failure} />}
       {!busy && <RefusedPhotoRetry photo={held.waiting} onRetry={(p) => void choose(p.file)} />}

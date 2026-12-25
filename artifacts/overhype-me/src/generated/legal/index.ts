@@ -10,13 +10,13 @@ export const LEGAL_DOCS: LegalDocMeta[] = [
   {
     "slug": "terms",
     "title": "Terms of Service",
-    "version": "2026-12-25",
+    "version": "2026-12-25.2",
     "summary": "The agreement between you and the company that runs Overhype.me."
   },
   {
     "slug": "privacy",
     "title": "Privacy Policy",
-    "version": "2026-12-25",
+    "version": "2026-12-25.2",
     "summary": "What we collect, why, who receives it, how long we keep it, and your choices."
   },
   {
@@ -35,8 +35,8 @@ export const LEGAL_DOCS: LegalDocMeta[] = [
 
 /** The current version of each document, which an acceptance record stores. */
 export const LEGAL_VERSIONS: Record<string, string> = {
-  "terms": "2026-12-25",
-  "privacy": "2026-12-25",
+  "terms": "2026-12-25.2",
+  "privacy": "2026-12-25.2",
   "copyright": "2026-12-25",
   "guidelines": "2026-12-25"
 };

@@ -99,13 +99,24 @@ export function newestDraft<T>(kind: MakingKind, userId: string, factId: string,
   return found ? { id: found.id, data: found.stored.data as T } : null;
 }
 
+/** Of these drafts, the one a page opens: this tab's own, else the newest. */
+function opens<T>(kind: MakingKind, userId: string, factId: string, wanted: (data: T) => boolean) {
+  const mark = ours(kind, userId, factId);
+  const all = draftsOf(kind, userId, factId, wanted);
+  return { mark, found: all.find((d) => d.id === mark?.id) ?? all[0] };
+}
+
+/** The draft `openDraft` would open, read without opening it. */
+export function draftToOpen<T>(kind: MakingKind, userId: string, factId: string, wanted: (data: T) => boolean): { id: string; data: T } | null {
+  const { found } = opens(kind, userId, factId, wanted);
+  return found ? { id: found.id, data: found.stored.data as T } : null;
+}
+
 /** The work to open: this tab's own, else the newest of this account's on this fact, of what `wanted` answers for. Null when there is none. */
 export function openDraft<T>(kind: MakingKind, userId: string, factId: string, wanted: (data: T) => boolean = () => true): OpenDraft<T> | null {
   // What has lapsed goes, whoever's it was.
   for (const key of keysOf(local, DRAFTS)) if (!readStored(key)) drop(local, key);
-  const mark = ours(kind, userId, factId);
-  const all = draftsOf(kind, userId, factId, wanted);
-  const found = all.find((d) => d.id === mark?.id) ?? all[0];
+  const { mark, found } = opens(kind, userId, factId, wanted);
   if (!found) return null;
   seen.set(found.key, found.stored.mark);
   const own = mark !== null && mark.own && mark.id === found.id;

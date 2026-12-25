@@ -1,5 +1,5 @@
 /**
- * @purpose The Overhype page (launch Phase 7; plans docs/plans/PLAN_PHASE7_OVERHYPES.md §6 and PLAN_OVERHYPE_WHO.md), reached from the fact page's "Overhype me": who we're Overhyping (Me, or Someone Else with their name, pronouns, a new photo and the member's confirmation) → the photo's stored check, read, never re-run → Fact Visual Interpretations → Stylize it → shape → watermark → cost → Make it, then the drawing screen and, once it is done, the caption step on the finished picture. Who can see it is not asked here: a new AI Image is its maker's alone (plan docs/plans/PLAN_ONE_BUILDER.md).
+ * @purpose The Overhype page (launch Phase 7; plans docs/plans/PLAN_PHASE7_OVERHYPES.md §6 and PLAN_OVERHYPE_WHO.md), reached from the fact page's "Overhype me": who we're Overhyping (Me, or Someone Else with their name, pronouns, a new photo and the member's confirmation) → the photo's stored check, read, never re-run → Fact Visualizations → Stylize it → shape → watermark → cost → Make it, then the drawing screen and, once it is done, the caption step on the finished picture. Who can see it is not asked here: a new AI Image is its maker's alone (plan docs/plans/PLAN_ONE_BUILDER.md).
  * @subsystem visual-pipeline
  *
  * The server decides everything that costs or binds: the photo's stored check
@@ -19,8 +19,7 @@ import type { AspectRatio, MyImageSource } from "@/components/overhype-builder/t
 import { MyImagePicker } from "@/components/overhype-builder/parts/MyImagePicker";
 import { WatermarkCheckbox } from "@/components/overhype-builder/parts/WatermarkCheckbox";
 import { AspectRatioToggle, layoutExamples } from "@/components/overhype-builder/wizard/step2-image/AspectRatioToggle";
-import { PictureSource } from "@/components/making/PictureSource";
-import { HowItWorks } from "@/components/making/HowItWorks";
+import { photoStart, sameStart, unfinishedPhotoOverhype, type PhotoStart } from "@/components/making/photoStart";
 import { PinnedFact } from "@/components/making/PinnedFact";
 import { MakeBar, MakingShell, useShownWhenSaid } from "@/components/making/MakingShell";
 import { lookOfferHeadline, outfitOfferHeadline, UnifiedUpgradeModal, type UpgradeModalContext } from "@/components/upgrade/UnifiedUpgradeModal";
@@ -37,10 +36,12 @@ import { peekSpot, registerWork } from "@/lib/leavingWork";
 import { finishDraft, openDraft, readDraft, saveDraft } from "@/lib/makingDrafts";
 import { isReadOnlyRefusal } from "@/lib/readOnlyNotice";
 import { admitted, isWork, onAdmitted, openingOf, type ConsentFor, type AiImageDraft, type AiImageRequest, choicesOf, finishRequest } from "./aiImageDraft";
-import { BandedExample, GagOptions } from "./GagOptions";
+import { GagOptions } from "./GagOptions";
 import { DrawingProgress } from "./DrawingProgress";
 import { FriendPhotoUpload, type FriendPhoto } from "./FriendPhotoUpload";
 import { StylePicker } from "./StylePicker";
+import { OwnPhotoWay } from "./OwnPhotoWay";
+import { typicalWords } from "./show/pacing";
 import { DEFAULT_OUTFIT_LABEL, isOutfitSpot, OUTFIT_SPOT, OutfitPicker, outfitSpot } from "./outfits/OutfitPicker";
 import { StepHeading } from "./StepHeading";
 import {
@@ -63,7 +64,7 @@ import {
 import { BusyLabel } from "@/components/ui/BusyLabel";
 import { HelpTip } from "@/components/help/HelpTip";
 import { failureCopy, failureOf, readFailure } from "@/lib/failure-copy";
-import { friendPhotoFor, letUploadGo } from "@/lib/uploadsUnderWay";
+import { aiImagePhotoFor, friendPhotoFor, letUploadGo, useIsUploading } from "@/lib/uploadsUnderWay";
 
 /** The Layout step's three fixed examples (plan PLAN_LAYOUT_STEP.md). */
 const AI_IMAGE_LAYOUT_EXAMPLES = layoutExamples("ai-image");
@@ -90,8 +91,8 @@ export interface AiPictureFlowProps {
       When false, the page says its visuals aren't ready and offers their own photo
       instead, whoever is visiting (Q26: 1, #1350). */
   drawable: boolean;
-  /** Their own photo instead: the caption step without an AI Image. */
-  onMakeOverhype: () => void;
+  /** Their own photo instead: the photo builder, started with these choices, or on whatever they left there. */
+  onMakeOverhype: (start?: PhotoStart) => void;
   /** Leaving: back to the fact. */
   onBack: () => void;
   /** A finished AI Image: the caption step on it. */
@@ -156,7 +157,7 @@ function NotReadyPanel({ onMakeOverhype }: { onMakeOverhype: () => void }) {
       <PausedWhenReadOnly>
         <button
           type="button"
-          onClick={onMakeOverhype}
+          onClick={() => onMakeOverhype()}
           className="rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground"
           data-testid="ai-picture-not-ready-make-overhype"
         >
@@ -247,7 +248,8 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
   const [upgrade, setUpgrade] = useState<{ context: UpgradeModalContext; headline?: string; spot?: string } | null>(null);
   const [activeId, setActiveId] = useState<number | null>(initialAttemptId);
   const [submitting, setSubmitting] = useState(false);
-  const [submitError, setSubmitError] = useState<string | null>(start.request ? UNSURE : null);
+  // `aiStopped`: refused because this account's AI work is stopped, so their own photo is the way on.
+  const [submitError, setSubmitError] = useState<{ text: string; aiStopped?: boolean } | null>(start.request ? { text: UNSURE } : null);
   // One request per confirmation, id and parameters together: a retried
   // request is the same AI Image, never a second credit, until the server answers.
   const pending = useRef<AiImageRequest | null>(start.request);
@@ -261,7 +263,6 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
   // check; only Check again asks for one (plan §1).
   // ── The choices: one automatic retry, then a Try again that keeps every selection.
   const options = useQuery(pictureOptionsQuery(factId));
-  const firstIsFree = options.data?.nextIsFree === true;
   // Someone Else only while the server offers it (plan
   // PLAN_FRIEND_PHOTO_PROTECTIONS.md, increment 1): not until the options say
   // so, and never once they say otherwise, so a link asking for it lands on Me.
@@ -365,7 +366,7 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
   // The tick is a change to another tab's work too, unless that is waiting on a request, which is only ever sent again as it is.
   const partFromBorrowed = useRef(() => {});
   // What a failed press says is brought into view, wherever the member had scrolled to.
-  const shownError = useShownWhenSaid(submitError);
+  const shownError = useShownWhenSaid(submitError?.text ?? null);
   const shownSize = useShownWhenSaid(sizeRefusal);
   const consent = consentFor !== null && who === "someone" && consentFor.photo === uploadKey && consentFor.name === friendName && consentFor.kind === subject && consentFor.version === tick?.version;
   const setConsent = (ticked: boolean) => {
@@ -393,7 +394,6 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
     if (options.isError) void options.refetch();
     if (looks.isError) void looks.refetch();
   };
-  const gag = gags?.find((g) => g.gagId === gagId) ?? null;
 
   // ── The member's AI Images of this fact still drawing, shown on return. A
   // row stays once seen, so one that finishes shows its outcome; the list is
@@ -588,7 +588,7 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
   // Who the AI Image will show, in the style sample's caption.
   const whoWords = someone ? (drawn.name || "the person you pick") : isPet ? (drawn.name || "your pet") : "you";
 
-  // ── "How it works" (plan PLAN_OVERHYPE_GUIDANCE.md): how long a new one in
+  // ── Before Make it (plans PLAN_OVERHYPE_GUIDANCE.md and PLAN_ONE_BUILDER.md, PI-29): how long a new one in
   // the chosen look usually takes, measured on the engine that look is drawn
   // on. Read per look and never carried across a change of look: until this
   // look's answer is in, and when it is null or fails, no time is said (Q7: 2).
@@ -599,9 +599,13 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
     staleTime: 60_000,
   });
   const typicalMs = typical.isSuccess ? typical.data?.medianMs ?? null : null;
-  // The steps are numbered in the order they show: the interpretations step only shows when there is a choice.
-  const gagChoice = gags && gags.length > 1 ? gags : null;
-  const steps = ["who", ...(gagChoice ? ["gag"] : []), "style", ...(outfits.length > 0 ? ["outfit"] : []), "shape", "watermark", "make"] as const;
+  // The photo they chose, while it is still on its way.
+  // For the free way, who they chose stands while the server has not said whether AI may draw a friend: that is no limit on their own words.
+  const forSomeone = someone || awaitingWho;
+  const uploading = useIsUploading(forSomeone ? friendPhotoFor(factId) : aiImagePhotoFor(factId));
+  // The steps are numbered in the order they show: the visualizations step only shows when there is something to see.
+  const visuals = gags?.length ? gags : null;
+  const steps = ["who", ...(visuals ? ["gag"] : []), "style", ...(outfits.length > 0 ? ["outfit"] : []), "shape", "watermark", "make"] as const;
   const step = (key: (typeof steps)[number]) => steps.indexOf(key) + 1;
 
   // Why Make it cannot be pressed yet, in words (#1315: no silent disabled form).
@@ -690,11 +694,12 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
         // A refusal is final for this confirmation: the next try is a new request.
         pending.current = null;
         setUnconfirmed(false);
-        setSubmitError(failureCopy(failure, { fallback: "We couldn't start your AI Image. Try again." }));
+        setSubmitError({ text: failureCopy(failure, { fallback: "We couldn't start your AI Image. Try again." }), aiStopped: isAiAccountRefusal(failure.code) });
         // A members-only look (L1) or outfit (Issue #2281) refused: the offer naming it opens, and what is offered is read again.
         if (failure.code === "look_members_only") setUpgrade({ context: "look-ai-image", headline: chosenLook ? lookOfferHeadline(chosenLook.label) : undefined });
         if (failure.code === "outfit_members_only") offerOutfits(outfit);
-        if (["look_members_only", "outfit_members_only", "outfit_unavailable"].includes(failure.code ?? "")) void queryClient.invalidateQueries({ queryKey: pictureKeys.options(factId) });
+        // With no Hypium left after all, spent elsewhere, the balance is, and the offer follows from it.
+        if (["no_credit", "look_members_only", "outfit_members_only", "outfit_unavailable"].includes(failure.code ?? "")) void queryClient.invalidateQueries({ queryKey: pictureKeys.options(factId) });
         return;
       }
       // Refused before it was looked at, because the site is in maintenance, which says so by itself: nothing started.
@@ -705,7 +710,7 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
       }
       if (!res.ok || !body?.picture) {
         // A server error or an unreadable answer may still have started it: keep the request.
-        setSubmitError(UNSURE);
+        setSubmitError({ text: UNSURE });
         setUnconfirmed(true);
         return;
       }
@@ -718,7 +723,7 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
     } catch {
       if (!onScreen()) return;
       // A lost response keeps the same request: trying again cannot spend twice.
-      setSubmitError(UNSURE);
+      setSubmitError({ text: UNSURE });
       setUnconfirmed(true);
     } finally {
       setSubmitting(false);
@@ -742,12 +747,30 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
   const [foot, setFoot] = useState<HTMLElement | null>(null);
   const loadFailed = options.isError || looks.isError;
 
+  // Read as the form appears: coming back from the photo builder shows it afresh.
+  const unfinished = useMemo(() => (showingForm ? unfinishedPhotoOverhype(userId, factId) : null), [showingForm, userId, factId]);
+
   // The options say there is nothing to draw (the fact page's flag can be a
   // moment older): the same not-ready answer, unless an AI Image is already
   // under way here, whose progress stays.
   if (options.data && options.data.gags.length === 0 && activeId === null && otherRows.length === 0) {
     return <AiImageShell onBack={onBack} signedIn={signedIn}><NotReadyPanel onMakeOverhype={onMakeOverhype} /></AiImageShell>;
   }
+
+  // Their own photo, free: only for a member AI cannot draw for now (PLAN_ONE_BUILDER.md, PI-27), and said once, beside what stands in the way.
+  const outOfHypium = !!options.data && !options.isError && options.data.gags.length > 0 && !canAfford && !arriving;
+  const wayAt = loadFailed ? "load" : waitingForTomorrow ? "photo" : "make";
+  const carried = photoStart({
+    // A friend's new photo comes along as it is: uploaded once, and still never one of the member's own.
+    photo: !forSomeone ? photo : someoneStored ?? (friendPhoto && { kind: "fresh", objectPath: friendPhoto.objectPath }),
+    // One they chose that has gone is not replaced for them.
+    photoGone: forSomeone || photoGone,
+    about: forSomeone ? { name: friendName.trim(), pronouns: friendPronouns } : isPet ? { name: drawn.name, pronouns: drawn.pronouns } : null,
+    shape,
+  });
+  const mayStart = (wayAt !== "make" || outOfHypium || submitError?.aiStopped) && !unconfirmed
+    && !(unfinished && sameStart(carried, unfinished));
+  const ownPhoto = <OwnPhotoWay uploading={uploading} onStart={mayStart ? () => onMakeOverhype(carried) : null} onContinue={unfinished ? () => onMakeOverhype() : null} />;
 
   // Its cost, once it is known; one whose answer was lost was paid for when it was first sent, if it was.
   const price = options.data && !options.isError ? (options.data.nextIsFree ? "Free" : "1 Hy") : null;
@@ -803,7 +826,7 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
           </button>
           {picture.status !== "done" && (
             <PausedWhenReadOnly>
-              <button type="button" onClick={onMakeOverhype} className="ml-2 rounded-md border border-white/20 px-4 py-2 text-sm" data-testid="ai-picture-use-photo">
+              <button type="button" onClick={() => onMakeOverhype()} className="ml-2 rounded-md border border-white/20 px-4 py-2 text-sm" data-testid="ai-picture-use-photo">
                 Use my own photo
               </button>
             </PausedWhenReadOnly>
@@ -821,14 +844,7 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
 
       {showingForm && (
         <>
-          <HowItWorks firstIsFree={firstIsFree} aiImage={{ typicalMs }} />
           {otherDrawings}
-          <PictureSource value="ai" onChange={onMakeOverhype} firstIsFree={firstIsFree} />
-          {gag?.examples.male && (
-            <figure className="mx-auto w-fit" data-testid="ai-picture-example">
-              <BandedExample src={gag.examples.male} alt="An example of this fact as an AI Image, starring someone else" imageClassName="max-h-64 w-auto" />
-            </figure>
-          )}
           <section className="space-y-3">
             <StepHeading step={step("who")} id="ai-picture-who-label" line="Choose who we're drawing, then a clear photo of their face.">
               Who are we Overhyping?
@@ -883,7 +899,7 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
                 </div>
                 <MyImagePicker
                   key="someone"
-                  photoFor={`aiImage.${factId}`}
+                  photoFor={aiImagePhotoFor(factId)}
                   forAi={{ refused }}
                   initialTab={photoTab}
                   onTabChange={setPhotoTab}
@@ -913,7 +929,7 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
             ) : (
               <MyImagePicker
                 key="me"
-                photoFor={`aiImage.${factId}`}
+                photoFor={aiImagePhotoFor(factId)}
                 forAi={{ refused }}
                 initialTab={photoTab}
                 onTabChange={setPhotoTab}
@@ -928,6 +944,7 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
             )}
             <div ref={shownSize} aria-live="polite" data-testid="ai-picture-photo-check">
               {uploadKey && waitingForTomorrow && <p className="text-sm text-muted-foreground" data-testid="ai-picture-photo-waiting">{PHOTO_WAITS}</p>}
+              {wayAt === "photo" && ownPhoto}
               {uploadKey && !waitingForTomorrow && (photoCheck.isPending || check?.state === "pending") && <p className="text-sm text-muted-foreground"><BusyLabel>Checking your photo shows a person or a pet we can draw…</BusyLabel></p>}
               {isPet && <p className="text-sm" data-testid="ai-picture-pet-detected">{PET_LINE}</p>}
               {photoUnusable && <p role="alert" className="text-sm text-destructive">{photoUnusable}</p>}
@@ -978,12 +995,13 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
             <div role="alert" className="rounded-md border border-destructive/40 bg-destructive/10 p-3 text-sm" data-testid="ai-picture-load-error">
               We couldn't load this fact's choices.{" "}
               <button type="button" className="underline" onClick={retryLoad} data-testid="ai-picture-retry">Try again</button>
+              {ownPhoto}
             </div>
           )}
           {options.isPending && <p className="text-sm text-muted-foreground"><BusyLabel>Loading this fact's choices…</BusyLabel></p>}
 
-          {gagChoice && (
-            <GagOptions step={step("gag")} who={whoWords} gags={gagChoice} selectedGagId={gagId} onSelect={(id) => { setGagId(id); setGagChosen(id); }} subjectName={shownName} subjectPronouns={drawn.pronouns} nameIsFallback={fallbackName} />
+          {visuals && (
+            <GagOptions step={step("gag")} who={whoWords} gags={visuals} selectedGagId={gagId} onSelect={(id) => { setGagId(id); setGagChosen(id); }} subjectName={shownName} subjectPronouns={drawn.pronouns} nameIsFallback={fallbackName} />
           )}
 
           {looks.data && (
@@ -1024,6 +1042,10 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
                 <>Costs {options.data?.nextIsFree ? "your free AI Image" : "1 Hy"}. {canAfford ? `${credits - 1} Hy left after.` : ""}</>
               ) : null}
             </p>
+            <p className="text-xs text-muted-foreground" data-testid="ai-picture-kept">
+              {typicalMs !== null && <span data-testid="ai-picture-time">An AI Image usually takes {typicalWords(typicalMs)}. </span>}
+              {typicalMs !== null ? "It's" : "Your AI Image is"} kept in your Library, private to you.
+            </p>
             {someone && subject && tick && (
               <label className="flex items-start gap-2 text-sm" data-testid="ai-picture-consent">
                 <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} className="mt-1" data-testid="ai-picture-consent-box" />
@@ -1031,12 +1053,11 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
                 <HelpTip passage="ai-images#why-do-i-have-to-tick-a-permission-box" label="the permission box" className="mt-0.5" />
               </label>
             )}
-            {submitError && <p ref={shownError} role="alert" className="text-sm text-destructive">{submitError}</p>}
+            {submitError && <p ref={shownError} role="alert" className="text-sm text-destructive">{submitError.text}</p>}
             {arriving && <p role="status" className="rounded-md border border-primary/40 bg-primary/5 p-3 text-sm" data-testid="hypium-arriving">{ON_ITS_WAY}</p>}
             {/* Out of credits: buy more, or Legendary which includes them (launch Phase 7, increment 4; Phase 17, increment 5). */}
-            {options.data && !options.isError && options.data.gags.length > 0 && !canAfford && !arriving && (
-              <OutOfCreditsOffer />
-            )}
+            {outOfHypium && <OutOfCreditsOffer />}
+            {wayAt === "make" && ownPhoto}
           </section>
         </>
       )}

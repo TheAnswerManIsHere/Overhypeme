@@ -1,25 +1,24 @@
 import { HighlightedFactText } from "@/components/facts/HighlightedFactText";
 import type { GagOption } from "./pictureApi";
 import { StepHeading } from "./StepHeading";
-import { cn } from "@/lib/utils";
 
 /**
- * "Fact Visual Interpretations" (plan PLAN_PHASE7_OVERHYPES.md §6): each gag
+ * "Fact Visualizations" (plan PLAN_PHASE7_OVERHYPES.md §6): each gag
  * the fact offers is a card showing its male example, the one example every
  * gag has (§3), whole at its own shape, never cropped to a frame (#1351). The
  * cards sit side by side at every width, one column a gag, two or three
- * (PLAN_MAKING_PAGES.md, PI-12). Tapping one picks it, at once
+ * (PLAN_MAKING_PAGES.md, PI-12); a fact's only one is a card as well, picked already
+ * (PLAN_ONE_BUILDER.md, PI-26). Tapping one picks it, at once
  * (PLAN_ONE_BUILDER.md, PI-16). The gag's one-line description, in the
  * subject's name, is read out with each card, and shown on one that has no
- * example to pick by. The page shows this only when there is a choice: a fact with one
- * gag draws that one, and the section is hidden.
+ * example to pick by.
  */
 
 /** An example, whole, with a small EXAMPLE band over its foot: drawn on the page, never into the file. */
-export function BandedExample({ src, alt, imageClassName = "w-full" }: { src: string; alt: string; imageClassName?: string }) {
+function BandedExample({ src, alt }: { src: string; alt: string }) {
   return (
     <span className="relative block overflow-hidden rounded">
-      <img src={src} alt={alt} className={cn("block h-auto", imageClassName)} loading="lazy" />
+      <img src={src} alt={alt} className="block h-auto w-full" loading="lazy" />
       <span aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 bg-black/75 text-center font-display text-[9px] font-bold leading-[12px] tracking-widest text-white">
         EXAMPLE
       </span>
@@ -45,10 +44,12 @@ interface Props {
 export function GagOptions({ step, who, gags, selectedGagId, onSelect, subjectName, subjectPronouns, nameIsFallback }: Props) {
   return (
     <section className="space-y-2" aria-labelledby="gag-options-heading">
-      <StepHeading step={step} id="gag-options-heading" line={`Pick one. These are examples of different ways to picture this fact, starring someone else; yours will star ${who}.`}>
-        Fact Visual Interpretations
+      <StepHeading step={step} id="gag-options-heading" line={gags.length > 1
+        ? `Pick one. These are examples of different ways to picture this fact, starring someone else; yours will star ${who}.`
+        : `An example of how AI pictures this fact, starring someone else; yours will star ${who}.`}>
+        Fact Visualizations
       </StepHeading>
-      <div className={`grid items-start gap-2 sm:gap-3 ${gags.length > 2 ? "grid-cols-3" : "grid-cols-2"}`}>
+      <div className={`grid items-start gap-2 sm:gap-3 ${gags.length > 2 ? "grid-cols-3" : gags.length > 1 ? "grid-cols-2" : "mx-auto max-w-64"}`}>
         {gags.map((g, i) => {
           const picked = g.gagId === selectedGagId;
           const described = g.description
@@ -59,7 +60,7 @@ export function GagOptions({ step, who, gags, selectedGagId, onSelect, subjectNa
               key={g.gagId}
               type="button"
               onClick={() => onSelect(g.gagId)}
-              aria-label={`Interpretation ${i + 1}`}
+              aria-label={`Visualization ${i + 1}`}
               aria-describedby={described ? `gag-${g.gagId}-description` : undefined}
               aria-pressed={picked}
               aria-current={picked ? "true" : undefined}
@@ -68,7 +69,7 @@ export function GagOptions({ step, who, gags, selectedGagId, onSelect, subjectNa
             >
               {/* On a phone "Selected" has a line of its own, kept empty on the others, so choosing one moves no picture. */}
               <span className="mb-1 flex flex-col text-[10px] leading-4 tracking-tight text-muted-foreground [overflow-wrap:anywhere] sm:flex-row sm:justify-between sm:text-xs sm:tracking-normal">
-                <span>Interpretation {i + 1}</span>
+                <span>Visualization {i + 1}</span>
                 <span className="min-h-4 font-medium text-primary">{picked && "Selected"}</span>
               </span>
               {g.examples.male

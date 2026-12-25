@@ -3,6 +3,7 @@ import { act, cleanup, render, screen, fireEvent, waitFor, within } from "@testi
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { OverhypeBuilderWizard } from "../OverhypeBuilderWizard";
 import { finishDraft, openDraft, saveDraft } from "@/lib/makingDrafts";
+import { takingAlong } from "@/components/making/photoStart";
 import type { OverhypeDraft } from "../state/wizardStorage";
 import type { ViewerContext } from "../../types";
 
@@ -46,7 +47,6 @@ function renderWizard(
   const onComplete = vi.fn();
   const onCancel = vi.fn();
   const onSignedOut = vi.fn();
-  const onDraw = vi.fn();
   const utils = render(
     <OverhypeBuilderWizard
       factId="fact-42"
@@ -55,13 +55,12 @@ function renderWizard(
       onComplete={onComplete}
       onCancel={onCancel}
       onSignedOut={onSignedOut}
-      onDraw={onDraw}
       drawable
       {...overrides}
     />,
     { wrapper: withQueryClient },
   );
-  return { ...utils, onComplete, onCancel, onSignedOut, onDraw };
+  return { ...utils, onComplete, onCancel, onSignedOut };
 }
 
 const REX = { aiImageId: 7, imageUrl: "/pic/7", aspectRatio: "portrait", caption: { name: "Rex", pronouns: "he/him" } } as const;
@@ -93,23 +92,15 @@ describe("OverhypeBuilderWizard", () => {
     expect(screen.queryByRole("progressbar")).toBeNull();
   });
 
-  // PLAN_ONE_BUILDER.md, PI-5: the picture's source is the first question.
-  it("opens on the member's own photo, and AI Image goes to drawing one", async () => {
-    const { onDraw } = renderWizard();
-    const ai = await screen.findByRole("radio", { name: /AI Image/ }, S2);
-    expect(screen.getByRole("radio", { name: /own photo/i }).getAttribute("aria-checked")).toBe("true");
-    expect(ai.getAttribute("aria-checked")).toBe("false");
-    fireEvent.click(ai);
-    expect(onDraw).toHaveBeenCalledTimes(1);
-  });
-
-  it("a fact AI cannot draw offers the photo alone, and says why", async () => {
-    const { onDraw } = renderWizard({ drawable: false });
-    const ai = (await screen.findByRole("radio", { name: /AI Image/ }, S2)) as HTMLButtonElement;
-    expect(ai.disabled).toBe(true);
-    fireEvent.click(ai);
-    expect(onDraw).not.toHaveBeenCalled();
-    expect(screen.getByTestId("picture-source-not-ready")).toBeTruthy();
+  // PLAN_ONE_BUILDER.md, PI-30.
+  it("starts with the photo, with no choice of source, and says why only where AI has nothing to draw", async () => {
+    renderWizard();
+    expect(await screen.findByRole("button", { name: "Upload new" }, S2)).toBeTruthy();
+    expect(screen.queryByRole("radio", { name: /AI Image|own photo/i })).toBeNull();
+    expect(screen.queryByTestId("photo-only")).toBeNull();
+    cleanup();
+    renderWizard({ drawable: false });
+    expect((await screen.findByTestId("photo-only", undefined, S2)).textContent).toContain("AI can't draw it");
   });
 
   it("close button invokes onCancel", () => {
@@ -125,7 +116,7 @@ describe("OverhypeBuilderWizard", () => {
     expect(screen.getAllByRole("slider").length).toBeGreaterThanOrEqual(4);
     expect(screen.queryByRole("button", { name: /adjust the text/i })).toBeNull();
     expect(screen.getByRole("button", { name: /advanced options/i }).getAttribute("aria-expanded")).toBe("false");
-    for (const asked of ["picture-source-photo", "caption-who-me", "overhype-layout", "aspect-square"]) expect(screen.queryByTestId(asked), asked).toBeNull();
+    for (const asked of ["caption-who-me", "overhype-layout", "aspect-square"]) expect(screen.queryByTestId(asked), asked).toBeNull();
     expect(screen.queryByRole("button", { name: "Upload new" })).toBeNull();
   });
 
@@ -403,7 +394,6 @@ describe("OverhypeBuilderWizard", () => {
           onComplete={vi.fn()}
           onCancel={vi.fn()}
           onSignedOut={onSignedOut}
-          onDraw={vi.fn()}
           drawable
         />,
       );
@@ -444,7 +434,6 @@ describe("OverhypeBuilderWizard", () => {
           onComplete={onComplete}
           onCancel={vi.fn()}
           onSignedOut={vi.fn()}
-          onDraw={vi.fn()}
           drawable
         />,
       );
@@ -670,6 +659,62 @@ describe("OverhypeBuilderWizard", () => {
       renderWizard({ viewerContext: VIEWER });
       fireEvent.click((await waitFor(() => document.querySelector('img[src*="555.jpg"]')!.closest("button")!, S2)));
       await waitFor(() => expect(storedDraft().source).toMatchObject({ image: { objectPath: "/objects/uploads/555.jpg" } }), S2);
+    });
+
+    // PI-28: the drawing form's photo is asked for again when it can no longer be used, whether that is seen on arrival or at the save.
+    it.each(["gone on arrival", "refused at the save"])("a photo brought from the drawing form, %s: asked for again, none picked, the person and layout kept", async (when) => {
+      uploads = [{ objectPath: "/objects/uploads/555.jpg", width: 1200, height: 800, isLowRes: false, fileSizeBytes: 1000, createdAt: "2026-01-01T00:00:00Z", transform: null, sourceObjectPath: null, factId: null, transformParamsHash: null, isProfile: false }];
+      const plain = fetch;
+      vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
+        if (init?.method === "HEAD" && when === "gone on arrival") return { ok: false, status: 404 } as Response;
+        if (url.endsWith("/api/overhypes") && init?.method === "POST") return new Response(JSON.stringify({ error: "friend_photo_closed", code: "friend_photo_closed" }), { status: 410 });
+        return plain(url, init);
+      }));
+      window.history.replaceState(takingAlong("user-1", "fact-42", { source: { kind: "self-upload", image: { kind: "fresh", objectPath: "/objects/uploads/friend.jpg" } }, photoTab: "library", aspectRatio: "square", captionWho: "someone", friendName: "Sam", friendPronouns: "she/her" }), "", "/");
+      const { onComplete } = renderWizard({ viewerContext: VIEWER });
+      const make = () => screen.getByRole("button", { name: "Make my Overhype" }) as HTMLButtonElement;
+      if (when === "refused at the save") {
+        await waitFor(() => expect(make().disabled).toBe(false), S2);
+        fireEvent.click(make());
+        await screen.findByText(/That photo of them has been deleted/, undefined, S2);
+      }
+      await waitFor(() => expect(document.querySelector('img[src*="555.jpg"]')).toBeTruthy(), S2);
+      await waitFor(() => expect(storedDraft()).toMatchObject({ sourceGone: true, aspectRatio: "square", captionWho: "someone", friendName: "Sam", friendPronouns: "she/her" }), S2);
+      await new Promise((done) => setTimeout(done, 100));
+      expect(storedDraft().source).toBeUndefined();
+      expect(make().disabled).toBe(true);
+      expect(onComplete).not.toHaveBeenCalled();
+    });
+
+    it("a save refused for its photo leaves alone the photo chosen since, which the next save uses", async () => {
+      uploads = [{ objectPath: "/objects/uploads/555.jpg", width: 1200, height: 800, isLowRes: false, fileSizeBytes: 1000, createdAt: "2026-01-01T00:00:00Z", transform: null, sourceObjectPath: null, factId: null, transformParamsHash: null, isProfile: false }];
+      const plain = fetch;
+      const sent: string[] = [];
+      let refuse = () => {};
+      vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
+        if (!url.endsWith("/api/overhypes") || init?.method !== "POST") return plain(url, init);
+        sent.push(String(init.body));
+        if (sent.length > 1) return plain(url, init);
+        await new Promise<void>((done) => { refuse = done; });
+        return new Response(JSON.stringify({ error: "friend_photo_closed", code: "friend_photo_closed" }), { status: 410 });
+      }));
+      window.history.replaceState(takingAlong("user-1", "fact-42", { source: { kind: "self-upload", image: { kind: "fresh", objectPath: "/objects/uploads/friend.jpg" } }, photoTab: "library", aspectRatio: "square", captionWho: "someone", friendName: "Sam", friendPronouns: "she/her" }), "", "/");
+      const { onComplete } = renderWizard({ viewerContext: VIEWER });
+      const make = () => screen.getByRole("button", { name: "Make my Overhype" }) as HTMLButtonElement;
+      await waitFor(() => expect(make().disabled).toBe(false), S2);
+      fireEvent.click(make());
+      await waitFor(() => expect(sent).toHaveLength(1), S2);
+      fireEvent.click(await waitFor(() => document.querySelector('img[src*="555.jpg"]')!.closest("button")!, S2));
+      await waitFor(() => expect(storedDraft().source).toMatchObject({ image: { objectPath: "/objects/uploads/555.jpg" } }), S2);
+      await act(async () => refuse());
+      await screen.findByText(/the photo you had before can't be used/, undefined, S2);
+      expect(storedDraft()).toMatchObject({ source: { image: { objectPath: "/objects/uploads/555.jpg" } }, friendName: "Sam" });
+      expect(storedDraft().sourceGone).toBeFalsy();
+      await waitFor(() => expect(make().disabled).toBe(false), S2);
+      fireEvent.click(make());
+      await waitFor(() => expect(onComplete).toHaveBeenCalledTimes(1), S2);
+      expect(sent[1]).toContain("555.jpg");
+      expect(sent[1]).not.toContain("friend.jpg");
     });
 
     it("a made Overhype does not come back, and another unfinished on the same fact does", async () => {
