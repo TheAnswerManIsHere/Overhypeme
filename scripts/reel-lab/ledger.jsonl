@@ -147,3 +147,6 @@
 {"take":"g1-muse2-t3-jolt#1","state":"done","at":"2026-12-25T06:24:10.258Z","billedUsd":0.48}
 {"take":"g2-flux31-t2#1","state":"done","at":"2026-12-25T06:24:10.304Z","billedUsd":0.78,"note":"came back after David stopped the FLUX work; not shown"}
 {"take":"g5-flux31-t2#1","state":"done","at":"2026-12-25T06:24:40.484Z","billedUsd":0.975,"note":"came back after David stopped the FLUX work; the cancel was too late; not shown"}
+{"take":"g1-muse2-t4-action#1","clip":"g1-muse2-t4-action","state":"held","at":"2026-12-25T06:55:27.318Z","endpoint":"meta/muse-video-2/reference-to-video","promptHash":"31f468648ae4","seed":"this engine takes no seed","rewriter":"this engine offers no setting","settings":{"aspect_ratio":"16:9","duration":12,"resolution":"720p"},"estimateUsd":0.48,"ceilingUsd":0.53}
+{"take":"g1-muse2-t4-action#1","state":"sent","at":"2026-12-25T06:55:44.095Z","requestId":"01a2abfb-dff7-7871-a850-bcac84f082b4"}
+{"take":"g1-muse2-t4-action#1","state":"done","at":"2026-12-25T06:56:51.687Z","billedUsd":0.48}

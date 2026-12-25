@@ -74,6 +74,16 @@ rewritten briefs and why each changed; `compare <clips folder> <new folder>`
 builds the page that sets Muse's clips side by side with their prompts.
 `tuning-one/` holds the beats and times of the clips sent after round one.
 
+## David's direction for the prompts (2026-12-24)
+
+The facts are "clips from incredible action movies turned up to 11". The first
+test clips were too tame: no music, locked cameras, ordinary bodies. What he
+directs: the setting in broad strokes, the three beats in words with no
+timestamps, what every character and animal does in each beat, what is
+exaggerated beyond normal, the sound and the music, and the camera's moves. An
+AI suggests; he edits. `TURNED_UP` in `tuned.mjs` is the first clip made that
+way.
+
 ## What we learned about prompting Muse
 
 Each line rests on clips David scored, one take each, so it is a strong hint and
