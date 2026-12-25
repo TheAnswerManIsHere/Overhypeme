@@ -160,18 +160,6 @@
         {
           "file": "artifacts/overhype-me/e2e/acceptance/aiSpendAlert.spec.ts",
           "title": "an admin's own account has no warning, no stop and no place on the list"
-        },
-        {
-          "file": "artifacts/overhype-me/e2e/acceptance/aiSpendAlert.spec.ts",
-          "title": "a member's 20 Max its a month are counted down in front of them, the 20th is taken and a 21st is refused"
-        },
-        {
-          "file": "artifacts/overhype-me/e2e/acceptance/aiSpendAlert.spec.ts",
-          "title": "20 photos a day are taken from a free account and 200 from a Legendary one, and not one more"
-        },
-        {
-          "file": "artifacts/overhype-me/e2e/acceptance/aiSpendAlert.spec.ts",
-          "title": "the member sheet's other billing controls each still work, and an admin's own spending is on no list"
         }
       ]
     },

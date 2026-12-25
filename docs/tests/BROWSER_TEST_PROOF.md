@@ -1369,7 +1369,7 @@ Noticed by nothing, before or after: the `sm` layouts judged by width alone on a
 short screen; and a clicking wheel not recognised by its first event, which
 changes nothing a reader meets, since the next check recognises it.
 
-### Locked: AI spend, `acceptance/aiSpendAlert` (2026-12-24): 21 tests became 24
+### Locked: AI spend, `acceptance/aiSpendAlert` (2026-12-24): 21 tests, all kept
 
 70 faults, one at a time, each against the tests that could notice it. In CI
 the file takes 641 seconds of test time before this change.
@@ -1415,21 +1415,16 @@ proof that members can sign in during maintenance and beside a stopped account.
 A resume that turned the read-only switch off in the database alone would show
 only after the server's 30-second copy expires, which no test waits for.
 
-**Three tests added for MNC-5** (David, 2026-12-24, Q3: 1), beside the two it had,
-which stay as they were. Those passed with a Max it limit of 200, daily or never
-enforced (they look for the digits "20"); a limit of 5 photos a day; the Legendary
-limit of 200 photos, never read; the member sheet's other billing controls broken,
-one button being there being enough; and an admin on the Costs page's list.
+**Not repaired.** These tests are as they were. David, 2026-12-24: one more try at
+MNC-5 (Q3: 1), none at PI-6 (Q5: 2). The try was refused too: three tests beside the
+old ones, commit 444359b5, noticed a 21st Max it taken, a limit of 5 photos and an
+admin on the list, but would pass a daily photo limit that renews after a week.
 
-| Test | What it notices |
-|---|---|
-| 20 Max its a month | the count not said, or wrong; the 20th refused; a 21st taken |
-| 20 and 200 photos a day | either limit lower or higher |
-| The billing controls, and an admin on no list | a grant, a revoke, the test-purchase switch or the re-check that does nothing or is not kept; an admin listed |
-
-"End this record" is not tried: it needs a Stripe account, and this stack has none.
-
-**Not repaired: PI-6** (David, 2026-12-24, Q5: 2). It spends $10.50, so it still passes with a stop that comes only above
+- **MNC-5** still passes with a Max it limit of 200, daily or never enforced (it
+  looks for the digits "20"); a limit of 5 photos a day; the Legendary limit of
+  200 photos, never read; the member sheet's other billing controls, where one
+  button being there is enough; and an admin's place on the Costs page's list.
+- **PI-6** spends $10.50, so it still passes with a stop that comes only above
   $10, or already at $5; and it never tries a new picture from a photo already
   checked. A version that noticed all three was refused three times, each time
   for something else the old sequence noticed and the new one did not.
