@@ -1,0 +1,42 @@
+{
+  "gag": "g2",
+  "account": "One continuous live-action shot, no cuts, real time, about 8 seconds. Daytime entrance of an American office tower: a tall round glass drum with a four-winged revolving door on a central steel post, marble lobby behind with a reception desk, a tall stack of papers and a receptionist in a white shirt. Alex (the woman from the single reference photo, dark green coat over office clothes) is inside the lobby. The camera starts outside on the street, holding still with the whole door in frame.\n\n0-2.5 s: Seen through the door glass, Alex strides straight toward the door and camera, face well lit, coat swinging, and winds one arm back.\n\n2.5-5.5 s: She slams the nearest wing with a flat palm, whole body behind it. The wing tears off the post, stays upright and whole, hurtles round the inside of the curved drum into the second wing; that one tears off into the third, and the third into the fourth. Three huge impacts in turn shake the steel frame; no glass breaks. The gust lifts the papers off the desk and the receptionist ducks.\n\n5.5-8 s: All four wings lean stacked flat at one side of the drum, unbroken and ringing. The bare post stands in the wide-open doorway. Alex dusts her palms together and walks out past the post toward the camera, which now glides slowly backward ahead of her. It ends on her waist-up with the wrecked door behind and the receptionist rising from behind the desk as papers rain down.\n\nSound: three big glass-and-metal bangs in an even rhythm, a low metallic ringing after the last, papers fluttering, city street noise. Nobody speaks, no voice-over, no music, no text.\n\nUnclear: How detached wings travel round the drum and end up in one flat stack is hard to picture; it could be a domino sweep or loose flying panels.\nUnclear: Alex's own palm strike could be heard as a fourth bang in addition to the three wing-on-wing impacts.",
+  "marks": [
+    {
+      "statement": "The revolving door has exactly four glass wings at the start",
+      "mark": "yes"
+    },
+    {
+      "statement": "Alex's face is towards the camera for most of the clip",
+      "mark": "yes"
+    },
+    {
+      "statement": "Alex hits one wing with an open hand",
+      "mark": "yes"
+    },
+    {
+      "statement": "The wings come off the post one after another, each set off by the one before",
+      "mark": "yes"
+    },
+    {
+      "statement": "Three separate bangs are heard",
+      "mark": "yes"
+    },
+    {
+      "statement": "At the end the wings are stacked flat together and the post is bare",
+      "mark": "yes"
+    },
+    {
+      "statement": "The glass does not shatter",
+      "mark": "yes"
+    },
+    {
+      "statement": "Papers fly and the receptionist ducks, then rises",
+      "mark": "yes"
+    },
+    {
+      "statement": "Alex walks out through the open doorway towards the camera",
+      "mark": "yes"
+    }
+  ]
+}

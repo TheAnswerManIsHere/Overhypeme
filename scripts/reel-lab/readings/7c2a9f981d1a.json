@@ -1,0 +1,30 @@
+{
+  "gag": "g6",
+  "account": "Three shots with hard cuts at 2 s and 6 s, live action, real time, about 10 seconds. A sunny outdoor public pool with pale blue tiles, a lifeguard in red shorts on a high white chair with a whistle held in the lips. Alex (the man from the photo) wears plain blue swim shorts.\n\nShot 1, wide poolside with the chair in view: Alex jumps feet first off the edge into the deep end, with one splash.\n\nShot 2, underwater side view: Alex, full figure, strolls left to right along the tiled pool floor, completely dry, wrapped in a thin skin of air that follows his outline head to toe, about an inch off skin, hair and shorts, its surface shining like glass. It is not a round bubble. The camera glides alongside at walking pace.\n\nShot 3, medium poolside view of the ladder at water level with the lifeguard in the chair close behind: Alex climbs up out of the water facing the camera in one smooth movement. The water parts round his head and slides off without touching; dry fluffy hair, then dry shoulders, chest and shorts, not a drop on him. He steps onto the deck. The whistle falls from the lifeguard's open mouth and clicks on the poolside.\n\nSound: a splash, a muffled underwater hush during the walk, the small click of the whistle. Nobody speaks, no voice-over, no music, no text.\n\nUnclear: The splash and jump show water hitting him, but it is not said whether the air shell already exists on the way in.\nUnclear: The whistle is held between the lips and then drops from the open mouth, with no cord mentioned, and a high chair might put it onto the chair or the deck.",
+  "marks": [
+    {
+      "statement": "Alex jumps into the pool",
+      "mark": "yes"
+    },
+    {
+      "statement": "Underwater, Alex walks along the pool floor",
+      "mark": "yes"
+    },
+    {
+      "statement": "A thin layer of air is visible between the water and Alex's body all the way round",
+      "mark": "yes"
+    },
+    {
+      "statement": "Alex is seen coming up through the surface of the water",
+      "mark": "yes"
+    },
+    {
+      "statement": "Alex's hair and skin are dry as they come out of the water",
+      "mark": "yes"
+    },
+    {
+      "statement": "The whistle falls out of the lifeguard's mouth",
+      "mark": "yes"
+    }
+  ]
+}

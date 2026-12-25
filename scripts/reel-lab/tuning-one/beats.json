@@ -1,0 +1,64 @@
+{
+ "g1-flux31": {
+  "by": "eye",
+  "proof": 1.9,
+  "reaction": 9.3
+ },
+ "g5-flux31": {
+  "by": "eye",
+  "proof": 2.6,
+  "reaction": 6.6,
+  "speech": 4.12
+ },
+ "g1-muse2-t2": {
+  "by": "eye",
+  "proof": 1.9,
+  "reaction": 8.4
+ },
+ "g2-muse2-t2": {
+  "by": "eye",
+  "proof": 2.5,
+  "reaction": 4.2
+ },
+ "g2-muse2-t2-oneface": {
+  "by": "eye",
+  "proof": 2.3,
+  "reaction": 4.5
+ },
+ "g3-muse2-t2": {
+  "by": "eye",
+  "proof": 1.6,
+  "reaction": 5.54
+ },
+ "g4-muse2-t2": {
+  "by": "eye",
+  "proof": 2.04,
+  "reaction": 5.5
+ },
+ "g5-muse2-t2": {
+  "by": "eye",
+  "proof": 2.46,
+  "reaction": 7.6,
+  "speech": 4.24
+ },
+ "g6-muse2-t2": {
+  "by": "eye",
+  "proof": 1.96,
+  "reaction": 6.0
+ },
+ "g7-muse2-t2": {
+  "by": "eye",
+  "proof": 2.04,
+  "reaction": 5.5
+ },
+ "g7-muse2-t2-oneface": {
+  "by": "eye",
+  "proof": 1.96,
+  "reaction": 5.5
+ },
+ "g8a-muse2-t2": {
+  "by": "eye",
+  "proof": 2.1,
+  "reaction": 5.6
+ }
+}

@@ -65,3 +65,12 @@ clip as it arrived, `speech` only where the star has a line.
 how long each clip took to come back, and the key to the letters. **Do not open or
 quote `key.json` to David before he has scored the page.** The money is in
 `ledger.jsonl`.
+
+## Tuning Muse
+
+David picked Muse Video 2 on 2026-12-24: the cheapest and the fastest, and level
+with the best on his scores. `tuned.mjs` holds the rewritten briefs and why each
+changed; `compare <clips folder> <new folder>` builds a page that sets them beside
+the first ones, named. FLUX 3.1 was sent two of the first prompts word for word,
+and gets the tuned ones once Muse's are settled. `tuning-one/` holds the beats and
+times of that batch.
