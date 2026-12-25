@@ -6,7 +6,7 @@ import { useEffect, useRef } from "react";
 import { ImagePlus } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useUploadModeration } from "@/components/meme-builder/hooks/useUploadModeration";
-import { UPLOAD_ERROR_COPY } from "@/components/meme-builder/copy";
+import { uploadErrorCopy } from "@/components/meme-builder/copy";
 import { LimitOffer } from "@/components/upgrade/LimitOffer";
 import { RefusedPhotoRetry } from "@/components/upgrade/RefusedPhotoRetry";
 import { useRefusedPhoto } from "@/hooks/use-refused-photo";
@@ -59,7 +59,7 @@ export function AddPhotoTile() {
         </PausedWhenReadOnly>
       )}
       {status === "error" && error && (
-        <p className="text-xs text-destructive" role="alert" data-testid="library-add-photo-error">{UPLOAD_ERROR_COPY[error]}</p>
+        <p className="text-xs text-destructive" role="alert" data-testid="library-add-photo-error">{uploadErrorCopy(error, failure)}</p>
       )}
       {status === "error" && <LimitOffer failure={failure} className="justify-center text-xs" />}
       {!busy && <RefusedPhotoRetry photo={waiting} onRetry={(p) => void add(p.file)} className="justify-center text-xs" />}
