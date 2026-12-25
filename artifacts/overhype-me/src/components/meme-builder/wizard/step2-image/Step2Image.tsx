@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useLocation } from "wouter";
 import type { AspectRatio, MemeTextOptions, MyImageSource, ViewerContext } from "../../types";
 import {
   UnifiedUpgradeModal,
@@ -73,7 +72,7 @@ interface SaveMemeResponse {
  *   - aspect ratio, framing drag
  *   - name/pronouns inline fields
  *   - the collapsible panels (adjust text, advanced)
- *   - "Make my meme" save flow (saved directly)
+ *   - "Make my Overhype" save flow (saved directly)
  *
  * Live re-renders flow directly into `LockedPreview` — `LivePreview` coalesces
  * rapid prop changes via `requestAnimationFrame` so the canvas stays at 60fps
@@ -93,7 +92,6 @@ export function Step2Image({
   onRequestSignup,
   onClose,
 }: Props) {
-  const [, navigate] = useLocation();
   // The tier comes from the live auth state on every render (the builder's
   // host passes `roleToIdentity(role)`), and the builder mounts only once auth
   // has resolved, so "unregistered" here means signed out now, including a
@@ -119,7 +117,7 @@ export function Step2Image({
   );
   // The caption the builder opened with: the wizard state's name/pronouns
   // (seeded from `initialName`/`initialPronouns`, which callers wire up from
-  // the identity, or restored from a draft or an Overhype's hand-off) over
+  // the identity, or restored from a draft or an AI Image) over
   // viewerContext, which carries only a signed-in account's.
   const [opened] = useState(() => ({
     name: state.name ?? viewerContext.name ?? "",
@@ -158,7 +156,7 @@ export function Step2Image({
   const [aiPicture, setAiPicture] = useState<{ aiImageId: number; imageUrl: string } | null>(
     state.source?.kind === "ai-picture" ? { aiImageId: state.source.aiImageId, imageUrl: state.source.imageUrl } : null,
   );
-  // A builder opened on an Overhype ("Turn this into a meme") opens on that tab.
+  // A builder opened on an AI Image opens on that tab.
   const [pickerTab, setPickerTab] = useState<"photos" | "overhypes">(state.pickerTab ?? (state.source?.kind === "ai-picture" ? "overhypes" : "photos"));
   const [photoTab, setPhotoTab] = useState(state.photoTab ?? "library");
   const [saveError, setSaveError] = useState<string | null>(null);
@@ -200,7 +198,7 @@ export function Step2Image({
 
   // Background URL for the live preview. An Overhype is drawn here from its
   // unmarked picture, served to its owner only, like a photo; the marks are
-  // drawn into the file only when Make my meme saves it (Issue #1399).
+  // drawn into the file only when Make my Overhype saves it (Issue #1399).
   // `aiPicture.imageUrl`, the marked copy, stays the picker's thumbnail.
   const backgroundUrl = useMemo(() => {
     if (aiPicture) return `/api/memes/ai-picture/${aiPicture.aiImageId}/original?factId=${encodeURIComponent(String(factId))}`;
@@ -318,7 +316,6 @@ export function Step2Image({
         memeId: String(body.memeId),
         permalinkUrl: body.permalinkUrl,
       });
-      navigate(body.permalinkUrl);
     } catch (err) {
       setSaving(false);
       setSaveError(saveFailureText(err));
@@ -374,7 +371,7 @@ export function Step2Image({
       </section>
 
       {/* The picker's two tabs (plan PLAN_PHASE7_OVERHYPES.md §8): your
-          photos, or the Overhypes you made of this fact. */}
+          photos, or the AI Images you made of this fact. */}
       <div role="tablist" onKeyDown={rovingKeys} aria-label="Background" className="flex gap-1 rounded-xl border border-border/60 bg-secondary p-1">
         {(["photos", "overhypes"] as const).map((t) => (
           <button
@@ -387,7 +384,7 @@ export function Step2Image({
             className={`h-9 flex-1 rounded-[10px] font-display text-xs font-bold uppercase tracking-widest ${pickerTab === t ? "border border-border/40 bg-card text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"}`}
             data-testid={`picker-tab-${t}`}
           >
-            {t === "photos" ? "Photos" : "Overhypes"}
+            {t === "photos" ? "Photos" : "AI Images"}
           </button>
         ))}
       </div>
@@ -464,9 +461,9 @@ export function Step2Image({
     </>
   );
 
-  // Why Make my meme cannot be pressed, in one line beside it (walk item W5).
-  const reason = !sourceSelected ? "Choose a photo to make your meme."
-    : captionNameMissing ? "Give their name to make the meme."
+  // Why Make my Overhype cannot be pressed, in one line beside it (walk item W5).
+  const reason = !sourceSelected ? "Choose a photo to make your Overhype."
+    : captionNameMissing ? "Give their name to make the Overhype."
     : captionFontStatus === "loading" ? <BusyLabel>Loading this caption style…</BusyLabel>
     : captionFontStatus === "failed" ? "This caption style didn't load. Try again, or pick another under Advanced options."
     : null;
@@ -477,8 +474,8 @@ export function Step2Image({
   return (
     <>
       <MakingShell
-        title="Build your meme"
-        closeLabel="Close meme builder"
+        title="Build your Overhype"
+        closeLabel="Close Overhype builder"
         onClose={onClose}
         signedIn={signedIn}
         testId="meme-builder-wizard"
@@ -486,7 +483,7 @@ export function Step2Image({
         reportTestId="wizard-report-bug"
         preview={preview}
         wide={wide}
-        foot={<MakeBar label="Make my meme" onPress={() => void handleMakeMyMeme()} reason={reason} busy={saving && <BusyLabel>Working…</BusyLabel>} />}
+        foot={<MakeBar label="Make my Overhype" onPress={() => void handleMakeMyMeme()} reason={reason} busy={saving && <BusyLabel>Working…</BusyLabel>} />}
       >
         {controls}
       </MakingShell>

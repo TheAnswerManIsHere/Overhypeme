@@ -1,14 +1,14 @@
 /**
  * The meme builder's state: the reducer the builder mirrors its choices into,
  * kept as the member's draft on every change (`wizardStorage.ts`), and opened
- * from that draft, or once from the Overhype handed to it.
+ * from that draft, or on the AI Image its address names.
  */
 
 import { useCallback, useEffect, useReducer, useRef, useState } from "react";
 import { registerWork } from "@/lib/leavingWork";
 import { finishDraft, openDraft, readDraft, saveDraft } from "@/lib/makingDrafts";
 import { FRIEND_PRONOUNS_DEFAULT } from "@/lib/pronouns";
-import { clearPictureHandoff, isMemeWork, readPictureHandoff, type MemeDraft, type PictureHandoff } from "./wizardStorage";
+import { isMemeWork, type MemeDraft, type OpeningPicture } from "./wizardStorage";
 
 export interface WizardRuntimeState extends MemeDraft {
   /** The caption's name and pronouns, as drawn: worked out from who it is about, so never kept. */
@@ -23,20 +23,19 @@ function reducer(state: WizardRuntimeState, action: WizardAction): WizardRuntime
 }
 
 /**
- * "Turn this into a meme" opens a fresh builder with the Overhype as its
- * background, in its shape and with the name it was drawn with (plan
- * PLAN_PHASE7_OVERHYPES.md §7). A picture made before its caption was recorded
- * leaves the caption as it is.
+ * A builder opened on an AI Image starts fresh, with it as the background, in
+ * its shape and with the name it was drawn with (plan PLAN_ONE_BUILDER.md). A
+ * picture made before its caption was recorded leaves the caption as it is.
  */
-export function applyPictureHandoff(state: WizardRuntimeState, handoff: PictureHandoff): WizardRuntimeState {
+function openedOn(state: WizardRuntimeState, picture: OpeningPicture): WizardRuntimeState {
   const next: WizardRuntimeState = {
     ...state,
-    source: { kind: "ai-picture", aiImageId: handoff.aiImageId, imageUrl: handoff.imageUrl },
-    aspectRatio: handoff.aspectRatio,
+    source: { kind: "ai-picture", aiImageId: picture.aiImageId, imageUrl: picture.imageUrl },
+    aspectRatio: picture.aspectRatio,
   };
-  if (handoff.caption) {
-    next.name = handoff.caption.name;
-    if (handoff.caption.pronouns) next.pronouns = handoff.caption.pronouns;
+  if (picture.caption) {
+    next.name = picture.caption.name;
+    if (picture.caption.pronouns) next.pronouns = picture.caption.pronouns;
   }
   return next;
 }
@@ -64,6 +63,10 @@ export interface UseWizardStateArgs {
   userId?: string;
   initialName?: string;
   initialPronouns?: string;
+  /** The AI Image to open on, over any draft kept. */
+  picture?: OpeningPicture;
+  /** That picture is now part of a kept draft, so a reload no longer needs its address. */
+  onPictureKept?: () => void;
 }
 
 export interface UseWizardStateReturn {
@@ -77,14 +80,13 @@ export interface UseWizardStateReturn {
   restored: boolean;
 }
 
-export function useWizardState({ factId, userId, initialName, initialPronouns }: UseWizardStateArgs): UseWizardStateReturn {
+export function useWizardState({ factId, userId, initialName, initialPronouns, picture, onPictureKept }: UseWizardStateArgs): UseWizardStateReturn {
   // Read on the first render, not in an effect: the builder reads its state
   // once, as it mounts. Nothing is removed here, since this can run twice.
   const [begun] = useState(() => {
     const base: WizardRuntimeState = { ...(initialName ? { name: initialName } : {}), ...(initialPronouns ? { pronouns: initialPronouns } : {}) };
-    // A meme started from an Overhype is work of its own; another left unfinished on this fact stays as it was.
-    const handoff = readPictureHandoff(factId);
-    if (handoff) return { id: null, borrowed: null, state: applyPictureHandoff(base, handoff), restored: false };
+    // One started from an AI Image is work of its own; another left unfinished on this fact stays as it was.
+    if (picture) return { id: null, borrowed: null, state: openedOn(base, picture), restored: false };
     const kept = userId ? openDraft<MemeDraft>("meme", userId, factId) : null;
     return { id: kept?.id ?? null, borrowed: kept && !kept.own ? choicesOf(kept.data) : null, state: { ...base, ...kept?.data }, restored: kept !== null };
   });
@@ -118,13 +120,15 @@ export function useWizardState({ factId, userId, initialName, initialPronouns }:
     return true;
   }, [userId, factId]);
   const asKept = JSON.stringify(draftOf(state));
-  useEffect(() => { keep(); }, [asKept, keep]);
+  // The address goes only once the work is really kept: where this browser refuses to keep it, a reload still opens the picture.
+  const pictureKept = useRef(onPictureKept);
+  pictureKept.current = onPictureKept;
+  useEffect(() => {
+    if (!keep() || draftId.current === null) return;
+    pictureKept.current?.();
+  }, [asKept, keep]);
   // Saved again as the member leaves for Pricing, which asks first if this browser refused.
   useEffect(() => registerWork(() => keep(true)), [keep]);
-
-  // The hand-off is used once: the draft kept above now holds what it carried,
-  // so a reload restores it as it stands.
-  useEffect(() => { clearPictureHandoff(factId); }, [factId]);
 
   const sending = useCallback(() => {
     const id = draftId.current;

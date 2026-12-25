@@ -30,7 +30,7 @@ describe("limitOfferFor", () => {
 
 describe("LimitOffer", () => {
   it.each([
-    [memeCap(30), /save up to 200 memes a day/i, /save more memes today/i],
+    [memeCap(30), /save up to 200 Overhypes a day/i, /save more Overhypes today/i],
     [uploadCap(20), /upload up to 200 photos a day/i, /upload more photos today/i],
   ])("names the limit and its button opens the matching offer", (failure, line, headline) => {
     render(<LimitOffer failure={failure} />);

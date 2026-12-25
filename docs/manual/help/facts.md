@@ -13,7 +13,7 @@ Changing the name only changes how facts look to you. Nobody else sees the name 
 
 ## What's the difference between Overhype me and Make a meme?
 
-**Overhype me** draws a picture of you, a friend or your pet acting out the fact, and uses Hypium. **Make a meme** puts the fact as a caption over your own photo or an Overhype you already made.
+**Overhype me** draws a picture of you, a friend or your pet acting out the fact, and uses Hypium. **Make a meme** puts the fact as a caption over your own photo or an AI Image you already made.
 
 See [Overhypes](overhypes.md) and [Making memes](making-memes.md) for each step.
 

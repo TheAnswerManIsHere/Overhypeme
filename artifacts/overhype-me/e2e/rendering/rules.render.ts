@@ -63,7 +63,7 @@ const MUST_FAIL: Fixture[] = [
   },
   {
     name: "a pane whose last control stays under a fixed footer",
-    body: `<div style="height:100vh;overflow:auto"><div style="height:150vh"></div><button id="last">Make my meme</button></div>
+    body: `<div style="height:100vh;overflow:auto"><div style="height:150vh"></div><button id="last">Make my Overhype</button></div>
       <div style="position:fixed;left:0;right:0;bottom:0;height:80px;background:#222"></div>`,
     spec: { keys: [byId("last")] }, expect: ["R5"],
   },
@@ -123,19 +123,19 @@ const MUST_PASS: Fixture[] = [
   },
   {
     name: "a pane scrolling on its own, its last control clear of the fixed footer",
-    body: `<div style="height:100vh;overflow:auto;padding-bottom:120px"><div style="height:150vh"></div><button id="last">Make my meme</button></div>
+    body: `<div style="height:100vh;overflow:auto;padding-bottom:120px"><div style="height:150vh"></div><button id="last">Make my Overhype</button></div>
       <div style="position:fixed;left:0;right:0;bottom:0;height:80px;background:#222"></div>`,
     spec: { keys: [byId("last")] }, expect: [],
   },
   {
     name: "a scrolling pane's controls passing under its fixed action bar",
     body: `<div style="height:100vh;overflow:auto;padding-bottom:120px">${Array.from({ length: 30 }, (_, i) => `<button style="display:block;width:100%;margin:8px 0">Option ${i}</button>`).join("")}</div>
-      <div style="position:fixed;left:0;right:0;bottom:0;height:80px;background:#222"><button id="act" style="width:100%">Make my meme</button></div>`,
+      <div style="position:fixed;left:0;right:0;bottom:0;height:80px;background:#222"><button id="act" style="width:100%">Make my Overhype</button></div>`,
     spec: { keys: [byId("act", "action", "control", true)] }, expect: [],
   },
   {
     name: "a visually-hidden heading beside the visible one",
-    body: `<h1 class="sr-only">${LONG}</h1><h2 id="v">Build your meme</h2>`,
+    body: `<h1 class="sr-only">${LONG}</h1><h2 id="v">Build your Overhype</h2>`,
     spec: { keys: [byId("v", "visible heading", "block", true)] }, expect: [],
   },
   {

@@ -102,7 +102,7 @@ test.describe("The Layout choice (plan PLAN_LAYOUT_STEP.md)", () => {
   test("the row keeps equal areas, true proportions and aligned radios, with nothing clipped, in the builder on a computer and two phones and on the Overhype page on the smallest", async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto(`/facts/${FACT_ID}/meme`);
-    await expect(page.getByRole("button", { name: "Make my meme" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Make my Overhype" })).toBeVisible();
     const group = page.getByRole("radiogroup", { name: "Layout" });
     const heights: number[] = [];
     for (const [vp, layout] of [[{ width: 1440, height: 900 }, "wide"], [{ width: 390, height: 844 }, "stacked"], [{ width: 320, height: 568 }, "stacked"]] as const) {
@@ -184,7 +184,7 @@ test.describe("The Layout choice (plan PLAN_LAYOUT_STEP.md)", () => {
     await expect.poll(async () => (await kept()).aspectRatio).toBe("square");
     expect(await x()).toBe(0);
 
-    const canvas = page.locator('canvas[aria-label="Meme preview"]');
+    const canvas = page.locator('canvas[aria-label="Overhype preview"]');
     const pixels = () => canvas.evaluate((c: HTMLCanvasElement) => c.toDataURL());
     const before = await pixels();
     const b = await box(canvas);

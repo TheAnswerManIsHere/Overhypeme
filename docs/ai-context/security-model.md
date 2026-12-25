@@ -279,8 +279,11 @@ traps in [`known-failure-patterns.md`](./known-failure-patterns.md)).
   to everyone, owner included. Its image is publicly edge-cached only while
   public; otherwise `no-store`. The owner-only `GET /memes/ai-user/image` is
   unchanged and is never widened for this. Every delivered picture starts
-  private (`user_ai_images.is_public` default false, migration 0177), and only
-  its owner switches it, private needing `meme_private_visibility`.
+  private (`user_ai_images.is_public` default false, migration 0177), whatever the
+  drawing request asked and whatever the member's tier (plan
+  `docs/plans/PLAN_ONE_BUILDER.md`), and saving a public Overhype made from it
+  does not publish it. Only its owner switches it; publishing is open to every
+  member, and making it private again needs `meme_private_visibility`.
 - **A screen-size copy has no access decision of its own** (Issue #2017; plan
   `docs/plans/PLAN_SCREEN_SIZE_COPIES.md`). A sized request (`?size=` on
   `/storage/objects/*` and the admin member-content image) runs the route's

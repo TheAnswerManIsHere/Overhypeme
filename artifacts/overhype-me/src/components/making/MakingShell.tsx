@@ -79,7 +79,7 @@ export function MakingShell({ title, closeLabel, onClose, signedIn, testId, clos
         // A notice over the button takes room at the page's end too.
         className={cn("flex-1 px-4 pb-[calc(1.5rem+var(--floor-notices-h,0px))] pt-4", column)}
         role={wide ? "complementary" : undefined}
-        aria-label={wide ? "Meme options" : undefined}
+        aria-label={wide ? "Overhype options" : undefined}
         data-testid={wide ? "builder-controls-column" : undefined}
       >
         <div className={cn("mx-auto", preview ? "max-w-md space-y-4" : "max-w-2xl space-y-6")}>{children}</div>

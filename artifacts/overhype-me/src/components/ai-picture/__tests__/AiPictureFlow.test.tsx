@@ -5,8 +5,8 @@
 // one gag; Who are we Overhyping? asks Someone Else's name and pronouns, takes
 // a new friend's photo and the confirmation that matches it (plan
 // PLAN_OVERHYPE_WHO.md); the drawing screen counts from the attempt; the
-// Overhype has a visibility; a lost response is retried as the same request;
-// a finished Overhype opens its own page.
+// request says nothing about visibility; a lost response is retried as the same
+// request; a finished picture is handed on.
 import { describe, it, expect, vi, afterEach, beforeEach } from "vitest";
 import { act, render, screen, fireEvent, waitFor, cleanup } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -86,7 +86,7 @@ function renderFlow(props: Partial<AiPictureFlowProps> = {}) {
   render(
     <QueryClientProvider client={client}>
       <AiPictureFlow factId="3" factText="{NAME} lifts cars." memberName="Alex" memberPronouns="she/her" signedIn verified
-        initialGagId={null} canSetPrivate={false} drawable onMakeMeme={onMakeMeme} onBack={onBack} onFinished={onFinished} {...props} />
+        initialGagId={null} drawable onMakeMeme={onMakeMeme} onBack={onBack} onFinished={onFinished} {...props} />
     </QueryClientProvider>,
   );
   return { onBack, onFinished, onMakeMeme, client };
@@ -411,20 +411,6 @@ describe("the Overhype page", () => {
     expect(sent()[0]).toMatchObject({ uploadKey: "/objects/uploads/mary.jpg", subject: { kind: "someone", name: "Mary Jane", consent: "person", consentVersion: TICK.version } });
   });
 
-  it("a locked Private sells keeping Overhypes private, never memes, and its help names Overhypes (David, 2026-12-11)", async () => {
-    stub((url) => (url === "/api/facts/3/member-pictures" ? [202, { picture: picture("queued"), credits: 1 }] : undefined));
-    renderFlow();
-    await ready();
-    // The "?" first: the open modal hides the page from the accessibility tree.
-    expect(screen.getAllByRole("button", { name: /help: who can see your overhype/i })).toHaveLength(1);
-    expect(screen.queryByRole("button", { name: /help: who can see your meme/i })).toBeNull();
-    fireEvent.click(screen.getByTestId("meme-visibility-private"));
-    await screen.findByTestId("unified-upgrade-modal");
-    const headline = screen.getByRole("heading").textContent ?? "";
-    expect(headline).toMatch(/go legendary to keep overhypes private/i);
-    expect(headline).not.toMatch(/\bmemes?\b/i);
-  });
-
   it("the watermark's lock offers Overhypes without it, never memes (Phase 17, increment 5)", async () => {
     stub(() => undefined);
     renderFlow();
@@ -575,7 +561,7 @@ describe("the Overhype page", () => {
     stub((url) => (url === "/api/member-pictures" ? { pictures: [followed, other], credits: 1 } : url === "/api/member-pictures/5" ? { picture: followed, credits: 1 } : undefined));
     const { client } = renderFlow();
     const row = await screen.findByTestId("ai-picture-other-drawing", {}, S);
-    expect(row.textContent).toContain("Drawing your Overhype…");
+    expect(row.textContent).toContain("Drawing your AI Image…");
     expect(row.querySelector("svg.animate-spin")).not.toBeNull();
     for (const status of ["done", "failed"] as const) {
       other = picture(status, { attemptId: 6 });
@@ -583,7 +569,7 @@ describe("the Overhype page", () => {
       await waitFor(() => expect(screen.getByTestId("ai-picture-other-drawing").textContent).not.toContain("Drawing"), S);
       expect(screen.getByTestId("ai-picture-other-drawing").querySelector("svg.animate-spin")).toBeNull();
     }
-    expect(screen.getByTestId("ai-picture-other-drawing").textContent).toContain("This Overhype couldn't be made.");
+    expect(screen.getByTestId("ai-picture-other-drawing").textContent).toContain("This AI Image couldn't be made.");
   });
 
   it("elapsed time is the server's, never the device's: a device clock far ahead claims no long wait", async () => {
@@ -657,24 +643,14 @@ describe("the Overhype page", () => {
     expect([again.getAttribute("data-animation"), again.getAttribute("data-phrase-set")]).toEqual(seen);
   });
 
-  it("is public by default; private needs the entitlement", async () => {
+  it("asks nothing about who can see it, on the page or in the request: a new AI Image is its maker's alone (Q6: 1)", async () => {
     stub((url) => (url === "/api/facts/3/member-pictures" ? [202, { picture: picture("queued"), credits: 1 }] : undefined));
-    renderFlow({ canSetPrivate: true });
+    renderFlow();
     await ready();
-    expect(screen.getByRole("group", { name: "Who can see this Overhype" })).toBeTruthy();
-    fireEvent.click(screen.getByText("Private"));
+    expect(screen.queryByTestId("meme-visibility")).toBeNull();
     fireEvent.click(confirm());
     await waitFor(() => expect(sent()).toHaveLength(1), S);
-    expect(sent()[0]!.isPublic).toBe(false);
-  });
-
-  it("without the entitlement the request is public", async () => {
-    stub((url) => (url === "/api/facts/3/member-pictures" ? [202, { picture: picture("queued"), credits: 1 }] : undefined));
-    renderFlow({ canSetPrivate: false });
-    await ready();
-    fireEvent.click(confirm());
-    await waitFor(() => expect(sent()).toHaveLength(1), S);
-    expect(sent()[0]!.isPublic).toBe(true);
+    expect(sent()[0]).not.toHaveProperty("isPublic");
   });
 
   it("a lost response is retried with the same request id, so it cannot spend twice", async () => {
@@ -702,7 +678,7 @@ describe("the Overhype page", () => {
     expect(sent()).toHaveLength(0);
   });
 
-  it("a finished Overhype opens its own page", async () => {
+  it("a finished picture is handed on, with its own address", async () => {
     stub((url) => {
       if (url === "/api/facts/3/member-pictures") return [202, { picture: picture("queued"), credits: 1 }];
       if (url === "/api/member-pictures/5") return { picture: picture("done", { aiImageId: 70, imageUrl: "/img/70", slug: "abc123" }), credits: 1 };
@@ -731,12 +707,12 @@ describe("the Overhype page", () => {
     let answer: Reply = [500, {}];
     stub((url) => (url === "/api/member-pictures/5" ? answer : undefined));
     const { onBack } = renderFlow({ initialAttemptId: 5 });
-    expect(screen.getByTestId("ai-picture-following").textContent).toMatch(/checking on this overhype/i);
+    expect(screen.getByTestId("ai-picture-following").textContent).toMatch(/checking on this AI Image/i);
     await waitFor(() => expect(screen.getByTestId("ai-picture-following").textContent).toMatch(/trying again/i), S);
     expect(screen.queryByTestId("ai-picture-confirm")).toBeNull();
     expect(screen.queryByTestId("ai-picture-who")).toBeNull();
     answer = [404, {}];
-    await waitFor(() => expect(screen.getByRole("alert").textContent).toMatch(/can't find this overhype/i), { timeout: 8000 });
+    await waitFor(() => expect(screen.getByRole("alert").textContent).toMatch(/can't find this AI Image/i), { timeout: 8000 });
     expect(screen.queryByTestId("ai-picture-confirm")).toBeNull();
     fireEvent.click(screen.getByTestId("ai-picture-back"));
     expect(onBack).toHaveBeenCalled();
@@ -879,15 +855,15 @@ describe("the Overhype page says what will happen (plan PLAN_OVERHYPE_GUIDANCE.m
     const firstStep = screen.getAllByTestId("ai-picture-step")[0]!;
     expect(how.compareDocumentPosition(firstStep) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(how.textContent).toContain("acting out this fact");
-    expect(how.textContent).toContain("Library → My Overhypes");
+    expect(how.textContent).toContain("kept in your Library");
     await waitFor(() => expect(screen.getByTestId("ai-picture-how-cost").textContent).toBe("It costs 1 Hy."), S);
   });
 
   it("the cost follows the same free-credit answer as the confirm line", async () => {
     stub((url) => (url === "/api/facts/3/picture-options" ? options({ nextIsFree: true }) : undefined));
     renderFlow();
-    await waitFor(() => expect(screen.getByTestId("ai-picture-how-cost").textContent).toContain("your free Overhype"), S);
-    expect(screen.getByTestId("ai-picture-cost").textContent).toContain("your free Overhype");
+    await waitFor(() => expect(screen.getByTestId("ai-picture-how-cost").textContent).toContain("your free AI Image"), S);
+    expect(screen.getByTestId("ai-picture-cost").textContent).toContain("your free AI Image");
   });
 
   it("out of Hypium with a new membership's still on its way: says so, sells nothing more, and is ready once it lands (PLAN_UPGRADE_RETURN.md)", async () => {
@@ -967,7 +943,7 @@ describe("the Overhype page says what will happen (plan PLAN_OVERHYPE_GUIDANCE.m
     renderFlow();
     await screen.findByTestId("ai-picture-drawing-progress", undefined, S);
     expect(screen.queryByTestId("ai-picture-how")).toBeNull();
-    expect(screen.getByTestId("ai-picture-drawing-guide").textContent).toContain("Library → My Overhypes");
+    expect(screen.getByTestId("ai-picture-drawing-guide").textContent).toContain("waiting in your Library");
   });
 });
 
@@ -995,7 +971,7 @@ describe("members-only looks (Phase 17 plan 3, L4, L5, L1)", () => {
     stub((url) => (url === "/api/facts/3/picture-options" ? options({ nextIsFree: true, looks: { locked: [], freePictureOpensLooks: true } }) : undefined));
     renderFlow();
     expect((await screen.findByTestId("ai-picture-style-free-line", {}, S)).textContent)
-      .toBe("Your free Overhype can use any look. After that, looks come with Legendary.");
+      .toBe("Your free AI Image can use any look. After that, looks come with Legendary.");
   });
 
   it("a look refused by the server shows its words and opens the offer naming it", async () => {

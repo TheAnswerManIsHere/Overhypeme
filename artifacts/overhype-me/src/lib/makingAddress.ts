@@ -11,6 +11,11 @@ export function makingPath(kind: MakingKind, factId: number | string): string {
   return `/facts/${factId}/${kind}`;
 }
 
+/** The caption step opened on an AI Image of this fact: the server's read of that picture says what the builder starts with. */
+export function captionPath(factId: number | string, pictureSlug: string): string {
+  return `${makingPath("meme", factId)}?${new URLSearchParams({ picture: pictureSlug })}`;
+}
+
 export interface MakingVisit {
   kind: MakingKind;
   factId: number | string;

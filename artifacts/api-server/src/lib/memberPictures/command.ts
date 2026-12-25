@@ -70,7 +70,6 @@ type MemberPictureErrorCode =
   | "photo_confirmation_required"
   | "photo_subject_mismatch"
   | "photo_check_failed"
-  | "private_not_allowed"
   | "consent_required"
   | "name_not_allowed"
   | "consent_outdated"
@@ -141,13 +140,12 @@ export interface MemberPictureCommand {
    */
   caption?: { name: string; pronouns: string | null; chosen?: true } | null;
   /**
-   * The Overhype's visibility, chosen by the request (plan
-   * PLAN_PHASE7_OVERHYPES.md §2): frozen on the attempt and applied at
-   * delivery. Omitted stays private, for any client still sending none.
+   * What a page from before 2026-12-24 asked about who can see the picture.
+   * Never obeyed: a new AI Image is its maker's alone until they publish it
+   * (plan PLAN_ONE_BUILDER.md, Q6: 1). Kept only so that such a page's request,
+   * sent again after a lost answer, is recognised and never charged twice.
    */
   isPublic?: boolean;
-  /** Whether this member may make a private Overhype (`meme_private_visibility`), as the route resolved it. */
-  mayBePrivate?: boolean;
   /**
    * Whether the Overhype's marked copy carries "overhype.me" (Q41, plan
    * PLAN_OVERHYPE_WHO_2.md). Omitted means drawn; false needs `remove_watermark`.
@@ -182,7 +180,7 @@ const PHOTO_CHECK_ENDPOINT = { endpointId: "openai/vision-photo-check", estimate
 
 /** A hash of everything the command asks for, so a reused request id is recognised as the same picture or refused. */
 function fingerprintOf(cmd: MemberPictureCommand): string {
-  const { userId: _u, requestId: _r, mayBePrivate: _m, mayRemoveWatermark: _w, mayUseStyledLooks: _s, country: _c, ...asked } = cmd;
+  const { userId: _u, requestId: _r, mayRemoveWatermark: _w, mayUseStyledLooks: _s, country: _c, ...asked } = cmd;
   // The subject carries the tick's wording version when the page sent one
   // (plan PLAN_FRIEND_PHOTO_PROTECTIONS.md, intent 5), so it is fingerprinted with it.
   const parts: unknown[] = [asked.factId, asked.gagId, asked.uploadKey, asked.lookStyleId, asked.subject, asked.aspectRatio];
@@ -324,9 +322,6 @@ export async function requestMemberPicture(cmd: MemberPictureCommand): Promise<M
   const outfit = cmd.outfitId ? offeredOutfit(cmd.outfitId) : null;
   if (cmd.outfitId && !outfit) throw new MemberPictureError("outfit_unavailable", "That outfit is not available. Pick another.", 409);
 
-  if (cmd.isPublic === false && !cmd.mayBePrivate) {
-    throw new MemberPictureError("private_not_allowed", "Private Overhypes are a Legendary feature.", 403);
-  }
   if (cmd.watermark === false && !cmd.mayRemoveWatermark) {
     throw new MemberPictureError("watermark_required", "Removing the Overhype.me watermark is a Legendary feature.", 403);
   }
@@ -434,7 +429,7 @@ export async function requestMemberPicture(cmd: MemberPictureCommand): Promise<M
         requestId: `member-picture:${cmd.userId}:${cmd.requestId}`,
         gagId: gag.gagId,
         memberPicture: {
-          requestId: cmd.requestId, fingerprint: fingerprintOf(cmd), maxInProgress, caption: cmd.caption ?? null, isPublic: cmd.isPublic ?? null,
+          requestId: cmd.requestId, fingerprint: fingerprintOf(cmd), maxInProgress, caption: cmd.caption ?? null, isPublic: false,
           subject,
           consent: someone?.consent ? { wording: someone.consent, at: new Date().toISOString(), version: SOMEONE_TICK.version } : null,
           friendUpload: friend ? cmd.uploadKey : null,
