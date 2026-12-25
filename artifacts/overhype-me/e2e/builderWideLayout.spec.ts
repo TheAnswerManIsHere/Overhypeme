@@ -170,14 +170,14 @@ test.describe("Meme builder on wide screens (Issue #850)", () => {
   test("Escape closes an open tip first and then the builder, whose hold on the document goes with it", async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await seedIdentity(page);
-    await stubPublicFacts(page, { facts: [factDetail({ id: 856, text: FACT_TEXT })] });
+    await stubPublicFacts(page, { facts: [factDetail({ id: 856, text: FACT_TEXT, canOverhype: false })] });
     await page.goto("/facts/856");
     const held = () => page.evaluate(() => { const s = getComputedStyle(document.documentElement); return [s.scrollPaddingTop, s.scrollPaddingBottom, document.documentElement.style.cssText.includes("--making")]; });
     await expect(page.getByTestId("hero-fact-card").first()).toBeVisible();
     const before = await held();
     expect(before, "nothing of the builder's on another page").toEqual(["auto", "auto", false]);
+    // Nothing for AI to draw: the button opens the builder on the member's own photo.
     await page.getByTestId("fact-overhype-me").click();
-    await page.getByTestId("picture-source-photo").click();
     await expect(page.getByRole("button", { name: "Make my Overhype" })).toBeVisible();
     // Every part of the hold, so none can be on the fact's page already and pass unnoticed.
     const inside = await held();

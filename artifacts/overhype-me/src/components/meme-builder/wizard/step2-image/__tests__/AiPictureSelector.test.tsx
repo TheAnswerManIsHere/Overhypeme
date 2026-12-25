@@ -10,9 +10,9 @@ import { AiPictureSelector } from "../AiPictureSelector";
 
 afterEach(() => vi.unstubAllGlobals());
 
-function renderSelector(pictures: unknown[], images: unknown[] = [{ id: 41, storagePath: "a.png", permalinkSlug: "aB3" }], { drawnOnly = false, listFails = () => false } = {}) {
+function renderSelector(pictures: unknown[], images: unknown[] = [{ id: 41, storagePath: "a.png", permalinkSlug: "aB3" }], { drawnOnly = false, listFails }: { drawnOnly?: boolean; listFails?: () => boolean } = {}) {
   vi.stubGlobal("fetch", vi.fn(async (url: string) => {
-    if (listFails() && url.startsWith("/api/users/me/ai-images")) return new Response("{}", { status: 500 });
+    if (listFails?.() && url.startsWith("/api/users/me/ai-images")) return new Response("{}", { status: 500 });
     const body = url.startsWith("/api/users/me/ai-images")
       ? { images, nextCursor: null }
       : url === "/api/member-pictures" ? { pictures, credits: 1 } : {};
