@@ -119,7 +119,8 @@ export function KindTiles({ gag, picks, kind, onKind }: { gag: GagView; picks: R
       {GAG_EXAMPLE_KINDS.map((k) => {
         const w = gag.roles[k].working;
         const src = (picks[k] ?? w)?.imageUrl;
-        const state = IN_FLIGHT.has(w?.status ?? "") ? "Drawing…" : picks[k] ? "Approved" : w?.status === "failed" || w?.status === "blocked" ? "Not drawn" : w?.imageUrl ? "To approve" : "Not drawn";
+        const drawing = IN_FLIGHT.has(w?.status ?? "");
+        const state = picks[k] ? "Approved" : w?.status === "failed" || w?.status === "blocked" ? "Not drawn" : w?.imageUrl ? "To approve" : "Not drawn";
         return (
           <button
             key={k} type="button" onClick={() => onKind(k)} aria-pressed={k === kind} data-testid="gag-kind" data-kind={k}
@@ -129,7 +130,7 @@ export function KindTiles({ gag, picks, kind, onKind }: { gag: GagView; picks: R
             <span className="min-w-0">
               <span className="block truncate text-xs font-semibold text-foreground">{KIND_LABEL[k]}</span>
               <span className={`flex items-center gap-1 truncate text-[11px] ${picks[k] ? "text-green-700 dark:text-green-400" : "text-muted-foreground"}`} data-testid="gag-kind-state">
-                {state === "Drawing…" && <Loader2 className="h-3 w-3 shrink-0 animate-spin" />}{state === "Approved" && <CheckCircle2 className="h-3 w-3 shrink-0" />}{state}
+                {drawing ? <><Loader2 className="h-3 w-3 shrink-0 animate-spin" />Drawing…</> : <>{picks[k] && <CheckCircle2 className="h-3 w-3 shrink-0" />}{state}</>}
               </span>
             </span>
           </button>
@@ -255,7 +256,7 @@ export function pictureWords(c: VisualPromptStrategyOverride | null): ReelPartTe
 export function renderVersions(entries: RenderHistoryEntry[]): Version[] {
   return entries.map((e) => {
     const label = e.kind ? KIND_LABEL[e.kind] : "Custom";
-    const words = <span className="p-1 text-[10px] text-white">{IN_FLIGHT.has(e.status) ? "Drawing…" : "No picture"}</span>;
+    const words = <span className="p-1 text-[10px] text-white">{IN_FLIGHT.has(e.status) ? <Loader2 aria-label="Drawing" className="h-4 w-4 animate-spin" /> : "No picture"}</span>;
     return {
       id: e.attemptId, label, when: when(e.createdAt), words: pictureWords(e.gag),
       mark: e.roles.includes("live") ? "✓ Live" : e.roles.includes("approved_next") ? "✓ Approved" : null,

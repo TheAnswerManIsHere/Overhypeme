@@ -538,16 +538,23 @@ export function FactSheet({
 }) {
   const [fact, setFact] = useState<FactSheetView | null>(null);
   const [error, setError] = useState("");
+  const [gagsReload, setGagsReload] = useState(0);
   // Opened once, the Gags tab stays: its unfinished words and answers on their way survive a look at another tab.
   const [gagsOpened, setGagsOpened] = useState(tab === "gags");
-  useEffect(() => { if (tab === "gags") setGagsOpened(true); }, [tab]);
+  const gagsShown = useRef(false);
+  useEffect(() => {
+    if (tab !== "gags") return;
+    // Coming back reads the gags again: they may have moved on meanwhile.
+    if (gagsShown.current) setGagsReload((k) => k + 1);
+    gagsShown.current = true;
+    setGagsOpened(true);
+  }, [tab]);
   const [confirming, setConfirming] = useState<Confirming>(null);
   const [acting, setActing] = useState<FactLifecycleAction | null>(null);
   const [actionError, setActionError] = useState("");
   const [actionDone, setActionDone] = useState("");
-  // The Gags tab's latest view of the draft, and its reload key.
+  // The Gags tab's latest view of the draft.
   const [gagView, setGagView] = useState<FactGagsView | null>(null);
-  const [gagsReload, setGagsReload] = useState(0);
   // Bumped by every action, so an open History tab shows it.
   const [historyKey, setHistoryKey] = useState(0);
   // Unsaved work a tab switch or closing would lose, and the leave it holds.
@@ -726,16 +733,16 @@ export function FactSheet({
   ));
   const publishing = fact && unpublished && (
     <div className="flex flex-wrap items-center gap-2" data-testid="sheet-publish-bar">
+      <span className="max-w-64 text-xs text-muted-foreground" data-testid={publishBlocked ? "sheet-publish-blocked" : undefined}>{publishBlocked ?? "Members still see the published gags."}</span>
       <Button size="sm" variant="outline" onClick={() => { setActionDone(""); setConfirming("discard"); }} disabled={busy} data-testid="discard-changes-button">
         <Undo2 className="w-4 h-4" /> Discard changes
       </Button>
-      <Button size="sm" onClick={() => void act("publish")} isLoading={acting === "publish"} disabled={busy || publishBlocked != null} title={publishBlocked ?? "Members still see the published gags."} data-testid="publish-changes-button">
+      <Button size="sm" onClick={() => void act("publish")} isLoading={acting === "publish"} disabled={busy || publishBlocked != null} data-testid="publish-changes-button">
         <Send className="w-4 h-4" /> Publish changes
       </Button>
     </div>
   );
-  const why = unpublished && !confirming && (publishBlocked ?? (tab === "gags" ? null : "Members still see the published gags."));
-  const notices = (pendingLeave || actionError || actionDone || confirming || why) && (
+  const notices = (pendingLeave || actionError || actionDone || confirming) && (
     <>
       {pendingLeave && (
         <div className="space-y-2" role="alertdialog" aria-label="Unsaved changes" data-testid="sheet-leave-confirm">
@@ -770,13 +777,14 @@ export function FactSheet({
           onCancel={() => setConfirming(null)}
         />
       ) : null}
-      {why && <p className="text-xs text-muted-foreground" data-testid={publishBlocked ? "sheet-publish-blocked" : undefined}>{why}</p>}
     </>
   );
 
+  const onGags = !!fact && !error && tab === "gags";
+
   return (
     <FullScreen
-      label={`Fact #${factId}`} data-testid="fact-sheet" closeLabel="Close the fact sheet" onClose={close}
+      label={`Fact #${factId}`} data-testid="fact-sheet" initialFocus="panel" closeLabel="Close the fact sheet" onClose={close}
       wording={fact?.text} wordingTestId="sheet-wording"
       title={
         <>
@@ -840,17 +848,17 @@ export function FactSheet({
                 // Only the Analysis tab's note goes with its tab; the Gags tab stays alive.
                 if (unsavedNote) setPendingLeave(() => () => onTab(t.id)); else onTab(t.id);
               }}
-              className={`px-3 py-2 text-xs font-bold uppercase tracking-wide whitespace-nowrap border-b-2 transition-colors ${tab === t.id ? "border-primary text-primary" : "border-transparent text-muted-foreground hover:text-foreground"}`}
+              className={`px-2 py-2 text-[11px] font-bold uppercase tracking-wide whitespace-nowrap sm:px-3 sm:text-xs border-b-2 transition-colors ${tab === t.id ? "border-primary text-primary" : "border-transparent text-muted-foreground hover:text-foreground"}`}
             >
-              {t.label}
+              {t.id === "reading" ? <>Analysis<span className="max-sm:sr-only"> and taxonomy</span></> : t.label}
             </button>
           ))}
         </div>
       }
-      notices={notices}
+      notices={onGags ? undefined : notices}
       bar={fact && tab !== "gags" && <div className="flex flex-wrap items-center justify-between gap-2" data-testid="sheet-footer">{lifecycle}{publishing}</div>}
     >
-      {error || !fact || tab !== "gags" ? (
+      {!onGags ? (
         <Page role="tabpanel" data-testid={`sheet-panel-${tab}`}>
           {error ? (
             <p className="text-sm text-destructive flex items-center gap-2" role="alert"><AlertTriangle className="w-4 h-4" /> {error}</p>
@@ -866,7 +874,7 @@ export function FactSheet({
         </Page>
       ) : null}
       {fact && gagsOpened && (
-        <div hidden={tab !== "gags" || !!error} role="tabpanel" data-testid="sheet-panel-gags" className={tab === "gags" && !error ? "flex min-h-0 flex-1 flex-col" : "hidden"}>
+        <div hidden={!onGags} role="tabpanel" data-testid="sheet-panel-gags" className={onGags ? "flex min-h-0 flex-1 flex-col" : "hidden"}>
           <GagsPanel
             factId={fact.id}
             reviewId={null}
@@ -877,7 +885,8 @@ export function FactSheet({
             disabled={busy}
             chosen={gag}
             onChosen={onGag}
-            next={publishing}
+            next={onGags && publishing}
+            notices={onGags && notices}
             ideas={
               <FactSheetGagIdeas
                 key={fact.id}

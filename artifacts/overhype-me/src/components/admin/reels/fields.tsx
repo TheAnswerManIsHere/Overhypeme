@@ -38,9 +38,7 @@ export function Field({ label, value, onChange, max, rows, hint, hideLabel, test
   return (
     <div className="space-y-1">
       <label htmlFor={id} className={hideLabel ? "sr-only" : "block text-xs text-muted-foreground"}>{label}</label>
-      {rows
-        ? <AutoTextarea {...shared} rows={rows} onChange={(e) => onChange(e.target.value)} />
-        : <input {...shared} onChange={(e) => onChange(e.target.value)} />}
+      <AutoTextarea {...shared} rows={rows ?? 1} onChange={(e) => onChange(rows ? e.target.value : e.target.value.replace(/\n+/g, " "))} />
       {hint && <p id={`${id}-hint`} className="text-xs text-muted-foreground">{hint}</p>}
     </div>
   );
@@ -61,12 +59,15 @@ export function Choices<T extends string>({ label, value, options, onChange }: {
   );
 }
 
-export function Section({ title, line, children, testId, part }: { title: string; line?: string; children: ReactNode; testId?: string; part?: string }) {
+export function Section({ title, line, children, testId, part, action }: { title: string; line?: string; children: ReactNode; testId?: string; part?: string; action?: ReactNode }) {
   return (
-    <section className="space-y-3 border-t border-border pt-4" data-testid={testId} data-part={part}>
-      <div>
+    <section className="scroll-mt-14 space-y-3 border-t border-border pt-4" data-testid={testId} data-part={part}>
+      <div className="flex items-start justify-between gap-2">
+        <div>
         <h3 className="font-display text-base uppercase tracking-wide text-foreground">{title}</h3>
         {line && <p className="text-xs text-muted-foreground">{line}</p>}
+        </div>
+        {action}
       </div>
       {children}
     </section>

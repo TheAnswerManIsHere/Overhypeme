@@ -101,7 +101,7 @@ export function useShortcutKeys(handler: (key: string, e: KeyboardEvent) => bool
  * appear on the Facts editor, where no key works.
  */
 export function Kbd({ k }: { k: string }) {
-  return <UiKbd className="hidden [[data-keyboard-review]_&]:inline-flex ml-1" aria-hidden="true" data-testid="kbd">{k}</UiKbd>;
+  return <UiKbd className="hidden [[data-keyboard-review]_&]:inline-flex max-sm:!hidden ml-1" aria-hidden="true" data-testid="kbd">{k}</UiKbd>;
 }
 
 export function ShortcutSheet({ onClose }: { onClose: () => void }) {

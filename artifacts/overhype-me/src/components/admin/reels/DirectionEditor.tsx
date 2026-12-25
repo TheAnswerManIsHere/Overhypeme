@@ -101,8 +101,7 @@ export function DirectionEditor({ d, set, star, outfits, s }: { d: ReelDirection
   const beat = (i: number, patch: Partial<ReelBeat>) => set((x) => ({ ...x, beats: x.beats.map((b, k) => (k === i ? { ...b, ...patch } : b)) }));
   return (
     <div className="space-y-5">
-      <Section title="Setup" line="Where and when, in broad strokes." testId="reel-setup" part="Setup">
-        <div className="flex justify-end"><SuggestButton part="setup" what="the setup" s={s} /></div>
+      <Section title="Setup" line="Where and when, in broad strokes." testId="reel-setup" part="Setup" action={<SuggestButton part="setup" what="the setup" s={s} />}>
         <Field label="Place" value={d.setup.place} max={400} rows={2} onChange={setupField("place")} testId="reel-place" />
         <div className="grid gap-3 sm:grid-cols-2">
           <Field label="Time of day" value={d.setup.time} max={160} onChange={setupField("time")} />
@@ -114,8 +113,7 @@ export function DirectionEditor({ d, set, star, outfits, s }: { d: ReelDirection
 
       <OutfitPart d={d} set={set} star={star} outfits={outfits} s={s} />
 
-      <Section title="Turned up" line="What is bigger than life: the star's build, shockwaves, cracking ground." testId="reel-turned-up" part="Turned up">
-        <div className="flex justify-end"><SuggestButton part="turnedUp" what="what is turned up" s={s} /></div>
+      <Section title="Turned up" line="What is bigger than life: the star's build, shockwaves, cracking ground." testId="reel-turned-up" part="Turned up" action={<SuggestButton part="turnedUp" what="what is turned up" s={s} />}>
         <Field label="What is bigger than life" hideLabel value={d.turnedUp} max={800} rows={3} onChange={(turnedUp) => set((x) => ({ ...x, turnedUp }))} testId="reel-turned-up-words" />
       </Section>
 

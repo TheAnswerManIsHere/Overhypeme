@@ -53,7 +53,7 @@ export function ApprovedRenders({ factId, reloadKey = 0, onView }: { factId: num
             <p className="text-xs text-muted-foreground">{(g.pendingContent ?? g.approvedContent)?.coreSceneOverride ?? ""}</p>
             {!hero && (
               <p className="text-xs text-amber-700 dark:text-amber-400" data-testid="approved-gag-missing">
-                No approved render yet — approve one on Gags and renders.
+                No approved render yet — approve one on Gags.
               </p>
             )}
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">

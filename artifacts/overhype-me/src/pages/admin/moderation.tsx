@@ -360,7 +360,7 @@ const DECISION_LABEL: Record<string, string> = {
  *  - Reading: how the fact was read — the draft humor note (editable) and,
  *    beneath it, the reference research it was written from. "Approve the
  *    humor note" opens Gags.
- *  - Gags and renders (launch Phase 13, increment 2): the gag ideas, above
+ *  - Gags (launch Phase 13, increment 2): the gag ideas, above
  *    the gags; each gag's editor with one render window, a subject choice
  *    (male by default) and "Save and draw"; its drawn versions. It shows a
  *    review at the gags stage ("Writing gags") and at test_renders ("Testing
@@ -884,7 +884,7 @@ function ReviewModal({
   );
 
   const NoteField = (value: string, onChange: (v: string) => void) => (
-    <label className="block text-sm font-semibold text-foreground">
+    <label className="block max-w-2xl text-sm font-semibold text-foreground">
       Admin Note <span className="text-muted-foreground font-normal">(optional, sent to user)</span>
       <textarea
         value={value}
@@ -899,7 +899,7 @@ function ReviewModal({
   );
 
   const RejectPanel = rejecting && !isResolved && (
-    <div className="space-y-3" data-testid="reject-confirm">
+    <div className="max-w-2xl space-y-3" data-testid="reject-confirm">
       <p className="text-sm text-foreground">
         <strong>Reject this submission?</strong> {stage !== "triage" ? "Its gags are deleted, it" : "It"} never goes live, and the submitter is emailed
         the reason{rejectNote ? " and your note" : ""}. This can&apos;t be undone.
@@ -1050,7 +1050,7 @@ function ReviewModal({
         <StepIndicator step={step} onSelect={setStep}
           canOpen={(target) => !loading && canOpenWizardStep(target, stage, { gagsUnsaved })} />
       )}
-      notices={notices}
+      notices={onGags ? undefined : notices}
       bar={onGags ? undefined : (
         <div className="flex flex-wrap items-center justify-end gap-2">
           {!isResolved && <div className="mr-auto">{RejectButton}</div>}
@@ -1131,7 +1131,8 @@ function ReviewModal({
             workbench={workbench}
             chosen={gag}
             onChosen={onGag}
-            next={<>{RejectButton}{Next}</>}
+            next={onGags && <>{RejectButton}{Next}</>}
+            notices={onGags && notices}
             ideas={
               <VisualConceptCandidates
                 visualConcepts={detail?.visualConcepts}

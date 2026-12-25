@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { AlertTriangle, Check, Clapperboard, Sparkles, Trash2, Undo2 } from "lucide-react";
 import { BusyLabel } from "@/components/ui/BusyLabel";
+import { Scroller } from "@/components/ui/Scroller";
 import {
   compileReel, emptyReelDirection, reelDirectionSchema, reelPartTexts, reelPriceUsd, reelWarnings, withReelPart,
   type ReelDirection, type ReelGagView, type ReelOutfitOption, type ReelPart, type ReelReading, type ReelStar, type ReelTakeView,
@@ -187,9 +188,9 @@ export function ReelGagCard({ active, factId, gag, number, outfits, readOnly, ne
       active={active} next={next} data-testid="reel-gag" data-reel-gag={gag.id} data-shortcut-scope="gag" data-shortcut-owns="s d e"
       words={
         <div ref={words} className="space-y-4">
-          <div className="sticky top-0 z-10 -mx-3 -mt-3 flex flex-wrap gap-1 border-b border-border bg-background px-3 py-2 lg:-mx-5 lg:px-5" role="group" aria-label="Go to a part" data-testid="reel-jump">
-            {DIRECTION_PARTS.map((p) => <button key={p} type="button" onClick={() => jump(p)} className="min-h-8 rounded-full border border-border px-2.5 text-xs text-muted-foreground hover:border-primary hover:text-foreground">{p}</button>)}
-          </div>
+          <Scroller axis="x" frame="sticky top-0 z-10 -mx-3 -mt-3 border-b border-border bg-background lg:-mx-5" className="flex gap-1 px-3 py-1.5 lg:px-5" role="group" aria-label="Go to a part" data-testid="reel-jump">
+            {DIRECTION_PARTS.map((p) => <button key={p} type="button" onClick={() => jump(p)} className="min-h-8 shrink-0 rounded-full border border-border px-2.5 text-xs text-muted-foreground hover:border-primary hover:text-foreground">{p}</button>)}
+          </Scroller>
           <div className="flex items-center justify-between gap-2">
             <h2 className="text-sm font-bold text-foreground">Video {number}</h2>
             <button type="button" onClick={() => { if (window.confirm(`Remove Video ${number}? Its takes are kept, and you can bring it back from Removed gags.`)) onRemove(); }} aria-label={`Remove Video ${number}`} title="Remove this video gag"
@@ -219,11 +220,11 @@ export function ReelGagCard({ active, factId, gag, number, outfits, readOnly, ne
         </div>
       }
       stage={
-        <Stage>
+        <Stage bare={takes !== null && !take}>
           {takes === null ? <BusyLabel>Loading takes…</BusyLabel>
             : !take ? <span className="p-3">No clip yet. Render one when the words are ready.</span>
               : take.hasVideo
-                ? <video key={take.id} controls playsInline preload="metadata" src={clip(take)} className="h-full w-full" data-testid="reel-clip" aria-label={`The clip of take ${numberOf(take)}`} />
+                ? <video key={take.id} controls playsInline preload="metadata" src={clip(take)} className="h-full w-full group-data-[small]/result:[&::-webkit-media-controls]:hidden" data-testid="reel-clip" aria-label={`The clip of take ${numberOf(take)}`} />
                 : takePending(take)
                   ? <span className="p-3" role="status"><BusyLabel>Rendering…</BusyLabel><br />Usually about a minute. You can work on another gag meanwhile.</span>
                   : <span className="p-3">{take.status === "unresolved" ? "Unresolved" : "No clip"}</span>}
@@ -286,16 +287,16 @@ export function ReelGagCard({ active, factId, gag, number, outfits, readOnly, ne
       bar={
         <>
           <span className="text-xs text-muted-foreground max-sm:hidden" role="status" data-testid="reel-saved">{state.kind === "saved" ? "Saved" : state.kind === "saving" ? <BusyLabel>Saving…</BusyLabel> : "Not saved"}</span>
-          {undo && <BarButton onClick={() => { setW(undo); setUndo(null); }} data-testid="reel-undo" title="Put back what I had"><Undo2 className="h-4 w-4" /> <span className="max-lg:sr-only">Put back what I had</span></BarButton>}
+          {undo && <BarButton onClick={() => { setW(undo); setUndo(null); }} data-testid="reel-undo" title="Put back what I had"><Undo2 className="h-4 w-4" /> <span className="max-xl:sr-only">Put back what I had</span></BarButton>}
           <BarButton onClick={() => void readBack()} disabled={readBusy || empty} data-testid="reel-read" title="Read it back to me">
             {readBusy ? <BusyLabel>Reading…</BusyLabel> : <><span className="max-sm:hidden">Read it back to me</span><span className="sm:hidden">Read back</span></>}
           </BarButton>
           <BarButton strong onClick={() => void render()} disabled={sending || empty || readOnly} data-testid="reel-render-button">
-            {sending ? <BusyLabel>Sending…</BusyLabel> : <><Clapperboard aria-hidden className="h-4 w-4" /> Render {direction.seconds} s · {price}</>}
+            {sending ? <BusyLabel>Sending…</BusyLabel> : <><Clapperboard aria-hidden className="h-4 w-4" /> <span><span className="max-sm:sr-only">Render </span>{direction.seconds} s · {price}</span></>}
           </BarButton>
           {take?.hasVideo && (
             <BarButton onClick={() => void choose()} aria-pressed={chosen} data-testid="reel-choose" className={chosen ? "border-green-600/60 text-green-700 dark:text-green-400" : ""}>
-              <Check aria-hidden className="h-4 w-4" /> {chosen ? "Chosen" : `Choose take ${numberOf(take)}`}
+              <Check aria-hidden className="h-4 w-4" /> {chosen ? "Chosen" : <>Choose<span className="max-sm:hidden"> take {numberOf(take)}</span></>}
             </BarButton>
           )}
         </>

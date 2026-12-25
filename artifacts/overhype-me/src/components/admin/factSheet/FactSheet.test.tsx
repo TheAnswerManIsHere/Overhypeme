@@ -10,7 +10,8 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
 import { render, screen, fireEvent, waitFor, within } from "@testing-library/react";
 import { buildPlaceholderFactEnrichment } from "@workspace/api-zod";
-import { FactSheet, FACT_SHEET_TABS } from "./FactSheet";
+import { useState, type ComponentProps } from "react";
+import { FactSheet as SheetAt, FACT_SHEET_TABS, type FactSheetTab } from "./FactSheet";
 import type { FactSheetView } from "./factSheetView";
 
 // The gag ideas panel has its own tests (FactSheetGagIdeas.test.tsx); here it
@@ -23,6 +24,12 @@ vi.mock("./FactSheetGagIdeas", () => ({
     </div>
   ),
 }));
+
+/** The Facts page keeps the open tab in the address; here a state stands in for it. */
+function FactSheet({ initialTab = "overview", ...rest }: Omit<ComponentProps<typeof SheetAt>, "tab" | "onTab"> & { initialTab?: FactSheetTab }) {
+  const [tab, setTab] = useState<FactSheetTab>(initialTab);
+  return <SheetAt {...rest} tab={tab} onTab={setTab} />;
+}
 
 const SHEET: FactSheetView = {
   id: 42,
@@ -82,6 +89,7 @@ function stub(sheet: FactSheetView = SHEET, opts: { gags?: unknown; refuse?: Rec
     calls.push({ url: String(url), method, body });
     const u = String(url);
     let json: unknown = {};
+    if (u.startsWith("/api/admin/reels/")) return new Response("{}", { status: 404 }); // the published site
     const action = u.match(/\/api\/admin\/facts\/42\/(publish|discard|deactivate|reactivate)$/)?.[1];
     if (action && opts.refuse?.[action]) return new Response(JSON.stringify({ error: opts.refuse[action] }), { status: 409 });
     if (action) acted = true;
@@ -105,12 +113,12 @@ function open(onChanged = vi.fn(), onClose = vi.fn()) {
 }
 
 describe("FactSheet", () => {
-  it("shows the five tabs, the wording, the status and the known reasons", async () => {
+  it("shows the four tabs, the wording, the status and the known reasons", async () => {
     stub();
     open();
     expect((await screen.findByTestId("sheet-wording")).textContent).toContain(SHEET.text);
     expect(screen.getAllByRole("tab").map((t) => t.textContent)).toEqual(FACT_SHEET_TABS.map((t) => t.label));
-    expect(screen.getAllByRole("tab").map((t) => t.textContent)).toEqual(["Overview", "Analysis and taxonomy", "Gags", "Renders", "History"]);
+    expect(screen.getAllByRole("tab").map((t) => t.textContent)).toEqual(["Overview", "Analysis and taxonomy", "Gags", "History"]);
     expect((screen.getByTestId("sheet-status")).textContent).toContain("Live");
     const header = screen.getByTestId("fact-sheet").querySelector("header")!;
     expect(header.textContent).toContain("Example missing");
@@ -263,14 +271,21 @@ describe("FactSheet", () => {
     expect(calls.find((c) => c.url.endsWith("/humor-note"))?.body).toEqual({ text: "The joke is the sun blinks." });
   });
 
-  it("Gags and Renders edit the draft and say so", async () => {
-    stub();
-    open();
+  it("the Gags tab says members still see the published gags, and typing in it outlives a look at another tab without a question", async () => {
+    stub({ ...SHEET, hasUnpublishedChanges: true }, { gags: gagsView({ gags: [] }) });
+    const { onClose } = open();
     await screen.findByTestId("sheet-wording");
     fireEvent.click(screen.getByTestId("sheet-tab-gags"));
-    expect((screen.getByTestId("sheet-gags-note")).textContent).toContain("Members keep seeing the published gags");
-    fireEvent.click(screen.getByTestId("sheet-tab-renders"));
-    expect((screen.getByTestId("sheet-renders-note")).textContent).toContain("part of the draft");
+    fireEvent.click(await screen.findByTestId("gag-add"));
+    fireEvent.change(screen.getByTestId("visual-concept-textarea"), { target: { value: "{NAME} waits." } });
+    fireEvent.click(screen.getByTestId("sheet-tab-overview"));
+    expect(screen.queryByTestId("sheet-leave-confirm")).toBeNull();
+    fireEvent.click(screen.getByTestId("sheet-tab-gags"));
+    expect((screen.getByTestId("visual-concept-textarea") as HTMLTextAreaElement).value).toBe("{NAME} waits.");
+    fireEvent.click(screen.getByRole("button", { name: "Close the fact sheet" }));
+    expect(screen.getByTestId("sheet-leave-confirm").textContent).toContain("The new gag has changes that aren't saved");
+    expect(onClose).not.toHaveBeenCalled();
+    window.localStorage.clear();
   });
 
   it("Deactivate asks first, then deactivates and reloads", async () => {
@@ -384,7 +399,7 @@ describe("FactSheet", () => {
     const { onChanged, onClose } = open();
     await screen.findByTestId("sheet-wording");
     fireEvent.click(screen.getByTestId("sheet-tab-gags"));
-    await screen.findByTestId("sheet-gags-note");
+    await screen.findByTestId("gags-panel");
     fireEvent.click(screen.getByRole("button", { name: "Close the fact sheet" }));
     expect(onClose).toHaveBeenCalledTimes(1);
     expect(onChanged).not.toHaveBeenCalled();
@@ -415,7 +430,7 @@ describe("FactSheet", () => {
     expect(screen.getByTestId("sheet-unpublished")).toBeTruthy();
   });
 
-  it("an unsaved Humor Note asks before a tab switch, Escape or a click outside", async () => {
+  it("an unsaved Humor Note asks before a tab switch, Escape or Close", async () => {
     stub();
     const { onClose } = open();
     await screen.findByTestId("sheet-wording");
@@ -433,7 +448,7 @@ describe("FactSheet", () => {
     fireEvent.keyDown(window, { key: "Escape" }); // Escape on the question keeps editing
     expect(screen.queryByTestId("sheet-leave-confirm")).toBeNull();
 
-    fireEvent.click(document.querySelector("[data-modal-overlay]")!);
+    fireEvent.click(screen.getByRole("button", { name: "Close the fact sheet" }));
     expect(onClose).not.toHaveBeenCalled();
     fireEvent.click(screen.getByTestId("sheet-leave-confirm-button"));
     expect(onClose).toHaveBeenCalledTimes(1);
@@ -665,11 +680,11 @@ describe("FactSheet", () => {
       }));
       return { release: () => held.splice(0).forEach((r) => r()) };
     }
-    /** Leave the Gags tab and come back: the panel reads the gags again. */
+    /** Leave the Gags tab and come back: the screen reads the gags again. */
     async function reopenGags() {
       fireEvent.click(screen.getByTestId("sheet-tab-overview"));
       fireEvent.click(screen.getByTestId("sheet-tab-gags"));
-      await screen.findAllByTestId("gag-official");
+      await screen.findAllByTestId("gag-card");
     }
 
     it("keeps the badge after the first replacement, clears it after the last, and brings it back when a replacement goes", async () => {
@@ -678,7 +693,7 @@ describe("FactSheet", () => {
       await screen.findByTestId("sheet-wording");
       expect(header()).toContain("Example stale");
       fireEvent.click(screen.getByTestId("sheet-tab-gags"));
-      await screen.findAllByTestId("gag-official");
+      await screen.findAllByTestId("gag-card");
       expect(onChanged).not.toHaveBeenCalled(); // The first view is the baseline.
 
       await reopenGags();
@@ -700,7 +715,7 @@ describe("FactSheet", () => {
       open();
       await screen.findByTestId("sheet-wording");
       fireEvent.click(screen.getByTestId("sheet-tab-gags"));
-      await screen.findAllByTestId("gag-official");
+      await screen.findAllByTestId("gag-card");
       await reopenGags();
       await reopenGags();
       await waitFor(() => expect(header()).not.toContain("Example stale"));

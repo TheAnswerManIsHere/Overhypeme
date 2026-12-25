@@ -21,7 +21,7 @@
 Every fact entering the system — a user's submission, the one way in — lands
 in a [review queue](../ai-context/glossary.md#review-queue), not the live catalogue. There is no other way in: a fact
 cannot be created directly. A moderator takes it through four steps —
-**[Triage](../ai-context/glossary.md#triage)**, **Analysis**, **Gags and renders**
+**[Triage](../ai-context/glossary.md#triage)**, **Analysis**, **Gags**
 and **Approved Renders** — and only a fact that clears them goes live. The
 whole design answers two questions cheaply and in order: *does this fact
 deserve to exist?*, then *does its joke work as a picture?* Nothing is drawn
@@ -37,8 +37,11 @@ only with its approved male [example](../ai-context/glossary.md#example) (female
 
 ### For the moderator (four steps)
 
-The review opens as a four-step wizard (rebuilt in launch Phase 13,
-increment 2):
+The review fills the screen and has four steps (rebuilt in launch Phase 13,
+increment 2, and given the whole screen on 2026-12-25). The top line always
+shows the fact, a tap away from its full wording, and one bar at the bottom
+holds the actions. Closing a review returns to the same place in the queue, and
+its web address leads back to the same fact and gag.
 
 1. **Triage.** The cheap first pass. The moderator sees the submitted fact
    (its wording can be edited here and only here), the duplicate check's
@@ -53,27 +56,31 @@ increment 2):
    approved note that differs from the one the ideas were written from has
    them written again.
 
-3. **Gags and renders.** One screen for writing the gags and testing how they
-   draw. At the top, the **gag ideas** — shown as they are being written, so
-   the moderator sees at once that ideas are coming — each offering to be used
-   as a gag. Below, one card per [visual gag](../ai-context/glossary.md#visual-gag): its scene and
-   speech bubbles, its one-line description, and **one render window** with a
-   choice of subject — male, female or pet, opening on male. Switching the
-   choice never draws. **"Save change" stores the gag and draws nothing; "Save and
-   draw" saves it and asks for one render of the chosen subject.** The first
+3. **Gags.** One screen for writing the gags and seeing how they draw, the
+   same one an approved fact has. A short list holds the fact's
+   [visual gags](../ai-context/glossary.md#visual-gag), each with its state; one gag shows at a time, its words
+   beside its picture, so the picture stays in view while the words are
+   edited. Moving to another gag loses nothing unfinished. The AI's **gag
+   ideas** sit over a gag's words: open while it has none, folded once it
+   does. The words are its scene, its speech bubbles and its one-line
+   description. Three small tiles choose the male, female or pet picture, and
+   choosing never draws. **"Save" stores the gag and draws nothing; "Save and
+   draw" saves it and asks for one picture of the chosen subject.** The first
    "Save and draw" also checks that the gag ideas are written and a scene is
-   saved, and only then moves the fact into testing renders. **"Approve this
-   render"** makes a render that gag's example. Each gag keeps its **drawn
-   versions**: pick two to see their scenes side by side with the changes
-   marked, and "Use this version" to bring an earlier scene back.
+   saved, and only then moves the fact into testing renders. Approving makes the
+   picture on screen that gag's example; an older picture on screen offers no
+   approval. Under the picture is **every version** drawn, newest first: any
+   two can be compared with the changed words marked, and "Use these words"
+   brings an earlier version's words back without drawing.
 
 4. **Approved Renders.** What has been approved: each gag's **[hero render](../ai-context/glossary.md#hero-render)**
    (its male example) and any female and pet examples, the final hashtags,
    and **Approve for Production**, which publishes the fact. A place per gag
    waits for styled examples, which come later.
 
-**Reject, with a reason, is on every step until the fact goes live**, after a
-confirmation once past triage. Rejecting a submission that never went live
+**Reject, with a reason, is on every step until the fact goes live**, and says
+what it will do before it does it. A note written while rejecting is never sent
+with an approval. Rejecting a submission that never went live
 deletes its unpublished fact and its renders; the review and its reason stay.
 
 **Working in batches.** The moderation queue has two more views, and the
@@ -123,11 +130,11 @@ moderator asks for it. The live catalogue is never touched by in-progress work.
 Approving for production simply flips the staging fact to live.
 
 Renders are **matched to their input**: a gag whose content has not changed
-keeps its render, and a gag returned to earlier content — "Use this version"
+keeps its render, and a gag returned to earlier content — "Use these words"
 included — shows that content's render again rather than drawing a new one.
 (Until 2026-11-15 every re-approval re-rendered from scratch.)
 
-The two steps a moderator sees as **Gags and renders** are still two stored
+What a moderator sees as one Gags step is still two stored
 stages underneath — writing gags, then testing renders — and the first "Save
 and draw" is what moves a fact from one to the other. Keeping the stages
 separate is what keeps a rule from before the merge true: once rendering has
@@ -313,7 +320,7 @@ or by anyone downstream, as if it did.
   (its "resubmit through moderation" half was later replaced by Reactivate's
   check)
 
-- **Gags and renders became one screen because that loop was the slow part.**
+- **Writing and drawing became one screen because that loop was the slow part.**
   Writing a gag and seeing how it draws used to sit on two steps, with an
   "approve the gags" step between them, so every tweak was a round trip. The
   merge keeps every gate it replaced — the first draw still checks that a

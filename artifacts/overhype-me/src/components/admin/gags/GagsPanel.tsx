@@ -37,7 +37,7 @@ import { gagName, type GagDescriptionView } from "@workspace/api-zod";
 import { GagHistory, IN_FLIGHT, RemovedGagsHistory, roleWords } from "./RenderHistory";
 import { Kbd } from "@/components/admin/moderation/keyboard";
 import { FaceMaskDisclosure } from "@/components/facts/example-mask/FaceMaskEditor";
-import { renderFact } from "@/lib/render-fact";
+import { HighlightedFactText } from "@/components/facts/HighlightedFactText";
 import { AutoTextarea } from "../workspace/AutoTextarea";
 import { BarButton, GagFrame, GagList, GagWorkspace, Stage, type GagItem } from "../workspace/GagFrame";
 import { Lightbox } from "../workspace/FullScreen";
@@ -99,8 +99,9 @@ export interface GagsPanelProps {
   workbench?: WorkbenchOptions;
   /** The AI's gag ideas: open on an empty gag, folded once it has words. */
   ideas?: ReactNode;
-  /** The fact's own next step, at the end of the bar. */
+  /** The fact's own next step, at the end of the bar, and what the fact asks or says, over it. */
   next?: ReactNode;
+  notices?: ReactNode;
   /** The gag to show ("p12", "v3", "new"), and where a choice is told. */
   chosen?: string | null;
   onChosen?: (key: string) => void;
@@ -133,8 +134,7 @@ export function GagsPanel(props: GagsPanelProps) {
 
 const NO_CHARACTERS: readonly FactCharacter[] = [];
 
-/** The first words of a scene, with a name in place of the tokens. */
-export const firstWords = (text: string | undefined): string => renderFact(text ?? "", "Alex").trim().split(/\s+/).slice(0, 8).join(" ");
+const firstWords = (text: string | undefined): string => (text ?? "").trim().split(/\s+/).slice(0, 10).join(" ");
 
 function pictureItem(g: GagView, unsaved: boolean): GagItem {
   const picks = pickSet(g);
@@ -148,15 +148,15 @@ function pictureItem(g: GagView, unsaved: boolean): GagItem {
           : !picks.male ? (male === "failed" || male === "blocked" ? ["Not drawn: see why", "bad"] : [male === "done" ? "Male to approve" : "Male not drawn", "plain"])
             : d && !d.reviewed ? ["Description to approve", "plain"]
               : [approved.length === GAG_EXAMPLE_KINDS.length ? "✓ All approved" : `✓ ${joinWithAnd(approved.map((k) => KIND_LABEL[k]))} approved`, "good"];
-  return { key: `p${g.id}`, title: `Gag ${g.ordinal}`, words: firstWords((g.pendingContent ?? g.approvedContent)?.coreSceneOverride), state, tone };
+  return { key: `p${g.id}`, title: `Gag ${g.ordinal}`, words: <HighlightedFactText template={firstWords((g.pendingContent ?? g.approvedContent)?.coreSceneOverride)} name="Alex" />, state, tone };
 }
 
-function GagsPanelBody({ factId, reviewId, subjectNames, reloadKey = 0, onView, onUnsavedChange, disabled = false, startWithGag1 = false, awaitingIdeas = false, workbench = NO_GATE, ideas, next, chosen = null, onChosen }: GagsPanelProps) {
+function GagsPanelBody({ factId, reviewId, subjectNames, reloadKey = 0, onView, onUnsavedChange, disabled = false, startWithGag1 = false, awaitingIdeas = false, workbench = NO_GATE, ideas, next, notices, chosen = null, onChosen }: GagsPanelProps) {
   const [view, setView] = useState<FactGagsView | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   // A new gag's draft kept from before a reload opens the new-gag card again.
   const [adding, setAdding] = useState(() => hasStoredNewGagDraft(factId));
-  const [picked, setPicked] = useState<string | null>(chosen);
+  const [picked, setPicked] = useState<string | null>(() => chosen ?? (hasStoredNewGagDraft(factId) ? "new" : null));
   const choose = (key: string) => { setPicked(key); onChosen?.(key); };
   const reels = useReelGags(factId);
   // The ideas keep their state while they move to whichever gag is on screen.
@@ -254,7 +254,7 @@ function GagsPanelBody({ factId, reviewId, subjectNames, reloadKey = 0, onView, 
   const slot = ideas ? <IdeasSlot host={ideasHost} /> : null;
 
   return (
-    <GagWorkspace data-testid="gags-panel" data-gag-on-screen={onShow}>
+    <GagWorkspace data-testid="gags-panel" data-gag-on-screen={onShow} notices={notices}>
       {ideas && createPortal(ideas, ideasHost)}
       <GagList
         chosen={onShow} onChoose={choose}
@@ -749,7 +749,7 @@ function GagCard({
   });
   const hasScene = !!draft.coreSceneOverride?.trim();
   const canDraw = !locked && hasScene && !workbench.drawBlockedReason;
-  const verb = dirty ? "Save and draw" : status !== "missing" ? "Draw again" : "Draw";
+  const star = KIND_LABEL[kind].toLowerCase();
   const showVersion = (id: number) => {
     const at = GAG_EXAMPLE_KINDS.find((k) => gag.roles[k].working?.latestAttemptId === id);
     const old = renders.entries.find((e) => e.attemptId === id);
@@ -799,7 +799,7 @@ function GagCard({
       stage={
         <>
           <KindTiles gag={gag} picks={picks} kind={kind} onKind={(k) => setShowing({ kind: k, role: firstRole(gag.roles[k]) })} />
-          <Stage>
+          <Stage bare={!screen.imageUrl && !inFlight}>
             <div className="contents" data-testid="gag-render" data-kind={kind} data-showing={"old" in showing ? "old" : showing.role}>
               <Picture gag={gag} showing={showing} screen={screen} factLive={factLive} onOpen={() => setOpen(true)} />
             </div>
@@ -850,18 +850,18 @@ function GagCard({
       )}
       bar={!readOnly && (
         <>
-          <BarButton onClick={() => void save()} disabled={locked || !dirty || !hasScene} data-testid="gag-save" data-shortcut="s">
+          <BarButton onClick={() => void save()} disabled={locked || !dirty || !hasScene} data-testid="gag-save" data-shortcut="s" className={dirty ? "" : "max-sm:hidden"}>
             {s.busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />} {dirty ? "Save" : "Saved"} <Kbd k="s" />
           </BarButton>
           {dirty && (
             <BarButton onClick={() => setDraft(working)} disabled={locked} data-testid="gag-undo" title="Undo edits"><Undo2 className="h-4 w-4" /> <span className="max-sm:sr-only">Undo edits</span></BarButton>
           )}
           <BarButton strong={!screen.approvable || dirty} onClick={() => void saveAndDraw([kind])} disabled={!canDraw || inFlight} data-testid="gag-save-and-draw" data-shortcut="d" title={workbench.drawBlockedReason ?? undefined}>
-            {inFlight ? <Loader2 className="h-4 w-4 animate-spin" /> : <Play className="h-4 w-4" />} {verb} {KIND_LABEL[kind].toLowerCase()} <Kbd k="d" />
+            {inFlight ? <Loader2 className="h-4 w-4 animate-spin" /> : <Play className="h-4 w-4" />} {dirty ? "Save and draw" : "Draw"} {star}{!dirty && status !== "missing" ? " again" : ""} <Kbd k="d" />
           </BarButton>
           {screen.approvable && (
-            <BarButton onClick={() => void approve()} disabled={locked} data-testid="gag-approve-render" data-shortcut="e" className="border-green-600/60 text-green-700 hover:bg-green-600/10 dark:text-green-400">
-              <CheckCircle2 className="h-4 w-4" /> Approve this picture <Kbd k="e" />
+            <BarButton onClick={() => void approve()} disabled={locked} data-testid="gag-approve-render" data-shortcut="e" className="border-green-600 bg-green-600 text-white hover:bg-green-700">
+              <CheckCircle2 className="h-4 w-4" /> Approve<span className="max-sm:hidden"> this picture</span> <Kbd k="e" />
             </BarButton>
           )}
         </>
@@ -1095,7 +1095,7 @@ function NewGagCard({
           <GagEditor value={draft} onChange={setDraft} disabled={s.busy} fieldErrors={s.fieldErrors} cast={castReading} />
         </>
       }
-      stage={<Stage><span className="p-3">Write the scene and save it. Then you can draw it.</span></Stage>}
+      stage={<Stage bare><span className="p-3">Write the scene and save it. Then you can draw it.</span></Stage>}
       message={s.error && <p className="text-sm text-destructive flex items-start gap-1.5 break-words" role="alert" data-testid="gag-error"><AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" /><span className="min-w-0">{s.error}</span></p>}
       bar={
         <>

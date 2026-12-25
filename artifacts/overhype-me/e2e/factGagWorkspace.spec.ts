@@ -1,0 +1,193 @@
+/**
+ * The fact workspace (prototype, Issue #2235; plan
+ * docs/plans/PLAN_FACT_GAG_WORKSPACE.md, *Done when*): what only a browser can
+ * show. A fact fills the screen from Facts and from Moderation; the field being
+ * typed in, the result and the main button are on screen together at every size;
+ * and a video gag's whole loop pays for exactly the renders that were asked for.
+ *
+ * Every answer comes from a pretend server (`helpers/workspaceStubs.ts`), so
+ * nothing here can draw a picture or buy a clip.
+ */
+import { expect, test, type Locator, type Page } from "@playwright/test";
+import { FACT, REVIEW, stubWorkspace } from "./helpers/workspaceStubs";
+
+const LONG_FACT = `{NAME} ${"outlasted every clock in the building, then the building. ".repeat(40)}`.slice(0, 2000);
+const SIZES = [
+  { name: "computer", width: 1440, height: 900 },
+  { name: "tablet on its side", width: 1024, height: 768 },
+  { name: "upright tablet", width: 834, height: 1112 },
+  { name: "phone", width: 390, height: 844 },
+];
+/** What an iPhone's keyboard leaves of 844. */
+const KEYBOARD_LEAVES = 508;
+
+const FROM = [
+  { place: "Moderation", at: (gag: string) => `/admin/moderation?review=${REVIEW}&gag=${gag}` },
+  { place: "Facts", at: (gag: string) => `/admin/facts?focus=${FACT}&tab=gags&gag=${gag}` },
+];
+
+const card = (page: Page, gag: string): Locator => (gag.startsWith("v") ? page.locator(`[data-reel-gag="${gag.slice(1)}"]`) : page.locator(`[data-testid="gag-card"][data-gag-slot="${Number(gag.slice(1)) - 10}"]`));
+async function whole(l: Locator, what: string) {
+  await expect(l, `${what} is on screen, whole`).toBeInViewport({ ratio: 0.99 });
+}
+/** The words being typed, the result and the button that makes the next one, all on screen at once. */
+async function everythingInReach(page: Page, gag: string, field: Locator, button: Locator) {
+  await field.scrollIntoViewIfNeeded();
+  await field.focus();
+  await page.keyboard.press("End");
+  await page.keyboard.type("!");
+  const stage = card(page, gag).getByTestId("gag-stage");
+  await whole(stage, "the result");
+  expect((await stage.boundingBox())!.height, "a useful preview").toBeGreaterThanOrEqual(90);
+  await whole(button, "the main button");
+  await expect(field, "the field").toBeInViewport({ ratio: 0.2 });
+  await expect(field).toBeFocused();
+  expect(await page.evaluate(() => [document.documentElement, document.querySelector('[role="dialog"]')!].every((e) => e.scrollWidth <= e.clientWidth)), "nothing runs off the side").toBe(true);
+}
+
+for (const size of SIZES) {
+  for (const from of FROM) {
+    test(`${size.name}, from ${from.place}: the fact fills the screen, and the words, the result and the button stay together`, async ({ page }) => {
+      await page.setViewportSize(size);
+      await stubWorkspace(page, { text: LONG_FACT });
+      await page.goto(from.at("p13"));
+      const screen = page.getByRole("dialog");
+      const box = (await screen.boundingBox())!;
+      expect([box.x, box.y, box.width, box.height].map(Math.round), "the whole screen").toEqual([0, 0, size.width, size.height]);
+      const heights = [size.height, ...(size.name === "phone" ? [KEYBOARD_LEAVES] : [])];
+      for (const height of heights) {
+        await page.setViewportSize({ width: size.width, height });
+        const picture = card(page, "p13");
+        for (const field of [picture.getByTestId("visual-concept-textarea"), picture.getByTestId("gag-description-input")]) await everythingInReach(page, "p13", field, picture.getByTestId("gag-save-and-draw"));
+      }
+      await page.setViewportSize(size);
+      // A tap on the shrunken result gives it its room back, and the list with it.
+      if (size.name === "phone") await card(page, "p13").getByTestId("gag-result").click();
+      await page.locator('[data-gag="v31"]').click();
+      const video = card(page, "v31");
+      for (const height of heights) {
+        await page.setViewportSize({ width: size.width, height });
+        for (const field of ["reel-place", "reel-camera-2"]) await everythingInReach(page, "v31", video.getByTestId(field), video.getByTestId("reel-render-button"));
+      }
+    });
+  }
+}
+
+test("the address opens the same fact and gag again, Back closes it, and the list is where it was", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 700 });
+  await stubWorkspace(page);
+  await page.goto("/admin/facts");
+  const row = page.getByTestId("fact-row-5020");
+  await row.scrollIntoViewIfNeeded();
+  const before = (await row.boundingBox())!.y;
+  await page.getByTestId(`fact-row-${FACT}`).evaluate((el) => (el as HTMLElement).click());
+  await page.getByTestId("sheet-tab-gags").click();
+  await page.locator('[data-gag="v32"]').click();
+  await expect(page).toHaveURL(/focus=4101&tab=gags&gag=v32/);
+  await page.reload();
+  await expect(card(page, "v32")).toHaveCount(1);
+  await expect(page.locator('[data-gag="v32"]')).toHaveAttribute("aria-current", "true");
+  await page.goto("/admin/facts");
+  await row.scrollIntoViewIfNeeded();
+  await page.getByTestId(`fact-row-${FACT}`).evaluate((el) => (el as HTMLElement).click());
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await page.goBack();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  expect(Math.abs((await row.boundingBox())!.y - before)).toBeLessThan(4);
+  await page.goto(`/admin/reels?fact=${FACT}`);
+  await expect(page, "the old Reels address leads to the fact").toHaveURL(new RegExp(`/admin/facts\\?focus=${FACT}`));
+});
+
+test("Back over unsaved picture words asks first, and keeps them when he stays", async ({ page }) => {
+  await stubWorkspace(page);
+  await page.goto("/admin/facts");
+  await page.getByTestId(`fact-row-${FACT}`).click();
+  await page.getByTestId("sheet-tab-gags").click();
+  const words = card(page, "p11").getByTestId("visual-concept-textarea");
+  await words.fill("{NAME} pushes the whole city down.");
+  await page.goBack();
+  await expect(page.getByTestId("sheet-leave-confirm")).toBeVisible();
+  await page.getByTestId("sheet-leave-cancel").click();
+  await expect(words).toHaveValue("{NAME} pushes the whole city down.");
+  await page.goBack();
+  await page.getByTestId("sheet-leave-confirm-button").click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+});
+
+test("a picture gag from its scene to its approval in Moderation, by key, and no key reaches a video", async ({ page }) => {
+  const server = await stubWorkspace(page);
+  await page.goto(FROM[0]!.at("p12"));
+  const gag = card(page, "p12");
+  await gag.getByTestId("visual-concept-textarea").fill("{NAME} lifts the planet one-handed.");
+  await page.getByRole("heading", { name: "Gag 2" }).click();
+  await page.keyboard.press("d");
+  await expect.poll(() => server.calls.renders).toEqual([{ gagId: 12, kinds: ["male"] }]);
+  expect(server.calls.saves).toHaveLength(1);
+  await expect(gag.getByTestId("gag-approve-render")).toBeVisible();
+  // An earlier render on screen is never what a key approves.
+  await page.locator('[data-gag="p11"]').click();
+  await card(page, "p11").locator('[data-version="801"]').click();
+  await page.keyboard.press("e");
+  // Nor does any gag key do anything while a video gag is the one on screen.
+  await page.locator('[data-gag="v31"]').click();
+  for (const key of ["s", "d", "e"]) await page.keyboard.press(key);
+  expect([server.calls.approvals, server.calls.renders.length, server.calls.takes.length]).toEqual([[], 1, 0]);
+  await page.locator('[data-gag="p12"]').click();
+  await page.keyboard.press("e");
+  await expect.poll(() => server.calls.approvals).toEqual([911]);
+  await gag.getByTestId("gag-description-approve").click();
+  await expect(gag.getByTestId("gag-description-status")).toHaveText(/Approved/);
+  await gag.getByTestId("gag-render-rest").click();
+  await expect.poll(() => server.calls.renders.at(-1)).toEqual({ gagId: 12, kinds: ["female", "pet"] });
+});
+
+test("a video gag's whole loop: saved for every browser, a lost reply found and not bought again, compared, and an older take's words brought back", async ({ page }) => {
+  const server = await stubWorkspace(page);
+  await page.goto(FROM[1]!.at("v32"));
+  const video = card(page, "v32");
+  await video.getByTestId("reel-happens-2").fill("STAR lifts two buses.");
+  await expect.poll(() => server.videos[1]!.direction.beats[1]!.happens, { message: "saved as he types" }).toBe("STAR lifts two buses.");
+
+  server.loseNextTakeReply();
+  await video.getByTestId("reel-render-button").click();
+  await page.locator('[data-gag="p11"]').click();
+  await page.locator('[data-gag="v32"]').click();
+  await expect(video.getByRole("status").filter({ hasText: "Rendering" }).first()).toBeVisible();
+  expect(server.calls.takes, "one press, one render").toHaveLength(1);
+  server.finishTakes();
+  await expect(video.getByTestId("reel-clip")).toBeVisible({ timeout: 15_000 });
+
+  // The same words again, on purpose: a second take.
+  await video.getByTestId("reel-render-button").click();
+  await expect.poll(() => server.calls.takes.length).toBe(2);
+  server.finishTakes();
+  await video.getByTestId("reel-choose").click();
+  await expect(video.getByTestId("reel-showing")).toContainText("chosen");
+
+  await video.getByTestId("reel-happens-2").fill("STAR lifts three buses.");
+  await expect(video.getByTestId("reel-stale")).toBeVisible();
+  await video.getByTestId("versions-compare").click();
+  await expect(page.getByTestId("compare")).toContainText("The same words.");
+  await page.keyboard.press("Escape");
+  await expect(page.getByTestId("fact-sheet"), "Escape closed the comparison, not the fact").toBeVisible();
+  await video.getByTestId("reel-use-words").click();
+  await expect(video.getByTestId("reel-happens-2")).toHaveValue("STAR lifts two buses.");
+  expect(server.calls.takes, "bringing words back pays for nothing").toHaveLength(2);
+
+  // Another window with older words cannot write over newer ones.
+  server.videos[1]!.version += 1;
+  server.videos[1]!.direction = { ...server.videos[1]!.direction, turnedUp: "typed in the other window" };
+  await video.getByTestId("reel-happens-1").fill("STAR waits.");
+  await expect(video.getByTestId("reel-clash")).toBeVisible();
+  expect(server.videos[1]!.direction.turnedUp).toBe("typed in the other window");
+  await expect(video.getByTestId("reel-happens-1"), "his words are still there").toHaveValue("STAR waits.");
+  await video.getByTestId("reel-clash").getByRole("button", { name: "Use the other window's" }).click();
+  await expect(video.getByTestId("reel-turned-up-words")).toHaveValue("typed in the other window");
+});
+
+test("the published site has the picture gags in this screen, and nothing about video", async ({ page }) => {
+  await stubWorkspace(page, { devSite: false });
+  await page.goto(FROM[1]!.at("p11"));
+  await expect(card(page, "p11").getByTestId("gag-save-and-draw")).toBeVisible();
+  await expect(page.getByRole("dialog")).not.toContainText(/video/i);
+});

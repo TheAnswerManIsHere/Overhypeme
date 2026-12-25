@@ -2719,16 +2719,6 @@
     {
       "doc": "manual/11-admin-console.md",
       "section": "How it works",
-      "text": "Reels",
-      "kind": "name",
-      "screen": "/admin",
-      "render": "artifacts/overhype-me/src/components/admin/AdminLayout.tsx",
-      "channel": "text",
-      "count": 1
-    },
-    {
-      "doc": "manual/11-admin-console.md",
-      "section": "How it works",
       "text": "A status strip",
       "kind": "not-a-name",
       "reason": "description"
@@ -3415,12 +3405,12 @@
     {
       "doc": "manual/3-moderation.md",
       "section": "What it does",
-      "text": "Gags and renders",
+      "text": "Gags",
       "kind": "name",
       "screen": "/admin/moderation",
       "render": "artifacts/overhype-me/src/pages/admin/moderation.tsx",
       "channel": "text",
-      "count": 2
+      "count": 1
     },
     {
       "doc": "manual/3-moderation.md",
@@ -3476,12 +3466,12 @@
     {
       "doc": "manual/3-moderation.md",
       "section": "How it works",
-      "text": "Gags and renders.",
+      "text": "Gags.",
       "kind": "name",
       "screen": "/admin/moderation",
       "render": "artifacts/overhype-me/src/pages/admin/moderation.tsx",
       "channel": "text",
-      "count": 2
+      "count": 1
     },
     {
       "doc": "manual/3-moderation.md",
@@ -3493,7 +3483,7 @@
     {
       "doc": "manual/3-moderation.md",
       "section": "How it works",
-      "text": "one render window",
+      "text": "every version",
       "kind": "not-a-name",
       "reason": "emphasis"
     },
@@ -3514,13 +3504,6 @@
       "channel": "text",
       "count": 1,
       "testid": "gag-approve-render"
-    },
-    {
-      "doc": "manual/3-moderation.md",
-      "section": "How it works",
-      "text": "drawn versions",
-      "kind": "not-a-name",
-      "reason": "emphasis"
     },
     {
       "doc": "manual/3-moderation.md",
@@ -3633,17 +3616,6 @@
     {
       "doc": "manual/3-moderation.md",
       "section": "How it works",
-      "text": "Gags and renders",
-      "occurrence": 2,
-      "kind": "name",
-      "screen": "/admin/moderation",
-      "render": "artifacts/overhype-me/src/pages/admin/moderation.tsx",
-      "channel": "text",
-      "count": 2
-    },
-    {
-      "doc": "manual/3-moderation.md",
-      "section": "How it works",
       "text": "Save and draw",
       "plain": true,
       "kind": "name",
@@ -3695,7 +3667,7 @@
     {
       "doc": "manual/3-moderation.md",
       "section": "How it works",
-      "text": "Save change",
+      "text": "Save",
       "plain": true,
       "kind": "name",
       "screen": "/admin/moderation",
@@ -3722,11 +3694,11 @@
     {
       "doc": "manual/3-moderation.md",
       "section": "How it works",
-      "text": "Use this version",
+      "text": "Use these words",
       "plain": true,
       "kind": "name",
       "screen": "/admin/moderation",
-      "render": "artifacts/overhype-me/src/components/admin/gags/GagVersions.tsx",
+      "render": "artifacts/overhype-me/src/components/admin/gags/GagsPanel.tsx",
       "channel": "text",
       "count": 1,
       "testid": "gag-version-use"
@@ -3734,12 +3706,12 @@
     {
       "doc": "manual/3-moderation.md",
       "section": "How it works",
-      "text": "Use this version",
+      "text": "Use these words",
       "occurrence": 2,
       "plain": true,
       "kind": "name",
       "screen": "/admin/moderation",
-      "render": "artifacts/overhype-me/src/components/admin/gags/GagVersions.tsx",
+      "render": "artifacts/overhype-me/src/components/admin/gags/GagsPanel.tsx",
       "channel": "text",
       "count": 1,
       "testid": "gag-version-use"
@@ -3901,7 +3873,7 @@
     {
       "doc": "manual/3-moderation.md",
       "section": "Why it works this way",
-      "text": "Gags and renders became one screen because that loop was the slow part.",
+      "text": "Writing and drawing became one screen because that loop was the slow part.",
       "kind": "not-a-name",
       "reason": "emphasis"
     },

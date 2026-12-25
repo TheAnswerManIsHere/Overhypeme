@@ -10,7 +10,9 @@ import { BusyLabel } from "@/components/ui/BusyLabel";
 
 export default function AdminReels() {
   const [, navigate] = useLocation();
-  const factId = Number(new URLSearchParams(useSearch()).get("fact"));
+  // Read once: the address changes under this page as it leaves.
+  const search = useSearch();
+  const [factId] = useState(() => Number(new URLSearchParams(search).get("fact")));
   const [error, setError] = useState<string | null>(null);
   useEffect(() => {
     if (!Number.isInteger(factId) || factId <= 0) { navigate("/admin/facts", { replace: true }); return; }

@@ -16,6 +16,7 @@
  * error.
  */
 import { AlertTriangle, Plus, Trash2, MessageCircle } from "lucide-react";
+import { AutoTextarea } from "./workspace/AutoTextarea";
 import {
   EMPTY_VISUAL_STRATEGY_OVERRIDE,
   canonicalizeNameToken,
@@ -180,7 +181,8 @@ export function BubbleEditor({
                 </select>
               </div>
               <div className="order-last basis-full">
-                <input
+                <AutoTextarea
+                  rows={1}
                   className={INPUT_CLASS}
                   data-token-insert-target="true"
                   data-testid="bubble-text"
@@ -188,7 +190,7 @@ export function BubbleEditor({
                   placeholder='exact line, e.g. "You&apos;re the man of the house now."'
                   maxLength={BUBBLE_TEXT_MAX_CHARS}
                   disabled={disabled}
-                  onChange={(ev) => setRow(i, { text: canonicalizeNameToken(ev.target.value) })}
+                  onChange={(ev) => setRow(i, { text: canonicalizeNameToken(ev.target.value.replace(/\n+/g, " ")) })}
                 />
                 <p className={`text-[10px] text-right ${nearCap ? "text-amber-600 dark:text-amber-400" : "text-muted-foreground"}`}>
                   {len}/{BUBBLE_TEXT_MAX_CHARS}

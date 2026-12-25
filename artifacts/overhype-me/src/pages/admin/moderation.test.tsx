@@ -16,6 +16,7 @@ vi.mock("@/components/admin/AdminLayout", () => ({ AdminLayout: ({ children }: {
 // Its own tests hold the editor (it draws on a canvas); the page only hears that a placement was saved.
 vi.mock("@/components/facts/example-mask/FaceMaskEditor", () => ({
   FaceMaskEditor: ({ attemptId, onSaved }: { attemptId: number; onSaved?: () => void }) => <button onClick={onSaved}>Save cut-out {attemptId}</button>,
+  FaceMaskDisclosure: () => null,
 }));
 
 import AdminModeration from "./moderation";
@@ -57,6 +58,8 @@ const candidate = (title: string) => ({ title, whyItWorks: "It does.", sceneDesc
 /** Everything the page sent, and the stub's own state, which a test may change as the server would. */
 let sent: { method: string; path: string; body: unknown }[];
 let rows: Row[];
+/** Reviews not on the page the list shows, found by their number. */
+let elsewhere: Row[];
 let total: number;
 let detail: Record<string, unknown>;
 let gags: FactGagsView;
@@ -67,7 +70,7 @@ const posted = (end: string) => sent.filter((c) => c.path.endsWith(end)).map((c)
 beforeEach(() => {
   vi.useFakeTimers();
   Element.prototype.scrollTo = vi.fn() as never;
-  sent = []; answers = {}; total = 0; detail = {};
+  sent = []; answers = {}; elsewhere = []; total = 0; detail = {};
   rows = [row(9711, "Alex taught the moon to blink"), row(9712, "Alex once out-waited a glacier"), row(9713, "Alex once taught thunder to whisper")];
   gags = { factId: FACT_ID, isActive: false, review: null, gags: [gag(1), gag(2)], maxGags: 3, draftReady: { ok: true, reason: null }, filling: false, fillFailed: false } as FactGagsView;
   vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
@@ -77,16 +80,18 @@ beforeEach(() => {
     if (method !== "GET") sent.push({ method, path, body });
     const answer = Object.entries(answers).find(([end]) => method !== "GET" && path.endsWith(end));
     if (answer) return answer[1]();
+    if (path === "/api/admin/reviews" && String(url).includes("q=%23")) return Response.json({ reviews: elsewhere, total: elsewhere.length, page: 1, limit: 100 });
     if (path === "/api/admin/reviews") return Response.json({ reviews: rows, total: total || rows.length, page: 1, limit: total ? rows.length : 20 });
     const review = /\/api\/admin\/reviews\/(\d+)$/.exec(path);
-    if (review) return Response.json({ ...rows.find((r) => r.id === Number(review[1])), visualConcepts: { status: "ok", candidates: [], current: true, generatedAt: CREATED }, ...detail });
+    if (review) return Response.json({ ...[...rows, ...elsewhere].find((r) => r.id === Number(review[1])), visualConcepts: { status: "ok", candidates: [], current: true, generatedAt: CREATED }, ...detail });
     if (path.endsWith("/render-history/removed-gags")) return Response.json({ gags: [] });
     if (path.endsWith("/render-history")) return Response.json({ gagId: 1, entries: [], nextBefore: null });
+    if (path.startsWith("/api/admin/reels/")) return Response.json({ error: "Not found" }, { status: 404 }); // the published site
     if (path.includes("/gags")) return Response.json(gags);
     return Response.json({ success: true });
   }));
 });
-afterEach(() => { cleanup(); vi.useRealTimers(); vi.unstubAllGlobals(); vi.restoreAllMocks(); window.localStorage.clear(); });
+afterEach(() => { cleanup(); vi.useRealTimers(); vi.unstubAllGlobals(); vi.restoreAllMocks(); window.localStorage.clear(); window.history.replaceState(null, "", "/"); });
 
 /** Lets answers land and any timer due within `ms` fire. */
 const settle = (ms = 0) => act(async () => { await vi.advanceTimersByTimeAsync(ms); });
@@ -107,6 +112,25 @@ async function openAt(stage: "reading" | "gags" | "test_renders", more: Record<s
   await click(screen.getByText('"Alex outlifts a forklift"'));
 }
 const moveTo = (stage: string) => { rows[0] = { ...rows[0]!, workflowStage: stage }; };
+
+describe("the address", () => {
+  it("names the open review and its gag, opens it again from the address alone, and says when it is gone", async () => {
+    await openAt("test_renders");
+    await click(screen.getAllByTestId("gag-pick")[1]!);
+    expect(window.location.search).toBe("?review=9461&gag=p2");
+    cleanup();
+    elsewhere = rows;
+    rows = [];
+    await openQueue();
+    expect(openReview()).toBe("9461");
+    expect(screen.getAllByTestId("gag-pick")[1]!.getAttribute("aria-current")).toBe("true");
+    await click(screen.getByRole("button", { name: "Close" }));
+    expect([openReview(), window.location.search]).toEqual([null, ""]);
+    window.history.replaceState(null, "", "/?review=77");
+    await settle();
+    expect(screen.getByText("Review #77 is gone.")).toBeTruthy();
+  });
+});
 
 describe("moving through the queue", () => {
   it("k and j open the next and previous fact, the buttons do the same, and neither leaves the page", async () => {
@@ -132,6 +156,7 @@ describe("moving through the queue", () => {
   it("keys typed in the note do nothing to the fact", async () => {
     await openQueue();
     await press("k");
+    await click(byId("approval-note-open"));
     screen.getByPlaceholderText(/personal message/i).focus();
     for (const key of ["a", "2", "2", "k"]) await press(key);
     expect(openReview()).toBe("9711");
@@ -195,6 +220,7 @@ describe("a decision still saving when the next fact is opened", () => {
     await press("k");
     await press("a");
     await click(byId("review-next"));
+    await click(byId("approval-note-open"));
     fireEvent.change(screen.getByPlaceholderText(/personal message/i), { target: { value: "Half-written" } });
   }
 
@@ -242,21 +268,39 @@ describe("Analysis, the first pass", () => {
     answers["/approve-reading"] = () => { moveTo("gags"); return Response.json({ success: true, workflowStage: "gags" }); };
     await click(byId("approve-reading"));
     expect(posted("/approve-reading")).toEqual([{ text: "The sharks are the audience.", readingId: 77 }]);
-    expect(byId("workbench-phase").textContent).toBe("Writing gags");
+    expect(byId("step-tab-concept").getAttribute("aria-current")).toBe("step");
+    expect(byId("gags-panel")).toBeTruthy();
   });
 
   it("Reject past triage deletes gags, so it asks first, and only the yes rejects", async () => {
     await openAt("reading", { reading: { latest: run(77, "ok", DRAFT), approved: null } });
-    const reject = () => within(screen.getByRole("dialog")).getByRole("button", { name: /^Reject/ });
-    fireEvent.change(screen.getByRole("combobox"), { target: { value: "visual" } });
-    await click(reject());
+    await click(byId("reject-open"));
     expect(byId("reject-confirm").textContent).toContain("Its gags are deleted");
     await click(screen.getByRole("button", { name: "Keep it" }));
     noId("reject-confirm");
-    await click(reject());
+    await click(byId("reject-open"));
+    await click(byId("reject-confirm-yes"));
+    expect(sent, "nothing is sent without a reason").toEqual([]);
+    fireEvent.change(byId("reject-reason"), { target: { value: "visual" } });
     expect(sent, "nothing sent before the yes").toEqual([]);
     await click(byId("reject-confirm-yes"));
     expect(posted("/reject")).toEqual([{ rejectionReason: "visual" }]);
+  });
+
+  it("a note typed while rejecting never goes out with an approval, and one written for it does", async () => {
+    await openQueue();
+    await press("k");
+    await click(byId("reject-open"));
+    fireEvent.change(screen.getByPlaceholderText(/personal message/i), { target: { value: "Not for us." } });
+    await click(screen.getByRole("button", { name: "Keep it" }));
+    await press("a");
+    expect(posted("/provisional-approve")).toEqual([{}]);
+    await press("k");
+    await click(byId("approval-note-open"));
+    fireEvent.change(screen.getByPlaceholderText(/personal message/i), { target: { value: "Love it." } });
+    screen.getByPlaceholderText(/personal message/i).blur();
+    await press("a");
+    expect(posted("/provisional-approve").at(-1)).toEqual({ adminNote: "Love it." });
   });
 });
 
@@ -265,19 +309,22 @@ describe("Analysis past its first pass (#1764)", () => {
   const first = { latest: run(77, "ok", DRAFT), approved, lastOk: run(77, "ok", DRAFT) };
   const rerun = { latest: run(78, "ok", "The forklift feels outclassed."), approved, lastOk: run(78, "ok", "The forklift feels outclassed.") };
 
-  it.each(["gags", "test_renders"] as const)("at %s: the header and the Back and Continue buttons all reach it", async (stage) => {
+  it.each(["gags", "test_renders"] as const)("at %s: the header and the Continue buttons reach it, and the gags stay as they were", async (stage) => {
     await openAt(stage, { reading: first });
     await click(byId("step-tab-reading"));
     expect(byId("reading-approved-note").textContent).toContain(approved.text);
     expect(byId("step-tab-reading").getAttribute("aria-current")).toBe("step");
-    await click(byId("back-to-triage"));
+    await click(byId("step-tab-triage"));
     noId("reading-revisit");
     await click(byId("continue-reading"));
     expect(byId("reading-revisit")).toBeTruthy();
     await click(byId("continue-gags"));
-    expect(byId("workbench-phase")).toBeTruthy();
-    await click(byId("back-to-reading"));
+    expect(byId("step-tab-concept").getAttribute("aria-current")).toBe("step");
+    await click(screen.getAllByTestId("gag-pick")[1]!);
+    await click(byId("step-tab-reading"));
     expect(byId("reading-revisit")).toBeTruthy();
+    await click(byId("step-tab-concept"));
+    expect(screen.getAllByTestId("gag-pick")[1]!.getAttribute("aria-current")).toBe("true");
   });
 
   it("a re-run lands live and adopts nothing; Use this note sends the shown text with its reading, and the note follows", async () => {
@@ -341,19 +388,19 @@ describe("the gag ideas", () => {
   });
 });
 
-describe("Gags and renders", () => {
-  it("shows the ideas above the gags; the first draw passes the gate, then draws, and the page says so", async () => {
+describe("Gags", () => {
+  it("shows the ideas over the gag's words; the first draw passes the gate, then draws, and the page says so", async () => {
     await openAt("gags");
-    expect(byId("visual-concepts").compareDocumentPosition(byId("gags-panel")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(byId("workbench-phase").textContent).toBe("Writing gags");
     const card = within(screen.getAllByTestId("gag-card")[0]!);
-    fireEvent.change(card.getByTestId("gag-render-kind"), { target: { value: "female" } });
+    expect(card.getByTestId("visual-concepts").compareDocumentPosition(card.getByTestId("visual-concept-card")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    noId("continue-approved-renders");
+    await click(card.getAllByTestId("gag-kind")[1]!);
     expect(sent, "choosing who to draw draws nothing").toEqual([]);
     answers["/approve-visual-concept"] = () => { moveTo("test_renders"); return Response.json({ success: true, workflowStage: "test_renders" }); };
     await click(card.getByTestId("gag-save-and-draw"));
     expect(sent.map((c) => c.path.split("/").pop())).toEqual(["approve-visual-concept", "renders"]);
     expect(posted("/renders")).toEqual([expect.objectContaining({ kinds: ["female"] })]);
-    expect(byId("workbench-phase").textContent).toBe("Testing renders");
+    expect(byId("continue-approved-renders")).toBeTruthy();
   });
 
   it("an unsaved gag edit keeps Approved Renders shut, by button and by header, and names the gag", async () => {
@@ -377,7 +424,7 @@ describe("Approved Renders", () => {
     await openAt("test_renders");
     await click(byId("continue-approved-renders"));
     expect(screen.getAllByTestId("approved-example")).toHaveLength(6);
-    await click(byId("back-to-workbench"));
+    await click(byId("step-tab-concept"));
     await click(byId("continue-approved-renders"));
     const tag = within(byId("final-hashtags-section")).getByRole("textbox");
     fireEvent.change(tag, { target: { value: "forklift" } });
