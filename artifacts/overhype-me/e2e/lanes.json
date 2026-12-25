@@ -211,6 +211,22 @@
         "acceptance"
       ]
     },
+    "acceptance/renameItems.spec.ts": {
+      "lane": "parallel",
+      "reason": "Every test makes its own members, facts and items on the purchase acceptance server, as the other purchase specs do.",
+      "browserBecause": "Follows each item through the product's own links, tiles, menus and share window as different signed-in people: what a link leads to and who it opens for is only true of the whole site.",
+      "jobs": [
+        "acceptance-purchase"
+      ]
+    },
+    "acceptance/renameWords.spec.ts": {
+      "lane": "parallel",
+      "reason": "Every test makes its own members, facts and items on the purchase acceptance server and reads only its own mail; what it reads of the admin screens it leaves as it was.",
+      "browserBecause": "Reads every word a person or a screen reader meets on screens really reached, menus, offers and notices included. A check of the source reads strings, not what a screen joins them into.",
+      "jobs": [
+        "acceptance-purchase"
+      ]
+    },
     "acceptance/sharing.spec.ts": {
       "lane": "parallel",
       "reason": "Each test makes its own accounts, facts, memes and Overhypes in the stack's database and changes nothing else.",
