@@ -8,7 +8,7 @@ import { AspectRatioToggle, LAYOUT_GOOD_FOR, LAYOUT_OPTIONS, layoutExamples } fr
 
 const IDS: AspectRatio[] = ["landscape", "square", "portrait"];
 
-function Harness({ start = "landscape" as AspectRatio, set = "meme" as "meme" | "overhype" }) {
+function Harness({ start = "landscape" as AspectRatio, set = "meme" as "meme" | "ai-image" }) {
   const [value, setValue] = useState<AspectRatio>(start);
   return (
     <>
@@ -76,7 +76,7 @@ describe("AspectRatioToggle — the Layout choice", () => {
   });
 
   it("shows each screen's own three examples, each under the EXAMPLE mark", () => {
-    for (const set of ["overhype", "meme"] as const) {
+    for (const set of ["ai-image", "meme"] as const) {
       const { unmount } = render(<Harness set={set} />);
       for (const id of IDS) {
         const tile = screen.getByTestId(`aspect-${id}`);

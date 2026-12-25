@@ -154,7 +154,7 @@ describe("the minimum photo size: 512 px on the shorter side (PLAN_MIN_PHOTO_SIZ
     assert.notEqual(ok.body.code, PHOTO_TOO_SMALL_CODE, JSON.stringify(ok.body));
   });
 
-  it("a small stored photo is refused for the subject check, the Overhype command boundary and the analysis boundary, before anything is copied or paid", async () => {
+  it("a small stored photo is refused for the subject check, the AI Image command boundary and the analysis boundary, before anything is copied or paid", async () => {
     const small = await storedPhoto(700, 400);
     const res = await request(app()).post("/api/users/me/uploads/subject-check").send({ path: small });
     assert.equal(res.status, 422);

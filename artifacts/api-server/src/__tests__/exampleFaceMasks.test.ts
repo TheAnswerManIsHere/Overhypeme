@@ -159,7 +159,7 @@ describe("an example picture's face cut-out placement (Issue #1733)", () => {
 
     const detail = await request(visitor).get(`/api/facts/${factId}`);
     assert.equal(detail.status, 200, JSON.stringify(detail.body).slice(0, 300));
-    assert.deepEqual(detail.body.overhypeExamples.map((e: { faceMask: unknown }) => e.faceMask), [MASK]);
+    assert.deepEqual(detail.body.aiImageExamples.map((e: { faceMask: unknown }) => e.faceMask), [MASK]);
   });
 });
 
@@ -304,7 +304,7 @@ describe("the label's colour (Issue #1780)", () => {
     assert.deepEqual(pictures.map((p) => p.faceMask), [coloured]);
     const detail = await request(visitor).get(`/api/facts/${factId}`);
     assert.equal(detail.status, 200, JSON.stringify(detail.body).slice(0, 300));
-    assert.deepEqual(detail.body.overhypeExamples.map((e: { faceMask: unknown }) => e.faceMask), [coloured]);
+    assert.deepEqual(detail.body.aiImageExamples.map((e: { faceMask: unknown }) => e.faceMask), [coloured]);
 
     for (const labelColor of ["red", "#fff", "#1a237", "#1a237e0", "1a237e", 123, null]) {
       const res = await request(admin).put(path(ids.male)).send({ ...MASK, labelColor });

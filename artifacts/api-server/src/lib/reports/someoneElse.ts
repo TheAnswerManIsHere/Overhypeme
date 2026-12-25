@@ -1,5 +1,5 @@
 /**
- * @purpose "That's me" reports on a Someone Else Overhype (plan docs/plans/PLAN_FRIEND_PHOTO_PROTECTIONS.md, increment 4, product intents 9 and 10; Q45, Q46, Q51: 1): the lineage that decides whether a report qualifies, the copies it hides at once, and what upholding it does — the uploader's Someone Else switched off, every Overhype and meme that uploader made from the same photo file removed, the file refused for Someone Else from any account, and the engine copies released for cleanup. Built on Phase 9's restrictions; adds causes and consequences to them and no second reporting system.
+ * @purpose "That's me" reports on a Someone Else AI Image (plan docs/plans/PLAN_FRIEND_PHOTO_PROTECTIONS.md, increment 4, product intents 9 and 10; Q45, Q46, Q51: 1): the lineage that decides whether a report qualifies, the copies it hides at once, and what upholding it does — the uploader's Someone Else switched off, every AI Image and meme that uploader made from the same photo file removed, the file refused for Someone Else from any account, and the engine copies released for cleanup. Built on Phase 9's restrictions; adds causes and consequences to them and no second reporting system.
  * @subsystem legal-safety
  *
  * The three hooks agreed for Phase 9 (Issue #1521, 2026-12-05):
@@ -10,7 +10,7 @@
  *   account's loss of Someone Else is a sibling row
  *   (`someone_else_account_restrictions`), since an account is not a
  *   reportable item.
- * - **The lineage** is `someoneLineageOf`: the Someone Else Overhype a target
+ * - **The lineage** is `someoneLineageOf`: the Someone Else AI Image a target
  *   is or embeds (through the meme's recorded source, as Phase 9 finds
  *   embedding memes), and every meme embedding it. Whether a picture is
  *   Someone Else is the attempt's stored subject, never a request field.
@@ -45,8 +45,8 @@ import { recordMemberAction } from "../memberAudit";
 
 /** What a qualifying report records at intake, so its uphold still knows after the picture is gone. */
 export interface SomeoneElseSnapshot {
-  /** The Someone Else Overhype (`user_ai_images.id`) the target is or embeds; null when it is gone. */
-  overhypeId: number | null;
+  /** The Someone Else AI Image (`user_ai_images.id`) the target is or embeds; null when it is gone. */
+  aiImageId: number | null;
   /** Who made it: the account an uphold switches Someone Else off for. */
   ownerId: string | null;
   /** The source photo file's SHA-256; null when none was recorded. */
@@ -54,12 +54,12 @@ export interface SomeoneElseSnapshot {
 }
 
 export interface SomeoneLineage extends SomeoneElseSnapshot {
-  /** The Overhype and every meme embedding it, other than the reported item itself. */
+  /** The AI Image and every meme embedding it, other than the reported item itself. */
   copies: KnownCopy[];
 }
 
-/** The Someone Else Overhype with this id, as the lineage needs it; null when it is not one. */
-async function someoneOverhype(id: number, executor: Executor): Promise<{ ownerId: string; sha256: string | null } | null> {
+/** The Someone Else AI Image with this id, as the lineage needs it; null when it is not one. */
+async function someoneAiImage(id: number, executor: Executor): Promise<{ ownerId: string; sha256: string | null } | null> {
   const [row] = await executor.select({
     ownerId: userAiImagesTable.userId,
     memberSubject: imagePromptAttemptsTable.memberSubject,
@@ -73,53 +73,53 @@ async function someoneOverhype(id: number, executor: Executor): Promise<{ ownerI
 
 /**
  * The Someone Else lineage of a reported item (its canonical key), or null
- * when the item is not, and does not embed, a Someone Else Overhype. A meme
- * whose source Overhype is gone still qualifies when it recorded being made
+ * when the item is not, and does not embed, a Someone Else AI Image. A meme
+ * whose source AI Image is gone still qualifies when it recorded being made
  * from one (`memes.search_excluded`); its lineage is then the meme alone.
  */
 export async function someoneLineageOf(kind: ReportTargetKind, key: string, executor: Executor): Promise<SomeoneLineage | null> {
   const id = positiveInt(key);
   if (id === null) return null;
-  let overhypeId: number;
+  let aiImageId: number;
   let madeFromSomeone = false;
   let madeBy: string | null = null;
-  if (kind === "overhype") {
-    overhypeId = id;
+  if (kind === "ai_image") {
+    aiImageId = id;
   } else if (kind === "meme") {
     const [m] = await executor.select({ imageSource: memesTable.imageSource, searchExcluded: memesTable.searchExcluded, createdById: memesTable.createdById })
       .from(memesTable).where(eq(memesTable.id, id)).limit(1);
     const source = m ? aiImageIdOfMemeSource(m.imageSource) : null;
     if (source === null) return null;
-    overhypeId = source;
+    aiImageId = source;
     madeFromSomeone = m!.searchExcluded === true;
     madeBy = m!.createdById ?? null;
   } else {
     return null;
   }
-  const found = await someoneOverhype(overhypeId, executor);
+  const found = await someoneAiImage(aiImageId, executor);
   if (!found) {
     if (!madeFromSomeone) return null;
-    // The source Overhype is gone but the meme recorded it (PR #1656, round
+    // The source AI Image is gone but the meme recorded it (PR #1656, round
     // 1): its siblings are still found by the recorded id, and its creator is
-    // the Overhype's owner, since only an Overhype's owner can make a meme on
+    // the AI Image's owner, since only an AI Image's owner can make a meme on
     // it. The photo file's hash went with the source, so it is not refused.
-    const copies: KnownCopy[] = (await memesBuiltOn("aiImageId", [String(overhypeId)], executor))
+    const copies: KnownCopy[] = (await memesBuiltOn("aiImageId", [String(aiImageId)], executor))
       .filter((memeId) => memeId !== id)
       .map((memeId) => ({ kind: "meme" as const, key: String(memeId), why: "embeds" as const }));
-    return { overhypeId: null, ownerId: madeBy, sha256: null, copies };
+    return { aiImageId: null, ownerId: madeBy, sha256: null, copies };
   }
   const copies: KnownCopy[] = [];
-  if (kind !== "overhype") copies.push({ kind: "overhype", key: String(overhypeId), why: "source" });
-  for (const memeId of await memesBuiltOn("aiImageId", [String(overhypeId)], executor)) {
+  if (kind !== "ai_image") copies.push({ kind: "ai_image", key: String(aiImageId), why: "source" });
+  for (const memeId of await memesBuiltOn("aiImageId", [String(aiImageId)], executor)) {
     if (kind === "meme" && memeId === id) continue;
     copies.push({ kind: "meme", key: String(memeId), why: "embeds" });
   }
-  return { overhypeId, ownerId: found.ownerId, sha256: found.sha256, copies };
+  return { aiImageId, ownerId: found.ownerId, sha256: found.sha256, copies };
 }
 
 /** The snapshot a qualifying report stores, from its lineage. */
 export function snapshotOf(lineage: SomeoneLineage): SomeoneElseSnapshot {
-  return { overhypeId: lineage.overhypeId, ownerId: lineage.ownerId, sha256: lineage.sha256 };
+  return { aiImageId: lineage.aiImageId, ownerId: lineage.ownerId, sha256: lineage.sha256 };
 }
 
 /** The Someone Else snapshot a report recorded at intake; null for any other report. */
@@ -151,7 +151,7 @@ export interface UpholdOutcome {
  * copies), and here —
  * 1. the uploader's Someone Else is switched off until David restores it;
  * 2. the photo file is refused for Someone Else from any account;
- * 3. every Overhype that uploader made from the same file, every meme built
+ * 3. every AI Image that uploader made from the same file, every meme built
  *    on one, and every meme that uploader made directly from a photo with
  *    that file, is hidden (`same_photo`);
  * 4. the engine copies of that uploader's photos with that file are released
@@ -181,22 +181,22 @@ export async function upholdSomeoneElse(tx: Tx, report: ContentReport, adminId: 
   if (!snap.ownerId) return out;
 
   // Q51: 1 — the uploader's pictures from the same file, and what is built on them.
-  const overhypes = await tx.select({ id: userAiImagesTable.id }).from(userAiImagesTable)
+  const aiImages = await tx.select({ id: userAiImagesTable.id }).from(userAiImagesTable)
     .innerJoin(imagePromptAttemptsTable, eq(imagePromptAttemptsTable.id, userAiImagesTable.attemptId))
     .where(and(
       eq(userAiImagesTable.userId, snap.ownerId),
       eq(userAiImagesTable.imageType, MEMBER_PICTURE_IMAGE_TYPE),
       eq(imagePromptAttemptsTable.sourceImageSha256, snap.sha256),
     ));
-  const overhypeIds = overhypes.map((o) => o.id);
+  const aiImageIds = aiImages.map((o) => o.id);
   const photos = await tx.select({ path: uploadImageMetadataTable.objectPath }).from(uploadImageMetadataTable)
     .where(and(eq(uploadImageMetadataTable.userId, snap.ownerId), eq(uploadImageMetadataTable.arachnidSha256Hex, snap.sha256)));
   const paths = photos.map((p) => p.path);
-  const memeIds = new Set(await memesBuiltOn("aiImageId", overhypeIds.map(String), tx));
+  const memeIds = new Set(await memesBuiltOn("aiImageId", aiImageIds.map(String), tx));
   for (const id of await memesBuiltOn("uploadKey", paths, tx, snap.ownerId)) memeIds.add(id);
   const already = new Set([`${report.targetKind}:${report.targetKey}`, ...report.knownCopies.map((c) => `${c.kind}:${c.key}`)]);
   const items: { kind: ReportTargetKind; key: string }[] = [
-    ...overhypeIds.map((id) => ({ kind: "overhype" as const, key: String(id) })),
+    ...aiImageIds.map((id) => ({ kind: "ai_image" as const, key: String(id) })),
     ...[...memeIds].map((id) => ({ kind: "meme" as const, key: String(id) })),
   ].filter((i) => !already.has(`${i.kind}:${i.key}`));
   for (const i of items) await placeRestriction(tx, { kind: i.kind, key: i.key, cause: "same_photo", reportId: report.id, placedBy: adminId });

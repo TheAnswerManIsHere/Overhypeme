@@ -170,7 +170,7 @@ test.describe("Meme builder on wide screens (Issue #850)", () => {
   test("Escape closes an open tip first and then the builder, whose hold on the document goes with it", async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await seedIdentity(page);
-    await stubPublicFacts(page, { facts: [factDetail({ id: 856, text: FACT_TEXT, canOverhype: false })] });
+    await stubPublicFacts(page, { facts: [factDetail({ id: 856, text: FACT_TEXT, canDrawAiImage: false })] });
     await page.goto("/facts/856");
     const held = () => page.evaluate(() => { const s = getComputedStyle(document.documentElement); return [s.scrollPaddingTop, s.scrollPaddingBottom, document.documentElement.style.cssText.includes("--making")]; });
     await expect(page.getByTestId("hero-fact-card").first()).toBeVisible();

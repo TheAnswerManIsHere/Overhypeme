@@ -19,10 +19,10 @@ export const memesTable = pgTable("memes", {
    */
   imageSource: jsonb("image_source"),
   /**
-   * The meme embeds a Someone Else Overhype, so search engines are told not to
+   * The meme embeds a Someone Else AI Image, so search engines are told not to
    * index it (migration 0204; plan PLAN_FRIEND_PHOTO_PROTECTIONS.md, intent 7).
    * Decided at creation from the source's stored subject and kept with the meme,
-   * so it outlives the source Overhype's deletion (Codex review, PR #1546).
+   * so it outlives the source AI Image's deletion (Codex review, PR #1546).
    */
   searchExcluded: boolean("search_excluded").notNull().default(false),
   /**
@@ -109,7 +109,7 @@ export const memesTable = pgTable("memes", {
   index("IDX_memes_purge_after").on(table.purgeAfter).where(isNotNull(table.purgeAfter)),
   // The boot backfill's selection (lib/memeBake.ts): empty once every recipe meme is baked.
   index("IDX_memes_unbaked").on(table.id).where(sql`${table.bakedAt} IS NULL AND ${table.imageSource} IS NOT NULL AND ${table.deletedAt} IS NULL`),
-  // The memes built on an Overhype (migration 0218; PLAN_FRIEND_PHOTO_PROTECTIONS.md, increment 4).
+  // The memes built on an AI Image (migration 0218; PLAN_FRIEND_PHOTO_PROTECTIONS.md, increment 4).
   index("IDX_memes_image_source_ai_image").on(sql`(image_source->>'aiImageId')`).where(sql`image_source->>'aiImageId' IS NOT NULL`),
   // The memes made from a photo (migration 0242; PLAN_PHASE17_MEME_MAXIT.md D5): a maxed photo's memes.
   index("IDX_memes_image_source_upload_key").on(sql`(image_source->>'uploadKey')`).where(sql`image_source->>'uploadKey' IS NOT NULL`),
@@ -193,7 +193,7 @@ export const uploadImageMetadataTable = pgTable("upload_image_metadata", {
   /**
    * A friend's photo, uploaded for Someone Else (migration 0179, plan
    * PLAN_OVERHYPE_WHO.md): 'friend', or NULL for every other upload. A friend's
-   * photo is used for that Overhype only, never listed, and cleaned up once it
+   * photo is used for that AI Image only, never listed, and cleaned up once it
    * closes. Written only by `lib/memberPictures/friendPhoto.ts`.
    */
   purpose: varchar("purpose", { length: 16 }).$type<"friend">(),

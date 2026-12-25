@@ -106,7 +106,7 @@ router.get("/facts/opening-tab", async (_req: Request, res: Response) => {
 // GET /facts/:factId — below the fixed /facts/* paths.
 
 // GET /facts/hero-pictures — the picture each fact's phone card shows (Issue
-// #1673; plan PLAN_FACTS_HERO_HARDENING.md): the member's own Overhype of
+// #1673; plan PLAN_FACTS_HERO_HARDENING.md): the member's own AI Image of
 // themselves, else the gag example, else none, with its shape. Registered
 // before `/facts/:factId`, which would read the path as an id.
 router.get("/facts/hero-pictures", async (req: Request, res: Response) => {
@@ -149,12 +149,12 @@ router.get("/facts/:factId", async (req: Request, res: Response) => {
   }));
   // What each offered gag looks like, shown to anyone on the fact page (Launch
   // Phase 7, increment 3). Only the male example: the one every gag has, and
-  // the one the Overhype page shows (plan PLAN_PHASE7_OVERHYPES.md §3, §6).
+  // the one the AI Image page shows (plan PLAN_PHASE7_OVERHYPES.md §3, §6).
   // Each carries where a moderator placed its face cut-out (Issue #1733).
   const faceMasks = await loadFaceMasks(offered.flatMap((g) => g.examples.male == null ? [] : [g.examples.male]));
-  const overhypeExamples = offered.flatMap((g) => g.examples.male == null ? []
+  const aiImageExamples = offered.flatMap((g) => g.examples.male == null ? []
     : [{ gagId: g.gagId, description: g.description, imageUrl: exampleImagePath(g.examples.male), faceMask: faceMasks.get(g.examples.male) ?? null }]);
-  res.json({ ...summary, rank, links, canOverhype: offered.length > 0, overhypeExamples });
+  res.json({ ...summary, rank, links, canDrawAiImage: offered.length > 0, aiImageExamples });
 });
 
 // GET /facts/:factId/related?limit=N

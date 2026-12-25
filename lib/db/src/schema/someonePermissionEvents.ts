@@ -4,7 +4,7 @@ import { pgTable, bigserial, bigint, varchar, timestamp, index } from "drizzle-o
  * One Someone Else permission event (migration 0204; plan
  * docs/plans/PLAN_FRIEND_PHOTO_PROTECTIONS.md, product intent 6; Q47: 1): the
  * member ticked "I know them personally, I have their permission, and they're
- * 18 or older" (or the pet-owner wording) for one Overhype. Written at
+ * 18 or older" (or the pet-owner wording) for one AI Image. Written at
  * admission, in the transaction that admits the picture.
  *
  * Its one home. The account and the picture are plain values, never foreign

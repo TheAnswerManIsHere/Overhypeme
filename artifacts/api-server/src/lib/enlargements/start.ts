@@ -9,7 +9,7 @@ import { pictureEnlargementsTable, ACTIVE_ENLARGEMENT_STATES, type PictureEnlarg
 import { can, principalFromRequest } from "../featureAccess";
 import { lockAccountForSpend } from "../credits/pictures";
 import { ensureLegendaryStart } from "../credits/redo";
-import { loadOverhype, accessOf, type OverhypeRecord } from "../overhypes";
+import { loadAiImage, accessOf, type AiImageRecord } from "../aiImages";
 import { countryOf, someoneElseRefusal, type SomeoneElseRefusal } from "../memberPictures/someoneElse";
 import { aiPauseReasonOf, commandRefusalCode } from "../costLedger/pause";
 import { assertAiAllowed } from "../costLedger/accountStop";
@@ -117,12 +117,12 @@ async function runByRequest(userId: string, requestId: string, executor: Executo
   return r ?? null;
 }
 
-/** What a run enlarges, as it is reserved: an Overhype by its row, or a photo by its stored path (D1). */
-export type RunSource = { kind: "overhype"; imageId: number } | { kind: "photo"; photoPath: string };
+/** What a run enlarges, as it is reserved: an AI Image by its row, or a photo by its stored path (D1). */
+export type RunSource = { kind: "ai_image"; imageId: number } | { kind: "photo"; photoPath: string };
 
 /** The runs of `source`: the one place a source names its runs. */
 export const runsOfSource = (source: RunSource) =>
-  source.kind === "overhype" ? eq(pictureEnlargementsTable.imageId, source.imageId) : eq(pictureEnlargementsTable.photoPath, source.photoPath);
+  source.kind === "ai_image" ? eq(pictureEnlargementsTable.imageId, source.imageId) : eq(pictureEnlargementsTable.photoPath, source.photoPath);
 
 /** The source's one queued, running or done run, if it has one (D1: one per picture, and one per photo path). */
 export async function activeRunOf(source: RunSource, executor: Executor = db): Promise<StartedRun | null> {
@@ -134,10 +134,10 @@ export async function activeRunOf(source: RunSource, executor: Executor = db): P
 /**
  * The rule for a picture, over what has been read, in the order a member reads the reasons. The
  * picture must be the caller's own, viewable to them (live, not restricted, its fact on the site: an
- * Overhype whose fact is off is its owner's to open, download and delete under Q61, not to enlarge),
+ * AI Image whose fact is off is its owner's to open, download and delete under Q61, not to enlarge),
  * and carry a marked copy (the larger marked copy is made the same way).
  */
-export function pictureRefusal(o: OverhypeRecord | null, req: Request): "not_found" | "not_available" | null {
+export function pictureRefusal(o: AiImageRecord | null, req: Request): "not_found" | "not_available" | null {
   if (!o || !req.user || o.ownerId !== req.user.id) return "not_found";
   const access = accessOf(o, req);
   if (access.status === "retained") return "not_available";
@@ -158,7 +158,7 @@ async function assertMayUseAi(userId: string): Promise<void> {
 }
 
 /**
- * Start a run on the Overhype at `slug`, or answer the run that already exists. Throws
+ * Start a run on the AI Image at `slug`, or answer the run that already exists. Throws
  * `EnlargementRefusedError` when the rule refuses.
  */
 export async function startEnlargement(input: { req: Request; slug: string; requestId: string; override?: boolean }, now = new Date()): Promise<StartedRun> {
@@ -171,12 +171,12 @@ export async function startEnlargement(input: { req: Request; slug: string; requ
   const earlier = await runByRequest(userId, requestId, db);
   if (earlier) return earlier;
 
-  const o = await loadOverhype(slug);
+  const o = await loadAiImage(slug);
   const refusal = pictureRefusal(o, req);
   if (refusal) throw new EnlargementRefusedError(refusal);
   const picture = o!;
   // A second press, with a new request id, answers the picture's run (M2).
-  const existing = await activeRunOf({ kind: "overhype", imageId: picture.id });
+  const existing = await activeRunOf({ kind: "ai_image", imageId: picture.id });
   if (existing) return existing;
 
   if (!(await can(principalFromRequest(req), "max_it"))) throw new EnlargementRefusedError("not_entitled");
@@ -187,17 +187,17 @@ export async function startEnlargement(input: { req: Request; slug: string; requ
   }
   await assertMayUseAi(userId);
 
-  // The size decides before anything is reserved (D3): an Overhype is about 1,024 px a side, so in
+  // The size decides before anything is reserved (D3): an AI Image is about 1,024 px a side, so in
   // practice it is never too small or not needed, but the rule is the one every source passes.
   const size = await sourceSizeOf(picture.storagePath);
 
-  return reserveRun({ userId, requestId, source: { kind: "overhype", imageId: picture.id }, factId: picture.factId, size, override: input.override === true }, now);
+  return reserveRun({ userId, requestId, source: { kind: "ai_image", imageId: picture.id }, factId: picture.factId, size, override: input.override === true }, now);
 }
 
 /**
  * The size rule, then the reservation of the source's one run and a place in the member's allowance under
  * the account's lock, with the job enqueued in the same transaction: the one tail every start shares, so an
- * Overhype's page and a meme's can never reserve two runs, or two places, for one source (D1).
+ * AI Image's page and a meme's can never reserve two runs, or two places, for one source (D1).
  */
 async function reserveRun(input: { userId: string; requestId: string; source: RunSource; factId: number | null; size: Size; override: boolean }, now: Date): Promise<StartedRun> {
   const { userId, requestId, source, size } = input;
@@ -217,7 +217,7 @@ async function reserveRun(input: { userId: string; requestId: string; source: Ru
     if (allowance.used >= allowance.limit) throw new EnlargementRefusedError("over_limit", allowance.renewsAt);
     const [run] = await tx.insert(pictureEnlargementsTable).values({
       sourceKind: source.kind,
-      imageId: source.kind === "overhype" ? source.imageId : null,
+      imageId: source.kind === "ai_image" ? source.imageId : null,
       photoPath: source.kind === "photo" ? source.photoPath : null,
       userId,
       attemptId: null,
@@ -254,7 +254,7 @@ export async function maxablePhotoRefusal(userId: string, photoPath: string): Pr
  * Start the run on the uploaded photo at `photoPath` a meme of `userId`'s was made from (D1, D2, D4), or
  * answer the run that already exists. The meme's own checks (owner, live, unrestricted, a recorded
  * watermark choice) are the caller's; this checks the photo, the entitlement, the pause, the size and the
- * allowance, in the order an Overhype's start does. Throws `EnlargementRefusedError` when the rule refuses.
+ * allowance, in the order an AI Image's start does. Throws `EnlargementRefusedError` when the rule refuses.
  */
 export async function startPhotoEnlargement(input: { req: Request; photoPath: string; factId: number | null; requestId: string; override?: boolean }, now = new Date()): Promise<StartedRun> {
   const { req, photoPath, requestId } = input;

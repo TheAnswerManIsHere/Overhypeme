@@ -47,7 +47,7 @@ interface Args {
   /** The options the preview draws with: the split halves included. */
   textOptions: MemeTextOptions;
   aspectRatio: AspectRatio;
-  /** An Overhype background: the caption keeps clear of "Made with AI", as the preview and the save draw it (Issue #1399). */
+  /** An AI Image background: the caption keeps clear of "Made with AI", as the preview and the save draw it (Issue #1399). */
   madeWithAi?: boolean;
 }
 

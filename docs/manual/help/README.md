@@ -9,7 +9,7 @@ These pages explain what you can do on each part of Overhype.me, in plain words.
 - [Finding facts](finding-facts.md)
 - [A fact's page](facts.md)
 - [Making memes](making-memes.md)
-- [Overhypes](overhypes.md)
+- [AI Images](ai-images.md)
 - [Submitting a fact](submitting-facts.md)
 - [Your profile](your-profile.md)
 - [Hypium and membership](hypium-and-membership.md)

@@ -31,7 +31,7 @@ export const PHRASE_SETS: ReadonlyArray<{ name: string; phrases: (w: Words) => s
 
 export const QUEUED_PHRASE = "Sharpening the pencils";
 const OVERRUN_PHRASES = ["Perfection takes a moment", "Still adding awesome. There's a lot of it", "One more pass. The artist insists"];
-export const DONE_PHRASE = "Overhype complete!";
+export const DONE_PHRASE = "AI Image complete!";
 /** The bar position at which each of the seven phrases begins. */
 export const PHRASE_CUTS = [0, 0.14, 0.28, 0.42, 0.56, 0.7, 0.82];
 /** Past this multiple of the typical time, the running-long lines take over, each for six seconds. */

@@ -43,11 +43,11 @@ test("a refused drawing never opens the caption step, and is never a background 
     await expect(page.getByTestId("ai-picture-status")).toBeVisible({ timeout: 60_000 });
     await expect(page.getByTestId("ai-picture-continue")).toHaveCount(0);
     await page.waitForTimeout(2_000);
-    expect(new URL(page.url()).pathname).toBe(`/facts/${FACT_ID}/overhype`);
+    expect(new URL(page.url()).pathname).toBe(`/facts/${FACT_ID}/ai-image`);
     await expect(save(page)).toHaveCount(0);
     expect(finished(email)).toBe(0);
     const attempt = sql("SELECT max(p.id) FROM image_prompt_attempts p JOIN users u ON u.id = p.user_id WHERE u.email = :'email';", { email });
-    await page.goto(`/facts/${FACT_ID}/overhype?attempt=${attempt}`);
+    await page.goto(`/facts/${FACT_ID}/ai-image?attempt=${attempt}`);
     await expect(page.getByTestId("ai-picture-status")).toBeVisible(SOON);
     await expect(save(page)).toHaveCount(0);
   });

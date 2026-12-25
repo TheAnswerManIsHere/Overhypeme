@@ -1,9 +1,9 @@
 /**
- * @purpose A friend's photo, uploaded for one Someone Else Overhype (plan docs/plans/PLAN_OVERHYPE_WHO.md): open for 24 hours or until its Overhype is delivered, used only by the Someone Else check and command, with one tracked copy handed to the image engine, then cleaned from live storage and from the engine. The only writer of `upload_image_metadata`'s friend columns.
+ * @purpose A friend's photo, uploaded for one Someone Else AI Image (plan docs/plans/PLAN_OVERHYPE_WHO.md): open for 24 hours or until its AI Image is delivered, used only by the Someone Else check and command, with one tracked copy handed to the image engine, then cleaned from live storage and from the engine. The only writer of `upload_image_metadata`'s friend columns.
  * @subsystem visual-pipeline
  *
  * The lifecycle, in the plan's words:
- * - **Open** from upload until its Overhype is delivered or `friend_deadline`
+ * - **Open** from upload until its AI Image is delivered or `friend_deadline`
  *   (upload + 24 hours) passes, whichever comes first. Then **closed**: no new
  *   check, reference or request may use it. A replay of a request already
  *   admitted still answers from its attempt (the command's request lookup
@@ -36,7 +36,7 @@ import { cleanVendorCopyNow, MEMBER_COPY_HOLD_MS, __setVendorCleanupCallsForTest
 import { stillDrawing } from "./deadline";
 import { logger } from "../logger";
 
-/** How long a friend's photo stays open when no Overhype is delivered from it (a Postgres interval). */
+/** How long a friend's photo stays open when no AI Image is delivered from it (a Postgres interval). */
 const FRIEND_PHOTO_OPEN_MS = 24 * 60 * 60_000;
 export const FRIEND_PHOTO_OPEN_FOR = `${FRIEND_PHOTO_OPEN_MS} milliseconds`;
 /** The engine copy's vendor lifetime, in seconds (`falRetention.ts`). */
@@ -48,8 +48,8 @@ const ADMISSION_SETTLE_MS = 10 * 60_000;
 export class FriendPhotoUnavailableError extends Error {
   constructor(readonly reason: "not_friend_photo" | "closed") {
     super(reason === "closed"
-      ? "This photo has already been used or has expired. Upload it again to make another Overhype."
-      : "Upload a photo of them for this Overhype.");
+      ? "This photo has already been used or has expired. Upload it again to make another AI Image."
+      : "Upload a photo of them for this AI Image.");
     this.name = "FriendPhotoUnavailableError";
   }
 }
@@ -113,7 +113,7 @@ export async function friendReferenceUrl(uploadKey: string, userId: string): Pro
   throw new FriendPhotoUnavailableError("closed");
 }
 
-/** Close a friend's photo at its Overhype's delivery. Inside the delivery's transaction. */
+/** Close a friend's photo at its AI Image's delivery. Inside the delivery's transaction. */
 export async function closeFriendPhoto(objectPath: string, tx: { execute: typeof db.execute }): Promise<void> {
   await tx.execute(sql`
     UPDATE upload_image_metadata SET friend_closed_at = now()

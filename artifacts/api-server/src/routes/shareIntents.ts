@@ -1,11 +1,11 @@
 /**
- * @purpose The share log's one write: `POST /api/share-intents` records that a signed-in member shared a fact, a meme or an Overhype, and by which of the eight ways (launch Phase 6, increment 2; plan docs/plans/PLAN_PHASE6_THE_LOOP.md, Proposed Design 2). Only what the member may view is recorded, by the privacy rule (`lib/memeVisibility`).
+ * @purpose The share log's one write: `POST /api/share-intents` records that a signed-in member shared a fact, a meme or an AI Image, and by which of the eight ways (launch Phase 6, increment 2; plan docs/plans/PLAN_PHASE6_THE_LOOP.md, Proposed Design 2). Only what the member may view is recorded, by the privacy rule (`lib/memeVisibility`).
  * @subsystem studio
  *
- *   POST /api/share-intents   { kind: "meme" | "overhype" | "fact", id: string, platform }
+ *   POST /api/share-intents   { kind: "meme" | "ai_image" | "fact", id: string, platform }
  *
- * `id` is the item's address: a meme's or an Overhype's permalink slug (the
- * value in `/m/:slug` or `/o/:slug`), or a fact's number. The older body
+ * `id` is the item's address: a meme's or an AI Image's permalink slug (the
+ * value in `/m/:slug` or `/i/:slug`), or a fact's number. The older body
  * `{ memeId, platform }` is still accepted as a meme, so a page the previous
  * release served keeps recording during a rollout.
  *
@@ -27,7 +27,7 @@ import {
 import { and, eq } from "drizzle-orm";
 import { logger } from "../lib/logger";
 import { memeForRequest } from "../lib/memeVisibility";
-import { overhypeForRequest } from "../lib/overhypes";
+import { aiImageForRequest } from "../lib/aiImages";
 import { creditHeatBestEffort, factOfItem } from "../lib/heat";
 
 const router: IRouter = Router();
@@ -40,7 +40,7 @@ function isShareItemKind(v: unknown): v is ShareItemKind {
 }
 
 type Target =
-  | { ok: true; values: { itemKind: ShareItemKind; memeId?: number; overhypeId?: number; factId?: number } }
+  | { ok: true; values: { itemKind: ShareItemKind; memeId?: number; aiImageId?: number; factId?: number } }
   | { ok: false; status: 404 | 410; error: string };
 
 /** The row the share names, if the caller may view it; otherwise what to answer. */
@@ -54,10 +54,10 @@ async function resolveTarget(kind: ShareItemKind, id: string, req: Request): Pro
     if (access === "removed") return { ok: false, status: 410, error: "This meme has been removed." };
     return { ok: true, values: { itemKind: "meme", memeId: memeId! } };
   }
-  if (kind === "overhype") {
-    const access = await overhypeForRequest(id, req);
-    if (access.status !== "viewable") return { ok: false, status: 404, error: "Overhype not found" };
-    return { ok: true, values: { itemKind: "overhype", overhypeId: access.overhype.id } };
+  if (kind === "ai_image") {
+    const access = await aiImageForRequest(id, req);
+    if (access.status !== "viewable") return { ok: false, status: 404, error: "AI Image not found" };
+    return { ok: true, values: { itemKind: "ai_image", aiImageId: access.aiImage.id } };
   }
   const factId = /^[1-9][0-9]{0,9}$/.test(id) ? Number(id) : NaN;
   if (!Number.isSafeInteger(factId)) return { ok: false, status: 404, error: "Fact not found" };
@@ -111,8 +111,8 @@ router.post("/share-intents", async (req: Request, res: Response) => {
     // only verified members earn heat (Q9). A failed credit costs the credit
     // alone, never the record.
     await db.transaction(async (tx) => {
-      const { itemKind, memeId, overhypeId, factId } = target.values;
-      const itemId = (memeId ?? overhypeId ?? factId)!;
+      const { itemKind, memeId, aiImageId, factId } = target.values;
+      const itemId = (memeId ?? aiImageId ?? factId)!;
       const creditedFact = await factOfItem(tx, itemKind, itemId);
       if (creditedFact !== null) {
         await creditHeatBestEffort(tx, { userId, factId: creditedFact, kind: "share", itemKind, itemId },

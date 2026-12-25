@@ -57,7 +57,7 @@ export const imagePromptAttemptsTable = pgTable("image_prompt_attempts", {
    */
   memberIsPublic: boolean("member_is_public"),
   /**
-   * Who a member's Overhype draws, written by the server when the request is
+   * Who a member's AI Image draws, written by the server when the request is
    * admitted (migration 0179, plan PLAN_OVERHYPE_WHO.md): the full name and
    * pronouns, and whether it is the member, their pet or someone else. The
    * prompt identity is reduced from it. NULL on older attempts, which keep
@@ -79,7 +79,7 @@ export const imagePromptAttemptsTable = pgTable("image_prompt_attempts", {
   memberReferenceUrl: text("member_reference_url"),
   memberReferenceCleanedAt: timestamp("member_reference_cleaned_at", { withTimezone: true }),
   memberReferenceCleanupError: text("member_reference_cleanup_error"),
-  /** Whether the Overhype's marked copy carries "overhype.me" (Q41), frozen at admission; NULL on older attempts means drawn. */
+  /** Whether the AI Image's marked copy carries "overhype.me" (Q41), frozen at admission; NULL on older attempts means drawn. */
   memberWatermark: boolean("member_watermark"),
   /** Parent client-poll handle (UUID). Set by /generate-v2 before enqueueing the prompt job. */
   renderJobId: varchar("render_job_id", { length: 64 }),

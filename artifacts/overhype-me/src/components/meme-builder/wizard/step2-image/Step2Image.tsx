@@ -207,7 +207,7 @@ export function Step2Image({
   // is_profile DESC, created_at DESC) the moment it mounts — the parent
   // doesn't need to seed anything.
 
-  // Background URL for the live preview. An Overhype is drawn here from its
+  // Background URL for the live preview. An AI Image is drawn here from its
   // unmarked picture, served to its owner only, like a photo; the marks are
   // drawn into the file only when Make my Overhype saves it (Issue #1399).
   const backgroundUrl = useMemo(() => {

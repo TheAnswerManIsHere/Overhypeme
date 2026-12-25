@@ -39,7 +39,7 @@ export const SUPPORT_ALLOW_LIST: readonly RouteKey[] = [
   "GET /member-pictures",
   "GET /member-pictures/typical-time",
   "GET /member-pictures/:attemptId",
-  // The member's own AI pictures (their Overhypes and reference backgrounds),
+  // The member's own AI pictures (their AI Images and reference backgrounds),
   // fetched by the Library with the credential; an ownership-checked read
   // (PR #1671 round 2).
   "GET /memes/ai-user/image",
@@ -63,7 +63,7 @@ export const SUPPORT_ALLOW_LIST: readonly RouteKey[] = [
   "GET /facts/:factId/related",
   "GET /look-styles",
   "GET /memes/:slug",
-  "GET /overhypes/:slug",
+  "GET /ai-images/:slug",
   "GET /creators/:handle",
   "GET /creators/:handle/:kind",
   "GET /search",

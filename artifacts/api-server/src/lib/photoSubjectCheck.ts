@@ -24,7 +24,7 @@ const PENDING_STALE_MS = SUBJECT_CHECK_LIMIT_MS + 2 * 60_000;
 
 export type PhotoSubject = "person" | "pet";
 
-/** What a photo's check says, as the picker and the Overhype page read it. */
+/** What a photo's check says, as the picker and the AI Image page read it. */
 export type StoredSubjectCheck =
   | { state: "checked"; subject: PhotoSubject }
   | { state: "checked"; subject: "unusable"; reason: string }
@@ -45,7 +45,7 @@ export interface AnalysisVerdictFields {
 }
 
 /** What a member reads when a photo plainly shows a child. */
-export const CHILD_PHOTO_REASON = "This photo looks like it shows a child. Overhypes can only be made from photos of adults (or pets). Use a different photo.";
+export const CHILD_PHOTO_REASON = "This photo looks like it shows a child. AI Images can only be made from photos of adults (or pets). Use a different photo.";
 
 /**
  * The verdict a stored analysis means, or null when it is no verdict (the

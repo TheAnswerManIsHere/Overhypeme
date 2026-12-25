@@ -5,14 +5,14 @@ import { AlertTriangle } from "lucide-react";
 import type { MemberPictureState } from "@/components/ai-picture/pictureApi";
 import { BusyLabel } from "@/components/ui/BusyLabel";
 
-/** An Overhype's progress page: the fact's Overhype page, following this one (Phase 17, increment 4). */
+/** An AI Image's progress page: the fact's AI Image page, following this one (Phase 17, increment 4). */
 export function progressHref(p: Pick<MemberPictureState, "factId" | "attemptId">): string {
-  return `${makingPath("overhype", p.factId)}?attempt=${p.attemptId}`;
+  return `${makingPath("ai-image", p.factId)}?attempt=${p.attemptId}`;
 }
 
 /**
- * The Library's My Overhypes tab (launch Phase 7; plan PLAN_PHASE7_OVERHYPES.md
- * §9): the Overhypes still drawing, the ones that failed recently, and the
+ * The Library's My AI Images tab (launch Phase 7; plan PLAN_PHASE7_OVERHYPES.md
+ * §9): the AI Images still drawing, the ones that failed recently, and the
  * finished list, each linking to its own page. Those come from two requests,
  * so the tab shows its lists when either has something to say, its empty
  * state only when neither does, and the finished list's own failure is said
@@ -45,7 +45,7 @@ export function MemberPicturesSection({ drawing, recentlyFailed, list, empty, ch
                 {p.status === "failed" ? (
                   <>
                     <AlertTriangle className="h-6 w-6 text-destructive/70" aria-hidden="true" />
-                    <span>{p.reason ?? "This Overhype didn't finish."}</span>
+                    <span>{p.reason ?? "This AI Image didn't finish."}</span>
                     <span className="text-xs text-muted-foreground">{p.creditReturned ? "Your Hypium was returned." : "Your Hypium will be returned shortly."}</span>
                   </>
                 ) : (
@@ -60,7 +60,7 @@ export function MemberPicturesSection({ drawing, recentlyFailed, list, empty, ch
       {list.isError ? (
         <div className="text-center py-8 bg-card border-2 border-destructive/30 rounded-sm" data-testid="my-ai-pictures-error">
           <AlertTriangle className="w-8 h-8 text-destructive/60 mx-auto mb-2" />
-          <p className="text-muted-foreground font-medium">Could not load your Overhypes. Please try again later.</p>
+          <p className="text-muted-foreground font-medium">Could not load your AI Images. Please try again later.</p>
         </div>
       ) : list.isLoading ? (
         <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4">

@@ -28,7 +28,7 @@ or its issue), not re-proved here.
 | `/` (:308) | `pages/Home.tsx` | Inv A1 (:51), A2 (:52); the Facts page replaced the hero/feed (Inv A5 :55, A6 :56), plan `PLAN_FACTS_PAGE_FOUR_TABS.md` (Issue #1616) | `Home.tsx` header cites Issue #1616 and `PLAN_FACTS_PAGE_FOUR_TABS.md`; `public-site-and-sharing.md:19,25` |
 | `/hot`, `/goat`, `/fresh`, `/discover` (regex, :310) | `Home.tsx` | The four Facts tabs, plan `PLAN_FACTS_PAGE_FOUR_TABS.md` (Issue #1616); App.tsx:309 comment says the same | `public-site-and-sharing.md:19` (table lists `/goat`) |
 | `/search` (:311) | `Search.tsx` | Inv A12 (:62); GTL:91-92 (search with the member's history); plan `PLAN_SEARCH_AND_FILTER.md` | `Search.tsx` header cites `PLAN_SEARCH_AND_FILTER.md`; `search.ts` header cites the same plan |
-| `/facts/:id/:sub?` (:312) | `FactDetail.tsx` | Inv A9 (:59), A10, A11 | Inv:59 (video tab and gallery deleted 2026-10-22, Phase 4 removal 2); the `:sub` part also opens the meme builder (`/facts/:id/meme`, Inv D20-D27 :209-216) and the Overhype builder (`/facts/:id/overhype`, `PLAN_PHASE7_OVERHYPES.md` §6), and the old `/facts/:id/picture` redirects to the latter (`FactDetail.tsx:75-81,233-236`) |
+| `/facts/:id/:sub?` (:312) | `FactDetail.tsx` | Inv A9 (:59), A10, A11 | Inv:59 (video tab and gallery deleted 2026-10-22, Phase 4 removal 2); the `:sub` part also opens the meme builder (`/facts/:id/meme`, Inv D20-D27 :209-216) and the AI Image builder (`/facts/:id/ai-image`, `PLAN_PHASE7_OVERHYPES.md` §6), and the old `/facts/:id/picture` redirects to the latter (`FactDetail.tsx:75-81,233-236`) |
 | `/submit` (:313) | `SubmitFact.tsx` | Inv C1 (:140), C2-C4 (:141-143) | Inv:140; GTL:106-107 (Facts and community scope) |
 | `/profile` (:314) | `Profile.tsx` | Inv B15 (:113), B16 | `Profile.tsx` header cites `PLAN_PROFILE_REDESIGN.md`; `PLAN_MEMBER_CREDIT_HISTORY.md:1` (credits card, Issue #1461) |
 | `/onboard` (:315) | `Onboard.tsx` | Inv B10 (:108); GTL Phase 5 (one onboarding path) | `Onboard.tsx` header: launch Phase 5 plan S8/S22, Phase 14 inc 4, Issue #1535; `PLAN_PHASE5_ACCOUNT_IDENTITY.md:508-513` |
@@ -40,8 +40,8 @@ or its issue), not re-proved here.
 | `/library` (:346) | `Library.tsx` | Inv A24 (:74), C11 (:150); GTL:110 (library tabs) | `public-site-and-sharing.md:288-298`; `PLAN_LIBRARY_SUBMISSIONS.md` exists (not opened) |
 | `/top-facts`, `/hall-of-fame` (regex, :348) | **Redirect** to `/goat` (`replace`) | Inv A14 (:64, leaderboard, dead pills cut); old addresses kept by the four-tab plan | `PLAN_FACTS_PAGE_FOUR_TABS.md:85`; `public-site-and-sharing.md:25,267`; `docs/retired/README.md:30` (dead pills row) |
 | `/activity` (:349) | `ActivityFeed.tsx` | Inv A15 (:65); GTL:110 (author notifications) | `public-site-and-sharing.md:293` (fourth nav link) |
-| `/m/:slug` (:350) | `MemePage.tsx` | Inv A16 (:66), A18 (:68); GTL:85-88 (loop, OG previews) | `PLAN_ITEM_PAGES.md:1` (meme and Overhype page design, workstream #1544); `public-site-and-sharing.md:149,343` |
-| `/o/:slug` (:351) | `OverhypePage.tsx` | Added after the inventory: Phase 7 Overhypes | `OverhypePage.tsx` header: `PLAN_PHASE7_OVERHYPES.md`, launch Phase 6 Q14, `PLAN_ITEM_PAGES.md`; `PLAN_PHASE7_OVERHYPES.md:1` (Issue #1345); `PLAN_PHASE6_THE_LOOP.md:21,23` |
+| `/m/:slug` (:350) | `MemePage.tsx` | Inv A16 (:66), A18 (:68); GTL:85-88 (loop, OG previews) | `PLAN_ITEM_PAGES.md:1` (meme and AI Image page design, workstream #1544); `public-site-and-sharing.md:149,343` |
+| `/i/:slug` (:351) | `AiImagePage.tsx` | Added after the inventory: Phase 7 AI Images | `AiImagePage.tsx` header: `PLAN_PHASE7_OVERHYPES.md`, launch Phase 6 Q14, `PLAN_ITEM_PAGES.md`; `PLAN_PHASE7_OVERHYPES.md:1` (Issue #1345); `PLAN_PHASE6_THE_LOOP.md:21,23` |
 | `/@handle` (regex, :353) | `CreatorPage.tsx` | GTL:88 (public creator pages); `PLAN_PHASE6_THE_LOOP.md:14` | `CreatorPage.tsx` header: launch Phase 6 inc 5, `PLAN_PHASE6_THE_LOOP.md`; `handles.ts` header: Phase 6 inc 5 |
 | `/pricing` (:354) | `Pricing.tsx` | Inv F2 (:254); GTL Phase 10 and Phase 7 | `Pricing.tsx` header: launch Phase 7 plan §5; `PLAN_PRICING_PAGE.md:1` (Issue #1447) |
 | `/checkout` (:357) | `Checkout.tsx` | Added after the inventory: buying on our own page | `Checkout.tsx` header: `PLAN_OWN_CHECKOUT_PAGE.md`, Phase 2 (Issue #1906, workstream #1903) |
@@ -139,7 +139,7 @@ Doc gap: `admin-console.md:26-39` has no table rows for `/admin/safety`, `/admin
 | `/search` | `search.ts` | Inv A12 (:62) | Header: `PLAN_SEARCH_AND_FILTER.md` |
 | `/ai/check-duplicate`, `/ai/tokenize-fact`, `/ai/suggest-hashtags`, `/ai/tokenize-enrichment` (admin) | `ai.ts` | Inv C2-C4 (:141-143), A3 (:53); the pronoun suggestion is gone (`PLAN_PHASE6_THE_LOOP.md:96`) | Header silent; registrations at `ai.ts:377,393,490,547` |
 | `/memes`, `/facts/...` | `memes.ts` | Inv D20-D27 (:209-216); a meme's full representation, the larger file "Max it" makes, and the press that starts it from a meme (`PLAN_PHASE17_MEME_MAXIT.md` D5, D2) | Header silent; Inv rows cited; the plan's D5 and D9 |
-| `/overhypes` | `overhypes.ts` | `PLAN_PHASE7_OVERHYPES.md:1` (Issue #1345) | Header: that plan |
+| `/ai-images` | `overhypes.ts` | `PLAN_PHASE7_OVERHYPES.md:1` (Issue #1345) | Header: that plan |
 | `/member-pictures`, `/facts/...` | `memberPictures.ts` | GTL Phase 7 (:556); `PLAN_PHOTO_IS_YOUR_PICTURE.md:1` | Header: launch Phase 7 inc 2 |
 | `/me` credits | `memberCredits.ts` | Credit statement on Profile | Header: Issue #1461, `PLAN_MEMBER_CREDIT_HISTORY.md:1` |
 | `/render-preview`, `/render-download` | `render.ts` | Inv D21 (:210) | Header: launch Phase 4 removals 5-6 (templates and stock deleted) |

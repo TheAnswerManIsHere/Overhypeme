@@ -5,17 +5,17 @@
 import { CONTENT_RESTORE_WINDOW_DAYS } from "@workspace/api-zod";
 import { CACHED_COPY_NOTICE } from "@/lib/cachedCopyNotice";
 
-/** What is being deleted: a meme, an Overhype, or an uploaded photo. */
-export type DeleteKind = "meme" | "overhype" | "photo";
+/** What is being deleted: a meme, an AI Image, or an uploaded photo. */
+export type DeleteKind = "meme" | "ai_image" | "photo";
 
 /** What each kind is called, in every tile, menu and confirmation. */
-export const KIND_NOUN: Record<DeleteKind, string> = { meme: "meme", overhype: "Overhype", photo: "photo" };
+export const KIND_NOUN: Record<DeleteKind, string> = { meme: "meme", ai_image: "AI Image", photo: "photo" };
 
 /** Only what is true of each kind, beyond the restore promise. */
 const EXTRA: Record<DeleteKind, string[]> = {
   meme: ["It leaves Overhype.me now.", CACHED_COPY_NOTICE],
-  overhype: ["It leaves Overhype.me now.", CACHED_COPY_NOTICE, "Its Hypium is not returned."],
-  photo: ["Memes and Overhypes you made with it stay as they are."],
+  ai_image: ["It leaves Overhype.me now.", CACHED_COPY_NOTICE, "Its Hypium is not returned."],
+  photo: ["Memes and AI Images you made with it stay as they are."],
 };
 
 export interface DeleteConfirmCopy {

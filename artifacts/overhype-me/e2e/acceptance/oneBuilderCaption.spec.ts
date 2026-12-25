@@ -84,7 +84,7 @@ test("after an AI Image the caption step asks for no picture, person or layout, 
     };
     await asksOnlyForWords();
     // The same from the AI Image's own page.
-    await page.goto(`/o/${image.slug}`);
+    await page.goto(`/i/${image.slug}`);
     await turnInto(page).click();
     await asksOnlyForWords();
     await saveIt(page);
@@ -99,7 +99,7 @@ test("an AI Image keeps the name and pronouns it was drawn with when the member'
   ofFact(image.slug, fact);
   sql("UPDATE users SET display_name = 'Renamed Person', pronouns = 'she/her' WHERE email = :'email';", { email });
   await obligation("PI-17", async () => {
-    await page.goto(`/o/${image.slug}`);
+    await page.goto(`/i/${image.slug}`);
     await turnInto(page).click();
     await expect(save(page)).toBeEnabled(SOON);
     await expect(asksWho(page)).toHaveCount(0);
@@ -115,7 +115,7 @@ test("an AI Image that recorded no name becomes an Overhype of the member withou
   sql(`UPDATE image_prompt_attempts SET member_subject = NULL, render_controls = render_controls - 'promptIdentity'
         WHERE user_id = (SELECT id FROM users WHERE email = :'email');`, { email });
   await obligation("PI-17", async () => {
-    await page.goto(`/o/${image.slug}`);
+    await page.goto(`/i/${image.slug}`);
     await turnInto(page).click();
     await expect(save(page)).toBeEnabled(SOON);
     await expect(asksWho(page)).toHaveCount(0);
@@ -215,7 +215,7 @@ test("My own photo opens on a photo, and choosing the AI Image again opens its c
     await upload(page);
     await saveIt(page);
     expect(finishedOf(email)).toMatchObject([{ aiImageId: "" }]);
-    await page.goto(`/o/${image.slug}`);
+    await page.goto(`/i/${image.slug}`);
     await turnInto(page).click();
     await textControls(page);
     await expect.poll(() => valueOf(slider(page, /font size/i)), SOON).toBe(size);
@@ -232,7 +232,7 @@ test("a fact with nothing to draw opens on a photo with an AI Image's caption un
   const image = await drawn(page, email);
   ofFact(image.slug, fact);
   await obligation("PI-19", async () => {
-    await page.goto(`/o/${image.slug}`);
+    await page.goto(`/i/${image.slug}`);
     await turnInto(page).click();
     await textControls(page);
     const size = await smaller(page);

@@ -94,7 +94,7 @@ export function breakReads(objectPath: string): () => void {
 // ── Pictures ─────────────────────────────────────────────────────────
 
 export interface Picture {
-  kind: "overhype" | "meme" | "photo";
+  kind: "ai_image" | "meme" | "photo";
   owner: Account;
   /** The item's row id, or a photo's address. */
   key: string;
@@ -127,7 +127,7 @@ function store(files: Array<{ path: string; side: number; type: "png" | "jpeg"; 
 /** Records a finished Max it run on a picture, and stores the larger version it published. */
 export function max(picture: Picture): void {
   const [larger, marked] = [0, 1].map(() => `/objects/member-pictures/ff/${randomUUID()}.png`) as [string, string];
-  if (picture.kind === "overhype") {
+  if (picture.kind === "ai_image") {
     store([larger, marked].map((p) => ({ path: p, side: 96, type: "png" as const, owner: picture.owner.id })));
     sql(`INSERT INTO picture_enlargements (image_id, user_id, request_id, state, period_ref, factor, enlarged_path, enlarged_marked_path, finished_at)
          VALUES (:'i'::int, :'u', gen_random_uuid(), 'done', 'day:2026-01-01', 2, :'e', :'m', now());`, { i: picture.key, u: picture.owner.id, e: larger, m: marked });
@@ -147,7 +147,7 @@ export function max(picture: Picture): void {
 }
 
 /** A finished public Overhype of a member's own, with its marked page version and its unmarked original. */
-export function overhype(opts: { maxed?: boolean } = {}): Picture {
+export function aiImage(opts: { maxed?: boolean } = {}): Picture {
   const owner = makeAccount(sql, "legendary");
   const factId = makeFact(sql);
   const [original, page] = [0, 1].map(() => `/objects/member-pictures/ff/${randomUUID()}.png`) as [string, string];
@@ -158,7 +158,7 @@ export function overhype(opts: { maxed?: boolean } = {}): Picture {
      VALUES (:'u', :'f'::int, 'neutral', :'o', :'p', 'member_picture', :'s', true) RETURNING id;`,
     { u: owner.id, f: factId, o: original, p: page, s: slug },
   );
-  const made: Picture = { kind: "overhype", owner, key, link: `/o/${slug}`, page, original };
+  const made: Picture = { kind: "ai_image", owner, key, link: `/i/${slug}`, page, original };
   if (opts.maxed) max(made);
   return made;
 }
@@ -255,7 +255,7 @@ export const casesAbout = (picture: Picture): string[] =>
 /** Whether a stranger still gets the picture's page picture. */
 export async function shownToAnyone(browser: Browser, picture: Picture): Promise<boolean> {
   const context = await browser.newContext();
-  const res = await context.request.get(picture.kind === "overhype" ? `/api/overhypes/${picture.link.slice(3)}` : `/api/memes/${picture.link.slice(3)}`);
+  const res = await context.request.get(picture.kind === "ai_image" ? `/api/ai-images/${picture.link.slice(3)}` : `/api/memes/${picture.link.slice(3)}`);
   await context.close();
   return res.ok();
 }

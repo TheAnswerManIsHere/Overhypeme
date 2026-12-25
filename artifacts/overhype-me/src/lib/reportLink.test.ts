@@ -2,9 +2,9 @@ import { describe, expect, it } from "vitest";
 import { parseReportLink, reportDetailsLimit, reportPath } from "./reportLink";
 
 describe("parseReportLink (launch Phase 9, increment 2)", () => {
-  it("names a meme, an Overhype, a fact, a comment and a stored photo", () => {
+  it("names a meme, an AI Image, a fact, a comment and a stored photo", () => {
     expect(parseReportLink("https://overhype.me/m/AbC123xyz")).toEqual({ kind: "meme", key: "AbC123xyz" });
-    expect(parseReportLink("/o/Zz99yy88")).toEqual({ kind: "overhype", key: "Zz99yy88" });
+    expect(parseReportLink("/i/Zz99yy88")).toEqual({ kind: "ai_image", key: "Zz99yy88" });
     expect(parseReportLink("https://www.overhype.me/facts/42")).toEqual({ kind: "fact", key: "42" });
     expect(parseReportLink(`${window.location.origin}/facts/42`)).toEqual({ kind: "fact", key: "42" });
     expect(parseReportLink("https://overhype.me/facts/42/memes")).toEqual({ kind: "fact", key: "42" });
@@ -39,7 +39,7 @@ describe("reportDetailsLimit", () => {
 describe("reportPath (Issue #1634)", () => {
   it("is read back by parseReportLink as the same item, for each kind the Report control is on", () => {
     expect(parseReportLink(reportPath({ kind: "meme", key: "AbC123xyz" }))).toEqual({ kind: "meme", key: "AbC123xyz" });
-    expect(parseReportLink(reportPath({ kind: "overhype", key: "Zz99yy88" }))).toEqual({ kind: "overhype", key: "Zz99yy88" });
+    expect(parseReportLink(reportPath({ kind: "ai_image", key: "Zz99yy88" }))).toEqual({ kind: "ai_image", key: "Zz99yy88" });
     expect(parseReportLink(reportPath({ kind: "fact", key: "42" }))).toEqual({ kind: "fact", key: "42" });
     expect(parseReportLink(reportPath({ kind: "comment", key: "7", factId: 42 }))).toEqual({ kind: "comment", key: "7" });
   });

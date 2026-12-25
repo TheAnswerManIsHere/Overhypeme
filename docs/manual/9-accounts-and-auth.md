@@ -204,7 +204,7 @@ password first — or, for an account that only signs in with Google or
 Apple, a sign-in made just now. Then:
 
 - **You're signed out everywhere at once, and your memes, photos and
-  generated images are hidden at once** — though someone who already loaded
+  AI Images are hidden at once** — though someone who already loaded
   one may still see it for a short while. Your facts and comments stay
   readable meanwhile (what happens to them at the end is below). Cancelling
   any paid subscription starts at the same moment, and if Stripe doesn't
@@ -215,7 +215,7 @@ Apple, a sign-in made just now. Then:
   account and content back. Anything you deleted by hand before then stays
   deleted.
 - **When the cooling-off ends, the account is deleted.** Your photos, memes
-  and generated images are removed from Overhype.me (kept for a short while
+  and AI Images are removed from Overhype.me (kept for a short while
   in a backup, as every deleted photo is). Your account goes too. What you gave
   the community stays, without your name: **facts persist forever**,
   credited to a [former member](../ai-context/glossary.md#former-member). So do
@@ -241,7 +241,7 @@ though not who it was tied to.
 ### Deleting things from your Library
 
 Separately from deleting your whole account: anything you delete from your **Library**
-— an upload, a generated image, a meme — moves to **Recently
+— an upload, an AI Image, a meme — moves to **Recently
 deleted** for a month or so and comes back with one click. After that it is
 removed. While it waits there, only you can see it on the site, though
 someone who already loaded it may still see their copy for a short while.
@@ -320,7 +320,7 @@ How each limit is set is in
 - **Leaving cleanly respects the community and the person.** What someone
   gave others — a fact, a comment, a vote — stays when they leave, without
   their name, as on Reddit and Stack Overflow. Their own things — photos,
-  memes, generated images — go. An admin removing an abusive account is the
+  memes, AI Images — go. An admin removing an abusive account is the
   exception, so it takes the contributions too (David, 2026-11-02).
 - **A deletion is hard to do by accident and easy to undo for a while.**
   Asking for the password (or a fresh sign-in) stops a borrowed device or a

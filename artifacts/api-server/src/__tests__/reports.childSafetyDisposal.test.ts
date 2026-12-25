@@ -281,23 +281,23 @@ describe("child-safety disposal", () => {
     const [a] = await db.insert(userAiImagesTable).values({ userId: owner, factId, gender: "neutral", storagePath: path, imageType: "member_picture", permalinkSlug: `cs${randomUUID().slice(0, 8)}` } as never).returning({ id: userAiImagesTable.id });
     await db.insert(userAiImagesTable).values({ userId: owner, factId, gender: "neutral", storagePath: path, imageType: "reference" } as never);
     const key = String(a!.id);
-    await db.insert(preservationClaimsTable).values({ targetKind: "overhype", targetKey: key, kind: "hold", material: { objectPaths: [path], ownerId: owner } });
-    await db.transaction((tx) => placeRestriction(tx, { kind: "overhype", key, cause: "child_safety", reportId: null, placedBy: admin }));
+    await db.insert(preservationClaimsTable).values({ targetKind: "ai_image", targetKey: key, kind: "hold", material: { objectPaths: [path], ownerId: owner } });
+    await db.transaction((tx) => placeRestriction(tx, { kind: "ai_image", key, cause: "child_safety", reportId: null, placedBy: admin }));
     const [q] = await db.insert(quarantinedMemesTable).values({
       evidenceObjectPath: `/objects/restricted/quarantine/${RUN}-${randomUUID()}.jpg`, source: "human_report", reportIntent: true,
-      requestMetadata: { targetKind: "overhype", targetKey: key },
+      requestMetadata: { targetKind: "ai_image", targetKey: key },
     } as never).returning({ id: quarantinedMemesTable.id });
     await recoverMissingCaseRows();
     await evidenceDestroyed(q!.id);
 
     const rm = remover();
-    const out = await disposeChildSafetyMaterial({ storage: rm, only: [{ kind: "overhype", key }] });
+    const out = await disposeChildSafetyMaterial({ storage: rm, only: [{ kind: "ai_image", key }] });
     assert.deepEqual(out, { destroyed: 0, failed: 1 });
     assert.equal(rm.deleted.length, 0, "nothing is deleted");
-    assert.equal(await holdOpen("overhype", key), true);
+    assert.equal(await holdOpen("ai_image", key), true);
     const served = await contentRowOfObject(path);
     assert.ok(served && served.kind === "other" && served.restricted, "the serving path still refuses the file");
-    assert.equal(await audits("overhype", key), 0);
+    assert.equal(await audits("ai_image", key), 0);
   });
 
   it("a governed photo that was maxed loses its photo, its larger copy and its row; its run keeps its place (PLAN_PHASE17_MEME_MAXIT.md D4)", async () => {

@@ -90,13 +90,13 @@ describe("Issue #1921: every Hypium history line says what happened", () => {
       assert.equal(creditLineWords("pack_grant", packs(3)), "You bought 3 Hypium packs");
       assert.equal(creditLineWords("pack_grant", packs(1)), "You bought 1 Hypium pack");
       assert.equal(creditLineWords("pack_grant", packs(null)), "You bought 1 Hypium pack", "an unfilled pack reads as one pack");
-      assert.equal(creditLineWords("picture", null, "delivered"), "You generated an Overhype");
-      assert.equal(creditLineWords("picture", null, "in_progress"), "You started an Overhype; it's still being made");
-      assert.equal(creditLineWords("picture", null, "returned"), "Your Overhype couldn't be made, so we returned the 1 Hy it cost");
-      assert.equal(creditLineWords("picture_removed_return"), "We removed your Overhype and returned the 1 Hy it cost");
+      assert.equal(creditLineWords("picture", null, "delivered"), "You generated an AI Image");
+      assert.equal(creditLineWords("picture", null, "in_progress"), "You started an AI Image; it's still being made");
+      assert.equal(creditLineWords("picture", null, "returned"), "Your AI Image couldn't be made, so we returned the 1 Hy it cost");
+      assert.equal(creditLineWords("picture_removed_return"), "We removed your AI Image and returned the 1 Hy it cost");
       assert.equal(creditLineWords("free_grant"), "Free Hypium for verifying your account");
-      assert.equal(creditLineWords("admin_grant"), "Overhype support added Hypium to your account");
-      assert.equal(creditLineWords("admin_debit"), "Overhype support removed Hypium from your account");
+      assert.equal(creditLineWords("admin_grant"), "Overhype.me support added Hypium to your account");
+      assert.equal(creditLineWords("admin_debit"), "Overhype.me support removed Hypium from your account");
       assert.equal(creditLineWords("reversal", { ...monthly, cause: "refund" }), "Taken back because your payment for Legendary Monthly was refunded");
       assert.equal(creditLineWords("reversal", { ...annual, cause: "dispute" }), "Taken back because your payment for Legendary Annual was disputed");
       assert.equal(creditLineWords("reversal", { ...packs(3), cause: "both" }), "Taken back because your payment for your Hypium packs was refunded or disputed");
@@ -211,14 +211,14 @@ describe("Issue #1921: every Hypium history line says what happened", () => {
       for (const secret of [monthly.pi, pack.pi, '"lotId"', '"note"', '"actorLabel"', '"ref"', '"providerRef"']) assert.ok(!body.includes(secret), `no ${secret} reaches a member`);
     });
 
-    it("an Overhype whose attempt is gone, with no return, reads as generated with no link", async () => {
+    it("an AI Image whose attempt is gone, with no return, reads as generated with no link", async () => {
       const { id: userId } = await member();
       const lot = await db.insert(creditLedgerTable).values({ userId, kind: "admin_grant", credits: 5, ref: `adm-${randomUUID()}`, note: "n", actorLabel: "a" }).returning({ id: creditLedgerTable.id });
       await db.insert(creditLedgerTable).values({ userId, kind: "picture_spend", credits: -1, ref: "picture:987654321098", lotId: lot[0]!.id });
       const s = await memberCreditStatement(userId, 10);
       const line = s.lines.find((l) => l.kind === "picture")!;
       assert.deepEqual(line.picture, { state: "delivered", slug: null });
-      assert.equal(creditLineWords(line.kind, line.facts, line.picture!.state), "You generated an Overhype");
+      assert.equal(creditLineWords(line.kind, line.facts, line.picture!.state), "You generated an AI Image");
     });
 
     it("an older Activity entry moves from the generic words to Monthly when its purchase is filled in, and is found by them", async () => {

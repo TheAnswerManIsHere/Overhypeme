@@ -1,5 +1,5 @@
 /**
- * @purpose The loop's one button (launch Phase 6, increment 3; Q4: 1): "Make your own", with "about you or a friend" beneath, shown on a shared meme or Overhype to anyone who is not its owner; a link when its destination is known, a button while the page still waits for it.
+ * @purpose The loop's one button (launch Phase 6, increment 3; Q4: 1): "Make your own", with "about you or a friend" beneath, shown on a shared meme or AI Image to anyone who is not its owner; a link when its destination is known, a button while the page still waits for it.
  * @subsystem public-site
  */
 import { ArrowRight } from "lucide-react";

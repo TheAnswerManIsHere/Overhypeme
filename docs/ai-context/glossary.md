@@ -68,19 +68,17 @@ Two senses, told apart by context:
    person. Enrichment scores it; a weak fit is a signal for a moderator, not an
    automatic rejection. Unrelated to sense 1, and unchanged by the renaming.
 
-**An older sense survives until the rename.** From 2026-11-28 to 2026-12-24
-"an Overhype" meant the bare AI picture, now an [AI Image](#ai-image). Code,
-routes and stored values written in that time still say `overhype` for it (the
-`/o/:slug` address, `routes/overhypes.ts`, the `overhype` item kind), and plans
-and decisions dated in that window use the word that way. **Those names do not
-stay** (David, 2026-12-24, reversing his first answer): Issue #2297 renames
-them after Issue #2295's builder work has merged, the AI Image's first so that
-"overhype" is free for the finished thing
+**An older sense survives in dated records.** From 2026-11-28 to 2026-12-24
+"an Overhype" meant the bare AI picture, now an [AI Image](#ai-image). Issue
+#2297's rename moves the system's own names in two steps, the AI Image's first.
+That one is done: nothing in the code but the brand is named "overhype"
+(`scripts/check-old-names.mjs`), so the word is free for the finished thing,
+whose names (`memes`, `/m/:slug`) follow in the next step
 ([decision](./decisions.md#2026-12-24--the-rename-reaches-the-addresses-and-the-systems-own-names-issue-2297)).
-Until then, read a name by what it points at, not by its word; docs and manual
-chapters not yet updated also use the old sense: where one says "memes and
-Overhypes", read "Overhypes and AI Images". "Overhype me", the button, and
-Overhype.me, the product, are neither sense.
+Plans, decisions, applied migrations and docs not yet updated use the word as it
+was on their date: where one says "memes and Overhypes", read "Overhypes and AI
+Images". "Overhype me", the button, and Overhype.me, the product, are neither
+sense.
 
 → [product-brief](./product-brief.md), [taxonomy-and-enrichment](./taxonomy-and-enrichment.md)
 
@@ -91,9 +89,9 @@ fact's gags with a photo of the member, their pet or a friend, for 1 Hy. It is
 an ingredient, not the finished product; captioned, it becomes an
 [Overhype](#overhype). It is stored as a
 `user_ai_images` row of `image_type = 'member_picture'`, with the generation
-attempt as its record of how it was made. Its page is at `/o/:slug` until
-Issue #2297's rename moves it to an address of its own. Called an Overhype from 2026-11-28
-to 2026-12-24, so internal names still say `overhype` for it until that rename
+attempt as its record of how it was made. Its page is at `/i/:slug`,
+its Library tab at `?tab=ai-images`, its routes under `/api/ai-images`, and its
+stored kind is `ai_image`. Called an Overhype from 2026-11-28 to 2026-12-24
 (see [Overhype](#overhype)). The name reverses the 2026-11-28 rule that
 member-facing copy never says "AI picture"
 ([decision](./decisions.md#2026-12-24--the-word-meme-leaves-the-site-the-finished-thing-is-an-overhype-the-bare-ai-picture-is-an-ai-image-issues-2295-2297)).

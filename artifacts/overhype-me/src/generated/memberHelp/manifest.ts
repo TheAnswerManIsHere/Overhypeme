@@ -209,8 +209,8 @@ export const MEMBER_HELP_PAGES: MemberHelpPageMeta[] = [
     ]
   },
   {
-    "slug": "overhypes",
-    "title": "Overhypes",
+    "slug": "ai-images",
+    "title": "AI Images",
     "supportCategory": "content",
     "sections": [
       {

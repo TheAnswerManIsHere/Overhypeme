@@ -194,7 +194,7 @@ to leave working. A release that knowingly broke that rule (pre-Seed
 latitude) says so on its workstream issue's *Publish order* line, and its way
 back is route 3, not this one.
 
-**Two behaviours a revert cannot take back. The first: list-email consent** (launch
+**Three behaviours a revert cannot take back. The first: list-email consent** (launch
 Phase 12, increment 1; plan `PLAN_PHASE12_EMAIL_AND_LIST.md`, *Rollback*).
 From that release on, members can unsubscribe, and a release older than it
 sends Fact of the Day whatever they chose. The migrations are additive, so a
@@ -212,7 +212,7 @@ the daily sender:
    is written (or the deployment stays paused) until the forward fix is
    published, so its producer queues nothing new.
 
-**The other: a child-safety case with two files** (Issue #2029, migration
+**The second: a child-safety case with two files** (Issue #2029, migration
 0249). A release older than that one knows a case's first file only. Its daily
 run would delete that file, call the case deleted, and let the reported item's
 original be destroyed; a case filed long ago that has since gained a file can
@@ -225,6 +225,16 @@ If an older release must run on production, first, before its daily run:
    returns.** A hold already there, and its reason, is left alone.
 3. **No evidence is handed over** while the older release runs. The holds come
    off once a compatible release is back and each case's files are checked.
+
+**The third: holds on AI Images** (Issue #2297, migration 0253). That migration
+stores the bare AI picture's kind as `ai_image`; a release older than it looks
+for the old kind, finds no hold on any AI Image, and shows pictures hidden after
+a report, an intimate-image request or a child-safety finding. Forward repair is
+the rule, and a release older than 0253 is never started, or resumed, on a
+database 0253 has converted: the deployment stays paused instead, the last resort
+in route 3 included. The migration's reverse is only for a publish cancelled
+before the new release started
+([`replit-environment.md`](../ai-context/replit-environment.md) has those steps).
 
 Replit's help pages describe redeploying an earlier publish from the history
 list. That control has not been seen on screen (the history row showed no
@@ -324,7 +334,8 @@ the restore point is in it, while Stripe keeps the money.
    republish), before the restore: a restore under the damaging release
    would hand it the restored data. If the deployment is paused and Replit
    will not publish to it, resume it and republish at once, accepting the
-   minutes the damaging release runs again. `unable to verify: whether a
+   minutes the damaging release runs again (never when the release is older
+   than migration 0253 and the database is not: route 1, the third behaviour). `unable to verify: whether a
    paused deployment can be published to; one look at the Republish page
    while paused settles it, and the fault afternoon's pause (Issue #1029)
    is where it is looked at.` What the damaging release writes to the

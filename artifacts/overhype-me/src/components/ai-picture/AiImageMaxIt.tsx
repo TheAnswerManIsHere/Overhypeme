@@ -1,5 +1,5 @@
 /**
- * @purpose "Max it" on its owner's Overhype page (launch Phase 17, plan 3, increment 3, M10; PLAN_PHASE17_LOOKS_MAXIT.md): a button beside Download that, after a confirmation saying the full-screen view and the download change for everyone who can see the picture with no way back (and that the current one can be downloaded first, Q85: 1), starts the server's run; then "Maxing…" read from the server, so it survives leaving and returning; done; failed, in member words, with a way to try again; over the limit or paused, one plain line. For a member without it, the button stays, greyed and not clickable; the page's one Legendary offer (`OverhypeLegendaryOffer`) names it (#1995). Whether a picture can be maxed is the server's one rule (`lib/enlargements`); this shows what it says.
+ * @purpose "Max it" on its owner's AI Image page (launch Phase 17, plan 3, increment 3, M10; PLAN_PHASE17_LOOKS_MAXIT.md): a button beside Download that, after a confirmation saying the full-screen view and the download change for everyone who can see the picture with no way back (and that the current one can be downloaded first, Q85: 1), starts the server's run; then "Maxing…" read from the server, so it survives leaving and returning; done; failed, in member words, with a way to try again; over the limit or paused, one plain line. For a member without it, the button stays, greyed and not clickable; the page's one Legendary offer (`AiImageLegendaryOffer`) names it (#1995). Whether a picture can be maxed is the server's one rule (`lib/enlargements`); this shows what it says.
  * @subsystem studio
  */
 import { ITEM_NOUN } from "@/lib/itemNoun";
@@ -17,10 +17,10 @@ import { LegendaryLockedButton } from "@/components/upgrade/LegendaryLockedButto
 import { useToast } from "@/hooks/use-toast";
 import { formatShortDate } from "@/lib/formatDate";
 import { AI_ACCOUNT_REFUSALS, AI_ACCOUNT_OFF_CODE, AI_ACCOUNT_STOPPED_CODE, maxItFactorWords } from "@workspace/api-zod";
-import { MaxItRefusedError, pictureKeys, startMaxIt, type MaxItReason, type OverhypeMaxIt as MaxIt } from "./pictureApi";
+import { MaxItRefusedError, pictureKeys, startMaxIt, type MaxItReason, type AiImageMaxIt as MaxIt } from "./pictureApi";
 
-/** The words for a "Max it" the rule refuses, by its reason, on an Overhype's page or a meme's. Null: say nothing. */
-export function maxItUnavailableLine(reason: MaxItReason | null, renewsAt: string | null, allowance: MaxIt["allowance"], on: "overhype" | "meme" = "overhype"): string | null {
+/** The words for a "Max it" the rule refuses, by its reason, on an AI Image's page or a meme's. Null: say nothing. */
+export function maxItUnavailableLine(reason: MaxItReason | null, renewsAt: string | null, allowance: MaxIt["allowance"], on: "ai_image" | "meme" = "ai_image"): string | null {
   const when = renewsAt ? formatShortDate(renewsAt) : null;
   const item = ITEM_NOUN[on];
   switch (reason) {
@@ -46,7 +46,7 @@ export function maxItUnavailableLine(reason: MaxItReason | null, renewsAt: strin
   }
 }
 
-/** What is left of the allowance, beside the button: one line on an Overhype's page and a meme's. */
+/** What is left of the allowance, beside the button: one line on an AI Image's page and a meme's. */
 export function allowanceLeftLine(allowance: MaxIt["allowance"]): string | null {
   return allowance ? `${Math.max(0, allowance.limit - allowance.used)} of ${allowance.limit} left this ${allowance.per}.` : null;
 }
@@ -62,7 +62,7 @@ const MAX_IT_UNCONFIRMED = {
 } as const;
 
 
-export function OverhypeMaxIt({ slug, maxIt, onDownloadCurrent }: { slug: string; maxIt: MaxIt | undefined; onDownloadCurrent: () => void }) {
+export function AiImageMaxIt({ slug, maxIt, onDownloadCurrent }: { slug: string; maxIt: MaxIt | undefined; onDownloadCurrent: () => void }) {
   const queryClient = useQueryClient();
   const { toast } = useToast();
   const [confirming, setConfirming] = useState(false);
@@ -75,7 +75,7 @@ export function OverhypeMaxIt({ slug, maxIt, onDownloadCurrent }: { slug: string
   if (!maxIt) return null;
 
   const open = (anyway = false) => { requestId.current = newRequestId(); setOverride(anyway); setConfirming(true); };
-  const refresh = () => queryClient.invalidateQueries({ queryKey: pictureKeys.overhype(slug) });
+  const refresh = () => queryClient.invalidateQueries({ queryKey: pictureKeys.aiImage(slug) });
 
   const start = async () => {
     if (!requestId.current) requestId.current = newRequestId();
@@ -104,48 +104,48 @@ export function OverhypeMaxIt({ slug, maxIt, onDownloadCurrent }: { slug: string
   const allowanceLine = allowanceLeftLine(maxIt.allowance);
 
   return (
-    <div className="space-y-2" data-testid="overhype-max-it">
+    <div className="space-y-2" data-testid="ai-image-max-it">
       {maxIt.run === "done" ? (
-        <p className="text-sm text-muted-foreground" data-testid="overhype-max-it-done">
+        <p className="text-sm text-muted-foreground" data-testid="ai-image-max-it-done">
           Maxed: its full-screen view and download are the sharper, larger version.
         </p>
       ) : inProgress ? (
-        <p className="text-sm" role="status" aria-live="polite" data-testid="overhype-max-it-running">
+        <p className="text-sm" role="status" aria-live="polite" data-testid="ai-image-max-it-running">
           <BusyLabel>Maxing… this usually takes under a minute. You can leave this page; it carries on.</BusyLabel>
         </p>
       ) : maxItLocked(maxIt) ? (
         <div className="flex items-center gap-2">
-          <LegendaryLockedButton icon={<Expand className="h-4 w-4" aria-hidden="true" />} label="Max it" onRequestUpgrade={() => setUpgradeOpen(true)} testId="overhype-max-it-locked" />
-          <HelpTip passage="overhypes#what-is-max-it" label="Max it" />
+          <LegendaryLockedButton icon={<Expand className="h-4 w-4" aria-hidden="true" />} label="Max it" onRequestUpgrade={() => setUpgradeOpen(true)} testId="ai-image-max-it-locked" />
+          <HelpTip passage="ai-images#what-is-max-it" label="Max it" />
         </div>
       ) : (
         <>
           {maxIt.run === "failed" && maxIt.failure && (
-            <p className="text-sm text-destructive" data-testid="overhype-max-it-failed">{maxIt.failure} Nothing was changed{maxIt.available || maxIt.canOverride ? "; you can try again" : ""}.</p>
+            <p className="text-sm text-destructive" data-testid="ai-image-max-it-failed">{maxIt.failure} Nothing was changed{maxIt.available || maxIt.canOverride ? "; you can try again" : ""}.</p>
           )}
           {maxIt.available && (
             <div className="flex items-center gap-2">
               <PausedWhenReadOnly className="w-full">
-                <Button variant="outline" size="sm" className="w-full gap-2" onClick={() => open()} data-testid="overhype-max-it-open">
+                <Button variant="outline" size="sm" className="w-full gap-2" onClick={() => open()} data-testid="ai-image-max-it-open">
                   <Expand className="h-4 w-4" aria-hidden="true" /> {maxIt.run === "failed" ? "Try Max it again" : "Max it"}
                 </Button>
               </PausedWhenReadOnly>
-              <HelpTip passage="overhypes#what-is-max-it" label="Max it" />
+              <HelpTip passage="ai-images#what-is-max-it" label="Max it" />
             </div>
           )}
-          {line && <p className="text-sm text-muted-foreground" data-testid="overhype-max-it-unavailable">{line}</p>}
+          {line && <p className="text-sm text-muted-foreground" data-testid="ai-image-max-it-unavailable">{line}</p>}
           {maxIt.canOverride && (
             <PausedWhenReadOnly className="w-full">
-              <Button variant="outline" size="sm" className="w-full gap-2" onClick={() => open(true)} data-testid="overhype-max-it-anyway">
+              <Button variant="outline" size="sm" className="w-full gap-2" onClick={() => open(true)} data-testid="ai-image-max-it-anyway">
                 <Expand className="h-4 w-4" aria-hidden="true" /> {maxIt.run === "failed" ? "Try maxing it anyway again" : "Max it anyway"}
               </Button>
             </PausedWhenReadOnly>
           )}
-          {(maxIt.available || maxIt.canOverride) && allowanceLine && <p className="font-mono text-xs text-muted-foreground" data-testid="overhype-max-it-allowance">{allowanceLine}</p>}
+          {(maxIt.available || maxIt.canOverride) && allowanceLine && <p className="font-mono text-xs text-muted-foreground" data-testid="ai-image-max-it-allowance">{allowanceLine}</p>}
         </>
       )}
       <Dialog open={confirming} onOpenChange={(next) => { if (!busy) setConfirming(next); }}>
-        <DialogContent className="sm:max-w-lg" data-testid="overhype-max-it-confirm">
+        <DialogContent className="sm:max-w-lg" data-testid="ai-image-max-it-confirm">
           <DialogHeader>
             <DialogTitle className="font-display text-2xl uppercase tracking-wide">Max this AI Image?</DialogTitle>
             <DialogDescription asChild>
@@ -159,17 +159,17 @@ export function OverhypeMaxIt({ slug, maxIt, onDownloadCurrent }: { slug: string
             </DialogDescription>
           </DialogHeader>
           <DialogFooter className="gap-2 sm:gap-2">
-            <Button variant="outline" className="whitespace-nowrap px-4" onClick={onDownloadCurrent} disabled={busy} data-testid="overhype-max-it-download-current">Download the current one</Button>
-            <Button variant="outline" className="whitespace-nowrap px-4" onClick={() => setConfirming(false)} disabled={busy} data-testid="overhype-max-it-cancel">Cancel</Button>
+            <Button variant="outline" className="whitespace-nowrap px-4" onClick={onDownloadCurrent} disabled={busy} data-testid="ai-image-max-it-download-current">Download the current one</Button>
+            <Button variant="outline" className="whitespace-nowrap px-4" onClick={() => setConfirming(false)} disabled={busy} data-testid="ai-image-max-it-cancel">Cancel</Button>
             <PausedWhenReadOnly>
-              <Button variant="primary" className="whitespace-nowrap px-6" onClick={() => void start()} disabled={busy} data-testid="overhype-max-it-confirm-button">
+              <Button variant="primary" className="whitespace-nowrap px-6" onClick={() => void start()} disabled={busy} data-testid="ai-image-max-it-confirm-button">
                 {busy ? <BusyLabel>Starting…</BusyLabel> : "Max it"}
               </Button>
             </PausedWhenReadOnly>
           </DialogFooter>
         </DialogContent>
       </Dialog>
-      <UnifiedUpgradeModal open={upgradeOpen} onClose={() => setUpgradeOpen(false)} context="max-it-overhype" />
+      <UnifiedUpgradeModal open={upgradeOpen} onClose={() => setUpgradeOpen(false)} context="max-it-ai-image" />
     </div>
   );
 }

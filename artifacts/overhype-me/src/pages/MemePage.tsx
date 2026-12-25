@@ -27,6 +27,7 @@ import { ItemPageFrame } from "@/components/itemPage/ItemPageFrame";
 import { ItemActionsPanel } from "@/components/itemPage/ItemActionsPanel";
 import { itemActions, makeYourOwnKind, memeKind, type ItemViewer } from "@/components/itemPage/itemActions";
 import { useDownloadPicture } from "@/hooks/use-download-picture";
+import { pictureName } from "@/lib/download";
 import { fetchMeme, type MemeResult } from "@/lib/fetchMeme";
 import { takeJustSaved } from "@/lib/justSaved";
 import { relistItem } from "@/lib/relistItem";
@@ -57,7 +58,7 @@ export default function MemePage() {
   });
 
   const meme = memeResult?.meme ?? null;
-  // A meme embedding a Someone Else Overhype: not for search engines (plan PLAN_FRIEND_PHOTO_PROTECTIONS.md, intent 7).
+  // A meme embedding a Someone Else AI Image: not for search engines (plan PLAN_FRIEND_PHOTO_PROTECTIONS.md, intent 7).
   useNoIndex(meme?.noIndex);
   const isPrivate = memeResult?.private === true;
   const factId = meme?.factId;
@@ -136,10 +137,10 @@ export default function MemePage() {
 
   // Both ways to make something from this meme wait for its fact, so a fact
   // that is gone never opens an empty builder (#851, plan C2). Make your own
-  // goes to the meme builder on this fact, or, on a meme built on an Overhype,
-  // to the fact's Overhype page (Q4: 1), through sign-up when signed out.
+  // goes to the meme builder on this fact, or, on a meme built on an AI Image,
+  // to the fact's AI Image page (Q4: 1), through sign-up when signed out.
   const makeHref = fact ? makeYourOwnHref(makeYourOwnKind(kind), meme.factId, signedIn) : null;
-  const overhypeItHref = fact ? makingHref({ kind: "overhype", factId: meme.factId, signedIn, drawable: fact.canOverhype !== false }) : null;
+  const overhypeItHref = fact ? makingHref({ kind: "ai-image", factId: meme.factId, signedIn, drawable: fact.canDrawAiImage !== false }) : null;
 
   // #875 R3: visibility and delete from the meme's own page. A refusal (a read-only
   // pause, the Legendary gate) is worded from its code, never the server's text;
@@ -184,7 +185,7 @@ export default function MemePage() {
   // The full-screen view and every download take the full representation: the larger file once published,
   // while the page itself keeps the meme's own (Intent 7; D9).
   const fullUrl = meme.fullImageUrl ?? meme.imageUrl;
-  const download = () => save(fullUrl, `overhype-${slug}${meme.maxed ? "-maxed" : ""}`);
+  const download = () => save(fullUrl, pictureName("meme", slug, meme.maxed));
   // Max it sits with its maker's controls, and, greyed with the one offer, for everyone else too (D9).
   const maxItControl = <MemeMaxItControl slug={slug} maxIt={meme.maxIt} viewerLegendary={can("max_it")} onDownloadCurrent={viewer === "maker" ? download : undefined} />;
 

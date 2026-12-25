@@ -210,6 +210,8 @@ export async function loadFixtureRows(
     await client.query(migrationSql("0248_old_ai_pictures"));
     // 0250 again, whole: an AI Image a loaded Overhype names is marked, as on a migrated database.
     await client.query(migrationSql("0250_ai_image_used_in_overhype"));
+    // 0253 again, whole: 0199 above put back the rule on reactions in the words of its day.
+    await client.query(migrationSql("0253_ai_image_kind"));
     retiredFiles = new Set((await client.query<{ path: string }>(
       `DELETE FROM stored_file_deletions WHERE reason = 'old_ai_pictures' RETURNING path`)).rows.map((r) => r.path));
     rowCounts["user_ai_images"] = Number((await client.query<{ n: string }>(`SELECT count(*)::text AS n FROM user_ai_images`)).rows[0]!.n);

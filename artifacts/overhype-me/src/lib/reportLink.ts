@@ -1,8 +1,8 @@
 /**
- * @purpose What a pasted link reports, and how long a report's details may be, (launch Phase 9, increment 2): a meme (`/m/:slug`), an Overhype (`/o/:slug`), a fact (`/facts/:id`), a comment (`/facts/:id#comment-:id`) or a stored photo (`/api/storage/objects/…`), on this site; anything else is no target.
+ * @purpose What a pasted link reports, and how long a report's details may be, (launch Phase 9, increment 2): a meme (`/m/:slug`), an AI Image (`/i/:slug`), a fact (`/facts/:id`), a comment (`/facts/:id#comment-:id`) or a stored photo (`/api/storage/objects/…`), on this site; anything else is no target.
  * @subsystem community
  */
-export type ReportKind = "meme" | "overhype" | "photo" | "fact" | "comment";
+export type ReportKind = "meme" | "ai_image" | "photo" | "fact" | "comment";
 export interface ReportTarget { kind: ReportKind; key: string }
 
 /** The sites a pasted link may name: this one, wherever it runs, and the canonical host. */
@@ -26,8 +26,8 @@ export function parseReportLink(raw: string): ReportTarget | null {
   const path = url.pathname.replace(/\/+$/, "");
   let m = /^\/m\/([A-Za-z0-9_-]{4,16})$/.exec(path);
   if (m) return { kind: "meme", key: m[1]! };
-  m = /^\/o\/([A-Za-z0-9_-]{4,16})$/.exec(path);
-  if (m) return { kind: "overhype", key: m[1]! };
+  m = /^\/i\/([A-Za-z0-9_-]{4,16})$/.exec(path);
+  if (m) return { kind: "ai_image", key: m[1]! };
   m = /^\/facts\/(\d{1,10})(?:\/[^/]*)?$/.exec(path);
   if (m) {
     const comment = /^#comment-(\d{1,10})$/.exec(url.hash);
@@ -46,10 +46,10 @@ export function parseReportLink(raw: string): ReportTarget | null {
  * for the four kinds the Report control is on (Issue #1634). A comment is
  * named on its fact's page, so it needs the fact's id.
  */
-export function reportPath(target: { kind: "meme" | "overhype" | "fact"; key: string } | { kind: "comment"; key: string; factId: number }): string {
+export function reportPath(target: { kind: "meme" | "ai_image" | "fact"; key: string } | { kind: "comment"; key: string; factId: number }): string {
   switch (target.kind) {
     case "meme": return `/m/${target.key}`;
-    case "overhype": return `/o/${target.key}`;
+    case "ai_image": return `/i/${target.key}`;
     case "fact": return `/facts/${target.key}`;
     case "comment": return `/facts/${target.factId}#comment-${target.key}`;
   }

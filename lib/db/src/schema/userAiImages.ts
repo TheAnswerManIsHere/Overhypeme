@@ -33,12 +33,12 @@ export const userAiImagesTable = pgTable("user_ai_images", {
   gagId: bigint("gag_id", { mode: "number" }),
   lookStyleId: varchar("look_style_id", { length: 64 }),
   /**
-   * An Overhype's permalink, `/o/:slug` (migration 0177, plan
+   * An AI Image's permalink, `/i/:slug` (migration 0177, plan
    * PLAN_PHASE7_OVERHYPES.md §2): set on every member picture, NULL on other
    * image types. Same alphabet and length as a meme's.
    */
   permalinkSlug: varchar("permalink_slug", { length: 16 }),
-  /** Whether others may open the Overhype (migration 0177). Private unless chosen otherwise (Q23: 1). */
+  /** Whether others may open the AI Image (migration 0177). Private unless chosen otherwise (Q23: 1). */
   isPublic: boolean("is_public").notNull().default(false),
   /**
    * The marked copy every member and public read serves (migration 0181, plan
@@ -55,7 +55,7 @@ export const userAiImagesTable = pgTable("user_ai_images", {
    * its maker's public page and out of search.
    */
   usedInOverhypeAt: timestamp("used_in_overhype_at", { withTimezone: true }),
-  /** An Overhype's reactions (0199): the sum of the five counted ones, and each one's count. */
+  /** An AI Image's reactions (0199): the sum of the five counted ones, and each one's count. */
   reactionTotal: integer("reaction_total").notNull().default(0),
   reactionCounts: jsonb("reaction_counts").$type<ReactionCounts>().notNull().default({}),
 }, (table) => [

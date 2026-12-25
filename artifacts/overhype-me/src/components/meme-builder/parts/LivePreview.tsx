@@ -37,7 +37,7 @@ interface Props {
   /** Draw "overhype.me" (Q41): false only when a member allowed to remove it unticked it. Default true. */
   includeWatermark?: boolean;
   /**
-   * The background is an Overhype (Issue #1399): it is drawn here from its
+   * The background is an AI Image (Issue #1399): it is drawn here from its
    * unmarked picture like a photo, and "Made with AI" is drawn over it on this
    * canvas where the save will burn it in, the caption kept clear of it. The
    * marks reach a file only when Make my meme saves it.
@@ -104,7 +104,7 @@ export function LivePreview({
       // fallback face the saved meme would not have, and a slow or failed
       // watermark face never hides the caption (#872).
       const watermarkReady = watermarkStatus === "ready";
-      // On an Overhype the caption also waits while the marks' face is still
+      // On an AI Image the caption also waits while the marks' face is still
       // loading, then the caption and "Made with AI" arrive together: the
       // caption never jumps to clear the mark, and the mark is never drawn in a
       // fallback face. A failed face still shows the caption (#872).

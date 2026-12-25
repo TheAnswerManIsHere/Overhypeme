@@ -1,8 +1,8 @@
 import { pgTable, bigserial, bigint, text, varchar, integer, timestamp, index, uniqueIndex } from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
 
-/** What an engine copy is a copy of: a friend's photo, a member's own photo, or a finished Overhype sent to be enlarged ("Max it", migration 0239). */
-export const VENDOR_FILE_KINDS = ["friend_photo", "member_photo", "overhype"] as const;
+/** What an engine copy is a copy of: a friend's photo, a member's own photo, or a finished AI Image sent to be enlarged ("Max it", migration 0239). */
+export const VENDOR_FILE_KINDS = ["friend_photo", "member_photo", "ai_image"] as const;
 export type VendorFileKind = (typeof VENDOR_FILE_KINDS)[number];
 
 /**

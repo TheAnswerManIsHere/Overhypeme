@@ -101,7 +101,7 @@ One of the 16 could not fail: **the phone share window was scrolled from code**,
 which moves a window a hand cannot. It turns the wheel now.
 
 Removed or merged: a visitor's view of an Overhype and the private page
-(`OverhypePage.test.tsx` notices both faults); a new photo of a friend (five
+(`AiImagePage.test.tsx` notices both faults); a new photo of a friend (five
 faults, every one also noticed by a unit test); Fact of the Day's buttons tried
 separately signed in and signed out, with the same faults noticed by each. The
 member tests share one sign-in where each made its own.
@@ -820,7 +820,7 @@ drawn in the wrong shape** was noticed by none of nine server suites tried;
 
 Held elsewhere already: the face cut-out in each place it is drawn
 (`MaskedExample.test.tsx`, and `exampleMask.spec.ts` in a browser); a fact off
-the site (`OverhypePage.test.tsx`); the Overhype page's guidance
+the site (`AiImagePage.test.tsx`); the Overhype page's guidance
 (`AiPictureFlow.test.tsx`); the Activity feed's entries, reaction counts and
 who owns what (`phase17.activity`, `activity` and `phase17.imageTiles` on the
 server). The locked `acceptance/makingPagesReal.spec.ts` also saves a meme on
@@ -835,7 +835,7 @@ time on one machine.
 |---|---|
 | A meme captioned for a friend carries their name and pronouns, and the sender's account keeps its own | `MemeBuilderWizard.test.tsx`, `createMemeRecord.test.ts` |
 | The links Share hands out for a meme and for a fact in a friend's name | `MemePage.test.tsx`, `ShareModal.factShare.test.tsx`; in a browser, the locked `acceptance/sharing.spec.ts` |
-| Make your own on a shared meme, Overhype or fact is Create account, for the right page, with nothing asked first | `MemePage`, `OverhypePage`, `loop-journey` and `identity` tests; in a browser, the locked `acceptance/makingPages.spec.ts` |
+| Make your own on a shared meme, Overhype or fact is Create account, for the right page, with nothing asked first | `MemePage`, `AiImagePage`, `loop-journey` and `identity` tests; in a browser, the locked `acceptance/makingPages.spec.ts` |
 | Create account says why, and a reaction on something shared opens it too | `Login.test.tsx`, `safe-return-to.test.ts` |
 | Signing up, confirming and setting up ends on that page | `Login`, `VerifyEmail` and `Onboard` tests, `routes.localAuth.test.ts`; in a browser, the locked `acceptance/verifyLinkSignsIn.spec.ts` |
 

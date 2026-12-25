@@ -5,7 +5,7 @@
  * thumbnail. The page's guidance, its steps, the EXAMPLE mark and the enlarged
  * sample are `AiPictureFlow.test.tsx`'s and `StylePicker.test.tsx`'s.
  *
- * Every Overhype answer is a typed stub, as in `e2e/aiPictureFlow.spec.ts`: no
+ * Every AI Image answer is a typed stub, as in `e2e/aiPictureFlow.spec.ts`: no
  * picture is drawn and no vendor is reached. The sample is the capture
  * fixture's 1600 × 1200 chart, standing in for a look's site-wide sample.
  */
@@ -26,8 +26,8 @@ const PIXEL = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQ
 const json = (route: Route, body: unknown, status = 200) =>
   route.fulfill({ status, contentType: "application/json", body: JSON.stringify(body) });
 
-async function stubOverhypePage(page: Page): Promise<void> {
-  await stubPublicFacts(page, { facts: [factDetail({ id: FACT_ID, text: FACT_TEXT, canOverhype: true })] });
+async function stubAiImagePage(page: Page): Promise<void> {
+  await stubPublicFacts(page, { facts: [factDetail({ id: FACT_ID, text: FACT_TEXT, canDrawAiImage: true })] });
   await page.route(/\/api\/users\/me\/uploads\/subject-check/, (r) => json(r, { path: "/objects/uploads/me.jpg", subjectCheck: { state: "checked", subject: "person" } }));
   await page.route(/\/api\/users\/me\/uploads(\?.*)?$/, (r) => json(r, { uploads: [], nextCursor: null }));
   // Playwright tries the most recently added route first: the samples' route goes after the catch-all.
@@ -47,8 +47,8 @@ async function stubOverhypePage(page: Page): Promise<void> {
 
 test("a look's sample spans the column on a phone and is held to a readable width on an iPad", async ({ page }) => {
   await signInThroughForm(page, FREE_ACCOUNT.email, TEST_ACCOUNT_PASSWORD);
-  await stubOverhypePage(page);
-  await page.goto(`/facts/${FACT_ID}/overhype`);
+  await stubAiImagePage(page);
+  await page.goto(`/facts/${FACT_ID}/ai-image`);
   await page.getByTestId("ai-picture-style").selectOption("anime");
   const sample = page.getByTestId("ai-picture-style-sample");
   for (const [name, viewport, least] of [["phone", { width: 390, height: 844 }, 330], ["ipad", { width: 820, height: 1180 }, 370]] as const) {

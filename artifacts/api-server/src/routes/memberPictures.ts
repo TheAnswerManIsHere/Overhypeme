@@ -96,7 +96,7 @@ const commandBody = z.object({
   }).nullable().optional(),
   // Sent by a page from before 2026-12-24 and never obeyed: a new AI Image starts private (plan PLAN_ONE_BUILDER.md, Q6: 1).
   isPublic: z.boolean().optional(),
-  // Whether the Overhype's marked copy carries "overhype.me" (Q41); false needs `remove_watermark`.
+  // Whether the AI Image's marked copy carries "overhype.me" (Q41); false needs `remove_watermark`.
   watermark: z.boolean().optional(),
 });
 
@@ -128,7 +128,7 @@ export interface MemberPictureState {
    * when the member chose them; null for a picture made before it was recorded.
    */
   caption: { name: string; pronouns: string | null; chosen?: true } | null;
-  /** The finished Overhype's own page slug (`/o/:slug`), when done and live. */
+  /** The finished AI Image's own page slug (`/i/:slug`), when done and live. */
   slug: string | null;
   /** When it was asked for: the drawing screen's timer counts from here (plan PLAN_OVERHYPE_WHO.md, C6). */
   createdAt: string;
@@ -197,7 +197,7 @@ async function statesFor(userId: string, attemptIds: number[] | null, limit = 20
   if (rows.length === 0) return [];
   const ids = rows.map((r) => r.id);
   const [delivered, submitted, returned, ordinals] = await Promise.all([
-    db.select({ id: userAiImagesTable.id, attemptId: userAiImagesTable.attemptId, storagePath: userAiImagesTable.storagePath, slug: userAiImagesTable.permalinkSlug, isLive: liveContent(userAiImagesTable), restricted: rowRestricted("overhype") })
+    db.select({ id: userAiImagesTable.id, attemptId: userAiImagesTable.attemptId, storagePath: userAiImagesTable.storagePath, slug: userAiImagesTable.permalinkSlug, isLive: liveContent(userAiImagesTable), restricted: rowRestricted("ai_image") })
       .from(userAiImagesTable).where(inArray(userAiImagesTable.attemptId, ids)),
     db.select({ attemptId: imageGenerationRequestsTable.attemptId })
       .from(imageGenerationRequestsTable).where(inArray(imageGenerationRequestsTable.attemptId, ids)),
@@ -389,7 +389,7 @@ router.get("/member-pictures", async (req: Request, res: Response) => {
   res.json({ pictures, credits });
 });
 
-// The Overhype page's "How it works" card (plan PLAN_OVERHYPE_GUIDANCE.md):
+// The AI Image page's "How it works" card (plan PLAN_OVERHYPE_GUIDANCE.md):
 // the measured typical time of the engine a new picture in this look would be
 // routed to, or null. Registered before `/:attemptId`, which would read the
 // path as an id.

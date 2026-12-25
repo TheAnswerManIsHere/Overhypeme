@@ -43,10 +43,10 @@ describe("isSuppressedPath", () => {
 
 describe("isLandingExceptionPath", () => {
   // A fact page joins them (Issue #1731, David's Q24: 1, 2026-12-08, reversing Phase 4's rule of 2026-11-04).
-  it.each(["/m/abc", "/m/abc?x=1", "/o/abc", "/o/abc?x=1", "/facts/7", "/facts/7?ref=share"])("treats %s as a landing page", (p) =>
+  it.each(["/m/abc", "/m/abc?x=1", "/i/abc", "/i/abc?x=1", "/facts/7", "/facts/7?ref=share"])("treats %s as a landing page", (p) =>
     expect(isLandingExceptionPath(p)).toBe(true),
   );
-  it.each(["/facts/7/meme", "/facts/7/overhype", "/m", "/m/abc/x", "/o", "/o/abc/x", "/", "/search", "/video/12"])("does not treat %s as a landing page", (p) =>
+  it.each(["/facts/7/meme", "/facts/7/ai-image", "/m", "/m/abc/x", "/i", "/i/abc/x", "/", "/search", "/video/12"])("does not treat %s as a landing page", (p) =>
     expect(isLandingExceptionPath(p)).toBe(false),
   );
 });
@@ -261,15 +261,15 @@ describe("identityAuthStateFor (#866: a failed sign-in check never strands a fac
 // #1557: the sheet can be closed; a closed tab browses with the fallback, but
 // creation still asks (Q16) and closing there cancels it (Q18).
 describe("isCreationRoute", () => {
-  it.each(["/facts/7/meme", "/facts/7/overhype", "/facts/7/picture", "/facts/7/meme?gag=2"])("treats %s as creation", (p) =>
+  it.each(["/facts/7/meme", "/facts/7/ai-image", "/facts/7/picture", "/facts/7/meme?gag=2"])("treats %s as creation", (p) =>
     expect(isCreationRoute(p)).toBe(true),
   );
-  it.each(["/facts/7", "/facts/7/comments", "/facts/meme", "/m/abc", "/o/abc", "/submit", "/facts/7/meme/x"])("does not treat %s as creation", (p) =>
+  it.each(["/facts/7", "/facts/7/comments", "/facts/meme", "/m/abc", "/i/abc", "/submit", "/facts/7/meme/x"])("does not treat %s as creation", (p) =>
     expect(isCreationRoute(p)).toBe(false),
   );
   it("names the fact page a creation route belongs to, and nothing for any other path", () => {
     expect(creationRouteFactPath("/facts/7/meme?gag=2")).toBe("/facts/7");
-    expect(creationRouteFactPath("/facts/7/overhype")).toBe("/facts/7");
+    expect(creationRouteFactPath("/facts/7/ai-image")).toBe("/facts/7");
     expect(creationRouteFactPath("/facts/7")).toBeNull();
   });
 });
@@ -288,7 +288,7 @@ describe("a dismissed tab (#1557)", () => {
 
   it("is still asked on a creation route when signed in, whether the visit landed there or navigated to it", () => {
     expect(ask({ dismissed: true, location: "/facts/7/meme", landingLocation: "/facts/7/meme", auth: "signedIn" as const, accountEligible: true, accountDisplayName: null, accountPronouns: null })).toBe(true);
-    expect(ask({ dismissed: true, location: "/facts/7/overhype", landingLocation: "/" , landingLapsed: true, auth: "signedIn" as const, accountEligible: true, accountDisplayName: null, accountPronouns: null })).toBe(true);
+    expect(ask({ dismissed: true, location: "/facts/7/ai-image", landingLocation: "/" , landingLapsed: true, auth: "signedIn" as const, accountEligible: true, accountDisplayName: null, accountPronouns: null })).toBe(true);
     // Signed out, a builder goes to Create account instead (Issue #1731, version 3).
     expect(ask({ dismissed: true, location: "/facts/7/meme", landingLocation: "/facts/7/meme" })).toBe(false);
   });

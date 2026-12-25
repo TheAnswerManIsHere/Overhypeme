@@ -260,7 +260,7 @@ router.get("/memes/:slug", async (req: Request, res: Response) => {
   }
   // A private meme visible to its owner must never be cached publicly.
   if (!meme.isPublic) setNoStore(res);
-  // A meme embedding a Someone Else Overhype is kept out of search engines
+  // A meme embedding a Someone Else AI Image is kept out of search engines
   // (plan PLAN_FRIEND_PHOTO_PROTECTIONS.md, intent 7).
   const noIndex = await memeEmbedsSomeone(meme);
   if (noIndex) setNoIndex(res);
@@ -435,7 +435,7 @@ router.get("/facts/:factId/memes", async (req: Request, res: Response) => {
  * GET /memes/ai-user/image — serve a user-owned reference AI image by storage path.
  * Requires auth and ownership (row must exist in user_ai_images for this user).
  * `full=1` serves the larger copy "Max it" published, where there is one (Issue #2022: a deleted
- * Overhype's public addresses refuse it, so Recently Deleted's picture view reads it here).
+ * AI Image's public addresses refuse it, so Recently Deleted's picture view reads it here).
  * IMPORTANT: must be registered before /memes/:slug/image to avoid wildcard capture.
  */
 router.get("/memes/ai-user/image", async (req: Request, res: Response) => {
@@ -464,7 +464,7 @@ router.get("/memes/ai-user/image", async (req: Request, res: Response) => {
   }
 
   try {
-    // An Overhype is served as its marked copy, never its untouched original (plan PLAN_OVERHYPE_WHO_2.md).
+    // An AI Image is served as its marked copy, never its untouched original (plan PLAN_OVERHYPE_WHO_2.md).
     const normalized = objectStorageService.normalizeObjectEntityPath(servedPath);
     const objectFile = await objectStorageService.getObjectEntityFile(normalized);
     const response = await objectStorageService.downloadObject(objectFile, 3600);
@@ -485,9 +485,9 @@ router.get("/memes/ai-user/image", async (req: Request, res: Response) => {
 });
 
 /**
- * GET /memes/ai-picture/:aiImageId/original?factId=N — the unmarked Overhype,
+ * GET /memes/ai-picture/:aiImageId/original?factId=N — the unmarked AI Image,
  * for its owner's meme builder only (Issue #1399, reversing the server-drawn
- * preview of plan PLAN_OVERHYPE_WHO_2.md): the builder previews an Overhype
+ * preview of plan PLAN_OVERHYPE_WHO_2.md): the builder previews an AI Image
  * like a photo, in the browser, and the marks are drawn into the file only when
  * Make my meme saves it. The gate is the save's own (`ownedAiPicturePath`):
  * the caller's own live member picture on this fact, so this serves nothing a
@@ -511,7 +511,7 @@ router.get("/memes/ai-picture/:aiImageId/original", async (req: Request, res: Re
     res.status(200);
     await sendStorageBody(res, response.body, { storagePath });
   } catch (err) {
-    req.log.error({ err, aiImageId }, "Failed to serve an Overhype's original to its owner");
+    req.log.error({ err, aiImageId }, "Failed to serve an AI Image's original to its owner");
     res.status(404).json({ error: "Image not found" });
   }
 });
@@ -537,7 +537,7 @@ router.get("/memes/:slug/image", async (req: Request, res: Response) => {
   // Private and deleted meme images must be no-store (never publicly/edge cacheable).
   const memeIsPrivate = access === "serve-uncached";
   // Before any answer, a 304 included: a meme embedding a Someone Else
-  // Overhype is not for search engines (plan PLAN_FRIEND_PHOTO_PROTECTIONS.md, intent 7).
+  // AI Image is not for search engines (plan PLAN_FRIEND_PHOTO_PROTECTIONS.md, intent 7).
   if (await memeEmbedsSomeone(meme)) setNoIndex(res);
   // Decided before any answer, a 304 included (Issue #596, Phase Two). The
   // storage branch below re-asserts it after copying the object's headers.

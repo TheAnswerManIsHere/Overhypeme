@@ -53,21 +53,21 @@ describe("UserCredits", () => {
     stub([]);
     render(<UserCredits userId="u1" />);
     expect((await screen.findByTestId("admin-user-credits-balance")).textContent).toBe("4");
-    expect(screen.getByText("Overhype support added Hypium to your account")).toBeTruthy();
+    expect(screen.getByText("Overhype.me support added Hypium to your account")).toBeTruthy();
     expect(screen.getByText("by Admin Tester")).toBeTruthy();
     expect(screen.getByText(/Support goodwill/)).toBeTruthy();
     expect(screen.getByText("Free Hypium for verifying your account")).toBeTruthy();
   });
 
-  it("names every kind of change in words, never as a ledger code (Issue #1461; Overhype wording, #1491)", async () => {
+  it("names every kind of change in words, never as a ledger code (Issue #1461; AI Image wording, #1491)", async () => {
     stub([]);
     render(<UserCredits userId="u1" />);
     await screen.findByTestId("admin-user-credits-balance");
     expect(screen.getByText("You bought 1 Hypium pack")).toBeTruthy();
     expect(screen.getByText("Used to pay off a balance that had gone below zero")).toBeTruthy();
-    // An Overhype's two kinds read "Overhype", never "Picture" (#1491); a spend alone is never called a generation.
-    expect(screen.getByText("You spent 1 Hy on an Overhype")).toBeTruthy();
-    expect(screen.getByText("Your Overhype couldn't be made, so we returned the 1 Hy it cost")).toBeTruthy();
+    // An AI Image's two kinds read "AI Image", never "Picture" (#1491); a spend alone is never called a generation.
+    expect(screen.getByText("You spent 1 Hy on an AI Image")).toBeTruthy();
+    expect(screen.getByText("Your AI Image couldn't be made, so we returned the 1 Hy it cost")).toBeTruthy();
     expect(document.body.textContent).not.toMatch(/pack_grant|deficit_repay|admin_grant|free_grant|picture_spend|picture_return|Picture/);
   });
 

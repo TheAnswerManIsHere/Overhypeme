@@ -18,7 +18,7 @@
  */
 import { expect, test } from "@playwright/test";
 import { factDetail, memeDetail, memeItem, stubPublicFacts } from "./helpers/apiStubs";
-import { json, overhypePage, SLUG } from "./helpers/overhypeStubs";
+import { json, aiImagePage, SLUG } from "./helpers/aiImageStubs";
 import { signedIn } from "./a11y/open";
 import { seedIdentity } from "./helpers/identity";
 import { expectPictureFillsItsSpace } from "./helpers/itemPage";
@@ -166,8 +166,8 @@ test.describe("Public described screens", () => {
       facts: [factDetail({ id: 544, text: "{NAME} made it rain. Then it exploded." })],
       memeDetails: [memeDetail({ id: 5441, factId: 544, permalinkSlug: "e2e-short-window", factText: "David Franklin made it rain." })],
     });
-    await page.route(/\/api\/(memes|overhypes)\/[^/]+\/image/, (r) => r.fulfill({ status: 200, contentType: "image/svg+xml", body: wide }));
-    await page.route(new RegExp(`/api/overhypes/${SLUG}$`), (r) => json(r, { ...overhypePage(false), factReading: { template: long, name: "Maximiliano Featherstonehaughton", pronouns: "he/him" } }));
+    await page.route(/\/api\/(memes|ai-images)\/[^/]+\/image/, (r) => r.fulfill({ status: 200, contentType: "image/svg+xml", body: wide }));
+    await page.route(new RegExp(`/api/ai-images/${SLUG}$`), (r) => json(r, { ...aiImagePage(false), factReading: { template: long, name: "Maximiliano Featherstonehaughton", pronouns: "he/him" } }));
     await seedIdentity(page);
     /** The page as it stays: its picture, its buttons and its lettering in, and whatever they moved moved. */
     const settled = async (picture: string) => {
@@ -188,10 +188,10 @@ test.describe("Public described screens", () => {
         return r.top >= head && r.bottom <= foot && b.contains(hit) ? "" : `${b.textContent} at ${Math.round(r.top)}-${Math.round(r.bottom)}, between ${Math.round(head)} and ${Math.round(foot)}`;
       }).filter(Boolean).join("; ");
     });
-    for (const path of ["/m/e2e-short-window", `/o/${SLUG}`]) for (const [height, ad] of [[640, 0], [720, 90]] as const) {
+    for (const path of ["/m/e2e-short-window", `/i/${SLUG}`]) for (const [height, ad] of [[640, 0], [720, 90]] as const) {
       await page.setViewportSize({ width: 1280, height });
       await page.goto(path);
-      await settled(path.startsWith("/m/") ? "meme-image" : "overhype-image");
+      await settled(path.startsWith("/m/") ? "meme-image" : "ai-image-image");
       // No ad is served here, so one's height stands in its place.
       await page.locator("main + div").evaluate((el, h) => { el.style.minHeight = h ? `${h + 32}px` : ""; }, ad);
       await page.evaluate(() => window.scrollTo({ top: document.documentElement.scrollHeight, behavior: "instant" as ScrollBehavior }));
@@ -204,9 +204,9 @@ test.describe("Public described screens", () => {
 
     await page.route("**/api/auth/user", (r) => json(r, { error: "down" }, 500));
     await page.setViewportSize({ width: 1280, height: 720 });
-    await page.goto(`/o/${SLUG}`);
+    await page.goto(`/i/${SLUG}`);
     await expect(page.getByTestId("auth-failed-banner")).toBeVisible();
-    await settled("overhype-image");
+    await settled("ai-image-image");
     await expect.poll(wrong, { message: "a long fact, and the sign-in check failed" }).toBe("");
   });
 

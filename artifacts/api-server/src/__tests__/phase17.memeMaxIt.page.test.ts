@@ -1,5 +1,5 @@
 /**
- * @purpose "Max it" for memes, step 3 (PLAN_PHASE17_MEME_MAXIT.md D2, D3, D8; Testing Plan "Starting from a meme", "Size", "Who sees what"): the meme page's answer about Max it for its owner (idle with the allowance, working, preparing, done, a failed redraw that tries again free) and for everyone else (whether the meme is maxed, nothing about its source or the allowance); a press from a photo meme reserves one photo run and one place, a resend and a second press answer it; a press from an Overhype meme and the Overhype's own press make one run between them, even pressed together; each refusal (not the owner, not Legendary, no recorded watermark choice, an unconfirmed or a friend's photo, too small, not needed, not needed with no override) reserves nothing; "Max it anyway" lifts only "not needed"; and the Overhype page's own answer carries the size rule and its override.
+ * @purpose "Max it" for memes, step 3 (PLAN_PHASE17_MEME_MAXIT.md D2, D3, D8; Testing Plan "Starting from a meme", "Size", "Who sees what"): the meme page's answer about Max it for its owner (idle with the allowance, working, preparing, done, a failed redraw that tries again free) and for everyone else (whether the meme is maxed, nothing about its source or the allowance); a press from a photo meme reserves one photo run and one place, a resend and a second press answer it; a press from an AI Image meme and the AI Image's own press make one run between them, even pressed together; each refusal (not the owner, not Legendary, no recorded watermark choice, an unconfirmed or a friend's photo, too small, not needed, not needed with no override) reserves nothing; "Max it anyway" lifts only "not needed"; and the AI Image page's own answer carries the size rule and its override.
  * @subsystem studio
  */
 import { describe, it, before, after } from "node:test";
@@ -18,7 +18,7 @@ import { insertLiveFact } from "@workspace/db/live-fact-fixture";
 import { buildPlaceholderFactEnrichment, buildPlaceholderGag } from "@workspace/api-zod";
 
 import memesRouter from "../routes/memes.js";
-import overhypesRouter from "../routes/overhypes.js";
+import aiImagesRouter from "../routes/aiImages.js";
 import { recomputeMembership } from "../lib/membershipSources.js";
 import { ObjectStorageService } from "../lib/objectStorage.js";
 import { createMemeRecord, type MemeAuthorizationDecisions } from "../lib/createMemeRecord.js";
@@ -82,8 +82,8 @@ async function meme(userId: string, uploadKey: string, opts: { watermark?: boole
   return row!;
 }
 
-/** A delivered Overhype of `userId`, 1,024 × 1,024, and a meme of it (its source recorded as the Overhype). */
-async function overhypeMeme(userId: string, size = { width: 1024, height: 1024 }) {
+/** A delivered AI Image of `userId`, 1,024 × 1,024, and a meme of it (its source recorded as the AI Image). */
+async function aiImageMeme(userId: string, size = { width: 1024, height: 1024 }) {
   const png = await sharp({ create: { ...size, channels: 3, background: "#468" } }).png().toBuffer();
   const storagePath = await storage.uploadObjectBuffer({ subPath: `ai-bg-v2/test/${randomUUID()}.png`, buffer: png, contentType: "image/png" });
   const markedPath = await storage.uploadObjectBuffer({ subPath: `ai-bg-v2/test/${randomUUID()}.jpg`, buffer: await sharp(png).jpeg().toBuffer(), contentType: "image/jpeg" });
@@ -91,10 +91,10 @@ async function overhypeMeme(userId: string, size = { width: 1024, height: 1024 }
   const [o] = await db.insert(userAiImagesTable).values({
     userId, factId, gender: "neutral", storagePath, markedPath, imageType: "member_picture", permalinkSlug: slug, isPublic: true,
   } as never).returning({ id: userAiImagesTable.id });
-  // A meme of it: saved from a photo, then recorded as made from the Overhype, as the builder records one.
+  // A meme of it: saved from a photo, then recorded as made from the AI Image, as the builder records one.
   const m = await meme(userId, await photo(userId, { width: 800, height: 600 }));
   await db.update(memesTable).set({ imageSource: { type: "ai_picture", aiImageId: o!.id } }).where(eq(memesTable.id, m.id));
-  return { overhype: { id: o!.id, slug }, meme: m };
+  return { aiImage: { id: o!.id, slug }, meme: m };
 }
 
 /** A done photo run of `photoPath`, as the job publishes one, with its memes' redraws scheduled. */
@@ -118,12 +118,12 @@ async function maxedPhoto(userId: string, photoPath: string, size: { width: numb
 }
 
 const memes = (userId: string | null) => buildTestApp(userId ? { kind: "authenticated", userId } : { kind: "unauthenticated" }, memesRouter);
-const overhypes = (userId: string | null) => buildTestApp(userId ? { kind: "authenticated", userId } : { kind: "unauthenticated" }, overhypesRouter);
+const aiImages = (userId: string | null) => buildTestApp(userId ? { kind: "authenticated", userId } : { kind: "unauthenticated" }, aiImagesRouter);
 const view = async (userId: string | null, slug: string) => (await request(memes(userId)).get(`/api/memes/${slug}`).expect(200)).body;
 const press = (userId: string, slug: string, body: Record<string, unknown> = {}) =>
   request(memes(userId)).post(`/api/memes/${slug}/max`).send({ requestId: randomUUID(), ...body });
 const runsOf = (photoPath: string) => db.select().from(pictureEnlargementsTable).where(eq(pictureEnlargementsTable.photoPath, photoPath));
-const runsOfOverhype = (imageId: number) => db.select().from(pictureEnlargementsTable).where(eq(pictureEnlargementsTable.imageId, imageId));
+const runsOfAiImage = (imageId: number) => db.select().from(pictureEnlargementsTable).where(eq(pictureEnlargementsTable.imageId, imageId));
 
 describe('"Max it" for memes, step 3: the meme page and the press', () => {
   unmarkedPictures();
@@ -279,18 +279,18 @@ describe('"Max it" for memes, step 3: the meme page and the press', () => {
     assert.equal((await press(owner, strip.permalinkSlug).expect(403)).body.reason, "already_largest");
   });
 
-  it("a meme of an Overhype maxes the Overhype: its press and the Overhype's own make one run between them, pressed together (D1, D2)", async () => {
+  it("a meme of an AI Image maxes the AI Image: its press and the AI Image's own make one run between them, pressed together (D1, D2)", async () => {
     const owner = await legendary();
-    const { overhype, meme: m } = await overhypeMeme(owner);
-    assert.equal((await view(owner, m.permalinkSlug)).maxIt.sourceKind, "overhype");
-    const [fromMeme, fromOverhype] = await Promise.all([
+    const { aiImage, meme: m } = await aiImageMeme(owner);
+    assert.equal((await view(owner, m.permalinkSlug)).maxIt.sourceKind, "ai_image");
+    const [fromMeme, fromAiImage] = await Promise.all([
       press(owner, m.permalinkSlug),
-      request(overhypes(owner)).post(`/api/overhypes/${overhype.slug}/max`).send({ requestId: randomUUID() }),
+      request(aiImages(owner)).post(`/api/ai-images/${aiImage.slug}/max`).send({ requestId: randomUUID() }),
     ]);
     assert.equal(fromMeme.status, 202);
-    assert.equal(fromOverhype.status, 202);
-    assert.equal(fromMeme.body.run.id, fromOverhype.body.run.id);
-    assert.equal((await runsOfOverhype(overhype.id)).length, 1);
+    assert.equal(fromAiImage.status, 202);
+    assert.equal(fromMeme.body.run.id, fromAiImage.body.run.id);
+    assert.equal((await runsOfAiImage(aiImage.id)).length, 1);
     assert.equal((await enlargementAllowance(owner)).used, 1);
   });
 
@@ -340,13 +340,13 @@ describe('"Max it" for memes, step 3: the meme page and the press', () => {
     assert.equal((await press(free, m.permalinkSlug).expect(403)).body.reason, "not_entitled");
   });
 
-  it("the Overhype page's own answer carries the size rule and \"Max it anyway\" (Q108: 1; recorded from PR #2019, round 1)", async () => {
+  it("the AI Image page's own answer carries the size rule and \"Max it anyway\" (Q108: 1; recorded from PR #2019, round 1)", async () => {
     const owner = await legendary();
-    const normal = await overhypeMeme(owner);
-    const normalView = (await request(overhypes(owner)).get(`/api/overhypes/${normal.overhype.slug}`).expect(200)).body.maxIt;
+    const normal = await aiImageMeme(owner);
+    const normalView = (await request(aiImages(owner)).get(`/api/ai-images/${normal.aiImage.slug}`).expect(200)).body.maxIt;
     assert.deepEqual({ available: normalView.available, reason: normalView.reason, canOverride: normalView.canOverride }, { available: true, reason: null, canOverride: false });
-    const large = await overhypeMeme(owner, { width: 3000, height: 3000 });
-    const largeView = (await request(overhypes(owner)).get(`/api/overhypes/${large.overhype.slug}`).expect(200)).body.maxIt;
+    const large = await aiImageMeme(owner, { width: 3000, height: 3000 });
+    const largeView = (await request(aiImages(owner)).get(`/api/ai-images/${large.aiImage.slug}`).expect(200)).body.maxIt;
     assert.deepEqual({ available: largeView.available, reason: largeView.reason, canOverride: largeView.canOverride }, { available: false, reason: "not_needed", canOverride: true });
   });
 });

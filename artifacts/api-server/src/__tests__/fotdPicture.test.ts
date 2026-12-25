@@ -15,7 +15,7 @@ import { eq, inArray, sql } from "drizzle-orm";
 
 const { factOfTheDayPictureUrl, publicOwnPictureSlugs, EMAIL_PICTURE_MAX_WIDTH } = await import("../lib/factOfTheDayPicture.js");
 const { buildFactOfTheDayEmail, queueFactOfTheDay } = await import("../jobs/factOfTheDay.js");
-const { FRIEND, ME, PET, app, cleanup, fact, fetchPicture, isJpeg, isPlaceholder, member, overhype, png, restoreStorage, useStorageDouble } = await import("./helpers/fotdPictureFixtures.js");
+const { FRIEND, ME, PET, app, cleanup, fact, fetchPicture, isJpeg, isPlaceholder, member, aiImage, png, restoreStorage, useStorageDouble } = await import("./helpers/fotdPictureFixtures.js");
 
 describe("the Fact of the Day picture (Issue #1817)", () => {
   before(async () => {
@@ -31,8 +31,8 @@ describe("the Fact of the Day picture (Issue #1817)", () => {
     it("takes the newest public picture of the member, past a newer private one (Q3: 1)", async () => {
       const u = await member();
       const { factId } = await fact();
-      const older = await overhype(u, factId, ME);
-      await overhype(u, factId, ME, { isPublic: false });
+      const older = await aiImage(u, factId, ME);
+      await aiImage(u, factId, ME, { isPublic: false });
       const got = await db.transaction((tx) => publicOwnPictureSlugs(tx, factId, [u]));
       assert.equal(got.get(u), older.slug);
     });
@@ -40,8 +40,8 @@ describe("the Fact of the Day picture (Issue #1817)", () => {
     it("takes the newest of two public pictures", async () => {
       const u = await member();
       const { factId } = await fact();
-      await overhype(u, factId, ME);
-      const newer = await overhype(u, factId, ME);
+      await aiImage(u, factId, ME);
+      const newer = await aiImage(u, factId, ME);
       const got = await db.transaction((tx) => publicOwnPictureSlugs(tx, factId, [u]));
       assert.equal(got.get(u), newer.slug);
     });
@@ -50,13 +50,13 @@ describe("the Fact of the Day picture (Issue #1817)", () => {
       const u = await member();
       const { factId } = await fact();
       const other = await fact();
-      await overhype(u, factId, FRIEND);
-      await overhype(u, factId, PET);
-      await overhype(u, factId, ME, { isPublic: false });
-      await overhype(u, factId, ME, { extra: { deletedAt: new Date(), purgeAfter: new Date(Date.now() + 86_400_000) } });
-      const r = await overhype(u, factId, ME);
-      await db.insert(contentRestrictionsTable).values({ targetKind: "overhype", targetKey: String(r.imageId), cause: "member_threshold" } as never);
-      await overhype(u, other.factId, ME);
+      await aiImage(u, factId, FRIEND);
+      await aiImage(u, factId, PET);
+      await aiImage(u, factId, ME, { isPublic: false });
+      await aiImage(u, factId, ME, { extra: { deletedAt: new Date(), purgeAfter: new Date(Date.now() + 86_400_000) } });
+      const r = await aiImage(u, factId, ME);
+      await db.insert(contentRestrictionsTable).values({ targetKind: "ai_image", targetKey: String(r.imageId), cause: "member_threshold" } as never);
+      await aiImage(u, other.factId, ME);
       const got = await db.transaction((tx) => publicOwnPictureSlugs(tx, factId, [u]));
       assert.equal(got.has(u), false);
     });
@@ -64,8 +64,8 @@ describe("the Fact of the Day picture (Issue #1817)", () => {
     it("reads each recipient's own, in one batch", async () => {
       const [a, b, c] = [await member(), await member(), await member()];
       const { factId } = await fact();
-      const pa = await overhype(a, factId, ME);
-      const pb = await overhype(b, factId, ME);
+      const pa = await aiImage(a, factId, ME);
+      const pb = await aiImage(b, factId, ME);
       const got = await db.transaction((tx) => publicOwnPictureSlugs(tx, factId, [a, b, c]));
       assert.deepEqual([got.get(a), got.get(b), got.has(c)], [pa.slug, pb.slug, false]);
     });
@@ -76,10 +76,10 @@ describe("the Fact of the Day picture (Issue #1817)", () => {
       const u = await member();
       const { factId } = await fact();
       const bytes = await png(600, 900, "#11aa22");
-      const o = await overhype(u, factId, ME, { bytes });
+      const o = await aiImage(u, factId, ME, { bytes });
       const res = await fetchPicture(factId, o.slug);
       assert.equal(res.status, 200);
-      assert.ok((res.body as Buffer).equals(bytes), "the Overhype's own bytes");
+      assert.ok((res.body as Buffer).equals(bytes), "the AI Image's own bytes");
       const maxAge = Number(/max-age=(\d+)/.exec(String(res.headers["cache-control"]))?.[1]);
       assert.ok(/^public/.test(String(res.headers["cache-control"])) && maxAge <= 300, String(res.headers["cache-control"]));
       assert.ok(Number(/s-maxage=(\d+)/.exec(String(res.headers["cache-control"]))?.[1]) <= 300);
@@ -108,9 +108,9 @@ describe("the Fact of the Day picture (Issue #1817)", () => {
       const u = await member();
       const { factId } = await fact();
       const other = await fact();
-      const priv = await overhype(u, factId, ME, { isPublic: false });
-      const friend = await overhype(u, factId, FRIEND);
-      const elsewhere = await overhype(u, other.factId, ME);
+      const priv = await aiImage(u, factId, ME, { isPublic: false });
+      const friend = await aiImage(u, factId, FRIEND);
+      const elsewhere = await aiImage(u, other.factId, ME);
       const none = await fetchPicture(factId);
       for (const slug of [priv.slug, friend.slug, elsewhere.slug, "nosuchslug12"]) {
         const res = await fetchPicture(factId, slug);
@@ -138,7 +138,7 @@ describe("the Fact of the Day picture (Issue #1817)", () => {
     it("sees a withdrawal on the next request: a picture made private, a placement cleared", async () => {
       const u = await member();
       const { factId, exampleId } = await fact();
-      const o = await overhype(u, factId, ME);
+      const o = await aiImage(u, factId, ME);
       assert.equal((await fetchPicture(factId, o.slug)).headers["content-type"], "image/png", "their own picture first");
       await db.update(userAiImagesTable).set({ isPublic: false }).where(eq(userAiImagesTable.id, o.imageId));
       assert.equal((await fetchPicture(factId, o.slug)).headers["content-type"], "image/jpeg", "then the cut-out");
@@ -187,7 +187,7 @@ describe("the Fact of the Day picture (Issue #1817)", () => {
 
     it("puts the fact above the picture (Issue #1833), the picture linked to the fact's page; the plain text is as it was", () => {
       const url = factOfTheDayPictureUrl("https://overhype.me/", 7, "abc123");
-      assert.equal(url, "https://overhype.me/api/facts/7/email-picture?overhype=abc123");
+      assert.equal(url, "https://overhype.me/api/facts/7/email-picture?ai-image=abc123");
       const withPicture = buildFactOfTheDayEmail("Raena wins.", 7, LINKS, url);
       const other = buildFactOfTheDayEmail("Raena wins.", 7, LINKS, factOfTheDayPictureUrl("https://overhype.me", 7, null));
       assert.ok(withPicture.html.includes(`<img src="${url}"`));
@@ -200,7 +200,7 @@ describe("the Fact of the Day picture (Issue #1817)", () => {
     it("queues each recipient's own address: the slug for a member with a public picture, none for the rest", async () => {
       const [a, b] = [await member(), await member()];
       const { factId } = await fact();
-      const pa = await overhype(a, factId, ME);
+      const pa = await aiImage(a, factId, ME);
       const [row] = await db.select({ id: factsTable.id, text: factsTable.text }).from(factsTable).where(eq(factsTable.id, factId));
       const recipients = (await db.select({ id: usersTable.id, email: usersTable.email, displayName: usersTable.displayName, pronouns: usersTable.pronouns }).from(usersTable).where(inArray(usersTable.id, [a, b]))) as never;
       const emails = (recipients as Array<{ id: string; email: string }>).map((r) => r.email);
@@ -210,7 +210,7 @@ describe("the Fact of the Day picture (Issue #1817)", () => {
         const queued = await tx.select({ payload: asyncJobsTable.payload }).from(asyncJobsTable)
           .where(sql`${asyncJobsTable.queue} = 'email' AND ${asyncJobsTable.payload}->>'kind' = 'fact_of_the_day' AND ${asyncJobsTable.payload}->>'to' IN (${sql.join(emails.map((e) => sql`${e}`), sql`, `)})`);
         const htmlOf = (id: string) => String((queued.find((q) => (q.payload as { to?: string }).to === emailOf(id))?.payload as { html?: string } | undefined)?.html ?? "");
-        assert.ok(htmlOf(a).includes(`/api/facts/${factId}/email-picture?overhype=${pa.slug}`), "a's own picture");
+        assert.ok(htmlOf(a).includes(`/api/facts/${factId}/email-picture?ai-image=${pa.slug}`), "a's own picture");
         assert.ok(htmlOf(b).includes(`/api/facts/${factId}/email-picture"`), "b's: the fact's");
         throw Object.assign(new Error("rollback"), { rollback: true });
       }).catch((e: { rollback?: boolean }) => { if (!e.rollback) throw e; });

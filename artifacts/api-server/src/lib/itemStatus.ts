@@ -1,5 +1,5 @@
 /**
- * @purpose Why a public item's address stopped working (Phase 17, increment 2; David's Q18–Q20, Q60: 1): the item status record, written by the code that hides, deletes, removes or restores a fact, meme or Overhype, and read by the item's own page route to word its answer. It decides nothing — the access rule still refuses the address — and it answers only for an item that was publicly available immediately before it was first hidden, so a private, never-approved or born-restricted item answers exactly as one that never existed.
+ * @purpose Why a public item's address stopped working (Phase 17, increment 2; David's Q18–Q20, Q60: 1): the item status record, written by the code that hides, deletes, removes or restores a fact, meme or AI Image, and read by the item's own page route to word its answer. It decides nothing — the access rule still refuses the address — and it answers only for an item that was publicly available immediately before it was first hidden, so a private, never-approved or born-restricted item answers exactly as one that never existed.
  * @subsystem moderation
  */
 import { and, eq, inArray, isNotNull, ne, sql } from "drizzle-orm";
@@ -17,7 +17,7 @@ export type StatusExecutor = Pick<typeof db, "select" | "insert" | "update" | "d
 
 export type ItemKind = ItemStatusKind;
 
-const STATUS_KINDS: readonly string[] = ["fact", "meme", "overhype"];
+const STATUS_KINDS: readonly string[] = ["fact", "meme", "ai_image"];
 
 /** Whether a report target kind has status records (photos and comments have no public page). */
 export function hasStatusRecord(kind: string): kind is ItemKind {
@@ -35,15 +35,15 @@ interface ItemNow {
   ownerLeaving: boolean;
   /** Held by moderation (a meme's status other than live). */
   held: boolean;
-  /** The fact is inactive (the fact itself, or an Overhype's fact). */
+  /** The fact is inactive (the fact itself, or an AI Image's fact). */
   factInactive: boolean;
   /** An unlifted restriction holds the item itself. */
   restricted: boolean;
-  /** An Overhype's fact, when that fact is active but held by a restriction: the Overhype is under review with it. */
+  /** An AI Image's fact, when that fact is active but held by a restriction: the AI Image is under review with it. */
   factHeldId?: number;
-  /** An Overhype's fact, whose restrictions it inherits while the fact is off. */
+  /** An AI Image's fact, whose restrictions it inherits while the fact is off. */
   factId?: number;
-  /** Who its Activity entries go to: a fact's submitter, a meme's or an Overhype's maker. */
+  /** Who its Activity entries go to: a fact's submitter, a meme's or an AI Image's maker. */
   ownerId: string | null;
 }
 
@@ -71,7 +71,7 @@ async function itemNow(ex: StatusExecutor, kind: ItemKind, key: string): Promise
   const a = userAiImagesTable;
   const [row] = await ex.select({
     slug: a.permalinkSlug, isPublic: a.isPublic, deleted: sql<boolean>`(${a.deletedAt} IS NOT NULL)`.mapWith(Boolean),
-    live: liveContent(a), restricted: rowRestricted("overhype"),
+    live: liveContent(a), restricted: rowRestricted("ai_image"),
     factPublic: sql<boolean>`(${factPublic()})`.mapWith(Boolean), factId: a.factId, factActive: factsTable.isActive, ownerId: a.userId,
   }).from(a).innerJoin(factsTable, eq(factsTable.id, a.factId)).where(eq(a.id, id)).limit(1);
   if (!row) return null;
@@ -144,9 +144,9 @@ export async function settleItemStatus(ex: StatusExecutor, kind: ItemKind, key: 
   }
   const [existing] = await ex.select().from(t).where(mine).limit(1);
   const deletedBy = opts.deletedBy ?? (now.deleted ? existing?.deletedBy ?? null : null);
-  // Only an item a restriction holds needs its restrictions read; an Overhype whose fact is off, its fact's too.
+  // Only an item a restriction holds needs its restrictions read; an AI Image whose fact is off, its fact's too.
   const restrictions = now.restricted ? await restrictionsSay(ex, kind, k) : null;
-  const factSays = kind === "overhype" && now.factInactive && now.factId !== undefined ? await restrictionsSay(ex, "fact", String(now.factId)) : null;
+  const factSays = kind === "ai_image" && now.factInactive && now.factId !== undefined ? await restrictionsSay(ex, "fact", String(now.factId)) : null;
   let classification: ItemStatusClassification;
   let reason: ItemStatusReason | null = null;
   if (restrictions?.removed) {
@@ -166,9 +166,9 @@ export async function settleItemStatus(ex: StatusExecutor, kind: ItemKind, key: 
     return;
   }
   // Its owner's Activity entry (increment 6): its fact taken off the site, or a moderation outcome — never the
-  // maker's own delete, and never while a child-safety matter holds the item or an Overhype's fact, whatever
-  // else hides it: nobody is told about one, the owners of a fact's Overhypes included (David, Q95: 1).
-  const byFact = kind === "overhype" && !now.restricted && !now.held && deletedBy !== "takedown" && now.factInactive;
+  // maker's own delete, and never while a child-safety matter holds the item or an AI Image's fact, whatever
+  // else hides it: nobody is told about one, the owners of a fact's AI Images included (David, Q95: 1).
+  const byFact = kind === "ai_image" && !now.restricted && !now.held && deletedBy !== "takedown" && now.factInactive;
   const told: Gone | null = restrictions?.childSafety || factSays?.childSafety || classification === "maker_deleted" ? null
     : byFact ? { off: "fact" }
     : { off: classification, category: restrictions?.category ?? null };
@@ -207,9 +207,9 @@ async function stretchSaid(ex: StatusExecutor, ownerId: string | null, stretch: 
   return new Set(rows.map((r) => r.event_key.slice(stretch.length + 1)));
 }
 
-/** The page a fact, meme or Overhype opens at: a fact by its id, the others by their slug. The one place these paths are spelt. */
+/** The page a fact, meme or AI Image opens at: a fact by its id, the others by their slug. The one place these paths are spelt. */
 export function itemHref(kind: ItemKind, address: string): string {
-  return kind === "fact" ? `/facts/${address}` : kind === "meme" ? `/m/${address}` : `/o/${address}`;
+  return kind === "fact" ? `/facts/${address}` : kind === "meme" ? `/m/${address}` : `/i/${address}`;
 }
 
 /**
@@ -227,9 +227,9 @@ async function tellOwner(ex: StatusExecutor, kind: ItemKind, key: string, item: 
   if ("back" in what) {
     const said = await stretchSaid(ex, ownerId, stretch);
     if (said.has("hidden") || said.has("removed")) entry = { kind: "content_restored", suffix: "restored" };
-    else if (said.has("fact_off")) entry = { kind: "overhype_fact_back", suffix: "fact_back" };
+    else if (said.has("fact_off")) entry = { kind: "ai_image_fact_back", suffix: "fact_back" };
     else return;
-  } else if (what.off === "fact") entry = { kind: "overhype_fact_off", suffix: "fact_off" };
+  } else if (what.off === "fact") entry = { kind: "ai_image_fact_off", suffix: "fact_off" };
   else entry = what.off === "removed" ? { kind: "content_removed", suffix: "removed" } : { kind: "content_hidden", suffix: "hidden" };
   const category = "category" in what ? what.category : null;
   await recordActivity(ex, {
@@ -253,9 +253,9 @@ export async function withItemStatus<T>(
   return out;
 }
 
-/** An Overhype's id on a fact, for every member picture with a public address; the fact's own status writers carry them. */
-async function factOverhypes(ex: StatusExecutor, factId: number): Promise<number[]> {
-  // A report can name a key that is no fact id; it has no Overhypes.
+/** An AI Image's id on a fact, for every member picture with a public address; the fact's own status writers carry them. */
+async function factAiImages(ex: StatusExecutor, factId: number): Promise<number[]> {
+  // A report can name a key that is no fact id; it has no AI Images.
   if (!Number.isSafeInteger(factId)) return [];
   const a = userAiImagesTable;
   const rows = await ex.select({ id: a.id }).from(a).where(and(eq(a.factId, factId), isNotNull(a.permalinkSlug)));
@@ -263,23 +263,23 @@ async function factOverhypes(ex: StatusExecutor, factId: number): Promise<number
 }
 
 /**
- * Run a write that changes a fact's availability, with the fact's status record and those of its Overhypes,
+ * Run a write that changes a fact's availability, with the fact's status record and those of its AI Images,
  * whose availability follows the fact's (Phase 17, increment 2): each one's public availability is captured
  * before the write and each is settled after it.
  */
 export async function withFactStatus<T>(ex: StatusExecutor, factId: number, write: () => Promise<T>): Promise<T> {
-  const overhypes = await factOverhypes(ex, factId);
+  const aiImages = await factAiImages(ex, factId);
   const before = new Map<number, boolean>();
-  for (const id of overhypes) before.set(id, await publiclyAvailable(ex, "overhype", id));
+  for (const id of aiImages) before.set(id, await publiclyAvailable(ex, "ai_image", id));
   const out = await withItemStatus(ex, "fact", factId, write);
-  for (const id of overhypes) await settleItemStatus(ex, "overhype", id, { wasPublic: before.get(id) });
+  for (const id of aiImages) await settleItemStatus(ex, "ai_image", id, { wasPublic: before.get(id) });
   return out;
 }
 
-/** Settle a fact's status record and its Overhypes' after a write that may have made it available again. */
+/** Settle a fact's status record and its AI Images' after a write that may have made it available again. */
 export async function settleFactStatus(ex: StatusExecutor, factId: number): Promise<void> {
   await settleItemStatus(ex, "fact", factId);
-  for (const id of await factOverhypes(ex, factId)) await settleItemStatus(ex, "overhype", id);
+  for (const id of await factAiImages(ex, factId)) await settleItemStatus(ex, "ai_image", id);
 }
 
 /**
@@ -287,7 +287,7 @@ export async function settleFactStatus(ex: StatusExecutor, factId: number): Prom
  * that is not a removal goes with them (Q60: 1), after which the address gets the neutral answer. A
  * removal's record is kept.
  */
-export async function dropOnPurge(ex: StatusExecutor, kind: "meme" | "overhype", keys: readonly (string | number)[]): Promise<void> {
+export async function dropOnPurge(ex: StatusExecutor, kind: "meme" | "ai_image", keys: readonly (string | number)[]): Promise<void> {
   if (keys.length === 0) return;
   const t = itemStatusRecordsTable;
   await ex.delete(t).where(and(eq(t.itemKind, kind), inArray(t.itemKey, keys.map(String)), ne(t.classification, "removed")));

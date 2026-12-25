@@ -160,7 +160,7 @@ function photoOf(owner: Owner): string {
 }
 
 /** A finished Overhype of the member's own. Returns its file's address. */
-function overhypeOf(owner: Owner): string {
+function aiImageOf(owner: Owner): string {
   const objectPath = `/objects/member-pictures/ff/${randomUUID()}.png`;
   waiting.push({ path: objectPath, owner: owner.id, visibility: "private" });
   sql(
@@ -179,7 +179,7 @@ interface Collection {
   /** The two live memes, one from each type of old picture. */
   memes: string[];
   photo: string;
-  overhype: string;
+  aiImage: string;
 }
 
 /** Prepares the whole collection for one member, files included. */
@@ -189,9 +189,9 @@ function collectionOf(owner: Owner): Collection {
   const memes = [memeOf(owner, needed.reference, "live"), memeOf(owner, needed.generic, "live")];
   memeOf(owner, needed.ofDeletedMeme, "deleted");
   const photo = photoOf(owner);
-  const overhype = overhypeOf(owner);
+  const aiImage = aiImageOf(owner);
   writeFiles();
-  return { unneeded, needed, memes, photo, overhype };
+  return { unneeded, needed, memes, photo, aiImage };
 }
 
 test("My Photos shows the member's photos and no AI Reference Backgrounds, even for a member with an old picture a meme keeps", async ({ page }) => {
@@ -252,10 +252,10 @@ test("an old AI picture a meme names is kept, and the meme still shows and can b
 
 test("a member's photos and Overhypes stay listed, open, and can be deleted and restored", async ({ page }) => {
   const owner = await member(page);
-  const { photo, overhype } = collectionOf(owner);
+  const { photo, aiImage } = collectionOf(owner);
   const items = [
     { tab: "photos", noun: "photo", file: photo, shown: page.getByAltText("Your photo") },
-    { tab: "overhypes", noun: "Overhype", file: overhype, shown: page.getByTestId("tile-picture") },
+    { tab: "ai-images", noun: "AI Image", file: aiImage, shown: page.getByTestId("tile-picture") },
   ];
   cleanUp();
   await obligation("MNC-4", async () => {

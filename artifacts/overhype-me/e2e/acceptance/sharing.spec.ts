@@ -157,8 +157,8 @@ test("while the picture is fetched its button says so and the rest works; a fail
 // ── PI-4, MNC-1: private items ───────────────────────────────────────
 
 /** The owner's tile of the item, wherever it is listed. */
-const tileOf = (page: Page, i: Item) => page.getByTestId(`owner-tile-${i.kind}`).filter({ has: page.locator(`a[href$="${i.link}"]`) });
-const LIBRARY = { meme: "/library?tab=memes", overhype: "/library?tab=overhypes" } as const;
+const tileOf = (page: Page, i: Item) => page.getByTestId(`owner-tile-${i.kind.replace("_", "-")}`).filter({ has: page.locator(`a[href$="${i.link}"]`) });
+const LIBRARY = { meme: "/library?tab=memes", ai_image: "/library?tab=ai-images" } as const;
 
 test("a private meme or Overhype offers no Share on any tile, and a screen from before it was made private never hands its picture over", async ({ browser }) => {
   test.setTimeout(180_000);
@@ -169,7 +169,7 @@ test("a private meme or Overhype offers no Share on any tile, and a screen from 
     for (const kind of KINDS) {
       const shown = item(kind, { owner, factId });
       const hidden = item(kind, { owner, factId, isPublic: false });
-      const places = kind === "meme" ? [LIBRARY.meme, `/facts/${factId}`] : [LIBRARY.overhype];
+      const places = kind === "meme" ? [LIBRARY.meme, `/facts/${factId}`] : [LIBRARY.ai_image];
       for (const place of places) {
         await page.goto(place);
         const mine = page.getByRole("tab", { name: /^mine/i }).or(page.getByRole("button", { name: /^mine/i }));
@@ -200,7 +200,7 @@ test("a private meme or Overhype offers no Share on any tile, and a screen from 
         makePrivateElsewhere(stale);
         let answer = () => undefined as void;
         const held = new Promise<void>((go) => { answer = () => go(); });
-        const read = new RegExp(`/api/${kind === "meme" ? "memes" : "overhypes"}/${stale.slug}$`);
+        const read = new RegExp(`/api/${kind === "meme" ? "memes" : "ai-images"}/${stale.slug}$`);
         await page.route(read, async (r) => { if (first === "the picture") await held; await r.continue().catch(() => undefined); });
         pictures.fetches = first === "the picture" ? "served" : "held";
         // The picture, if Share fetches it before it knows; one that waits for the answer never asks.

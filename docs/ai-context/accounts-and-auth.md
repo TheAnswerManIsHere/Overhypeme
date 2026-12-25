@@ -859,7 +859,7 @@ a forward migration ([`docs/retired/README.md`](../retired/README.md)).
   transaction moves the `is_profile` marker and points the account at it, so
   the shown photo, the Profile-marked photo and the deletion-protected photo are
   one. `PATCH /users/me` refuses a picture.
-- **The Overhype photo check gates the setter** (plan
+- **The AI Image photo check gates the setter** (plan
   `docs/plans/PLAN_PROFILE_PHOTO_CHECK.md`, Issue #1826). Before
   `makeProfilePhoto`, the endpoint reads the photo's stored subject check
   (`artifacts/api-server/src/lib/profilePhotoCheck.ts`), waiting up to 30 s while it is pending: a

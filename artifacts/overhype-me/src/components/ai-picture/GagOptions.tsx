@@ -30,12 +30,12 @@ export function BandedExample({ src, alt, imageClassName = "w-full" }: { src: st
 interface Props {
   /** Its number among the page's visible steps. */
   step: number;
-  /** Who the Overhype will show ("you", "Sam", "your pet"): the examples star someone else. */
+  /** Who the AI Image will show ("you", "Sam", "your pet"): the examples star someone else. */
   who: string;
   gags: GagOption[];
   selectedGagId: number | null;
   onSelect: (gagId: number) => void;
-  /** The Overhype's subject, whose name and pronouns the description is read in. */
+  /** The AI Image's subject, whose name and pronouns the description is read in. */
   subjectName: string;
   subjectPronouns: string;
   /** The name is a stand-in ("your pet"), capitalised where a sentence starts with it. */

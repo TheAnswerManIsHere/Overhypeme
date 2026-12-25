@@ -22,12 +22,12 @@
         "artifacts/overhype-me/src/components/meme-builder/wizard/step2-image/Step2Image.tsx": "c8a4b4fffa4a51751dac4e0387289f9cec0ed2a63269415b56be6de8f2e11e96"
       }
     },
-    "help/overhypes.md#How do I make an Overhype?": {
+    "help/ai-images.md#How do I make an Overhype?": {
       "sources": {
         "artifacts/overhype-me/src/components/ai-picture/GagOptions.tsx": "ab7a282aa0c831050afe5c775c92d8e5195ea1f2abdf813b77e6d926684fe12f"
       }
     },
-    "help/overhypes.md#What are Fact Visual Interpretations?": {
+    "help/ai-images.md#What are Fact Visual Interpretations?": {
       "text": "578a2a193a5357139e0d90f990cd55293db50aa0c3c3db7b5830e6dc4f3dc942",
       "sources": {
         "artifacts/overhype-me/src/components/ai-picture/GagOptions.tsx": "ab7a282aa0c831050afe5c775c92d8e5195ea1f2abdf813b77e6d926684fe12f"

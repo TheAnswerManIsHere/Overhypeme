@@ -49,9 +49,9 @@ export function isMembersOnlyPath(path: string): boolean {
 
 /**
  * The shared-content pages whose first landing shows their content before
- * asking. `isSharedItemPath`: `/m/:slug` and `/o/:slug` — a meme's image
- * already carries its creator's name, and an Overhype's picture is drawn as
- * someone already (an Overhype since launch Phase 6, Q14). `isLandingExceptionPath`
+ * asking. `isSharedItemPath`: `/m/:slug` and `/i/:slug` — a meme's image
+ * already carries its creator's name, and an AI Image's picture is drawn as
+ * someone already (an AI Image since launch Phase 6, Q14). `isLandingExceptionPath`
  * adds `/facts/:id` (Issue #1731, David's Q24: 1 of
  * 2026-12-08, reversing identity-flow Phase 4's rule of 2026-11-04 that a fact
  * page asks on arrival): a shared fact shows first, read with "Your Name" or
@@ -59,12 +59,12 @@ export function isMembersOnlyPath(path: string): boolean {
  */
 export function isSharedItemPath(path: string): boolean {
   const s = segments(path);
-  return s.length === 2 && (s[0] === "m" || s[0] === "o");
+  return s.length === 2 && (s[0] === "m" || s[0] === "i");
 }
 
 export function isLandingExceptionPath(path: string): boolean {
   const s = segments(path);
-  return s.length === 2 && (s[0] === "m" || s[0] === "o" || s[0] === "facts");
+  return s.length === 2 && (s[0] === "m" || s[0] === "i" || s[0] === "facts");
 }
 
 /**
@@ -164,8 +164,8 @@ export interface IdentityDecisionInput {
 export const FALLBACK_NAME = "Your Name";
 
 /**
- * The creation routes (#1557, Q16): the meme and Overhype builders under a
- * fact, and the old picture path that redirects to the Overhype one. They put
+ * The creation routes (#1557, Q16): the meme and AI Image builders under a
+ * fact, and the old picture path that redirects to the AI Image one. They put
  * the visitor's name into something made, so a dismissal never stops them
  * asking, and closing the sheet on one cancels the creation.
  */
@@ -176,7 +176,7 @@ export function isCreationRoute(path: string): boolean {
 /** The fact page a creation route belongs to (`/facts/:id`), or null when the path is not a creation route. */
 export function creationRouteFactPath(path: string): string | null {
   const s = segments(path);
-  return s.length === 3 && s[0] === "facts" && (s[2] === "meme" || s[2] === "overhype" || s[2] === "picture") ? `/facts/${s[1]}` : null;
+  return s.length === 3 && s[0] === "facts" && (s[2] === "meme" || s[2] === "ai-image" || s[2] === "picture") ? `/facts/${s[1]}` : null;
 }
 
 /**

@@ -1,5 +1,5 @@
 /**
- * @purpose The pricing page (#1447): what an Overhype is and that the first one is free, the three offers (Free, a Hypium pack, Legendary monthly or annual — monthly first and recommended) with their prices, billing terms and savings computed from Stripe's catalogue (Phase 17, Plan 2, B7: no cost per picture), and the signed-in account's balance and membership, all on the first screen of a phone or a desktop.
+ * @purpose The pricing page (#1447): what an AI Image is and that the first one is free, the three offers (Free, a Hypium pack, Legendary monthly or annual — monthly first and recommended) with their prices, billing terms and savings computed from Stripe's catalogue (Phase 17, Plan 2, B7: no cost per picture), and the signed-in account's balance and membership, all on the first screen of a phone or a desktop.
  * @subsystem membership
  */
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
@@ -225,7 +225,7 @@ export default function Pricing() {
             )}
           </div>
           <p className="mt-2 max-w-2xl text-[13px] leading-snug text-muted-foreground md:text-base">
-            An Overhype is a picture of a friend, or you, starring in a fact, drawn from your photo. {hy(1)} makes one Overhype,{" "}
+            An AI Image is a picture of a friend, or you, starring in a fact, drawn from your photo. {hy(1)} makes one AI Image,{" "}
             <span className="font-semibold text-foreground" data-testid="pricing-free-line">and your first one is free.</span>
           </p>
         </header>
@@ -260,7 +260,7 @@ export default function Pricing() {
             name="Free"
             gist="Browse and personalise every fact, and make memes with your own photo."
             price="$0"
-            terms="First Overhype free"
+            terms="First AI Image free"
             action={freeAction}
           />
           <OfferCard
@@ -302,10 +302,10 @@ export default function Pricing() {
             "Browse and personalise every fact, for anyone you like",
             "Vote, comment and submit facts",
             "Memes with your own photo behind the fact",
-            "One free Overhype per verified account",
+            "One free AI Image per verified account",
           ]} />
           <Details title={HYPIUM_PACK} items={[
-            `${hy(1)} makes one Overhype`,
+            `${hy(1)} makes one AI Image`,
             `${HY} never expire`,
             "One balance, with or without Legendary",
             "Bought once, no subscription",

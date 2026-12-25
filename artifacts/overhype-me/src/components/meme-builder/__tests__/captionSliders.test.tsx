@@ -173,7 +173,7 @@ describe("AdjustTextSheet position sliders", () => {
   });
 });
 
-describe("Issue #1399: an Overhype's sliders keep the caption clear of Made with AI", () => {
+describe("Issue #1399: an AI Image's sliders keep the caption clear of Made with AI", () => {
   it("reserves exactly what the shared drawing reserves, whatever the mark's text measures", () => {
     for (const ar of ["portrait", "square", "landscape"] as const) {
       const dims = MEME_CANVAS_DIMS[ar];

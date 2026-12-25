@@ -20,7 +20,7 @@ export const PHOTO_CONFIRMATION = {
 export const PHOTO_CONFIRMATION_HEADER = "x-photo-confirmation";
 
 /**
- * The tick a member gives for one Someone Else Overhype, by what the photo
+ * The tick a member gives for one Someone Else AI Image, by what the photo
  * shows (plan PLAN_FRIEND_PHOTO_PROTECTIONS.md, product intent 5; Q49: 1).
  * **Changing either text means changing `version`**: the permission event
  * stores only the version (`__tests__/someonePermission.test.ts` holds the

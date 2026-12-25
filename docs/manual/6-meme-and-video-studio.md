@@ -12,7 +12,7 @@
 
 Once you've found a fact you want to make into a meme, the [studio](../ai-context/glossary.md#studio) is where
 you actually build it. You build a meme from your own photo, or from one of
-your own [Overhypes](../ai-context/glossary.md#overhype) of the fact: the studio
+your own [AI Images](../ai-context/glossary.md#ai-image) of the fact: the studio
 composes that [background](../ai-context/glossary.md#background) with the fact's text and
 saves it as your meme.
 
@@ -26,7 +26,7 @@ who isn't signed in is asked to sign up first. A photo has to be at least 512
 pixels on its shorter side, the smallest the AI can work with: a smaller one
 is refused in the browser before it is sent, and by the server too. An older
 photo under that size still makes a plain meme, but it isn't offered for an
-Overhype or as a profile picture, and neither is one the AI's check found
+AI Image or as a profile picture, and neither is one the AI's check found
 unusable
 ([decision](../ai-context/decisions.md#2026-12-22--a-photo-that-cant-be-used-isnt-shown-one-line-says-what-a-photo-needs-walk-item-w13-issue-1566)). A JPEG goes up exactly as
 it is. A PNG or WebP is turned into a JPEG in your browser before it is
@@ -37,7 +37,7 @@ backgrounds and the [stock images](../ai-context/glossary.md#stock-image) from P
 before launch (the record is in [`docs/retired/`](../retired/README.md)),
 so there is nothing a signed-out visitor can build on, and the plan is to
 keep it that way: a fact's example pictures show its gag but are never meme
-backgrounds, and the one free Overhype (an AI picture of you or your pet) needs a verified account
+backgrounds, and the one free AI Image (an AI picture of you or your pet) needs a verified account
 ([product strategy](../ai-context/product-strategy.md#what-is-free)).
 
 There are no video memes. Video and the old AI image of you in the fact's
@@ -45,7 +45,7 @@ scene (PuLID) were deleted before launch, to be rebuilt later on stronger
 models
 ([decisions](../ai-context/decisions.md#2026-10-05--launch-scope-video-deferred-the-share-loop-and-open-graph-previews-launch-critical-and-the-rest-of-the-feature-walk); the record is in
 [`docs/retired/`](../retired/README.md)). AI pictures have since come back as
-Overhypes: the drawing step also offers the ones you already have of the fact, free to put words on, and a meme made from one is labelled as made with AI.
+AI Images: the drawing step also offers the ones you already have of the fact, free to put words on, and a meme made from one is labelled as made with AI.
 
 You build memes in one of two places. From a fact, "Overhype me" opens
 the builder as a page of its own, whose first step asks where the picture comes from: an AI Image, for
@@ -74,7 +74,7 @@ to you alone, whatever you choose for the meme made from it.
 
 Leave before saving, to look at Pricing or for any other reason, and the
 unfinished meme is kept for a day in the same browser, for your account only.
-An unfinished Overhype is kept the same way, with its permission tick.
+An unfinished AI Image is kept the same way, with its permission tick.
 
 ### Where your media lives
 

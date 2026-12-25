@@ -1,5 +1,5 @@
 /**
- * Stubs for the Overhype page, its own page and the builder (plan
+ * Stubs for the AI Image page, its own page and the builder (plan
  * docs/plans/PLAN_PHASE7_OVERHYPES.md §5–§8), shared by the
  * specs that open them. The CI dev stack has no facts, gags or
  * AI doubles, so these typed answers stand in for the API.
@@ -20,7 +20,7 @@ export const upload = (objectPath: string) => ({
   transform: null, sourceObjectPath: null, factId: null, transformParamsHash: null, isProfile: false,
 });
 
-/** The Overhype's state as the server returns it: its shape and drawn identity are the command's. */
+/** The AI Image's state as the server returns it: its shape and drawn identity are the command's. */
 export const picture = (status: "drawing" | "done", sent: Record<string, unknown>) => ({
   attemptId: 5, factId: FACT_ID, status, reason: null, creditReturned: false,
   aiImageId: status === "done" ? 77 : null,
@@ -30,9 +30,9 @@ export const picture = (status: "drawing" | "done", sent: Record<string, unknown
   slug: status === "done" ? SLUG : null, createdAt: "2026-11-27T00:00:00Z",
 });
 
-/** The Overhype's own page, as its owner or a visitor reads it. */
-export const overhypePage = (owner: boolean, aspectRatio: unknown = "landscape") => ({
-  slug: SLUG, factId: FACT_ID, factText: "Rex out-lifted the forklift.", imageUrl: `/api/overhypes/${SLUG}/image`,
+/** The AI Image's own page, as its owner or a visitor reads it. */
+export const aiImagePage = (owner: boolean, aspectRatio: unknown = "landscape") => ({
+  slug: SLUG, factId: FACT_ID, factText: "Rex out-lifted the forklift.", imageUrl: `/api/ai-images/${SLUG}/image`,
   aspectRatio, isPublic: true, ownerName: "Pat", createdAt: "2026-11-27T00:00:00Z", isOwner: owner,
   id: 77, ...NO_REACTIONS,
   ...(owner ? { aiImageId: 77, drawnAs: { name: "Rex", pronouns: "he/him" }, canMakePrivate: false } : {}),
@@ -42,8 +42,8 @@ export const overhypePage = (owner: boolean, aspectRatio: unknown = "landscape")
 export const TICK = { version: "2026-12-03", person: "I know them personally, I have their permission, and they're 18 or older.", pet: "I have permission from their owner to use this photo." };
 export const SOMEONE_ELSE_OFFERED = { available: true, reason: null, message: null, tick: TICK };
 
-/** Stubs every route the Overhype page, its own page and the builder read; the Overhype draws until `finish()`. */
-export async function stubOverhypes(page: Page, opts: { finished?: boolean; someoneElse?: unknown } = {}): Promise<{ commands: Array<Record<string, unknown>>; finish: () => void }> {
+/** Stubs every route the AI Image page, its own page and the builder read; the AI Image draws until `finish()`. */
+export async function stubAiImages(page: Page, opts: { finished?: boolean; someoneElse?: unknown } = {}): Promise<{ commands: Array<Record<string, unknown>>; finish: () => void }> {
   const commands: Array<Record<string, unknown>> = [];
   let done = false;
   const state = () => picture(done ? "done" : "drawing", commands[0]!);
@@ -51,7 +51,7 @@ export async function stubOverhypes(page: Page, opts: { finished?: boolean; some
   await page.route(/\/api\/users\/me\/uploads(\?.*)?$/, (r) => json(r, { uploads: [upload("/objects/uploads/rex.jpg")], nextCursor: null }));
   await page.route(/\/api\/storage\/objects\//, (r) => r.fulfill({ status: 200, contentType: "image/png", body: PIXEL }));
   await page.route(/\/api\/memes\/ai-user\/image/, (r) => r.fulfill({ status: 200, contentType: "image/png", body: PIXEL }));
-  await page.route(/\/api\/overhypes\/[^/]+\/image/, (r) => r.fulfill({ status: 200, contentType: "image/png", body: PIXEL }));
+  await page.route(/\/api\/ai-images\/[^/]+\/image/, (r) => r.fulfill({ status: 200, contentType: "image/png", body: PIXEL }));
   await page.route(/\/api\/users\/me\/ai-images/, (r) => json(r, {
     images: opts.finished ? [{ id: 77, storagePath: "pic.png", permalinkSlug: SLUG }] : [], nextCursor: null,
   }));
@@ -66,7 +66,7 @@ export async function stubOverhypes(page: Page, opts: { finished?: boolean; some
   });
   await page.route(/\/api\/member-pictures$/, (r) => json(r, { pictures: commands.length ? [state()] : [], credits: 2 }));
   await page.route(/\/api\/member-pictures\/5$/, (r) => json(r, { picture: state(), credits: 2 }));
-  await page.route(new RegExp(`/api/overhypes/${SLUG}$`), (r) => json(r, overhypePage(true, commands[0]?.["aspectRatio"] ?? "landscape")));
+  await page.route(new RegExp(`/api/ai-images/${SLUG}$`), (r) => json(r, aiImagePage(true, commands[0]?.["aspectRatio"] ?? "landscape")));
   await page.route(/\/api\/share-copy\//, (r) => json(r, {}, 404));
   return { commands, finish: () => { done = true; } };
 }

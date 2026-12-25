@@ -186,16 +186,16 @@ describe("what members do", () => {
   rule("a share names one item of its own kind and a known way, and goes with the item", async (db) => {
     const [member, fact] = [await db.user(), await db.fact()];
     const meme = await db.id("INSERT INTO memes (fact_id, template_id, image_url, permalink_slug) VALUES ($1, 'classic', '/x.png', $2)", [fact, randomUUID().replace(/-/g, "").slice(0, 16)]);
-    const overhype = await db.id("INSERT INTO user_ai_images (user_id, fact_id, gender, storage_path) VALUES ($1, $2, 'male', '/o.png')", [member, fact]);
-    const share = "INSERT INTO share_intents (item_kind, meme_id, overhype_id, fact_id, user_id, platform) VALUES ($1, $2, $3, $4, $5, $6)";
+    const aiImage = await db.id("INSERT INTO user_ai_images (user_id, fact_id, gender, storage_path) VALUES ($1, $2, 'male', '/o.png')", [member, fact]);
+    const share = "INSERT INTO share_intents (item_kind, meme_id, ai_image_id, fact_id, user_id, platform) VALUES ($1, $2, $3, $4, $5, $6)";
     await db.run(share, ["meme", meme, null, null, member, "copy_link"]);
-    await db.run(share, ["overhype", null, overhype, null, member, "whatsapp"]);
+    await db.run(share, ["ai_image", null, aiImage, null, member, "whatsapp"]);
     await db.run(share, ["fact", null, null, fact, member, "linkedin"]);
     await db.refused(/target_check/, share, ["fact", meme, null, null, member, "twitter"]);
     await db.refused(/target_check/, share, ["fact", meme, null, fact, member, "twitter"]);
     await db.refused(/platform_check/, share, ["fact", null, null, fact, member, "myspace"]);
-    await db.run("DELETE FROM user_ai_images WHERE id = $1", [overhype]);
-    assert.deepEqual(await db.run("SELECT 1 FROM share_intents WHERE overhype_id = $1", [overhype]), []);
+    await db.run("DELETE FROM user_ai_images WHERE id = $1", [aiImage]);
+    assert.deepEqual(await db.run("SELECT 1 FROM share_intents WHERE ai_image_id = $1", [aiImage]), []);
   });
 
   rule("a person has one reaction row per item, of known reactions, and a dislike stands alone", async (db) => {

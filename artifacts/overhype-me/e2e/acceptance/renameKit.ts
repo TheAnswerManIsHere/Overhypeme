@@ -327,6 +327,8 @@ export async function reportAsMe(page: Page, address: string): Promise<string> {
   await page.getByRole("checkbox", { name: /intimate/i }).check();
   await page.getByRole("checkbox", { name: /good faith/i }).check();
   await page.getByLabel(/^signature/i).fill("Casey Tester");
+  // The signed-in member's name and email fill in once their account has loaded; sent before that, the form is refused.
+  for (const field of [/^your name/i, /^your email/i]) await expect(page.getByLabel(field), "filled in from the account").toHaveValue(/\S/);
   await page.getByTestId("report-submit").click();
   return reportSent(page);
 }

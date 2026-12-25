@@ -4,7 +4,7 @@
  * increment 2, S8; plan docs/plans/PLAN_PHASE6_THE_LOOP.md, Proposed Design 2.)
  * ────────────────────────────────────────────────────────────────────────────
  * Through the real domain, as Facebook's and X's crawlers, it fetches each
- * kind's permalink — a meme, an Overhype, and a fact with a recipient's name —
+ * kind's permalink — a meme, an AI Image, and a fact with a recipient's name —
  * reads the OG shell the worker serves, then fetches the image that shell
  * advertises. It fails unless:
  *   - the shell is a 200 carrying og:title and og:image;
@@ -22,7 +22,7 @@
  *
  * Read-only: GETs only. Runs in the `live` lane after a publish and a worker
  * deploy, both David's to trigger:
- *   node scripts/check-share-previews.mjs --meme <slug> --overhype <slug> --fact <id> [--home] [--name Raena] [--base https://overhype.me]
+ *   node scripts/check-share-previews.mjs --meme <slug> --ai-image <slug> --fact <id> [--home] [--name Raena] [--base https://overhype.me]
  * Any kind can be left out; at least one is required. Exit 1 on any failure.
  */
 import { pathToFileURL } from "node:url";
@@ -83,7 +83,7 @@ export function targets(argv) {
   const out = [];
   if (argv.includes("--home")) out.push({ label: "home page", url: `${base}/`, expect: { home: true } });
   if (arg("meme")) out.push({ label: `meme ${arg("meme")}`, url: `${base}/m/${encodeURIComponent(arg("meme"))}` });
-  if (arg("overhype")) out.push({ label: `Overhype ${arg("overhype")}`, url: `${base}/o/${encodeURIComponent(arg("overhype"))}` });
+  if (arg("ai-image")) out.push({ label: `AI Image ${arg("ai-image")}`, url: `${base}/i/${encodeURIComponent(arg("ai-image"))}` });
   if (arg("fact")) {
     const q = new URLSearchParams({ displayName: name, pronouns: "she/her" });
     out.push({ label: `fact ${arg("fact")} for ${name}`, url: `${base}/facts/${encodeURIComponent(arg("fact"))}?${q}`, expect: { titleIncludes: name } });
@@ -110,7 +110,7 @@ async function check(t, ua) {
 async function main() {
   const list = targets(process.argv.slice(2));
   if (!list.length) {
-    console.error("Name at least one of --meme <slug>, --overhype <slug>, --fact <id>, --home.");
+    console.error("Name at least one of --meme <slug>, --ai-image <slug>, --fact <id>, --home.");
     process.exit(2);
   }
   const failures = [];

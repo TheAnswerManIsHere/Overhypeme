@@ -1,5 +1,5 @@
 /**
- * @purpose Which of a member's stored photos a picker offers (walk item W13, Issue #1566; plan docs/plans/PLAN_WALK_PAGE_CHANGES.md): a photo known to be under the minimum size, or whose stored check says unusable, is left out rather than shown and refused. Both pickers, the Overhype page's My photos and Profile's "Pick from your uploads", read this one rule. The server's refusals are unchanged and are what binds.
+ * @purpose Which of a member's stored photos a picker offers (walk item W13, Issue #1566; plan docs/plans/PLAN_WALK_PAGE_CHANGES.md): a photo known to be under the minimum size, or whose stored check says unusable, is left out rather than shown and refused. Both pickers, the AI Image page's My photos and Profile's "Pick from your uploads", read this one rule. The server's refusals are unchanged and are what binds.
  * @subsystem accounts-auth
  */
 import type { StoredSubjectCheck } from "@/components/ai-picture/pictureApi";
@@ -18,8 +18,8 @@ export function isKnownUnusable(p: StoredPhoto): boolean {
   return p.subjectCheck?.state === "checked" && p.subjectCheck.subject === "unusable";
 }
 
-/** Whether a photo can be offered for an Overhype: a photo whose size is unknown cannot, until it is measured (PLAN_MIN_PHOTO_SIZE.md). */
-export function isOfferedForOverhype(p: StoredPhoto): boolean {
+/** Whether a photo can be offered for an AI Image: a photo whose size is unknown cannot, until it is measured (PLAN_MIN_PHOTO_SIZE.md). */
+export function isOfferedForAiImage(p: StoredPhoto): boolean {
   return isPhotoSizeKnown(p.width, p.height) && !isKnownUnusable(p);
 }
 

@@ -97,7 +97,7 @@ async function longTextShown(page: Page, where: Parameters<Page["getByTestId"]>[
 async function longFacts(page: Page): Promise<void> {
   await stubPublicFacts(page, {
     facts: [
-      factDetail({ id: 501, text: LONG_FACT, hashtags: ["math", "infinity", "recounts", "mathematicians"], canOverhype: true }),
+      factDetail({ id: 501, text: LONG_FACT, hashtags: ["math", "infinity", "recounts", "mathematicians"], canDrawAiImage: true }),
       factDetail({ id: 502, text: LONG_OTHER, hashtags: ["doors"] }),
     ],
     memes: { 501: [memeItem({ id: 9001, factId: 501, permalinkSlug: "a11y-meme" })] },
@@ -215,7 +215,7 @@ const DESCRIBED: RenderPage[] = [
             creators: group([{ handle: "featherstonehaughton", displayName: LONG_NAME, avatarUrl: null }]),
             tags: group([{ name: "extraordinarilylongtagname", factCount: 1 }]),
             memes: group([{ id: 9001, permalinkSlug: "a11y-meme", imageUrl: "/api/memes/a11y-meme/image", factId: 501, aspectRatio: "landscape", createdAt: "2026-12-01T00:00:00Z", reactionCounts: NO_REACTIONS, reactionTotal: 0 }]),
-            overhypes: group([]),
+            "ai-images": group([]),
           },
         }));
       },

@@ -1,11 +1,11 @@
 /**
- * Overhypes, Phase 1 (plan docs/plans/PLAN_PHASE7_OVERHYPES.md §2, Issue
- * #1346): an Overhype has a link and an audience, and is seen by the meme
+ * AI Images, Phase 1 (plan docs/plans/PLAN_PHASE7_OVERHYPES.md §2, Issue
+ * #1346): an AI Image has a link and an audience, and is seen by the meme
  * rule exactly.
  *
  * The invariants held here, for its page, its image, its share copy and its
  * preview card alike:
- *   - a public, live Overhype is open to anyone, signed in or not;
+ *   - a public, live AI Image is open to anyone, signed in or not;
  *   - a live private one is open to its owner and admins; anyone else learns
  *     only that it is private (its page) or nothing at all (every other read);
  *   - a deleted, taken-down one, or one whose fact is not live, is not found
@@ -30,7 +30,7 @@ import { photoBackgrounds } from "./helpers/photoBackground.js";
 import { withCast } from "./helpers/gagCast.js";
 import { takeDownContent } from "../lib/contentTakedown.js";
 import { generatePermalinkSlug } from "../lib/permalinkSlug.js";
-import overhypesRouter from "../routes/overhypes.js";
+import aiImagesRouter from "../routes/aiImages.js";
 import shareCopyRouter, { __resetShareCopyRateLimitForTests } from "../routes/shareCopy.js";
 import ogRouter from "../routes/og.js";
 
@@ -54,8 +54,8 @@ async function account(tier: "registered" | "legendary", opts: { isAdmin?: boole
   return id;
 }
 
-/** A delivered Overhype: its attempt (with the identity it was drawn with) and its picture row. */
-async function overhype(userId: string, opts: { isPublic: boolean; drawnAs?: { name: string; pronouns: string | null } }): Promise<{ id: number; slug: string }> {
+/** A delivered AI Image: its attempt (with the identity it was drawn with) and its picture row. */
+async function aiImage(userId: string, opts: { isPublic: boolean; drawnAs?: { name: string; pronouns: string | null } }): Promise<{ id: number; slug: string }> {
   const storagePath = await photos.seed(userId);
   const [attempt] = await db.insert(imagePromptAttemptsTable).values({
     factId, userId, renderJobId: randomUUID(), generatedImageObjectPath: storagePath,
@@ -76,7 +76,7 @@ const as = (userId: string | null) => (router: Parameters<typeof buildTestApp>[1
   buildTestApp(userId ? { kind: "authenticated", userId } : { kind: "unauthenticated" }, router);
 
 // One process runs a whole shard, so a hook at file level would reach every file in it.
-describe("phase7.overhypes.links", () => {
+describe("phase7.aiImages.links", () => {
 before(async () => {
   photos.setUp();
   const f = await insertLiveFact(
@@ -106,11 +106,11 @@ after(async () => {
   await photos.tearDown();
 });
 
-describe("an Overhype's page, image, share copy and preview card follow the meme visibility rule", () => {
+describe("an AI Image's page, image, share copy and preview card follow the meme visibility rule", () => {
   it("a public one is open to anyone, with the name it was drawn with; its image is publicly cacheable and its card is rich", async () => {
-    const o = await overhype(owner, { isPublic: true });
+    const o = await aiImage(owner, { isPublic: true });
     for (const who of [null, stranger]) {
-      const page = await request(as(who)(overhypesRouter)).get(`/api/overhypes/${o.slug}`);
+      const page = await request(as(who)(aiImagesRouter)).get(`/api/ai-images/${o.slug}`);
       assert.equal(page.status, 200, JSON.stringify(page.body));
       assert.equal(page.body.isOwner, false);
       assert.equal(page.body.aspectRatio, "landscape");
@@ -119,71 +119,71 @@ describe("an Overhype's page, image, share copy and preview card follow the meme
         "the page reads the fact through the shared renderer, so the name it was drawn with can be drawn in orange (#1384)");
       assert.equal(page.body.aiImageId, undefined, "a visitor gets none of the owner's controls");
       assert.equal(page.body.marked, false, "a picture with no marked copy says so, so the page keeps its label (#1398)");
-      const image = await request(as(who)(overhypesRouter)).get(`/api/overhypes/${o.slug}/image`);
+      const image = await request(as(who)(aiImagesRouter)).get(`/api/ai-images/${o.slug}/image`);
       assert.equal(image.status, 200);
       assert.match(String(image.headers["cache-control"]), /public/);
       assert.match(String(image.headers["x-origin-cache-control"]), /^public\b/, "public intent declared (Issue #596)");
     }
-    const mine = await request(as(owner)(overhypesRouter)).get(`/api/overhypes/${o.slug}`);
+    const mine = await request(as(owner)(aiImagesRouter)).get(`/api/ai-images/${o.slug}`);
     assert.equal(mine.body.isOwner, true);
     assert.deepEqual(mine.body.drawnAs, { name: "Rex", pronouns: "he/him" });
     assert.equal(mine.body.canMakePrivate, false, "a registered member cannot make one private");
 
-    const card = await request(as(null)(ogRouter)).get(`/api/og/o/${o.slug}?noredirect=1`);
+    const card = await request(as(null)(ogRouter)).get(`/api/og/i/${o.slug}?noredirect=1`);
     assert.equal(card.status, 200);
     assert.equal(card.headers["x-origin-cache-control"], "public, max-age=3600, s-maxage=3600");
     assert.match(card.text, /Rex, Overhyped/);
-    assert.match(card.text, new RegExp(`/api/overhypes/${o.slug}/image`));
+    assert.match(card.text, new RegExp(`/api/ai-images/${o.slug}/image`));
 
     __resetShareCopyRateLimitForTests();
-    const share = await request(as(stranger)(shareCopyRouter)).get(`/api/share-copy/o/${o.slug}/email`);
+    const share = await request(as(stranger)(shareCopyRouter)).get(`/api/share-copy/i/${o.slug}/email`);
     assert.equal(share.status, 200, JSON.stringify(share.body));
-    assert.match(share.body.url, new RegExp(`/o/${o.slug}\\?s=1$`));
+    assert.match(share.body.url, new RegExp(`/i/${o.slug}\\?s=1$`));
     assert.match(share.body.subject, /An AI Image of Rex/);
   });
 
   it("a private one opens for its owner and admins; anyone else learns only that it is private", async () => {
-    const o = await overhype(owner, { isPublic: false });
+    const o = await aiImage(owner, { isPublic: false });
     for (const who of [owner, admin]) {
-      const page = await request(as(who)(overhypesRouter)).get(`/api/overhypes/${o.slug}`);
+      const page = await request(as(who)(aiImagesRouter)).get(`/api/ai-images/${o.slug}`);
       assert.equal(page.status, 200, `${who} sees it`);
-      const image = await request(as(who)(overhypesRouter)).get(`/api/overhypes/${o.slug}/image`);
+      const image = await request(as(who)(aiImagesRouter)).get(`/api/ai-images/${o.slug}/image`);
       assert.equal(image.status, 200);
       assert.match(String(image.headers["cache-control"]), /no-store/, "a private image is never cached");
       assert.equal(image.headers["x-origin-cache-control"], undefined, "no public intent on a private image");
     }
     for (const who of [null, stranger]) {
-      const page = await request(as(who)(overhypesRouter)).get(`/api/overhypes/${o.slug}`);
+      const page = await request(as(who)(aiImagesRouter)).get(`/api/ai-images/${o.slug}`);
       assert.equal(page.status, 403);
       assert.deepEqual(Object.keys(page.body).sort(), ["error", "private"], "only that it is private");
-      assert.equal((await request(as(who)(overhypesRouter)).get(`/api/overhypes/${o.slug}/image`)).status, 404);
+      assert.equal((await request(as(who)(aiImagesRouter)).get(`/api/ai-images/${o.slug}/image`)).status, 404);
     }
-    const card = await request(as(null)(ogRouter)).get(`/api/og/o/${o.slug}?noredirect=1`);
+    const card = await request(as(null)(ogRouter)).get(`/api/og/i/${o.slug}?noredirect=1`);
     assert.equal(card.status, 404);
     assert.equal(card.headers["x-origin-cache-control"], undefined, "no public intent on a private card");
     assert.doesNotMatch(card.text, /Rex/);
     __resetShareCopyRateLimitForTests();
-    assert.equal((await request(as(stranger)(shareCopyRouter)).get(`/api/share-copy/o/${o.slug}/copy_link`)).status, 404);
+    assert.equal((await request(as(stranger)(shareCopyRouter)).get(`/api/share-copy/i/${o.slug}/copy_link`)).status, 404);
   });
 
   it("a deleted one and a taken-down one are not found to anyone, owner included; one whose fact is not live only to its owner (Phase 17 plan 1, Amendment 1)", async () => {
-    const deleted = await overhype(owner, { isPublic: true });
+    const deleted = await aiImage(owner, { isPublic: true });
     await db.update(userAiImagesTable).set({ deletedAt: new Date() }).where(eq(userAiImagesTable.id, deleted.id));
-    const taken = await overhype(owner, { isPublic: true });
-    const result = await takeDownContent({ kind: "overhype", key: taken.slug }, admin, "test takedown");
+    const taken = await aiImage(owner, { isPublic: true });
+    const result = await takeDownContent({ kind: "ai_image", key: taken.slug }, admin, "test takedown");
     assert.equal(result.status, "ok");
     const [record] = await db.select({ detail: adminActionsTable.detail }).from(adminActionsTable).where(eq(adminActionsTable.actorId, admin));
-    assert.equal((record!.detail as { kind: string }).kind, "overhype", "the takedown is recorded");
+    assert.equal((record!.detail as { kind: string }).kind, "ai_image", "the takedown is recorded");
     for (const slug of [deleted.slug, taken.slug, "NoSuchSlug"]) {
       for (const who of [owner, admin, null]) {
-        // A public Overhype taken down says it was removed (Phase 17, increment 2); one deleted with no status
+        // A public AI Image taken down says it was removed (Phase 17, increment 2); one deleted with no status
         // record (written straight to the row here) and one that never existed answer as not found.
-        const page = await request(as(who)(overhypesRouter)).get(`/api/overhypes/${slug}`);
+        const page = await request(as(who)(aiImagesRouter)).get(`/api/ai-images/${slug}`);
         if (slug === taken.slug) {
           assert.equal(page.status, 410, `${slug} for ${who}`);
           assert.equal(page.body.code, "ITEM_REMOVED");
         } else assert.equal(page.status, 404, `${slug} for ${who}`);
-        assert.equal((await request(as(who)(overhypesRouter)).get(`/api/overhypes/${slug}/image`)).status, 404, "never the picture");
+        assert.equal((await request(as(who)(aiImagesRouter)).get(`/api/ai-images/${slug}/image`)).status, 404, "never the picture");
       }
     }
     // The takedown's window has passed: it cannot be restored.
@@ -197,35 +197,35 @@ describe("an Overhype's page, image, share copy and preview card follow the meme
     factIds.push(f.id);
     const saved = factId;
     factId = f.id;
-    const onRetired = await overhype(owner, { isPublic: true });
+    const onRetired = await aiImage(owner, { isPublic: true });
     factId = saved;
     await db.update(factsTable).set({ isActive: false }).where(eq(factsTable.id, f.id));
-    assert.equal((await request(as(owner)(overhypesRouter)).get(`/api/overhypes/${onRetired.slug}`)).status, 200);
-    assert.equal((await request(as(admin)(overhypesRouter)).get(`/api/overhypes/${onRetired.slug}`)).status, 404);
-    assert.equal((await request(as(null)(overhypesRouter)).get(`/api/overhypes/${onRetired.slug}`)).status, 404);
+    assert.equal((await request(as(owner)(aiImagesRouter)).get(`/api/ai-images/${onRetired.slug}`)).status, 200);
+    assert.equal((await request(as(admin)(aiImagesRouter)).get(`/api/ai-images/${onRetired.slug}`)).status, 404);
+    assert.equal((await request(as(null)(aiImagesRouter)).get(`/api/ai-images/${onRetired.slug}`)).status, 404);
   });
 
   it("only its owner switches its audience, and making it private needs the meme-private entitlement", async () => {
-    const o = await overhype(owner, { isPublic: true });
-    const toPrivate = await request(as(owner)(overhypesRouter)).patch(`/api/overhypes/${o.slug}/visibility`).send({ isPublic: false });
+    const o = await aiImage(owner, { isPublic: true });
+    const toPrivate = await request(as(owner)(aiImagesRouter)).patch(`/api/ai-images/${o.slug}/visibility`).send({ isPublic: false });
     assert.equal(toPrivate.status, 403);
     assert.equal(toPrivate.body.upgradeRequired, true);
-    assert.equal((await request(as(stranger)(overhypesRouter)).patch(`/api/overhypes/${o.slug}/visibility`).send({ isPublic: false })).status, 404);
-    assert.equal((await request(as(null)(overhypesRouter)).patch(`/api/overhypes/${o.slug}/visibility`).send({ isPublic: false })).status, 401);
+    assert.equal((await request(as(stranger)(aiImagesRouter)).patch(`/api/ai-images/${o.slug}/visibility`).send({ isPublic: false })).status, 404);
+    assert.equal((await request(as(null)(aiImagesRouter)).patch(`/api/ai-images/${o.slug}/visibility`).send({ isPublic: false })).status, 401);
 
-    const theirs = await overhype(legendary, { isPublic: true });
-    const made = await request(as(legendary)(overhypesRouter)).patch(`/api/overhypes/${theirs.slug}/visibility`).send({ isPublic: false });
+    const theirs = await aiImage(legendary, { isPublic: true });
+    const made = await request(as(legendary)(aiImagesRouter)).patch(`/api/ai-images/${theirs.slug}/visibility`).send({ isPublic: false });
     assert.equal(made.status, 200);
-    assert.equal((await request(as(stranger)(overhypesRouter)).get(`/api/overhypes/${theirs.slug}`)).status, 403);
-    const back = await request(as(legendary)(overhypesRouter)).patch(`/api/overhypes/${theirs.slug}/visibility`).send({ isPublic: true });
+    assert.equal((await request(as(stranger)(aiImagesRouter)).get(`/api/ai-images/${theirs.slug}`)).status, 403);
+    const back = await request(as(legendary)(aiImagesRouter)).patch(`/api/ai-images/${theirs.slug}/visibility`).send({ isPublic: true });
     assert.equal(back.status, 200);
-    assert.equal((await request(as(stranger)(overhypesRouter)).get(`/api/overhypes/${theirs.slug}`)).status, 200);
+    assert.equal((await request(as(stranger)(aiImagesRouter)).get(`/api/ai-images/${theirs.slug}`)).status, 200);
   });
 
   it("carries the name it was drawn with, whatever the owner's profile says now", async () => {
-    const o = await overhype(owner, { isPublic: true, drawnAs: { name: "Jordan", pronouns: "they/them" } });
+    const o = await aiImage(owner, { isPublic: true, drawnAs: { name: "Jordan", pronouns: "they/them" } });
     await db.update(usersTable).set({ displayName: "Renamed Later" }).where(eq(usersTable.id, owner));
-    const page = await request(as(owner)(overhypesRouter)).get(`/api/overhypes/${o.slug}`);
+    const page = await request(as(owner)(aiImagesRouter)).get(`/api/ai-images/${o.slug}`);
     assert.deepEqual(page.body.drawnAs, { name: "Jordan", pronouns: "they/them" });
     assert.match(page.body.factText, /^Jordan out-lifted/);
     assert.deepEqual(page.body.factReading, { template: `{NAME} out-lifted the forklift ${RUN}.`, name: "Jordan", pronouns: "they/them" });

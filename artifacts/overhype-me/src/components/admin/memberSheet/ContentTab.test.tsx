@@ -15,7 +15,7 @@ const item = (over: Partial<ContentItem>): ContentItem => ({
 
 const CONTENT: MemberContent = {
   pictures: page([
-    item({ key: "10", imageUrl: "/api/admin/users/u-1/content/image?kind=overhype&key=10", slug: "abc123def456" }),
+    item({ key: "10", imageUrl: "/api/admin/users/u-1/content/image?kind=ai_image&key=10", slug: "abc123def456" }),
     item({ key: "11", state: "restricted", reportId: 77 }),
     item({ key: "12", state: "deleted", deletedAt: "2026-12-03T00:00:00Z" }),
   ]),
@@ -48,8 +48,8 @@ describe("Content and safety", () => {
     mount(() => json(CONTENT));
     const pictures = await screen.findByTestId("member-pictures");
     const imgs = pictures.querySelectorAll("img");
-    expect([...imgs].map((i) => i.getAttribute("src"))).toEqual(["/api/admin/users/u-1/content/image?kind=overhype&key=10&size=thumb"]);
-    expect(within(pictures).getByText("Its page").closest("a")?.getAttribute("href")).toBe("/o/abc123def456");
+    expect([...imgs].map((i) => i.getAttribute("src"))).toEqual(["/api/admin/users/u-1/content/image?kind=ai_image&key=10&size=thumb"]);
+    expect(within(pictures).getByText("Its page").closest("a")?.getAttribute("href")).toBe("/i/abc123def456");
     expect(within(pictures).getByText(/Hidden by a report/)).toBeTruthy();
     expect(within(pictures).getByText("Report #77").closest("a")?.getAttribute("href")).toBe("/admin/reports?report=77");
     expect(within(pictures).getByText(/^Deleted/)).toBeTruthy();

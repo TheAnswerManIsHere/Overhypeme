@@ -44,7 +44,7 @@ test("each permalink family sends a crawler to its own shell, and a person to th
   const h = harness();
   for (const [path, shell] of [
     ["/m/abc", "https://overhype.me/api/og/m/abc"],
-    ["/o/xyz", "https://overhype.me/api/og/o/xyz"],
+    ["/i/xyz", "https://overhype.me/api/og/i/xyz"],
     ["/facts/7", "https://overhype.me/api/og/facts/7"],
     ["/@Chuck.Norris", "https://overhype.me/api/og/creators/chuck.norris"],
   ] as const) {
@@ -53,7 +53,7 @@ test("each permalink family sends a crawler to its own shell, and a person to th
     assert.match(res.headers.get("Vary") ?? "", /User-Agent/);
     await route(req(path, PERSON), h.deps);
   }
-  assert.deepEqual(h.passed, ["https://overhype.me/m/abc", "https://overhype.me/o/xyz", "https://overhype.me/facts/7", "https://overhype.me/@Chuck.Norris"]);
+  assert.deepEqual(h.passed, ["https://overhype.me/m/abc", "https://overhype.me/i/xyz", "https://overhype.me/facts/7", "https://overhype.me/@Chuck.Norris"]);
 });
 
 test("with the nameless fact card cached, two recipients each get their own card, and neither is stored", async () => {

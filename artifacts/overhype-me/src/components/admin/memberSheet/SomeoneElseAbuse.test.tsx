@@ -9,7 +9,7 @@ import { SomeoneElseAbuse, type SomeoneElseAbuseView } from "./SomeoneElseAbuse"
 afterEach(() => vi.unstubAllGlobals());
 
 const RESTRICTED: SomeoneElseAbuseView = {
-  restricted: { placedAt: "2026-12-05T10:00:00.000Z", placedBy: "David", report: { id: 42, reference: "R-16", receivedAt: "2026-12-04T09:00:00.000Z", targetKind: "overhype" } },
+  restricted: { placedAt: "2026-12-05T10:00:00.000Z", placedBy: "David", report: { id: 42, reference: "R-16", receivedAt: "2026-12-04T09:00:00.000Z", targetKind: "ai_image" } },
   lastRestored: null,
 };
 const CLEAR: SomeoneElseAbuseView = { restricted: null, lastRestored: { at: "2026-12-05T11:00:00.000Z", by: "David", reason: "mistaken" } };
@@ -37,7 +37,7 @@ describe("SomeoneElseAbuse", () => {
     expect(notice.textContent).toContain("Someone Else turned off for abuse");
     expect(notice.textContent).toContain("by David");
     expect(notice.textContent).toContain("report R-16");
-    expect(notice.textContent).toContain("an Overhype");
+    expect(notice.textContent).toContain("an AI Image");
   });
 
   it("restores only with a reason, then shows it on again", async () => {

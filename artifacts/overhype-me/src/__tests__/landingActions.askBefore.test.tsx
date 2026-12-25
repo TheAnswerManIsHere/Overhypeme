@@ -67,7 +67,7 @@ describe("the fact card's one way in, as on the fact page (#1350; plan PLAN_ONE_
     expect([...buttons].map((b) => b.getAttribute("data-testid"))).toEqual(["fact-card-overhype"]);
     expect(screen.getByTestId("fact-card-overhype").textContent).toMatch(/Overhype me/i);
     fireEvent.click(screen.getByTestId("fact-card-overhype"));
-    expect(setLocation).toHaveBeenLastCalledWith("/facts/7/overhype");
+    expect(setLocation).toHaveBeenLastCalledWith("/facts/7/ai-image");
   });
 
   it("is left out when the card says so, as on the fact page", () => {

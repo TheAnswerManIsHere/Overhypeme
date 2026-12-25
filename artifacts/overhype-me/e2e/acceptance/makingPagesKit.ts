@@ -12,7 +12,7 @@ import type { ElementHandle, Locator, Page } from "@playwright/test";
 import { expect } from "./fixture";
 import { factDetail, json, stubPublicFacts, type FactDetailBody } from "../helpers/apiStubs";
 import { boxOf } from "../helpers/box";
-import { upload } from "../helpers/overhypeStubs";
+import { upload } from "../helpers/aiImageStubs";
 import { FREE_ACCOUNT, PAID_ACCOUNT, TEST_ACCOUNT_PASSWORD, signInThroughForm } from "../helpers/testAccounts";
 
 export const PHONE = { width: 390, height: 844 };
@@ -240,7 +240,7 @@ export const toFoot = async (page: Page): Promise<void> => {
 
 export const FACT = 7431;
 export const memePage = `/facts/${FACT}/meme`;
-export const overhypePage = `/facts/${FACT}/overhype`;
+export const aiImagePage = `/facts/${FACT}/ai-image`;
 /** A template whose words change with the pronouns, so every control is there. */
 export const TEXT = "{NAME} out-lifted the forklift. {Subj} {was|were} not even trying.";
 
@@ -252,7 +252,7 @@ export const preview = (page: Page): Locator => page.locator('canvas[aria-label=
 /** One page of the two, by what is on it. */
 export const PAGES = [
   { name: "the meme builder", address: memePage, make: makeMeme },
-  { name: "the Overhype page", address: overhypePage, make: makeIt },
+  { name: "the Overhype page", address: aiImagePage, make: makeIt },
 ] as const;
 
 export const picture = (w: number, h: number, colour = "#3a6") =>
@@ -265,7 +265,7 @@ export const gag = (n: number, w = 800, h = 1200): Gag => ({
 
 export interface MakingStubs {
   text?: string;
-  canOverhype?: boolean;
+  canDrawAiImage?: boolean;
   /** The member's stored photos, as [width, height]. */
   photos?: Array<[number, number]>;
   gags?: Gag[];
@@ -281,7 +281,7 @@ export async function serveMaking(page: Page, o: MakingStubs = {}): Promise<{ as
   const commands: Array<Record<string, unknown>> = [];
   const memes: Array<Record<string, unknown>> = [];
   page.on("request", (r) => { const u = new URL(r.url()); if (u.pathname.startsWith("/api/")) asked.push(`${r.method()} ${u.pathname}${u.search}`); });
-  await stubPublicFacts(page, { facts: [factDetail({ id: FACT, text: o.text ?? TEXT, canOverhype: o.canOverhype ?? true }), ...(o.facts ?? [])] });
+  await stubPublicFacts(page, { facts: [factDetail({ id: FACT, text: o.text ?? TEXT, canDrawAiImage: o.canDrawAiImage ?? true }), ...(o.facts ?? [])] });
   await page.route(/\/api\/facts\/hero-pictures\?/, (r) => json(r, { pictures: [] }));
   const photos = () => now.photos ?? [[800, 1200]];
   await page.route(/\/api\/users\/me\/uploads\/subject-check/, (r) => json(r, { path: new URL(r.request().url()).searchParams.get("path"), subjectCheck: { state: "checked", subject: "person" } }));

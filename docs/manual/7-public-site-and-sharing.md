@@ -13,7 +13,7 @@
 
 Once a fact exists, these are the surfaces that let anyone actually find
 it, read it personalized to them, rank it against others, and pass it
-along. Browsing, searching, and sharing a *fact*, a meme or an Overhype all
+along. Browsing, searching, and sharing a *fact*, a meme or an AI Image all
 work without an account (only a signed-in share is recorded). Saving
 anything to your own library requires being signed in.
 
@@ -40,9 +40,9 @@ tab ends in a "Load more" button rather than scrolling on forever.
 
 Typing into search looks for those words in facts and their hashtags — a
 straightforward text match, not a smarter relevance search — and also finds
-creators, hashtags, memes and Overhypes, with the results grouped by type.
+creators, hashtags, memes and AI Images, with the results grouped by type.
 Facts where every word you typed starts a word come first, then the
-better-rated ones; memes and Overhypes come back newest-first. A search of
+better-rated ones; memes and AI Images come back newest-first. A search of
 only hashtags (with a `#`) takes you to the Facts page filtered by those
 tags instead, and that filter is how hashtag browsing actually happens day
 to day: a hashtag pill on a [fact card](../ai-context/glossary.md#fact-card) filters the Facts page by
@@ -61,7 +61,7 @@ fact leaderboard.
 
 Every member has a public creator page at their handle (`/@handle`): their
 name, how long they've been a member, and what they've made public — memes,
-Overhypes and approved facts — newest first. Nothing private is listed
+AI Images and approved facts — newest first. Nothing private is listed
 there. The fuller view of one person's activity exists only for your own
 account, as your private library: the facts you've submitted or liked,
 the memes and images you've made, and your search history, visible only
@@ -77,7 +77,7 @@ description, not just a bare link. A private
 meme's link doesn't get that treatment for anyone who can't already see
 it — the preview machinery respects the same privacy rule the meme itself
 does, rather than leaking a look at something private through the
-preview. Overhypes, facts and creator pages get a rich preview too (a fact
+preview. AI Images, facts and creator pages get a rich preview too (a fact
 link that names a friend shows the fact written for them); a link to a
 search or to the home page itself doesn't produce one.
 
@@ -98,7 +98,7 @@ them.
 ### Counting the friends who open a share
 
 Every link Overhype.me hands out for sharing — a fact, a meme, an
-[Overhype](../ai-context/glossary.md#overhype), an emailed invite, copied or sent through a
+[AI Image](../ai-context/glossary.md#ai-image), an emailed invite, copied or sent through a
 platform's share button — carries one small marker that says only "this
 link was shared". When a page loads with that marker, it tells the server
 once per browser session and then takes the marker out of the address bar,
@@ -153,7 +153,7 @@ in launch Phase 4 (ledger: [`docs/retired/README.md`](../retired/README.md)).
 - **"Send by email" sends a link on Overhype.me's own address.** Until
   2026-11-21 every email invite failed because of placeholder settings
   (#374). Now the email always points at the home page, a fact, a meme or an
-  Overhype, on the site's own address, whatever page address the sender's
+  AI Image, on the site's own address, whatever page address the sender's
   browser was on; a link to the home page or a fact is personalised with the
   friend's name.
 - **A creator page lists only what its member has made public** — public
@@ -161,7 +161,7 @@ in launch Phase 4 (ledger: [`docs/retired/README.md`](../retired/README.md)).
   a finished Overhype leaves this page, its counts and search for good, since
   the finished one stands for it; its own link still opens. Everything else,
   private items included, is visible only to its maker, in their own library.
-- **[Rich link previews](../ai-context/glossary.md#rich-preview) exist only for memes, Overhypes, facts and creator pages.**
+- **[Rich link previews](../ai-context/glossary.md#rich-preview) exist only for memes, AI Images, facts and creator pages.**
   Sharing a search result or the home page itself doesn't produce a preview
   image/description the way sharing a meme does.
 - **"Friend links opened" is approximate, and has no history before it began.** One

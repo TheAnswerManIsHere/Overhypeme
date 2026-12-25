@@ -19,6 +19,7 @@
     "check:permissions:frontend": "node scripts/check-permission-chokepoint-frontend.mjs",
     "check:member-error-text": "node scripts/check-member-error-text.mjs",
     "check:currency-word": "node scripts/check-currency-word.mjs",
+    "check:old-names": "node scripts/check-old-names.mjs",
     "check:no-new-tab": "node scripts/check-no-new-tab.mjs",
     "check:pricing-route": "node scripts/check-pricing-route.mjs",
     "check:scroll-areas": "node scripts/check-scroll-areas.mjs",

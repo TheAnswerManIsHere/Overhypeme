@@ -137,7 +137,7 @@ function numbers(over: Partial<NumbersData> = {}): NumbersData {
     windows: { current: { from: "2026-11-26", to: "2026-12-02" }, previous: { from: "2026-11-19", to: "2026-11-25" }, timeZone: "UTC" },
     newMembers: pair, factsSubmitted: pair, memesMade: pair, shares: pair,
     linkOpens: ok({ current: 4, previous: 2 }),
-    overhypes: pair,
+    aiImages: pair,
     payingMembers: ok({ now: 6, joined: 2, cancelled: 0 }),
     money: ok({
       current: { revenue: [{ currency: "usd", netMinor: 4100 }], aiUsd: 18, incomplete: false, testMode: false },
@@ -148,9 +148,9 @@ function numbers(over: Partial<NumbersData> = {}): NumbersData {
 }
 
 describe("numberTiles", () => {
-  it("names AI pictures Overhypes and keeps the eight in order", () => {
+  it("names AI pictures AI Images and keeps the eight in order", () => {
     expect(numberTiles(numbers()).map((t) => t.label)).toEqual([
-      "New members", "Facts submitted", "Memes made", "Shared with a friend", "Friend links opened", "Overhypes made", "Paying members", "Money in − AI cost",
+      "New members", "Facts submitted", "Memes made", "Shared with a friend", "Friend links opened", "AI Images made", "Paying members", "Money in − AI cost",
     ]);
   });
 

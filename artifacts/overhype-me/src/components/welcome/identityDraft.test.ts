@@ -20,7 +20,7 @@ describe("who meets the welcome screen (Issue #1731)", () => {
     expect(welcomeScreenState({ ...base, auth: "loading" })).toBe("wait");
     expect(welcomeScreenState({ ...base, auth: "loading", hasName: true })).toBe("hide");
   });
-  it("leaves the shared-arrival marker to memes and Overhypes", () => {
+  it("leaves the shared-arrival marker to memes and AI Images", () => {
     expect(isSharedItemPath("/m/abc")).toBe(true);
     expect(isSharedItemPath("/facts/7")).toBe(false);
     expect(isWelcomePath("/facts")).toBe(false);

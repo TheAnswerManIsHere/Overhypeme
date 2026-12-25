@@ -1,5 +1,5 @@
 /**
- * @purpose The public creator page `/@handle` (launch Phase 6, increment 5; plan docs/plans/PLAN_PHASE6_THE_LOOP.md §5): the handle a name links to, the page's header (name, chosen pronouns, member since, counts, reactions received) and its three lists — public memes, public Overhypes, approved facts — newest first, a page at a time. Every list reads the privacy rule's `publiclyListable` and nothing else; an Overhype also needs its fact public, and a fact must be live and not restricted by a report (`factPublic`), as the rule's per-row form says.
+ * @purpose The public creator page `/@handle` (launch Phase 6, increment 5; plan docs/plans/PLAN_PHASE6_THE_LOOP.md §5): the handle a name links to, the page's header (name, chosen pronouns, member since, counts, reactions received) and its three lists — public memes, public AI Images, approved facts — newest first, a page at a time. Every list reads the privacy rule's `publiclyListable` and nothing else; an AI Image also needs its fact public, and a fact must be live and not restricted by a report (`factPublic`), as the rule's per-row form says.
  * @subsystem studio
  */
 import { memeMadeWithAi } from "./madeWithAi";
@@ -11,13 +11,13 @@ import { publiclyListable } from "./memeVisibility";
 import { factPublic } from "./reports/restrictions";
 import { MEMBER_PICTURE_IMAGE_TYPE } from "./memberPictures/settlement";
 import { COUNT, allTermsMatch, factMatches, factWords, matchCount, queryTerms } from "./textMatch";
-import { overhypeImageUrl } from "./overhypes";
+import { aiImageUrl } from "./aiImages";
 import { maxedSql } from "./enlargements/files";
 import { profilePictureUrl } from "./profilePicture";
 import { memeDisplayUrl } from "./pictureCopies/memeFile";
 
 /** The public AI Images, as SQL over user_ai_images joined to facts: not one already made into an Overhype, which stands in its place (plan PLAN_ONE_BUILDER.md, PI-10). */
-export function overhypeListable(): SQL {
+export function aiImageListable(): SQL {
   return and(
     eq(userAiImagesTable.imageType, MEMBER_PICTURE_IMAGE_TYPE),
     isNotNull(userAiImagesTable.permalinkSlug),
@@ -34,7 +34,7 @@ export interface CreatorHeader {
   /** Only when the member chose a set; null otherwise. */
   pronouns: string | null;
   memberSince: string;
-  counts: { memes: number; overhypes: number; facts: number };
+  counts: { memes: number; "ai-images": number; facts: number };
   /** The five counted reactions on everything listed; the 👎 never leaves the server. */
   reactionsReceived: number;
   /** The Legendary mark beside the name (Phase 17, increment 5). */
@@ -54,7 +54,7 @@ export async function loadCreatorHeader(userId: string): Promise<CreatorHeader |
       .where(and(eq(memesTable.createdById, userId), publiclyListable(memesTable))),
     db.select(tally(sql`${userAiImagesTable.reactionTotal}`)).from(userAiImagesTable)
       .innerJoin(factsTable, eq(factsTable.id, userAiImagesTable.factId))
-      .where(and(eq(userAiImagesTable.userId, userId), overhypeListable())),
+      .where(and(eq(userAiImagesTable.userId, userId), aiImageListable())),
     // Reactions received count emotions, as everywhere they are shown: the sum
     // of a fact's five counts. Its upvotes count people (Issue #1625).
     db.select(tally(sql`(SELECT coalesce(sum(v::int), 0) FROM jsonb_each_text(${factsTable.reactionCounts}) AS c(k, v))`)).from(factsTable)
@@ -67,7 +67,7 @@ export async function loadCreatorHeader(userId: string): Promise<CreatorHeader |
     avatarUrl: profilePictureUrl(u.profileImageUrl),
     pronouns: u.pronouns,
     memberSince: u.createdAt.toISOString(),
-    counts: { memes: m!.n, overhypes: o!.n, facts: f!.n },
+    counts: { memes: m!.n, "ai-images": o!.n, facts: f!.n },
     reactionsReceived: m!.r + o!.r + f!.r,
     legendary: u.legendary,
   };
@@ -93,12 +93,12 @@ function page<T extends { id: number }, U>(rows: T[], map: (r: T) => U): { items
 
 // ── The filter (plan PLAN_SEARCH_AND_FILTER.md §2–3) ─────────────────
 //
-// A public surface: a meme or an Overhype matches on its fact's words only,
+// A public surface: a meme or an AI Image matches on its fact's words only,
 // never on the name of whoever it is about (David, Q8 part 1); a fact on its
 // words and its tags. The filter only narrows each list's own rule above, and
 // a filtered first page also says how many items match.
 
-/** A meme's or an Overhype's fact words, by the row's fact id. */
+/** A meme's or an AI Image's fact words, by the row's fact id. */
 function factWordsOf(factId: AnyColumn, q: string | undefined): SQL | undefined {
   return allTermsMatch(queryTerms(q), (p) => [sql`EXISTS (SELECT 1 FROM facts cf WHERE cf.id = ${factId} AND ${factWords(sql`cf.text`)} ILIKE ${p})`]);
 }
@@ -119,11 +119,11 @@ export async function listCreatorMemes(userId: string, cursor: number | null, q?
   })), matches };
 }
 
-export async function listCreatorOverhypes(userId: string, cursor: number | null, q?: string) {
+export async function listCreatorAiImages(userId: string, cursor: number | null, q?: string) {
   const a = userAiImagesTable;
   // The fact is joined here, so its words are read from the row itself.
   const filter = allTermsMatch(queryTerms(q), (p) => [sql`${factWords(factsTable.text)} ILIKE ${p}`]);
-  const scope = and(eq(a.userId, userId), overhypeListable(), filter);
+  const scope = and(eq(a.userId, userId), aiImageListable(), filter);
   const [rows, matches] = await Promise.all([
     db
       .select({ id: a.id, slug: a.permalinkSlug, factId: a.factId, createdAt: a.createdAt, reactionCounts: a.reactionCounts, reactionTotal: a.reactionTotal, maxed: maxedSql })
@@ -134,9 +134,9 @@ export async function listCreatorOverhypes(userId: string, cursor: number | null
     matchCount(filter, cursor, () => db.select(COUNT).from(a).innerJoin(factsTable, eq(factsTable.id, a.factId)).where(scope)),
   ]);
   return { ...page(rows, (r) => ({
-    id: r.id, slug: r.slug!, imageUrl: overhypeImageUrl(r.slug!), factId: r.factId,
+    id: r.id, slug: r.slug!, imageUrl: aiImageUrl(r.slug!), factId: r.factId,
     createdAt: r.createdAt.toISOString(), reactionCounts: r.reactionCounts, reactionTotal: r.reactionTotal,
-    // The "Maxed" indication wherever the Overhype is presented (Phase 17 plan 3, M7).
+    // The "Maxed" indication wherever the AI Image is presented (Phase 17 plan 3, M7).
     maxed: r.maxed,
   })), matches };
 }

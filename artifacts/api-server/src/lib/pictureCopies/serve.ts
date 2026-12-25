@@ -100,7 +100,7 @@ export function answerConditional(req: Request, res: ExpressResponse, representa
 
 /**
  * Serve a sized request for a picture route that has already run its own decision on the source, unchanged,
- * and found it may be served (plan, *Serving*): `/memes/:slug/image`, `/overhypes/:slug/image` and
+ * and found it may be served (plan, *Serving*): `/memes/:slug/image`, `/ai-images/:slug/image` and
  * `/memes/ai-user/image`. `cache` is the decision that route makes for its source: `public` (shared caching,
  * as the source's public answer), `private` (the browser alone, an hour) or `no-store`. A ready copy gets that
  * decision; a fallback is always no-store. The validator is the served representation's own, answered after

@@ -57,13 +57,13 @@ async function fillAndSend() {
 
 describe("Support", () => {
   it("a message about a picture stays about it when Help's own link changes only the category: Pricing brings them back to it", () => {
-    currentSearch = "link=%2Fo%2Fabc";
+    currentSearch = "link=%2Fi%2Fabc";
     const page = render(<Support />);
     expect(went).not.toHaveBeenCalled();
     currentSearch = "category=billing";
     page.rerender(<Support />);
-    expect(went).toHaveBeenCalledWith("/support?category=billing&link=%2Fo%2Fabc", { replace: true });
-    expect((screen.getByLabelText(/Message/i) as HTMLTextAreaElement).value).toContain("/o/abc");
+    expect(went).toHaveBeenCalledWith("/support?category=billing&link=%2Fi%2Fabc", { replace: true });
+    expect((screen.getByLabelText(/Message/i) as HTMLTextAreaElement).value).toContain("/i/abc");
   });
 
   it("prefills the member's address and sends the form's fields once", async () => {

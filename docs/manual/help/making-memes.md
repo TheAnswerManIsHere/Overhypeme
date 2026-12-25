@@ -37,7 +37,7 @@ The **Include Overhype.me watermark** box adds a small overhype.me mark to your 
 
 ## What can I do on an Overhype's page?
 
-If it's your Overhype, you'll see **Share** (or **Make it public to share** while it's private), **Download**, the public or private switch, **Max it** (Legendary; see *What is "Max it"?* in the Overhypes help) and **Delete**. One made on your photo also offers **Overhype it**. Tap the picture to see it full screen; once it's maxed, the full-screen view and the download are the larger version, with a **Maxed** label.
+If it's your Overhype, you'll see **Share** (or **Make it public to share** while it's private), **Download**, the public or private switch, **Max it** (Legendary; see *What is "Max it"?* in the AI Images help) and **Delete**. One made on your photo also offers **Overhype it**. Tap the picture to see it full screen; once it's maxed, the full-screen view and the download are the larger version, with a **Maxed** label.
 
 On a phone or tablet, sharing starts with **Send the link** and **Share the picture**. Each opens your phone's own list of apps. A picture goes out without its link. On a computer you get **Copy link**, a button for each network, and a download. Anyone can share a public one or download it there, signed in or not.
 

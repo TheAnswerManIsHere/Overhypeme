@@ -39,7 +39,7 @@ export async function contentRowOfObject(objectPath: string): Promise<ContentRow
     return m ? { kind: "meme", item: memeItem(m) } : null;
   }
   // Restricted (launch Phase 9, increment 2): a reported photo, or an
-  // Overhype whose picture or marked copy this is. Refused to everyone.
+  // AI Image whose picture or marked copy this is. Refused to everyone.
   const result = await db.execute<{ is_live: boolean; owner_id: string | null; restricted: boolean }>(sql`
         SELECT ${liveContent(uploadImageMetadataTable)} AS is_live, ${uploadImageMetadataTable.userId} AS owner_id,
                ${rowRestricted("photo")} AS restricted
@@ -53,7 +53,7 @@ export async function contentRowOfObject(objectPath: string): Promise<ContentRow
         -- A fact gallery's background is everyone's: live whatever happens to
         -- the account it was filed under (PR #815's build report).
         SELECT bool_or(${liveContent(userAiImagesTable)} OR NOT ${aiImageIsOwnersOwn(userAiImagesTable)}), min(${userAiImagesTable.userId}),
-               bool_or(${rowRestricted("overhype")})
+               bool_or(${rowRestricted("ai_image")})
         FROM ${userAiImagesTable} WHERE ${userAiImagesTable.storagePath} = ${objectPath} OR ${userAiImagesTable.markedPath} = ${objectPath}
            -- A larger file "Max it" made (Phase 17 plan 3, M6): the picture's own, live and restricted with it.
            OR ${userAiImagesTable.id} IN ${enlargedFileOwnersSql(sql`${objectPath}`)}
@@ -126,13 +126,13 @@ export async function userCanReadObject(
  * a public object ACL, so `canAccessObjectEntity` could grant everyone read.
  * The real gate is a `user_ai_images` row of the caller's own (deleted ones
  * included, so Recently deleted can show what they would restore): a member's
- * Overhype (launch Phase 7, increment 2), never an older AI picture kept for a meme, and never
+ * AI Image (launch Phase 7, increment 2), never an older AI picture kept for a meme, and never
  * a picture a fact's shared gallery serves (`aiImageIsOwnersOwn`), which is no
  * one member's to be served as theirs.
  */
 /**
  * The file anyone is served for an AI picture (plan PLAN_OVERHYPE_WHO_2.md):
- * an Overhype's marked copy, so the untouched original never reaches a
+ * an AI Image's marked copy, so the untouched original never reaches a
  * browser; the stored path itself for a picture with no marked copy (older
  * ones). Every serving route reads it through here.
  */
@@ -146,7 +146,7 @@ export async function userCanReadObject(
 export const enlargedPathsSql = sql<string[]>`(SELECT coalesce(array_agg(p.path ORDER BY p.path), ARRAY[]::text[]) FROM picture_enlargements e CROSS JOIN LATERAL unnest(ARRAY[e.enlarged_path, e.enlarged_marked_path]) AS p(path) WHERE e.image_id = user_ai_images.id AND e.state <> 'failed' AND p.path IS NOT NULL)`;
 
 /**
- * Every file a user_ai_images row owns: its picture, for an Overhype its marked copy, and the larger
+ * Every file a user_ai_images row owns: its picture, for an AI Image its marked copy, and the larger
  * files "Max it" made for it (`enlargedPathsSql`). Deleting the row deletes all of them. The larger
  * files are required, so no place that gathers a picture's files can leave them out unnoticed.
  */
@@ -177,7 +177,7 @@ export async function ownedAiImageServedPath(userId: string, storagePath: string
         eq(userAiImagesTable.imageType, MEMBER_PICTURE_IMAGE_TYPE),
         aiImageIsOwnersOwn(userAiImagesTable),
         // Restricted by a report: refused to its owner too (Q8: 1).
-        rowNotRestricted("overhype"),
+        rowNotRestricted("ai_image"),
         // Past its restore window (an admin's takedown ends it at once): its owner's access ends then, not at
         // the hourly purge (Phase 17 plan 1, Amendment 1, A). A restorable delete keeps its preview.
         sql`NOT (${purgeDue(userAiImagesTable)})`,

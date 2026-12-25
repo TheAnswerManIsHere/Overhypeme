@@ -48,10 +48,10 @@ describe("member help map", () => {
   it("answers each surface of the fact route with its own page", () => {
     expect(memberHelpPageFor("/facts/12")).toBe("facts");
     expect(memberHelpPageFor("/facts/12/meme")).toBe("making-memes");
-    expect(memberHelpPageFor("/facts/12/overhype")).toBe("overhypes");
-    expect(memberHelpPageFor("/facts/12/picture")).toBe("overhypes");
+    expect(memberHelpPageFor("/facts/12/ai-image")).toBe("ai-images");
+    expect(memberHelpPageFor("/facts/12/picture")).toBe("ai-images");
     expect(memberHelpPageFor("/m/abc")).toBe("making-memes");
-    expect(memberHelpPageFor("/o/abc")).toBe("overhypes");
+    expect(memberHelpPageFor("/i/abc")).toBe("ai-images");
   });
 
   it("covers the routes the router builds without a literal path", () => {

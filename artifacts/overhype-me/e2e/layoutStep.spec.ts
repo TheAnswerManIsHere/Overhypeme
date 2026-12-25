@@ -27,7 +27,7 @@ const RATIO = { landscape: 16 / 9, square: 1, portrait: 9 / 16 } as const;
 const IDS = ["landscape", "square", "portrait"] as const;
 
 async function stubBuilder(page: Page): Promise<void> {
-  await stubPublicFacts(page, { facts: [factDetail({ id: FACT_ID, text: FACT_TEXT, canOverhype: true })] });
+  await stubPublicFacts(page, { facts: [factDetail({ id: FACT_ID, text: FACT_TEXT, canDrawAiImage: true })] });
   await page.route(/\/api\/users\/me\/uploads(\?.*)?$/, (r) => json(r, {
     uploads: [{
       objectPath: PHOTO, width: 1600, height: 800, isLowRes: false, fileSizeBytes: 1, createdAt: "2026-01-01T00:00:00Z",
@@ -120,7 +120,7 @@ test.describe("The Layout choice (plan PLAN_LAYOUT_STEP.md)", () => {
       choice: false, credits: 3, nextIsFree: false, someoneElse: { available: false, reason: null, message: null, tick: null },
     }));
     await page.route(/\/api\/look-styles$/, (r) => json(r, []));
-    await page.goto(`/facts/${FACT_ID}/overhype`);
+    await page.goto(`/facts/${FACT_ID}/ai-image`);
     await group.scrollIntoViewIfNeeded();
     await expectRowGeometry(page, group);
   });

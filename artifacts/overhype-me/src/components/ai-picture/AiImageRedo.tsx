@@ -1,5 +1,5 @@
 /**
- * @purpose The owner's monthly redo on their Overhype's page (launch Phase 17, plan 2, C7 and D; PLAN_PHASE17_HYPIUM_PRICES.md): "Return for 1 Hy" with a confirmation that the picture stays, or one line why it can't be returned now (used this month, with the date the next arrives; made before this membership month; not Legendary, the button stays greyed and a tap opens the Legendary offer for Return, #1995); and, for every owner, "Something wrong with this picture?" to the contact form. Whether a picture can be returned is the server's one rule (`lib/credits/redo.ts`); this shows what it says.
+ * @purpose The owner's monthly redo on their AI Image's page (launch Phase 17, plan 2, C7 and D; PLAN_PHASE17_HYPIUM_PRICES.md): "Return for 1 Hy" with a confirmation that the picture stays, or one line why it can't be returned now (used this month, with the date the next arrives; made before this membership month; not Legendary, the button stays greyed and a tap opens the Legendary offer for Return, #1995); and, for every owner, "Something wrong with this picture?" to the contact form. Whether a picture can be returned is the server's one rule (`lib/credits/redo.ts`); this shows what it says.
  * @subsystem membership
  */
 import { UnifiedUpgradeModal } from "@/components/upgrade/UnifiedUpgradeModal";
@@ -19,7 +19,7 @@ import { formatShortDate } from "@/lib/formatDate";
 import { HY, hy } from "@/lib/creditWord";
 import { RETURN_FOR_HY } from "@/lib/redoWords";
 import { MY_CREDITS_QUERY_KEY } from "@/components/account/creditsQuery";
-import { pictureKeys, returnOverhypeForRedo, RedoRefusedError, type OverhypeRedo as Redo, type RedoReason } from "./pictureApi";
+import { pictureKeys, returnAiImageForRedo, RedoRefusedError, type AiImageRedo as Redo, type RedoReason } from "./pictureApi";
 
 /** The words of a redo the rule refuses, by its reason. Null: say nothing (the page has its own answer for it). */
 export function redoUnavailableLine(reason: RedoReason | null, nextAt: string | null): string | null {
@@ -37,9 +37,9 @@ export function redoLocked(redo: Redo | undefined): boolean {
   return !!redo && !redo.eligible && redo.reason === "not_legendary";
 }
 
-/** Where "Something wrong with this picture?" goes: the contact form, about a bug, naming this Overhype. */
+/** Where "Something wrong with this picture?" goes: the contact form, about a bug, naming this AI Image. */
 export function brokenPictureHref(slug: string): string {
-  const link = `${typeof window !== "undefined" ? window.location.origin : ""}/o/${slug}`;
+  const link = `${typeof window !== "undefined" ? window.location.origin : ""}/i/${slug}`;
   return `/support?${new URLSearchParams({ category: "bug", link })}`;
 }
 
@@ -52,7 +52,7 @@ export const REDO_UNCONFIRMED = {
 } as const;
 
 
-export function OverhypeRedo({ slug, redo, openOnLoad = false }: { slug: string; redo: Redo | undefined; openOnLoad?: boolean }) {
+export function AiImageRedo({ slug, redo, openOnLoad = false }: { slug: string; redo: Redo | undefined; openOnLoad?: boolean }) {
   const queryClient = useQueryClient();
   const { toast } = useToast();
   const [confirming, setConfirming] = useState(false);
@@ -68,7 +68,7 @@ export function OverhypeRedo({ slug, redo, openOnLoad = false }: { slug: string;
     if (!requestId.current) requestId.current = newRequestId();
     setBusy(true);
     try {
-      const result = await returnOverhypeForRedo(slug, requestId.current);
+      const result = await returnAiImageForRedo(slug, requestId.current);
       // A retry of a return already recorded says only that: the picture may have been deleted since (C3).
       toast({ title: `${hy(1)} back`, description: result.applied ? "Your AI Image stays in your Library. Spend it on any picture." : REDO_ALREADY_RECORDED });
       setConfirming(false);
@@ -86,36 +86,36 @@ export function OverhypeRedo({ slug, redo, openOnLoad = false }: { slug: string;
       }
     } finally {
       setBusy(false);
-      await Promise.all([pictureKeys.overhype(slug), MY_CREDITS_QUERY_KEY, ["my-member-pictures"]].map((queryKey) => queryClient.invalidateQueries({ queryKey })));
+      await Promise.all([pictureKeys.aiImage(slug), MY_CREDITS_QUERY_KEY, ["my-member-pictures"]].map((queryKey) => queryClient.invalidateQueries({ queryKey })));
     }
   };
 
   const line = redo && !redo.eligible && !redoLocked(redo) ? redoUnavailableLine(redo.reason, redo.nextAt) : null;
 
   return (
-    <div className="space-y-3" data-testid="overhype-redo">
+    <div className="space-y-3" data-testid="ai-image-redo">
       {redo?.eligible && (
         <div className="flex items-center gap-2">
           <PausedWhenReadOnly className="w-full">
-            <Button variant="outline" size="sm" className="w-full gap-2" onClick={open} data-testid="overhype-redo-open">
+            <Button variant="outline" size="sm" className="w-full gap-2" onClick={open} data-testid="ai-image-redo-open">
               <RotateCcw className="h-4 w-4" /> {RETURN_FOR_HY}
             </Button>
           </PausedWhenReadOnly>
-          <HelpTip passage="overhypes#can-i-return-an-ai-image-im-not-happy-with" label="returning an AI Image" />
+          <HelpTip passage="ai-images#can-i-return-an-ai-image-im-not-happy-with" label="returning an AI Image" />
         </div>
       )}
       {redoLocked(redo) && (
         <div className="flex items-center gap-2">
-          <LegendaryLockedButton icon={<RotateCcw className="h-4 w-4" aria-hidden="true" />} label={RETURN_FOR_HY} onRequestUpgrade={() => setUpgradeOpen(true)} testId="overhype-redo-locked" />
-          <HelpTip passage="overhypes#can-i-return-an-ai-image-im-not-happy-with" label="returning an AI Image" />
+          <LegendaryLockedButton icon={<RotateCcw className="h-4 w-4" aria-hidden="true" />} label={RETURN_FOR_HY} onRequestUpgrade={() => setUpgradeOpen(true)} testId="ai-image-redo-locked" />
+          <HelpTip passage="ai-images#can-i-return-an-ai-image-im-not-happy-with" label="returning an AI Image" />
         </div>
       )}
-      {line && <p className="text-sm text-muted-foreground" data-testid="overhype-redo-unavailable">{line}</p>}
+      {line && <p className="text-sm text-muted-foreground" data-testid="ai-image-redo-unavailable">{line}</p>}
       <p className="text-sm">
-        <Link href={brokenPictureHref(slug)} className="underline hover:text-primary" data-testid="overhype-broken-picture">Something wrong with this picture?</Link>
+        <Link href={brokenPictureHref(slug)} className="underline hover:text-primary" data-testid="ai-image-broken-picture">Something wrong with this picture?</Link>
       </p>
       <Dialog open={confirming} onOpenChange={(next) => { if (!busy) setConfirming(next); }}>
-        <DialogContent className="sm:max-w-md" data-testid="overhype-redo-confirm">
+        <DialogContent className="sm:max-w-md" data-testid="ai-image-redo-confirm">
           <DialogHeader>
             <DialogTitle className="font-display text-2xl uppercase tracking-wide">Return this AI Image for {hy(1)}?</DialogTitle>
             <DialogDescription asChild>
@@ -127,16 +127,16 @@ export function OverhypeRedo({ slug, redo, openOnLoad = false }: { slug: string;
             </DialogDescription>
           </DialogHeader>
           <DialogFooter className="gap-2 sm:gap-2">
-            <Button variant="outline" onClick={() => setConfirming(false)} disabled={busy} data-testid="overhype-redo-cancel">Cancel</Button>
+            <Button variant="outline" onClick={() => setConfirming(false)} disabled={busy} data-testid="ai-image-redo-cancel">Cancel</Button>
             <PausedWhenReadOnly>
-              <Button variant="primary" onClick={() => void returnIt()} disabled={busy} data-testid="overhype-redo-confirm-button">
+              <Button variant="primary" onClick={() => void returnIt()} disabled={busy} data-testid="ai-image-redo-confirm-button">
                 {busy ? <BusyLabel>Returning…</BusyLabel> : RETURN_FOR_HY}
               </Button>
             </PausedWhenReadOnly>
           </DialogFooter>
         </DialogContent>
       </Dialog>
-      <UnifiedUpgradeModal open={upgradeOpen} onClose={() => setUpgradeOpen(false)} context="redo-overhype" />
+      <UnifiedUpgradeModal open={upgradeOpen} onClose={() => setUpgradeOpen(false)} context="redo-ai-image" />
     </div>
   );
 }

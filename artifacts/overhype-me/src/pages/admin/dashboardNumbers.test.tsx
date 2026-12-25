@@ -14,7 +14,7 @@ const NUMBERS = {
   memesMade: { status: "ok", data: { current: 1, previous: 0 } },
   shares: { status: "ok", data: { current: 1, previous: 0 } },
   linkOpens: { status: "ok", data: { current: null, previous: null } },
-  overhypes: { status: "ok", data: { current: 1, previous: 0 } },
+  aiImages: { status: "ok", data: { current: 1, previous: 0 } },
   payingMembers: { status: "ok", data: { now: 6, joined: 2, cancelled: 0 } },
   money: { status: "unavailable" },
 };

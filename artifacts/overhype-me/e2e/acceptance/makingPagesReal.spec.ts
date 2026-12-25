@@ -9,7 +9,7 @@ import type { Page } from "@playwright/test";
 import { expect, obligation, test } from "./fixture";
 import { boxOf } from "../helpers/box";
 import {
-  FACT, OTHER_FACT, SOON, buy, confirmPhoto, giveHypium, goBack, hypiumOf, member, memesOf, newPhoto, offerSomeoneElse, overhypesOf, pressLocked, secondGag, sql, takeOffer, useUpUploads,
+  FACT, OTHER_FACT, SOON, buy, confirmPhoto, giveHypium, goBack, hypiumOf, member, memesOf, newPhoto, offerSomeoneElse, aiImagesOf, pressLocked, secondGag, sql, takeOffer, useUpUploads,
 } from "./purchaseKit";
 import { PHONE, inTheOpen, preview } from "./makingPagesKit";
 
@@ -21,7 +21,7 @@ test.beforeAll(() => {
   secondGag(FACT);
 });
 
-const overhypePage = `/facts/${FACT}/overhype`;
+const aiImagePage = `/facts/${FACT}/ai-image`;
 const memePage = `/facts/${FACT}/meme`;
 const id = (page: Page, testId: string) => page.getByTestId(testId);
 const makeMeme = (page: Page) => page.getByRole("button", { name: "Make my Overhype" });
@@ -43,8 +43,8 @@ async function choosePhoto(page: Page, file: Parameters<ReturnType<Page["locator
 }
 
 /** An Overhype of a friend with every choice made, ready to make. */
-async function anOverhype(page: Page): Promise<void> {
-  await page.goto(overhypePage);
+async function anAiImage(page: Page): Promise<void> {
+  await page.goto(aiImagePage);
   await id(page, "ai-picture-who-someone").click();
   await id(page, "ai-picture-someone-name").fill("Sam");
   await choosePhoto(page, newPhoto("friend.jpg"));
@@ -81,11 +81,11 @@ test("after Pricing, bought or not, both pages are as they were left with the co
   for (const p of [friend, meme, refused.page]) await p.setViewportSize(PHONE);
   await obligation("MNC-1", () => eachToItsEnd({
     "an Overhype, not bought": async () => {
-      await anOverhype(friend);
+      await anAiImage(friend);
       await id(friend, "watermark-upgrade").click();
       await takeOffer(friend);
       await goBack(friend);
-      await back(friend, overhypePage);
+      await back(friend, aiImagePage);
       await inTheOpen(id(friend, "watermark-checkbox"), "the watermark");
       await asLeft(friend);
     },
@@ -93,7 +93,7 @@ test("after Pricing, bought or not, both pages are as they were left with the co
       await id(friend, "watermark-upgrade").click();
       await takeOffer(friend);
       await buy(friend, "monthly");
-      await back(friend, overhypePage);
+      await back(friend, aiImagePage);
       // Buying removed the offer; the control it was opened from is still the place.
       await inTheOpen(id(friend, "watermark-checkbox"), "the watermark, once bought");
       await asLeft(friend);
@@ -115,7 +115,7 @@ test("after Pricing, bought or not, both pages are as they were left with the co
     },
     "a friend's photo the daily limit refused, slow to come back": async () => {
       const { page } = refused;
-      await page.goto(overhypePage);
+      await page.goto(aiImagePage);
       await id(page, "ai-picture-who-someone").click();
       await id(page, "ai-picture-someone-name").fill("Sam");
       useUpUploads(refused.email);
@@ -125,7 +125,7 @@ test("after Pricing, bought or not, both pages are as they were left with the co
       // The photo is read back late, and the rest of the form with it.
       await page.route(/\/picture-options/, async (r) => { await new Promise((ok) => setTimeout(ok, 2_500)); await r.continue(); });
       await buy(page, "monthly");
-      await back(page, overhypePage);
+      await back(page, aiImagePage);
       await expect(id(page, "ai-picture-someone-name")).toHaveValue("Sam", SOON);
       await inTheOpen(page.getByRole("button", { name: /try (it )?again|upload it now/i }), "the refused photo's own button");
     },
@@ -134,13 +134,13 @@ test("after Pricing, bought or not, both pages are as they were left with the co
 
 test("the Hypium balance on both pages leads to Pricing and back with the work kept", async ({ browser }) => {
   test.setTimeout(150_000);
-  const { page: overhype } = await member(browser, "mpchip", { hypium: 4 });
+  const { page: aiImage } = await member(browser, "mpchip", { hypium: 4 });
   const { page: meme } = await member(browser, "mpchipmeme", { hypium: 4 });
-  for (const p of [overhype, meme]) await p.setViewportSize(PHONE);
-  await anOverhype(overhype);
+  for (const p of [aiImage, meme]) await p.setViewportSize(PHONE);
+  await anAiImage(aiImage);
   await aMeme(meme);
   await obligation("PI-8", async () => {
-    for (const [page, at, left] of [[overhype, overhypePage, asLeft], [meme, memePage, memeAsLeft]] as const) {
+    for (const [page, at, left] of [[aiImage, aiImagePage, asLeft], [meme, memePage, memeAsLeft]] as const) {
       const chip = id(page, "nav-credits-chip").filter({ visible: true });
       await inTheOpen(chip, "the balance");
       await expect(id(page, "nav-credits-balance").filter({ visible: true })).toHaveText("4");
@@ -164,10 +164,10 @@ test("one press makes one thing: a double press, an Overhype followed slowly, an
   await obligation("MNC-3", () => eachToItsEnd({
     "a double press": async () => {
       const { page } = twice;
-      await anOverhype(page);
+      await anAiImage(page);
       await id(page, "ai-picture-confirm").dblclick(SOON);
       await expect(drawing(page)).toBeVisible(SOON);
-      expect([overhypesOf(twice.email), hypiumOf(twice.email)]).toEqual([1, 2]);
+      expect([aiImagesOf(twice.email), hypiumOf(twice.email)]).toEqual([1, 2]);
     },
     "following an Overhype whose first read is slow and fails": async () => {
       const { page } = twice;
@@ -182,7 +182,7 @@ test("one press makes one thing: a double press, an Overhype followed slowly, an
         if (reads === 1) { await new Promise((ok) => setTimeout(ok, 2_500)); return r.fulfill({ status: 500, json: { error: "no" } }); }
         return r.fulfill({ json: { ...state, picture: { ...state.picture, status: "drawing", slug: null, aiImageId: null, imageUrl: null } } });
       });
-      await page.goto(`${overhypePage}?attempt=${attempt}`);
+      await page.goto(`${aiImagePage}?attempt=${attempt}`);
       const make = id(page, "ai-picture-confirm");
       const offered: string[] = [];
       const until = Date.now() + 15_000;
@@ -192,11 +192,11 @@ test("one press makes one thing: a double press, an Overhype followed slowly, an
       }
       expect([...new Set(offered)], "no way to spend while it is being followed").toEqual([]);
       await expect(drawing(page), "it recovers by itself").toBeVisible();
-      expect(overhypesOf(twice.email)).toBe(1);
+      expect(aiImagesOf(twice.email)).toBe(1);
     },
     "an answer that was lost, tried again with nothing left": async () => {
       const { page } = lost;
-      await anOverhype(page);
+      await anAiImage(page);
       const sent: Array<{ requestId?: string }> = [];
       await page.route(/\/member-pictures$/, async (r) => {
         if (r.request().method() !== "POST") return r.continue();
@@ -214,7 +214,7 @@ test("one press makes one thing: a double press, an Overhype followed slowly, an
       await expect.poll(() => sent.length).toBe(2);
       expect(sent[1]).toEqual(sent[0]);
       await expect(again).toHaveCount(0, SOON);
-      expect([overhypesOf(lost.email), hypiumOf(lost.email)]).toEqual([1, 0]);
+      expect([aiImagesOf(lost.email), hypiumOf(lost.email)]).toEqual([1, 0]);
     },
     "the same meme sent twice": async () => {
       const { page } = sender;

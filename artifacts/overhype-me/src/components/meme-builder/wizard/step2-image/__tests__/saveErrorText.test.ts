@@ -9,8 +9,8 @@ const FALLBACK = "We couldn't save your Overhype. Try saving again.";
 
 describe("a failed save's words (#1357)", () => {
   it("shows the refusal's member-facing text when it sends one", () => {
-    expect(saveErrorText({ error: "render_failed", message: "x", memberMessage: "This picture couldn't be made into a meme. Try another photo or Overhype." }, 422))
-      .toBe("This picture couldn't be made into a meme. Try another photo or Overhype.");
+    expect(saveErrorText({ error: "render_failed", message: "x", memberMessage: "This picture couldn't be made into a meme. Try another photo or AI Image." }, 422))
+      .toBe("This picture couldn't be made into a meme. Try another photo or AI Image.");
   });
 
   it("never shows a bare code", () => {

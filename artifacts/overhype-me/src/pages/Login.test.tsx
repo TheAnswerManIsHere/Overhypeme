@@ -216,7 +216,7 @@ describe("Login — one page, two sides (Issue #1541, Q7: 1)", () => {
   it("says why it is open when it was opened to make something, on either side (Issue #1731, version 3)", () => {
     for (const [path, from, says] of [
       ["/signup", "/facts/7/meme", "To make your own meme, you'll need to create an account first."],
-      ["/signup", "/facts/7/overhype", "To create an Overhype, you'll need to create an account first."],
+      ["/signup", "/facts/7/ai-image", "To create an Overhype, you'll need to create an account first."],
       ["/login", "/facts/7/meme", "Sign in to make your own meme."],
     ] as const) {
       route.path = path;

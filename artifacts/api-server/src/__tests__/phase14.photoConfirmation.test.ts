@@ -9,7 +9,7 @@
  *   - every classified new use of a stored photo refuses one with no
  *     confirmation, naming it — addressed directly and as the profile photo
  *     (the `identity` alias): a preview, a download, a saved meme, choosing it
- *     as the profile photo, the subject check, the Overhype photo check, and
+ *     as the profile photo, the subject check, the AI Image photo check, and
  *     the shared boundary every send to the image engine passes;
  *   - the member confirms a stored photo of their own, at the current wording
  *     only, once;
@@ -186,7 +186,7 @@ describe("a photo's confirmation (launch Phase 14, increment 5)", () => {
       }
     });
 
-    it("is refused as the profile photo, for the subject check and for the Overhype photo check", async () => {
+    it("is refused as the profile photo, for the subject check and for the AI Image photo check", async () => {
       const id = await member();
       const legacy = await photos.seed(id, { confirmed: false });
       const profile = await request(app(id)).post("/api/users/me/profile-image").send({ objectPath: legacy });

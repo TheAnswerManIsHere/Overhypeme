@@ -26,7 +26,7 @@ export const PHONE = { width: 390, height: 844 };
 export const COMPUTER = { width: 1440, height: 900 };
 
 export const id = (page: Page, testId: string): Locator => page.getByTestId(testId);
-export const drawPage = (fact: number | string = FACT): string => `/facts/${fact}/overhype`;
+export const drawPage = (fact: number | string = FACT): string => `/facts/${fact}/ai-image`;
 export const photoPage = (fact: number | string = FACT): string => `/facts/${fact}/meme`;
 export const pathOf = (page: Page): string => new URL(page.url()).pathname;
 
@@ -104,7 +104,7 @@ export async function saveIt(page: Page): Promise<string> {
 // ── The finished pages ───────────────────────────────────────────────
 
 export const shareWindow = (page: Page): Locator => id(page, "meme-share-modal");
-export const madePublic = (page: Page, kind: "meme" | "overhype"): Locator => id(page, `${kind}-make-public`);
+export const madePublic = (page: Page, kind: "meme" | "ai-image"): Locator => id(page, `${kind}-make-public`);
 /** An AI Image's step into the caption, by the old words or the new. */
 export const turnInto = (page: Page): Locator => page.getByRole("button", { name: /^turn this into (a meme|an overhype)$/i });
 
@@ -126,9 +126,9 @@ export async function inLibrary(page: Page, address: string): Promise<Locator> {
 /** What someone opening this address is given: the item, or a refusal. */
 export async function opensFor(page: Page, address: string): Promise<boolean> {
   const [, kind, slug] = address.split("/");
-  const res = await page.request.get(`/api/${kind === "o" ? "overhypes" : "memes"}/${slug}`);
+  const res = await page.request.get(`/api/${kind === "i" ? "ai-images" : "memes"}/${slug}`);
   await page.goto(address);
-  const shown = id(page, kind === "o" ? "overhype-image" : "meme-image");
+  const shown = id(page, kind === "i" ? "ai-image-image" : "meme-image");
   if (res.ok()) await expect(shown).toBeVisible(SOON);
   else { await expect(page.locator("main")).not.toBeEmpty(); await expect(shown).toHaveCount(0); }
   return res.ok();
@@ -199,7 +199,7 @@ export async function nothingToDraw(page: Page, fact: string): Promise<void> {
   await page.route(new RegExp(`/api/facts/${fact}(/picture-options)?(\\?|$)`), async (r) => {
     const res = await r.fetch();
     const body = (await res.json()) as Record<string, unknown>;
-    await r.fulfill({ response: res, json: "gags" in body ? { ...body, gags: [], choice: false } : { ...body, canOverhype: false } });
+    await r.fulfill({ response: res, json: "gags" in body ? { ...body, gags: [], choice: false } : { ...body, canDrawAiImage: false } });
   });
 }
 

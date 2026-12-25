@@ -24,9 +24,9 @@ The Privacy Policy has the details.
 
 ## What happens to the photos I upload?
 
-Photos of you that you upload stay in **My Photos** in your Library until you delete them. A new photo of a friend, uploaded for an Overhype, is used for that Overhype only and deleted soon after.
+Photos of you that you upload stay in **My Photos** in your Library until you delete them. A new photo of a friend, uploaded for an AI Image, is used for that AI Image only and deleted soon after.
 
-See [Overhypes](overhypes.md#can-i-overhype-a-friend-or-my-pet).
+See [AI Images](ai-images.md#can-i-overhype-a-friend-or-my-pet).
 
 ## How do I report something that breaks the rules?
 

@@ -49,7 +49,7 @@ void main(){
   float m = texture(uMask, fu).r;
   float rim = clamp(m * (1.0 - m) * 4.0, 0.0, 1.0);
   float glow = pow(uProgress, 1.6);
-  // Heat: the ink's brightness through Overhype's fire ramp, ember to white-hot, keeping a little of its own hue.
+  // Heat: the ink's brightness through AI Image's fire ramp, ember to white-hot, keeping a little of its own hue.
   float h = max(dye.r, max(dye.g, dye.b)) * 2.2 + rim * glow * (0.9 + 0.3 * sin(uTime * 2.3 + vUv.y * 9.0)) + m * glow * 0.25;
   h += dot(texture(uBloom, vUv).rgb, vec3(0.6)) * uBloomGain;
   // Progress at a glance: the silhouette fills with light from the feet up, a bright front marking how far.

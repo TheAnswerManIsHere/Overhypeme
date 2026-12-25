@@ -322,7 +322,7 @@ export function normalizeHashtag(tag: string): string {
 //      topic. Mirrors renderCanonical.CANONICAL_SUBJECT_NAMES (exactly one
 //      canonical name by design); keep in sync if a placeholder is ever added.
 //   2. App name. Prompts are steeped in "Overhype.me" branding, so the model
-//      leaks "overhype" / "overhypeme".
+//      leaks "ai_image" / "overhypeme".
 //   3. Generic-humor descriptors. EVERY fact here is meant to be funny, so
 //      "humor"/"funny"/"joke"/… describe the whole database, not this fact.
 const DENIED_SUBJECT_HASHTAGS: readonly string[] = ["alex", "alexs"];

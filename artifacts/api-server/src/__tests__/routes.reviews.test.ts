@@ -267,7 +267,7 @@ describe("POST /facts/submit-review", () => {
       .set("authorization", `Bearer ${sid}`)
       .send({
         text: "this fact is about strong coffee drinkers everywhere.",
-        // mixed case, '#', whitespace, a dup, denied (alex/overhype), and an empty
+        // mixed case, '#', whitespace, a dup, denied (alex/aiImage), and an empty
         hashtags: ["#Coffee!", "coffee", "  Strength  ", "alex", "overhype", ""],
       });
     assert.equal(res.status, 201);

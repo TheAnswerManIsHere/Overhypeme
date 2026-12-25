@@ -4,9 +4,9 @@ import { ogShellPath, ogShellUrl, namesRecipient } from "../src/ogShellPath.ts";
 
 const shell = (u: string) => ogShellUrl(new URL(u, "https://overhype.me"))?.toString() ?? null;
 
-test("a meme's and an Overhype's permalinks route crawlers to their own OG shells (plan PLAN_PHASE7_OVERHYPES.md §2)", () => {
+test("a meme's and an AI Image's permalinks route crawlers to their own OG shells (plan PLAN_PHASE7_OVERHYPES.md §2)", () => {
   assert.equal(ogShellPath("/m/AbC123xyz0"), "/api/og/m/AbC123xyz0");
-  assert.equal(ogShellPath("/o/AbC123xyz0/"), "/api/og/o/AbC123xyz0");
+  assert.equal(ogShellPath("/i/AbC123xyz0/"), "/api/og/i/AbC123xyz0");
   assert.equal(shell("/m/AbC123xyz0?x=1"), "https://overhype.me/api/og/m/AbC123xyz0");
 });
 
@@ -21,7 +21,7 @@ test("a fact's permalink routes to its shell, carrying the recipient and nothing
 });
 
 test("every other path passes through", () => {
-  for (const p of ["/", "/facts", "/facts/", "/facts/abc", "/facts/12/comments", "/o", "/o/", "/o/a/b", "/x/AbC123", "/api/og/o/AbC"]) {
+  for (const p of ["/", "/facts", "/facts/", "/facts/abc", "/facts/12/comments", "/i", "/i/", "/i/a/b", "/x/AbC123", "/api/og/i/AbC"]) {
     assert.equal(shell(p), null, p);
   }
 });

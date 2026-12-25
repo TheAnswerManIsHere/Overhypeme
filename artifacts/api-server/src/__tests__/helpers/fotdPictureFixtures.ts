@@ -1,5 +1,5 @@
 /**
- * @purpose Fixtures for the Fact of the Day picture's suite and its scripted browser lane (Issue #1817): a local object-storage double, members, live facts with an approved example (with or without a placement), Overhypes of each subject kind, the picture route on a session-less app, and the clean-up.
+ * @purpose Fixtures for the Fact of the Day picture's suite and its scripted browser lane (Issue #1817): a local object-storage double, members, live facts with an approved example (with or without a placement), AI Images of each subject kind, the picture route on a session-less app, and the clean-up.
  * @subsystem public-site
  */
 import fs from "node:fs";
@@ -71,8 +71,8 @@ export const ME: Subject = { kind: "me", name: "Raena", pronouns: "she/her" };
 export const FRIEND: Subject = { kind: "someone", name: "Sam", pronouns: "he/him" };
 export const PET: Subject = { kind: "pet", name: "Rex", pronouns: null };
 
-/** A finished Overhype with a stored picture; returns its slug and image id. */
-export async function overhype(userId: string, factId: number, subject: Subject, opts: { isPublic?: boolean; extra?: object; bytes?: Buffer } = {}): Promise<{ slug: string; imageId: number }> {
+/** A finished AI Image with a stored picture; returns its slug and image id. */
+export async function aiImage(userId: string, factId: number, subject: Subject, opts: { isPublic?: boolean; extra?: object; bytes?: Buffer } = {}): Promise<{ slug: string; imageId: number }> {
   const [a] = await db.insert(imagePromptAttemptsTable).values({
     factId, userId, generationMode: "i2i", subjectRenderMode: subject?.kind === "pet" ? "nonhuman_subject_i2i" : "human_identity_i2i", targetEngine: "test",
     sourceImageAnalysis: {}, identityPolicy: {}, renderControls: {}, factEnrichmentSnapshot: {}, archetypeStrategyVersion: "test",
@@ -86,7 +86,7 @@ export async function overhype(userId: string, factId: number, subject: Subject,
 
 export const app = () => buildTestApp({ kind: "unauthenticated" }, pictureRouter);
 export async function fetchPicture(factId: number, slug?: string) {
-  return request(app()).get(`/api/facts/${factId}/email-picture${slug ? `?overhype=${slug}` : ""}`).buffer(true).parse((res, cb) => {
+  return request(app()).get(`/api/facts/${factId}/email-picture${slug ? `?ai-image=${slug}` : ""}`).buffer(true).parse((res, cb) => {
     const chunks: Buffer[] = [];
     res.on("data", (c: Buffer) => chunks.push(c));
     res.on("end", () => cb(null, Buffer.concat(chunks)));

@@ -25,9 +25,9 @@ It also gives the perks the pricing page lists:
 <!-- derived: legendary-perks -->
 - No Overhype.me watermark on your Overhypes and AI Images (“Made with AI” always stays)
 - Private Overhypes, only you can see them, and AI Images made private again after you publish them
-- Every look for your Overhypes: Anime, 3D Cartoon, Caricature, Retro Photo and Painting <!-- tuning-ok -->
+- Every look for your AI Images: Anime, 3D Cartoon, Caricature, Retro Photo and Painting <!-- tuning-ok -->
 - Virtual outfits: put the star of your Overhypes in any of our costumes, for people and pets
-- One redo each membership month: return an Overhype you're not happy with and get its Hy back
+- One redo each membership month: return an AI Image you're not happy with and get its Hy back
 - Max it: a sharper version of your Overhypes and AI Images, up to three times as wide and tall, for full screen and downloads (20 a month) <!-- tuning-ok -->
 - Save up to 200 Overhypes a day <!-- tuning-ok -->
 - No ads
@@ -74,7 +74,7 @@ from, told what you bought and with the locked feature ready to use. Looking
 at Pricing and not buying leads back there too, by *Back to what you were
 doing*. Opened on its own, Pricing ends a membership on the profile page and a
 pack on Pricing. If a new membership's Hypium is still on its way, the
-Overhype page says so and updates by itself when it arrives.
+AI Image page says so and updates by itself when it arrives.
 
 Every purchase is celebrated over the page it ends on: one of five full-screen
 celebrations, taking turns so none repeats until all five have been seen, with

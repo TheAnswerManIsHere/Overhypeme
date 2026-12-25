@@ -25,7 +25,7 @@ describe("reportShareOpen", () => {
     reportShareOpen();
     expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(window.location.search).toBe("");
-    window.history.replaceState(null, "", "/o/xyz?s=1");
+    window.history.replaceState(null, "", "/i/xyz?s=1");
     reportShareOpen();
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });

@@ -1,4 +1,4 @@
-// The robots meta a Someone Else Overhype's page carries (plan PLAN_FRIEND_PHOTO_PROTECTIONS.md, intent 7).
+// The robots meta a Someone Else AI Image's page carries (plan PLAN_FRIEND_PHOTO_PROTECTIONS.md, intent 7).
 import { describe, expect, it } from "vitest";
 import { render } from "@testing-library/react";
 import { useNoIndex } from "./useNoIndex";
@@ -19,7 +19,7 @@ describe("useNoIndex", () => {
     unmount();
     expect(robots()).toHaveLength(0);
   });
-  it("a Me Overhype's page carries none", () => {
+  it("a Me AI Image's page carries none", () => {
     render(<Page />);
     expect(robots()).toHaveLength(0);
   });

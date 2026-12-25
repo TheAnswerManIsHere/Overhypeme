@@ -1,5 +1,5 @@
 /**
- * The Report control on each fact, meme, Overhype and comment (launch Phase 9, Issue #1634).
+ * The Report control on each fact, meme, AI Image and comment (launch Phase 9, Issue #1634).
  *
  * @purpose Proves a signed-out visitor is offered only the three legal categories and is sent to the fuller form with the item and category filled in; a member is offered all seven, sends an ordinary report from the window with the item's kind and key, and sees each outcome — received with its reference, already reported, rate-limited and failed — while a legal category never posts from the window.
  * @subsystem community
@@ -39,8 +39,8 @@ const choose = (label: RegExp) => fireEvent.click(screen.getByLabelText(label));
 
 describe("ReportControl", () => {
   it("names what it reports to assistive technology", () => {
-    render(<><ReportControl kind="overhype" targetKey="o1" /><ReportControl kind="meme" targetKey="m1" /></>);
-    expect(screen.getByTestId("report-overhype").getAttribute("aria-label")).toBe("Report this AI Image");
+    render(<><ReportControl kind="ai_image" targetKey="o1" /><ReportControl kind="meme" targetKey="m1" /></>);
+    expect(screen.getByTestId("report-ai-image").getAttribute("aria-label")).toBe("Report this AI Image");
     expect(screen.getByTestId("report-meme").getAttribute("aria-label")).toBe("Report this Overhype");
   });
 

@@ -1,5 +1,5 @@
 /**
- * @purpose A removed Overhype returns its credit (Phase 17 plan 1, Amendment 1, C; David's Q61: 1 and Q93: 1): the one place that decides an Overhype's picture is removed by a decision, and writes the return in that decision's own transaction. Called by every writer that can make that so — a restriction placed (`placeRestriction`: a child-safety confirmation, a known copy or same-photo picture under an already decided report) and a report closed (`settleDecided`, which covers every Overhype under it, a hold placed before the decision included). An admin's takedown calls `returnRemovedPictureCredit` itself, since a takedown is a removal by definition. Never by the item status record's recalculation, so an unrelated change never refunds an old removal.
+ * @purpose A removed AI Image returns its credit (Phase 17 plan 1, Amendment 1, C; David's Q61: 1 and Q93: 1): the one place that decides an AI Image's picture is removed by a decision, and writes the return in that decision's own transaction. Called by every writer that can make that so — a restriction placed (`placeRestriction`: a child-safety confirmation, a known copy or same-photo picture under an already decided report) and a report closed (`settleDecided`, which covers every AI Image under it, a hold placed before the decision included). An admin's takedown calls `returnRemovedPictureCredit` itself, since a takedown is a removal by definition. Never by the item status record's recalculation, so an unrelated change never refunds an old removal.
  * @subsystem membership
  */
 import { and, eq, inArray, isNull } from "drizzle-orm";
@@ -12,7 +12,7 @@ import { rowRemovedByDecision } from "../reports/restrictionSql";
 type Executor = Pick<typeof db, "select" | "insert">;
 
 /**
- * Return each Overhype's credit whose picture a decision now removes: an unlifted restriction that is a
+ * Return each AI Image's credit whose picture a decision now removes: an unlifted restriction that is a
  * decided removal holds it (`rowRemovedByDecision`, the item status record's own test). Others write nothing.
  * Returns how many returns were written now.
  */
@@ -22,15 +22,15 @@ export async function returnCreditIfRemoved(tx: Executor, aiImageIds: readonly n
   const a = userAiImagesTable;
   const rows = await tx.select({ attemptId: a.attemptId })
     .from(a)
-    .where(and(inArray(a.id, ids), rowRemovedByDecision("overhype")));
+    .where(and(inArray(a.id, ids), rowRemovedByDecision("ai_image")));
   return returnFor(tx, rows);
 }
 
-/** After a report is decided: every Overhype it holds by an unlifted restriction, whatever their cause. */
+/** After a report is decided: every AI Image it holds by an unlifted restriction, whatever their cause. */
 export async function returnCreditsUnderReport(tx: Executor, reportId: number): Promise<number> {
   const r = contentRestrictionsTable;
   const held = await tx.select({ key: r.targetKey }).from(r)
-    .where(and(eq(r.reportId, reportId), eq(r.targetKind, "overhype"), isNull(r.liftedAt)));
+    .where(and(eq(r.reportId, reportId), eq(r.targetKind, "ai_image"), isNull(r.liftedAt)));
   return returnCreditIfRemoved(tx, held.map((h) => Number(h.key)));
 }
 

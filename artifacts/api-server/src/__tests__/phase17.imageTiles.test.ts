@@ -1,8 +1,8 @@
 /**
  * Phase 17, increment 4 (Issue #875): what every list sends a picture tile.
- * A meme built on an Overhype says it was made with AI on every list that
+ * A meme built on an AI Image says it was made with AI on every list that
  * shows memes (the member's own, a fact's, a creator page's, search), and a
- * meme on a photo says it was not; the member's own Overhypes carry who can
+ * meme on a photo says it was not; the member's own AI Images carry who can
  * see each one and their counts, as the owner's counts-only row.
  */
 import { describe, it, before, after } from "node:test";
@@ -79,7 +79,7 @@ async function memes(ownerId: string, rows: { factId: number; caption: string | 
   return db.insert(memesTable).values(values as never).returning({ id: memesTable.id, slug: memesTable.permalinkSlug });
 }
 
-async function overhype(ownerId: string, factId: number, subject: string, opts: { isPublic?: boolean; deleted?: boolean } = {}): Promise<number> {
+async function aiImage(ownerId: string, factId: number, subject: string, opts: { isPublic?: boolean; deleted?: boolean } = {}): Promise<number> {
   const storagePath = `ai-images/${USER_PREFIX}${randomUUID()}.jpg`;
   const [attempt] = await db.insert(imagePromptAttemptsTable).values({
     factId, userId: ownerId, renderJobId: randomUUID(), generatedImageObjectPath: storagePath,
@@ -122,7 +122,7 @@ before(cleanup);
 after(cleanup);
 
 describe("memeMadeWithAi", () => {
-  it("is true only for a recipe built on an Overhype", () => {
+  it("is true only for a recipe built on an AI Image", () => {
     assert.equal(memeMadeWithAi({ type: "ai_picture", aiImageId: 1 }), true);
     for (const other of [{ type: "upload", uploadKey: "x" }, { type: "identity" }, null, undefined, "ai_picture", {}]) {
       assert.equal(memeMadeWithAi(other), false, JSON.stringify(other));
@@ -136,14 +136,14 @@ describe("Every meme list says whether its picture was made with AI (Phase 17, i
     const handle = `ptile${RUN}`.slice(0, 20);
     const me = await createUser("Tile Maker", handle);
     const f = await fact(`{NAME} juggles ${K} comets`, me.id);
-    const ohId = await overhype(me.id, f, `Rex${RUN}`);
+    const ohId = await aiImage(me.id, f, `Rex${RUN}`);
     const [onAi, onPhoto] = await memes(me.id, [
       { factId: f, caption: `ai ${K}`, imageSource: { type: "ai_picture", aiImageId: ohId } },
       { factId: f, caption: `photo ${K}`, imageSource: { type: "upload", uploadKey: "/objects/x" } },
     ]);
     const expect = (rows: { id: number; madeWithAi: boolean }[], where: string) => {
       const by = new Map(rows.map((r) => [r.id, r.madeWithAi]));
-      assert.equal(by.get(onAi!.id), true, `${where}: the meme on an Overhype`);
+      assert.equal(by.get(onAi!.id), true, `${where}: the meme on an AI Image`);
       assert.equal(by.get(onPhoto!.id), false, `${where}: the meme on a photo`);
     };
     expect((await get(app, me.bearer, "/users/me/memes")).memes, "Library");
@@ -156,18 +156,18 @@ describe("Every meme list says whether its picture was made with AI (Phase 17, i
     await db.update(memesTable).set(await deletionStamp()).where(inArray(memesTable.id, [onAi!.id, onPhoto!.id]));
     const deleted = (await get(app, me.bearer, "/users/me/recently-deleted")).items as { kind: string; slug?: string; madeWithAi?: boolean }[];
     const bySlug = new Map(deleted.filter((d) => d.kind === "meme").map((d) => [d.slug, d.madeWithAi]));
-    assert.equal(bySlug.get(onAi!.slug), true, "Recently deleted: the meme on an Overhype");
+    assert.equal(bySlug.get(onAi!.slug), true, "Recently deleted: the meme on an AI Image");
     assert.equal(bySlug.get(onPhoto!.slug), false, "Recently deleted: the meme on a photo");
   });
 });
 
-describe("The member's own Overhypes carry their lock and their counts (Phase 17, increment 4)", () => {
-  it("isPublic per Overhype, the counts, and viewerOwns true", async () => {
+describe("The member's own AI Images carry their lock and their counts (Phase 17, increment 4)", () => {
+  it("isPublic per AI Image, the counts, and viewerOwns true", async () => {
     const app = makeApp();
     const me = await createUser("Owner");
     const f = await fact(`{NAME} out-stares ${K} owls`);
-    const pub = await overhype(me.id, f, `Max${RUN}`);
-    const priv = await overhype(me.id, f, `Max${RUN}`, { isPublic: false });
+    const pub = await aiImage(me.id, f, `Max${RUN}`);
+    const priv = await aiImage(me.id, f, `Max${RUN}`, { isPublic: false });
     await db.update(userAiImagesTable).set({ reactionCounts: { fire: 2, laugh: 1 }, reactionTotal: 3 }).where(inArray(userAiImagesTable.id, [pub]));
     const images = (await get(app, me.bearer, "/users/me/ai-images", { imageType: "member_picture" })).images as {
       id: number; isPublic: boolean; reactionTotal: number; reactionCounts: Record<string, number>; viewerOwns: boolean; viewerReactions: string[];

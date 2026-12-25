@@ -18,7 +18,7 @@ interface Props {
   copy?: VisibilityCopy;
   /**
    * `isPublic` is a saved item's audience, not a choice being made (an
-   * Overhype's own page; PR #1349 round 2). A saved private item shows as
+   * AI Image's own page; PR #1349 round 2). A saved private item shows as
    * private whatever the entitlement, as the meme page's owner bar does, and
    * pressing Private on it does nothing; only becoming private again is
    * entitlement-gated. The builders, which hold a choice, never set this: their
@@ -114,7 +114,7 @@ export function VisibilityToggle({
         </button>
       </div>
       {copy.subject === "ai-image"
-        ? <HelpTip passage="overhypes#who-can-see-my-ai-image" label="who can see your AI Image" />
+        ? <HelpTip passage="ai-images#who-can-see-my-ai-image" label="who can see your AI Image" />
         : <HelpTip passage="making-memes#who-can-see-my-overhype" label="who can see your Overhype" />}
       </div>
       {privateSelected && (

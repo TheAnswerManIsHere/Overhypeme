@@ -1,5 +1,5 @@
 /**
- * @purpose The one coordination point between a write that may put an Overhype in front of someone else and
+ * @purpose The one coordination point between a write that may put an AI Image in front of someone else and
  * the two ways its fact comes off the site (Phase 17 plan 1, Amendment 1, B): deactivation, which updates the
  * fact row, and a report restriction, which `placeRestriction` places only after taking the fact row's lock
  * (`lockFactForChange`). A writer reads the fact through `factPublicForWrite` in its own transaction, under a

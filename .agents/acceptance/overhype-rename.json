@@ -4,7 +4,7 @@
   "digests": [
     "e218e369c8d4a535a7efaadae77b295cc8bbeddf7f3c42a4a6b0079204a1905a"
   ],
-  "builtThrough": 0,
+  "builtThrough": 1,
   "helpers": [
     "artifacts/overhype-me/e2e/acceptance/purchaseKit.ts",
     "artifacts/overhype-me/e2e/acceptance/renameKit.ts",
@@ -13,7 +13,7 @@
   "items": {
     "PI-1": {
       "increment": 1,
-      "state": "pending",
+      "state": "required",
       "tests": [
         {
           "file": "artifacts/overhype-me/e2e/acceptance/renameItems.spec.ts",
@@ -23,7 +23,7 @@
     },
     "PI-2": {
       "increment": 1,
-      "state": "pending",
+      "state": "required",
       "tests": [
         {
           "file": "artifacts/overhype-me/e2e/acceptance/renameItems.spec.ts",

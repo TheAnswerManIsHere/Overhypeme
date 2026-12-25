@@ -93,22 +93,22 @@ router.get("/admin/provenance/images/:id", requireAdmin, bounded({ params: z.str
 });
 
 // POST /admin/content/takedown — body { kind, key, reason }. Takes down a
-// member's meme or Overhype (key: its slug) or photo (key: its object path): it leaves
+// member's meme or AI Image (key: its slug) or photo (key: its object path): it leaves
 // every surface now, its owner cannot restore it, and the purger removes it
 // within the hour. Quarantined content is never touched (it is evidence).
 const TakedownBody = z.object({
-  kind: z.enum(["meme", "photo", "overhype"]),
+  kind: z.enum(["meme", "photo", "ai_image"]),
   key: z.string().trim().min(1).max(512),
   reason: z.string().trim().min(3).max(500),
 }).strict();
-router.post("/admin/content/takedown", requireAdmin, bounded({ body: z.strictObject({ kind: z.enum(["meme", "photo", "overhype"]).optional(), key: text(512).optional(), reason: text(500).optional() }) }), async (req: Request, res: Response) => {
+router.post("/admin/content/takedown", requireAdmin, bounded({ body: z.strictObject({ kind: z.enum(["meme", "photo", "ai_image"]).optional(), key: text(512).optional(), reason: text(500).optional() }) }), async (req: Request, res: Response) => {
   const parsed = TakedownBody.safeParse(req.body);
   if (!parsed.success) { res.status(400).json({ error: "kind, key and a reason are required" }); return; }
   const { kind, key, reason } = parsed.data;
   const result = await takeDownContent({ kind, key }, (req as AuthenticatedRequest).user.id, reason);
   if (result.status === "not_found") {
     res.status(404).json({ error: kind === "meme" ? "No live or restorable meme with that link"
-      : kind === "overhype" ? "No live or restorable Overhype with that link" : "No live or restorable photo at that path" });
+      : kind === "ai_image" ? "No live or restorable AI Image with that link" : "No live or restorable photo at that path" });
     return;
   }
   logger.info({ kind, key, adminId: (req as AuthenticatedRequest).user.id, ownerId: result.ownerId }, "[takedown] content taken down");

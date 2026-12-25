@@ -28,7 +28,7 @@ test.afterEach(async ({ browser }) => { await Promise.all(browser.contexts().map
 
 const id = (page: Page, testId: string) => page.getByTestId(testId);
 const at = async (page: Page, path: string): Promise<void> => { await expect.poll(() => { const u = new URL(page.url()); return u.pathname + u.search; }, SOON).toBe(path); };
-const overhypePage = `/facts/${FACT}/overhype`;
+const aiImagePage = `/facts/${FACT}/ai-image`;
 const searched = "/search?q=forklift";
 /** A pack and a month of Legendary, as sold today. */
 const CENTS = [299, 499];
@@ -42,14 +42,14 @@ async function goLegendaryAgain(person: Person, what: Purchase = "monthly"): Pro
 }
 /** An Overhype about somebody else, half made. */
 async function halfMadeForSam(page: Page): Promise<void> {
-  await page.goto(overhypePage);
+  await page.goto(aiImagePage);
   await id(page, "ai-picture-who-someone").click();
   await id(page, "ai-picture-someone-name").fill("Sam");
   await id(page, "ai-picture-someone-pronouns").selectOption("she/her");
   await id(page, "aspect-square").click();
 }
 async function stillHalfMadeForSam(page: Page): Promise<void> {
-  await at(page, overhypePage);
+  await at(page, aiImagePage);
   await expect(id(page, "ai-picture-someone-name")).toHaveValue("Sam", SOON);
   await expect(id(page, "ai-picture-someone-pronouns")).toHaveValue("she/her");
   await expect(id(page, "aspect-square")).toHaveAttribute("aria-checked", "true");
@@ -78,7 +78,7 @@ test("a pack bought from an Overhype about somebody else celebrates over that pa
   await obligation("PI-1", async () => {
     await buyFrom(page, null, "pack");
     await celebrating(page);
-    await at(page, overhypePage);
+    await at(page, aiImagePage);
     await coversTheScreen(page);
     await says(page, "10 Hy added");
     await names(page);
@@ -353,7 +353,7 @@ async function drawOne(page: Page): Promise<{ address: string; finish: () => voi
   });
   await page.route(/\/api\/member-pictures$/, (r) => (r.request().method() === "GET" ? r.fulfill({ json: { pictures: [state()], credits: 5 } }) : r.continue()));
   await page.route(/\/api\/member-pictures\/9001$/, (r) => r.fulfill({ json: { picture: state(), credits: 5 } }));
-  await page.goto(`${overhypePage}?attempt=9001`);
+  await page.goto(`${aiImagePage}?attempt=9001`);
   await expect(id(page, "ai-picture-drawing-progress")).toBeVisible(SOON);
   const u = new URL(page.url());
   return { address: u.pathname + u.search, finish: () => { done = true; } };
@@ -895,7 +895,7 @@ test("the photo crop W17 reopens is there, framed and usable, after the celebrat
 test("one charge and one grant for each purchase, and a membership's late Hypium is on its way until it comes, with a celebration playing", async ({ browser }) => {
   const person = await buyer(browser, "cel-money");
   const { page } = person;
-  await page.goto(overhypePage);
+  await page.goto(aiImagePage);
   const onItsWay = page.getByText(/your hypium is on its way/i);
   await obligation("MNC-9", async () => {
     person.tellServerAtOnce = false;

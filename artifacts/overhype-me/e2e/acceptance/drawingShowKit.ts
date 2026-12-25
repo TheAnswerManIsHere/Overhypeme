@@ -19,7 +19,7 @@ import zlib from "node:zlib";
 import type { BrowserContext, Page, Request } from "@playwright/test";
 import { factDetail, stubPublicFacts } from "../helpers/apiStubs";
 import { boxOf } from "../helpers/box";
-import { FACT_ID, FACT_TEXT, SLUG, json, overhypePage, stubOverhypes } from "../helpers/overhypeStubs";
+import { FACT_ID, FACT_TEXT, SLUG, json, aiImagePage, stubAiImages } from "../helpers/aiImageStubs";
 import { PAID_ACCOUNT, TEST_ACCOUNT_PASSWORD, signInThroughForm } from "../helpers/testAccounts";
 import { expect } from "./fixture";
 
@@ -297,8 +297,8 @@ export class Screen {
       await signInThroughForm(page, PAID_ACCOUNT.email, TEST_ACCOUNT_PASSWORD);
       session = await page.context().cookies();
     }
-    await stubPublicFacts(page, { facts: [factDetail({ id: FACT_ID, text: FACT_TEXT, canOverhype: true })] });
-    await stubOverhypes(page);
+    await stubPublicFacts(page, { facts: [factDetail({ id: FACT_ID, text: FACT_TEXT, canDrawAiImage: true })] });
+    await stubAiImages(page);
     await page.route(/\/api\/member-pictures$/, (r) => json(r, { pictures: drawings.map((d) => s.state(d)), credits: 2 }));
     await page.route(/\/api\/member-pictures\/\d+$/, (r) => {
       const d = drawings.find((x) => r.request().url().endsWith(`/${x.attemptId}`));
@@ -310,7 +310,7 @@ export class Screen {
       if (d.imageAnswer === "hold") { s.busy.delete(r.request()); await new Promise<void>((go) => s.heldImages.push(go)); }
       return r.fulfill({ status: 200, contentType: "image/png", body: d.image });
     });
-    await page.route(new RegExp(`/api/overhypes/${SLUG}$`), (r) => json(r, overhypePage(true)));
+    await page.route(new RegExp(`/api/ai-images/${SLUG}$`), (r) => json(r, aiImagePage(true)));
     // Vite serves a source file and its address-only module alike; only a request for the sound itself counts.
     await page.route(/\.(mp3|m4a|aac|ogg|opus|webm|wav)(\?.*)?$/, async (r) => {
       if (r.request().resourceType() === "script") return r.continue();
@@ -362,7 +362,7 @@ export class Screen {
       await this.page.getByTestId("ai-picture-other-drawing").nth(row).getByRole("button", { name: "Show" }).click();
       await this.until(async () => (await this.page.locator("[data-testid=ai-picture-show-canvas]:not([data-leaving])").count()) > 0, 1);
     } else {
-      await this.page.goto(`/facts/${FACT_ID}/overhype?attempt=${d.attemptId}`);
+      await this.page.goto(`/facts/${FACT_ID}/ai-image?attempt=${d.attemptId}`);
       await this.until(() => this.section.isVisible(), 20);
     }
     this.showing = d;

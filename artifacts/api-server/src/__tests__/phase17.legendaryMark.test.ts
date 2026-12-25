@@ -1,7 +1,7 @@
 /**
  * Phase 17, increment 5: the Legendary mark. Wherever a member's name or
  * picture is public — a comment, the creator page, search, a meme's,
- * an Overhype's and a fact's byline — the answer says whether that member is
+ * an AI Image's and a fact's byline — the answer says whether that member is
  * Legendary, from their membership and never from the admin role, and says
  * nothing else about their billing.
  */
@@ -24,7 +24,7 @@ import searchRouter from "../routes/search.js";
 import factsRouter from "../routes/facts.js";
 import { authMiddleware } from "../middlewares/authMiddleware.js";
 import { generatePermalinkSlug } from "../lib/permalinkSlug.js";
-import { loadOverhype } from "../lib/overhypes.js";
+import { loadAiImage } from "../lib/aiImages.js";
 
 const USER_PREFIX = "t_p17mark_";
 /** Eight letters, never a digit, so handles stay valid and words never spell an id (#1693). */
@@ -76,7 +76,7 @@ describe("phase17.legendaryMark", () => {
 after(cleanup);
 
 describe("The Legendary mark follows membership, never the admin role (Phase 17, increment 5)", () => {
-  it("on the creator page, search, a comment, and a meme's, an Overhype's and a fact's byline", async () => {
+  it("on the creator page, search, a comment, and a meme's, an AI Image's and a fact's byline", async () => {
     const app = makeApp();
     const legend = await member("l", "legendary");
     const admin = await member("a", "registered", true);
@@ -108,12 +108,12 @@ describe("The Legendary mark follows membership, never the admin role (Phase 17,
       const meme = await get(app, `/memes/${slug}`);
       assert.equal(meme.createdByLegendary, want, `meme byline: ${who.handle}`);
 
-      // An Overhype's owner.
+      // An AI Image's owner.
       const oSlug = generatePermalinkSlug();
       await db.insert(userAiImagesTable).values({
         userId: who.id, factId, gender: "neutral", storagePath: `ai-images/${USER_PREFIX}${randomUUID()}.jpg`, imageType: "member_picture", permalinkSlug: oSlug, isPublic: true,
       });
-      assert.equal((await loadOverhype(oSlug))?.ownerLegendary, want, `Overhype byline: ${who.handle}`);
+      assert.equal((await loadAiImage(oSlug))?.ownerLegendary, want, `AI Image byline: ${who.handle}`);
     }
 
     // Search's creators.

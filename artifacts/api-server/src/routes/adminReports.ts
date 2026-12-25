@@ -57,7 +57,7 @@ interface CopyRow {
   childSafety: boolean;
   /**
    * What identifies the copy beside its Lift (Codex, PR #1661 round 1; plan,
-   * Admin UX: "its kind and link"): its public page for a meme or Overhype
+   * Admin UX: "its kind and link"): its public page for a meme or AI Image
    * (whose own access rules decide what it shows while hidden), and its
    * owner. A photo has no page; its owner and found time tell it apart.
    */
@@ -77,14 +77,14 @@ async function copyStates(rows: ContentReport[]): Promise<Map<number, CopyRow[]>
   const items = sql.join([...unique.values()].map((c) => sql`(${c.kind}, ${c.key})`), sql`, `);
   const keysOf = (kind: KnownCopy["kind"]) => [...unique.values()].filter((c) => c.kind === kind).map((c) => c.key);
   const ids = (kind: KnownCopy["kind"]) => keysOf(kind).map(Number).filter((n) => Number.isSafeInteger(n) && n > 0);
-  const [memes, overhypes, photos] = await Promise.all([
+  const [memes, aiImages, photos] = await Promise.all([
     ids("meme").length ? db.select({ id: memesTable.id, slug: memesTable.permalinkSlug, owner: memesTable.createdById }).from(memesTable).where(inArray(memesTable.id, ids("meme"))) : [],
-    ids("overhype").length ? db.select({ id: userAiImagesTable.id, slug: userAiImagesTable.permalinkSlug, owner: userAiImagesTable.userId }).from(userAiImagesTable).where(inArray(userAiImagesTable.id, ids("overhype"))) : [],
+    ids("ai_image").length ? db.select({ id: userAiImagesTable.id, slug: userAiImagesTable.permalinkSlug, owner: userAiImagesTable.userId }).from(userAiImagesTable).where(inArray(userAiImagesTable.id, ids("ai_image"))) : [],
     keysOf("photo").length ? db.select({ key: uploadImageMetadataTable.objectPath, owner: uploadImageMetadataTable.userId }).from(uploadImageMetadataTable).where(inArray(uploadImageMetadataTable.objectPath, keysOf("photo"))) : [],
   ]);
   const item = new Map<string, { slug: string | null; owner: string | null }>([
     ...memes.map((m) => [`meme:${m.id}`, { slug: m.slug, owner: m.owner }] as const),
-    ...overhypes.map((o) => [`overhype:${o.id}`, { slug: o.slug, owner: o.owner }] as const),
+    ...aiImages.map((o) => [`ai_image:${o.id}`, { slug: o.slug, owner: o.owner }] as const),
     ...photos.map((p) => [`photo:${p.key}`, { slug: null, owner: p.owner }] as const),
   ]);
   const ownerIds = [...new Set([...item.values()].map((i) => i.owner).filter((o): o is string => !!o))];
@@ -257,7 +257,7 @@ router.get("/admin/reports/:id/image", requireAdmin, bounded({ params: idParams 
   // A member's ordinary report has no claim and no copy: its preview is the
   // original's files, read through this admin path (Codex, PR #1517 round 1).
   const originals = claim ? [] : await originalPaths(r.targetKind, r.targetKey);
-  // An Overhype's or a meme's preview is the version recorded at intake, the larger one if it was maxed, its
+  // An AI Image's or a meme's preview is the version recorded at intake, the larger one if it was maxed, its
   // own copy first, never another version standing in for it (Phase 17 plan 3, M6; #2032).
   const recorded = recordedVersions(r)?.[0];
   const candidates = recorded

@@ -75,14 +75,14 @@ export const FEATURE_KEYS = [
   "fact_submit_captcha_bypass",
   "fact_submit_rate_limit_bypass",
   "ads_free",
-  // Leave "overhype.me" off a meme or an Overhype (Q41, decisions.md 2026-11-25; migration 0181).
+  // Leave "overhype.me" off a meme or an AI Image (Q41, decisions.md 2026-11-25; migration 0181).
   "remove_watermark",
-  // Pick the five styled looks for an Overhype; a member's free picture may use any look (Q80: 3; Phase 17
+  // Pick the five styled looks for an AI Image; a member's free picture may use any look (Q80: 3; Phase 17
   // plan 3, L1; migration 0237).
   "styled_looks",
   // Put the star in one of our outfits; a member's free picture may wear any (Issue #2281; migration 0252).
   "virtual_outfits",
-  // Enlarge one of your own Overhypes once for its full-screen view and download (Phase 17 plan 3, M1;
+  // Enlarge one of your own AI Images once for its full-screen view and download (Phase 17 plan 3, M1;
   // migration 0239).
   "max_it",
 ] as const;

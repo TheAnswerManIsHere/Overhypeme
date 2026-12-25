@@ -1,5 +1,5 @@
 /**
- * @purpose The Profile page's Credits card (Issue #1461; Overhype wording and link, #1491): the balance and each change in plain words with its signed amount and balance after it, the below-zero note, the empty, loading and failed states, Show more replacing what is shown with one fresh reading, a failed Show more keeping the loaded lines, and a re-read while on screen bringing a late membership grant.
+ * @purpose The Profile page's Credits card (Issue #1461; AI Image wording and link, #1491): the balance and each change in plain words with its signed amount and balance after it, the below-zero note, the empty, loading and failed states, Show more replacing what is shown with one fresh reading, a failed Show more keeping the loaded lines, and a re-read while on screen bringing a late membership grant.
  * @subsystem membership
  */
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -39,7 +39,7 @@ function stub(answer: (limit: number, call: number) => Answer) {
 const texts = () => screen.getAllByTestId("profile-credits-line").map((li) => li.textContent);
 
 describe("CreditsCard", () => {
-  it("shows the balance and every change in words, with its amount and the balance after it; an Overhype's line opens its own page (#1491)", async () => {
+  it("shows the balance and every change in words, with its amount and the balance after it; an AI Image's line opens its own page (#1491)", async () => {
     stub(() => ({
       balance: 5, hasOlder: false, matches: null, lines: [
         line(5, "picture", 0, 5, { state: "returned", slug: null }),
@@ -52,18 +52,18 @@ describe("CreditsCard", () => {
     renderCard();
     expect((await screen.findByTestId("profile-credits-balance")).textContent).toBe("5 Hy");
     const t = texts();
-    expect(t[0]).toContain("Your Overhype couldn't be made, so we returned the 1 Hy it cost");
+    expect(t[0]).toContain("Your AI Image couldn't be made, so we returned the 1 Hy it cost");
     expect(t[0]).toContain("±0");
-    expect(t[1]).toContain("You generated an Overhype");
+    expect(t[1]).toContain("You generated an AI Image");
     expect(t[1]).not.toContain("Picture");
     expect(t[1]).toContain("−1");
-    expect(t[2]).toContain("Overhype support removed Hypium from your account");
+    expect(t[2]).toContain("Overhype.me support removed Hypium from your account");
     expect(t[3]).toContain("You bought 3 Hypium packs");
     expect(t[3]).toContain("+6");
     expect(t[3]).toContain("balance 7");
     expect(t[4]).toContain("Free Hypium for verifying your account");
     const link = within(screen.getAllByTestId("profile-credits-line")[1]!).getByRole("link");
-    expect(link.getAttribute("href")).toBe("/o/abc123");
+    expect(link.getAttribute("href")).toBe("/i/abc123");
     expect(within(screen.getAllByTestId("profile-credits-line")[0]!).queryByRole("link")).toBeNull();
     expect(screen.queryByTestId("profile-credits-below-zero")).toBeNull();
     expect(screen.queryByText("Show more")).toBeNull();
@@ -75,7 +75,7 @@ describe("CreditsCard", () => {
       line(1, "membership_grant", 3, 3, null, { purchase: "membership", plan: "annual", packs: null, cause: null }),
     ] }));
     renderCard();
-    expect((await screen.findByTestId("profile-credits-below-zero")).textContent).toMatch(/refund or payment dispute.*a new Overhype waits/);
+    expect((await screen.findByTestId("profile-credits-below-zero")).textContent).toMatch(/refund or payment dispute.*a new AI Image waits/);
     expect(texts()[0]).toContain("Taken back because your payment for Legendary Annual was refunded");
     expect(texts()[1]).toContain("Legendary Annual Hypium from this year's membership payment");
   });

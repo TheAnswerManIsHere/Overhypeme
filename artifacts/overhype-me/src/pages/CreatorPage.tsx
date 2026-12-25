@@ -1,5 +1,5 @@
 /**
- * @purpose A member's public creator page, `/@handle` (launch Phase 6, increment 5; plan docs/plans/PLAN_PHASE6_THE_LOOP.md §5): their name, chosen pronouns, member since, counts and reactions received, and what they have made public — memes, Overhypes and approved facts — newest first with "Load more". An old handle in its hold moves to the current one; an unknown handle, or an account suspended, leaving or gone, is simply not found.
+ * @purpose A member's public creator page, `/@handle` (launch Phase 6, increment 5; plan docs/plans/PLAN_PHASE6_THE_LOOP.md §5): their name, chosen pronouns, member since, counts and reactions received, and what they have made public — memes, AI Images and approved facts — newest first with "Load more". An old handle in its hold moves to the current one; an unknown handle, or an account suspended, leaving or gone, is simply not found.
  * @subsystem studio
  *
  * What is listed is the server's (`GET /api/creators/:handle/:kind`, the
@@ -23,7 +23,7 @@ import { useFirstPageOnFilterChange } from "@/hooks/use-fact-pages";
 import { displayPronouns } from "@/lib/pronouns";
 import {
   creatorKeys, fetchCreator, fetchCreatorItems,
-  type Creator, type CreatorListKind, type CreatorMeme, type CreatorOverhype,
+  type Creator, type CreatorListKind, type CreatorMeme, type CreatorAiImage,
 } from "@/components/creators/creatorApi";
 import type { FactSummary } from "@workspace/api-client-react";
 import { BusyLabel } from "@/components/ui/BusyLabel";
@@ -33,12 +33,12 @@ import { useUrlFilter } from "@/hooks/use-url-filter";
 
 const TABS: Array<{ kind: CreatorListKind; label: string }> = [
   { kind: "memes", label: "Memes" },
-  { kind: "overhypes", label: "Overhypes" },
+  { kind: "ai-images", label: "AI Images" },
   { kind: "facts", label: "Facts" },
 ];
 
 /** What each list's filter names it as. */
-const LIST_NAMES: Record<CreatorListKind, string> = { memes: "these memes", overhypes: "these Overhypes", facts: "these facts" };
+const LIST_NAMES: Record<CreatorListKind, string> = { memes: "these memes", "ai-images": "these AI Images", facts: "these facts" };
 
 function memberSince(iso: string): string {
   return new Date(iso).toLocaleDateString(undefined, { month: "long", year: "numeric" });
@@ -101,7 +101,7 @@ function CreatorView({ creator: c }: { creator: Creator }) {
   // The filter (plan PLAN_SEARCH_AND_FILTER.md §2) lives in the address and narrows whichever
   // list is open by the words of its facts.
   const [filter, setFilter] = useUrlFilter();
-  const total = c.counts.memes + c.counts.overhypes + c.counts.facts;
+  const total = c.counts.memes + c.counts["ai-images"] + c.counts.facts;
   const pronouns = displayPronouns(c.pronouns);
   return (
     <Layout>
@@ -120,7 +120,7 @@ function CreatorView({ creator: c }: { creator: Creator }) {
               {" · "}Member since {memberSince(c.memberSince)}
             </p>
             <p className="mt-3 max-w-xl text-sm text-muted-foreground">
-              A creator page shows everything this member has made public on overhype.me: their memes, their Overhypes and their approved facts. Anyone can see it. Open anything here to react to it or make your own.
+              A creator page shows everything this member has made public on overhype.me: their memes, their AI Images and their approved facts. Anyone can see it. Open anything here to react to it or make your own.
             </p>
           </div>
           {c.isYou && (
@@ -130,7 +130,7 @@ function CreatorView({ creator: c }: { creator: Creator }) {
 
         <dl className="mt-8 grid grid-cols-2 gap-3 sm:grid-cols-4" data-testid="creator-counts">
           {([
-            ["Memes", c.counts.memes], ["Overhypes", c.counts.overhypes], ["Facts submitted, live", c.counts.facts], ["Reactions received", c.reactionsReceived],
+            ["Memes", c.counts.memes], ["AI Images", c.counts["ai-images"]], ["Facts submitted, live", c.counts.facts], ["Reactions received", c.reactionsReceived],
           ] as const).map(([label, n]) => (
             <div key={label} className="rounded-md border border-white/10 bg-white/5 p-3">
               <dt className="text-xs uppercase tracking-[0.14em] text-muted-foreground">{label}</dt>
@@ -216,8 +216,8 @@ function CreatorList({ handle, kind, filter, setFilter }: {
             ? (items as CreatorMeme[]).map((m) => (
               <ImageCard key={m.id} src={m.imageUrl} alt="Meme" href={`/m/${m.permalinkSlug}`} noun="meme" madeWithAi={m.madeWithAi === true} testId="creator-meme" />
             ))
-            : (items as CreatorOverhype[]).map((o) => (
-              <ImageCard key={o.id} src={o.imageUrl} alt="Overhype" href={`/o/${o.slug}`} noun="Overhype" madeWithAi badges={o.maxed ? <MaxedLabel size="sm" /> : undefined} testId="creator-overhype" />
+            : (items as CreatorAiImage[]).map((o) => (
+              <ImageCard key={o.id} src={o.imageUrl} alt="AI Image" href={`/i/${o.slug}`} noun="AI Image" madeWithAi badges={o.maxed ? <MaxedLabel size="sm" /> : undefined} testId="creator-ai-image" />
             ))}
         </div>
       )}

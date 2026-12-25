@@ -550,7 +550,7 @@ export const imageGenerationHandler: JobHandler = {
         bytes: buf,
         kind: "ai_render",
         actor: provenance.actor,
-        // A member's Overhype keeps the engine's bytes exactly, its own content
+        // A member's AI Image keeps the engine's bytes exactly, its own content
         // credential intact: a spliced stamp would change them. Its record
         // still holds their hash, and its marked copy carries the stamp (plan
         // PLAN_OVERHYPE_WHO_2.md; Q42).
@@ -605,7 +605,7 @@ export const imageGenerationHandler: JobHandler = {
       // under a SHARE lock on the fact's row (recordDeliveryOutcome, Phase 17
       // plan 1, Amendment 1, D), which waits for a fact coming off or back but
       // never for another delivery: members drawing the same fact never queue
-      // behind each other. A member's first Overhype or meme of a fact also
+      // behind each other. A member's first AI Image or meme of a fact also
       // holds the fact's row, briefly, for its heat credit (lib/heat.ts), FOR
       // NO KEY UPDATE, which no foreign-key insert waits on.
       const outcome = await fencedTransaction(db, (tx) => deliverMemberPicture(p.attemptId, storedPath, tx, markedPath));

@@ -36,18 +36,18 @@
         "artifacts/overhype-me/src/pages/MemePage.tsx": "9d8b76f8fadf9d00020d3f875e083d790e5be9b1dfd5a0e441a68c4f54987f08"
       }
     },
-    "help/overhypes.md#Can I return an Overhype I'm not happy with?": {
+    "help/ai-images.md#Can I return an Overhype I'm not happy with?": {
       "sources": {
         "artifacts/overhype-me/src/components/library/OwnerItemTile.tsx": "9f62f79cfbb581e9e2cbf9418ee142ef2e894ba1314a04365dd84a984177cfeb"
       }
     },
-    "help/overhypes.md#What can I do on an Overhype's page?": {
+    "help/ai-images.md#What can I do on an Overhype's page?": {
       "text": "4564ae67aaf5d9954e07d9f8d1ca125ff1befade6fb887464efbd30b09d82f3e",
       "sources": {
         "artifacts/overhype-me/src/pages/OverhypePage.tsx": "9e030ca2ccbfea7a3d208071c0f190f82786d28e94967c3c29052131cd51f3a1"
       }
     },
-    "help/overhypes.md#What happens to my Overhype if its fact is taken off the site?": {
+    "help/ai-images.md#What happens to my Overhype if its fact is taken off the site?": {
       "sources": {
         "artifacts/overhype-me/src/pages/OverhypePage.tsx": "9e030ca2ccbfea7a3d208071c0f190f82786d28e94967c3c29052131cd51f3a1"
       }

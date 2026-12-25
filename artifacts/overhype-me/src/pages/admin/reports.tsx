@@ -65,7 +65,7 @@ interface CopyRow {
 function copyLink(c: CopyRow): string | null {
   if (!c.ref.slug) return null;
   if (c.kind === "meme") return `/m/${c.ref.slug}`;
-  if (c.kind === "overhype") return `/o/${c.ref.slug}`;
+  if (c.kind === "ai_image") return `/i/${c.ref.slug}`;
   return null;
 }
 
@@ -123,9 +123,9 @@ const DECISION = {
   },
   someoneElse: {
     uphold: "Uphold: remove, and turn off Someone Else",
-    upholdText: "It stays hidden, with the Overhype and every meme made from it. Also: Someone Else is turned off for the member who made it until you restore it on their profile; every Overhype and meme they made from the same photo is hidden; that photo can't be used for Someone Else by anyone; and our copies of it at the image engine are deleted. Nothing is deleted from our site. Its owner is told; a reporter who left an address is told the outcome.",
+    upholdText: "It stays hidden, with the AI Image and every meme made from it. Also: Someone Else is turned off for the member who made it until you restore it on their profile; every AI Image and meme they made from the same photo is hidden; that photo can't be used for Someone Else by anyone; and our copies of it at the image engine are deleted. Nothing is deleted from our site. Its owner is told; a reporter who left an address is told the outcome.",
     dismiss: "Dismiss",
-    dismissText: "The Overhype and its memes come back unless something else keeps them hidden. Nothing else changes.",
+    dismissText: "The AI Image and its memes come back unless something else keeps them hidden. Nothing else changes.",
   },
   copyright: {
     uphold: "Accept notice: remove and strike",
@@ -150,7 +150,7 @@ function age(iso: string): string {
 function itemLink(r: Report): string | null {
   if (!r.preview) return null;
   if (r.targetKind === "meme" && r.preview.slug) return `/m/${r.preview.slug}`;
-  if (r.targetKind === "overhype" && r.preview.slug) return `/o/${r.preview.slug}`;
+  if (r.targetKind === "ai_image" && r.preview.slug) return `/i/${r.preview.slug}`;
   if (r.targetKind === "fact") return `/facts/${r.targetKey}`;
   if (r.targetKind === "comment" && r.preview.factId) return `/facts/${String(r.preview.factId)}`;
   return null;
@@ -168,7 +168,7 @@ function action(path: string, onDone: () => void, setError: (e: string | null) =
   };
 }
 
-/** One version of a maxed Overhype in the one view to assess. */
+/** One version of a maxed AI Image in the one view to assess. */
 type AssessedVersion = { label: string; contentType: string; dataUrl: string } | { label: string; gone: true };
 
 function MinorActions({ r, onDone, setError }: { r: Report; onDone: () => void; setError: (e: string | null) => void }) {
@@ -189,7 +189,7 @@ function MinorActions({ r, onDone, setError }: { r: Report; onDone: () => void; 
       )}
       {seen?.kind === "image" && !seen.versions && <img src={seen.dataUrl} alt="The reported item, shown once" className="max-h-80 rounded-sm border border-border" />}
       {seen?.kind === "image" && seen.versions && (
-        // A maxed Overhype: both versions it showed when it was reported, each named, since an enlargement can change a face.
+        // A maxed AI Image: both versions it showed when it was reported, each named, since an enlargement can change a face.
         <div className="space-y-2" data-testid="assessed-versions">
           <p className="text-xs text-muted-foreground">This picture had been maxed when it was reported, so both versions people could see are shown.</p>
           {seen.versions.map((v) => (
@@ -223,7 +223,7 @@ function ReportCard({ r, onDone }: { r: Report; onDone: () => void }) {
   const urgent = r.category === "minor" || (r.category === "about_me" && r.intimate);
   const deadline = r.deadlineAt ? hoursLeft(r.deadlineAt) : null;
   const link = itemLink(r);
-  const picture = !!r.preview && (r.targetKind === "meme" || r.targetKind === "overhype" || r.targetKind === "photo");
+  const picture = !!r.preview && (r.targetKind === "meme" || r.targetKind === "ai_image" || r.targetKind === "photo");
   const closed = r.status === "closed";
   const preservation = PRESERVATION[r.preservation];
   const decision = r.category === "copyright" ? DECISION.copyright : r.someoneElse ? DECISION.someoneElse : DECISION.report;
@@ -275,7 +275,7 @@ function ReportCard({ r, onDone }: { r: Report; onDone: () => void }) {
                   {c.ref.owner ? <> by <Link href={`/admin/users?search=${encodeURIComponent(c.ref.owner.id)}`} className="text-primary underline">{c.ref.owner.label}</Link></> : null}
                   {c.foundAt ? ` · ${new Date(c.foundAt).toLocaleString()}` : ""}
                 </span>
-                <span>{c.why === "exact" ? "(same picture)" : c.why === "source" ? "(the Overhype it was made from)" : "(built on it)"} · {FOUND[c.found]} · <span className="font-bold">{copyState(c)}</span></span>
+                <span>{c.why === "exact" ? "(same picture)" : c.why === "source" ? "(the AI Image it was made from)" : "(built on it)"} · {FOUND[c.found]} · <span className="font-bold">{copyState(c)}</span></span>
                 {/* A copy's own lift: it releases that copy only and tells nobody (#1635, Q22: 1). */}
                 {c.restriction?.active && !c.childSafety && (
                   <ConfirmedAction label="Lift this copy" testId={`lift-copy-${c.restriction.id}`}

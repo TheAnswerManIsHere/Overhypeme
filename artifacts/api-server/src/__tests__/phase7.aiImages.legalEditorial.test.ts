@@ -1,5 +1,5 @@
 /**
- * Overhypes, Phase 2 (plan docs/plans/PLAN_PHASE7_OVERHYPES.md, Q24: 2, Issue
+ * AI Images, Phase 2 (plan docs/plans/PLAN_PHASE7_OVERHYPES.md, Q24: 2, Issue
  * #1348): the Privacy page's "Overhype" rename is an editorial version. David:
  * "no re-acknowledgment. We're not live."
  *
@@ -35,7 +35,7 @@ const accepted = async (id: string) =>
 const rows = (id: string) => db.select().from(legalAcceptancesTable).where(eq(legalAcceptancesTable.userId, id));
 
 // One process runs a whole shard, so a hook at file level would reach every file in it.
-describe("phase7.overhypes.legalEditorial", () => {
+describe("phase7.aiImages.legalEditorial", () => {
 after(async () => {
   await db.delete(legalAcceptancesTable).where(inArray(legalAcceptancesTable.userId, ids));
   await db.delete(usersTable).where(inArray(usersTable.id, ids));

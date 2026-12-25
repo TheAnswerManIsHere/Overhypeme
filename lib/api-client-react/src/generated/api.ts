@@ -1403,7 +1403,7 @@ export const getGetFactHeroPicturesUrl = (
 /**
  * For each listed fact, the picture its hero card on the phone Facts page shows
  * (Issue #1673; plan PLAN_FACTS_HERO_HARDENING.md): the signed-in member's own newest
- * finished, live Overhype of themselves (never one of a friend or a pet), else the
+ * finished, live AI Image of themselves (never one of a friend or a pet), else the
  * first offered gag's approved male example, else none (the card draws a placeholder).
  * `shape` is the picture's aspect, from the attempt that drew it; null exactly when
  * there is no picture. Duplicate ids answer once. Member-specific: never cached.
@@ -4592,7 +4592,7 @@ export const getSetReactionUrl = (
 };
 
 /**
- * @summary Turn one of the caller's reactions on or off on a fact, meme, Overhype or comment
+ * @summary Turn one of the caller's reactions on or off on a fact, meme, AI Image or comment
  */
 export const setReaction = async (
   targetType: ReactionTargetType,
@@ -4684,7 +4684,7 @@ export type SetReactionMutationVariables = {
 };
 
 /**
- * @summary Turn one of the caller's reactions on or off on a fact, meme, Overhype or comment
+ * @summary Turn one of the caller's reactions on or off on a fact, meme, AI Image or comment
  */
 export const useSetReaction = <
   TError = ErrorType<ErrorEnvelope>,

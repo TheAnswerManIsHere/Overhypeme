@@ -98,7 +98,7 @@ describe("Members-only looks (Phase 17 plan 3, L5; Q80: 3)", () => {
     expect(onChange).toHaveBeenCalledWith("caricature");
   });
 
-  it("while the next Overhype is free nothing is locked and the line says so; Legendary sees no locks and no line", () => {
+  it("while the next AI Image is free nothing is locked and the line says so; Legendary sees no locks and no line", () => {
     const { rerender } = render(<StylePicker {...props} looks={looks} value={null} locked={new Set()} freePictureOpensLooks />);
     expect(screen.getByTestId("ai-picture-style-free-line").textContent).toBe("Your free AI Image can use any look. After that, looks come with Legendary.");
     expect([...screen.getByTestId("ai-picture-style").querySelectorAll("option")].some((o) => /Legendary/.test(o.textContent ?? ""))).toBe(false);

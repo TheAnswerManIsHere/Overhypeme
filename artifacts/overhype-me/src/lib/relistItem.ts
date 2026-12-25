@@ -5,9 +5,9 @@
 import type { QueryClient } from "@tanstack/react-query";
 import { pictureKeys } from "@/components/ai-picture/pictureApi";
 
-export type PicturedKind = "meme" | "overhype";
+export type PicturedKind = "meme" | "ai_image";
 
 export function relistItem(queryClient: QueryClient, kind: PicturedKind, slug: string): Promise<unknown> {
-  const views = kind === "meme" ? [["meme-page", slug], ["profile-my-memes"], ["listFactMemes"]] : [pictureKeys.overhype(slug), ["my-member-pictures"]];
+  const views = kind === "meme" ? [["meme-page", slug], ["profile-my-memes"], ["listFactMemes"]] : [pictureKeys.aiImage(slug), ["my-member-pictures"]];
   return Promise.all(views.map((queryKey) => queryClient.invalidateQueries({ queryKey })));
 }

@@ -365,7 +365,7 @@ export async function createMemeRecord(
   } catch (err) {
     if (err instanceof MemeRenderError) {
       logger.warn({ err: err.cause, userId }, "[createMemeRecord] could not render the meme from its photo");
-      throw new CreateMemeError(422, { error: "render_failed", message: "This picture couldn't be made into a meme. Try another photo or Overhype." });
+      throw new CreateMemeError(422, { error: "render_failed", message: "This picture couldn't be made into a meme. Try another photo or AI Image." });
     }
     logger.error({ err, slug }, "[createMemeRecord] could not record the baked meme");
     throw new CreateMemeError(503, { error: "storage_unavailable", message: "The meme could not be saved. Try again." });
@@ -385,7 +385,7 @@ export async function createMemeRecord(
     permalinkSlug: slug,
     textOptions: (textOptions ?? null) as never,
     imageSource: imageSource as never,
-    // Embeds a Someone Else Overhype: kept out of search engines for the meme's
+    // Embeds a Someone Else AI Image: kept out of search engines for the meme's
     // whole life (plan PLAN_FRIEND_PHOTO_PROTECTIONS.md, intent 7).
     searchExcluded: imageSource?.type === "ai_picture" ? await isSomeoneAiImage(imageSource.aiImageId) : false,
     framingTransform: (framingTransform ?? null) as never,
@@ -404,7 +404,7 @@ export async function createMemeRecord(
   };
 
   // Making a meme heats its fact, once per person per fact across memes and
-  // Overhypes (Q10; lib/heat.ts), committed with the meme, in its own
+  // AI Images (Q10; lib/heat.ts), committed with the meme, in its own
   // savepoint, so a failed credit costs the credit, never the meme.
   // The insert is a copy-matching participant (#1635; plan
   // PLAN_PHASE9_COPY_ON_ARRIVAL.md, *Memes from a reported picture or a
@@ -413,7 +413,7 @@ export async function createMemeRecord(
   // of its copies makes this meme a copy too (restricted at once under an
   // upheld report that still matches).
   const memeSource = imageSource.type === "upload" ? { kind: "photo" as const, key: imageSource.uploadKey }
-    : imageSource.type === "ai_picture" ? { kind: "overhype" as const, key: String(imageSource.aiImageId) }
+    : imageSource.type === "ai_picture" ? { kind: "ai_image" as const, key: String(imageSource.aiImageId) }
     : null;
   let admitted: AdmittedCopy[] = [];
   const meme = await db.transaction(async (tx) => {

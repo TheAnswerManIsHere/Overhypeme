@@ -60,12 +60,12 @@ export const VOICE = {
     "Nothing made. Nothing wasted, either. You only do things properly.",
     "This shelf has been kept clear for you. Only you can fill it with greatness.",
   ]),
-  libraryNoOverhypes: rotating("empty", [
-    "No Overhypes yet. The artist is ready when you are.",
-    "No Overhypes yet. Your portrait has not been attempted. It will take courage.",
-    "No Overhypes yet. Pick a fact and a photo. You bring the legend.",
-    "No Overhypes yet. Every fact here is waiting to see your face.",
-    "No Overhypes yet. The first one is free. The legend was always yours.",
+  libraryNoAiImages: rotating("empty", [
+    "No AI Images yet. The artist is ready when you are.",
+    "No AI Images yet. Your portrait has not been attempted. It will take courage.",
+    "No AI Images yet. Pick a fact and a photo. You bring the legend.",
+    "No AI Images yet. Every fact here is waiting to see your face.",
+    "No AI Images yet. The first one is free. The legend was always yours.",
   ]),
   libraryNoLiked: rotating("empty", [
     "No liked facts. You have high standards.",
@@ -142,12 +142,12 @@ export const VOICE = {
     "No photos yet. Bring a face worthy of the caption.",
     "No photos yet. One upload and you're in the picture.",
   ]),
-  builderNoOverhype: rotating("empty", [
+  builderNoAiImage: rotating("empty", [
     "You haven't Overhyped this fact yet. It deserves the full treatment.",
     "You haven't Overhyped this fact yet. Words are good. A picture is proof.",
-    "No Overhype of this fact yet. See what it looks like when you actually do it.",
+    "No AI Image of this fact yet. See what it looks like when you actually do it.",
   ]),
-  /** "Your first Overhype is on us." is David's line only for an account that still has its free Overhype, which this list cannot see; it is left out. */
+  /** "Your first Overhype is on us." is David's line only for an account that still has its free AI Image, which this list cannot see; it is left out. */
   creditsNoHistory: rotating("empty", [
     `No ${HYPIUM} changes yet. A clean ledger. It won't stay that way.`,
     `No ${HYPIUM} changes yet.`,
@@ -198,7 +198,7 @@ export const VOICE = {
   createAccount: rotating("wall", [
     "Impossible facts. Starring you. Modesty sold separately.",
     "Turn every impossible fact into a picture of you doing it.",
-    "Memes and Overhypes starring you. Bring a selfie and your ego.",
+    "Memes and AI Images starring you. Bring a selfie and your ego.",
     "Become legendary. Paperwork takes about a minute.",
   ]),
 
@@ -216,7 +216,7 @@ export const VOICE = {
     "Your {noun} is public. Anyone with the link can see it.",
     "Your {noun} is public.",
   ]),
-  /** `{Noun}` is "Meme", "Photo" or "Overhype". */
+  /** `{Noun}` is "Meme", "Photo" or "AI Image". */
   restored: rotating("popup", [
     "{Noun} restored. Back where it belongs.",
     "{Noun} restored. Some things are too good to stay gone.",
@@ -246,15 +246,15 @@ export const VOICE = {
    * the fact pulled or removed after a report, or held while a report is looked at. Plain: a report and the
    * member's paid picture are at stake.
    */
-  overhypeFactPulled: plain("report", "The fact this AI Image was drawn on was taken off the site. Your AI Image is still yours, and only you can see it now."),
-  overhypeFactRemoved: plain("report", "The fact this AI Image was drawn on was taken off the site after a report, so we've hidden it here. Your AI Image is still yours, and only you can see it now."),
-  overhypeFactHeld: plain("report", "The fact this AI Image was drawn on is being looked at after a report, so we've hidden it here for now. Your AI Image is still yours, and only you can see it until that's settled."),
+  aiImageFactPulled: plain("report", "The fact this AI Image was drawn on was taken off the site. Your AI Image is still yours, and only you can see it now."),
+  aiImageFactRemoved: plain("report", "The fact this AI Image was drawn on was taken off the site after a report, so we've hidden it here. Your AI Image is still yours, and only you can see it now."),
+  aiImageFactHeld: plain("report", "The fact this AI Image was drawn on is being looked at after a report, so we've hidden it here for now. Your AI Image is still yours, and only you can see it until that's settled."),
 } as const satisfies Record<string, VoiceMessage>;
 
 export type VoiceKey = keyof typeof VOICE;
 
 /** The plain line an AI Image's owner reads while its fact is off the site, by why (the page and the tile). */
-export const RETAINED_LINE = { pulled: "overhypeFactPulled", removed: "overhypeFactRemoved", held: "overhypeFactHeld" } as const satisfies Record<string, VoiceKey>;
+export const RETAINED_LINE = { pulled: "aiImageFactPulled", removed: "aiImageFactRemoved", held: "aiImageFactHeld" } as const satisfies Record<string, VoiceKey>;
 
 /** Fills `{name}`-style holes. A hole with no value is left as written, so a missing value is visible in a test. */
 export function fill(line: string, values: Readonly<Record<string, string>> = {}): string {

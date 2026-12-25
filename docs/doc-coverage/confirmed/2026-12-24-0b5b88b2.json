@@ -21,7 +21,7 @@
       },
       "text": "a54e161b0c6c7476d0d47bb250a9db282817caabb26d1131779a4a68cd405b87"
     },
-    "help/overhypes.md#What happens while it's drawing?": {
+    "help/ai-images.md#What happens while it's drawing?": {
       "sources": {
         "artifacts/overhype-me/src/components/ai-picture/DrawingProgress.tsx": "958f978aa9b18777ebef19ed76ca50d6bd015055121a7503acf1fb3c77595e61",
         "artifacts/overhype-me/src/components/ai-picture/LiveShow.tsx": "c1537aae0de4575b7bed372c5e47de9126fc86f6e7981ea4d6ac28390fb25bd1"

@@ -1,7 +1,7 @@
 /**
  * The Library's filter (plan docs/plans/PLAN_SEARCH_AND_FILTER.md §1–2,
  * increment 3): the shared control on every tab whose items carry words
- * (Overhypes, Memes, Liked, History, Recently deleted), never on My Photos;
+ * (AI Images, Memes, Liked, History, Recently deleted), never on My Photos;
  * the words live in the address, replaced as they are typed; each paged list
  * asks its server reader with them, so the filter runs before paging; History
  * is whole and filtered here by the same rule; a filter matching nothing says

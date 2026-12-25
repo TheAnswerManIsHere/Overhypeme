@@ -40,12 +40,12 @@ import { Scroller } from "@/components/ui/Scroller";
 
 const BASE_URL = import.meta.env.BASE_URL ?? "/";
 
-type LibraryTab = "overhypes" | "memes" | "photos" | "liked" | "submitted" | "history" | "deleted";
+type LibraryTab = "ai-images" | "memes" | "photos" | "liked" | "submitted" | "history" | "deleted";
 
-const LIBRARY_TABS: readonly LibraryTab[] = ["overhypes", "memes", "photos", "liked", "submitted", "history", "deleted"];
+const LIBRARY_TABS: readonly LibraryTab[] = ["ai-images", "memes", "photos", "liked", "submitted", "history", "deleted"];
 
 /** The tab `/library` opens on, with no `?tab=`: the first in the row. */
-const DEFAULT_TAB: LibraryTab = "overhypes";
+const DEFAULT_TAB: LibraryTab = "ai-images";
 
 /** Earlier names of a tab, so an old link still opens it ("My Images" is now My Photos). */
 const TAB_ALIASES: Record<string, LibraryTab> = { images: "photos" };
@@ -59,7 +59,7 @@ function tabFrom(search: string): LibraryTab {
 
 /** The tabs whose items carry words, each with the shared filter (plan PLAN_SEARCH_AND_FILTER.md §2); Submissions has its own. */
 const FILTERED_TABS: Partial<Record<LibraryTab, string>> = {
-  overhypes: "your Overhypes",
+  "ai-images": "your AI Images",
   memes: "your memes",
   liked: "your liked facts",
   history: "your searches",
@@ -95,11 +95,11 @@ interface AiImageItem {
   permalinkSlug?: string | null;
   /** Hidden while a report is reviewed (Q8: 1). */
   restricted?: boolean;
-  /** An Overhype's: who can see it, and its counts, shown as its owner's (Phase 17, increment 4). */
+  /** An AI Image's: who can see it, and its counts, shown as its owner's (Phase 17, increment 4). */
   isPublic?: boolean;
   reactionCounts?: ReactionCounts;
   reactionTotal?: number;
-  /** Why an Overhype's fact is off the site (Phase 17 plan 1, Amendment 1): then it is its owner's alone. */
+  /** Why an AI Image's fact is off the site (Phase 17 plan 1, Amendment 1): then it is its owner's alone. */
   factOff?: FactOff | null;
   /** "Max it" made a larger version (Phase 17 plan 3, M7). */
   maxed?: boolean;
@@ -173,7 +173,7 @@ interface MyMemeItem {
   viewerReactions: ViewerReactions;
   /** The viewer owns it: the reaction row shows counts only (Phase 17, increment 3). */
   viewerOwns: boolean;
-  /** Built on an Overhype: its tile says "Made with AI" (Phase 17, increment 4). */
+  /** Built on an AI Image: its tile says "Made with AI" (Phase 17, increment 4). */
   madeWithAi?: boolean;
   /** Hidden while a report is reviewed (Q8: 1). */
   restricted?: boolean;
@@ -206,10 +206,10 @@ export default function Library() {
     "my-uploads", `${BASE_URL}api/users/me/uploads`,
     (page) => page.uploads as UploadItem[], isAuthenticated && activeTab === "photos",
   );
-  // The member's own Overhypes (launch Phase 7), and the ones still drawing.
+  // The member's own AI Images (launch Phase 7), and the ones still drawing.
   const memberPictures = usePagedList<AiImageItem>(
     "my-member-pictures", withFilter(`${BASE_URL}api/users/me/ai-images?imageType=member_picture`, filter),
-    (page) => page.images as AiImageItem[], isAuthenticated && activeTab === "overhypes",
+    (page) => page.images as AiImageItem[], isAuthenticated && activeTab === "ai-images",
   );
   // While this membership month's redo is still to use, when that month began (Phase 17 plan 2, C7).
   const redoSince = (memberPictures.first?.redoSince as string | null | undefined) ?? null;
@@ -217,10 +217,10 @@ export default function Library() {
     queryKey: ["my-member-pictures-drawing"],
     queryFn: async () => {
       const res = await fetch(`${BASE_URL}api/member-pictures`, { credentials: "include" });
-      if (!res.ok) throw new Error("Failed to load your Overhypes");
+      if (!res.ok) throw new Error("Failed to load your AI Images");
       return res.json();
     },
-    enabled: isAuthenticated && activeTab === "overhypes",
+    enabled: isAuthenticated && activeTab === "ai-images",
     // While any picture draws, follow it; a finished one lands in the list below.
     refetchInterval: (q) => (q.state.data?.pictures.some(isInFlight) ? 3000 : false),
   });
@@ -310,7 +310,7 @@ export default function Library() {
   // History is whole (the twenty most recent searches), so it is filtered here, by the same rule.
   const history = (profile?.searchHistory ?? []).filter((q) => matchesAllWords(filter, [q]));
   const filterMatches = !filter ? null : ({
-    overhypes: memberPictures.matches,
+    "ai-images": memberPictures.matches,
     memes: myMemes.matches,
     liked: liked.matches,
     history: history.length,
@@ -375,8 +375,8 @@ export default function Library() {
         </div>
 
         <Scroller axis="x" frame="mb-8 border-b-2 border-border" className="flex gap-2">
-            <TabButton active={activeTab === "overhypes"} onClick={() => setActiveTab("overhypes")}
-              icon={<Sparkles className="w-5 h-5" />} label="My Overhypes" />
+            <TabButton active={activeTab === "ai-images"} onClick={() => setActiveTab("ai-images")}
+              icon={<Sparkles className="w-5 h-5" />} label="My AI Images" />
             <TabButton active={activeTab === "memes"} onClick={() => setActiveTab("memes")}
               icon={<ImageIcon className="w-5 h-5" />} label="My Memes" />
             <TabButton active={activeTab === "photos"} onClick={() => setActiveTab("photos")}
@@ -439,11 +439,11 @@ export default function Library() {
             </div>
           )}
 
-          {activeTab === "overhypes" && (
+          {activeTab === "ai-images" && (
             <MemberPicturesSection drawing={filter ? [] : drawing} recentlyFailed={filter ? [] : recentlyFailed} list={memberPictures} empty={filter ? <ListFilterEmpty q={filter} onClear={() => setFilter("")} /> :
-              <div className="text-center py-16 bg-card border-2 border-dashed border-border rounded-sm" data-testid="my-overhypes-empty">
+              <div className="text-center py-16 bg-card border-2 border-dashed border-border rounded-sm" data-testid="my-ai-images-empty">
                 <Sparkles className="w-16 h-16 text-muted-foreground/40 mx-auto mb-4" />
-                <p className="text-muted-foreground text-lg font-medium mb-2"><VoiceLine k="libraryNoOverhypes" /></p>
+                <p className="text-muted-foreground text-lg font-medium mb-2"><VoiceLine k="libraryNoAiImages" /></p>
                 <p className="text-muted-foreground text-sm mb-6">Open a fact and choose Overhype Me to draw yourself, or a friend, into it.</p>
                 <Link href="/"><Button variant="outline">BROWSE FACTS</Button></Link>
               </div>
@@ -451,21 +451,21 @@ export default function Library() {
               <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4">
                 {(memberPictures.items ?? []).map((img) => {
                   if (img.restricted) {
-                    return <HiddenForReviewCard key={img.id} kind="overhype" onDelete={() => deleteAiImage(img.id)} />;
+                    return <HiddenForReviewCard key={img.id} kind="ai_image" onDelete={() => deleteAiImage(img.id)} />;
                   }
                   const imgUrl = `${BASE_URL}api/memes/ai-user/image?storagePath=${encodeURIComponent(img.storagePath)}`;
                   const admin = <AdminMediaInfoForUrl url={imgUrl} fileName={getFileNameFromUrl(img.storagePath)} mimeType={getMimeTypeFromUrl(img.storagePath)} />;
-                  // An Overhype with no page of its own (made before pages) keeps the picture and its delete.
+                  // An AI Image with no page of its own (made before pages) keeps the picture and its delete.
                   if (!img.permalinkSlug) {
                     return (
-                      <ImageCard key={img.id} src={imgUrl} alt="Your Overhype" isAuthProtected noun="Overhype" modalTitle="Your Overhype"
-                        onDelete={() => deleteAiImage(img.id)} deleteKind="overhype" footer={admin} />
+                      <ImageCard key={img.id} src={imgUrl} alt="Your AI Image" isAuthProtected noun="AI Image" modalTitle="Your AI Image"
+                        onDelete={() => deleteAiImage(img.id)} deleteKind="ai_image" footer={admin} />
                     );
                   }
                   return (
                     <OwnerItemTile
                       key={img.id}
-                      kind="overhype"
+                      kind="ai_image"
                       slug={img.permalinkSlug}
                       imageUrl={imgUrl}
                       isAuthProtected
@@ -478,7 +478,7 @@ export default function Library() {
                       redoable={!!redoSince && new Date(img.createdAt) >= new Date(redoSince)}
                       maxed={img.maxed === true}
                       onDelete={() => deleteAiImage(img.id)}
-                      footer={<><OwnCounts targetType="overhype" targetId={img.id} counts={img.reactionCounts} total={img.reactionTotal} />{admin}</>}
+                      footer={<><OwnCounts targetType="ai_image" targetId={img.id} counts={img.reactionCounts} total={img.reactionTotal} />{admin}</>}
                     />
                   );
                 })}
@@ -489,7 +489,7 @@ export default function Library() {
 
           {activeTab === "photos" && (
             <div>
-              <p className="text-sm text-muted-foreground mb-2">Photos you've uploaded for your memes and Overhypes. Tap one to see it large.</p>
+              <p className="text-sm text-muted-foreground mb-2">Photos you've uploaded for your memes and AI Images. Tap one to see it large.</p>
               <p className="text-sm text-muted-foreground mb-6" data-testid="library-photos-private">
                 Only you can see these, except the one marked Profile: that's your profile picture, which anyone can see. It can't be deleted; choose another on your Profile first.
               </p>
@@ -552,7 +552,7 @@ export default function Library() {
                 <div className="text-center py-16 bg-card border-2 border-dashed border-border rounded-sm">
                   <Images className="w-16 h-16 text-muted-foreground/40 mx-auto mb-4" />
                   <p className="text-muted-foreground text-lg font-medium mb-2"><VoiceLine k="libraryNoPhotos" /></p>
-                  <p className="text-muted-foreground text-sm mb-6">Add one here, or upload one while making a meme or an Overhype. It's kept here, ready to use again.</p>
+                  <p className="text-muted-foreground text-sm mb-6">Add one here, or upload one while making a meme or an AI Image. It's kept here, ready to use again.</p>
                   <div className="mx-auto w-40"><AddPhotoTile /></div>
                 </div>
               )}
@@ -671,7 +671,9 @@ function LoadMore({ list }: { list: { hasMore: boolean; loadingMore: boolean; mo
   );
 }
 
-const KIND_LABEL: Record<DeletedItem["kind"], string> = { photo: "Photo", generated: "Generated image", meme: "Meme" };
+const KIND_LABEL: Record<DeletedItem["kind"], string> = { photo: "Photo", generated: "AI Image", meme: "Meme" };
+/** The same names inside a sentence. */
+const KIND_NOUN: Record<DeletedItem["kind"], string> = { photo: "photo", generated: "AI Image", meme: "meme" };
 
 /**
  * What a deleted item's picture view opens: a meme's or a generated picture's full representation, the
@@ -766,8 +768,8 @@ function RecentlyDeletedPanel({ data, isLoading, windowDays, onRestore, onPurge,
               return (
                 <div key={id} className="bg-card border-2 border-border rounded-sm overflow-hidden flex flex-col">
                   {/* Tap: the picture whole, in the site's own modal (Phase 17, increment 4). */}
-                  <ImageCard src={deletedItemSrc(item)} modalSrc={deletedItemFullSrc(item)} alt={`Deleted ${KIND_LABEL[item.kind].toLowerCase()}`}
-                    noun={KIND_LABEL[item.kind].toLowerCase()} modalTitle={`Deleted ${KIND_LABEL[item.kind].toLowerCase()}`}
+                  <ImageCard src={deletedItemSrc(item)} modalSrc={deletedItemFullSrc(item)} alt={`Deleted ${KIND_NOUN[item.kind]}`}
+                    noun={KIND_NOUN[item.kind]} modalTitle={`Deleted ${KIND_NOUN[item.kind]}`}
                     madeWithAi={item.kind === "generated" || (item.kind === "meme" && item.madeWithAi === true)}
                     className="[&>div]:border-0 [&>div]:rounded-none" testId="deleted-item-open" />
                   <div className="p-3 flex flex-col gap-2">
@@ -825,7 +827,7 @@ function RecentlyDeletedPanel({ data, isLoading, windowDays, onRestore, onPurge,
 
 /** The reactions on one of the member's own items: counts only, and only when there are some (Q38: 1). */
 function OwnCounts({ targetType, targetId, counts, total }: {
-  targetType: "meme" | "overhype";
+  targetType: "meme" | "ai_image";
   targetId: number;
   counts: ReactionCounts | undefined;
   total: number | undefined;

@@ -87,7 +87,7 @@ bottom:
   this week. Each stage opens the moderation queue narrowed to it.
 - **The numbers** — the past week's figures, in whole days, against the
   week before: new members, facts submitted, memes made, shares with
-  a friend, friend links opened, [Overhypes](../ai-context/glossary.md#overhype) made, paying members, and money
+  a friend, friend links opened, [AI Images](../ai-context/glossary.md#ai-image) made, paying members, and money
   in against AI cost. The days are UTC days, because that is how costs are
   recorded, and the heading says so.
 - **A Seed invites tile** — invites sent, joined, not yet opened, and joined

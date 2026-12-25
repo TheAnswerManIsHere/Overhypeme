@@ -42,7 +42,7 @@ export function utcDay(at: Date): string {
 }
 
 /**
- * Someone else added a counted reaction to a member's fact, meme or Overhype (Q59: 1): one entry per item per
+ * Someone else added a counted reaction to a member's fact, meme or AI Image (Q59: 1): one entry per item per
  * UTC day, counting the distinct people who added one that day. A later removal never reduces it; the entry
  * is unread again, and moves to the latest addition's time, only when the number grows. Who reacted is kept
  * only to count them once and never leaves the server.
@@ -50,7 +50,7 @@ export function utcDay(at: Date): string {
 export async function recordReaction(exec: Executor, r: {
   ownerId: string;
   reactorId: string;
-  item: { kind: "fact" | "meme" | "overhype"; id: number; href: string };
+  item: { kind: "fact" | "meme" | "ai_image"; id: number; href: string };
   at?: Date;
 }): Promise<void> {
   const at = r.at ?? new Date();
@@ -68,7 +68,7 @@ export async function recordReaction(exec: Executor, r: {
 }
 
 /**
- * Someone else's meme or Overhype on a member's fact went live publicly (Phase 17 plan 1, increment 6): the
+ * Someone else's meme or AI Image on a member's fact went live publicly (Phase 17 plan 1, increment 6): the
  * fact's submitter is told once per item. The caller has already established that the item is genuinely
  * public (its requested visibility, its fact, any restriction on arrival); a private item is never told.
  * Returns whether an entry was written now.
@@ -76,7 +76,7 @@ export async function recordReaction(exec: Executor, r: {
 export async function recordMadeFromFact(exec: Executor & Pick<typeof db, "select">, m: {
   factId: number;
   makerId: string | null;
-  item: { kind: "meme" | "overhype"; id: number; href: string };
+  item: { kind: "meme" | "ai_image"; id: number; href: string };
   at?: Date;
 }): Promise<boolean> {
   const [f] = await exec.select({ submitter: factsTable.submittedById }).from(factsTable).where(eq(factsTable.id, m.factId)).limit(1);

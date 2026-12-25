@@ -1001,7 +1001,7 @@ describe("GET /users/me/ai-images", () => {
     assert.deepEqual(res.body, { error: "Invalid factId" });
   });
 
-  it("lists the user's Overhypes and refuses any other image type, named or not", async () => {
+  it("lists the user's AI Images and refuses any other image type, named or not", async () => {
     const userId = await createTestUser();
     const sid = await bearerForUser(userId);
 

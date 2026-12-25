@@ -1,5 +1,5 @@
 /**
- * @purpose "Max it" as the owner's Overhype page reads it (Phase 17 plan 3, M10): the picture's run (none, queued, running, done or failed, with member words for a failure), whether a new run could start now and, if not, why (the size rule's answer included, with whether "Max it anyway" may lift it), and the allowance with when it renews. Read from the same rules `startEnlargement` enforces, so the button and the route never disagree.
+ * @purpose "Max it" as the owner's AI Image page reads it (Phase 17 plan 3, M10): the picture's run (none, queued, running, done or failed, with member words for a failure), whether a new run could start now and, if not, why (the size rule's answer included, with whether "Max it anyway" may lift it), and the allowance with when it renews. Read from the same rules `startEnlargement` enforces, so the button and the route never disagree.
  * @subsystem studio
  */
 import type { Request, Response } from "express";
@@ -7,7 +7,7 @@ import { desc, eq } from "drizzle-orm";
 import { db } from "@workspace/db";
 import { pictureEnlargementsTable } from "@workspace/db/schema";
 import { can, principalFromRequest } from "../featureAccess";
-import type { OverhypeRecord } from "../overhypes";
+import type { AiImageRecord } from "../aiImages";
 import { countryOf, someoneElseRefusal } from "../memberPictures/someoneElse";
 import { allowanceView, enlargementAllowance, type AllowanceView } from "./allowance";
 import { EnlargementRefusedError, EnlargementSourceUnreadableError, pictureRefusal, sizeVerdictFor, type EnlargementRefusal } from "./start";
@@ -45,8 +45,8 @@ export interface MaxItView {
   allowance: AllowanceView | null;
 }
 
-/** The owner's view of "Max it" for their Overhype `o`. */
-export async function maxItView(req: Request, o: OverhypeRecord, now = new Date()): Promise<MaxItView> {
+/** The owner's view of "Max it" for their AI Image `o`. */
+export async function maxItView(req: Request, o: AiImageRecord, now = new Date()): Promise<MaxItView> {
   const t = pictureEnlargementsTable;
   const [latest] = await db.select({ state: t.state, failureCode: t.failureCode }).from(t)
     .where(eq(t.imageId, o.id)).orderBy(desc(t.id)).limit(1);
@@ -59,23 +59,23 @@ export async function maxItView(req: Request, o: OverhypeRecord, now = new Date(
     pictureRefusal(o, req)
     ?? (!entitled ? "not_entitled" : null)
     ?? (o.someone && req.user ? await someoneElseRefusal(countryOf(req), req.user.id) : null)
-    // The size rule, in the start's order (D3, Q108: 1): an Overhype is read from its stored original.
+    // The size rule, in the start's order (D3, Q108: 1): an AI Image is read from its stored original.
     ?? (await sizeVerdictFor(o.storagePath))?.verdict
     ?? (allowance && allowance.used >= allowance.limit ? "over_limit" : null);
   return { ...base, available: reason === null, reason, canOverride: reason === "not_needed" };
 }
 
 /**
- * The answer a refused or unreadable "Max it" press gets, on an Overhype's route and a meme's alike (the client
+ * The answer a refused or unreadable "Max it" press gets, on an AI Image's route and a meme's alike (the client
  * reads its one shape, `pictureApi.ts`): `noun` names the item. False when `err` is neither; the route rethrows.
  */
-export function answerMaxItError(res: Response, err: unknown, noun: "Overhype" | "meme"): boolean {
+export function answerMaxItError(res: Response, err: unknown, noun: "AI Image" | "meme"): boolean {
   if (err instanceof EnlargementSourceUnreadableError) {
     res.status(503).json({ error: "This picture can't be read just now. Try again in a moment.", code: "MAX_IT_RETRY" });
     return true;
   }
   if (!(err instanceof EnlargementRefusedError)) return false;
-  if (err.reason === "not_found") { res.status(404).json({ error: `${noun === "meme" ? "Meme" : "Overhype"} not found` }); return true; }
+  if (err.reason === "not_found") { res.status(404).json({ error: `${noun === "meme" ? "Meme" : "AI Image"} not found` }); return true; }
   res.status(403).json({
     error: `This ${noun} can't be maxed now`,
     code: "MAX_IT_REFUSED",

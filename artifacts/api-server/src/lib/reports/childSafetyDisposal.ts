@@ -61,7 +61,7 @@ import { originalPaths, positiveInt } from "./targets";
 type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
 /** The picture kinds child safety can hold a case for. */
-const PICTURE_KINDS = ["meme", "overhype", "photo"] as const satisfies readonly ReportTargetKind[];
+const PICTURE_KINDS = ["meme", "ai_image", "photo"] as const satisfies readonly ReportTargetKind[];
 type PictureKind = (typeof PICTURE_KINDS)[number];
 
 /** How many items one query selects; a run reads page after page until none is due. */
@@ -116,7 +116,7 @@ export function eligibleSql(kind: SQL, key: SQL): SQL {
 function rowExistsSql(kind: SQL, key: SQL): SQL {
   return sql`(
     (${kind} = 'meme' AND EXISTS (SELECT 1 FROM memes m WHERE m.id::text = ${key}))
-    OR (${kind} = 'overhype' AND EXISTS (SELECT 1 FROM user_ai_images a WHERE a.id::text = ${key}))
+    OR (${kind} = 'ai_image' AND EXISTS (SELECT 1 FROM user_ai_images a WHERE a.id::text = ${key}))
     OR (${kind} = 'photo' AND EXISTS (SELECT 1 FROM upload_image_metadata u WHERE u.object_path = ${key}))
   )`;
 }
@@ -143,7 +143,7 @@ async function dueItems(after: Item | null, pageSize: number, only?: Item[]): Pr
   const r = await db.execute<Item>(sql`
     SELECT t.target_kind AS kind, t.target_key AS key FROM (
       SELECT DISTINCT target_kind, target_key FROM content_restrictions
-      WHERE cause = 'child_safety' AND lifted_at IS NULL AND target_kind IN ('meme', 'overhype', 'photo')
+      WHERE cause = 'child_safety' AND lifted_at IS NULL AND target_kind IN ('meme', 'ai_image', 'photo')
     ) t
     WHERE ${eligibleSql(k, key)} AND ${remainingSql(k, key)} ${scope} ${past}
     ORDER BY t.target_kind, t.target_key
@@ -175,9 +175,9 @@ async function otherRowsNaming(tx: Tx, kind: PictureKind, key: string, paths: st
   const r = await tx.execute<{ n: number }>(sql`
     SELECT (
       (SELECT count(*) FROM upload_image_metadata u WHERE u.object_path IN (${list}) AND NOT (${kind} = 'photo' AND u.object_path = ${key}))
-      + (SELECT count(*) FROM user_ai_images a WHERE (a.storage_path IN (${list}) OR a.marked_path IN (${list})) AND NOT (${kind} = 'overhype' AND a.id::text = ${key}))
+      + (SELECT count(*) FROM user_ai_images a WHERE (a.storage_path IN (${list}) OR a.marked_path IN (${list})) AND NOT (${kind} = 'ai_image' AND a.id::text = ${key}))
       -- A larger file "Max it" made is its own picture's (Phase 17 plan 3, M6): only another picture's run counts.
-      + (SELECT count(*) FROM ${enlargedFileOwnersSql(list)} AS o(image_id) WHERE NOT (${kind} = 'overhype' AND o.image_id::text = ${key}))
+      + (SELECT count(*) FROM ${enlargedFileOwnersSql(list)} AS o(image_id) WHERE NOT (${kind} = 'ai_image' AND o.image_id::text = ${key}))
       -- A larger copy of a photo is its own photo's (D4): only another photo's run counts.
       + (SELECT count(*) FROM ${enlargedPhotoOwnersSql(list)} AS o(photo_path) WHERE NOT (${kind} = 'photo' AND o.photo_path = ${key}))
     )::int AS n
@@ -271,7 +271,7 @@ async function removeRow(tx: Tx, kind: PictureKind, key: string): Promise<boolea
     await tx.delete(reactionsTable).where(and(eq(reactionsTable.targetType, "meme"), eq(reactionsTable.targetId, id)));
     return (await tx.delete(memesTable).where(eq(memesTable.id, id)).returning({ id: memesTable.id })).length > 0;
   }
-  if (kind === "overhype") {
+  if (kind === "ai_image") {
     const id = positiveInt(key);
     if (id === null) return false;
     return (await tx.delete(userAiImagesTable).where(eq(userAiImagesTable.id, id)).returning({ id: userAiImagesTable.id })).length > 0;

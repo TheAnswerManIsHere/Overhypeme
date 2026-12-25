@@ -27,8 +27,8 @@ export function factOfTheDayLinks(siteBaseUrl: string, factId: number): { sendTo
   return {
     // The fact page, opening its share dialog: who is it for, then send it.
     sendToFriendUrl: `${origin}/facts/${factId}?share=1`,
-    // The Overhype page, starting on "Someone else".
-    makeAboutSomeoneUrl: `${origin}/facts/${factId}/overhype?who=someone`,
+    // The AI Image page, starting on "Someone else".
+    makeAboutSomeoneUrl: `${origin}/facts/${factId}/ai-image?who=someone`,
   };
 }
 

@@ -3,7 +3,7 @@
  * @subsystem studio
  */
 import { useCallback, useEffect, useState } from "react";
-import { fetchOverhype } from "@/components/ai-picture/pictureApi";
+import { fetchAiImage } from "@/components/ai-picture/pictureApi";
 import { readFailure } from "@/lib/failure-copy";
 import { fetchMeme } from "@/lib/fetchMeme";
 import type { PicturedKind } from "@/lib/relistItem";
@@ -22,7 +22,7 @@ export type Shareable =
 interface ItemRead { isPublic: boolean; imageUrl: string; fullImageUrl?: string; factOff?: unknown }
 
 async function read(kind: PicturedKind, slug: string): Promise<ItemRead | "private" | null> {
-  if (kind === "overhype") return fetchOverhype(slug);
+  if (kind === "ai_image") return fetchAiImage(slug);
   const answer = await fetchMeme(slug);
   return answer.private ? "private" : answer.meme;
 }

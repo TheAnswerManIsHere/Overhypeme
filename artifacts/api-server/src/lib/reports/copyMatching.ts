@@ -7,7 +7,7 @@
  * transaction, before any report-row lock, item lock or the preservation
  * boundary, and re-runs its discovery inside it. The participants are
  * intimate-image intake, upload admission, a meme insert whose source is a
- * photo or an Overhype, report decisions (`decide`, `liftOneRestriction`),
+ * photo or an AI Image, report decisions (`decide`, `liftOneRestriction`),
  * and the start-up catch-up. One key, held for short database work only:
  * scanning, rendering and object writes stay outside it.
  *
@@ -216,9 +216,9 @@ export async function admitUpload(tx: Executor, objectPath: string, sha256s: str
 
 /**
  * The reports a meme's source belongs to, as their reported item or a listed
- * copy. The source is an upload's object path or an Overhype's id.
+ * copy. The source is an upload's object path or an AI Image's id.
  */
-async function reportsOfSource(tx: Executor, kind: "photo" | "overhype", key: string): Promise<number[]> {
+async function reportsOfSource(tx: Executor, kind: "photo" | "ai_image", key: string): Promise<number[]> {
   const listed = JSON.stringify([{ kind, key }]);
   const rows = await tx.select({ id: contentReportsTable.id }).from(contentReportsTable).where(and(
     INTIMATE,
@@ -232,7 +232,7 @@ async function reportsOfSource(tx: Executor, kind: "photo" | "overhype", key: st
  * *Memes from a reported picture or a copy*). The caller has entered the
  * boundary and refused a restricted source.
  */
-export async function admitMeme(tx: Executor, memeId: number, source: { kind: "photo" | "overhype"; key: string }): Promise<AdmittedCopy[]> {
+export async function admitMeme(tx: Executor, memeId: number, source: { kind: "photo" | "ai_image"; key: string }): Promise<AdmittedCopy[]> {
   await recordPendingHashes(tx);
   const ids = await reportsOfSource(tx, source.kind, source.key);
   return admit(tx, ids, { kind: "meme", key: String(memeId), why: "embeds" });
@@ -268,8 +268,8 @@ export async function discoverCopies(tx: Executor, report: ContentReport): Promi
   const hashRows = await tx.select({ h: reportMatchHashesTable.sha256 }).from(reportMatchHashesTable)
     .where(eq(reportMatchHashesTable.reportId, report.id));
   for (const c of await itemsWithHashes(hashRows.map((r) => r.h), tx)) add(c);
-  // Memes built on the reported item or on any photo or Overhype copy.
-  const sources = [{ kind: report.targetKind, key: report.targetKey }, ...[...out.values()].filter((c) => c.kind === "photo" || c.kind === "overhype")];
+  // Memes built on the reported item or on any photo or AI Image copy.
+  const sources = [{ kind: report.targetKind, key: report.targetKey }, ...[...out.values()].filter((c) => c.kind === "photo" || c.kind === "ai_image")];
   for (const c of await memesEmbedding(sources, tx)) add(c);
   return [...out.values()];
 }

@@ -1,5 +1,5 @@
 /**
- * @purpose The owner's tile for one of their memes or Overhypes (Phase 17, increment 4; Issue #875; Q37: 1, Q38: 1, Q39): the one thumbnail with its owner's controls wired — a visible Share, the "Private" label when private, and the menu's Share, Download, make private or public (Legendary's offer for a member who may not), Details (when it was made, its fact, who can see it) and Delete through the one confirmation. The Library's My Memes and My Overhypes and a fact page's Mine use it, so the three behave alike.
+ * @purpose The owner's tile for one of their memes or AI Images (Phase 17, increment 4; Issue #875; Q37: 1, Q38: 1, Q39): the one thumbnail with its owner's controls wired — a visible Share, the "Private" label when private, and the menu's Share, Download, make private or public (Legendary's offer for a member who may not), Details (when it was made, its fact, who can see it) and Delete through the one confirmation. The Library's My Memes and My AI Images and a fact page's Mine use it, so the three behave alike.
  * @subsystem public-site
  */
 import { useState, type ReactNode } from "react";
@@ -14,6 +14,7 @@ import { useToast } from "@/hooks/use-toast";
 import type { AskBefore } from "@/hooks/use-identity-gate";
 import { useQueryClient } from "@tanstack/react-query";
 import { useDownloadPicture } from "@/hooks/use-download-picture";
+import { pictureName } from "@/lib/download";
 import { relistItem, type PicturedKind } from "@/lib/relistItem";
 import { failureCopy, failureFromResponse } from "@/lib/failure-copy";
 import { pickVoiceLine, RETAINED_LINE } from "@/lib/voiceLines";
@@ -27,10 +28,10 @@ const KIND: Record<PicturedKind, {
   /** The item's own page and its API, by slug. */
   page: string;
   api: string;
-  upgrade: "private-meme" | "private-overhype";
+  upgrade: "private-meme" | "private-ai-image";
 }> = {
   meme: { page: "/m/", api: "/api/memes/", upgrade: "private-meme" },
-  overhype: { page: "/o/", api: "/api/overhypes/", upgrade: "private-overhype" },
+  ai_image: { page: "/i/", api: "/api/ai-images/", upgrade: "private-ai-image" },
 };
 
 export interface OwnerItemTileProps {
@@ -44,18 +45,18 @@ export interface OwnerItemTileProps {
   isPublic: boolean;
   factId: number;
   /**
-   * Why an Overhype's fact is off the site (Phase 17 plan 1, Amendment 1, B): then it is its owner's alone.
+   * Why an AI Image's fact is off the site (Phase 17 plan 1, Amendment 1, B): then it is its owner's alone.
    * The tile shows the "Private" label and "Only you can see this now", and offers nothing that would put it in front of
    * anyone else (no Share, no visibility switch, no link to the fact).
    */
   factOff?: FactOff | null;
   createdAt: string;
   madeWithAi: boolean;
-  /** False where the surface itself says every picture on it is made with AI (My Overhypes, W23): the tile's label goes, Details keeps the line. */
+  /** False where the surface itself says every picture on it is made with AI (My AI Images, W23): the tile's label goes, Details keeps the line. */
   aiLabel?: boolean;
-  /** An Overhype the monthly redo can return now (Phase 17 plan 2, C7): its menu offers "Return for 1 Hy". */
+  /** An AI Image the monthly redo can return now (Phase 17 plan 2, C7): its menu offers "Return for 1 Hy". */
   redoable?: boolean;
-  /** An Overhype "Max it" made a larger version of (Phase 17 plan 3, M7): the tile shows "Maxed". */
+  /** An AI Image "Max it" made a larger version of (Phase 17 plan 3, M7): the tile shows "Maxed". */
   maxed?: boolean;
   onDelete: () => Promise<void> | void;
   askBefore?: AskBefore;
@@ -106,7 +107,7 @@ export function OwnerItemTile({
 
   const download = () => {
     // The picture's full representation, the larger file once maxed (PLAN_PHASE17_MEME_MAXIT.md D9).
-    save(`${k.api}${slug}/full`, `overhype-${slug}${maxed ? "-maxed" : ""}`);
+    save(`${k.api}${slug}/full`, pictureName(kind, slug, maxed));
   };
 
   return (
@@ -124,14 +125,14 @@ export function OwnerItemTile({
         onShare={retained || !isPublic ? undefined : () => setShareOpen(true)}
         onDownload={download}
         visibility={retained ? undefined : { isPublic, canMakePrivate, onChange: (next) => void setPublic(next), onUpgrade: () => setUpgradeOpen(true) }}
-        // The monthly redo opens on the Overhype's own page, which holds its confirmation and its answer.
+        // The monthly redo opens on the AI Image's own page, which holds its confirmation and its answer.
         onRedo={redoable ? () => setLocation(`${href}?redo=1`) : undefined}
         onDetails={() => setDetailsOpen(true)}
         onDelete={onDelete}
         deleteKind={kind}
         askBefore={askBefore}
         footer={retained ? <><p className="text-xs text-muted-foreground" data-testid="owner-tile-retained">Only you can see this now</p>{footer}</> : footer}
-        testId={`owner-tile-${kind}`}
+        testId={`owner-tile-${kind.replace("_", "-")}`}
       />
       {/* Mounted only while open: a grid of tiles keeps no closed dialogs. */}
       {shareOpen && (

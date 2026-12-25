@@ -15,7 +15,7 @@ const press = () => {
   act(() => hook.result.current.make());
   return hook;
 };
-const fact = (canOverhype: boolean) => new Response(JSON.stringify({ id: 7, canOverhype }), { headers: { "content-type": "application/json" } });
+const fact = (canDrawAiImage: boolean) => new Response(JSON.stringify({ id: 7, canDrawAiImage }), { headers: { "content-type": "application/json" } });
 const at = () => window.location.pathname;
 
 beforeEach(() => {
@@ -25,8 +25,8 @@ beforeEach(() => {
 
 it.each([
   ["can be drawn: Create account", () => fact(true), "/signup"],
-  ["has nothing to draw: its own page, which offers their own photo", () => fact(false), "/facts/7/overhype"],
-  ["cannot be read: the page decides", () => new Response("{}", { status: 500 }), "/facts/7/overhype"],
+  ["has nothing to draw: its own page, which offers their own photo", () => fact(false), "/facts/7/ai-image"],
+  ["cannot be read: the page decides", () => new Response("{}", { status: 500 }), "/facts/7/ai-image"],
 ])("a fact that %s", async (_what, reply, to) => {
   const { result } = press();
   expect(result.current.asking).toBe(true);

@@ -1,5 +1,5 @@
 /**
- * @purpose The one delete confirmation for a picture (Phase 17, increment 4; Issue #875, F15, F17, F44): a dialog over the page, never a message squeezed into a tile, with the words from `deleteConfirm.ts`, Cancel always shown, and Delete paused while the site is read-only. Every reversible delete of a meme, an Overhype, a photo or a background uses it, on every surface.
+ * @purpose The one delete confirmation for a picture (Phase 17, increment 4; Issue #875, F15, F17, F44): a dialog over the page, never a message squeezed into a tile, with the words from `deleteConfirm.ts`, Cancel always shown, and Delete paused while the site is read-only. Every reversible delete of a meme, an AI Image, a photo or a background uses it, on every surface.
  * @subsystem public-site
  */
 import { useState } from "react";

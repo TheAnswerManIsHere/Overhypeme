@@ -11,7 +11,7 @@ import { sizedPictureUrl } from "@/lib/pictureSize";
 
 interface Props {
   factId: string;
-  /** One was tapped: its address part, `/o/<slug>`. */
+  /** One was tapped: its address part, `/i/<slug>`. */
   onPicture: (slug: string) => void;
 }
 
@@ -27,7 +27,7 @@ export function AiPictureSelector({ factId, onPicture }: Props) {
   // Nothing to reuse, or not known yet: no list. A failed read still says so, with its retry.
   if (finished.length === 0 && !finishedQuery.isError) return null;
   return (
-    <div className="space-y-3" data-testid="overhypes-tab">
+    <div className="space-y-3" data-testid="ai-images-tab">
       {finishedQuery.isError && (
         <p role="alert" className="text-sm text-destructive">
           We couldn't load your AI Images.{" "}

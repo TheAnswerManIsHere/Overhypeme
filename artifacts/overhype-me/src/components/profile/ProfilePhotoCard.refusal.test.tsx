@@ -1,5 +1,5 @@
 /**
- * #1836: on Profile, after the Overhype photo check refuses a framed photo, the
+ * #1836: on Profile, after the AI Image photo check refuses a framed photo, the
  * crop dialog offers "Upload a different photo" (not the same photo again), and
  * pressing it closes the dialog and opens the file chooser, the refusal still on
  * the card. Any other failure keeps "Use this photo". The crop editor itself is

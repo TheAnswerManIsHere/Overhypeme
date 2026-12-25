@@ -3,7 +3,7 @@
  *
  * On a phone, an iPad in portrait and a desktop, everything the plan puts on
  * the first screen is inside the viewport and uncovered by the site header or
- * the bottom navigation, without scrolling: the headline, the free-Overhype
+ * the bottom navigation, without scrolling: the headline, the free-AI Image
  * line, the three offers with their prices, billing terms and buttons,
  * Monthly's Recommended mark and saving (Phase 17, Plan 2, B7; a Legendary
  * member's card says it is their plan instead, W28), the
@@ -57,7 +57,7 @@ async function checkFirstScreen(page: Page, signedIn: boolean): Promise<void> {
   expect(await page.evaluate(() => window.scrollY)).toBe(0);
 
   await expectInViewUncovered(page, page.getByRole("heading", { level: 1, name: "Keep Overhyping." }), "the headline");
-  await expectInViewUncovered(page, page.getByTestId("pricing-free-line"), "the free-Overhype line");
+  await expectInViewUncovered(page, page.getByTestId("pricing-free-line"), "the free-AI Image line");
   for (const offer of ["free", "pack", "legendary"]) {
     await expectInViewUncovered(page, page.getByTestId(`pricing-offer-${offer}-price`), `the ${offer} price`);
   }

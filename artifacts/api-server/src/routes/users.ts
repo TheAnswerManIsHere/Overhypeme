@@ -588,7 +588,7 @@ router.post("/users/me/profile-image", async (req: Request, res: Response) => {
   const unconfirmed = await unconfirmedRefusalFor(userId, objectPath);
   if (unconfirmed) { sendRefusal(res, unconfirmed); return; }
 
-  // The Overhype photo check, at the moment the photo is chosen (plan
+  // The AI Image photo check, at the moment the photo is chosen (plan
   // PLAN_PROFILE_PHOTO_CHECK.md): an unusable verdict is refused and changes
   // nothing; no verdict in time is accepted (Q2: 1). Read only, so never a
   // paid call. The photo already the profile photo is today's no-op (Q4: 1).
@@ -679,7 +679,7 @@ router.get("/users/me/liked", async (req: Request, res: Response) => {
   res.json({ facts: await buildFactSummaries(page.items, req.user.id), nextCursor: page.nextCursor, matches: page.matches });
 });
 
-// GET /users/me/ai-images — one page of the current user's own live Overhypes,
+// GET /users/me/ai-images — one page of the current user's own live AI Images,
 // newest first. Query params: imageType (member_picture, the only type served),
 // factId (optional), cursor (the previous page's `nextCursor`).
 const MY_AI_IMAGES_PAGE = 48;
@@ -698,7 +698,7 @@ router.get("/users/me/ai-images", async (req: Request, res: Response) => {
   if (req.query["imageType"] !== "member_picture") { res.status(400).json({ error: "Invalid imageType" }); return; }
   const cursor = typeof req.query.cursor === "string" ? req.query.cursor : undefined;
   // The monthly redo (Phase 17 plan 2, C7): while this membership month's is still to use, when that month
-  // began, so a tile made since offers "Return for 1 Hy". The Overhype's page holds the one rule and its answer.
+  // began, so a tile made since offers "Return for 1 Hy". The AI Image's page holds the one rule and its answer.
   // List-wide, so the first page alone carries it.
   const [page, redo] = await Promise.all([
     listAiImagesPage(req.user.id, { factId, cursor, limit: MY_AI_IMAGES_PAGE, q: filter.q }),
@@ -812,7 +812,7 @@ router.post("/users/me/provider-picture-offer", async (req: Request, res: Respon
 
 // GET /users/me/uploads/subject-check?path= — a photo's stored subject check,
 // read only: never asks for one (plan PLAN_PHASE7_OVERHYPES.md §1). The
-// Overhype page reads it when a photo is chosen and while it is checking.
+// AI Image page reads it when a photo is chosen and while it is checking.
 router.get("/users/me/uploads/subject-check", async (req: Request, res: Response) => {
   if (!req.isAuthenticated()) { res.status(401).json({ error: "Unauthorized" }); return; }
   res.setHeader("Cache-Control", "no-store");
@@ -827,7 +827,7 @@ router.get("/users/me/uploads/subject-check", async (req: Request, res: Response
 });
 
 // POST /users/me/uploads/subject-check — body { path }: ask once more for a
-// photo's subject check (the Overhype page's "Check again"; plan
+// photo's subject check (the AI Image page's "Check again"; plan
 // PLAN_PHASE7_OVERHYPES.md §1). Queues it unless the photo already has a
 // verdict or a check still running, and answers the photo's stored state.
 // Never runs the check itself.

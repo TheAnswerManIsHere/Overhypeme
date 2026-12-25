@@ -108,7 +108,7 @@ describe("/admin/dashboard", () => {
     const res = await request(buildTestApp({ kind: "authenticated", userId: adminId }, adminDashboardRouter)).get("/api/admin/dashboard/numbers");
     assert.equal(res.status, 200);
     assert.equal(res.body.windows.timeZone, "UTC");
-    for (const k of ["newMembers", "factsSubmitted", "memesMade", "shares", "linkOpens", "overhypes", "payingMembers", "money"]) {
+    for (const k of ["newMembers", "factsSubmitted", "memesMade", "shares", "linkOpens", "aiImages", "payingMembers", "money"]) {
       assert.ok(["ok", "unavailable"].includes(res.body[k].status), k);
     }
     assert.equal(res.body.newMembers.status, "ok");

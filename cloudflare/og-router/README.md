@@ -1,7 +1,7 @@
 # overhype-og-router
 
 Cloudflare Worker on overhype.me (routes in `wrangler.toml`). It routes social
-crawlers on `/m/*`, `/o/*`, `/facts/*` and `/@*` (creator pages) to the api-server's OG shell and passes people
+crawlers on `/m/*`, `/i/*`, `/facts/*` and `/@*` (creator pages) to the api-server's OG shell and passes people
 through to the SPA. It also serves meme images, Overhype images and OG shells
 without Google's `GAESA` cookie, from a five-minute edge cache when the origin
 declares them public (`src/edgeCache.ts`, Issue #596 Phase Two). Plus the daily

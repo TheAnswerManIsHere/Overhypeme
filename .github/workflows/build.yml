@@ -419,6 +419,11 @@ jobs:
       - name: Currency word check
         run: node --test scripts/__tests__/check-currency-word.test.mjs && pnpm run check:currency-word
 
+      # One name everywhere (docs/plans/PLAN_OVERHYPE_RENAME.md): nothing in the code but the brand is
+      # named "overhype" until the finished thing takes the word. See scripts/check-old-names.mjs.
+      - name: The AI Image keeps its name (unit tests + repo scan)
+        run: node --test scripts/__tests__/check-old-names.test.mjs && pnpm run check:old-names
+
       # Nothing opens a new tab or window in member code (Phase 17, increment 4):
       # a member stays inside the product, except the permitted exits (payment,
       # sign-in provider, share target), each named with how it says it leaves.

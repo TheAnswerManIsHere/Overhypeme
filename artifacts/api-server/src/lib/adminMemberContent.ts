@@ -23,7 +23,7 @@ export const CONTENT_LIST_PAGE = 25;
 type Reader<T> = (userId: string, offset: number, limit: number) => Promise<Page<T>>;
 
 /** The three kinds of stored picture a member owns, by their report-target kind. */
-export const CONTENT_KINDS = ["overhype", "photo", "meme"] as const;
+export const CONTENT_KINDS = ["ai_image", "photo", "meme"] as const;
 export type ContentKind = (typeof CONTENT_KINDS)[number];
 
 export function isContentKind(v: string): v is ContentKind {
@@ -39,7 +39,7 @@ export type ItemState = "quarantined" | "child_safety" | "preserved" | "restrict
 
 /** Each kind's table, its owner column, its key and its own quarantine and rejection terms (aliased `t`). */
 const KIND_SQL: Record<ContentKind, { from: SQL; owner: SQL; key: SQL; quarantined: SQL; rejected: SQL; friend: SQL }> = {
-  overhype: {
+  ai_image: {
     from: sql`user_ai_images t`, owner: sql`t.user_id`, key: sql`t.id::text`,
     quarantined: sql`false`, rejected: sql`false`, friend: sql`false`,
   },
@@ -92,7 +92,7 @@ export interface ContentItem {
   /** The public page, when it has one and is live. */
   slug: string | null;
   isPublic: boolean | null;
-  /** What it is: an Overhype's type, an upload's role, a meme's template. */
+  /** What it is: an AI Image's type, an upload's role, a meme's template. */
   note: string | null;
   /** The report holding or hiding it, when one does: the Reports page's own link. */
   reportId: number | null;
@@ -100,7 +100,7 @@ export interface ContentItem {
 
 /** Each kind's extra columns over `t`: its public slug, whether it is public, and a short note. */
 const EXTRA: Record<ContentKind, { slug: SQL; isPublic: SQL; note: SQL; where: SQL }> = {
-  overhype: { slug: sql`t.permalink_slug`, isPublic: sql`t.is_public`, note: sql`t.image_type`, where: sql`true` },
+  ai_image: { slug: sql`t.permalink_slug`, isPublic: sql`t.is_public`, note: sql`t.image_type`, where: sql`true` },
   // Derived copies (a framing transform) are the member's upload made again, not another upload.
   photo: {
     slug: sql`NULL::text`, isPublic: sql`NULL::boolean`,
@@ -278,7 +278,7 @@ async function counts(userId: string): Promise<ContentCounts> {
 
 // ── The tab's read, and its lists by name ────────────────────────────────────
 
-const pictures = itemsReader("overhype");
+const pictures = itemsReader("ai_image");
 const uploads = itemsReader("photo");
 const memes = itemsReader("meme");
 

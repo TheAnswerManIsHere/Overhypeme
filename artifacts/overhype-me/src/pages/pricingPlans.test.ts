@@ -129,7 +129,7 @@ describe("pricingOffers (#1447)", () => {
   const packPlan = (id: string, credits: string, cents: number): StripePlan =>
     plan({ id, name: id, metadata: { overhype_credit_pack: "true", overhype_credits: credits }, prices: [price({ id: `price_${id}`, unit_amount: cents })] });
 
-  it("shows the pack cheapest per Overhype, and keeps every pack", () => {
+  it("shows the pack cheapest per AI Image, and keeps every pack", () => {
     const offers = pricingOffers([packPlan("small", "10", 299), packPlan("big", "100", 1999)]);
     expect(offers.pack?.priceId).toBe("price_big");
     expect(offers.packs.map((p) => p.priceId)).toEqual(["price_small", "price_big"]);
@@ -145,7 +145,7 @@ describe("pricingOffers (#1447)", () => {
     expect(both(500, 7000)).not.toHaveProperty("annualSavingsPct");
   });
 
-  it("carries no cost per Overhype for an offer without a credit count, and invents no offer", () => {
+  it("carries no cost per AI Image for an offer without a credit count, and invents no offer", () => {
     const offers = pricingOffers([plan({ id: "p", name: "L", prices: [price({ id: "m", unit_amount: 399, recurring: { interval: "month", interval_count: 1 } })] })]);
     expect(offers.monthly).toEqual({ priceId: "m", unitAmount: 399 });
     expect(offers.annual).toBeUndefined();

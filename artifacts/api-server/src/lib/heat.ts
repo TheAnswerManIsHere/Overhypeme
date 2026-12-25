@@ -16,7 +16,7 @@
  *     The row is held FOR NO KEY UPDATE, the repository's rule for fact rows
  *     (lib/reviewLocks.ts): it serialises writers to the fact and does not
  *     conflict with the KEY SHARE a foreign-key check takes, so a meme,
- *     Overhype, picture attempt or share record referring to the fact never
+ *     AI Image, picture attempt or share record referring to the fact never
  *     waits on a credit, and no credit can deadlock with a transaction that
  *     holds an account row and then inserts a row referring to the fact
  *     (picture admission, PR #1523 round 1);
@@ -180,7 +180,7 @@ export async function creditHeat(tx: SqlRunner, e: HeatCredit): Promise<boolean>
 
 /**
  * Credit an event in its own savepoint, so a failure costs only the credit
- * and never the action that earned it (a meme saved, an Overhype delivered, a
+ * and never the action that earned it (a meme saved, an AI Image delivered, a
  * share recorded). The savepoint rolls back the event and the value together,
  * so the cache still equals a rebuild.
  */
@@ -213,7 +213,7 @@ export async function recomputeHeat(tx: SqlRunner, factIds: number[] | "all"): P
   return rows.rows.length;
 }
 
-/** The fact a meme or an Overhype credits, or null when it is gone. */
+/** The fact a meme or an AI Image credits, or null when it is gone. */
 export async function factOfItem(tx: SqlRunner, itemKind: HeatItemKind, itemId: number): Promise<number | null> {
   if (itemKind === "fact") return itemId;
   const table = itemKind === "meme" ? sql`memes` : sql`user_ai_images`;

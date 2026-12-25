@@ -302,7 +302,7 @@ export function memeRenderSize(
 /**
  * Decodes a meme's background. The canvas decoder's answer is used whenever it
  * succeeds, so a photo it reads is drawn exactly as before. Some valid images
- * it refuses: an Overhype drawn by GPT Image carries a C2PA `caBX` manifest
+ * it refuses: an AI Image drawn by GPT Image carries a C2PA `caBX` manifest
  * that makes it fail with "Invalid SVG image" though sharp reads the file
  * (#1357). A refused file is decoded by sharp and re-encoded as a plain PNG of
  * the same pixels, which the canvas decoder then reads. Bytes sharp cannot read
@@ -330,7 +330,7 @@ export async function loadBackgroundImage(
  * An AI picture with its own marks drawn in (plan PLAN_OVERHYPE_WHO_2.md):
  * "Made with AI" lower left, always, and "overhype.me" unless `watermark` is
  * false, at the picture's own size and through the meme renderer's one
- * drawing (`drawPictureMarks`), so the marks look the same on an Overhype and
+ * drawing (`drawPictureMarks`), so the marks look the same on an AI Image and
  * on its memes. Marked with the record id when one is given, then encoded as a
  * JPEG, as memes are.
  */

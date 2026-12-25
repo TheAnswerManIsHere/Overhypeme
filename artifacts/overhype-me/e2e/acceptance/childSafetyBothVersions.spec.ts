@@ -9,12 +9,12 @@
  * one test holds a table. Synthetic coloured squares only; nothing here can
  * reach a real reporting service (childSafetyKit.ts).
  */
-import { freshStart, giveHypium, makeOverhype, maxIt, member } from "./aiSpendKit";
+import { freshStart, giveHypium, makeAiImage, maxIt, member } from "./aiSpendKit";
 import { obligation, test } from "./fixture";
 import { csrfToken } from "../helpers/testAccounts";
 import {
   admin, breakReads, caseOf, casesAbout, confirmMinor, dailyDeletion, dailyRecovery, earlierCase, evidenceFiles, expect, fileAutomatically,
-  fileByHand, fileLines, fingerprint, handOver, hold, keptCopies, keptUntilPassed, lose, max, meme, openCase, openReport, overhype, photo,
+  fileByHand, fileLines, fingerprint, handOver, hold, keptCopies, keptUntilPassed, lose, max, meme, openCase, openReport, aiImage, photo,
   pressConfirm, recipient, reportMinor, shownToAnyone, sql, withCasesHeld, withReportRowsRefused, type Picture, type Recipient,
 } from "./childSafetyKit";
 import { makeAccount } from "./walkRemovalsKit";
@@ -44,7 +44,7 @@ test("a maxed Overhype confirmed as a child-safety matter makes one case holding
   const owner = makeAccount(sql, "legendary");
   giveHypium(owner.email, "given", 1);
   const theirs = await member(browser, owner.email);
-  await makeOverhype(theirs);
+  await makeAiImage(theirs);
   const link = new URL(theirs.url()).pathname;
   await maxIt(theirs);
   const row = () => sql(
@@ -52,7 +52,7 @@ test("a maxed Overhype confirmed as a child-safety matter makes one case holding
     { s: link.slice(3) });
   await expect.poll(row, { message: "Max it finishes", timeout: 40_000 }).not.toBe("");
   const [key, page, original, maxed] = row().split("|") as [string, string, string, string];
-  const picture: Picture = { kind: "overhype", owner, key, link, page, original, maxed };
+  const picture: Picture = { kind: "ai_image", owner, key, link, page, original, maxed };
   const prints = [fingerprint(maxed), fingerprint(page)];
   expect(prints[0], "the two versions are different pictures").not.toBe(prints[1]);
 
@@ -87,7 +87,7 @@ test("a meme with a larger version confirmed as a child-safety matter makes one 
 });
 
 test("the Safety screen names the versions a case holds in words, with no picture, link or storage address", async ({ browser }) => {
-  const picture = overhype({ maxed: true });
+  const picture = aiImage({ maxed: true });
   const reportId = await reportMinor(browser, picture);
   const david = await admin(browser);
   const caseId = await confirmMinor(david, reportId);
@@ -104,7 +104,7 @@ test("the Safety screen names the versions a case holds in words, with no pictur
 });
 
 test("each file of a case is handed over on its own, to its own address, with its own outcome", async ({ browser }) => {
-  const picture = overhype({ maxed: true });
+  const picture = aiImage({ maxed: true });
   const prints = [fingerprint(picture.maxed!), fingerprint(picture.page)];
   const reportId = await reportMinor(browser, picture);
   const caseId = await confirmMinor(await admin(browser), reportId);
@@ -133,7 +133,7 @@ test("each file of a case is handed over on its own, to its own address, with it
 });
 
 test("a case is deleted only when every file is, and a hold placed in between keeps what remains", async ({ browser }) => {
-  const picture = overhype({ maxed: true });
+  const picture = aiImage({ maxed: true });
   const prints = [fingerprint(picture.maxed!), fingerprint(picture.page)] as const;
   const reportId = await reportMinor(browser, picture);
   const david = await admin(browser);
@@ -164,7 +164,7 @@ test("a case is deleted only when every file is, and a hold placed in between ke
 });
 
 test("a case whose report row could not be written is recovered whole, once, to be filed by hand", async ({ browser }) => {
-  const picture = overhype({ maxed: true });
+  const picture = aiImage({ maxed: true });
   const prints = [fingerprint(picture.maxed!), fingerprint(picture.page)];
   const reportId = await reportMinor(browser, picture);
   const david = await admin(browser);
@@ -187,7 +187,7 @@ test("a case whose report row could not be written is recovered whole, once, to 
 });
 
 test("a version that cannot be read just now stops the handoff, and trying again carries both", async ({ browser }) => {
-  const picture = overhype({ maxed: true });
+  const picture = aiImage({ maxed: true });
   const prints = [fingerprint(picture.maxed!), fingerprint(picture.page)];
   const reportId = await reportMinor(browser, picture);
   const david = await admin(browser);
@@ -217,7 +217,7 @@ test("a version gone for good is named, and the other one is still handed over",
   const david = await admin(browser);
   // Each version in turn. The page version is gone only with the picture's own original, which may stand in for it.
   for (const gone of ["page", "maxed"] as const) {
-    const picture = overhype({ maxed: true });
+    const picture = aiImage({ maxed: true });
     const kept = fingerprint(gone === "page" ? picture.maxed! : picture.page);
     const reportId = await reportMinor(browser, picture);
     for (const file of gone === "page" ? [picture.page, picture.original!] : [picture.maxed!]) lose(file);
@@ -237,7 +237,7 @@ test("a version gone for good is named, and the other one is still handed over",
 });
 
 test("a later report joins the item's case and adds the version it lacks, after filing too", async ({ browser }) => {
-  const picture = overhype();
+  const picture = aiImage();
   const page = fingerprint(picture.page);
   const david = await admin(browser);
   // Reported before it was maxed, then again after.
@@ -265,7 +265,7 @@ test("a later report joins the item's case and adds the version it lacks, after 
 
 test("a later report adds the missing version to a case made before this change, and never a second copy of what it holds", async ({ browser }) => {
   // Its report predates recorded versions, so nothing says which version its one file is.
-  const picture = overhype({ maxed: true });
+  const picture = aiImage({ maxed: true });
   const earlier = earlierCase(picture);
   const maxed = fingerprint(picture.maxed!);
   const reportId = await reportMinor(browser, picture);
@@ -281,7 +281,7 @@ test("a later report adds the missing version to a case made before this change,
 
 test("an Overhype never maxed, a plain meme and a photo each still make a one-file case", async ({ browser }) => {
   const david = await admin(browser);
-  for (const picture of [overhype(), meme(), photo()]) {
+  for (const picture of [aiImage(), meme(), photo()]) {
     const print = fingerprint(picture.page);
     const before = evidenceFiles().length;
     const caseId = await confirmMinor(david, await reportMinor(browser, picture));
@@ -296,7 +296,7 @@ test("an Overhype never maxed, a plain meme and a photo each still make a one-fi
 });
 
 test("a case made before this change is filed, handed over, held and deleted as it always was", async ({ browser }) => {
-  const earlier = earlierCase(overhype());
+  const earlier = earlierCase(aiImage());
   const david = await admin(browser);
   await obligation("MNC-2", async () => {
     await expect((await openCase(david, earlier.caseId)).getByText(/^In manual handling — /)).toBeVisible();
@@ -316,7 +316,7 @@ test("a case made before this change is filed, handed over, held and deleted as 
 });
 
 test("two reports on one picture confirmed at the same moment make one case", async ({ browser }) => {
-  const picture = overhype({ maxed: true });
+  const picture = aiImage({ maxed: true });
   const reports = [await reportMinor(browser, picture), await reportMinor(browser, picture)];
   const screens = [await admin(browser), await admin(browser)];
   const cards = [await openReport(screens[0]!, reports[0]!), await openReport(screens[1]!, reports[1]!)];
@@ -333,7 +333,7 @@ test("two reports on one picture confirmed at the same moment make one case", as
 });
 
 test("evidence cannot be opened in the app, and the one view to assess is spent once", async ({ browser }) => {
-  const picture = overhype({ maxed: true });
+  const picture = aiImage({ maxed: true });
   const reportId = await reportMinor(browser, picture);
   const david = await admin(browser);
   await obligation("MNC-4", async () => {
@@ -362,7 +362,7 @@ test("evidence cannot be opened in the app, and the one view to assess is spent 
 });
 
 test("a case from a member's report is only ever filed by hand, and a known-material match still files automatically with its one file", async ({ browser }) => {
-  const picture = overhype({ maxed: true });
+  const picture = aiImage({ maxed: true });
   const caseId = await confirmMinor(await admin(browser), await reportMinor(browser, picture));
   const match = earlierCase(null);
   await obligation("MNC-5", async () => {

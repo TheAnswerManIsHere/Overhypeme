@@ -1,5 +1,5 @@
 /**
- * @purpose An Overhype's marked copy (plan docs/plans/PLAN_OVERHYPE_WHO_2.md): the untouched engine picture with "Made with AI" and, unless its maker removed it (Q41), "overhype.me" drawn in; its own provenance record chained to the original's, stamped and invisibly watermarked. Every member and public read serves this copy; the original stays private for the meme renderer and admin provenance.
+ * @purpose An AI Image's marked copy (plan docs/plans/PLAN_OVERHYPE_WHO_2.md): the untouched engine picture with "Made with AI" and, unless its maker removed it (Q41), "overhype.me" drawn in; its own provenance record chained to the original's, stamped and invisibly watermarked. Every member and public read serves this copy; the original stays private for the meme renderer and admin provenance.
  * @subsystem visual-pipeline
  */
 import { finishAndStore, newProvenanceId, type ImageStore, type ProvenanceActor } from "../provenance/records";

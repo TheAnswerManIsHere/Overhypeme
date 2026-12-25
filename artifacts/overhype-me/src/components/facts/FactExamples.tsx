@@ -5,19 +5,19 @@
 
 import { Link } from "wouter";
 import { Flame } from "lucide-react";
-import type { OverhypeExample } from "@workspace/api-client-react";
+import type { AiImageExample } from "@workspace/api-client-react";
 import { HighlightedFactText } from "@/components/facts/HighlightedFactText";
-import { overhypePagePath } from "@/components/ai-picture/pictureApi";
+import { aiImagePagePath } from "@/components/ai-picture/pictureApi";
 import { MaskedExampleImage } from "@/components/facts/example-mask/MaskedExample";
 
 /**
  * Launch Phase 7, increment 3, "Examples in public" (plan
  * PLAN_PHASE7_IMAGE_OFFERING.md §3): what each of the fact's gags looks like
  * drawn, so a visitor sees the joke before signing up. Only the male example,
- * the one every gag has and the one the Overhype page shows (plan
+ * the one every gag has and the one the AI Image page shows (plan
  * PLAN_PHASE7_OVERHYPES.md §3, §6). Each example is shown whole, never cropped
  * (#1351), and has no "use this" action: it is never a meme background. Its
- * one link opens the Overhype page on that gag (the page's `?gag=` contract),
+ * one link opens the AI Image page on that gag (the page's `?gag=` contract),
  * which shows a signed-out or unverified visitor its sign-up and verify panels.
  *
  * Renders nothing for a fact with no examples.
@@ -30,7 +30,7 @@ export function FactExamples({
   pronouns,
 }: {
   factId: number;
-  examples: OverhypeExample[];
+  examples: AiImageExample[];
   signedIn: boolean;
   /** The visitor's name and pronouns, which each description is read in. */
   name: string;
@@ -75,7 +75,7 @@ export function FactExamples({
                 </p>
               )}
               <Link
-                href={overhypePagePath(factId, { gagId: ex.gagId })}
+                href={aiImagePagePath(factId, { gagId: ex.gagId })}
                 className="inline-flex items-center gap-2 text-sm font-display uppercase tracking-wider text-primary hover:underline"
                 data-testid="fact-example-make"
               >

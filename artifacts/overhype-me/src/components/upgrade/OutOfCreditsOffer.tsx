@@ -1,5 +1,5 @@
 /**
- * @purpose The offer when a member has no Hypium left for the Overhype in hand (Phase 17, increment 5; F13): buy Hypium, or, for a member who is not yet Legendary, Legendary, which comes with Hypium every month. Named for the Overhype being made (the upsell-matches rule); the noun is the one currency word (`lib/creditWord.ts`).
+ * @purpose The offer when a member has no Hypium left for the AI Image in hand (Phase 17, increment 5; F13): buy Hypium, or, for a member who is not yet Legendary, Legendary, which comes with Hypium every month. Named for the AI Image being made (the upsell-matches rule); the noun is the one currency word (`lib/creditWord.ts`).
  * @subsystem membership
  */
 import { HYPIUM } from "@/lib/creditWord";

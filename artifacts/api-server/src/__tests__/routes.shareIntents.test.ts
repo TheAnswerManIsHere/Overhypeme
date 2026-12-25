@@ -232,31 +232,31 @@ describe("POST /api/share-intents — FK cascade", () => {
   });
 });
 
-async function insertOverhype(args: { factId: number; ownerId: string; slug: string; isPublic: boolean }): Promise<number> {
+async function insertAiImage(args: { factId: number; ownerId: string; slug: string; isPublic: boolean }): Promise<number> {
   const [row] = await db
     .insert(userAiImagesTable)
     .values({
-      userId: args.ownerId, factId: args.factId, gender: "male", storagePath: `/o/${args.slug}.png`,
+      userId: args.ownerId, factId: args.factId, gender: "male", storagePath: `/i/${args.slug}.png`,
       imageType: MEMBER_PICTURE_IMAGE_TYPE, permalinkSlug: args.slug, isPublic: args.isPublic,
     })
     .returning({ id: userAiImagesTable.id });
   return row.id;
 }
 
-describe("POST /api/share-intents — a fact, a meme or an Overhype, by any of the eight ways", () => {
+describe("POST /api/share-intents — a fact, a meme or an AI Image, by any of the eight ways", () => {
   it("records each kind against its own column, for every way", async () => {
     const ownerId = await createUser("Owner");
     const factId = await insertFact("three kinds");
     const memeSlug = `${PREFIX}k3m`;
     const memeId = await insertMeme({ factId, createdById: ownerId, slug: memeSlug });
     // A meme is public unless made private.
-    const overhypeSlug = `${PREFIX}k3o`;
-    const overhypeId = await insertOverhype({ factId, ownerId, slug: overhypeSlug, isPublic: true });
+    const aiImageSlug = `${PREFIX}k3o`;
+    const aiImageId = await insertAiImage({ factId, ownerId, slug: aiImageSlug, isPublic: true });
 
     const sharer = await createUser("EightWays");
     const app = buildTestApp({ kind: "authenticated", userId: sharer }, shareIntentsRouter);
     for (const platform of SHARE_INTENT_PLATFORMS) {
-      for (const [kind, id] of [["meme", memeSlug], ["overhype", overhypeSlug], ["fact", String(factId)]] as const) {
+      for (const [kind, id] of [["meme", memeSlug], ["ai_image", aiImageSlug], ["fact", String(factId)]] as const) {
         const res = await request(app).post("/api/share-intents").send({ kind, id, platform });
         assert.equal(res.status, 204, `${kind} by ${platform}`);
       }
@@ -264,23 +264,23 @@ describe("POST /api/share-intents — a fact, a meme or an Overhype, by any of t
     const rows = await db.select().from(shareIntentsTable).where(eq(shareIntentsTable.userId, sharer));
     const of = (k: string) => rows.filter((r) => r.itemKind === k);
     assert.equal(of("meme").length, SHARE_INTENT_PLATFORMS.length);
-    assert.ok(of("meme").every((r) => r.memeId === memeId && r.overhypeId === null && r.factId === null));
-    assert.ok(of("overhype").every((r) => r.overhypeId === overhypeId && r.memeId === null && r.factId === null));
-    assert.ok(of("fact").every((r) => r.factId === factId && r.memeId === null && r.overhypeId === null));
+    assert.ok(of("meme").every((r) => r.memeId === memeId && r.aiImageId === null && r.factId === null));
+    assert.ok(of("ai_image").every((r) => r.aiImageId === aiImageId && r.memeId === null && r.factId === null));
+    assert.ok(of("fact").every((r) => r.factId === factId && r.memeId === null && r.aiImageId === null));
     assert.deepEqual([...new Set(of("fact").map((r) => r.platform))].sort(), [...SHARE_INTENT_PLATFORMS].sort());
   });
 
-  it("records nothing for an item the sharer may not view: someone else's private Overhype, a missing one, an inactive fact", async () => {
+  it("records nothing for an item the sharer may not view: someone else's private AI Image, a missing one, an inactive fact", async () => {
     const ownerId = await createUser("PrivateOwner");
     const factId = await insertFact("private one");
     const slug = `${PREFIX}k3p`;
-    await insertOverhype({ factId, ownerId, slug, isPublic: false });
+    await insertAiImage({ factId, ownerId, slug, isPublic: false });
     const [inactive] = await db.insert(factsTable).values({ text: `${FACT_TEXT_PREFIX}inactive`, isActive: false }).returning({ id: factsTable.id });
 
     const sharer = await createUser("NotTheOwner");
     const app = buildTestApp({ kind: "authenticated", userId: sharer }, shareIntentsRouter);
-    assert.equal((await request(app).post("/api/share-intents").send({ kind: "overhype", id: slug, platform: "copy_link" })).status, 404);
-    assert.equal((await request(app).post("/api/share-intents").send({ kind: "overhype", id: `${PREFIX}nope`, platform: "copy_link" })).status, 404);
+    assert.equal((await request(app).post("/api/share-intents").send({ kind: "ai_image", id: slug, platform: "copy_link" })).status, 404);
+    assert.equal((await request(app).post("/api/share-intents").send({ kind: "ai_image", id: `${PREFIX}nope`, platform: "copy_link" })).status, 404);
     assert.equal((await request(app).post("/api/share-intents").send({ kind: "fact", id: String(inactive.id), platform: "copy_link" })).status, 404);
     assert.equal((await request(app).post("/api/share-intents").send({ kind: "fact", id: "1e3", platform: "copy_link" })).status, 404);
     const rows = await db.select().from(shareIntentsTable).where(eq(shareIntentsTable.userId, sharer));
@@ -288,7 +288,7 @@ describe("POST /api/share-intents — a fact, a meme or an Overhype, by any of t
 
     // Its owner may.
     const ownerApp = buildTestApp({ kind: "authenticated", userId: ownerId }, shareIntentsRouter);
-    assert.equal((await request(ownerApp).post("/api/share-intents").send({ kind: "overhype", id: slug, platform: "copy_link" })).status, 204);
+    assert.equal((await request(ownerApp).post("/api/share-intents").send({ kind: "ai_image", id: slug, platform: "copy_link" })).status, 204);
   });
 
   it("refuses an unknown kind", async () => {

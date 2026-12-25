@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 
 /**
- * A numbered step on the Overhype page (plan PLAN_OVERHYPE_GUIDANCE.md): the
+ * A numbered step on the AI Image page (plan PLAN_OVERHYPE_GUIDANCE.md): the
  * step's number, its title, and one plain line on what the choice does. The
  * page numbers its visible sections in order, so a hidden section (the
  * interpretations, when a fact offers one) never leaves a gap.

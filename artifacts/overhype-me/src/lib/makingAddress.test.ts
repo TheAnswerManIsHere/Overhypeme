@@ -9,7 +9,7 @@ const signUp = (kind: string) => `/signup?from=${encodeURIComponent(page(kind))}
 
 describe("makingHref", () => {
   it("leads to the making page itself unless the visitor is known to be signed out", () => {
-    for (const signedIn of [true, null]) for (const kind of ["meme", "overhype"] as const) for (const drawable of [true, false, undefined]) {
+    for (const signedIn of [true, null]) for (const kind of ["meme", "ai-image"] as const) for (const drawable of [true, false, undefined]) {
       expect(makingHref({ kind, factId: 7, signedIn, drawable })).toBe(page(kind));
     }
   });
@@ -17,7 +17,7 @@ describe("makingHref", () => {
     for (const drawable of [true, false, undefined]) expect(makingHref({ kind: "meme", factId: 7, signedIn: false, drawable })).toBe(signUp("meme"));
   });
   it("signed out, an Overhype goes to sign-up, and stays with a fact that has nothing to draw", () => {
-    const to = (drawable: boolean) => makingHref({ kind: "overhype", factId: 7, signedIn: false, drawable });
-    expect([to(true), to(false)]).toEqual([signUp("overhype"), page("overhype")]);
+    const to = (drawable: boolean) => makingHref({ kind: "ai-image", factId: 7, signedIn: false, drawable });
+    expect([to(true), to(false)]).toEqual([signUp("ai-image"), page("ai-image")]);
   });
 });

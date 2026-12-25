@@ -6,7 +6,7 @@ import type { FactSummary, ReactionCounts } from "@workspace/api-client-react";
 import { creatorHref } from "@/components/creators/CreatorName";
 import { factsTagsHref } from "@/lib/facts-view";
 
-export const SEARCH_TYPES = ["facts", "creators", "tags", "memes", "overhypes"] as const;
+export const SEARCH_TYPES = ["facts", "creators", "tags", "memes", "ai-images"] as const;
 export type SearchType = (typeof SEARCH_TYPES)[number];
 
 // The wire shapes of `GET /api/search`, mirroring artifacts/api-server/src/lib/globalSearch.ts
@@ -14,7 +14,7 @@ export type SearchType = (typeof SEARCH_TYPES)[number];
 export interface SearchCreator { handle: string; displayName: string | null; avatarUrl: string | null; legendary?: boolean }
 export interface SearchTag { name: string; factCount: number }
 export interface SearchMeme { id: number; permalinkSlug: string; imageUrl: string; factId: number; aspectRatio: string; createdAt: string; reactionCounts: ReactionCounts; reactionTotal: number; madeWithAi?: boolean }
-export interface SearchOverhype { id: number; slug: string; imageUrl: string; factId: number; createdAt: string; reactionCounts: ReactionCounts; reactionTotal: number; maxed?: boolean }
+export interface SearchAiImage { id: number; slug: string; imageUrl: string; factId: number; createdAt: string; reactionCounts: ReactionCounts; reactionTotal: number; maxed?: boolean }
 
 export interface SearchGroup<T> { items: T[]; total: number; next: number | null }
 export interface SearchGroups {
@@ -22,7 +22,7 @@ export interface SearchGroups {
   creators?: SearchGroup<SearchCreator>;
   tags?: SearchGroup<SearchTag>;
   memes?: SearchGroup<SearchMeme>;
-  overhypes?: SearchGroup<SearchOverhype>;
+  "ai-images"?: SearchGroup<SearchAiImage>;
 }
 
 /** Suggestions start at this many characters. */
@@ -30,7 +30,7 @@ export const SUGGEST_MIN_CHARS = 2;
 
 /** Each type's label, as a group's heading and a suggestion's. */
 export const TYPE_LABEL: Record<SearchType, string> = {
-  facts: "Facts", creators: "Creators", tags: "Tags", memes: "Memes", overhypes: "Overhypes",
+  facts: "Facts", creators: "Creators", tags: "Tags", memes: "Memes", "ai-images": "AI Images",
 };
 
 /** A query whose first character is `#` asks about tags only. */
@@ -48,7 +48,7 @@ export type SearchItem =
   | { type: "creators"; item: SearchCreator }
   | { type: "tags"; item: SearchTag }
   | { type: "memes"; item: SearchMeme }
-  | { type: "overhypes"; item: SearchOverhype };
+  | { type: "ai-images"; item: SearchAiImage };
 
 /** One type's rows, tagged with the type. */
 export type SearchRows = { [K in SearchType]: { type: K; items: NonNullable<SearchGroups[K]>["items"] } }[SearchType];
@@ -81,12 +81,12 @@ export async function fetchSearch(q: string, opts: { type?: SearchType | null; l
   return body.groups;
 }
 
-/** Where a match leads: the fact, the creator page, the tag's filtered Facts list, the meme, the Overhype. */
+/** Where a match leads: the fact, the creator page, the tag's filtered Facts list, the meme, the AI Image. */
 export function factHref(f: { id: number }): string { return `/facts/${f.id}`; }
 export function tagResultHref(t: SearchTag): string { return factsTagsHref([t.name]); }
 export function creatorResultHref(c: SearchCreator): string { return creatorHref(c.handle); }
 export function memeHref(m: SearchMeme): string { return `/m/${m.permalinkSlug}`; }
-export function overhypeHref(o: SearchOverhype): string { return `/o/${o.slug}`; }
+export function aiImageHref(o: SearchAiImage): string { return `/i/${o.slug}`; }
 
 /** The results page's address for a query, optionally one type's full list. */
 export function searchHref(q: string, type?: SearchType | null): string {

@@ -149,7 +149,7 @@ export interface MemberPictureCommand {
    */
   isPublic?: boolean;
   /**
-   * Whether the Overhype's marked copy carries "overhype.me" (Q41, plan
+   * Whether the AI Image's marked copy carries "overhype.me" (Q41, plan
    * PLAN_OVERHYPE_WHO_2.md). Omitted means drawn; false needs `remove_watermark`.
    * "Made with AI" is drawn whatever this says.
    */
@@ -215,7 +215,7 @@ async function existingHandle(cmd: MemberPictureCommand): Promise<MemberPictureH
 /** A friend's photo that cannot be used, as the refusal a member reads. */
 const friendPhotoRefusal = (reason: FriendPhotoUnavailableError["reason"]) => reason === "closed"
   ? new MemberPictureError("friend_photo_closed", new FriendPhotoUnavailableError("closed").message, 409)
-  : new MemberPictureError("friend_photo_required", "Upload a photo of them for this Overhype.", 422);
+  : new MemberPictureError("friend_photo_required", "Upload a photo of them for this AI Image.", 422);
 
 /** A members-only look (Phase 17 plan 3, L1, L2) or an outfit (Issue #2281) this member may not use now: a coded 403. */
 const membersOnlyRefusal = (err: MembersOnlyRefusedError) => new MemberPictureError(err.code, err.message, 403);
@@ -561,7 +561,7 @@ export async function analyzeMemberPhoto(userId: string, uploadKey: string, opts
 }> {
   // Every send of a stored photo to an outside service passes here, and none
   // goes without the member's recorded confirmation for that photo (launch
-  // Phase 14, increment 5): an Overhype, its photo check, the background
+  // Phase 14, increment 5): an AI Image, its photo check, the background
   // subject check. A friend's photo is confirmed at its upload like any other.
   if (!(await isPhotoConfirmed(userId, uploadKey))) {
     throw new MemberPictureError("photo_confirmation_required", "Confirm this photo before using it.", 409);

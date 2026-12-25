@@ -61,7 +61,7 @@ operational would be actively harmful.
   safety address (`legal@overhype.me`) and the reachable admins
   (`quarantine.ts`, `ncmec.ts`, `safetyCases.ts`). Launch Phase 14,
   increment 7.
-- A case holds every version its report recorded: a maxed Overhype's, or a
+- A case holds every version its report recorded: a maxed AI Image's, or a
   meme's with a larger file, is the maxed picture and the page picture in one
   case (David, 2026-12-18, Q4: 1; Issue #2029; `reports/handoff.ts`). See
   *A case's files*, below.
@@ -469,12 +469,12 @@ specifics (they live in code beside the logic):
 - **The tick and the permission event**: the wording is versioned in
   `photoConfirmationWording.ts` (`SOMEONE_TICK`, digest-locked); the page
   sends the version it showed and the server refuses any other. Each
-  Someone Else Overhype writes one `someone_permission_events` row (plain
+  Someone Else AI Image writes one `someone_permission_events` row (plain
   ids, no foreign key), kept 3 years by `retention-windows`, which also
   clears the attempt's own copy then; provenance snapshots no longer carry
   consent (migration 0204 stripped existing ones).
 - **Search exclusion**: `memberPictures/searchExclusion.ts` sets
-  `X-Robots-Tag` on a Someone Else Overhype's page data, picture and preview
+  `X-Robots-Tag` on a Someone Else AI Image's page data, picture and preview
   card and on any meme embedding one; the edge worker keeps the origin's
   header, cached copies included.
 

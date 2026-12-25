@@ -54,6 +54,6 @@ describe("the AI Images already drawn of a fact", () => {
     renderSelector([], []);
     await waitFor(() => expect(vi.mocked(fetch).mock.calls.length).toBeGreaterThan(0));
     await new Promise((r) => setTimeout(r, 0));
-    expect(screen.queryByTestId("overhypes-tab")).toBeNull();
+    expect(screen.queryByTestId("ai-images-tab")).toBeNull();
   });
 });

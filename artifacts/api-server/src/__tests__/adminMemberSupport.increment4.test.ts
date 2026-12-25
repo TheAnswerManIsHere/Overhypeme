@@ -76,7 +76,7 @@ async function fact(): Promise<number> {
 const slug = () => randomUUID().replace(/-/g, "").slice(0, 12);
 const past = () => new Date(Date.now() - 86_400_000);
 
-async function overhype(userId: string, factId: number, extra: Partial<typeof userAiImagesTable.$inferInsert> = {}): Promise<string> {
+async function aiImage(userId: string, factId: number, extra: Partial<typeof userAiImagesTable.$inferInsert> = {}): Promise<string> {
   const [r] = await db.insert(userAiImagesTable).values({ userId, factId, gender: "neutral", storagePath: `/objects/${PREFIX}${randomUUID()}.png`, imageType: "member_picture", permalinkSlug: slug(), ...extra } as never).returning({ id: userAiImagesTable.id });
   return String(r!.id);
 }
@@ -160,16 +160,16 @@ describe("Content and safety: the image boundary", () => {
     const other = await member();
     const f = await fact();
 
-    const live = await overhype(id, f);
-    const deleted = await overhype(id, f, { deletedAt: past(), purgeAfter: new Date(Date.now() + 86_400_000) });
-    const restricted = await overhype(id, f);
-    await db.insert(contentRestrictionsTable).values({ targetKind: "overhype", targetKey: restricted, cause: "member_threshold" });
-    const held = await overhype(id, f);
-    await db.insert(contentRestrictionsTable).values({ targetKind: "overhype", targetKey: held, cause: "child_safety" });
-    const preserved = await overhype(id, f);
-    const pr = await report("overhype", preserved, id);
-    await db.insert(preservationClaimsTable).values({ targetKind: "overhype", targetKey: preserved, reportId: pr.id, kind: "copy" } as never);
-    await overhype(other, f); // another member's: never listed
+    const live = await aiImage(id, f);
+    const deleted = await aiImage(id, f, { deletedAt: past(), purgeAfter: new Date(Date.now() + 86_400_000) });
+    const restricted = await aiImage(id, f);
+    await db.insert(contentRestrictionsTable).values({ targetKind: "ai_image", targetKey: restricted, cause: "member_threshold" });
+    const held = await aiImage(id, f);
+    await db.insert(contentRestrictionsTable).values({ targetKind: "ai_image", targetKey: held, cause: "child_safety" });
+    const preserved = await aiImage(id, f);
+    const pr = await report("ai_image", preserved, id);
+    await db.insert(preservationClaimsTable).values({ targetKind: "ai_image", targetKey: preserved, reportId: pr.id, kind: "copy" } as never);
+    await aiImage(other, f); // another member's: never listed
 
     const liveMeme = await meme(id, f);
     const quarantinedMeme = await meme(id, f, { status: "quarantined" });
@@ -186,7 +186,7 @@ describe("Content and safety: the image boundary", () => {
     const pictures = byKey(res.body.pictures.rows);
     assert.equal(res.body.pictures.total, 5, "only their own pictures");
     assert.equal(pictures.get(live)?.state, "live");
-    assert.equal(pictures.get(live)?.imageUrl, `/api/admin/users/${encodeURIComponent(id)}/content/image?kind=overhype&key=${live}`);
+    assert.equal(pictures.get(live)?.imageUrl, `/api/admin/users/${encodeURIComponent(id)}/content/image?kind=ai_image&key=${live}`);
     for (const [key, state] of [[deleted, "deleted"], [restricted, "restricted"], [held, "child_safety"], [preserved, "preserved"]] as const) {
       assert.equal(pictures.get(key)?.state, state, `${state} reads as such`);
       assert.equal(pictures.get(key)?.imageUrl, null, `${state} has no image address`);
@@ -209,31 +209,31 @@ describe("Content and safety: the image boundary", () => {
     assert.ok(addresses.every((a) => a.includes("/api/admin/users/")));
 
     // The image route's own test agrees with the listing, item by item.
-    assert.equal(await itemIsLiveFor(id, "overhype", live), true);
-    for (const key of [deleted, restricted, held, preserved]) assert.equal(await itemIsLiveFor(id, "overhype", key), false);
+    assert.equal(await itemIsLiveFor(id, "ai_image", live), true);
+    for (const key of [deleted, restricted, held, preserved]) assert.equal(await itemIsLiveFor(id, "ai_image", key), false);
     assert.equal(await itemIsLiveFor(id, "meme", quarantinedMeme), false);
     assert.equal(await itemIsLiveFor(id, "photo", matchedUpload), false);
-    assert.equal(await itemIsLiveFor(other, "overhype", live), false, "another member's id never reaches this member's item");
+    assert.equal(await itemIsLiveFor(other, "ai_image", live), false, "another member's id never reaches this member's item");
   });
 
   it("the image route refuses a held item, another member's item and an unknown kind before reading any file", async () => {
     const id = await member();
     const other = await member();
     const f = await fact();
-    const restricted = await overhype(id, f);
-    await db.insert(contentRestrictionsTable).values({ targetKind: "overhype", targetKey: restricted, cause: "report" });
-    const live = await overhype(id, f);
+    const restricted = await aiImage(id, f);
+    await db.insert(contentRestrictionsTable).values({ targetKind: "ai_image", targetKey: restricted, cause: "report" });
+    const live = await aiImage(id, f);
     for (const url of [
-      `/admin/users/${id}/content/image?kind=overhype&key=${restricted}`,
-      `/admin/users/${other}/content/image?kind=overhype&key=${live}`,
+      `/admin/users/${id}/content/image?kind=ai_image&key=${restricted}`,
+      `/admin/users/${other}/content/image?kind=ai_image&key=${live}`,
       `/admin/users/${id}/content/image?kind=fact&key=${live}`,
-      `/admin/users/${id}/content/image?kind=overhype`,
+      `/admin/users/${id}/content/image?kind=ai_image`,
     ]) {
       const res = await asAdmin(request(app).get(url));
       assert.equal(res.status, 404, url);
       assert.equal(res.headers["cache-control"], "private, no-store");
     }
-    const signedOut = await request(app).get(`/admin/users/${id}/content/image?kind=overhype&key=${live}`);
+    const signedOut = await request(app).get(`/admin/users/${id}/content/image?kind=ai_image&key=${live}`);
     assert.ok(signedOut.status === 401 || signedOut.status === 403, `signed out: ${signedOut.status}`);
   });
 });
@@ -246,7 +246,7 @@ describe("Content and safety: attempts, counts and safety records", () => {
     const failedReturned = await attempt(id, f, { error: "engine down", errorCode: "engine_error" });
     const failedKept = await attempt(id, f, { error: "blocked", errorCode: "safety_block" });
     const delivered = await attempt(id, f);
-    await overhype(id, f, { attemptId: delivered } as never);
+    await aiImage(id, f, { attemptId: delivered } as never);
     const [lot] = await db.insert(creditLedgerTable).values({ userId: id, kind: "admin_grant", credits: 5, ref: `${PREFIX}${randomUUID()}`, note: "t", actorLabel: "t" }).returning({ id: creditLedgerTable.id });
     for (const a of [failedReturned, failedKept, inProgress]) await db.insert(creditLedgerTable).values({ userId: id, kind: "picture_spend", credits: -1, ref: `picture:${a}`, lotId: lot!.id });
     await db.insert(creditLedgerTable).values({ userId: id, kind: "picture_return", credits: 1, ref: `picture:${failedReturned}`, lotId: lot!.id });
@@ -330,10 +330,10 @@ describe("report decisions about a member's content reach their History", () => 
   it("a known copy restricted by the system names the copy's owner", async () => {
     const id = await member();
     const f = await fact();
-    const copy = await overhype(id, f);
-    const original = await report("overhype", `${PREFIX}original`, null);
+    const copy = await aiImage(id, f);
+    const original = await report("ai_image", `${PREFIX}original`, null);
     reportIds.push(original.id);
-    await db.transaction((tx) => restrictCopy(tx, original.id, "overhype", copy));
+    await db.transaction((tx) => restrictCopy(tx, original.id, "ai_image", copy));
     const [row] = await db.select().from(adminActionsTable).where(eq(adminActionsTable.subjectMemberId, id));
     assert.equal(row?.action, "known_copy_restricted");
   });

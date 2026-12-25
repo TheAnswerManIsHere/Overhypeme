@@ -32,14 +32,14 @@ function categoryFrom(search: string): string {
 
 /**
  * The message a link opens with (Phase 17 plan 2, D): "Something wrong with this picture?" names the member's own
- * Overhype. Only an address on this site is taken, so a link from elsewhere cannot put words in the box.
+ * AI Image. Only an address on this site is taken, so a link from elsewhere cannot put words in the box.
  */
 export function messageFrom(search: string): string {
   const raw = new URLSearchParams(search).get("link");
   if (!raw || typeof window === "undefined") return "";
   try {
     const url = new URL(raw, window.location.origin);
-    if (url.origin !== window.location.origin || !/^\/o\/[A-Za-z0-9_-]+$/.test(url.pathname)) return "";
+    if (url.origin !== window.location.origin || !/^\/i\/[A-Za-z0-9_-]+$/.test(url.pathname)) return "";
     return `About my AI Image: ${url.origin}${url.pathname}\n\nWhat's wrong with the picture: `;
   } catch {
     return "";

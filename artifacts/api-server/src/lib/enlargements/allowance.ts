@@ -47,6 +47,6 @@ export async function enlargementAllowance(userId: string, executor: Executor = 
   return { per: period.per, limit: CODE_SETTINGS.maxItAllowance.count, used: Number(row?.n ?? 0), periodRef: period.periodRef, renewsAt: period.renewsAt };
 }
 
-/** The allowance as a page reads it (the Overhype's page and a meme's): what is used of what, and when it renews. */
+/** The allowance as a page reads it (the AI Image's page and a meme's): what is used of what, and when it renews. */
 export interface AllowanceView { per: "day" | "month"; limit: number; used: number; renewsAt: string }
 export const allowanceView = (a: EnlargementAllowance): AllowanceView => ({ per: a.per, limit: a.limit, used: a.used, renewsAt: a.renewsAt.toISOString() });

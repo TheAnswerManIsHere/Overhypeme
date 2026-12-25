@@ -240,7 +240,7 @@ traps in [`known-failure-patterns.md`](./known-failure-patterns.md)).
 - **Object ACLs** — `canAccessObjectEntity({ userId, objectFile, READ })` in
   `storage.ts` is the base gate. `userCanReadObject()` layers the legacy
   `upload_image_metadata` owner fallback + ACL heal; `userOwnsAiReferenceImage()`
-  gates an Overhype by its `user_ai_images` owner, and refuses an older AI
+  gates an AI Image by its `user_ai_images` owner, and refuses an older AI
   picture kept only because a meme is made from it (migration 0248). The video IDOR (C2) was a
   `storagePath → getObjectEntityFile` with no ACL; its fix,
   `uploadPrivateImageToFalCdn`, classified the URL form and authorized each by
@@ -248,14 +248,14 @@ traps in [`known-failure-patterns.md`](./known-failure-patterns.md)).
   upload. The helper went with video in launch Phase 4 (ledger
   [`docs/retired/README.md`](../retired/README.md)); the rule — authorize by the
   serving route's policy before re-hosting private bytes — binds any successor.
-- **Meme visibility** — one rule for memes and Overhypes, `memeVisibility.ts`:
+- **Meme visibility** — one rule for memes and AI Images, `memeVisibility.ts`:
   the audience `canViewMeme(meme, req)` = `public OR owner OR admin`, a
   null-creator private item admin-only (fail closed); `itemAccess` adds the
   item's state (a meme not `live` by moderation status is not found to everyone, admins included);
   `publiclyListable` is the rule as SQL for every public listing. Proven
   surface by surface in `__tests__/phase6.privacyRule.test.ts` (launch Phase 6,
   increment 1), which also fails on a route file that reads memes or
-  Overhypes without being listed there.
+  AI Images without being listed there.
   **`isPublic === false` means owner-only/secret** (David's product call, C3 —
   see [`decisions.md`](./decisions.md)). Every slug-resolving surface gates on it
   *before* the `deletedAt` 410 branch, so a deleted private meme is a **404**
@@ -268,14 +268,14 @@ traps in [`known-failure-patterns.md`](./known-failure-patterns.md)).
   (#375, PR #1143), and the fact's public meme listing. (The
   Zazzle export and redirect went with merch in launch Phase 4; ledger
   [`docs/retired/README.md`](../retired/README.md).)
-- **Overhype visibility is meme visibility** (plan
+- **AI Image visibility is meme visibility** (plan
   `docs/plans/PLAN_PHASE7_OVERHYPES.md` §2; Q21: 2). One lookup and one rule,
-  `artifacts/api-server/src/lib/overhypes.ts` (`loadOverhype`, `accessOf`, which calls `itemAccess`):
-  a public Overhype is open to everyone; a live private one to its owner and
-  admins, with `GET /overhypes/:slug` answering anyone else **403
+  `artifacts/api-server/src/lib/aiImages.ts` (`loadOverhype`, `accessOf`, which calls `itemAccess`):
+  a public AI Image is open to everyone; a live private one to its owner and
+  admins, with `GET /ai-images/:slug` answering anyone else **403
   `{ private: true }`** and nothing more, and its image, share copy
-  (`/share-copy/o/:slug/:platform`) and preview card (`/og/o/:slug`) answering
-  404; a deleted or taken-down Overhype, or one on a fact not live, is **404**
+  (`/share-copy/i/:slug/:platform`) and preview card (`/og/i/:slug`) answering
+  404; a deleted or taken-down AI Image, or one on a fact not live, is **404**
   to everyone, owner included. Its image is publicly edge-cached only while
   public; otherwise `no-store`. The owner-only `GET /memes/ai-user/image` is
   unchanged and is never widened for this. Every delivered picture starts

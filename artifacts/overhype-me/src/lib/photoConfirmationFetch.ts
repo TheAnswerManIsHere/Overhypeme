@@ -4,7 +4,7 @@
  */
 import { failureData, failureOf } from "@/lib/failure-copy";
 
-/** The kind of photo the member confirms: their own (or their pet), or someone else's for one Overhype. */
+/** The kind of photo the member confirms: their own (or their pet), or someone else's for one AI Image. */
 export type PhotoConfirmationKind = "photo" | "friend_photo";
 
 /** Asks the member; resolves to the wording version they confirmed, or null when they cancel. */

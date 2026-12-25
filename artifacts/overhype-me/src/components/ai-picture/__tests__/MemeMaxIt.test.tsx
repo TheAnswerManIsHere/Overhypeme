@@ -3,7 +3,7 @@
 // the owner, and an owner without Legendary, sees the button greyed, and a tap opens the Legendary offer (a
 // viewer who already has Legendary reads one line instead: they max only their own memes); the owner gets the
 // confirmation naming what changes, "not needed" with "Max it anyway", the work in progress, "Maxed", and a
-// failed redraw that tries again free. The Overhype page's own control carries the size words too (Q108: 1).
+// failed redraw that tries again free. The AI Image page's own control carries the size words too (Q108: 1).
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { cleanup, render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -16,8 +16,8 @@ vi.mock("../pictureApi", async (orig) => {
 vi.mock("@/hooks/use-toast", () => ({ useToast: () => ({ toast }), toast }));
 
 import { MemeMaxItControl, memeMaxItLocked, type MemeMaxIt } from "../MemeMaxIt";
-import { OverhypeMaxIt, maxItUnavailableLine } from "../OverhypeMaxIt";
-import type { OverhypeMaxIt as MaxIt } from "../pictureApi";
+import { AiImageMaxIt, maxItUnavailableLine } from "../AiImageMaxIt";
+import type { AiImageMaxIt as MaxIt } from "../pictureApi";
 
 const allowance = { per: "month" as const, limit: 20, used: 3, renewsAt: "2027-01-14T00:00:00.000Z" };
 const idle: MemeMaxIt = { maxed: false, mine: true, state: "idle", sourceKind: "photo", failure: null, available: true, reason: null, canOverride: false, entitled: true, allowance };
@@ -75,8 +75,8 @@ describe("the owner's Max it (D8)", () => {
     await waitFor(() => expect(startMemeMaxIt).toHaveBeenCalledWith("m1", expect.any(String), false));
   });
 
-  it("a meme of an Overhype says it maxes the Overhype itself", () => {
-    renderControl({ ...idle, sourceKind: "overhype" });
+  it("a meme of an AI Image says it maxes the AI Image itself", () => {
+    renderControl({ ...idle, sourceKind: "ai_image" });
     fireEvent.click(screen.getByTestId("meme-max-it-open"));
     expect(screen.getByTestId("meme-max-it-confirm").textContent).toContain("which maxes that AI Image itself");
   });
@@ -141,16 +141,16 @@ describe("the owner's Max it (D8)", () => {
   });
 });
 
-describe("the Overhype page's own Max it carries the size rule (Q108: 1)", () => {
-  const overhypeIdle: MaxIt = { run: "none", failure: null, available: false, reason: "not_needed", canOverride: true, entitled: true, allowance };
+describe("the AI Image page's own Max it carries the size rule (Q108: 1)", () => {
+  const aiImageIdle: MaxIt = { run: "none", failure: null, available: false, reason: "not_needed", canOverride: true, entitled: true, allowance };
   it("\"not needed\" with \"Max it anyway\", which presses with the override", async () => {
     startMaxIt.mockResolvedValueOnce({ id: 1, state: "queued" });
     const client = new QueryClient();
-    render(<QueryClientProvider client={client}><OverhypeMaxIt slug="o1" maxIt={overhypeIdle} onDownloadCurrent={vi.fn()} /></QueryClientProvider>);
-    expect(screen.getByTestId("overhype-max-it-unavailable").textContent).toContain("isn't needed");
-    fireEvent.click(screen.getByTestId("overhype-max-it-anyway"));
-    expect(screen.getByTestId("overhype-max-it-confirm").textContent).toContain("already large");
-    fireEvent.click(screen.getByTestId("overhype-max-it-confirm-button"));
+    render(<QueryClientProvider client={client}><AiImageMaxIt slug="o1" maxIt={aiImageIdle} onDownloadCurrent={vi.fn()} /></QueryClientProvider>);
+    expect(screen.getByTestId("ai-image-max-it-unavailable").textContent).toContain("isn't needed");
+    fireEvent.click(screen.getByTestId("ai-image-max-it-anyway"));
+    expect(screen.getByTestId("ai-image-max-it-confirm").textContent).toContain("already large");
+    fireEvent.click(screen.getByTestId("ai-image-max-it-confirm-button"));
     await waitFor(() => expect(startMaxIt).toHaveBeenCalledWith("o1", expect.any(String), true));
   });
   it("no override at 24 MP or more, and too small has its words", () => {

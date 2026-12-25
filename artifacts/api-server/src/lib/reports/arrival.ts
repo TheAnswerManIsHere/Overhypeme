@@ -21,6 +21,6 @@ export async function restrictOnArrival(tx: Executor, aiImageId: number, sha256:
   const [refused] = await tx.select({ reportId: someoneElseRefusedPhotosTable.reportId }).from(someoneElseRefusedPhotosTable)
     .where(eq(someoneElseRefusedPhotosTable.sha256, sha256)).limit(1);
   if (!refused) return false;
-  await placeRestriction(tx, { kind: "overhype", key: aiImageId, cause: "same_photo", reportId: refused.reportId, atAdmission: true });
+  await placeRestriction(tx, { kind: "ai_image", key: aiImageId, cause: "same_photo", reportId: refused.reportId, atAdmission: true });
   return true;
 }

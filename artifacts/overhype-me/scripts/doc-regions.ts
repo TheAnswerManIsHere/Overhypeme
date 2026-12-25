@@ -55,7 +55,7 @@ export const REGIONS: Record<string, RegionSpec> = {
     ],
     requiredIn: [
       { file: "help/hypium-and-membership.md", section: "What does Legendary give me?" },
-      { file: "help/overhypes.md", section: "What does it cost?" },
+      { file: "help/ai-images.md", section: "What does it cost?" },
       { file: "10-payments-and-membership.md", section: "What it does" },
     ],
   },

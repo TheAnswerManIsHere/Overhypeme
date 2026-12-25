@@ -23,11 +23,11 @@ import { StepHeading } from "./StepHeading";
  * look the server says this member may not pick now (`locked`, from the
  * picture options, never derived from the tier) is marked Legendary; choosing
  * it opens the offer naming it and shows its sample to browse, while the
- * selection stays where it was. While the next Overhype is the free one,
+ * selection stays where it was. While the next AI Image is the free one,
  * nothing is locked and the picker says so (`freePictureOpensLooks`).
  */
 
-/** The picker's line while the member's free Overhype opens every look (Q80: 3, the Summary's words). */
+/** The picker's line while the member's free AI Image opens every look (Q80: 3, the Summary's words). */
 export const FREE_LOOKS_LINE = "Your free AI Image can use any look. After that, looks come with Legendary.";
 
 /** The catalogue's no-style row, resolved by the server as the default (`resolveRenderStyle`). */
@@ -39,11 +39,11 @@ interface Props {
   onChange: (id: string | null) => void;
   /** Its number among the page's visible steps. */
   step: number;
-  /** Who the Overhype will show, as the caption names them ("you", "Sam", "your pet"). */
+  /** Who the AI Image will show, as the caption names them ("you", "Sam", "your pet"). */
   who: string;
   /** Looks this member may not pick now, as the server answered (L4). */
   locked?: ReadonlySet<string>;
-  /** The next Overhype is the free one and opens every look: the picker says so. */
+  /** The next AI Image is the free one and opens every look: the picker says so. */
   freePictureOpensLooks?: boolean;
   /** A locked look was chosen: open the offer naming it. */
   onLockedLook?: (look: LookStyle) => void;
@@ -64,7 +64,7 @@ export function StylePicker({ looks, value, onChange, step, who, locked, freePic
   const shownId = isLocked(browsingId) ? browsingId : value;
   const chosen = looks.find((l) => l.id === shownId) ?? null;
   const browsing = shownId !== value;
-  // The look shown is locked: one is browsed, or the selection itself became locked (a free Overhype was made).
+  // The look shown is locked: one is browsed, or the selection itself became locked (a free AI Image was made).
   const lockedShown = chosen && isLocked(chosen.id) ? chosen : null;
   const selectedLabel = looks.find((l) => l.id === value && !isLocked(l.id))?.label ?? "No style";
   const sample = lookPreviewUrl(chosen?.previewImagePath ?? null);

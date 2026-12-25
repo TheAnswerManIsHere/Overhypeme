@@ -26,8 +26,8 @@ describe("UnifiedUpgradeModal", () => {
     expect(screen.getByText(/go legendary to keep your overhypes private/i)).toBeTruthy();
   });
 
-  it("renders the private-overhype headline when context=private-overhype", () => {
-    render(<UnifiedUpgradeModal open onClose={() => {}} context="private-overhype" />);
+  it("renders the private-ai-image headline when context=private-ai-image", () => {
+    render(<UnifiedUpgradeModal open onClose={() => {}} context="private-ai-image" />);
     expect(screen.getByText(/go legendary to make your ai images private again/i)).toBeTruthy();
   });
 
@@ -53,9 +53,9 @@ describe("UnifiedUpgradeModal", () => {
   // The upsell-matches rule (F14, F47, F48): the headline and the first perk name what is being made and unlocked.
   it.each<[UpgradeModalContext, RegExp, RegExp]>([
     ["private-meme", /keep your Overhypes private/i, /^Private Overhypes/],
-    ["private-overhype", /make your AI Images private again/i, /^Private Overhypes, .* AI Images made private again/],
+    ["private-ai-image", /make your AI Images private again/i, /^Private Overhypes, .* AI Images made private again/],
     ["watermark-meme", /Overhypes without the watermark/i, /^No Overhype\.me watermark on your Overhypes and AI Images/],
-    ["watermark-overhype", /Overhypes without the watermark/i, /^No Overhype\.me watermark on your Overhypes and AI Images/],
+    ["watermark-ai-image", /AI Images without the watermark/i, /^No Overhype\.me watermark on your Overhypes and AI Images/],
     ["meme-limit", /save more Overhypes today/i, /^Save up to 200 Overhypes a day$/],
     ["upload-limit", /upload more photos today/i, /^Upload up to 200 photos a day$/],
   ])("%s: the headline and the first perk name what is unlocked", (context, headline, lead) => {

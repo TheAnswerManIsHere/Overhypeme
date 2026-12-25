@@ -8,10 +8,10 @@ import { usersTable } from "./auth";
  * A target is named by (kind, key), never by a foreign key to the content
  * row: reports, restrictions, claims and handling copies outlive the content
  * they name (Q13). The key is the content's own key as text — a meme's id, an
- * Overhype's `user_ai_images.id`, an upload's object path, a fact's id, a
+ * AI Image's `user_ai_images.id`, an upload's object path, a fact's id, a
  * comment's id.
  */
-export const REPORT_TARGET_KINDS = ["meme", "overhype", "photo", "fact", "comment"] as const;
+export const REPORT_TARGET_KINDS = ["meme", "ai_image", "photo", "fact", "comment"] as const;
 export type ReportTargetKind = typeof REPORT_TARGET_KINDS[number];
 
 /** David's seven categories (Q2: 1). */
@@ -73,7 +73,7 @@ export const contentReportsTable = pgTable("content_reports", {
   ownerNotifiedAt: timestamp("owner_notified_at", { withTimezone: true }),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [
-  check("content_reports_target_kind_chk", sql`${t.targetKind} IN ('meme','overhype','photo','fact','comment')`),
+  check("content_reports_target_kind_chk", sql`${t.targetKind} IN ('meme','ai_image','photo','fact','comment')`),
   check("content_reports_category_chk", sql`${t.category} IN ('spam','harassment','sexual_violent','minor','about_me','copyright','other')`),
   check("content_reports_intake_chk", sql`${t.intake} IN ('member','legal')`),
   check("content_reports_status_chk", sql`${t.status} IN ('open','awaiting_handoff','closed')`),
@@ -106,8 +106,8 @@ export interface KnownCopy {
   kind: ReportTargetKind;
   key: string;
   /**
-   * `exact` — the same picture; `embeds` — a meme or Overhype built on it;
-   * `source` — the Someone Else Overhype a reported meme was built on
+   * `exact` — the same picture; `embeds` — a meme or AI Image built on it;
+   * `source` — the Someone Else AI Image a reported meme was built on
    * (increment 4 of PLAN_FRIEND_PHOTO_PROTECTIONS.md).
    */
   why: "exact" | "embeds" | "source";
@@ -140,7 +140,7 @@ export const contentRestrictionsTable = pgTable("content_restrictions", {
   liftedBy: varchar("lifted_by").references(() => usersTable.id, { onDelete: "set null" }),
   liftReason: text("lift_reason"),
 }, (t) => [
-  check("content_restrictions_target_kind_chk", sql`${t.targetKind} IN ('meme','overhype','photo','fact','comment')`),
+  check("content_restrictions_target_kind_chk", sql`${t.targetKind} IN ('meme','ai_image','photo','fact','comment')`),
   check("content_restrictions_cause_chk", sql`${t.cause} IN ('report','member_threshold','known_copy','child_safety','same_photo')`),
   index("idx_content_restrictions_active").on(t.targetKind, t.targetKey).where(sql`lifted_at IS NULL`),
   index("idx_content_restrictions_report_active").on(t.reportId).where(sql`lifted_at IS NULL`),
@@ -185,7 +185,7 @@ export const handlingCopiesTable = pgTable("handling_copies", {
   targetKey: text("target_key").notNull(),
   /** Picture bytes under the restricted prefix, or the text itself. */
   objectPath: text("object_path"),
-  /** The stored file this copy was made from (migration 0239): a maxed Overhype's two versions stay distinct evidence. Null on copies made before it. */
+  /** The stored file this copy was made from (migration 0239): a maxed AI Image's two versions stay distinct evidence. Null on copies made before it. */
   sourcePath: text("source_path"),
   contentType: varchar("content_type", { length: 60 }),
   textContent: text("text_content"),

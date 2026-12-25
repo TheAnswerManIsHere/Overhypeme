@@ -24,7 +24,7 @@ export const GENERATION_PRODUCERS = [
   "eval_render",
   "comparison_cell",
   "engine_workbench",
-  // A member's "Max it" run (migration 0239): an upscale of their finished Overhype.
+  // A member's "Max it" run (migration 0239): an upscale of their finished AI Image.
   "picture_enlargement",
 ] as const;
 export type GenerationProducer = (typeof GENERATION_PRODUCERS)[number];
@@ -131,9 +131,9 @@ export const PROVENANCE_KINDS = [
   "meme_live",
   "preview",
   "download",
-  // An Overhype's marked copy: its engine picture with "Made with AI" and the watermark drawn in (migration 0181).
+  // An AI Image's marked copy: its engine picture with "Made with AI" and the watermark drawn in (migration 0181).
   "ai_marked",
-  // An Overhype's larger original, made by "Max it" from its untouched original (migration 0239).
+  // An AI Image's larger original, made by "Max it" from its untouched original (migration 0239).
   "ai_enlarged",
   // A screen-size copy of a stored picture, chained to its source's record (migration 0241).
   "screen_copy",

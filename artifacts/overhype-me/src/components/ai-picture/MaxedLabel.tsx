@@ -1,5 +1,5 @@
 /**
- * @purpose The "Maxed" label (launch Phase 17, plan 3, M7; Q81 as amended): shown wherever an Overhype "Max it" made a larger version of is presented, its own page and every tile and card, so a viewer knows its full-screen view and download are the sharper, larger one. An interface label only: nothing new is drawn into the picture.
+ * @purpose The "Maxed" label (launch Phase 17, plan 3, M7; Q81 as amended): shown wherever an AI Image "Max it" made a larger version of is presented, its own page and every tile and card, so a viewer knows its full-screen view and download are the sharper, larger one. An interface label only: nothing new is drawn into the picture.
  * @subsystem studio
  */
 import { Expand } from "lucide-react";

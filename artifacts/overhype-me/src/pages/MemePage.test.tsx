@@ -337,18 +337,18 @@ describe("MemePage — what the meme is, who is looking, and the next step", () 
     expect(screen.getByTestId("meme-sign-up").textContent).toMatch(/Free to sign up\. Your first Overhype is on us\./);
   });
 
-  it("the maker of a meme on their own photo: Share, then Overhype it to this fact's Overhype page", async () => {
+  it("the maker of a meme on their own photo: Share, then Overhype it to this fact's AI Image page", async () => {
     user = { id: "creator-9" };
     serve({ ...meme, imageSource: { type: "upload" } });
     renderAt("/m/abc");
     const share = await screen.findByTestId("meme-share");
-    const overhype = screen.getByTestId("meme-overhype-it");
-    expect(share.compareDocumentPosition(overhype) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(overhype.getAttribute("href")).toBe("/facts/42/overhype");
+    const aiImage = screen.getByTestId("meme-overhype-it");
+    expect(share.compareDocumentPosition(aiImage) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(aiImage.getAttribute("href")).toBe("/facts/42/ai-image");
     for (const id of ["meme-download", "meme-visibility", "meme-delete", "meme-what-now"]) expect(screen.getByTestId(id)).toBeTruthy();
   });
 
-  it("the maker of a meme built on an Overhype: Share and no next step", async () => {
+  it("the maker of a meme built on an AI Image: Share and no next step", async () => {
     user = { id: "creator-9" };
     serve({ ...meme, imageSource: { type: "ai_picture", aiImageId: 5 } });
     renderAt("/m/abc");
@@ -368,9 +368,9 @@ describe("MemePage — what the meme is, who is looking, and the next step", () 
   });
 
   it.each([
-    ["signed in", { id: "viewer-1" }, "/facts/42/overhype"],
-    ["signed out", null, `/signup?from=${encodeURIComponent("/facts/42/overhype")}`],
-  ])("a visitor %s on a meme built on an Overhype: Make your own leads to the fact's Overhype page (Q4: 1)", async (_l, who, href) => {
+    ["signed in", { id: "viewer-1" }, "/facts/42/ai-image"],
+    ["signed out", null, `/signup?from=${encodeURIComponent("/facts/42/ai-image")}`],
+  ])("a visitor %s on a meme built on an AI Image: Make your own leads to the fact's AI Image page (Q4: 1)", async (_l, who, href) => {
     user = who;
     role = who ? "registered" : "anonymous";
     serve({ ...meme, imageSource: { type: "ai_picture", aiImageId: 5 } });

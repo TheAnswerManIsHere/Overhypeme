@@ -7,7 +7,7 @@ import { ExampleMark } from "@/components/ai-picture/ExampleMark";
  * The Layout choice (plan docs/plans/PLAN_LAYOUT_STEP.md, #1893): three example
  * tiles at their true proportions and equal area, each one radio, with a
  * radio circle, name and ratio under its picture, and a line under the row
- * that says what the chosen shape is good for. The Overhype page and the meme
+ * that says what the chosen shape is good for. The AI Image page and the meme
  * builder each pass their own three examples and their own fixed line (shown
  * by the caller, above the tiles, and linked here by `descriptionId`).
  *
@@ -72,8 +72,8 @@ function scaled(px: number): string {
 const BASE = `${import.meta.env.BASE_URL ?? "/"}images/layout-examples/`;
 const FILE: Record<AspectRatio, string> = { landscape: "horizontal", square: "square", portrait: "vertical" };
 
-/** One screen's three examples, by file prefix ("overhype" or "meme"). */
-export function layoutExamples(set: "overhype" | "meme"): Record<AspectRatio, string> {
+/** One screen's three examples, by file prefix ("ai-image" or "meme"). */
+export function layoutExamples(set: "ai-image" | "meme"): Record<AspectRatio, string> {
   return {
     landscape: `${BASE}${set}-${FILE.landscape}.webp`,
     square: `${BASE}${set}-${FILE.square}.webp`,

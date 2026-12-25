@@ -35,7 +35,7 @@ const str = (d: Data, k: string): string | null => (typeof d[k] === "string" && 
 const num = (d: Data, k: string): number | null => (typeof d[k] === "number" && Number.isFinite(d[k]) ? (d[k] as number) : null);
 
 /** What a member calls each kind of thing an entry can be about. */
-const NOUN: Record<string, string> = { fact: "fact", meme: "meme", overhype: "Overhype", photo: "photo", comment: "comment" };
+const NOUN: Record<string, string> = { fact: "fact", meme: "meme", ai_image: "AI Image", photo: "photo", comment: "comment" };
 const nounOf = (d: Data, k: string): string => NOUN[str(d, k) ?? ""] ?? "post";
 
 function people(n: number): string {
@@ -117,7 +117,7 @@ export function formatActivity(row: Pick<ActivityFeedEntry, "id" | "actionType" 
     case "comment_on_your_fact":
       return v("New comment", "Someone commented on your fact.", { link: commentLink });
     case "made_from_your_fact":
-      return v("Made from your fact", `Someone made ${str(d, "itemKind") === "overhype" ? "an Overhype" : "a meme"} from your fact.`,
+      return v("Made from your fact", `Someone made ${str(d, "itemKind") === "ai_image" ? "an AI Image" : "a meme"} from your fact.`,
         { link: href ? { href, text: "See it" } : null });
     case "content_hidden":
       return v("Hidden for review", `Your ${noun} is hidden while we review a report about it.`,
@@ -127,16 +127,16 @@ export function formatActivity(row: Pick<ActivityFeedEntry, "id" | "actionType" 
     case "content_restored":
       return v("Back on the site", `Your ${noun} is back on the site.`,
         { link: seeYour(noun) });
-    case "overhype_fact_off":
-      return v("Fact taken off the site", "The fact your Overhype is made from was taken off the site, so only you can see your Overhype now.",
-        { link: seeYour("Overhype") });
-    case "overhype_fact_back":
-      return v("Fact back on the site", "The fact your Overhype is made from is back on the site, so everyone can see your Overhype again.",
-        { link: seeYour("Overhype") });
+    case "ai_image_fact_off":
+      return v("Fact taken off the site", "The fact your AI Image is made from was taken off the site, so only you can see your AI Image now.",
+        { link: seeYour("AI Image") });
+    case "ai_image_fact_back":
+      return v("Fact back on the site", "The fact your AI Image is made from is back on the site, so everyone can see your AI Image again.",
+        { link: seeYour("AI Image") });
     case "credits_arrived": {
       const n = num(d, "credits") ?? 0;
       if (str(d, "lineKind") === "picture_removed_return") {
-        return v(`${HYPIUM} returned`, `We removed your Overhype and returned the ${hy(n)} it cost.`,
+        return v(`${HYPIUM} returned`, `We removed your AI Image and returned the ${hy(n)} it cost.`,
           { link: { href: "/library", text: "Open your Library" } });
       }
       return v(`${HYPIUM} added`, `${hy(n)} added to your balance.`,
@@ -145,10 +145,10 @@ export function formatActivity(row: Pick<ActivityFeedEntry, "id" | "actionType" 
     case "credits_taken_back":
       return v(`${HYPIUM} taken back`, `${hy(num(d, "credits") ?? 0)} taken from your balance.`,
         { details: detail("Why", lineWords(str(d, "lineKind"), creditFacts)), link: MEMBERSHIP_AND_CREDITS });
-    case "overhype_finished":
-      return v("Overhype ready", "Your Overhype is ready.", { link: href ? { href, text: "See your Overhype" } : null });
-    case "overhype_failed":
-      return v("Overhype didn't finish", `Your Overhype couldn't be made, so we returned its ${HYPIUM}.`,
+    case "ai_image_finished":
+      return v("AI Image ready", "Your AI Image is ready.", { link: href ? { href, text: "See your AI Image" } : null });
+    case "ai_image_failed":
+      return v("AI Image didn't finish", `Your AI Image couldn't be made, so we returned its ${HYPIUM}.`,
         { link: factLink && { ...factLink, text: "Try the fact again" } });
     case "membership_started":
     case "membership_renewed":
@@ -170,7 +170,7 @@ export function formatActivity(row: Pick<ActivityFeedEntry, "id" | "actionType" 
 const MEMBERSHIP_WORDS: Record<string, readonly [string, string]> = {
   subscription_activated: ["Subscription started", "Your Legendary subscription started."],
   lifetime_purchase: ["Legendary for Life", "You bought Legendary for Life."],
-  admin_grant: ["Complimentary Legendary", "Overhype gave you complimentary Legendary."],
+  admin_grant: ["Complimentary Legendary", "Overhype.me gave you complimentary Legendary."],
   invoice_paid: ["Subscription renewed", "Your Legendary subscription renewed."],
   subscription_set_to_end: ["Subscription set to end", "Your Legendary subscription is set to end when this billing period is over."],
   subscription_end_undone: ["Subscription continues", "Your Legendary subscription will keep renewing."],

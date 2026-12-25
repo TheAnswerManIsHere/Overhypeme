@@ -718,9 +718,9 @@ other, save that a paid membership invoice will grant credits (increment 5).
   (task `credit_history_fill`): packs as one, periods from the original
   invoice, causes only where the complete refund and dispute records allow
   one; the rest keep the plan-not-known and neutral words (Q9, Q7).
-  An Overhype's line reads "You generated an Overhype" and links to
-  its own page, `/o/:slug`, only when its owner could open that page — the
-  member's own Overhype for that exact attempt, live and of a live fact
+  An AI Image's line reads "You generated an AI Image" and links to
+  its own page, `/i/:slug`, only when its owner could open that page — the
+  member's own AI Image for that exact attempt, live and of a live fact
   (`overhypeOpenableByOwner` in
   `artifacts/api-server/src/lib/memeVisibility.ts`, the SQL form of what
   `itemAccess` answers an owner); otherwise it shows no link and never falls
@@ -755,8 +755,8 @@ other, save that a paid membership invoice will grant credits (increment 5).
 
 - **The monthly redo** (Phase 17 plan 2, section C; increment 3, migration
   0236). A Legendary member, admin-granted and lifetime included (Q64: 2),
-  returns one Overhype delivered in the current *membership month* for 1 Hy;
-  the Overhype stays (Q69: 2). The month runs from `users.legendary_since`,
+  returns one AI Image delivered in the current *membership month* for 1 Hy;
+  the AI Image stays (Q69: 2). The month runs from `users.legendary_since`,
   the start of the uninterrupted Legendary membership (Q66: 2), which only
   `recomputeMembership` writes (`legendarySinceAfter`): kept while Legendary
   holds, grace included; cleared on any loss, a horizon already passed
@@ -774,8 +774,8 @@ other, save that a paid membership invoice will grant credits (increment 5).
   made before this month. A Legendary member with no recorded start (the
   deploy window before 0236's initialisation reached them) has it recorded at
   their first try, so an earlier picture is refused as *before this month*.
-  Routes: `POST /overhypes/:slug/redo` (owner only; 409 `REDO_REFUSED` with
-  the reason and the next date); the owner's `GET /overhypes/:slug` carries
+  Routes: `POST /ai-images/:slug/redo` (owner only; 409 `REDO_REFUSED` with
+  the reason and the next date); the owner's `GET /ai-images/:slug` carries
   `redo`; `GET /users/me/ai-images?imageType=member_picture` carries
   `redoSince` for the Library tile; `GET /stripe/subscription` carries
   `redo` for the Profile. Rule: `artifacts/api-server/src/lib/credits/redo.ts`.
@@ -812,7 +812,7 @@ other, save that a paid membership invoice will grant credits (increment 5).
 - **A broken picture** (section D) is not the redo: one that never arrived is
   returned automatically; one that arrived unusable reaches support through
   "Something wrong with this picture?", which opens the contact form with the
-  bug category and the Overhype's link, and support adds 1 Hy by an admin
+  bug category and the AI Image's link, and support adds 1 Hy by an admin
   adjustment after review.
 
 ## The admin surfaces are entitlements, not fake payments or a tier field
@@ -932,12 +932,12 @@ no `from`, and ends as it always did: a membership on Profile, a pack on Pricing
 - **A bank's own page** is given the price and attempt only. The browser keeps `from` against the
   account and the attempt (`src/lib/purchaseMemory.ts`), so another tab finds it, and nobody else does.
 - **After a verified purchase**, whatever the destination, `useAfterPurchase` counts the upgrade once
-  and reads the account, the balance and the Overhype page's options again before returning.
+  and reads the account, the balance and the AI Image page's options again before returning.
 - **A membership's Hypium** is granted by the paid-invoice webhook alone, before or after the
   confirmation. `GET /stripe/checkout/attempt` answers `hypium: "arrived" | "outstanding"` for a paid
   membership, read from the grant recorded under that purchase's invoice, never from the balance. It is
   absent when nothing is due or the grant could not be read, and the page never takes that as
-  outstanding. While it is outstanding the Overhype page says so and offers nothing more to buy.
+  outstanding. While it is outstanding the AI Image page says so and offers nothing more to buy.
 
 ### What was bought is celebrated there
 

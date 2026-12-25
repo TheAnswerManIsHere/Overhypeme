@@ -1,5 +1,5 @@
 /**
- * @purpose An Overhype read by its permalink (plan docs/plans/PLAN_PHASE7_OVERHYPES.md §2): a member's finished picture (`user_ai_images`, `image_type = 'member_picture'`) with its slug, audience, fact, shape and the name it was drawn with. Who may see it is the meme rule exactly (`itemAccess`, lib/memeVisibility.ts): public to everyone; a private one to its owner and admins. A deleted one is not found; one whose fact is not live is its owner's alone (`retained`) and not found to anyone else. The one lookup the page, image, share-copy and preview routes share.
+ * @purpose An AI Image read by its permalink (plan docs/plans/PLAN_PHASE7_OVERHYPES.md §2): a member's finished picture (`user_ai_images`, `image_type = 'member_picture'`) with its slug, audience, fact, shape and the name it was drawn with. Who may see it is the meme rule exactly (`itemAccess`, lib/memeVisibility.ts): public to everyone; a private one to its owner and admins. A deleted one is not found; one whose fact is not live is its owner's alone (`retained`) and not found to anyone else. The one lookup the page, image, share-copy and preview routes share.
  * @subsystem studio
  */
 import { isSomeoneSubject } from "./imagePrompt/likenessRule";
@@ -9,18 +9,18 @@ import { and, eq, sql, type SQL } from "drizzle-orm";
 import { db } from "@workspace/db";
 import { factsTable, imagePromptAttemptsTable, usersTable, userAiImagesTable } from "@workspace/db/schema";
 import { legendaryMarkOf, liveContent, publicHandleOf } from "./contentVisibility";
-import { itemAccess, overhypeItem } from "./memeVisibility";
+import { itemAccess, aiImageItem } from "./memeVisibility";
 import { renderPersonalized } from "./renderCanonical";
 import { MEMBER_PICTURE_IMAGE_TYPE } from "./memberPictures/settlement";
 import type { ReactionCounts } from "@workspace/db/schema";
 import { servedPathOf } from "./objectAccess";
 
-export type OverhypeShape = "portrait" | "landscape" | "square";
+export type AiImageShape = "portrait" | "landscape" | "square";
 
-/** Where an Overhype's picture is served: the one address every reader builds. */
-export const overhypeImageUrl = (slug: string) => `/api/overhypes/${slug}/image`;
+/** Where an AI Image's picture is served: the one address every reader builds. */
+export const aiImageUrl = (slug: string) => `/api/ai-images/${slug}/image`;
 
-export interface OverhypeRecord {
+export interface AiImageRecord {
   id: number;
   slug: string;
   ownerId: string;
@@ -52,7 +52,7 @@ export interface OverhypeRecord {
   createdAt: Date;
   /** Its five counted reactions' stored counts (migration 0199). */
   reactionCounts: ReactionCounts;
-  shape: OverhypeShape;
+  shape: AiImageShape;
   /** The name and pronouns it was drawn with: its frozen prompt identity. Null when the attempt recorded none. */
   drawnAs: { name: string; pronouns: string | null } | null;
   /** The fact, rendered with the name it was drawn with (else its neutral text). */
@@ -69,17 +69,17 @@ export interface OverhypeRecord {
 }
 
 /** A picture's shape, from the attempt's stored aspect: portrait unless it says landscape or square. */
-export function shapeOf(renderControls: unknown): OverhypeShape {
+export function shapeOf(renderControls: unknown): AiImageShape {
   const a = (renderControls as { aspectRatio?: unknown } | null)?.aspectRatio;
   return a === "landscape" || a === "square" || a === "portrait" ? a : "portrait";
 }
 
 /**
- * Who the Overhype shows: its server-written subject snapshot, in full, where
+ * Who the AI Image shows: its server-written subject snapshot, in full, where
  * it has one (plan PLAN_OVERHYPE_WHO.md, C2); otherwise, for an older picture,
  * its frozen prompt identity. A caption is never read as who was drawn.
  */
-function drawnAsOf(subject: { name?: unknown; pronouns?: unknown } | null, renderControls: unknown): OverhypeRecord["drawnAs"] {
+function drawnAsOf(subject: { name?: unknown; pronouns?: unknown } | null, renderControls: unknown): AiImageRecord["drawnAs"] {
   if (subject && typeof subject.name === "string" && subject.name.trim()) {
     return { name: subject.name, pronouns: typeof subject.pronouns === "string" ? subject.pronouns : null };
   }
@@ -88,21 +88,21 @@ function drawnAsOf(subject: { name?: unknown; pronouns?: unknown } | null, rende
   return { name: id.name, pronouns: typeof id.pronouns === "string" ? id.pronouns : null };
 }
 
-/** The Overhype with this slug, whatever its state, or null when no member picture has it. */
-export function loadOverhype(slug: string): Promise<OverhypeRecord | null> {
-  return loadOverhypeWhere(eq(userAiImagesTable.permalinkSlug, slug));
+/** The AI Image with this slug, whatever its state, or null when no member picture has it. */
+export function loadAiImage(slug: string): Promise<AiImageRecord | null> {
+  return loadAiImageWhere(eq(userAiImagesTable.permalinkSlug, slug));
 }
 
-/** The Overhype with this row id (a meme's source, PLAN_PHASE17_MEME_MAXIT.md D2), as `loadOverhype` reads one. */
-export function loadOverhypeById(id: number): Promise<OverhypeRecord | null> {
-  return loadOverhypeWhere(eq(userAiImagesTable.id, id));
+/** The AI Image with this row id (a meme's source, PLAN_PHASE17_MEME_MAXIT.md D2), as `loadAiImage` reads one. */
+export function loadAiImageById(id: number): Promise<AiImageRecord | null> {
+  return loadAiImageWhere(eq(userAiImagesTable.id, id));
 }
 
-async function loadOverhypeWhere(which: SQL): Promise<OverhypeRecord | null> {
+async function loadAiImageWhere(which: SQL): Promise<AiImageRecord | null> {
   const a = userAiImagesTable;
   const [row] = await db
     .select({
-      id: a.id, slug: a.permalinkSlug, ownerId: a.userId, isPublic: a.isPublic, isLive: liveContent(a), restricted: rowRestricted("overhype"),
+      id: a.id, slug: a.permalinkSlug, ownerId: a.userId, isPublic: a.isPublic, isLive: liveContent(a), restricted: rowRestricted("ai_image"),
       factId: a.factId, storagePath: a.storagePath, markedPath: a.markedPath, createdAt: a.createdAt, reactionCounts: a.reactionCounts,
       factOff: factOffSql(), factTemplate: factsTable.text, factCanonical: factsTable.canonicalText,
       renderControls: imagePromptAttemptsTable.renderControls,
@@ -135,7 +135,7 @@ async function loadOverhypeWhere(which: SQL): Promise<OverhypeRecord | null> {
 }
 
 /**
- * What the caller may know of an Overhype:
+ * What the caller may know of an AI Image:
  *   - `viewable` — public, or private and the caller is its owner or an admin;
  *   - `retained` — its fact is off the site and the caller is its owner (Phase 17 plan 1, Amendment 1):
  *                  the page, its picture (never into a shared cache) and the download, and nothing that
@@ -143,22 +143,22 @@ async function loadOverhypeWhere(which: SQL): Promise<OverhypeRecord | null> {
  *   - `private`  — live and private, and the caller may not see it: only that it is private;
  *   - `not_found` — missing, deleted, or its fact not live (to everyone but its owner).
  */
-export type OverhypeAccess =
-  | { status: "viewable"; overhype: OverhypeRecord }
-  | { status: "retained"; overhype: OverhypeRecord }
+export type AiImageAccess =
+  | { status: "viewable"; aiImage: AiImageRecord }
+  | { status: "retained"; aiImage: AiImageRecord }
   | { status: "private" }
   | { status: "not_found" };
 
-export function accessOf(overhype: OverhypeRecord | null, req: Request): OverhypeAccess {
-  // The shared rule; an Overhype's surfaces answer "removed" as not found.
-  const access = itemAccess(overhype && overhypeItem(overhype), req);
-  if (access === "viewable") return { status: "viewable", overhype: overhype! };
-  if (access === "retained") return { status: "retained", overhype: overhype! };
+export function accessOf(aiImage: AiImageRecord | null, req: Request): AiImageAccess {
+  // The shared rule; an AI Image's surfaces answer "removed" as not found.
+  const access = itemAccess(aiImage && aiImageItem(aiImage), req);
+  if (access === "viewable") return { status: "viewable", aiImage: aiImage! };
+  if (access === "retained") return { status: "retained", aiImage: aiImage! };
   return { status: access === "private" ? "private" : "not_found" };
 }
 
-/** The Overhype a route's `:slug` names, as the caller may know it. */
-export async function overhypeForRequest(slugParam: unknown, req: Request): Promise<OverhypeAccess> {
+/** The AI Image a route's `:slug` names, as the caller may know it. */
+export async function aiImageForRequest(slugParam: unknown, req: Request): Promise<AiImageAccess> {
   const slug = String(slugParam ?? "").trim();
-  return accessOf(slug ? await loadOverhype(slug) : null, req);
+  return accessOf(slug ? await loadAiImage(slug) : null, req);
 }

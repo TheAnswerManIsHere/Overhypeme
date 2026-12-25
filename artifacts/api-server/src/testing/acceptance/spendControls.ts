@@ -5,7 +5,7 @@
  * test one, any vendor credential and any production boot.
  *
  * The specs never plant spending in a table they would have to know: a member
- * checks a real photo, draws a real Overhype or presses Max it, and this says
+ * checks a real photo, draws a real AI Image or presses Max it, and this says
  * what the AI answered and what that call cost. The cost then travels the
  * product's own recording path, so a spec proves the figure the product keeps.
  *

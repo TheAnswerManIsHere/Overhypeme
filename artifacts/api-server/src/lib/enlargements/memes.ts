@@ -100,8 +100,8 @@ function eligibleRedrawsSql(scope: SQL, owed: boolean | "manual"): SQL {
     FROM picture_enlargements e
     JOIN user_ai_images ON user_ai_images.id = e.image_id
     JOIN memes ON memes.image_source->>'aiImageId' = e.image_id::text AND memes.image_source->>'type' = 'ai_picture'
-    WHERE e.state = 'done' AND e.source_kind = 'overhype' AND memes.created_by_id = e.user_id
-      AND ${liveContent(userAiImagesTable)} AND NOT ${rowRestricted("overhype")} AND ${memeOk}
+    WHERE e.state = 'done' AND e.source_kind = 'ai_image' AND memes.created_by_id = e.user_id
+      AND ${liveContent(userAiImagesTable)} AND NOT ${rowRestricted("ai_image")} AND ${memeOk}
     UNION ALL
     SELECT memes.id, e.id
     FROM picture_enlargements e
@@ -271,7 +271,7 @@ async function redraw(row: MemeEnlargement): Promise<HandlerResult> {
   const bake = await bakeRecordOf(meme.slug);
   if (!bake) return endFailed(row.id, MEME_ENLARGEMENT_FAILURES.noRecord, "The meme's own record could not be found, so it cannot be redrawn.");
 
-  // The source's enlarged original (D5): an Overhype run's larger unmarked original, or a photo run's one file.
+  // The source's enlarged original (D5): an AI Image run's larger unmarked original, or a photo run's one file.
   const source = await readStoredOrMissing(storage, run.enlargedPath);
   if (source === "missing") return endFailed(row.id, MEME_ENLARGEMENT_FAILURES.gone, "The larger picture this meme is made from is gone.");
   if (!source) return retry("the larger picture could not be read now");

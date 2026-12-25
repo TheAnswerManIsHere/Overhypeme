@@ -7,14 +7,14 @@
  * it is opened.
  */
 export const MEMBER_TIP_IDS = [
+  "ai-images#can-i-return-an-ai-image-im-not-happy-with",
+  "ai-images#what-is-max-it",
+  "ai-images#who-can-see-my-ai-image",
+  "ai-images#why-do-i-have-to-tick-a-permission-box",
   "getting-started#what-is-my-handle",
   "hypium-and-membership#what-is-hypium",
   "making-memes#what-is-the-watermark",
   "making-memes#who-can-see-my-overhype",
-  "overhypes#can-i-return-an-ai-image-im-not-happy-with",
-  "overhypes#what-is-max-it",
-  "overhypes#who-can-see-my-ai-image",
-  "overhypes#why-do-i-have-to-tick-a-permission-box",
   "submitting-facts#what-does-preview-check"
 ] as const;
 

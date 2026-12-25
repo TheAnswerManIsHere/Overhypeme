@@ -78,7 +78,7 @@ const AdminReels = lazy(() => import("@/pages/admin/reels"));
 const AdminHelp = lazy(() => import("@/pages/admin/help"));
 const ActivityFeed = lazy(() => import("@/pages/ActivityFeed"));
 const MemePage = lazy(() => import("@/pages/MemePage"));
-const OverhypePage = lazy(() => import("@/pages/OverhypePage"));
+const AiImagePage = lazy(() => import("@/pages/AiImagePage"));
 const Pricing = lazy(() => import("@/pages/Pricing"));
 const Login = lazy(() => import("@/pages/Login"));
 const SignInConnect = lazy(() => import("@/pages/SignInConnect"));
@@ -342,7 +342,7 @@ function Router() {
         <Route path={/^\/(?:top-facts|hall-of-fame)\/?$/}><Redirect to="/goat" replace /></Route>
         <Route path="/activity" component={ActivityFeed} />
         <Route path="/m/:slug" component={MemePage} />
-        <Route path="/o/:slug" component={OverhypePage} />
+        <Route path="/i/:slug" component={AiImagePage} />
         {/* A creator page, /@handle (launch Phase 6, increment 5): a pattern, since "@:handle" is not a parameter to wouter. */}
         <Route path={/^\/@(?<handle>[A-Za-z0-9_.]{1,20})\/?$/} component={CreatorPage} />
         <Route path="/pricing" component={Pricing} />

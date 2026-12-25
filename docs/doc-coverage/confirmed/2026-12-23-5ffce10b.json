@@ -1,26 +1,26 @@
 {
   "sections": {
-    "help/overhypes.md#Can I Overhype a friend or my pet?": {
+    "help/ai-images.md#Can I Overhype a friend or my pet?": {
       "sources": {
         "artifacts/overhype-me/src/components/ai-picture/AiPictureFlow.tsx": "03aed5c263c44f7a2f7ea6f9e5d240cb128682c3c8524ffa2b7b5e358c230ba0"
       }
     },
-    "help/overhypes.md#How do I make an Overhype?": {
+    "help/ai-images.md#How do I make an Overhype?": {
       "sources": {
         "artifacts/overhype-me/src/components/ai-picture/AiPictureFlow.tsx": "03aed5c263c44f7a2f7ea6f9e5d240cb128682c3c8524ffa2b7b5e358c230ba0"
       }
     },
-    "help/overhypes.md#What does it cost?": {
+    "help/ai-images.md#What does it cost?": {
       "sources": {
         "artifacts/overhype-me/src/components/ai-picture/AiPictureFlow.tsx": "03aed5c263c44f7a2f7ea6f9e5d240cb128682c3c8524ffa2b7b5e358c230ba0"
       }
     },
-    "help/overhypes.md#Why do I have to tick a permission box?": {
+    "help/ai-images.md#Why do I have to tick a permission box?": {
       "sources": {
         "artifacts/overhype-me/src/components/ai-picture/AiPictureFlow.tsx": "03aed5c263c44f7a2f7ea6f9e5d240cb128682c3c8524ffa2b7b5e358c230ba0"
       }
     },
-    "help/overhypes.md#_intro": {
+    "help/ai-images.md#_intro": {
       "sources": {
         "artifacts/overhype-me/src/components/ai-picture/AiPictureFlow.tsx": "03aed5c263c44f7a2f7ea6f9e5d240cb128682c3c8524ffa2b7b5e358c230ba0"
       }

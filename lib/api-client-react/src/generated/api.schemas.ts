@@ -181,7 +181,7 @@ export const ItemUnavailableReason = {
 } as const;
 
 /**
- * A fact, meme or Overhype that was publicly available and no longer is (Phase 17, increment 2), from its
+ * A fact, meme or AI Image that was publicly available and no longer is (Phase 17, increment 2), from its
  * item status record. Answered only for an item that was public immediately before it was first hidden;
  * anything else answers as one that never existed. The client words it; `error` is never shown.
  */
@@ -325,7 +325,7 @@ export interface ExampleFaceMask {
   labelColor?: string;
 }
 
-export interface OverhypeExample {
+export interface AiImageExample {
   gagId: number;
   /**
    * The gag's reviewed one-line description, personalization tokens unrendered; null while it has none.
@@ -340,10 +340,10 @@ export interface OverhypeExample {
 
 export type FactDetail = FactSummary & {
   links?: ExternalLink[];
-  /** Whether the fact offers at least one gag a member can make an Overhype of (plan PLAN_PHASE7_OVERHYPES.md §5). Public, so a signed-out visitor sees "Overhype me" too. */
-  canOverhype?: boolean;
+  /** Whether the fact offers at least one gag a member can make an AI Image of (plan PLAN_PHASE7_OVERHYPES.md §5). Public, so a signed-out visitor sees "Overhype me" too. */
+  canDrawAiImage?: boolean;
   /** What each offered gag looks like drawn (Launch Phase 7, increment 3, "Examples in public"). One entry per offered gag that has its male example, default gag first. Public; never a meme background. */
-  overhypeExamples?: OverhypeExample[];
+  aiImageExamples?: AiImageExample[];
 };
 
 export interface FactListResponse {
@@ -440,9 +440,9 @@ export interface FactHeroPicture {
   shape: FactHeroPictureShape;
   /** For a gag example, where a moderator placed the "your face here" cut-out (Issue */
   faceMask?: ExampleFaceMask | null;
-  /** For the member's own Overhype, whether "Max it" made a larger version (Phase 17 plan 3, M7); absent otherwise. */
+  /** For the member's own AI Image, whether "Max it" made a larger version (Phase 17 plan 3, M7); absent otherwise. */
   maxed?: boolean;
-  /** For the member's own Overhype, what its full-screen view opens; the larger version once it is maxed, else the same as imageUrl. Absent otherwise. */
+  /** For the member's own AI Image, what its full-screen view opens; the larger version once it is maxed, else the same as imageUrl. Absent otherwise. */
   fullImageUrl?: string;
 }
 
@@ -519,7 +519,7 @@ export type ReactionTargetType =
 export const ReactionTargetType = {
   fact: "fact",
   meme: "meme",
-  overhype: "overhype",
+  ai_image: "ai_image",
   comment: "comment",
 } as const;
 

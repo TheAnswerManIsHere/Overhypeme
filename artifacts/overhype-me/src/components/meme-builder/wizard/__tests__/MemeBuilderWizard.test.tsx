@@ -127,7 +127,7 @@ describe("MemeBuilderWizard", () => {
     expect(screen.getAllByRole("slider").length).toBeGreaterThanOrEqual(4);
     expect(screen.queryByRole("button", { name: /adjust the text/i })).toBeNull();
     expect(screen.getByRole("button", { name: /advanced options/i }).getAttribute("aria-expanded")).toBe("false");
-    for (const asked of ["picture-source-photo", "caption-who-me", "meme-layout", "aspect-square", "overhypes-tab"]) expect(screen.queryByTestId(asked), asked).toBeNull();
+    for (const asked of ["picture-source-photo", "caption-who-me", "meme-layout", "aspect-square", "ai-images-tab"]) expect(screen.queryByTestId(asked), asked).toBeNull();
     expect(screen.queryByRole("button", { name: "Upload new" })).toBeNull();
   });
 
@@ -399,12 +399,12 @@ describe("MemeBuilderWizard", () => {
       aiImages = [{ id: 7, storagePath: "/objects/pic-7", permalinkSlug: "pic-7" }];
       renderWizard();
       await screen.findByRole("radio", { name: /own photo/i }, S2);
-      expect(screen.queryByTestId("overhypes-tab")).toBeNull();
+      expect(screen.queryByTestId("ai-images-tab")).toBeNull();
       cleanup();
       aiImages = [];
       renderWizard({ drawable: false });
       await screen.findByTestId("picture-source-not-ready", {}, S2);
-      expect(screen.queryByTestId("overhypes-tab")).toBeNull();
+      expect(screen.queryByTestId("ai-images-tab")).toBeNull();
     });
 
     // #724: the create request carries the visitor's name and pronouns, so it
@@ -529,7 +529,7 @@ describe("MemeBuilderWizard", () => {
       expect(within(await screen.findByTestId("unified-upgrade-modal")).getByRole("heading").textContent).toMatch(/save more Overhypes today/);
     });
 
-    // Launch Phase 6, increment 3 (Q15: "just like with the Overhype"): the
+    // Launch Phase 6, increment 3 (Q15: "just like with the AI Image"): the
     // caption's name is the account's by default, or someone else's.
     describe("whose name the caption carries", () => {
       it("a signed-in builder opens on Me, and saves the account's name and pronouns", async () => {

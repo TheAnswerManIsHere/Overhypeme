@@ -1,5 +1,5 @@
 /**
- * @purpose The "Max it" job (Phase 17 plan 3, M3-M5, M8, M9; PLAN_PHASE17_MEME_MAXIT.md D1, D3, D4, D7): enlarges a member's Overhype from its stored unmarked original, or a member's uploaded photo from its stored file, as the meme renderer draws it, by the pinned recipe (SeedVR2, then Bria when SeedVR2 refuses the picture, Q91: 1, only within Bria's input limits) to the output fixed for the run (at most 36 MP); checks the result (the planned size and ratio up to the upscaler's own rounding, the ceiling, and the output check every new picture passes); stores, for an Overhype, the larger original and a larger marked copy, and for a photo its one larger private original, each with its own provenance record chained to its source's; and publishes them with the run's `done` in one step while the worker owns its job and the source is still eligible. Every submission is recorded before it is sent and found again by its run, so a restart collects it and never pays twice; anything else ends the run failed, its place given back and its unpublished files queued for deletion.
+ * @purpose The "Max it" job (Phase 17 plan 3, M3-M5, M8, M9; PLAN_PHASE17_MEME_MAXIT.md D1, D3, D4, D7): enlarges a member's AI Image from its stored unmarked original, or a member's uploaded photo from its stored file, as the meme renderer draws it, by the pinned recipe (SeedVR2, then Bria when SeedVR2 refuses the picture, Q91: 1, only within Bria's input limits) to the output fixed for the run (at most 36 MP); checks the result (the planned size and ratio up to the upscaler's own rounding, the ceiling, and the output check every new picture passes); stores, for an AI Image, the larger original and a larger marked copy, and for a photo its one larger private original, each with its own provenance record chained to its source's; and publishes them with the run's `done` in one step while the worker owns its job and the source is still eligible. Every submission is recorded before it is sent and found again by its run, so a restart collects it and never pays twice; anything else ends the run failed, its place given back and its unpublished files queued for deletion.
  * @subsystem visual-pipeline
  */
 import sharp from "sharp";
@@ -79,11 +79,11 @@ async function collectableRequest(runId: number, endpoint: string): Promise<Reco
 
 /** What the run enlarges, read while it is still its owner's, live and not restricted. */
 type Source =
-  | { kind: "overhype"; imageId: number; userId: string; factId: number; attemptId: number | null; storagePath: string; watermark: boolean }
+  | { kind: "ai_image"; imageId: number; userId: string; factId: number; attemptId: number | null; storagePath: string; watermark: boolean }
   | { kind: "photo"; userId: string; storagePath: string };
 
-/** The run's Overhype, while it is still its owner's, live, not restricted and carrying a marked copy. */
-async function readOverhypeSource(imageId: number | null): Promise<Source | null> {
+/** The run's AI Image, while it is still its owner's, live, not restricted and carrying a marked copy. */
+async function readAiImageSource(imageId: number | null): Promise<Source | null> {
   if (imageId == null) return null;
   const a = userAiImagesTable;
   const [row] = await db.select({
@@ -91,11 +91,11 @@ async function readOverhypeSource(imageId: number | null): Promise<Source | null
     memberWatermark: imagePromptAttemptsTable.memberWatermark,
   }).from(a)
     .leftJoin(imagePromptAttemptsTable, eq(imagePromptAttemptsTable.id, a.attemptId))
-    .where(and(eq(a.id, imageId), liveContent(a), sql`NOT ${rowRestricted("overhype")}`, sql`NOT (${purgeDue(a)})`))
+    .where(and(eq(a.id, imageId), liveContent(a), sql`NOT ${rowRestricted("ai_image")}`, sql`NOT (${purgeDue(a)})`))
     .limit(1);
   if (!row || !row.markedPath) return null;
   return {
-    kind: "overhype", imageId: row.id, userId: row.userId, factId: row.factId, attemptId: row.attemptId ?? null, storagePath: row.storagePath,
+    kind: "ai_image", imageId: row.id, userId: row.userId, factId: row.factId, attemptId: row.attemptId ?? null, storagePath: row.storagePath,
     // The marks frozen when the picture was made (Q41): the larger copy carries the same ones.
     watermark: row.memberWatermark !== false,
   };
@@ -114,11 +114,11 @@ async function readPhotoSource(photoPath: string | null, executor: Executor = db
 }
 
 function readSource(run: PictureEnlargement): Promise<Source | null> {
-  return run.sourceKind === "photo" ? readPhotoSource(run.photoPath) : readOverhypeSource(run.imageId);
+  return run.sourceKind === "photo" ? readPhotoSource(run.photoPath) : readAiImageSource(run.imageId);
 }
 
 /** How the run's failure words name its source. */
-const sourceNoun = (run: PictureEnlargement) => (run.sourceKind === "photo" ? "photo" : "Overhype");
+const sourceNoun = (run: PictureEnlargement) => (run.sourceKind === "photo" ? "photo" : "AI Image");
 
 /** The source original's own provenance record, which the larger original names as its source (M4). */
 async function provenanceIdOf(objectPath: string): Promise<number | null> {
@@ -152,7 +152,7 @@ export const enlargementHandler: JobHandler = {
       return endFailed(runId, ENLARGEMENT_FAILURES.pictureGone, `This ${noun} is no longer available to max.`);
     }
 
-    // The stored original, at full size (M4, D4): an Overhype's unmarked original, or the photo itself
+    // The stored original, at full size (M4, D4): an AI Image's unmarked original, or the photo itself
     // (never a reference copy). A friend's photo is never read. A file verifiably gone ends the run; one
     // unreadable now is retried.
     const stored = await readStoredOrMissing(storage, source.storagePath);
@@ -186,7 +186,7 @@ export const enlargementHandler: JobHandler = {
       copyUrl ??= await uploadRecordedCopy(
         original, src.mime, ENLARGEMENT_UPLOAD_LIFECYCLE,
         {
-          kind: source.kind === "photo" ? "member_photo" : "overhype", userId: run.userId, uploadObjectPath: source.storagePath,
+          kind: source.kind === "photo" ? "member_photo" : "ai_image", userId: run.userId, uploadObjectPath: source.storagePath,
           enlargementId: runId, holdMs: ENLARGEMENT_COPY_HOLD_MS,
         },
         await nonLiveReferenceUpload({ expiresIn: ENLARGEMENT_UPLOAD_LIFECYCLE }),
@@ -204,8 +204,8 @@ export const enlargementHandler: JobHandler = {
     // A refusal by SeedVR2 is kept on the run the moment it arrives, and a Bria request on the run means
     // the same: a retry goes straight to Bria, collecting what it already paid for (Q91: 1).
     let fellBack = run.recipe?.fellBack === true || await hasRequest(runId, BRIA_ENDPOINT);
-    const attemptId = source.kind === "overhype" ? source.attemptId : null;
-    const factId = source.kind === "overhype" ? source.factId : null;
+    const attemptId = source.kind === "ai_image" ? source.attemptId : null;
+    const factId = source.kind === "ai_image" ? source.factId : null;
     try {
       // Bria only within its published input limits (D3): outside them a SeedVR2 refusal ends the run.
       if (fellBack && !briaAccepts(sourceSize)) {
@@ -296,12 +296,12 @@ export const enlargementHandler: JobHandler = {
       // replaces (D4): no ACL is written, so only the server reads it.
       const stamp = Date.now();
       const ext = format.ext;
-      const base = source.kind === "overhype"
+      const base = source.kind === "ai_image"
         ? `ai-bg-v2/${source.factId}/${source.attemptId ?? "x"}-maxed-${runId}-${stamp}`
         : `photo-maxed/${runId}-${stamp}`;
       const subPathFor = (e: string) => `${base}.${e}`;
       const plannedOriginal = `/objects/${subPathFor(ext)}`;
-      const plannedMarked = source.kind === "overhype" ? `/objects/${base}-marked.jpg` : null;
+      const plannedMarked = source.kind === "ai_image" ? `/objects/${base}-marked.jpg` : null;
       const plannedPaths = [plannedOriginal, plannedMarked].filter((p): p is string => p != null);
       const reserved = await fencedTransaction(db, async (tx) => {
         const [prior] = await tx.select({ a: t.enlargedPath, b: t.enlargedMarkedPath }).from(t).where(eq(t.id, runId)).for("update");
@@ -324,7 +324,7 @@ export const enlargementHandler: JobHandler = {
       // finishAndStore stores exactly the path it records, from the same `subPathFor` the names above came
       // from, so the files are the ones the run names.
       try {
-        // Its own record, its sha256 and a chain to its source's record (M4, D7): an Overhype's
+        // Its own record, its sha256 and a chain to its source's record (M4, D7): an AI Image's
         // original, or the uploaded photo's own record.
         const sourceProvenanceId = await provenanceIdOf(source.storagePath);
         const originalId = newProvenanceId();
@@ -338,9 +338,9 @@ export const enlargementHandler: JobHandler = {
             factId,
             snapshot: { enlargement: { runId, source: { kind: source.kind, path: source.storagePath, size: sourceSize }, endpoint: usedEndpoint, factor, fellBack, output: got } },
           }),
-          // An Overhype's larger marked copy: the same marks, scaled with the picture, the AI mark, the metadata
+          // An AI Image's larger marked copy: the same marks, scaled with the picture, the AI mark, the metadata
           // and the invisible watermark, chained to the larger original (M4). Nothing new is drawn into it.
-          ...(source.kind === "overhype" ? [storeMarkedCopy({
+          ...(source.kind === "ai_image" ? [storeMarkedCopy({
             store: storage, original: enlarged, sourceProvenanceId: originalId, originalSubPath: subPathFor,
             watermark: source.watermark, actor, attemptId: attemptId ?? 0, factId: source.factId,
           })] : []),
@@ -358,10 +358,10 @@ export const enlargementHandler: JobHandler = {
       const published = await fencedTransaction(db, async (tx) => {
         await holdBoundaryShared(tx);
         let still: boolean;
-        if (source.kind === "overhype") {
+        if (source.kind === "ai_image") {
           const a = userAiImagesTable;
           const [row] = await tx.select({ id: a.id }).from(a)
-            .where(and(eq(a.id, source.imageId), eq(a.userId, run.userId), liveContent(a), sql`NOT ${rowRestricted("overhype")}`, sql`NOT (${purgeDue(a)})`))
+            .where(and(eq(a.id, source.imageId), eq(a.userId, run.userId), liveContent(a), sql`NOT ${rowRestricted("ai_image")}`, sql`NOT (${purgeDue(a)})`))
             .for("update").limit(1);
           still = Boolean(row);
         } else {

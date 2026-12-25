@@ -13,7 +13,7 @@ const post = vi.hoisted(() => vi.fn());
 const user = { id: "u1", displayName: "Me", eligibility: "eligible" };
 const auth = { isAuthenticated: true, isLoading: false, user, accountId: "u1", role: "legendary", entitlements: {}, can: () => true };
 vi.mock("@workspace/replit-auth-web", () => ({ useAuth: () => auth }));
-const factOf = (id: number) => ({ id, text: `Fact ${id}`, hashtags: [], commentCount: 0, canOverhype: true }) as unknown as FactSummary;
+const factOf = (id: number) => ({ id, text: `Fact ${id}`, hashtags: [], commentCount: 0, canDrawAiImage: true }) as unknown as FactSummary;
 vi.mock("@workspace/api-client-react", async (orig) => ({
   ...(await orig<object>()),
   useGetFact: (id: number) => ({ data: factOf(id), isLoading: false, error: null }),

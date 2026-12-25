@@ -6,7 +6,7 @@ import { LEGAL_SLUGS } from "@/generated/legal";
 
 /** A member help page's slug: `docs/manual/help/<slug>.md`, shown at `/help/<slug>`. */
 export type MemberHelpSlug =
-  | "home" | "getting-started" | "finding-facts" | "facts" | "making-memes" | "overhypes"
+  | "home" | "getting-started" | "finding-facts" | "facts" | "making-memes" | "ai-images"
   | "submitting-facts" | "your-profile" | "hypium-and-membership" | "signing-in" | "invites"
   | "account-status" | "contacting-us" | "reporting" | "privacy-and-terms";
 
@@ -23,7 +23,7 @@ const BY_ROOT: Record<string, MemberHelpSlug> = {
   library: "finding-facts",
   activity: "finding-facts",
   m: "making-memes",
-  o: "overhypes",
+  i: "ai-images",
   submit: "submitting-facts",
   profile: "your-profile",
   pricing: "hypium-and-membership",
@@ -46,8 +46,8 @@ const BY_ROOT: Record<string, MemberHelpSlug> = {
 /** The fact page's own sub-surfaces (`/facts/:id/:sub?`). */
 const FACT_SUBS: Record<string, MemberHelpSlug> = {
   meme: "making-memes",
-  overhype: "overhypes",
-  picture: "overhypes",
+  "ai-image": "ai-images",
+  picture: "ai-images",
 };
 
 /** A path's segments, without its query or fragment. */

@@ -243,7 +243,7 @@ export async function spendOnAPhotoCheck(page: Page, usd: number): Promise<void>
 
 /** Open the Overhype page and choose a new photo; the caller says what should follow. */
 export async function chooseNewPhoto(page: Page): Promise<void> {
-  await page.goto(`/facts/${FACT_ID}/overhype`);
+  await page.goto(`/facts/${FACT_ID}/ai-image`);
   await page.getByRole("button", { name: "Upload new" }).click();
   await page.locator('input[type="file"]').first().setInputFiles({ name: "me.jpg", mimeType: "image/jpeg", buffer: newPhoto() });
   await confirmPhoto(page);
@@ -265,28 +265,28 @@ export async function startDrawing(page: Page): Promise<void> {
 }
 
 /** Draw an AI Image of a new photo, which goes on to the caption step (PLAN_ONE_BUILDER.md), and open its own page. */
-export async function makeOverhype(page: Page): Promise<void> {
+export async function makeAiImage(page: Page): Promise<void> {
   await chooseNewPhoto(page);
-  const drawn = page.waitForRequest(/\/api\/overhypes\/[^/?]+$/, { timeout: 60_000 });
+  const drawn = page.waitForRequest(/\/api\/ai-images\/[^/?]+$/, { timeout: 60_000 });
   await startDrawing(page);
   await page.getByTestId("ai-picture-continue").click({ timeout: 25_000 });
   await expect(page).toHaveURL(/\/facts\/\d+\/meme(\?|$)/, SOON);
   // Within the app, as a tile opens it: a page load would drop the answers a test reads later.
-  await page.evaluate((to) => history.pushState(null, "", to), `/o/${new URL((await drawn).url()).pathname.split("/").at(-1)}`);
-  await expect(page.getByTestId("overhype-image")).toBeVisible();
+  await page.evaluate((to) => history.pushState(null, "", to), `/i/${new URL((await drawn).url()).pathname.split("/").at(-1)}`);
+  await expect(page.getByTestId("ai-image-image")).toBeVisible();
 }
 
 /** Press Max it on the Overhype page that is open. */
 export async function maxIt(page: Page): Promise<void> {
-  await page.getByTestId("overhype-max-it-open").click(SOON);
+  await page.getByTestId("ai-image-max-it-open").click(SOON);
   await page.getByRole("dialog").getByRole("button", { name: /max it/i }).click(SOON);
 }
 
 /** Try Max it on the open Overhype page: press it where it is offered, since a refusal may already stand in its place. */
 export async function tryMaxIt(page: Page): Promise<void> {
   await page.reload();
-  await expect(page.getByTestId("overhype-max-it")).toBeVisible(SOON);
-  const open = page.getByTestId("overhype-max-it-open");
+  await expect(page.getByTestId("ai-image-max-it")).toBeVisible(SOON);
+  const open = page.getByTestId("ai-image-max-it-open");
   if ((await open.count()) && (await open.isEnabled())) await maxIt(page);
 }
 

@@ -155,7 +155,7 @@ describe("heat: credit once per person, item and kind", () => {
     assert.ok(Math.abs(Number(row!.h) - 4) < 1e-3, `heat ${row!.h} is 1 + 3`);
   });
 
-  it("making is once per person per fact, across memes and Overhypes (Q10)", async () => {
+  it("making is once per person per fact, across memes and AI Images (Q10)", async () => {
     const m = await member();
     const f = await fact();
     const credited = [];

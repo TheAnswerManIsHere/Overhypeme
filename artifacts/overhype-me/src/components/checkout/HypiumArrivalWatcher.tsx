@@ -1,5 +1,5 @@
 /**
- * @purpose While a new membership's Hypium is on its way, asks until that purchase's own grant has arrived, then reads the balance and the Overhype page's cost again, so the page becomes ready by itself wherever the member is.
+ * @purpose While a new membership's Hypium is on its way, asks until that purchase's own grant has arrived, then reads the balance and the AI Image page's cost again, so the page becomes ready by itself wherever the member is.
  * @subsystem membership
  */
 import { useEffect } from "react";

@@ -1,11 +1,11 @@
 /**
- * @purpose The redo (launch Phase 17, plan 2, increment 3, section C; PLAN_PHASE17_HYPIUM_PRICES.md; David's Q64: 2, Q66: 2, Q69: 2): once each membership month a Legendary member returns one of their Overhypes and gets 1 Hy back. The one home of its eligibility rule, its membership month, and its grant, which the ledger's one writer rule admits here as a lot of its own.
+ * @purpose The redo (launch Phase 17, plan 2, increment 3, section C; PLAN_PHASE17_HYPIUM_PRICES.md; David's Q64: 2, Q66: 2, Q69: 2): once each membership month a Legendary member returns one of their AI Images and gets 1 Hy back. The one home of its eligibility rule, its membership month, and its grant, which the ledger's one writer rule admits here as a lot of its own.
  * @subsystem membership
  *
  * The allowance is the ledger: a redo is one `redo_grant` row whose ref names
  * the member's membership month, so `(kind, ref, lot)` makes a second redo in
  * the month, a double click or a concurrent request a no-op (migration 0236).
- * The returned Overhype stays as it is, links and all (Q69: 2): the grant is
+ * The returned AI Image stays as it is, links and all (Q69: 2): the grant is
  * the whole of the return, and the picture's own spend is never touched.
  *
  * The month follows the start of the member's uninterrupted Legendary
@@ -152,7 +152,7 @@ function decide(picture: PictureRow | null, userId: string, allowance: RedoAllow
 }
 
 /**
- * Whether `userId` may return this Overhype now, and the allowance beside it.
+ * Whether `userId` may return this AI Image now, and the allowance beside it.
  * The picture must be theirs, delivered and not deleted, and delivered within
  * their current membership month; they must be Legendary, not suspended, and
  * not have used this month's redo. Any balance qualifies, a negative one too.

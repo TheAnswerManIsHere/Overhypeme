@@ -31,7 +31,7 @@ import { renderPersonalized } from "../lib/renderCanonical";
 import { getSiteBaseUrl } from "../lib/siteUrl";
 import { itemAccess, memeItem } from "../lib/memeVisibility";
 import { liveContent } from "../lib/contentVisibility";
-import { overhypeForRequest } from "../lib/overhypes";
+import { aiImageForRequest } from "../lib/aiImages";
 import { ogDimensions } from "../lib/pictureCopies/serve";
 import { logger } from "../lib/logger";
 import { storedMemePath } from "../lib/pictureCopies/memeFile";
@@ -64,7 +64,7 @@ interface OgShellInput {
   redirectTo: string;
   /** When true, omits the meta-refresh so the page can be inspected in a browser. */
   noRedirect?: boolean;
-  /** A Someone Else Overhype, or a meme embedding one: not for search engines (plan PLAN_FRIEND_PHOTO_PROTECTIONS.md, intent 7). */
+  /** A Someone Else AI Image, or a meme embedding one: not for search engines (plan PLAN_FRIEND_PHOTO_PROTECTIONS.md, intent 7). */
   noIndex?: boolean;
 }
 
@@ -291,25 +291,25 @@ router.get("/og/m/:slug", async (req: Request, res: Response) => {
 });
 
 /**
- * An Overhype's preview card (plan PLAN_PHASE7_OVERHYPES.md §2), for the
- * crawler the worker routes `/o/:slug` to. Only a public, live Overhype gets
+ * An AI Image's preview card (plan PLAN_PHASE7_OVERHYPES.md §2), for the
+ * crawler the worker routes `/i/:slug` to. Only a public, live AI Image gets
  * a rich card; anything else gets the generic not-found card, no-store, the
  * same whether it is private, deleted or missing (crawlers are anonymous).
  */
-router.get("/og/o/:slug", async (req: Request, res: Response) => {
+router.get("/og/i/:slug", async (req: Request, res: Response) => {
   res.setHeader("Content-Type", "text/html; charset=utf-8");
   const slug = String(req.params["slug"] ?? "").trim();
   const noRedirect = req.query["noredirect"] === "1";
   const baseUrl = getSiteBaseUrl();
-  const canonicalUrl = `${baseUrl}/o/${slug}`;
-  const access = await overhypeForRequest(slug, req);
-  if (access.status !== "viewable" || !access.overhype.isPublic) {
+  const canonicalUrl = `${baseUrl}/i/${slug}`;
+  const access = await aiImageForRequest(slug, req);
+  if (access.status !== "viewable" || !access.aiImage.isPublic) {
     setNoStore(res);
     res.status(404).send(renderOgShell(notFoundCard(baseUrl, canonicalUrl, noRedirect)));
     return;
   }
-  const o = access.overhype;
-  const image = await ogImage(o.servedPath, `${baseUrl}/api/overhypes/${o.slug}/image`, aspectRatioToDims(o.shape));
+  const o = access.aiImage;
+  const image = await ogImage(o.servedPath, `${baseUrl}/api/ai-images/${o.slug}/image`, aspectRatioToDims(o.shape));
   if (image.cacheable) setPublicCache(res, CACHE.OG_SHELL);
   else setNoStore(res);
   if (o.someone) setNoIndex(res);
@@ -323,9 +323,9 @@ router.get("/og/o/:slug", async (req: Request, res: Response) => {
     imageUrl: image.url,
     imageWidth: image.width,
     imageHeight: image.height,
-    imageAlt: factLine ? `Made with AI: ${factLine}` : `An Overhype made with AI on ${SITE_NAME}`,
+    imageAlt: factLine ? `Made with AI: ${factLine}` : `An AI Image made with AI on ${SITE_NAME}`,
     canonicalUrl,
-    redirectTo: `/o/${o.slug}`,
+    redirectTo: `/i/${o.slug}`,
     noRedirect,
     noIndex: o.someone,
   }));
@@ -354,7 +354,7 @@ function parseFactId(raw: unknown): number | null {
  * `cutoutPictureFor`). An example with no placement yet gets the site card.
  *
  * The picture is addressed under `/api/og/` (launch Phase 17, increment 7):
- * on overhype.me only `/api/og/*` and the meme and Overhype image paths go
+ * on overhype.me only `/api/og/*` and the meme and AI Image image paths go
  * through the worker that strips Google's cookie, and this server issues no
  * CSRF cookie on `/api/og/*`. A picture answered with a cookie is one a link
  * preview may refuse to show (app.ts, PUBLIC_ASSET_PATH_PATTERNS).
@@ -467,7 +467,7 @@ router.get("/og/creators/:handle", async (req: Request, res: Response) => {
   const path = `/@${creator.handle}`;
   const name = creator.displayName?.trim() || `@${creator.handle}`;
   const counted = (n: number, word: string) => (n ? `${n} ${word}${n === 1 ? "" : "s"}` : null);
-  const parts = [counted(creator.counts.memes, "meme"), counted(creator.counts.overhypes, "Overhype"), counted(creator.counts.facts, "fact")].filter(Boolean);
+  const parts = [counted(creator.counts.memes, "meme"), counted(creator.counts["ai-images"], "AI Image"), counted(creator.counts.facts, "fact")].filter(Boolean);
   res.status(200).send(renderOgShell({
     title: `${name} (@${creator.handle}) · ${SITE_NAME}`,
     description: parts.length ? `${parts.join(" · ")} · ${SITE_TAGLINE}` : SITE_TAGLINE,

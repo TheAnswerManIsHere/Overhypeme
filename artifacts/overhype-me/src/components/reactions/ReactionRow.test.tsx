@@ -33,7 +33,7 @@ vi.mock("@/hooks/use-identity-gate", () => ({ useAskBeforeSignedIn: () => (_href
 vi.mock("@/hooks/use-read-only", () => ({ useReadOnly: () => false }));
 const toast = vi.fn();
 vi.mock("@/hooks/use-toast", () => ({ useToast: () => ({ toast }) }));
-vi.mock("@/components/ai-picture/pictureApi", () => ({ pictureKeys: { overhype: (slug: string) => ["overhypes", slug] } }));
+vi.mock("@/components/ai-picture/pictureApi", () => ({ pictureKeys: { aiImage: (slug: string) => ["ai-images", slug] } }));
 
 import { ReactionRow, applyReactions, nextSet, EMPTY_COUNTS, syncAfterReaction } from "./ReactionRow";
 
@@ -220,10 +220,10 @@ describe("ReactionRow on the viewer's own item", () => {
 describe("syncAfterReaction", () => {
   const keys = [
     ["/api/facts", { sort: "top" }], ["/api/facts/5"], ["/api/facts/5/related"], ["/api/facts/5/comments", { sort: "top" }],
-    ["/api/users/me"], ["my-liked", "/api/users/me/liked"], ["my-liked", "/api/users/me/liked?q=moon"], ["listFactMemes", 5, "community", "top"], ["meme-page", "abc"], ["profile-my-memes"], ["overhypes", "o1"],
+    ["/api/users/me"], ["my-liked", "/api/users/me/liked"], ["my-liked", "/api/users/me/liked?q=moon"], ["listFactMemes", 5, "community", "top"], ["meme-page", "abc"], ["profile-my-memes"], ["ai-images", "o1"],
     ["something-else"],
   ];
-  const refreshed = (type: "fact" | "meme" | "comment" | "overhype") => {
+  const refreshed = (type: "fact" | "meme" | "comment" | "ai_image") => {
     const c = new QueryClient();
     for (const k of keys) c.setQueryData(k, { x: 1 });
     syncAfterReaction(c, type, 5);
@@ -235,6 +235,6 @@ describe("syncAfterReaction", () => {
     expect(refreshed("fact")).toEqual(["/api/facts", "/api/facts/5", "/api/facts/5/related", "/api/users/me", "my-liked", "my-liked"]);
     expect(refreshed("comment")).toEqual(["/api/facts/5/comments"]);
     expect(refreshed("meme")).toEqual(["listFactMemes", "meme-page", "profile-my-memes"]);
-    expect(refreshed("overhype")).toEqual(["overhypes"]);
+    expect(refreshed("ai_image")).toEqual(["ai-images"]);
   });
 });

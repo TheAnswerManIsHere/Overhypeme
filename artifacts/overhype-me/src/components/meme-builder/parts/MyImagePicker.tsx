@@ -8,7 +8,7 @@ import { useAutoSelectDefault } from "../hooks/useAutoSelectDefault";
 import { SelfUploadZone } from "./SelfUploadZone";
 import type { MyImageSource } from "../types";
 import { BusyLabel } from "@/components/ui/BusyLabel";
-import { USABLE_PHOTOS_LINE, isOfferedForOverhype } from "@/lib/usablePhotos";
+import { USABLE_PHOTOS_LINE, isOfferedForAiImage } from "@/lib/usablePhotos";
 import { useReadOn } from "@/hooks/use-read-on";
 import { sizedPictureUrl } from "@/lib/pictureSize";
 import { Scroller } from "@/components/ui/Scroller";
@@ -32,7 +32,7 @@ interface Props {
    */
   forSomeoneElse?: { uploadSlot: ReactNode };
   /**
-   * For an Overhype (walk item W13; lib/usablePhotos.ts): only photos that can
+   * For an AI Image (walk item W13; lib/usablePhotos.ts): only photos that can
    * be used are listed, and one line says what a photo needs. `refused` holds
    * the photos whose check answered "unusable" while the page was open, newer
    * than the list. Plain memes leave it off and list every photo.
@@ -60,7 +60,7 @@ export function MyImagePicker({ selected, onSelect, onAutoSelect, onUploadStart,
   const [tab, setTab] = useState<Tab>(() => (hideTabs?.includes("library") ? "upload" : initialTab ?? "library"));
   const [reloadKey, setReloadKey] = useState(0);
   const isDesktop = useDesktopModality();
-  // Each opening of My photos for an Overhype is a fresh choice: with nothing chosen, the first photo is picked again.
+  // Each opening of My photos for an AI Image is a fresh choice: with nothing chosen, the first photo is picked again.
   const [visit, setVisit] = useState(0);
   const openTab = (next: Tab) => {
     if (next === tab) return;
@@ -72,9 +72,9 @@ export function MyImagePicker({ selected, onSelect, onAutoSelect, onUploadStart,
   };
 
   const allLibrary = useMyImages({ enabled: tab === "library", reloadKey });
-  // The profile photo (Someone Else) and, for an Overhype, every photo that cannot be used are filtered before display and before any default pick.
+  // The profile photo (Someone Else) and, for an AI Image, every photo that cannot be used are filtered before display and before any default pick.
   const candidates = forSomeoneElse ? allLibrary.rows.filter((r) => !r.isProfile) : allLibrary.rows;
-  const library = { ...allLibrary, rows: forAi ? candidates.filter((r) => isOfferedForOverhype(r) && !forAi.refused.has(r.objectPath)) : candidates };
+  const library = { ...allLibrary, rows: forAi ? candidates.filter((r) => isOfferedForAiImage(r) && !forAi.refused.has(r.objectPath)) : candidates };
   const leftOut = candidates.length - library.rows.length;
 
   const { readingOn, showMore } = useReadOn({ ...library, listed: library.rows.length, enabled: !!forAi && tab === "library" && !library.isLoading && !library.isError });
@@ -129,7 +129,7 @@ export function MyImagePicker({ selected, onSelect, onAutoSelect, onUploadStart,
           }))}
           isSelected={isSelectedObject}
           onSelect={(objectPath) => { letUploadGo(photoFor); onSelect({ kind: "library", objectPath }); }}
-          emptyText={library.hasMore ? "Some of your photos didn't load." : leftOut > 0 ? "None of your photos can be used for an Overhype. Upload one that can." : forSomeoneElse ? "No stored photos to use yet. Upload one of them instead." : <VoiceLine k="builderNoPhotos" />}
+          emptyText={library.hasMore ? "Some of your photos didn't load." : leftOut > 0 ? "None of your photos can be used for an AI Image. Upload one that can." : forSomeoneElse ? "No stored photos to use yet. Upload one of them instead." : <VoiceLine k="builderNoPhotos" />}
         />
       )}
       {tab === "library" && library.hasMore && (

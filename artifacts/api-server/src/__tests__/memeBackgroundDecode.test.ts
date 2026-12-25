@@ -1,5 +1,5 @@
 /**
- * @purpose Proves a meme's background is drawn even when the renderer's own image decoder refuses a file that is a valid image (#1357): an Overhype drawn by GPT Image carries a C2PA `caBX` manifest that @napi-rs/canvas rejects ("Invalid SVG image") though sharp reads it. The decoder's first answer is kept whenever it succeeds, so an uploaded photo is decoded exactly as before; only a refusal goes through sharp's re-encode of the same pixels; bytes nothing can read still fail with the decoder's own error.
+ * @purpose Proves a meme's background is drawn even when the renderer's own image decoder refuses a file that is a valid image (#1357): an AI Image drawn by GPT Image carries a C2PA `caBX` manifest that @napi-rs/canvas rejects ("Invalid SVG image") though sharp reads it. The decoder's first answer is kept whenever it succeeds, so an uploaded photo is decoded exactly as before; only a refusal goes through sharp's re-encode of the same pixels; bytes nothing can read still fail with the decoder's own error.
  * @subsystem studio
  */
 import { test } from "node:test";
@@ -15,7 +15,7 @@ function photo(width: number, height: number): Buffer {
   return c.toBuffer("image/png");
 }
 
-/** A decoder that refuses exactly the bytes it is told to, as canvas refuses the real Overhype file. */
+/** A decoder that refuses exactly the bytes it is told to, as canvas refuses the real AI Image file. */
 function refusing(bad: Buffer) {
   const calls: Buffer[] = [];
   const decode = async (data: string | Buffer) => {

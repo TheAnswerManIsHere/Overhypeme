@@ -1,5 +1,5 @@
 /**
- * @purpose Proves increment 6b of the Activity feed (launch Phase 17, plan 1; plan docs/plans/PLAN_PHASE17_UX_POLISH.md, *Increment 6* and Amendment 1, D): an owner is told when their public fact, meme or Overhype is hidden for review, removed, or back on the site, and when an Overhype's fact is taken off the site and put back — once per occurrence, with "back" only when the item is visible again under its page's own rule (overlapping holds tell nothing early), and nothing for a private item, the owner's own delete or restore, or a child-safety matter.
+ * @purpose Proves increment 6b of the Activity feed (launch Phase 17, plan 1; plan docs/plans/PLAN_PHASE17_UX_POLISH.md, *Increment 6* and Amendment 1, D): an owner is told when their public fact, meme or AI Image is hidden for review, removed, or back on the site, and when an AI Image's fact is taken off the site and put back — once per occurrence, with "back" only when the item is visible again under its page's own rule (overlapping holds tell nothing early), and nothing for a private item, the owner's own delete or restore, or a child-safety matter.
  * @subsystem community
  */
 import { describe, it, before, after } from "node:test";
@@ -26,7 +26,7 @@ const PREFIX = "t-p17status-";
 const factIds: number[] = [];
 const reportIds: number[] = [];
 const memeIds: number[] = [];
-const overhypeIds: number[] = [];
+const aiImageIds: number[] = [];
 let admin = "";
 
 async function user(name: string, isAdmin = false): Promise<string> {
@@ -56,7 +56,7 @@ async function newMeme(owner: string, factId: number, isPublic = true): Promise<
   return { id: m!.id, slug };
 }
 
-async function newOverhype(owner: string, factId: number, isPublic = true): Promise<{ id: number; slug: string }> {
+async function newAiImage(owner: string, factId: number, isPublic = true): Promise<{ id: number; slug: string }> {
   const [att] = await db.insert(imagePromptAttemptsTable).values({
     factId, userId: owner, generationMode: "i2i", subjectRenderMode: "human_identity_i2i", targetEngine: "test",
     sourceImageAnalysis: {}, identityPolicy: {}, renderControls: {}, factEnrichmentSnapshot: {}, archetypeStrategyVersion: "test",
@@ -66,11 +66,11 @@ async function newOverhype(owner: string, factId: number, isPublic = true): Prom
   const [img] = await db.insert(userAiImagesTable).values({
     userId: owner, factId, gender: "neutral", storagePath: `/objects/${slug}.png`, imageType: "member_picture", attemptId: att!.id, permalinkSlug: slug, isPublic,
   } as never).returning({ id: userAiImagesTable.id });
-  overhypeIds.push(img!.id);
+  aiImageIds.push(img!.id);
   return { id: img!.id, slug };
 }
 
-async function openReport(kind: "meme" | "fact" | "overhype", key: number, category: string): Promise<number> {
+async function openReport(kind: "meme" | "fact" | "ai_image", key: number, category: string): Promise<number> {
   const [r] = await db.insert(contentReportsTable).values({
     targetKind: kind, targetKey: String(key), targetSnapshot: { existed: true } as never, category, intimate: false,
     intake: "member", status: "open", reporterEmail: "r@test.local", addressHash: `addr-${randomUUID()}`,
@@ -99,14 +99,14 @@ before(async () => {
 
 after(async () => {
   await db.delete(activityFeedTable).where(like(activityFeedTable.userId, `${PREFIX}%`));
-  for (const [kind, ids] of [["meme", memeIds], ["overhype", overhypeIds], ["fact", factIds]] as const) {
+  for (const [kind, ids] of [["meme", memeIds], ["ai_image", aiImageIds], ["fact", factIds]] as const) {
     if (!ids.length) continue;
     await db.delete(contentRestrictionsTable).where(and(eq(contentRestrictionsTable.targetKind, kind), inArray(contentRestrictionsTable.targetKey, ids.map(String))));
     await db.delete(itemStatusRecordsTable).where(and(eq(itemStatusRecordsTable.itemKind, kind), inArray(itemStatusRecordsTable.itemKey, ids.map(String))));
   }
   if (reportIds.length) await db.delete(contentReportsTable).where(inArray(contentReportsTable.id, reportIds));
   await db.delete(memesTable).where(like(memesTable.createdById, `${PREFIX}%`));
-  if (overhypeIds.length) await db.delete(userAiImagesTable).where(inArray(userAiImagesTable.id, overhypeIds));
+  if (aiImageIds.length) await db.delete(userAiImagesTable).where(inArray(userAiImagesTable.id, aiImageIds));
   await db.delete(imagePromptAttemptsTable).where(like(imagePromptAttemptsTable.userId, `${PREFIX}%`));
   if (factIds.length) await db.delete(factsTable).where(inArray(factsTable.id, factIds));
   await db.delete(usersTable).where(like(usersTable.id, `${PREFIX}%`));
@@ -180,102 +180,102 @@ describe("Activity: hidden, removed, back on the site (Phase 17, increment 6b)",
     assert.deepEqual(await kinds(owner), []);
   });
 
-  it("a fact taken off and put back: its public Overhype's owner is told each time; a private, deleted or held one is not", async () => {
+  it("a fact taken off and put back: its public AI Image's owner is told each time; a private, deleted or held one is not", async () => {
     const submitter = await user("Submitter");
     const owner = await user("Owner");
     const f = await newFact(submitter);
-    const pub = await newOverhype(owner, f);
-    await newOverhype(owner, f, false);
-    const gone = await newOverhype(owner, f);
+    const pub = await newAiImage(owner, f);
+    await newAiImage(owner, f, false);
+    const gone = await newAiImage(owner, f);
     await db.update(userAiImagesTable).set({ deletedAt: new Date(), purgeAfter: new Date(Date.now() + 86_400_000) }).where(eq(userAiImagesTable.id, gone.id));
-    const held = await newOverhype(owner, f);
-    const r = await openReport("overhype", held.id, "spam");
-    await placeRestriction(db, { kind: "overhype", key: held.id, cause: "report", reportId: r });
+    const held = await newAiImage(owner, f);
+    const r = await openReport("ai_image", held.id, "spam");
+    await placeRestriction(db, { kind: "ai_image", key: held.id, cause: "report", reportId: r });
     assert.deepEqual(await kinds(owner), ["content_hidden"], "the held one's own hiding");
 
     assert.equal((await deactivateFact(f, admin)).kind, "done");
     let e = await told(owner);
-    assert.deepEqual(e.map((x) => [x.kind, x.itemId]), [["content_hidden", held.id], ["overhype_fact_off", pub.id]]);
+    assert.deepEqual(e.map((x) => [x.kind, x.itemId]), [["content_hidden", held.id], ["ai_image_fact_off", pub.id]]);
     assert.deepEqual(await kinds(submitter), ["content_removed"], "the fact's submitter: their fact was removed");
 
     await putBack(f);
     e = await told(owner);
-    assert.deepEqual(e.map((x) => [x.kind, x.itemId]).slice(2), [["overhype_fact_back", pub.id]], "the held one stays hidden and is not called public");
+    assert.deepEqual(e.map((x) => [x.kind, x.itemId]).slice(2), [["ai_image_fact_back", pub.id]], "the held one stays hidden and is not called public");
     assert.deepEqual(await kinds(submitter), ["content_removed", "content_restored"]);
 
     // A second cycle is a second pair of occurrences.
     await deactivateFact(f, admin);
     await putBack(f);
-    assert.deepEqual((await told(owner)).map((x) => x.kind).slice(3), ["overhype_fact_off", "overhype_fact_back"]);
+    assert.deepEqual((await told(owner)).map((x) => x.kind).slice(3), ["ai_image_fact_off", "ai_image_fact_back"]);
   });
 
-  it("a fact held by a report: its submitter is told it is hidden; its Overhypes' owners that the fact is off", async () => {
+  it("a fact held by a report: its submitter is told it is hidden; its AI Images' owners that the fact is off", async () => {
     const submitter = await user("Submitter");
     const owner = await user("Owner");
     const f = await newFact(submitter);
-    const pub = await newOverhype(owner, f);
+    const pub = await newAiImage(owner, f);
     const r = await openReport("fact", f, "harassment");
     await placeRestriction(db, { kind: "fact", key: f, cause: "report", reportId: r });
     assert.deepEqual(await kinds(submitter), ["content_hidden"]);
-    assert.deepEqual((await told(owner)).map((x) => [x.kind, x.itemId]), [["overhype_fact_off", pub.id]]);
+    assert.deepEqual((await told(owner)).map((x) => [x.kind, x.itemId]), [["ai_image_fact_off", pub.id]]);
     await dismissReport(r, admin, null);
     assert.deepEqual(await kinds(submitter), ["content_hidden", "content_restored"]);
-    assert.deepEqual(await kinds(owner), ["overhype_fact_off", "overhype_fact_back"]);
+    assert.deepEqual(await kinds(owner), ["ai_image_fact_off", "ai_image_fact_back"]);
   });
 });
 
 describe("Activity: a fact's child-safety matter and a picture decided after its fact went off (6b, round 1)", () => {
-  it("a fact held for a report about a minor: nobody with an Overhype on it is told, its submitter included, through confirmation, dismissal and a takedown", async () => {
+  it("a fact held for a report about a minor: nobody with an AI Image on it is told, its submitter included, through confirmation, dismissal and a takedown", async () => {
     const submitter = await user("Submitter");
     const other = await user("Other owner");
     const f = await newFact(submitter);
-    await newOverhype(submitter, f);
-    const theirs = await newOverhype(other, f);
+    await newAiImage(submitter, f);
+    const theirs = await newAiImage(other, f);
     const r = await openReport("fact", f, "minor");
     await placeRestriction(db, { kind: "fact", key: f, cause: "report", reportId: r });
-    assert.deepEqual(await kinds(submitter), [], "the submitter: not through their fact, nor through their own Overhype on it");
+    assert.deepEqual(await kinds(submitter), [], "the submitter: not through their fact, nor through their own AI Image on it");
     assert.deepEqual(await kinds(other), [], "another owner: not while it is a child-safety matter (Q95)");
-    assert.equal((await takeDownContent({ kind: "overhype", key: theirs.slug }, admin, "note")).status, "ok");
-    assert.deepEqual(await kinds(other), [], "a takedown of such an Overhype stays silent too");
+    assert.equal((await takeDownContent({ kind: "ai_image", key: theirs.slug }, admin, "note")).status, "ok");
+    assert.deepEqual(await kinds(other), [], "a takedown of such an AI Image stays silent too");
     await confirmChildSafety(r, admin, null);
     assert.deepEqual([...(await kinds(submitter)), ...(await kinds(other))], [], "confirmation tells nobody");
 
     // A second fact, dismissed as not a child-safety matter: back tells nothing, since going told nothing.
     const g = await newFact(submitter);
-    await newOverhype(other, g);
+    await newAiImage(other, g);
     const r2 = await openReport("fact", g, "minor");
     await placeRestriction(db, { kind: "fact", key: g, cause: "report", reportId: r2 });
     await notChildSafety(r2, admin, null);
     assert.deepEqual([...(await kinds(submitter)), ...(await kinds(other))], [], "no unmatched fact_back or restored");
   });
 
-  it("an Overhype whose fact is off, then taken down: its owner is told the fact went off, then that the picture was removed, once", async () => {
+  it("an AI Image whose fact is off, then taken down: its owner is told the fact went off, then that the picture was removed, once", async () => {
     const owner = await user("Owner");
     const f = await newFact();
-    const o = await newOverhype(owner, f);
+    const o = await newAiImage(owner, f);
     assert.equal((await deactivateFact(f, admin)).kind, "done");
-    assert.equal((await takeDownContent({ kind: "overhype", key: o.slug }, admin, "note")).status, "ok");
-    assert.deepEqual(await kinds(owner), ["overhype_fact_off", "content_removed"]);
+    assert.equal((await takeDownContent({ kind: "ai_image", key: o.slug }, admin, "note")).status, "ok");
+    assert.deepEqual(await kinds(owner), ["ai_image_fact_off", "content_removed"]);
     await db.transaction((tx) => settleFactStatus(tx, f)); // a repeat settle
-    assert.deepEqual(await kinds(owner), ["overhype_fact_off", "content_removed"], "a repeat adds nothing");
+    assert.deepEqual(await kinds(owner), ["ai_image_fact_off", "content_removed"], "a repeat adds nothing");
     await putBack(f);
-    assert.deepEqual(await kinds(owner), ["overhype_fact_off", "content_removed"], "the fact back never calls a removed picture public");
+    assert.deepEqual(await kinds(owner), ["ai_image_fact_off", "content_removed"], "the fact back never calls a removed picture public");
   });
 
-  it("an Overhype whose fact is off, then reported and upheld: off, hidden, removed; the fact back says nothing", async () => {
+  it("an AI Image whose fact is off, then reported and upheld: off, hidden, removed; the fact back says nothing", async () => {
     const owner = await user("Owner");
     const f = await newFact();
-    const o = await newOverhype(owner, f);
+    const o = await newAiImage(owner, f);
     assert.equal((await deactivateFact(f, admin)).kind, "done");
-    const r = await openReport("overhype", o.id, "spam");
-    await placeRestriction(db, { kind: "overhype", key: o.id, cause: "report", reportId: r });
-    assert.deepEqual(await kinds(owner), ["overhype_fact_off", "content_hidden"], "a picture its owner kept is hidden for review: told");
+    const r = await openReport("ai_image", o.id, "spam");
+    await placeRestriction(db, { kind: "ai_image", key: o.id, cause: "report", reportId: r });
+    assert.deepEqual(await kinds(owner), ["ai_image_fact_off", "content_hidden"], "a picture its owner kept is hidden for review: told");
     await upholdReport(r, admin, null);
     const e = await told(owner);
-    assert.deepEqual(e.map((x) => x.kind), ["overhype_fact_off", "content_hidden", "content_removed"]);
+    assert.deepEqual(e.map((x) => x.kind), ["ai_image_fact_off", "content_hidden", "content_removed"]);
     assert.equal(e[2]!.category, "spam");
     await putBack(f);
-    assert.deepEqual(await kinds(owner), ["overhype_fact_off", "content_hidden", "content_removed"]);
+    assert.deepEqual(await kinds(owner), ["ai_image_fact_off", "content_hidden", "content_removed"]);
   });
 });
 
@@ -288,13 +288,13 @@ describe("Activity: the wording of the status entries", () => {
     assert.equal(hidden.text, "Your meme is hidden while we review a report about it.");
     assert.deepEqual(hidden.details, [{ label: "Reported as", value: "harassment or hate" }]);
     assert.deepEqual(hidden.link, { href: "/m/x", text: "See your meme" });
-    const removed = row("content_removed", { itemKind: "overhype", itemId: 1, href: "/o/x" });
-    assert.equal(removed.text, "We removed your Overhype from the site.");
+    const removed = row("content_removed", { itemKind: "ai_image", itemId: 1, href: "/i/x" });
+    assert.equal(removed.text, "We removed your AI Image from the site.");
     assert.deepEqual(removed.details, []);
     assert.deepEqual(removed.link, { href: "/library", text: "Open your Library" }, "a removed item cannot be opened: its owner's Library");
     assert.equal(row("content_restored", { itemKind: "fact", itemId: 1, href: "/facts/1" }).text, "Your fact is back on the site.");
-    assert.equal(row("overhype_fact_off", { itemKind: "overhype", href: "/o/x" }).text, "The fact your Overhype is made from was taken off the site, so only you can see your Overhype now.");
-    assert.equal(row("overhype_fact_back", { itemKind: "overhype", href: "/o/x" }).text, "The fact your Overhype is made from is back on the site, so everyone can see your Overhype again.");
+    assert.equal(row("ai_image_fact_off", { itemKind: "ai_image", href: "/i/x" }).text, "The fact your AI Image is made from was taken off the site, so only you can see your AI Image now.");
+    assert.equal(row("ai_image_fact_back", { itemKind: "ai_image", href: "/i/x" }).text, "The fact your AI Image is made from is back on the site, so everyone can see your AI Image again.");
   });
 });
 });

@@ -40,7 +40,7 @@ function idPage<T extends { id: number }>(rows: T[], limit: number): Page<T> {
 
 /**
  * A photo is never listed when a moderation scan matched it, live or deleted,
- * nor when it is a friend's photo, used for one Overhype only and never part of
+ * nor when it is a friend's photo, used for one AI Image only and never part of
  * the member's library (plan PLAN_OVERHYPE_WHO.md).
  */
 const uploadNotQuarantined = and(isNull(uploadImageMetadataTable.arachnidMatchType), isNull(uploadImageMetadataTable.purpose))!;
@@ -49,7 +49,7 @@ const uploadNotQuarantined = and(isNull(uploadImageMetadataTable.arachnidMatchTy
 //
 // The one matching rule (`./textMatch`, plan PLAN_SEARCH_AND_FILTER.md §3),
 // over the fields each of the owner's own lists declares. These are the
-// owner's own lists, so a meme's caption and an Overhype's subject name are
+// owner's own lists, so a meme's caption and an AI Image's subject name are
 // matched (David, Q8 part 2); public surfaces never match either.
 
 /**
@@ -70,14 +70,14 @@ function ownMemeFields(p: string): SQL[] {
 }
 
 /**
- * An Overhype in its owner's lists: its fact's words, and the name of whoever
+ * An AI Image in its owner's lists: its fact's words, and the name of whoever
  * it shows — the attempt's subject snapshot, or for an older picture its
- * frozen prompt identity (as `lib/overhypes.ts` reads who it shows).
+ * frozen prompt identity (as `lib/aiImages.ts` reads who it shows).
  */
-function ownOverhypeFields(p: string): SQL[] {
+function ownAiImageFields(p: string): SQL[] {
   const a = userAiImagesTable;
-  return withheldWhenRestricted("overhype", [
-    // A fact restricted by a report keeps its words withheld from its Overhypes' owners too (Amendment 1, B).
+  return withheldWhenRestricted("ai_image", [
+    // A fact restricted by a report keeps its words withheld from its AI Images' owners too (Amendment 1, B).
     sql`EXISTS (SELECT 1 FROM facts ohf WHERE ohf.id = ${a.factId} AND ${notRestrictedSql("fact", sql`ohf.id`)} AND ${factWords(sql`ohf.text`)} ILIKE ${p})`,
     sql`EXISTS (SELECT 1 FROM image_prompt_attempts oha WHERE oha.id = ${a.attemptId} AND (
       CASE WHEN trim(coalesce(oha.member_subject->>'name', '')) <> '' THEN oha.member_subject->>'name'
@@ -90,7 +90,7 @@ function ownOverhypeFields(p: string): SQL[] {
  * shows none of its words, so none of them can match (plan §3: a filter never
  * matches on text the surface withholds). It stays in the unfiltered list.
  */
-function withheldWhenRestricted(kind: "meme" | "overhype", fields: SQL[]): SQL[] {
+function withheldWhenRestricted(kind: "meme" | "ai_image", fields: SQL[]): SQL[] {
   const shown = rowNotRestricted(kind);
   return fields.map((f) => sql`(${shown} AND ${f})`);
 }
@@ -186,7 +186,7 @@ export async function listUploadsPage(
   const page = rows.slice(0, opts.limit);
   const last = page[page.length - 1];
   // A photo recorded as 0 × 0 (an older profile photo) is measured for this
-  // page so the Overhype picker can tell whether it meets the minimum. Nothing
+  // page so the AI Image picker can tell whether it meets the minimum. Nothing
   // is written: support staff may read this list with look-only access (plan
   // PLAN_MIN_PHOTO_SIZE.md, C9). One still unreadable stays 0 × 0, unknown.
   const measured = await Promise.all(page.map((r) => (isPhotoSizeKnown(r.width, r.height) ? null : measureStoredUpload(r.objectPath))));
@@ -256,7 +256,7 @@ export async function restoreUpload(userId: string, objectPath: string): Promise
   });
 }
 
-// ── Generated images ───────────────────────────────────────────────
+// ── AI Images ──────────────────────────────────────────────────────
 
 export interface AiImageRow {
   id: number;
@@ -265,13 +265,13 @@ export interface AiImageRow {
   storagePath: string;
   imageType: string;
   createdAt: string;
-  /** An Overhype's own page slug (`/o/:slug`); null for every other image type. */
+  /** An AI Image's own page slug (`/i/:slug`); null for every other image type. */
   permalinkSlug: string | null;
   /** Hidden while a report is reviewed (Q8: 1): listed, marked, not openable. */
   restricted: boolean;
-  /** Who can see an Overhype: its tile's lock and its menu's switch (Phase 17, increment 4). */
+  /** Who can see an AI Image: its tile's lock and its menu's switch (Phase 17, increment 4). */
   isPublic: boolean;
-  /** An Overhype's stored counts; the route sends them as the owner's counts-only row. */
+  /** An AI Image's stored counts; the route sends them as the owner's counts-only row. */
   reactionCounts: ReactionCounts;
   /** Why its fact is off the site (Phase 17 plan 1, Amendment 1), or null while the fact is public. */
   factOff: FactOff | null;
@@ -280,14 +280,14 @@ export interface AiImageRow {
 }
 
 /**
- * What every member action here works on: an Overhype. An older AI picture kept
+ * What every member action here works on: an AI Image. An older AI picture kept
  * because a meme is made from it (migration 0248) is that meme's, not a thing
  * its owner lists, deletes, restores or purges (plan PLAN_WALK_REMOVALS.md).
  */
-const isOverhype = eq(userAiImagesTable.imageType, MEMBER_PICTURE_IMAGE_TYPE);
+const isAiImage = eq(userAiImagesTable.imageType, MEMBER_PICTURE_IMAGE_TYPE);
 
 /**
- * A page of the member's own live Overhypes (newest
+ * A page of the member's own live AI Images (newest
  * first), optionally one fact's. A fact background the pipeline filed under
  * them is everyone's, so it is not listed (`aiImageIsOwnersOwn`).
  */
@@ -298,10 +298,10 @@ export async function listAiImagesPage(
   const t = userAiImagesTable;
   const afterId = parseIdCursor(opts.cursor);
   const terms = queryTerms(opts.q);
-  const filter = terms.length ? allTermsMatch(terms, ownOverhypeFields) : undefined;
+  const filter = terms.length ? allTermsMatch(terms, ownAiImageFields) : undefined;
   const scope = and(
     eq(t.userId, userId),
-    isOverhype,
+    isAiImage,
     liveContent(t),
     aiImageIsOwnersOwn(t),
     opts.factId !== null ? eq(t.factId, opts.factId) : undefined,
@@ -312,7 +312,7 @@ export async function listAiImagesPage(
       .select({
         id: t.id, factId: t.factId, gender: t.gender, storagePath: t.storagePath,
         imageType: t.imageType, createdAt: t.createdAt, permalinkSlug: t.permalinkSlug,
-        restricted: rowRestricted("overhype"), isPublic: t.isPublic, reactionCounts: t.reactionCounts,
+        restricted: rowRestricted("ai_image"), isPublic: t.isPublic, reactionCounts: t.reactionCounts,
         // Why its fact is off the site, when it is: the tile then offers nothing that shows it to anyone else.
         factOff: factOffSql(),
         maxed: maxedSql,
@@ -328,29 +328,29 @@ export async function listAiImagesPage(
   return { ...page, items: page.items.map((r) => ({ ...r, createdAt: r.createdAt.toISOString() })), matches };
 }
 
-/** Deletes one of the member's own Overhypes. */
+/** Deletes one of the member's own AI Images. */
 export async function deleteAiImage(userId: string, id: number): Promise<ContentChangeResult> {
   const t = userAiImagesTable;
   const stamp = await deletionStamp();
-  // The maker's delete records why an Overhype's address stopped working, when it was public (Phase 17, increment 2).
-  const [row] = await db.transaction((tx) => withItemStatus(tx, "overhype", id, () => tx
+  // The maker's delete records why an AI Image's address stopped working, when it was public (Phase 17, increment 2).
+  const [row] = await db.transaction((tx) => withItemStatus(tx, "ai_image", id, () => tx
     .update(t)
     .set(stamp)
-    .where(and(eq(t.id, id), eq(t.userId, userId), isOverhype, liveContent(t), aiImageIsOwnersOwn(t)))
+    .where(and(eq(t.id, id), eq(t.userId, userId), isAiImage, liveContent(t), aiImageIsOwnersOwn(t)))
     .returning({ id: t.id }), { deletedBy: "maker", changed: (rows) => rows.length > 0 }));
   return row ? "ok" : "not_found";
 }
 
-/** Restores a deleted Overhype inside the window. */
+/** Restores a deleted AI Image inside the window. */
 export async function restoreAiImage(userId: string, id: number): Promise<ContentChangeResult> {
   const t = userAiImagesTable;
   const [row] = await db.transaction(async (tx) => {
     const rows = await tx
       .update(t)
       .set(RESTORED)
-      .where(and(eq(t.id, id), eq(t.userId, userId), isOverhype, restorable(t)))
+      .where(and(eq(t.id, id), eq(t.userId, userId), isAiImage, restorable(t)))
       .returning({ id: t.id });
-    if (rows[0]) await settleItemStatus(tx, "overhype", id);
+    if (rows[0]) await settleItemStatus(tx, "ai_image", id);
     return rows;
   });
   return row ? "ok" : "not_found";
@@ -436,7 +436,7 @@ export async function purgeNow(
     const [row] = await db
       .update(t)
       .set(ended)
-      .where(and(eq(t.id, id), eq(t.userId, userId), isOverhype, restorable(t, now), aiImageIsOwnersOwn(t)))
+      .where(and(eq(t.id, id), eq(t.userId, userId), isAiImage, restorable(t, now), aiImageIsOwnersOwn(t)))
       .returning({ id: t.id });
     return row ? "ok" : "not_found";
   }
@@ -450,7 +450,7 @@ export async function purgeNow(
 }
 
 /** The label each kind is shown under in Recently deleted (the Library's `KIND_LABEL`), matched by its filter. */
-const DELETED_KIND_LABEL: Record<DeletedItem["kind"], string> = { photo: "Photo", generated: "Generated image", meme: "Meme" };
+const DELETED_KIND_LABEL: Record<DeletedItem["kind"], string> = { photo: "Photo", generated: "AI Image", meme: "Meme" };
 
 /** The most items Recently deleted shows; older ones are still restorable by their key. */
 const RECENTLY_DELETED_LIMIT = 200;
@@ -465,7 +465,7 @@ const RECENTLY_DELETED_LIMIT = 200;
  * With `q`, only the items matching it, filtered before the cap (plan
  * PLAN_SEARCH_AND_FILTER.md §2): an item matches on the kind label the list
  * shows it under, and on its words as its own list matches them (a meme's
- * caption, an Overhype's fact and subject); never on a storage path or an id.
+ * caption, an AI Image's fact and subject); never on a storage path or an id.
  */
 export async function listRecentlyDeleted(userId: string, q?: string): Promise<{ items: DeletedItem[]; truncated: boolean }> {
   const now = new Date();
@@ -485,7 +485,7 @@ export async function listRecentlyDeleted(userId: string, q?: string): Promise<{
     db
       .select({ id: a.id, storagePath: a.storagePath, deletedAt: a.deletedAt, purgeAfter: a.purgeAfter })
       .from(a)
-      .where(and(eq(a.userId, userId), isOverhype, restorable(a, now), aiImageIsOwnersOwn(a), match(DELETED_KIND_LABEL.generated, ownOverhypeFields)))
+      .where(and(eq(a.userId, userId), isAiImage, restorable(a, now), aiImageIsOwnersOwn(a), match(DELETED_KIND_LABEL.generated, ownAiImageFields)))
       .orderBy(desc(a.deletedAt))
       .limit(RECENTLY_DELETED_LIMIT + 1),
     db

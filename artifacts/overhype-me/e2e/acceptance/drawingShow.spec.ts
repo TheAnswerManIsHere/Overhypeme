@@ -105,7 +105,7 @@ test("any five pictures in a row show five different animations, wherever in the
   const names: string[] = [];
   for (const d of rows) {
     // By its link each time, as a member coming back does.
-    await page.goto(`/facts/1331/overhype?attempt=${d.attemptId}`);
+    await page.goto(`/facts/1331/ai-image?attempt=${d.attemptId}`);
     await s.until(() => s.section.isVisible(), 20);
     names.push(await s.name());
   }
@@ -737,7 +737,7 @@ test("Continue appears once the picture has opened, and moves on by itself after
     await s.pass(1_200, 200);
     await expect(s.continueButton).toHaveText(/^Continue \((10|9)\)$/i);
     await s.pass(7_500, 500);
-    expect(page.url()).toMatch(/\/overhype(\?|$)/);
+    expect(page.url()).toMatch(/\/ai-image(\?|$)/);
     await expect(s.continueButton).toHaveText(/^Continue \([1-3]\)$/i);
     await s.pass(3_500, 500);
     await expect.poll(() => went.some((u) => u.endsWith("/meme?picture=rexlift01")), "on to the caption step, with this picture").toBe(true);
@@ -790,7 +790,7 @@ test("each picture is dealt the phrases it is dealt today", async ({ page }) => 
   await obligation("MNC-5", async () => {
     const seen: number[][] = [];
     for (const [i, d] of rows.entries()) {
-      await page.goto(`/facts/1331/overhype?attempt=${d.attemptId}`);
+      await page.goto(`/facts/1331/ai-image?attempt=${d.attemptId}`);
       await s.until(() => s.section.isVisible(), 20);
       seen.push([...dealt[i]!.slice(0, 2), Number(await s.section.getAttribute("data-phrase-set"))]);
     }

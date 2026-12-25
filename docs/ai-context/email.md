@@ -141,7 +141,7 @@ can lift a complaint (`liftSuppression`).
 - **The email:** one picture, linking to the fact page, then the fact in the
   member's name and pronouns, HTML-escaped. The picture is
   `/api/facts/:id/email-picture`, public, CORS-open and cached at most
-  300 s: the member's newest **public** Overhype of that fact that shows
+  300 s: the member's newest **public** AI Image of that fact that shows
   them (`?overhype=<slug>`, chosen at queue time; a private one is never
   used, and a newer private one never hides an older public one); otherwise
   the fact's first offered gag's approved example with the face cut-out drawn
@@ -150,7 +150,7 @@ can lift a complaint (`liftSuppression`).
   placeholder, so a missing picture is visible rather than skipped
   (PLAN_FOTD_PICTURE, David 2026-12-10). Then
   "Send this to a friend" (`/facts/:id?share=1`, which opens the share dialog
-  once) and "Overhype It" (`/facts/:id/overhype?who=someone`); the
+  once) and "Overhype It" (`/facts/:id/ai-image?who=someone`); the
   footer, preferences link and unsubscribe link.
 - **Volume:** at about 2 sends a second per server, 5,000 recipients take about
   42 minutes; a burst over Resend's per-second limit is retried by the queue
@@ -231,7 +231,7 @@ remain than the batch queued, it reads "Not available", never a false 0 (PR
 - A test that enqueues mail with a `re_test_*` key gets no row unless it passes
   `insertUnderTestKey`.
 - An editorial Privacy version bump breaks
-  `phase7.overhypes.legalEditorial.test.ts`, which pins the version list.
+  `phase7.aiImages.legalEditorial.test.ts`, which pins the version list.
 - The Resend connector's `get-email` returns the body, not the headers; a
   message's `List-Unsubscribe` and DKIM `h=` are read from the inbox's "show
   original".

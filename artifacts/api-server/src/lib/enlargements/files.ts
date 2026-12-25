@@ -1,5 +1,5 @@
 /**
- * @purpose A maxed Overhype's two representations (Phase 17 plan 3, M7): the screen-size marked copy every inline display serves, and the larger marked copy its done run published, which only the full-screen view and a download serve. Both derive from the one done run, as does the "Maxed" indication, so they never disagree. The larger file's validator names the run, so a picture cached before it was maxed is served maxed after. A maxed photo's one larger private copy (PLAN_PHASE17_MEME_MAXIT.md D4) is gathered and owned here too, so every place that handles a photo's files finds it.
+ * @purpose A maxed AI Image's two representations (Phase 17 plan 3, M7): the screen-size marked copy every inline display serves, and the larger marked copy its done run published, which only the full-screen view and a download serve. Both derive from the one done run, as does the "Maxed" indication, so they never disagree. The larger file's validator names the run, so a picture cached before it was maxed is served maxed after. A maxed photo's one larger private copy (PLAN_PHASE17_MEME_MAXIT.md D4) is gathered and owned here too, so every place that handles a photo's files finds it.
  * @subsystem studio
  */
 import { and, eq, sql, type SQL } from "drizzle-orm";
@@ -38,18 +38,18 @@ export async function publishedEnlargementOf(imageId: number, executor: Executor
  * values): the one statement of "this file is a maxed picture's" for every path-to-owner lookup (M6).
  * A failed run's files are not a picture's: they were queued for deletion when it failed. Only a run that names
  * its picture answers: a photo run (PLAN_PHASE17_MEME_MAXIT.md D4) or a run whose picture was purged owns no
- * Overhype, and a NULL here would count as another owner of the file (child-safety disposal).
+ * AI Image, and a NULL here would count as another owner of the file (child-safety disposal).
  */
 export const enlargedFileOwnersSql = (paths: SQL): SQL =>
   sql`(SELECT e.image_id FROM picture_enlargements e WHERE e.state <> 'failed' AND e.image_id IS NOT NULL AND (e.enlarged_path IN (${paths}) OR e.enlarged_marked_path IN (${paths})))`;
 
 /** The full representation's address: the full-screen view and a download fetch it. */
-export const overhypeFullImageUrl = (slug: string) => `/api/overhypes/${slug}/full`;
+export const aiImageFullImageUrl = (slug: string) => `/api/ai-images/${slug}/full`;
 
 /**
  * The larger photo "Max it" made from the `upload_image_metadata` row in the enclosing query
  * (PLAN_PHASE17_MEME_MAXIT.md D4): every path a photo run that has not failed names, published or not,
- * as `enlargedPathsSql` does for an Overhype. Select it beside the photo's path wherever a photo's files
+ * as `enlargedPathsSql` does for an AI Image. Select it beside the photo's path wherever a photo's files
  * are gathered; `uploadObjectPaths` requires it. Spelled with the table's own name.
  */
 export const photoEnlargedPathsSql = sql<string[]>`(SELECT coalesce(array_agg(e.enlarged_path ORDER BY e.enlarged_path), ARRAY[]::text[]) FROM picture_enlargements e WHERE e.photo_path = upload_image_metadata.object_path AND e.state <> 'failed' AND e.enlarged_path IS NOT NULL)`;

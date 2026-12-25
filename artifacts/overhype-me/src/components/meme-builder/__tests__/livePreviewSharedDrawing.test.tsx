@@ -69,13 +69,13 @@ describe("#870: LivePreview draws through the shared drawing", () => {
     expect(input.watermarkFont(21)).toBe('400 21px "OH Block", sans-serif');
   });
 
-  it("an Overhype is drawn here like a photo, with Made with AI on the canvas; the caption waits for the marks' face, so it never jumps or shows a fallback (Issue #1399)", async () => {
+  it("an AI Image is drawn here like a photo, with Made with AI on the canvas; the caption waits for the marks' face, so it never jumps or shows a fallback (Issue #1399)", async () => {
     const { container } = render(
       <LivePreview factText="{NAME} doesn't wear a watch. {Subj} decides." name="David Franklin" pronouns="he/him"
         backgroundUrl="/api/memes/ai-picture/77/original?factId=5" textOptions={textOptions} aspectRatio="portrait" madeWithAi />,
     );
     expect(container.querySelector("canvas")!.getAttribute("data-made-with-ai")).toBe("true");
-    // The caption face alone: an Overhype's caption still waits for the marks' face.
+    // The caption face alone: an AI Image's caption still waits for the marks' face.
     await act(async () => faces.find((f) => f.family === "OH Serif")!.resolve());
     const waiting = drawMeme.mock.calls.at(-1)![1];
     expect(waiting.caption).toEqual({ mode: "single", text: [] });

@@ -396,7 +396,7 @@ function ApplySection({ target, comparison, offers, applying, disabled, onApply 
           <p>Apply does not edit product wording; change the wording listed above in Stripe's dashboard.</p>
         )}
         <p>
-          It never touches a subscription, a customer, a payment or a product without an Overhype tag. Anything already sold keeps the terms it was sold at, and renews on them.
+          It never touches a subscription, a customer, a payment or a product without an Overhype.me tag. Anything already sold keeps the terms it was sold at, and renews on them.
           {!target.active && " The app is not selling from this account now, so its copy of the catalogue is left alone."}
         </p>
       </div>

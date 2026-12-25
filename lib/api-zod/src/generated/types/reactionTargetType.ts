@@ -12,6 +12,6 @@ export type ReactionTargetType =
 export const ReactionTargetType = {
   fact: "fact",
   meme: "meme",
-  overhype: "overhype",
+  ai_image: "ai_image",
   comment: "comment",
 } as const;

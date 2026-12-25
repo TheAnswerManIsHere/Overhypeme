@@ -1,6 +1,6 @@
 /**
  * Plan docs/plans/PLAN_PROFILE_PHOTO_CHECK.md (Issue #1826): choosing a
- * profile photo applies the Overhype photo check.
+ * profile photo applies the AI Image photo check.
  *
  * The invariants held here:
  *   - a person or a pet is set; an unusable verdict is refused with the
@@ -63,7 +63,7 @@ async function photoWith(state: string | null, analysis: Record<string, unknown>
 
 const profileImageUrl = async () => (await db.select({ u: usersTable.profileImageUrl }).from(usersTable).where(eq(usersTable.id, memberId)))[0]?.u ?? null;
 
-describe("choosing a profile photo applies the Overhype photo check (PLAN_PROFILE_PHOTO_CHECK.md)", () => {
+describe("choosing a profile photo applies the AI Image photo check (PLAN_PROFILE_PHOTO_CHECK.md)", () => {
   const photos = photoBackgrounds();
   const saved: Record<string, string | undefined> = {};
   let visionCalls = 0;

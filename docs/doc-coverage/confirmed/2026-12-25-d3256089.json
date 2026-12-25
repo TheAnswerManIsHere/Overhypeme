@@ -58,33 +58,33 @@
         "artifacts/overhype-me/src/components/facts/FactActionCluster.tsx": "7073c4896d6b9ef4f29b9c5f03008f5fd4100a1ad4536d2968b4c59ee493a7ab"
       }
     },
-    "help/overhypes.md#Can I Overhype a friend or my pet?": {
+    "help/ai-images.md#Can I Overhype a friend or my pet?": {
       "sources": {
         "artifacts/overhype-me/src/components/ai-picture/AiPictureFlow.tsx": "62392b855b24c4dd73211ecef310c932bc7336547917ade1fd83c1652cc76f98"
       }
     },
-    "help/overhypes.md#How do I make an Overhype?": {
+    "help/ai-images.md#How do I make an Overhype?": {
       "sources": {
         "artifacts/overhype-me/src/components/ai-picture/AiPictureFlow.tsx": "62392b855b24c4dd73211ecef310c932bc7336547917ade1fd83c1652cc76f98",
         "artifacts/overhype-me/src/components/facts/FactActionCluster.tsx": "7073c4896d6b9ef4f29b9c5f03008f5fd4100a1ad4536d2968b4c59ee493a7ab"
       }
     },
-    "help/overhypes.md#What does it cost?": {
+    "help/ai-images.md#What does it cost?": {
       "sources": {
         "artifacts/overhype-me/src/components/ai-picture/AiPictureFlow.tsx": "62392b855b24c4dd73211ecef310c932bc7336547917ade1fd83c1652cc76f98"
       }
     },
-    "help/overhypes.md#What happens while it's drawing?": {
+    "help/ai-images.md#What happens while it's drawing?": {
       "sources": {
         "artifacts/overhype-me/src/components/ai-picture/DrawingProgress.tsx": "cad3119132f128c01b603601f3a5b90a680074abbaa762a6e9facac90d409862"
       }
     },
-    "help/overhypes.md#Why do I have to tick a permission box?": {
+    "help/ai-images.md#Why do I have to tick a permission box?": {
       "sources": {
         "artifacts/overhype-me/src/components/ai-picture/AiPictureFlow.tsx": "62392b855b24c4dd73211ecef310c932bc7336547917ade1fd83c1652cc76f98"
       }
     },
-    "help/overhypes.md#_intro": {
+    "help/ai-images.md#_intro": {
       "sources": {
         "artifacts/overhype-me/src/components/ai-picture/AiPictureFlow.tsx": "62392b855b24c4dd73211ecef310c932bc7336547917ade1fd83c1652cc76f98"
       }

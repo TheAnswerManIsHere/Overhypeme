@@ -1,5 +1,5 @@
 /**
- * @purpose Proves Phase 17 plan 1, Amendment 1 (David's Q61: 1, Q92, Q93: 1; increment 5b): an Overhype whose fact is off the site — deactivated, held by a report, or removed by a decided report — stays its owner's (page, picture never shared-cached, statement link) and answers exactly as before to everyone else, admins included; a report-restricted fact's words are withheld from the owner too; while the fact is off, the visibility switch and the meme save are refused and the stored visibility is kept; a decided removal of the picture itself returns its credit once, to the spend's lot, in the removal's own transaction (an upheld report over a hold placed at intake, every Overhype restricted under it, a restriction placed under an already decided report, child safety, a takedown), and a hold, a dismissal, a fact's removal and the owner's own delete return nothing; the return is its own statement line; and delivery records what actually happened.
+ * @purpose Proves Phase 17 plan 1, Amendment 1 (David's Q61: 1, Q92, Q93: 1; increment 5b): an AI Image whose fact is off the site — deactivated, held by a report, or removed by a decided report — stays its owner's (page, picture never shared-cached, statement link) and answers exactly as before to everyone else, admins included; a report-restricted fact's words are withheld from the owner too; while the fact is off, the visibility switch and the meme save are refused and the stored visibility is kept; a decided removal of the picture itself returns its credit once, to the spend's lot, in the removal's own transaction (an upheld report over a hold placed at intake, every AI Image restricted under it, a restriction placed under an already decided report, child safety, a takedown), and a hold, a dismissal, a fact's removal and the owner's own delete return nothing; the return is its own statement line; and delivery records what actually happened.
  * @subsystem studio
  */
 import { describe, it, before, after } from "node:test";
@@ -17,7 +17,7 @@ import { and, eq, inArray, like, sql } from "drizzle-orm";
 import { insertLiveFact } from "@workspace/db/live-fact-fixture";
 import { buildPlaceholderFactEnrichment, buildPlaceholderGag } from "@workspace/api-zod";
 
-import overhypesRouter from "../routes/overhypes.js";
+import aiImagesRouter from "../routes/aiImages.js";
 import shareCopyRouter from "../routes/shareCopy.js";
 import ogRouter from "../routes/og.js";
 import usersRouter from "../routes/users.js";
@@ -42,7 +42,7 @@ const ALLOW_ALL: MemeAuthorizationDecisions = { meme_private_visibility: true, m
 const photos = photoBackgrounds();
 const factIds: number[] = [];
 const reportIds: number[] = [];
-const overhypeIds: number[] = [];
+const aiImageIds: number[] = [];
 let owner = "";
 let admin = "";
 let stranger = "";
@@ -59,7 +59,7 @@ async function user(name: string, isAdmin = false): Promise<string> {
 
 function app(userId: string | null): express.Express {
   const auth = userId ? { kind: "authenticated" as const, userId } : { kind: "unauthenticated" as const };
-  return buildTestApp(auth, express.Router().use(usersRouter, overhypesRouter, shareCopyRouter, ogRouter));
+  return buildTestApp(auth, express.Router().use(usersRouter, aiImagesRouter, shareCopyRouter, ogRouter));
 }
 
 async function newFact(): Promise<number> {
@@ -68,8 +68,8 @@ async function newFact(): Promise<number> {
   return f!.id;
 }
 
-/** A delivered Overhype on a fact, paid for with one credit from the owner's lot. */
-async function newOverhype(onFact: number, isPublic = true): Promise<{ id: number; slug: string; attemptId: number }> {
+/** A delivered AI Image on a fact, paid for with one credit from the owner's lot. */
+async function newAiImage(onFact: number, isPublic = true): Promise<{ id: number; slug: string; attemptId: number }> {
   const [att] = await db.insert(imagePromptAttemptsTable).values({
     factId: onFact, userId: owner, generationMode: "i2i", subjectRenderMode: "human_identity_i2i", targetEngine: "test",
     sourceImageAnalysis: {}, identityPolicy: {}, renderControls: {}, factEnrichmentSnapshot: {}, archetypeStrategyVersion: "test",
@@ -80,7 +80,7 @@ async function newOverhype(onFact: number, isPublic = true): Promise<{ id: numbe
   const [img] = await db.insert(userAiImagesTable).values({
     userId: owner, factId: onFact, gender: "neutral", storagePath: `/objects/${slug}.png`, imageType: "member_picture", attemptId: att!.id, permalinkSlug: slug, isPublic,
   } as never).returning({ id: userAiImagesTable.id });
-  overhypeIds.push(img!.id);
+  aiImageIds.push(img!.id);
   return { id: img!.id, slug, attemptId: att!.id };
 }
 
@@ -92,7 +92,7 @@ async function reactivate(factId: number): Promise<void> {
   });
 }
 
-async function openReport(kind: "overhype" | "fact", key: number, category = "harassment"): Promise<number> {
+async function openReport(kind: "ai_image" | "fact", key: number, category = "harassment"): Promise<number> {
   const [r] = await db.insert(contentReportsTable).values({
     targetKind: kind, targetKey: String(key), targetSnapshot: { existed: true } as never, category, intimate: false,
     intake: "member", status: "open", reporterEmail: "r@test.local", addressHash: `addr-${randomUUID()}`,
@@ -121,9 +121,9 @@ describe("an Overhype whose fact was pulled", () => {
   });
 
   after(async () => {
-    if (overhypeIds.length) {
-      await db.delete(contentRestrictionsTable).where(and(eq(contentRestrictionsTable.targetKind, "overhype"), inArray(contentRestrictionsTable.targetKey, overhypeIds.map(String))));
-      await db.delete(itemStatusRecordsTable).where(and(eq(itemStatusRecordsTable.itemKind, "overhype"), inArray(itemStatusRecordsTable.itemKey, overhypeIds.map(String))));
+    if (aiImageIds.length) {
+      await db.delete(contentRestrictionsTable).where(and(eq(contentRestrictionsTable.targetKind, "ai_image"), inArray(contentRestrictionsTable.targetKey, aiImageIds.map(String))));
+      await db.delete(itemStatusRecordsTable).where(and(eq(itemStatusRecordsTable.itemKind, "ai_image"), inArray(itemStatusRecordsTable.itemKey, aiImageIds.map(String))));
     }
     if (factIds.length) {
       await db.delete(contentRestrictionsTable).where(and(eq(contentRestrictionsTable.targetKind, "fact"), inArray(contentRestrictionsTable.targetKey, factIds.map(String))));
@@ -131,7 +131,7 @@ describe("an Overhype whose fact was pulled", () => {
     }
     if (reportIds.length) await db.delete(contentReportsTable).where(inArray(contentReportsTable.id, reportIds));
     await db.delete(memesTable).where(like(memesTable.createdById, `${PREFIX}%`));
-    if (overhypeIds.length) await db.delete(userAiImagesTable).where(inArray(userAiImagesTable.id, overhypeIds));
+    if (aiImageIds.length) await db.delete(userAiImagesTable).where(inArray(userAiImagesTable.id, aiImageIds));
     await db.delete(imagePromptAttemptsTable).where(like(imagePromptAttemptsTable.userId, `${PREFIX}%`));
     if (factIds.length) await db.delete(factsTable).where(inArray(factsTable.id, factIds));
     // The ledger goes with its accounts (its only delete is that cascade).
@@ -144,20 +144,20 @@ describe("an Overhype whose fact was pulled", () => {
   describe("an Overhype whose fact is off the site stays its owner's (Amendment 1, A and B)", () => {
     it("a deactivated fact: the owner keeps the page, the words and an uncached picture; everyone else, an admin included, gets today's answer", async () => {
       const factId = await newFact();
-      const o = await newOverhype(factId, true);
+      const o = await newAiImage(factId, true);
       await deactivateFact(factId, admin);
-      const mine = await get(owner, `/api/overhypes/${o.slug}`);
+      const mine = await get(owner, `/api/ai-images/${o.slug}`);
       assert.equal(mine.status, 200);
       assert.equal(mine.body.factOff, "pulled");
       assert.ok(typeof mine.body.factText === "string" && mine.body.factText.length > 0, "a pulled fact's words stay with its Overhype's owner");
       for (const who of [stranger, admin, null]) {
-        const page = await get(who, `/api/overhypes/${o.slug}`);
+        const page = await get(who, `/api/ai-images/${o.slug}`);
         assert.ok(page.status === 404 || page.status === 410, `page for ${who}: ${page.status}`);
-        assert.equal((await get(who, `/api/overhypes/${o.slug}/image`)).status, 404, `image for ${who}`);
+        assert.equal((await get(who, `/api/ai-images/${o.slug}/image`)).status, 404, `image for ${who}`);
       }
       // Nothing that puts it in front of anyone else, for its owner either.
-      assert.equal((await get(owner, `/api/share-copy/o/${o.slug}/copy_link`)).status, 404);
-      assert.equal((await get(owner, `/api/og/o/${o.slug}`)).status, 404);
+      assert.equal((await get(owner, `/api/share-copy/i/${o.slug}/copy_link`)).status, 404);
+      assert.equal((await get(owner, `/api/og/i/${o.slug}`)).status, 404);
       // Its Library row says why.
       const lib = await get(owner, `/api/users/me/ai-images?imageType=member_picture&factId=${factId}`);
       assert.equal(lib.body.images.find((i: { id: number }) => i.id === o.id)?.factOff, "pulled");
@@ -165,34 +165,34 @@ describe("an Overhype whose fact was pulled", () => {
       const s = await memberCreditStatement(owner, 200);
       assert.ok(JSON.stringify(s).includes(o.slug));
       await reactivate(factId);
-      assert.equal((await get(stranger, `/api/overhypes/${o.slug}`)).status, 200, "back with its fact, to its stored audience");
+      assert.equal((await get(stranger, `/api/ai-images/${o.slug}`)).status, 200, "back with its fact, to its stored audience");
     });
 
     it("a fact restricted by a report: the owner keeps the picture, and the fact's words and reading are withheld from them too", async () => {
       const factId = await newFact();
-      const o = await newOverhype(factId, true);
+      const o = await newAiImage(factId, true);
       const reportId = await openReport("fact", factId);
       await db.transaction((tx) => placeRestriction(tx, { kind: "fact", key: factId, cause: "report", reportId }));
-      const held = await get(owner, `/api/overhypes/${o.slug}`);
+      const held = await get(owner, `/api/ai-images/${o.slug}`);
       assert.equal(held.status, 200);
       assert.equal(held.body.factOff, "held");
       assert.equal(held.body.factText, null);
       assert.equal(held.body.factReading, null);
-      assert.equal((await get(admin, `/api/overhypes/${o.slug}`)).status === 200, false, "never an admin's on the ordinary page");
+      assert.equal((await get(admin, `/api/ai-images/${o.slug}`)).status === 200, false, "never an admin's on the ordinary page");
       // Library's text match reads no withheld words.
       const word = "outlasts";
       const lib = await get(owner, `/api/users/me/ai-images?imageType=member_picture&factId=${factId}&q=${word}`);
       assert.ok(!lib.body.images.some((i: { id: number }) => i.id === o.id), "a withheld fact's words never match");
       await upholdReport(reportId, admin, null);
-      assert.equal((await get(owner, `/api/overhypes/${o.slug}`)).body.factOff, "removed");
+      assert.equal((await get(owner, `/api/ai-images/${o.slug}`)).body.factOff, "removed");
       assert.deepEqual(await returns(o.attemptId), [], "a fact's removal is never the picture's");
     });
 
     it("while its fact is off, the visibility switch and a meme from it are refused, and the stored choice is kept", async () => {
       const factId = await newFact();
-      const o = await newOverhype(factId, true);
+      const o = await newAiImage(factId, true);
       await deactivateFact(factId, admin);
-      const patch = await request(app(owner)).patch(`/api/overhypes/${o.slug}/visibility`).send({ isPublic: false });
+      const patch = await request(app(owner)).patch(`/api/ai-images/${o.slug}/visibility`).send({ isPublic: false });
       assert.equal(patch.status, 409);
       assert.equal(patch.body.code, "FACT_OFF");
       const [row] = await db.select({ isPublic: userAiImagesTable.isPublic }).from(userAiImagesTable).where(eq(userAiImagesTable.id, o.id));
@@ -202,13 +202,13 @@ describe("an Overhype whose fact was pulled", () => {
         (err: unknown) => err instanceof CreateMemeError && err.status === 404,
       );
       await reactivate(factId);
-      assert.equal((await request(app(owner)).patch(`/api/overhypes/${o.slug}/visibility`).send({ isPublic: false })).status, 200);
+      assert.equal((await request(app(owner)).patch(`/api/ai-images/${o.slug}/visibility`).send({ isPublic: false })).status, 200);
     });
 
     it("a fact taken off while a visibility change or a meme save waits is refused at the write, for both ways a fact comes off", async () => {
       for (const how of ["deactivate", "restrict"] as const) {
         const factId = await newFact();
-        const o = await newOverhype(factId, true);
+        const o = await newAiImage(factId, true);
         const reportId = how === "restrict" ? await openReport("fact", factId) : 0;
         // Take the fact's row lock first, as a fact coming off does, then let the switch run behind it.
         let release!: () => void;
@@ -220,7 +220,7 @@ describe("an Overhype whose fact was pulled", () => {
           if (how === "deactivate") await tx.update(factsTable).set({ isActive: false }).where(eq(factsTable.id, factId));
         });
         await new Promise((r) => setTimeout(r, 50));
-        const patch = request(app(owner)).patch(`/api/overhypes/${o.slug}/visibility`).send({ isPublic: false }).then((r) => r);
+        const patch = request(app(owner)).patch(`/api/ai-images/${o.slug}/visibility`).send({ isPublic: false }).then((r) => r);
         // A meme save on the same fact reaches its final write behind the same lock.
         const uploadKey = await photos.seed(owner);
         const save = createMemeRecord({ userId: owner, factId, imageSource: { type: "upload", uploadKey }, textOptions: { topText: "{NAME}" }, aspectRatio: "square", decisions: ALLOW_ALL })
@@ -275,12 +275,12 @@ describe("an Overhype whose fact was pulled", () => {
   describe("a removed picture returns its credit, once (Amendment 1, C; Q93: 1)", () => {
     it("an upheld report over a hold placed at intake returns one credit, to the spend's lot, for every Overhype under it, a private one included", async () => {
       const factId = await newFact();
-      const target = await newOverhype(factId, true);
-      const copy = await newOverhype(factId, false);
-      const reportId = await openReport("overhype", target.id);
+      const target = await newAiImage(factId, true);
+      const copy = await newAiImage(factId, false);
+      const reportId = await openReport("ai_image", target.id);
       await db.transaction(async (tx) => {
-        await placeRestriction(tx, { kind: "overhype", key: target.id, cause: "report", reportId });
-        await placeRestriction(tx, { kind: "overhype", key: copy.id, cause: "same_photo", reportId });
+        await placeRestriction(tx, { kind: "ai_image", key: target.id, cause: "report", reportId });
+        await placeRestriction(tx, { kind: "ai_image", key: copy.id, cause: "same_photo", reportId });
       });
       assert.deepEqual(await returns(target.attemptId), [], "none at the hold");
       await upholdReport(reportId, admin, null);
@@ -288,43 +288,43 @@ describe("an Overhype whose fact was pulled", () => {
       assert.deepEqual(await returns(copy.attemptId), [{ credits: 1, lotId: lot }], "a private same-photo picture too");
       // Reversed, then removed again under a new decision: still one return (Q93: 1).
       const [x] = await db.select({ id: contentRestrictionsTable.id }).from(contentRestrictionsTable)
-        .where(and(eq(contentRestrictionsTable.targetKind, "overhype"), eq(contentRestrictionsTable.targetKey, String(target.id)), eq(contentRestrictionsTable.reportId, reportId)));
+        .where(and(eq(contentRestrictionsTable.targetKind, "ai_image"), eq(contentRestrictionsTable.targetKey, String(target.id)), eq(contentRestrictionsTable.reportId, reportId)));
       await liftOneRestriction(x!.id, admin, "reversed");
-      const again = await openReport("overhype", target.id);
+      const again = await openReport("ai_image", target.id);
       await upholdReport(again, admin, null);
       assert.equal((await returns(target.attemptId)).length, 1);
     });
 
     it("a restriction placed under an already decided report returns the credit at once (a picture arriving removed)", async () => {
       const factId = await newFact();
-      const first = await newOverhype(factId, true);
-      const reportId = await openReport("overhype", first.id);
+      const first = await newAiImage(factId, true);
+      const reportId = await openReport("ai_image", first.id);
       await upholdReport(reportId, admin, null);
-      const late = await newOverhype(factId, true);
-      await db.transaction((tx) => placeRestriction(tx, { kind: "overhype", key: late.id, cause: "same_photo", reportId, atAdmission: true }));
+      const late = await newAiImage(factId, true);
+      await db.transaction((tx) => placeRestriction(tx, { kind: "ai_image", key: late.id, cause: "same_photo", reportId, atAdmission: true }));
       assert.deepEqual(await returns(late.attemptId), [{ credits: 1, lotId: lot }]);
     });
 
     it("child safety returns it at confirmation; a takedown in its own transaction; a dismissal, a hold and the owner's delete return nothing", async () => {
       const factId = await newFact();
-      const cs = await newOverhype(factId, true);
-      const csReport = await openReport("overhype", cs.id, "minor");
-      await db.transaction((tx) => placeRestriction(tx, { kind: "overhype", key: cs.id, cause: "child_safety", reportId: csReport }));
+      const cs = await newAiImage(factId, true);
+      const csReport = await openReport("ai_image", cs.id, "minor");
+      await db.transaction((tx) => placeRestriction(tx, { kind: "ai_image", key: cs.id, cause: "child_safety", reportId: csReport }));
       assert.equal((await returns(cs.attemptId)).length, 1);
 
-      const taken = await newOverhype(factId, true);
-      await takeDownContent({ kind: "overhype", key: taken.slug }, admin, "test");
+      const taken = await newAiImage(factId, true);
+      await takeDownContent({ kind: "ai_image", key: taken.slug }, admin, "test");
       assert.equal((await returns(taken.attemptId)).length, 1);
       // Its owner's access ends with the takedown, not at the purge.
       assert.equal(await ownedAiImageServedPath(owner, `/objects/${taken.slug}.png`), null);
 
-      const dismissed = await newOverhype(factId, true);
-      const dReport = await openReport("overhype", dismissed.id);
-      await db.transaction((tx) => placeRestriction(tx, { kind: "overhype", key: dismissed.id, cause: "report", reportId: dReport }));
+      const dismissed = await newAiImage(factId, true);
+      const dReport = await openReport("ai_image", dismissed.id);
+      await db.transaction((tx) => placeRestriction(tx, { kind: "ai_image", key: dismissed.id, cause: "report", reportId: dReport }));
       await dismissReport(dReport, admin, null);
       assert.equal((await returns(dismissed.attemptId)).length, 0);
 
-      const mine = await newOverhype(factId, true);
+      const mine = await newAiImage(factId, true);
       assert.equal(await deleteAiImage(owner, mine.id), "ok");
       assert.equal((await returns(mine.attemptId)).length, 0);
       // A restorable delete keeps its preview.
@@ -333,10 +333,10 @@ describe("an Overhype whose fact was pulled", () => {
 
     it("an account with deletion pending still gets the return", async () => {
       const factId = await newFact();
-      const o = await newOverhype(factId, true);
+      const o = await newAiImage(factId, true);
       await db.insert(accountDeletionRequestsTable).values({ userId: owner, purgeAfter: new Date(Date.now() + 14 * 86_400_000), requestedBy: "self" });
       try {
-        const reportId = await openReport("overhype", o.id);
+        const reportId = await openReport("ai_image", o.id);
         await upholdReport(reportId, admin, null);
         assert.equal((await returns(o.attemptId)).length, 1);
       } finally {
@@ -356,15 +356,15 @@ describe("an Overhype whose fact was pulled", () => {
     it("the refund's predicate and the item status record's agree", async () => {
       // removedByDecisionSql is the test the status record's restrictionsSay applies; a decided removal reads removed in both.
       const factId = await newFact();
-      const o = await newOverhype(factId, true);
-      const reportId = await openReport("overhype", o.id);
-      await db.transaction((tx) => placeRestriction(tx, { kind: "overhype", key: o.id, cause: "report", reportId }));
-      const read = async () => (await db.execute<{ removed: boolean }>(sql`SELECT ${removedByDecisionSql("overhype", sql`${String(o.id)}`)} AS removed`)).rows[0]!.removed;
+      const o = await newAiImage(factId, true);
+      const reportId = await openReport("ai_image", o.id);
+      await db.transaction((tx) => placeRestriction(tx, { kind: "ai_image", key: o.id, cause: "report", reportId }));
+      const read = async () => (await db.execute<{ removed: boolean }>(sql`SELECT ${removedByDecisionSql("ai_image", sql`${String(o.id)}`)} AS removed`)).rows[0]!.removed;
       assert.equal(await read(), false);
       await upholdReport(reportId, admin, null);
       assert.equal(await read(), true);
       const [rec] = await db.select({ classification: itemStatusRecordsTable.classification }).from(itemStatusRecordsTable)
-        .where(and(eq(itemStatusRecordsTable.itemKind, "overhype"), eq(itemStatusRecordsTable.itemKey, String(o.id))));
+        .where(and(eq(itemStatusRecordsTable.itemKind, "ai_image"), eq(itemStatusRecordsTable.itemKey, String(o.id))));
       assert.equal(rec?.classification, "removed");
     });
   });
@@ -382,7 +382,7 @@ describe("an Overhype whose fact was pulled", () => {
     async function deliver(attemptId: number): Promise<{ isPublic: boolean | null; reportId: number | null }> {
       await db.transaction((tx) => deliverMemberPicture(attemptId, `/objects/${randomUUID()}.png`, tx));
       const [img] = await db.select({ id: userAiImagesTable.id }).from(userAiImagesTable).where(eq(userAiImagesTable.attemptId, attemptId));
-      overhypeIds.push(img!.id);
+      aiImageIds.push(img!.id);
       const [row] = await db.select({ isPublic: imagePromptAttemptsTable.memberDeliveredPublic, reportId: imagePromptAttemptsTable.memberArrivalReportId })
         .from(imagePromptAttemptsTable).where(eq(imagePromptAttemptsTable.id, attemptId));
       return row!;

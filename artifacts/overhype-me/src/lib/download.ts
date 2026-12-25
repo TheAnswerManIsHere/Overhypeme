@@ -4,6 +4,10 @@
  */
 export const DOWNLOAD_FAILED = "That picture didn't download. Check your connection and try again.";
 
+/** What a saved picture is called: the finished thing carries the site's own name, an AI Image says what it is. */
+export const pictureName = (kind: "meme" | "ai_image" | "fact", key: string, maxed = false): string =>
+  `${kind === "ai_image" ? "ai-image" : "overhype"}-${key}${maxed ? "-maxed" : ""}`;
+
 /** The name with the ending its type calls for: what is served decides. */
 export function fileNameFor(name: string, type: string): string {
   const ending = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp" }[type.split(";")[0]!.trim()];

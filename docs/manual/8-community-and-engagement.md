@@ -14,7 +14,7 @@
 
 Once a fact exists, this is how people respond to it: reacting to it
 (which is how a fact is rated), leaving a comment, and reacting to a meme,
-an Overhype or a comment someone else made. It's also where you find out what happened to your own submitted
+an AI Image or a comment someone else made. It's also where you find out what happened to your own submitted
 facts and comments — approved or rejected — through a
 personal [activity feed](../ai-context/glossary.md#activity-feed).
 
@@ -46,7 +46,7 @@ own, for everyone; that can't be undone.
 ### Hearting something
 
 A heart is one of those same reactions. The one reaction row — the five
-counted reactions and 👎 — sits under facts, memes, Overhypes and comments
+counted reactions and 👎 — sits under facts, memes, AI Images and comments
 alike, just pointed at different things, and one mechanism handles them
 all. Tap a reaction to turn it on, tap it again to turn it off.
 
@@ -55,13 +55,13 @@ all. Tap a reaction to turn it on, tap it again to turn it off.
 Signed-in users have a personal activity feed of the outcomes of what
 they sent and of what happened to them or their content (launch Phase 17,
 plan 1, increment 6): a fact or comment approved or rejected, a report
-received and then decided, reactions on their fact, meme or Overhype
+received and then decided, reactions on their fact, meme or AI Image
 (grouped per item per day, counting people, never naming them), a comment
 on their fact, a public meme made from their fact, their public fact,
-meme or Overhype hidden while a report is reviewed, removed, or back on the
-site, and an Overhype's fact taken off the site and put back. Nobody is
+meme or AI Image hidden while a report is reviewed, removed, or back on the
+site, and an AI Image's fact taken off the site and put back. Nobody is
 told anything about a picture or fact while it is caught up in a
-child-safety matter, including the owners of Overhypes made from such a
+child-safety matter, including the owners of AI Images made from such a
 fact. A member's own
 just-done actions (posting, submitting, voting) are not listed: they
 already know. Each entry is stored as structured data and worded when the
