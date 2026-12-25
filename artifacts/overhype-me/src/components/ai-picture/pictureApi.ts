@@ -127,7 +127,6 @@ export const pictureKeys = {
   looks: ["member-pictures", "looks"] as const,
   list: ["member-pictures", "list"] as const,
   one: (attemptId: number | null) => ["member-pictures", "one", attemptId] as const,
-  finished: (factId: string) => ["member-pictures", "finished", factId] as const,
   photoCheck: (uploadKey: string) => ["member-pictures", "photo-check", uploadKey] as const,
   typicalTime: (lookStyleId: string | null) => ["member-pictures", "typical-time", lookStyleId ?? ""] as const,
   aiImage: (slug: string) => ["ai-images", slug] as const,
@@ -148,10 +147,13 @@ async function readJson<T>(res: Response): Promise<T> {
   return body as T;
 }
 
-export function fetchPictureOptions(factId: string): Promise<PictureOptions> {
+function fetchPictureOptions(factId: string): Promise<PictureOptions> {
   return fetch(`/api/facts/${encodeURIComponent(factId)}/picture-options`, { credentials: "include" })
     .then((r) => readJson<PictureOptions>(r));
 }
+
+/** The options as one query for every screen that says what an AI Image costs, so their retries and freshness cannot differ. */
+export const pictureOptionsQuery = (factId: string) => ({ queryKey: pictureKeys.options(factId), queryFn: () => fetchPictureOptions(factId), retry: 1 });
 
 /** How long a new AI Image in this look usually takes: its engine's measured time, or null before it is measured (plan PLAN_OVERHYPE_GUIDANCE.md). */
 export function fetchTypicalTime(lookStyleId: string | null): Promise<MemberPacing | null> {
@@ -429,22 +431,6 @@ export async function setAiImageVisibility(slug: string, isPublic: boolean): Pro
 export function deleteAiImage(aiImageId: number): Promise<void> {
   return fetch(`/api/users/me/ai-images/${aiImageId}`, { method: "DELETE", credentials: "include" })
     .then((r) => readJson<unknown>(r)).then(() => undefined);
-}
-
-/** One of the member's finished pictures (`GET /users/me/ai-images`). */
-export interface FinishedPicture {
-  id: number;
-  storagePath: string;
-  /** Its own page's address (`/i/<slug>`), under the list's own name for it. */
-  permalinkSlug: string;
-}
-
-/** A page of the member's finished pictures of one fact, newest first. */
-export function fetchFinishedPictures(factId: string, cursor: string | null): Promise<{ images: FinishedPicture[]; nextCursor: string | null }> {
-  const q = new URLSearchParams({ imageType: "member_picture", factId });
-  if (cursor) q.set("cursor", cursor);
-  return fetch(`/api/users/me/ai-images?${q}`, { credentials: "include" })
-    .then((r) => readJson<{ images: FinishedPicture[]; nextCursor: string | null }>(r));
 }
 
 /** The URL a style's sample is shown from, or null when it has none. */

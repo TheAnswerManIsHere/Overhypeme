@@ -86,7 +86,7 @@ describe("an AI Image's own page", () => {
     expect(fact.querySelectorAll(".text-primary")).toHaveLength(0);
   });
 
-  it("Delete asks once in place, then marks the builder's list and the Library's AI Images and Recently deleted stale, and lands on Recently deleted", async () => {
+  it("Delete asks once in place, then marks the Library's AI Images and Recently deleted stale, and lands on Recently deleted", async () => {
     const { location, invalidated } = renderAt("/i/rex01", (url, init) =>
       init?.method === "DELETE" ? ok({ ok: true }) : ok(owned));
     fireEvent.click(await screen.findByTestId("ai-image-delete"));
@@ -96,7 +96,7 @@ describe("an AI Image's own page", () => {
     fireEvent.click(screen.getByTestId("delete-confirm-delete"));
     await waitFor(() => expect(location.history.at(-1)).toBe("/library?tab=deleted"));
     expect(invalidated).toEqual(expect.arrayContaining([
-      ["member-pictures", "finished", "42"], ["my-member-pictures"], ["my-recently-deleted"],
+      ["my-member-pictures"], ["my-recently-deleted"],
     ]));
   });
 

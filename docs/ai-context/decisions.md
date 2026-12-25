@@ -13,6 +13,14 @@
 
 ---
 
+### 2026-12-25 · The builder's first screen offers two choices, and keeps the fact in view (Issues #2295, #2376)
+
+- **Decision:** the first screen offers a new AI Image or the member's own photo, and nothing else. AI Images a member already has are not listed there: one is made into an Overhype from the Library, for free. **How it works** comes first, whichever is chosen, and the fact's text stays pinned at the top while the drawing form scrolls. A fact too long to pin whole shows its beginning and an ellipsis, with nothing to open the rest.
+- **Why:** David, on the UAT's screenshot: *"there's just too many choices because we're choosing if I should create an AI overhype or a photo overhype, and one's free and one's not, and then it's free again. It's way too confusing."* On the ellipsis: *"The reason it's pinned is so you don't forget which fact you're Overhyping."*
+- **Accepted with it:** someone who drew an AI Image and left can pay for a second without being reminded of the first.
+- **Reference:** [`PLAN_ONE_BUILDER.md`](../plans/PLAN_ONE_BUILDER.md), increment 5.
+- **Revisit if:** members buy a second AI Image of a fact because they forgot the first.
+
 ### 2026-12-25 · After an AI Image, the caption screen is only about the words (Issues #2295, #2353)
 
 - **Decision:** the caption screen on an AI Image asks for no picture, person or layout: those came with the image. Its text controls are open and are the screen's subject; **Advanced options** stays closed. Changing who, the shape or the picture means drawing another. On a member's own photo those questions stay, with the photo picker straight after the choice of source, above who it is about and the layout. Pressing a Fact Visual Interpretation chooses it, with no second screen.

@@ -1,0 +1,83 @@
+{
+  "sections": {
+    "help/ai-images.md#Can I Overhype a friend or my pet?": {
+      "sources": {
+        "artifacts/overhype-me/src/components/ai-picture/AiPictureFlow.tsx": "452257c628d5349b6e59e40d87b8134d3662d3e140d1b039851e37974c231f0c"
+      }
+    },
+    "help/ai-images.md#How do I make an Overhype?": {
+      "sources": {
+        "artifacts/overhype-me/src/components/ai-picture/AiPictureFlow.tsx": "452257c628d5349b6e59e40d87b8134d3662d3e140d1b039851e37974c231f0c"
+      }
+    },
+    "help/ai-images.md#How do I wear an outfit?": {
+      "sources": {
+        "artifacts/overhype-me/src/components/ai-picture/AiPictureFlow.tsx": "452257c628d5349b6e59e40d87b8134d3662d3e140d1b039851e37974c231f0c"
+      }
+    },
+    "help/ai-images.md#What can I do on an AI Image's page?": {
+      "sources": {
+        "artifacts/overhype-me/src/pages/AiImagePage.tsx": "65423283a10f809cd4c04e0b8986097ea7b2283d51f6dee3d970912f81b58bb5"
+      }
+    },
+    "help/ai-images.md#What does it cost?": {
+      "sources": {
+        "artifacts/overhype-me/src/components/ai-picture/AiPictureFlow.tsx": "452257c628d5349b6e59e40d87b8134d3662d3e140d1b039851e37974c231f0c"
+      }
+    },
+    "help/ai-images.md#What happens to my AI Image if its fact is taken off the site?": {
+      "sources": {
+        "artifacts/overhype-me/src/pages/AiImagePage.tsx": "65423283a10f809cd4c04e0b8986097ea7b2283d51f6dee3d970912f81b58bb5"
+      }
+    },
+    "help/ai-images.md#Why do I have to tick a permission box?": {
+      "sources": {
+        "artifacts/overhype-me/src/components/ai-picture/AiPictureFlow.tsx": "452257c628d5349b6e59e40d87b8134d3662d3e140d1b039851e37974c231f0c"
+      }
+    },
+    "help/ai-images.md#_intro": {
+      "sources": {
+        "artifacts/overhype-me/src/components/ai-picture/AiPictureFlow.tsx": "452257c628d5349b6e59e40d87b8134d3662d3e140d1b039851e37974c231f0c"
+      }
+    },
+    "help/facts.md#What does Overhype me do?": {
+      "sources": {
+        "artifacts/overhype-me/src/components/overhype-builder/wizard/step2-image/Step2Image.tsx#Step2Image": "00b396e343db824279a4c3156b2599db163bc49f11b30b8579b1e07bdcc30678"
+      }
+    },
+    "help/making-memes.md#How do I use my own photo?": {
+      "text": "bfec6bac687144a5c0c8dd9a921f99e8cb6497e7be6cc0e114f97472f5ea9a2d",
+      "sources": {
+        "artifacts/overhype-me/src/components/overhype-builder/wizard/step2-image/AiPictureSelector.tsx": null,
+        "artifacts/overhype-me/src/components/overhype-builder/wizard/step2-image/Step2Image.tsx": "58615d76ba3182615dda79895c4ebc720c9ec24bb7b0afd4ff904560a4c6c3a7"
+      }
+    },
+    "help/making-memes.md#Whose name goes in the caption?": {
+      "sources": {
+        "artifacts/overhype-me/src/components/overhype-builder/wizard/step2-image/Step2Image.tsx": "58615d76ba3182615dda79895c4ebc720c9ec24bb7b0afd4ff904560a4c6c3a7"
+      }
+    },
+    "help/making-memes.md#_intro": {
+      "sources": {
+        "artifacts/overhype-me/src/components/overhype-builder/wizard/step2-image/Step2Image.tsx": "58615d76ba3182615dda79895c4ebc720c9ec24bb7b0afd4ff904560a4c6c3a7"
+      }
+    },
+    "manual/6-meme-and-video-studio.md#Boundaries & known limitations": {
+      "sources": {
+        "artifacts/overhype-me/src/components/overhype-builder/wizard/step2-image/Step2Image.tsx": "58615d76ba3182615dda79895c4ebc720c9ec24bb7b0afd4ff904560a4c6c3a7"
+      }
+    },
+    "manual/6-meme-and-video-studio.md#How it works > Building a background": {
+      "text": "12bb177d78b3e6d434b910b1b0b7b4be551297d310e4c595d719f70c0a2b52f7",
+      "sources": {
+        "artifacts/overhype-me/src/components/overhype-builder/wizard/step2-image/AiPictureSelector.tsx": null,
+        "artifacts/overhype-me/src/components/overhype-builder/wizard/step2-image/Step2Image.tsx": "58615d76ba3182615dda79895c4ebc720c9ec24bb7b0afd4ff904560a4c6c3a7"
+      }
+    },
+    "manual/6-meme-and-video-studio.md#What it does": {
+      "sources": {
+        "artifacts/overhype-me/src/components/overhype-builder/wizard/OverhypeBuilderWizard.tsx#OverhypeBuilderWizard": "c78ea55d4ce584b82a4fdfa3ae429b46374f482fcc86a774b8540fdbe42faa4a"
+      }
+    }
+  }
+}

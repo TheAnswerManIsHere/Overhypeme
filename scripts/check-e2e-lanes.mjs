@@ -52,6 +52,7 @@ export const BEFORE_BROWSER_BECAUSE = [
   "acceptance/newestEmailChangeLink.spec.ts",
   "acceptance/oneBuilder.spec.ts",
   "acceptance/oneBuilderCaption.spec.ts",
+  "acceptance/oneBuilderFirst.spec.ts",
   "acceptance/oneBuilderRefused.spec.ts",
   "acceptance/purchaseCelebration.spec.ts",
   "acceptance/sharing.spec.ts",

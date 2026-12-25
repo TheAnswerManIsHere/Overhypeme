@@ -20,7 +20,8 @@ import { MyImagePicker } from "@/components/overhype-builder/parts/MyImagePicker
 import { WatermarkCheckbox } from "@/components/overhype-builder/parts/WatermarkCheckbox";
 import { AspectRatioToggle, layoutExamples } from "@/components/overhype-builder/wizard/step2-image/AspectRatioToggle";
 import { PictureSource } from "@/components/making/PictureSource";
-import { AiPictureSelector } from "@/components/overhype-builder/wizard/step2-image/AiPictureSelector";
+import { HowItWorks } from "@/components/making/HowItWorks";
+import { PinnedFact } from "@/components/making/PinnedFact";
 import { MakeBar, MakingShell, useShownWhenSaid } from "@/components/making/MakingShell";
 import { lookOfferHeadline, outfitOfferHeadline, UnifiedUpgradeModal, type UpgradeModalContext } from "@/components/upgrade/UnifiedUpgradeModal";
 import { ON_ITS_WAY, useHypiumArriving } from "@/lib/hypiumArrival";
@@ -42,13 +43,12 @@ import { FriendPhotoUpload, type FriendPhoto } from "./FriendPhotoUpload";
 import { StylePicker } from "./StylePicker";
 import { DEFAULT_OUTFIT_LABEL, isOutfitSpot, OUTFIT_SPOT, OutfitPicker, outfitSpot } from "./outfits/OutfitPicker";
 import { StepHeading } from "./StepHeading";
-import { typicalWords } from "./show/pacing";
 import {
   fetchLookStyles,
   aiImageQuery,
   fetchMemberPicture,
   fetchMemberPictures,
-  fetchPictureOptions,
+  pictureOptionsQuery,
   fetchTypicalTime,
   isInFlight,
   pictureKeys,
@@ -130,7 +130,7 @@ export function AiPictureFlow(props: AiPictureFlowProps) {
 }
 
 /** The page itself (`MakingShell`), whatever is on it. */
-function AiImageShell({ onBack, signedIn, foot, children }: Pick<AiPictureFlowProps, "onBack" | "signedIn"> & { foot?: ReactNode; children: ReactNode }) {
+function AiImageShell({ onBack, signedIn, foot, pinned, children }: Pick<AiPictureFlowProps, "onBack" | "signedIn"> & { foot?: ReactNode; pinned?: ReactNode; children: ReactNode }) {
   return (
     <MakingShell
       title="Overhype Me"
@@ -141,6 +141,7 @@ function AiImageShell({ onBack, signedIn, foot, children }: Pick<AiPictureFlowPr
       closeTestId="ai-picture-back"
       reportTestId="ai-picture-report-bug"
       foot={foot}
+      pinned={pinned}
     >
       {children}
     </MakingShell>
@@ -259,7 +260,8 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
   // checking (docs/ai-context/async-ui-status.md). Reading never starts a
   // check; only Check again asks for one (plan §1).
   // ── The choices: one automatic retry, then a Try again that keeps every selection.
-  const options = useQuery({ queryKey: pictureKeys.options(factId), queryFn: () => fetchPictureOptions(factId), retry: 1 });
+  const options = useQuery(pictureOptionsQuery(factId));
+  const firstIsFree = options.data?.nextIsFree === true;
   // Someone Else only while the server offers it (plan
   // PLAN_FRIEND_PHOTO_PROTECTIONS.md, increment 1): not until the options say
   // so, and never once they say otherwise, so a link asking for it lands on Me.
@@ -438,7 +440,6 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
     if (!finishedStatus) return;
     void queryClient.invalidateQueries({ queryKey: pictureKeys.options(factId) });
     void queryClient.invalidateQueries({ queryKey: pictureKeys.list });
-    void queryClient.invalidateQueries({ queryKey: pictureKeys.finished(factId) });
     void queryClient.invalidateQueries({ queryKey: ["my-member-pictures"] });
   }, [finishedStatus, factId, queryClient]);
   // ── The reveal and Continue (plan PLAN_DRAWING_SHOW.md; Issue #1394): a
@@ -577,7 +578,6 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
   const canAfford = credits >= 1;
   // A new membership's Hypium still on its way: the page says so, and offers nothing more to buy.
   const arriving = useHypiumArriving() !== null;
-  const cost = options.data?.nextIsFree ? "your free AI Image" : "1 Hy";
   // Members-only looks, as the server answered for this member's next AI Image (Phase 17 plan 3, L4).
   const lockedIds = options.data?.looks?.locked;
   const lockedLooks = useMemo(() => new Set(lockedIds ?? []), [lockedIds]);
@@ -762,18 +762,25 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
     />
   );
 
-  return (
-    <AiImageShell onBack={onBack} signedIn={signedIn} foot={showingForm ? makeButton : holding && <div ref={setFoot} />}>
-      <p className="font-display text-xl leading-snug" data-testid="ai-picture-fact">
-        <HighlightedFactText template={factText} name={shownName} pronouns={drawn.pronouns} nameIsFallback={fallbackName} />
-      </p>
+  const fact = <HighlightedFactText template={factText} name={shownName} pronouns={drawn.pronouns} nameIsFallback={fallbackName} />;
+  // Drawings under way elsewhere on this fact, or just finished: their state, and the way back to each.
+  const otherDrawings = otherRows.map((p) => (
+    <div key={p.attemptId} className="flex items-center justify-between rounded-md border border-white/10 px-3 py-2 text-sm" data-testid="ai-picture-other-drawing">
+      <span role="status">{isInFlight(p) ? <BusyLabel>{STATUS_WORDS[p.status]}</BusyLabel> : STATUS_WORDS[p.status]}</span>
+      <button type="button" className="text-xs underline" onClick={() => setActiveId(p.attemptId)}>Show</button>
+    </div>
+  ));
 
-      {otherRows.map((p) => (
-        <div key={p.attemptId} className="flex items-center justify-between rounded-md border border-white/10 px-3 py-2 text-sm" data-testid="ai-picture-other-drawing">
-          <span role="status">{isInFlight(p) ? <BusyLabel>{STATUS_WORDS[p.status]}</BusyLabel> : STATUS_WORDS[p.status]}</span>
-          <button type="button" className="text-xs underline" onClick={() => setActiveId(p.attemptId)}>Show</button>
-        </div>
-      ))}
+  return (
+    <AiImageShell
+      onBack={onBack}
+      signedIn={signedIn}
+      foot={showingForm ? makeButton : holding && <div ref={setFoot} />}
+      pinned={showingForm && <PinnedFact testId="ai-picture-fact">{fact}</PinnedFact>}
+    >
+      {!showingForm && <p className="font-display text-xl leading-snug" data-testid="ai-picture-fact">{fact}</p>}
+
+      {!showingForm && otherDrawings}
 
       {picture && (isInFlight(picture) || holding) && (
         <DrawingProgress key={picture.attemptId} picture={picture} readFailed={active.isError} onContinue={onContinue} foot={foot} />
@@ -814,27 +821,14 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
 
       {showingForm && (
         <>
-          <PictureSource value="ai" onChange={onMakeOverhype} firstIsFree={options.data?.nextIsFree === true} />
+          <HowItWorks firstIsFree={firstIsFree} aiImage={{ typicalMs }} />
+          {otherDrawings}
+          <PictureSource value="ai" onChange={onMakeOverhype} firstIsFree={firstIsFree} />
           {gag?.examples.male && (
             <figure className="mx-auto w-fit" data-testid="ai-picture-example">
               <BandedExample src={gag.examples.male} alt="An example of this fact as an AI Image, starring someone else" imageClassName="max-h-64 w-auto" />
             </figure>
           )}
-          <AiPictureSelector factId={factId} onPicture={onFinished} />
-
-          <section className="space-y-2 rounded-md border border-white/10 bg-white/5 p-4" aria-labelledby="ai-picture-how-label" data-testid="ai-picture-how">
-            <h2 id="ai-picture-how-label" className="font-display text-lg uppercase tracking-wide">How it works</h2>
-            <ul className="list-disc space-y-1 pl-5 text-sm">
-              <li>Pick who's in it and a photo of them, and AI draws them acting out this fact.</li>
-              {options.data && (
-                <li data-testid="ai-picture-how-cost">
-                  It costs {cost}{typicalMs !== null && <span data-testid="ai-picture-how-time"> and usually takes {typicalWords(typicalMs)}</span>}.
-                </li>
-              )}
-              <li>You'll watch your AI Image being drawn, then add the words to finish your Overhype. The AI Image is private to you, and kept in your Library.</li>
-            </ul>
-          </section>
-
           <section className="space-y-3">
             <StepHeading step={step("who")} id="ai-picture-who-label" line="Choose who we're drawing, then a clear photo of their face.">
               Who are we Overhyping?
@@ -1027,7 +1021,7 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
             <StepHeading step={step("make")} line="Check the cost, then tap Make it below. Drawing starts straight away.">Make it</StepHeading>
             <p className="text-sm" data-testid="ai-picture-cost">
               {options.data ? (
-                <>Costs {cost}. {canAfford ? `${credits - 1} Hy left after.` : ""}</>
+                <>Costs {options.data?.nextIsFree ? "your free AI Image" : "1 Hy"}. {canAfford ? `${credits - 1} Hy left after.` : ""}</>
               ) : null}
             </p>
             {someone && subject && tick && (

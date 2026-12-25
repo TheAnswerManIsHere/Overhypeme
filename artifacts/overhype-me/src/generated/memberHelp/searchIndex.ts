@@ -188,7 +188,7 @@ export const MEMBER_HELP_SEARCH_INDEX: MemberHelpSearchEntry[] = [
     "doc": "making-overhypes",
     "section": "how-do-i-use-my-own-photo",
     "sectionTitle": "How do I use my own photo?",
-    "text": "How do I use my own photo? Open a fact, tap Overhype me and choose My own photo , which is free. The preview and the make button stay in view while the choices scroll between them, and when the button can't be pressed, the line above it says why. Pick or upload a photo, check the preview, and choose Make my Overhype . It opens on its own page, and if it's public, ready to share. To use an AI Image instead, choose AI Image . If you already have one of this fact, it's there to use again, for free, with whatever you had changed on it. You need to be signed in to make an Overhype."
+    "text": "How do I use my own photo? Open a fact, tap Overhype me and choose My own photo , which is free. The preview and the make button stay in view while the choices scroll between them, and when the button can't be pressed, the line above it says why. Pick or upload a photo, check the preview, and choose Make my Overhype . It opens on its own page, and if it's public, ready to share. To use an AI Image instead, choose AI Image . To use one you already have, open it from your Library and tap Turn this into an Overhype : that's free, and it comes back with whatever you had changed on it. You need to be signed in to make an Overhype."
   },
   {
     "doc": "making-overhypes",

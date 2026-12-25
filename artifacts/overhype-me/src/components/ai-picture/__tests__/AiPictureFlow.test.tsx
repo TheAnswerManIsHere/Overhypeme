@@ -73,7 +73,6 @@ function base(url: string, _body: Record<string, unknown> | undefined, method: s
   }
   if (url.startsWith("/api/users/me/uploads")) return { uploads: [upload("/objects/uploads/me.jpg"), upload("/objects/uploads/pet.jpg")], nextCursor: null };
   if (url === "/api/member-pictures") return { pictures: [], credits: 2 };
-  if (url.startsWith("/api/users/me/ai-images")) return { images: [], nextCursor: null };
   if (url === "/api/look-styles") return [{ id: "comic", label: "Comic", description: "Bold lines", previewImagePath: "/samples/comic.png" }];
   if (url === "/api/facts/3/picture-options") return options();
   return [404, {}];
@@ -850,21 +849,19 @@ describe("the AI Image page says what will happen (plan PLAN_OVERHYPE_GUIDANCE.m
   const typicalUrl = (look: string | null) => `/api/member-pictures/typical-time${look ? `?look=${look}` : ""}`;
   const pacing = (medianMs: number) => ({ pacing: { medianMs, p90Ms: medianMs * 2 } });
 
-  it("opens with How it works, before step 1: what it is, what it costs, and where it goes", async () => {
+  it("opens with How it works, before the choice of picture: what it costs, and where it goes", async () => {
     stub();
     renderFlow();
-    const how = await screen.findByTestId("ai-picture-how");
-    const firstStep = screen.getAllByTestId("ai-picture-step")[0]!;
-    expect(how.compareDocumentPosition(firstStep) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(how.textContent).toContain("acting out this fact");
+    const how = await screen.findByTestId("how-it-works");
+    expect(how.compareDocumentPosition(screen.getByTestId("picture-source")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(how.textContent).toContain("kept in your Library");
-    await waitFor(() => expect(screen.getByTestId("ai-picture-how-cost").textContent).toBe("It costs 1 Hy."), S);
+    await waitFor(() => expect(screen.getByTestId("how-it-works-pick").textContent).toContain("(1 Hy)"), S);
   });
 
   it("the cost follows the same free-credit answer as the confirm line", async () => {
     stub((url) => (url === "/api/facts/3/picture-options" ? options({ nextIsFree: true }) : undefined));
     renderFlow();
-    await waitFor(() => expect(screen.getByTestId("ai-picture-how-cost").textContent).toContain("your free AI Image"), S);
+    await waitFor(() => expect(screen.getByTestId("how-it-works-pick").textContent).toContain("your free AI Image"), S);
     expect(screen.getByTestId("ai-picture-cost").textContent).toContain("your free AI Image");
   });
 
@@ -899,23 +896,23 @@ describe("the AI Image page says what will happen (plan PLAN_OVERHYPE_GUIDANCE.m
       return stubbed(url, init);
     });
     renderFlow();
-    await waitFor(() => expect(screen.getByTestId("ai-picture-how-time").textContent).toContain("about 45 seconds"), S);
+    await waitFor(() => expect(screen.getByTestId("how-it-works-time").textContent).toContain("about 45 seconds"), S);
 
     // A new look: no time until its own answer arrives; the previous look's is not shown meanwhile.
     fireEvent.change(await screen.findByTestId("ai-picture-style"), { target: { value: "comic" } });
-    await waitFor(() => expect(screen.queryByTestId("ai-picture-how-time")).toBeNull(), S);
-    expect(screen.getByTestId("ai-picture-how-cost").textContent).toBe("It costs 1 Hy.");
+    await waitFor(() => expect(screen.queryByTestId("how-it-works-time")).toBeNull(), S);
+    expect(screen.getByTestId("how-it-works-pick").textContent).toContain("(1 Hy)");
     releaseComic();
-    await waitFor(() => expect(screen.getByTestId("ai-picture-how-time").textContent).toContain("about 30 seconds"), S);
+    await waitFor(() => expect(screen.getByTestId("how-it-works-time").textContent).toContain("about 30 seconds"), S);
   });
 
   it("says nothing about time when the engine is unmeasured or the time can't be read", async () => {
     stub((url) => (url === typicalUrl(null) ? { pacing: null } : url === typicalUrl("comic") ? new Error("offline") : undefined));
     renderFlow();
-    await waitFor(() => expect(screen.getByTestId("ai-picture-how-cost").textContent).toBe("It costs 1 Hy."), S);
+    await waitFor(() => expect(screen.getByTestId("how-it-works-pick").textContent).toContain("(1 Hy)"), S);
     fireEvent.change(await screen.findByTestId("ai-picture-style"), { target: { value: "comic" } });
     await waitFor(() => expect(calls.some((c) => c.url === typicalUrl("comic"))).toBe(true), S);
-    expect(screen.queryByTestId("ai-picture-how-time")).toBeNull();
+    expect(screen.queryByTestId("how-it-works-time")).toBeNull();
     expect(confirm()).toBeTruthy();
   });
 
@@ -944,7 +941,7 @@ describe("the AI Image page says what will happen (plan PLAN_OVERHYPE_GUIDANCE.m
     });
     renderFlow();
     await screen.findByTestId("ai-picture-drawing-progress", undefined, S);
-    expect(screen.queryByTestId("ai-picture-how")).toBeNull();
+    expect(screen.queryByTestId("how-it-works")).toBeNull();
     expect(screen.getByTestId("ai-picture-drawing-guide").textContent).toContain("waiting in your Library");
   });
 });
