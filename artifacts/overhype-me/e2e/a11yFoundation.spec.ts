@@ -16,6 +16,7 @@
  */
 import { expect, test, type Page } from "@playwright/test";
 import { factDetail, stubPublicFacts } from "./helpers/apiStubs";
+import { boxOf } from "./helpers/box";
 import { seedIdentity } from "./helpers/identity";
 import { FREE_ACCOUNT, TEST_ACCOUNT_PASSWORD, signInThroughForm } from "./helpers/testAccounts";
 
@@ -36,7 +37,7 @@ test("the first Tab brings a skip link that moves focus to the content; a link m
   await expect(skip).toBeFocused();
   await expect(skip).toBeInViewport();
   // On screen, and big enough to read: visually hidden, it is one pixel.
-  expect((await skip.boundingBox())!.height).toBeGreaterThan(20);
+  expect((await boxOf(skip)).height).toBeGreaterThan(20);
   await page.keyboard.press("Enter");
   await expect(page.locator("main#main-content")).toBeFocused();
   // The address is unchanged: no route reads a fragment.
