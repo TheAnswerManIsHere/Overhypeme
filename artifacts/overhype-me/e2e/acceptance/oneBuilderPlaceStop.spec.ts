@@ -7,7 +7,7 @@
 import { expect, obligation, test } from "./fixture";
 import { SOON, chooseNewPhoto, free, freshStart, giveHypium, hypium, member, setAi, spendEarlierHypium, startDrawing } from "./aiSpendKit";
 import { DRAWN, carryOn, finishedOf, imagesOf, saveIt } from "./oneBuilderKit";
-import { ready, settings } from "./oneBuilderPlaceKit";
+import { USUAL, ready, settings } from "./oneBuilderPlaceKit";
 
 test.beforeEach(async ({ browser }) => {
   test.setTimeout(240_000);
@@ -34,7 +34,7 @@ test("a member's spending stop reached as the AI Image finishes still delivers i
     await carryOn(page).click();
     await ready(page);
     const at = await settings(page);
-    expect(at.size, "the usual size of a wide picture").toBe(50);
+    expect(at.size, "the usual size of an upright picture").toBe(USUAL.portrait);
     expect(at.top, "the first words near the top").toBeLessThanOrEqual(18);
     expect(at.bottom, "the last near the foot").toBeGreaterThanOrEqual(82);
     await saveIt(page);
