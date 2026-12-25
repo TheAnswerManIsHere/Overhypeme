@@ -117,6 +117,27 @@
         "acceptance"
       ]
     },
+    "acceptance/buttonsInView.spec.ts": {
+      "lane": "parallel",
+      "reason": "Each test makes its own accounts, facts, memes and Overhypes in the stack's database and changes nothing else.",
+      "jobs": [
+        "acceptance-auth"
+      ]
+    },
+    "acceptance/buttonsInViewLists.spec.ts": {
+      "lane": "parallel",
+      "reason": "Each test makes its own accounts, facts, memes and Overhypes in the stack's database and changes nothing else.",
+      "jobs": [
+        "acceptance-auth"
+      ]
+    },
+    "acceptance/buttonsInViewScreens.spec.ts": {
+      "lane": "parallel",
+      "reason": "Each test makes its own accounts, facts, memes and Overhypes in the stack's database and changes nothing else.",
+      "jobs": [
+        "acceptance-auth"
+      ]
+    },
     "acceptance/cancelEmailChange.spec.ts": {
       "lane": "parallel",
       "reason": "Each test signs up its own new account with a unique address from its worker's part of the invite pool, and finds its mail by its own addresses.",

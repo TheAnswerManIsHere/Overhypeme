@@ -10,6 +10,12 @@ export function bottomNavHeight(): number {
   return nav && shown(nav) ? nav.offsetHeight : 0;
 }
 
+/** Everything fixed to the foot of the screen that a card must end above: the navigation, and a page's main buttons where they are fixed there. */
+export function footHeight(): number {
+  const buttons = document.querySelector<HTMLElement>("[data-main-buttons]");
+  return bottomNavHeight() + (buttons && getComputedStyle(buttons).position === "fixed" ? buttons.offsetHeight : 0);
+}
+
 /** How far down the screen the top bars reach once stuck; 0 where there are none. */
 export function topBarsHeight(): number {
   let foot = 0;

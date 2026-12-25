@@ -31,12 +31,14 @@ DialogOverlay.displayName = DialogPrimitive.Overlay.displayName
 interface DialogContentProps extends React.ComponentPropsWithoutRef<typeof DialogPrimitive.Content> {
   /** The dialog can be taller than the screen: its content scrolls inside it, with the cue, and Close stays put. */
   scrolls?: boolean;
+  /** Under what scrolls, always in view. */
+  foot?: React.ReactNode;
 }
 
 const DialogContent = React.forwardRef<
   React.ElementRef<typeof DialogPrimitive.Content>,
   DialogContentProps
->(({ className, children, scrolls = false, ...props }, ref) => (
+>(({ className, children, scrolls = false, foot, ...props }, ref) => (
   <DialogPortal>
     <DialogOverlay />
     <DialogPrimitive.Content
@@ -49,6 +51,7 @@ const DialogContent = React.forwardRef<
       {...props}
     >
       {scrolls ? <Scroller axis="y" frame="min-h-0 flex-1 rounded-[inherit]" className="grid gap-4 rounded-[inherit] p-6">{children}</Scroller> : children}
+      {foot}
       <DialogPrimitive.Close className="absolute right-4 top-4 z-20 rounded-full p-1.5 text-muted-foreground opacity-80 ring-offset-background transition-all hover:bg-primary/10 hover:text-primary hover:opacity-100 focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 disabled:pointer-events-none">
         <X className="h-4 w-4" />
         <span className="sr-only">Close</span>

@@ -108,7 +108,7 @@ export function FactActionCluster({ fact, onCommentClick, commentAriaExpanded, s
           onClick={handleOverhype}
           disabled={asking}
           data-testid="fact-card-overhype"
-          className="flex-shrink-0 flex items-center gap-1.5 bg-primary text-white rounded-full font-display font-bold uppercase tracking-[0.1em] hover:bg-primary/90 active:scale-95 transition-all shadow-[0_0_12px_rgba(249,115,22,0.35)] px-3 py-1.5 text-[11px]"
+          className="flex-shrink-0 flex items-center gap-1.5 bg-primary text-white rounded-full font-display font-bold uppercase tracking-[0.1em] hover:bg-primary/90 active:scale-95 transition-all shadow-[0_0_12px_rgba(249,115,22,0.35)] px-3 py-1.5 text-[11px] max-[359px]:px-2 max-[359px]:tracking-normal"
         >
           <Flame className="w-3 h-3" />
           {asking ? <BusyLabel>One moment…</BusyLabel> : "Overhype me"}
@@ -118,7 +118,7 @@ export function FactActionCluster({ fact, onCommentClick, commentAriaExpanded, s
         <button
           onClick={handleMakeMeme}
           data-testid="fact-card-make-meme"
-          className="flex-shrink-0 flex items-center gap-1.5 rounded-full border border-border/80 bg-secondary text-foreground font-display font-bold uppercase tracking-[0.1em] hover:bg-secondary/80 active:scale-95 transition-all px-3 py-1.5 text-[11px]"
+          className="flex-shrink-0 flex items-center gap-1.5 rounded-full border border-border/80 bg-secondary text-foreground font-display font-bold uppercase tracking-[0.1em] hover:bg-secondary/80 active:scale-95 transition-all px-3 py-1.5 text-[11px] max-[359px]:px-2 max-[359px]:tracking-normal"
         >
           <Wand2 className="w-3 h-3" />
           Make a meme

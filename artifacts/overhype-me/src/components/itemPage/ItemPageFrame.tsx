@@ -4,6 +4,9 @@
  */
 import { useState, type ReactNode } from "react";
 import { sizedPictureUrl } from "@/lib/pictureSize";
+import { PageMoreBelow } from "@/components/ui/MoreBelow";
+import { Scroller } from "@/components/ui/Scroller";
+import { useRoomForButtons } from "./useRoomForButtons";
 
 interface Slots {
   /** `meme` or `overhype`: the prefix of every test id the frame sets. */
@@ -21,23 +24,31 @@ interface Slots {
 }
 
 export function ItemPageFrame({ prefix, picture, belowPicture, fact, byline, reactions, actions, footer }: Slots) {
+  const { column, factHeight } = useRoomForButtons();
   return (
     <div
-      // --item-chrome: what the header and this page's own padding take from the window's height.
-      className="mx-auto grid max-w-6xl gap-6 px-4 py-6 [--item-chrome:9rem] md:grid-cols-[3fr_2fr] md:gap-10 md:py-10 md:[--item-chrome:13rem]"
+      // --item-chrome: what the header, this page's own padding and, on a phone, the pinned buttons under it take from the
+      // window's height, so the whole picture is seen above them.
+      className="mx-auto grid max-w-6xl gap-6 px-4 py-6 [--item-chrome:calc(5.5rem+var(--foot-h,0px))] md:grid-cols-[3fr_2fr] md:gap-10 md:py-10 md:[--item-chrome:13rem]"
       data-testid={`${prefix}-page`}
+      data-item-page=""
     >
       <div className="flex min-w-0 flex-col items-center md:items-start">
         <ItemPicture prefix={prefix} {...picture} />
         {belowPicture}
       </div>
-      <div className="min-w-0 space-y-5">
-        {fact && <p className="font-display text-2xl leading-snug" data-testid={`${prefix}-fact`}>{fact}</p>}
+      <div ref={column} className="flex min-w-0 flex-col gap-5">
+        {fact && (
+          <Scroller axis="y" frame="shrink-0" style={factHeight ? { maxHeight: factHeight } : undefined} data-item-fact="">
+            <p className="font-display text-2xl leading-snug" data-testid={`${prefix}-fact`}>{fact}</p>
+          </Scroller>
+        )}
         {byline && <p className="text-sm text-muted-foreground" data-testid={`${prefix}-byline`}>{byline}</p>}
         {reactions}
         {actions}
         <div className="text-sm">{footer}</div>
       </div>
+      <PageMoreBelow />
     </div>
   );
 }
@@ -68,7 +79,7 @@ function ItemPicture({ prefix, src, alt, overlay, onOpen, openLabel }: { prefix:
   return (
     <div
       className="relative max-w-full"
-      style={ratio ? { width: `min(100%, calc((100svh - var(--item-chrome)) * ${ratio}))` } : undefined}
+      style={ratio ? { width: `min(100%, calc(max(16rem, 100svh - var(--item-chrome)) * ${ratio}))` } : undefined}
     >
       {onOpen ? (
         <button type="button" onClick={onOpen} aria-label={openLabel ?? "See it full screen"} className="block w-full cursor-zoom-in rounded-lg" data-testid={`${prefix}-image-open`}>

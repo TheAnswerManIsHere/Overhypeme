@@ -1,0 +1,149 @@
+{
+  "feature": "buttons-in-view",
+  "plan": "docs/plans/PLAN_BUTTONS_IN_VIEW.md",
+  "digests": [
+    "362ccaa73558696c5a1728ca3f2e78c3db5dda4177b2b69dc203afa3467dac1a"
+  ],
+  "builtThrough": 0,
+  "helpers": [
+    "artifacts/overhype-me/e2e/acceptance/buttonsInViewKit.ts",
+    "artifacts/overhype-me/e2e/acceptance/sharingKit.ts",
+    "artifacts/overhype-me/e2e/acceptance/walkRemovalsKit.ts"
+  ],
+  "items": {
+    "PI-1": {
+      "increment": 1,
+      "state": "pending",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/buttonsInView.spec.ts",
+          "title": "on a phone, a meme's and an Overhype's page open with their main buttons side by side above the tab bar, whatever the picture's shape"
+        },
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/buttonsInView.spec.ts",
+          "title": "the same for whoever is looking: another member, and its maker with it public or private; with nothing to offer there is no bar"
+        }
+      ]
+    },
+    "PI-2": {
+      "increment": 1,
+      "state": "pending",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/buttonsInView.spec.ts",
+          "title": "on a phone, a fact's page opens with its main buttons above the tab bar, whatever the picture's shape and however long the fact"
+        }
+      ]
+    },
+    "PI-3": {
+      "increment": 1,
+      "state": "pending",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/buttonsInView.spec.ts",
+          "title": "on every device the main buttons stay on screen and work however far the page is scrolled, and each is there once"
+        }
+      ]
+    },
+    "PI-4": {
+      "increment": 1,
+      "state": "pending",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/buttonsInView.spec.ts",
+          "title": "on a phone held upright, a meme's or an Overhype's whole picture is on screen above the buttons when the page opens"
+        }
+      ]
+    },
+    "PI-5": {
+      "increment": 1,
+      "state": "pending",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/buttonsInView.spec.ts",
+          "title": "on every device those pages show a fade and an arrow while there is more below, and not at the end, with a bar or without"
+        }
+      ]
+    },
+    "PI-6": {
+      "increment": 1,
+      "state": "pending",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/buttonsInView.spec.ts",
+          "title": "Help, Report a Bug and the first-visit notice are clear of the buttons and usable, and the page's last line scrolls clear"
+        }
+      ]
+    },
+    "PI-7": {
+      "increment": 2,
+      "state": "pending",
+      "tests": []
+    },
+    "PI-8": {
+      "increment": 2,
+      "state": "pending",
+      "tests": []
+    },
+    "PI-9": {
+      "increment": 2,
+      "state": "pending",
+      "tests": []
+    },
+    "PI-10": {
+      "increment": 2,
+      "state": "pending",
+      "tests": []
+    },
+    "MNC-1": {
+      "increment": 1,
+      "state": "pending",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/buttonsInView.spec.ts",
+          "title": "on those three pages the picture is never cropped to fit, and a tap on it opens the same picture full screen"
+        }
+      ]
+    },
+    "MNC-2": {
+      "increment": 1,
+      "state": "pending",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/buttonsInView.spec.ts",
+          "title": "each button does what it did, for the same people, and asks for the same things first"
+        }
+      ]
+    },
+    "MNC-3": {
+      "increment": 1,
+      "state": "pending",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/buttonsInView.spec.ts",
+          "title": "on a computer or a tablet the meme and Overhype pages keep their two columns, their buttons beside the picture and on screen, with a long fact and the first-visit notice too"
+        }
+      ]
+    },
+    "MNC-4": {
+      "increment": 1,
+      "state": "pending",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/buttonsInView.spec.ts",
+          "title": "tabbing reaches the buttons in the page's order, and what has focus is never under a bar"
+        }
+      ]
+    },
+    "MNC-5": {
+      "increment": 2,
+      "state": "pending",
+      "tests": []
+    },
+    "MNC-6": {
+      "increment": 2,
+      "state": "pending",
+      "tests": []
+    }
+  }
+}

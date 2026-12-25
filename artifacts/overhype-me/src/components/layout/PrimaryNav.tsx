@@ -1,6 +1,7 @@
 import { useLocation } from "wouter";
 import { Home, Library as LibraryIcon, Activity } from "lucide-react";
 import { isFactsPagePath } from "@/lib/factTabs";
+import { useHeightVar } from "@/hooks/use-height-var";
 
 const DESTINATIONS = [
   { href: "/",          label: "Facts",     Icon: Home        },
@@ -31,6 +32,8 @@ function go(href: string) {
  */
 export function PrimaryNav() {
   const [location] = useLocation();
+  // What a page fixes at the foot of the screen sits on top of it (index.css).
+  const height = useHeightVar("--bottom-nav-h");
 
   return (
     <>
@@ -62,6 +65,7 @@ export function PrimaryNav() {
       {/* Mobile fixed bottom tab bar */}
       <nav
         className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-background/95 backdrop-blur border-t border-border flex items-stretch"
+        ref={height}
         data-bottom-nav
         style={{ paddingBottom: "env(safe-area-inset-bottom, 0px)" }}
       >

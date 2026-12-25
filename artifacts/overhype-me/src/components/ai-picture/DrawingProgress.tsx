@@ -10,7 +10,8 @@
  * for it. Each frame is drawn from the bar at that frame's own instant (Issue
  * #1896), so the show moves at the display's rate.
  */
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { Check } from "lucide-react";
 import { Link } from "wouter";
 import { useReducedMotion } from "framer-motion";
@@ -51,9 +52,11 @@ interface Props {
    * picture. Never called before `done`; never called after this screen is gone.
    */
   onContinue?: () => void;
+  /** The making page's locked foot, where Continue goes. */
+  foot?: HTMLElement | null;
 }
 
-export function DrawingProgress({ picture, readFailed, onContinue }: Props) {
+export function DrawingProgress({ picture, readFailed, onContinue, foot }: Props) {
   const reduced = useReducedMotion() ?? false;
   const pacing = picture.pacing ?? null;
   const ordinal = picture.showOrdinal ?? null;
@@ -110,6 +113,7 @@ export function DrawingProgress({ picture, readFailed, onContinue }: Props) {
   }, [done, onContinue, revealMs, celebrating, waited]);
 
   const phrase = phraseAt({ set, subject: picture.subject ?? null, status: picture.status, bar, elapsedMs, medianMs: (pacing ?? DEFAULT_PACING).medianMs });
+  const inFoot = (el: ReactNode) => (foot ? createPortal(el, foot) : el);
   const reached = done ? 2 : picture.status === "drawing" ? 1 : 0;
   const frame = FRAME[picture.aspectRatio ?? "portrait"] ?? FRAME.portrait;
 
@@ -135,11 +139,11 @@ export function DrawingProgress({ picture, readFailed, onContinue }: Props) {
       <div className="h-2 w-full overflow-hidden rounded-full bg-white/10" aria-hidden>
         <div className="h-full rounded-full bg-primary" style={{ width: `${(bar * 100).toFixed(2)}%` }} data-testid="ai-picture-bar" />
       </div>
-      {onContinue && afterReveal >= 0 && (
+      {onContinue && afterReveal >= 0 && inFoot(
         <button type="button" onClick={onContinue} data-testid="ai-picture-continue"
           className="w-full rounded-md bg-primary px-4 py-3 font-display text-lg uppercase tracking-wide text-primary-foreground">
           Continue ({Math.max(1, CONTINUE_SECONDS - Math.floor(afterReveal / 1000))})
-        </button>
+        </button>,
       )}
       <ol className="flex justify-between text-sm" data-testid="ai-picture-drawing-stages">
         {STAGES.map((stage, i) => {

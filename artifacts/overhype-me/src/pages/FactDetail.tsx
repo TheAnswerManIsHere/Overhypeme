@@ -13,6 +13,9 @@ import { FactCardList } from "@/components/facts/hero/FactCardList";
 import { CommunityGalleryEmpty, communityEmptyState } from "@/components/facts/GalleryEmpty";
 import { FactComments } from "@/components/facts/FactComments";
 import { HeroFactCard } from "@/components/facts/hero/HeroFactCard";
+import { MainButtons } from "@/components/layout/MainButtons";
+import { useRoomForCard } from "@/components/itemPage/useRoomForCard";
+import { PageMoreBelow } from "@/components/ui/MoreBelow";
 import { useHeroPictures } from "@/components/facts/hero/heroPictures";
 import { useAuth } from "@workspace/replit-auth-web";
 import { useFactAddress } from "@/hooks/use-fact-address";
@@ -84,6 +87,7 @@ function FactPage() {
   const [, setLocation] = useLocation();
   const { isAuthenticated, isLoading: authLoading, user, entitlements } = useAuth();
   const comments = useFactExpansion();
+  const card = useRoomForCard();
   // Told, not derived: whether this member may make a meme private (the Mine tab's hint and its offer).
   const canSetPrivate = entitlements?.["meme_private_visibility"]?.allowed === true;
 
@@ -248,7 +252,7 @@ function FactPage() {
             its G.O.A.T rank badge (Issue #1646, Q23: 1).
             Personalization edit + authorship byline live in the header chrome
             and PR description respectively, not on the card. */}
-        <div className="mb-4">
+        <div ref={card.place} className="mb-4">
           {/* The list's hero card, its picture the fact's hero Overhype (the
               member's own, else the gag's example), which opens full size in
               a new tab (Issue #1731, version 4, replacing "See it drawn"). */}
@@ -257,6 +261,7 @@ function FactPage() {
             showRank
             picture={heroPictures.get(fact.id)}
             pictureOpensFull
+            room={card.room}
             onCommentClick={() => {
               setBelowFoldMounted(true);
               requestAnimationFrame(() => {
@@ -282,8 +287,8 @@ function FactPage() {
             the big button, and "Make a meme" beside it, on every fact whatever
             the state of its visual gags (David, #1350, reversing the plan's
             "only when the fact can be Overhyped"). */}
-        <div className="mb-4 flex flex-col gap-2 sm:flex-row">
-            <PausedWhenReadOnly className="sm:flex-[2]">
+        <MainButtons place="foot">
+            <PausedWhenReadOnly className="flex-1 sm:flex-[2]">
             <Button
               variant="primary"
               size="lg"
@@ -295,7 +300,7 @@ function FactPage() {
               OVERHYPE ME
             </Button>
             </PausedWhenReadOnly>
-          <PausedWhenReadOnly className="sm:flex-1">
+          <PausedWhenReadOnly className="flex-1">
           <Button
             variant="secondary"
             size="lg"
@@ -306,9 +311,10 @@ function FactPage() {
             MAKE A MEME
           </Button>
           </PausedWhenReadOnly>
-        </div>
+        </MainButtons>
+        <PageMoreBelow />
         {!authLoading && !isAuthenticated && (
-          <p className="-mt-4 mb-8 text-center text-sm text-muted-foreground" data-testid="fact-sign-up-line">{FREE_SIGN_UP_LINE}</p>
+          <p className="mb-8 text-center text-sm text-muted-foreground" data-testid="fact-sign-up-line">{FREE_SIGN_UP_LINE}</p>
         )}
 
 
@@ -479,7 +485,7 @@ function FactPage() {
             <h3 className="text-2xl font-display uppercase tracking-wide border-b-2 border-border pb-2 mb-8">
               More facts you'll like
             </h3>
-            <FactCardList facts={relatedFactsData.facts} />
+            <FactCardList facts={relatedFactsData.facts} sign={false} />
           </div>
         )}
 
