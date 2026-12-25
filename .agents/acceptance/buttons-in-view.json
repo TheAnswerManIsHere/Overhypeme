@@ -4,16 +4,17 @@
   "digests": [
     "362ccaa73558696c5a1728ca3f2e78c3db5dda4177b2b69dc203afa3467dac1a"
   ],
-  "builtThrough": 0,
+  "builtThrough": 1,
   "helpers": [
     "artifacts/overhype-me/e2e/acceptance/buttonsInViewKit.ts",
+    "artifacts/overhype-me/e2e/acceptance/buttonsInViewScreensKit.ts",
     "artifacts/overhype-me/e2e/acceptance/sharingKit.ts",
     "artifacts/overhype-me/e2e/acceptance/walkRemovalsKit.ts"
   ],
   "items": {
     "PI-1": {
       "increment": 1,
-      "state": "pending",
+      "state": "required",
       "tests": [
         {
           "file": "artifacts/overhype-me/e2e/acceptance/buttonsInView.spec.ts",
@@ -27,7 +28,7 @@
     },
     "PI-2": {
       "increment": 1,
-      "state": "pending",
+      "state": "required",
       "tests": [
         {
           "file": "artifacts/overhype-me/e2e/acceptance/buttonsInView.spec.ts",
@@ -37,7 +38,7 @@
     },
     "PI-3": {
       "increment": 1,
-      "state": "pending",
+      "state": "required",
       "tests": [
         {
           "file": "artifacts/overhype-me/e2e/acceptance/buttonsInView.spec.ts",
@@ -47,7 +48,7 @@
     },
     "PI-4": {
       "increment": 1,
-      "state": "pending",
+      "state": "required",
       "tests": [
         {
           "file": "artifacts/overhype-me/e2e/acceptance/buttonsInView.spec.ts",
@@ -57,7 +58,7 @@
     },
     "PI-5": {
       "increment": 1,
-      "state": "pending",
+      "state": "required",
       "tests": [
         {
           "file": "artifacts/overhype-me/e2e/acceptance/buttonsInView.spec.ts",
@@ -67,37 +68,89 @@
     },
     "PI-6": {
       "increment": 1,
-      "state": "pending",
+      "state": "required",
       "tests": [
         {
           "file": "artifacts/overhype-me/e2e/acceptance/buttonsInView.spec.ts",
           "title": "Help, Report a Bug and the first-visit notice are clear of the buttons and usable, and the page's last line scrolls clear"
+        },
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/buttonsInView.spec.ts",
+          "title": "when the sign-in check fails, its notice is clear of the buttons and its Retry works, the first-visit notice showing too"
         }
       ]
     },
     "PI-7": {
       "increment": 2,
       "state": "pending",
-      "tests": []
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/buttonsInViewScreens.spec.ts",
+          "title": "on a computer or a tablet a fact's page opens with its whole picture and its main buttons clear of it, whatever the shape and however long the fact"
+        },
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/buttonsInViewScreens.spec.ts",
+          "title": "on a computer or a tablet a fact's page opens with its whole picture and its main buttons clear of it, whatever the shape and however long the fact, the first-visit notice showing"
+        }
+      ]
     },
     "PI-8": {
       "increment": 2,
       "state": "pending",
-      "tests": []
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/buttonsInViewScreens.spec.ts",
+          "title": "the finished drawing opens with Continue on screen, whatever the picture's shape and however long the fact"
+        },
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/buttonsInViewScreens.spec.ts",
+          "title": "the welcome screen and the name window open with Hype me on screen, whatever the picture and however long the fact or the name"
+        },
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/buttonsInViewScreens.spec.ts",
+          "title": "cropping a photo, at sign-up or in Profile, has Use this photo on screen and the rest within reach"
+        }
+      ]
     },
     "PI-9": {
       "increment": 2,
       "state": "pending",
-      "tests": []
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/buttonsInViewScreens.spec.ts",
+          "title": "those screens show a fade and an arrow while there is more below, and not at the end"
+        },
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/buttonsInViewLists.spec.ts",
+          "title": "every page with a list of fact cards shows one fade and arrow while there is more below, clear of the card's buttons, and none at its end"
+        }
+      ]
     },
     "PI-10": {
       "increment": 2,
       "state": "pending",
-      "tests": []
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/buttonsInViewLists.spec.ts",
+          "title": "the Facts page opens with its whole first card and every button on screen, the returning strip above it included"
+        },
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/buttonsInViewLists.spec.ts",
+          "title": "in a creator's facts and in Liked Facts, a card where a reader stops at it is whole, with every button on screen"
+        },
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/buttonsInViewLists.spec.ts",
+          "title": "in search and in live Submissions, a card where a reader stops at it is whole, with every button on screen"
+        },
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/buttonsInViewLists.spec.ts",
+          "title": "in related facts and in facts-only search, a card where a reader stops at it is whole, with every button on screen"
+        }
+      ]
     },
     "MNC-1": {
       "increment": 1,
-      "state": "pending",
+      "state": "required",
       "tests": [
         {
           "file": "artifacts/overhype-me/e2e/acceptance/buttonsInView.spec.ts",
@@ -107,7 +160,7 @@
     },
     "MNC-2": {
       "increment": 1,
-      "state": "pending",
+      "state": "required",
       "tests": [
         {
           "file": "artifacts/overhype-me/e2e/acceptance/buttonsInView.spec.ts",
@@ -117,7 +170,7 @@
     },
     "MNC-3": {
       "increment": 1,
-      "state": "pending",
+      "state": "required",
       "tests": [
         {
           "file": "artifacts/overhype-me/e2e/acceptance/buttonsInView.spec.ts",
@@ -127,7 +180,7 @@
     },
     "MNC-4": {
       "increment": 1,
-      "state": "pending",
+      "state": "required",
       "tests": [
         {
           "file": "artifacts/overhype-me/e2e/acceptance/buttonsInView.spec.ts",
@@ -137,13 +190,31 @@
     },
     "MNC-5": {
       "increment": 2,
-      "state": "pending",
-      "tests": []
+      "state": "required",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/buttonsInViewLists.spec.ts",
+          "title": "the Facts page still moves one card per swipe, and shown sideways anyway its cards keep an upright phone's size and scroll freely"
+        }
+      ]
     },
     "MNC-6": {
       "increment": 2,
-      "state": "pending",
-      "tests": []
+      "state": "required",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/buttonsInViewScreens.spec.ts",
+          "title": "a picture on those screens and on a fact's page is whole and at its own proportions, an example's cut-out in its place"
+        },
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/buttonsInViewScreens.spec.ts",
+          "title": "a cropped photo is saved as the square that was framed, on every size of screen"
+        },
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/buttonsInViewLists.spec.ts",
+          "title": "a picture in a list is whole, an example's cut-out in its place, and still opens its fact"
+        }
+      ]
     }
   }
 }

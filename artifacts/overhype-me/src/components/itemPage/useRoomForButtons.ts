@@ -7,6 +7,8 @@ import { useCallback, useLayoutEffect, useRef, useState } from "react";
 /** Two lines of the fact and a little of the third, so it always reads as a fact that goes on. */
 const LEAST_PX = 84;
 const GAP_PX = 12;
+/** The height of the page's sign (PageMoreBelow). */
+const SIGN_PX = 32;
 
 export function useRoomForButtons(): { column: (el: HTMLElement | null) => void; factHeight: number | null } {
   const [el, setEl] = useState<HTMLElement | null>(null);
@@ -26,8 +28,7 @@ export function useRoomForButtons(): { column: (el: HTMLElement | null) => void;
         top += (part.contains(fact) ? fact.scrollHeight : (part as HTMLElement).offsetHeight) + gap;
       }
       const notices = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--analytics-notice-h")) || 0;
-      const cue = 48;
-      const over = top + buttons.offsetHeight + GAP_PX - (window.innerHeight - notices - cue);
+      const over = top + buttons.offsetHeight + GAP_PX - (window.innerHeight - notices - SIGN_PX);
       if (over > 0) next = Math.max(LEAST_PX, fact.scrollHeight - over);
       if (next !== null && next >= fact.scrollHeight) next = null;
     }

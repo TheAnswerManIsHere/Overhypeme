@@ -25,11 +25,12 @@ interface Slots {
 
 export function ItemPageFrame({ prefix, picture, belowPicture, fact, byline, reactions, actions, footer }: Slots) {
   const { column, factHeight } = useRoomForButtons();
+  const words = <p className="font-display text-2xl leading-snug" data-testid={`${prefix}-fact`}>{fact}</p>;
   return (
     <div
       // --item-chrome: what the header, this page's own padding and, on a phone, the pinned buttons under it take from the
-      // window's height, so the whole picture is seen above them.
-      className="mx-auto grid max-w-6xl gap-6 px-4 py-6 [--item-chrome:calc(5.5rem+var(--foot-h,0px))] md:grid-cols-[3fr_2fr] md:gap-10 md:py-10 md:[--item-chrome:13rem]"
+      // window's height, so the whole picture is seen above them and the page's sign.
+      className="mx-auto grid max-w-6xl gap-6 px-4 py-6 [--item-chrome:calc(7rem+var(--foot-h,0px))] md:grid-cols-[3fr_2fr] md:gap-10 md:py-10 md:[--item-chrome:13rem]"
       data-testid={`${prefix}-page`}
       data-item-page=""
     >
@@ -39,9 +40,9 @@ export function ItemPageFrame({ prefix, picture, belowPicture, fact, byline, rea
       </div>
       <div ref={column} className="flex min-w-0 flex-col gap-5">
         {fact && (
-          <Scroller axis="y" frame="shrink-0" style={factHeight ? { maxHeight: factHeight } : undefined} data-item-fact="">
-            <p className="font-display text-2xl leading-snug" data-testid={`${prefix}-fact`}>{fact}</p>
-          </Scroller>
+          factHeight
+            ? <Scroller axis="y" frame="shrink-0" style={{ maxHeight: factHeight }} data-item-fact="">{words}</Scroller>
+            : <div data-item-fact="">{words}</div>
         )}
         {byline && <p className="text-sm text-muted-foreground" data-testid={`${prefix}-byline`}>{byline}</p>}
         {reactions}
