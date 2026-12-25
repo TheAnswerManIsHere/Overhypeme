@@ -15,18 +15,12 @@ import { and, asc, eq, ne } from "drizzle-orm";
 import { db, lookStylesTable } from "@workspace/db";
 import type { Executor } from "../visualConceptOwner";
 import { normalizeStyleId } from "../imagePrompt/styleResolution";
+import { MembersOnlyRefusedError, mayUseMembersOnly } from "./membersOnly";
 
 /** The refusal's words: the look comes with Legendary. */
 export const STYLED_LOOK_REFUSED_MESSAGE = "That look comes with Legendary. Pick No style, or go Legendary for every look.";
 
-/** A members-only look asked for by a member who may not pick it now (L1, L2). */
-export class StyledLookRefusedError extends Error {
-  readonly code = "look_members_only";
-  constructor(readonly lookStyleId: string) {
-    super(STYLED_LOOK_REFUSED_MESSAGE);
-    this.name = "StyledLookRefusedError";
-  }
-}
+export const styledLookRefused = () => new MembersOnlyRefusedError("look_members_only", STYLED_LOOK_REFUSED_MESSAGE);
 
 /**
  * Whether a look is members-only. Photoreal (null, "" or `none`) is not. A
@@ -52,16 +46,6 @@ export async function activeMembersOnlyLooks(executor: Executor = db) {
     .orderBy(asc(lookStylesTable.sortOrder), asc(lookStylesTable.id));
 }
 
-/**
- * The one predicate (L2, L4): may this member pick a members-only look for their next picture? It is the
- * same for every members-only look, so the lock is all or nothing. `styledLooks` is the member's
- * `styled_looks` entitlement, read once at admission (L3); `nextIsFree` is whether their next picture draws
- * the free Hy. The spend re-decides on the lot it draws (L1).
- */
-export function mayPickMembersOnlyLook(member: { styledLooks: boolean; nextIsFree: boolean }): boolean {
-  return member.styledLooks || member.nextIsFree;
-}
-
 /** The picker's answer (L4): which looks this member may not pick now, and whether the free picture opens them. */
 export interface LookAccess {
   /** Look ids locked for this member's next picture. Empty while the next picture is free, and for Legendary. */
@@ -72,7 +56,7 @@ export interface LookAccess {
 
 export function lookAccessFor(membersOnlyIds: readonly string[], member: { styledLooks: boolean; nextIsFree: boolean }): LookAccess {
   return {
-    locked: mayPickMembersOnlyLook(member) ? [] : [...membersOnlyIds],
+    locked: mayUseMembersOnly(member.styledLooks, member.nextIsFree) ? [] : [...membersOnlyIds],
     freePictureOpensLooks: !member.styledLooks && member.nextIsFree && membersOnlyIds.length > 0,
   };
 }

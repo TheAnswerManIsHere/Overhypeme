@@ -45,8 +45,10 @@ export interface PictureOptions {
    * an older server: nothing locked.
    */
   looks?: { locked: string[]; freePictureOpensLooks: boolean };
-  /** PROTOTYPE (#2281): the outfits the star can wear. None, or absent: the step is not shown. */
+  /** The outfits the star can wear (Issue #2281). None, or absent: the step is not shown. */
   outfits?: OutfitOption[];
+  /** Whether this member's next picture may wear one, and whether only their free one can: the server's answer. */
+  outfitAccess?: { locked: boolean; freePictureOpensOutfits: boolean };
 }
 
 export interface OutfitOption {

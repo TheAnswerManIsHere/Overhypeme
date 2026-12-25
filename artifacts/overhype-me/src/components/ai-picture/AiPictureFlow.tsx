@@ -22,7 +22,7 @@ import { AspectRatioToggle, layoutExamples } from "@/components/meme-builder/wiz
 import { PictureSource } from "@/components/making/PictureSource";
 import { AiPictureSelector } from "@/components/meme-builder/wizard/step2-image/AiPictureSelector";
 import { MakeBar, MakingShell, useShownWhenSaid } from "@/components/making/MakingShell";
-import { lookOfferHeadline, UnifiedUpgradeModal, type UpgradeModalContext } from "@/components/upgrade/UnifiedUpgradeModal";
+import { lookOfferHeadline, outfitOfferHeadline, UnifiedUpgradeModal, type UpgradeModalContext } from "@/components/upgrade/UnifiedUpgradeModal";
 import { ON_ITS_WAY, useHypiumArriving } from "@/lib/hypiumArrival";
 import { OutOfCreditsOffer } from "@/components/upgrade/OutOfCreditsOffer";
 import { PausedWhenReadOnly } from "@/components/PausedWhenReadOnly";
@@ -32,7 +32,7 @@ import { useWriter } from "@/hooks/use-writer";
 import { toStorageUrl } from "@/components/meme-builder/integration/sourceKinds";
 import { useReturnSpot } from "@/hooks/use-return-spot";
 import { useStillThere } from "@/hooks/use-still-there";
-import { registerWork } from "@/lib/leavingWork";
+import { peekSpot, registerWork } from "@/lib/leavingWork";
 import { finishDraft, openDraft, readDraft, saveDraft } from "@/lib/makingDrafts";
 import { isReadOnlyRefusal } from "@/lib/readOnlyNotice";
 import { admitted, isWork, onAdmitted, openingOf, type ConsentFor, type OverhypeDraft, type OverhypeRequest, choicesOf, finishRequest } from "./overhypeDraft";
@@ -40,7 +40,7 @@ import { BandedExample, GagOptions } from "./GagOptions";
 import { DrawingProgress } from "./DrawingProgress";
 import { FriendPhotoUpload, type FriendPhoto } from "./FriendPhotoUpload";
 import { StylePicker } from "./StylePicker";
-import { OutfitPicker } from "./outfits/OutfitPicker";
+import { DEFAULT_OUTFIT_LABEL, isOutfitSpot, OUTFIT_SPOT, OutfitPicker, outfitSpot } from "./outfits/OutfitPicker";
 import { StepHeading } from "./StepHeading";
 import { typicalWords } from "./show/pacing";
 import {
@@ -58,6 +58,7 @@ import {
   STATUS_WORDS,
   type MemberPictureState,
   type StoredSubjectCheck,
+  type OutfitOption,
 } from "./pictureApi";
 import { BusyLabel } from "@/components/ui/BusyLabel";
 import { HelpTip } from "@/components/help/HelpTip";
@@ -237,10 +238,12 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
   const [gagChosen, setGagChosen] = useState<number | null>(start.gagId);
   const [lookStyleId, setLookStyleId] = useState<string | null>(start.lookStyleId);
   const [outfitId, setOutfitId] = useState(start.outfitId);
+  // Back from an offer opened in the outfit step: it opens unfolded, at the outfit pressed.
+  const [outfitsOpen] = useState(() => isOutfitSpot(peekSpot()));
   const [shape, setShape] = useState<AspectRatio>(start.shape);
   // The Legendary offer open, and for which locked control (Phase 17, increment 5): null when closed.
   // With its headline when it names something, a members-only look (Phase 17 plan 3, L5).
-  const [upgrade, setUpgrade] = useState<{ context: UpgradeModalContext; headline?: string } | null>(null);
+  const [upgrade, setUpgrade] = useState<{ context: UpgradeModalContext; headline?: string; spot?: string } | null>(null);
   const [activeId, setActiveId] = useState<number | null>(initialAttemptId);
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(start.request ? UNSURE : null);
@@ -351,7 +354,7 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
   const subject = check?.state === "checked" && check.subject !== "unusable" ? check.subject : null;
   // A tick for a person is not one for a pet, nor the other way round: judged by its own photo, never another on screen.
   useEffect(() => { if (consentFor && consentFor.photo === uploadKey && subject && consentFor.kind !== subject) setConsentFor(null); }, [consentFor, uploadKey, subject]);
-  // PROTOTYPE (#2281): an outfit goes with the kind of photo it was picked for; a photo of the other kind, or an outfit
+  // An outfit (Issue #2281) goes with the kind of photo it was picked for; a photo of the other kind, or an outfit
   // no longer offered, puts it back to whatever the scene calls for. While the photo is being read, it waits.
   const outfits = options.data?.outfits ?? [];
   const outfit = outfits.find((o) => o.id === outfitId && o.fits === subject) ?? null;
@@ -579,6 +582,9 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
   const lockedIds = options.data?.looks?.locked;
   const lockedLooks = useMemo(() => new Set(lockedIds ?? []), [lockedIds]);
   const chosenLook = looks.data?.find((l) => l.id === lookStyleId) ?? null;
+  // Outfits, by the same answer: a chosen one that has become locked stays shown, and holds Make it (Issue #2281).
+  const outfitsLocked = options.data?.outfitAccess?.locked === true;
+  const offerOutfits = (o: OutfitOption | null) => setUpgrade({ context: "outfit-overhype", headline: o ? outfitOfferHeadline(o.label) : undefined, spot: o ? outfitSpot(o.id) : OUTFIT_SPOT });
   // Who the Overhype will show, in the style sample's caption.
   const whoWords = someone ? (drawn.name || "the person you pick") : isPet ? (drawn.name || "your pet") : "you";
 
@@ -615,6 +621,7 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
     if (options.data.gags.length === 0) return "This fact has nothing to draw yet.";
     if (!canAfford) return arriving ? "Make it is disabled until your Hypium arrives." : "You have no Hypium left for an AI Image.";
     if (chosenLook && lockedLooks.has(chosenLook.id)) return `Make it is disabled: ${chosenLook.label} comes with Legendary. Pick another look.`;
+    if (outfit && outfitsLocked) return `Make it is disabled: ${outfit.label} comes with Legendary. Pick “${DEFAULT_OUTFIT_LABEL}”, or go Legendary.`;
     if (someone && !tick) return "Make it is disabled while the permission wording loads…";
     if (someone && !consent) return "Make it is disabled until you tick the box to confirm you have permission.";
     return null;
@@ -684,12 +691,10 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
         pending.current = null;
         setUnconfirmed(false);
         setSubmitError(failureCopy(failure, { fallback: "We couldn't start your AI Image. Try again." }));
-        // A members-only look refused (L1): the offer naming it opens, and the locks are read again.
-        if (failure.code === "look_members_only") {
-          setUpgrade({ context: "look-overhype", headline: chosenLook ? lookOfferHeadline(chosenLook.label) : undefined });
-          void queryClient.invalidateQueries({ queryKey: pictureKeys.options(factId) });
-        }
-        if (failure.code === "outfit_unavailable") void queryClient.invalidateQueries({ queryKey: pictureKeys.options(factId) });
+        // A members-only look (L1) or outfit (Issue #2281) refused: the offer naming it opens, and what is offered is read again.
+        if (failure.code === "look_members_only") setUpgrade({ context: "look-overhype", headline: chosenLook ? lookOfferHeadline(chosenLook.label) : undefined });
+        if (failure.code === "outfit_members_only") offerOutfits(outfit);
+        if (["look_members_only", "outfit_members_only", "outfit_unavailable"].includes(failure.code ?? "")) void queryClient.invalidateQueries({ queryKey: pictureKeys.options(factId) });
         return;
       }
       // Refused before it was looked at, because the site is in maintenance, which says so by itself: nothing started.
@@ -997,7 +1002,11 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
           )}
 
           {outfits.length > 0 && (
-            <OutfitPicker step={step("outfit")} who={whoWords} outfits={outfits} kind={subject} value={outfit?.id ?? null} onChange={(id) => setOutfitId(id ?? undefined)} />
+            <OutfitPicker
+              step={step("outfit")} who={whoWords} outfits={outfits} kind={subject} value={outfit?.id ?? null} onChange={(id) => setOutfitId(id ?? undefined)}
+              locked={outfitsLocked} freePictureOpensOutfits={options.data?.outfitAccess?.freePictureOpensOutfits === true}
+              onLocked={offerOutfits} startOpen={outfitsOpen}
+            />
           )}
 
           <section className="space-y-2">
@@ -1037,7 +1046,7 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
           </section>
         </>
       )}
-      {upgrade && <UnifiedUpgradeModal open onClose={() => setUpgrade(null)} context={upgrade.context} headline={upgrade.headline} />}
+      {upgrade && <UnifiedUpgradeModal open onClose={() => setUpgrade(null)} context={upgrade.context} headline={upgrade.headline} spot={upgrade.spot} />}
     </OverhypeShell>
   );
 }

@@ -127,7 +127,7 @@ opens, as one row:
 | Drawing screen: playful GPU progress animations, Claude vs Astra bake-off (#2046) | production | 2026-12-23 | `main` (pre-launch, nothing downstream) | `artifacts/overhype-me/src/components/ai-picture/show/` (hardened by `docs/plans/PLAN_DRAWING_SHOW_LIVE.md`; the lab that held the bake-off is gone) |
 | Purchase celebration: a full-screen moment for going Legendary and for a Hypium pack (#2186) | production | 2026-12-23 | `main` (pre-launch, nothing downstream) | `artifacts/overhype-me/src/components/checkout/` (`celebration/`; the lab that settled it is gone, its answers in `docs/plans/PLAN_PURCHASE_CELEBRATION.md`) |
 | One fact at a time in the fact lists outside the Facts page (#2202) | production | 2026-12-23 | `main` (pre-launch, nothing downstream) | `artifacts/overhype-me/src/components/facts/hero/` (hardened by `docs/plans/PLAN_FACT_LIST_ONE_AT_A_TIME_LIVE.md`) |
-| Virtual outfits: the star of an Overhype wears an outfit we designed (#2281) | production | 2026-12-25 | `main` (pre-launch, nothing downstream) | `artifacts/overhype-me/src/components/ai-picture/outfits/questions.json`, with `LEDGER.md` beside it |
+| Virtual outfits: the star of an Overhype wears an outfit we designed (#2281) | production | 2026-12-25 | `main` (pre-launch, nothing downstream) | `artifacts/overhype-me/src/components/ai-picture/outfits/` (hardened by `docs/plans/PLAN_VIRTUAL_OUTFITS_LIVE.md`) |
 | Reel prompt builder: David directs an Overhype Reel in six parts and renders it on Muse Video 2 (#2235) | prototype | 2026-12-25 | `main` (pre-launch, nothing downstream) | `artifacts/overhype-me/src/components/admin/reels/questions.json`, with `LEDGER.md` beside it |
 
 Overhype.me has users downstream of `main` once it launches (#628), so a

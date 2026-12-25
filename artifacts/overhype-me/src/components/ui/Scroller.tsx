@@ -58,6 +58,24 @@ function loadAhead(el: HTMLElement): void {
 
 const FOCUSABLE = "a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), summary, [tabindex]:not([tabindex='-1'])";
 
+/** Whether a keyboard could scroll this area only by stopping on the area itself: it scrolls, and nothing in it takes focus. */
+export function needsOwnStop(el: HTMLElement, edges: Edges): boolean {
+  return Object.values(edges).some(Boolean) && !el.querySelector(FOCUSABLE);
+}
+
+/** Measure an area now, and again whenever it or anything in it changes size: a row that gains a photo without changing its own width has more to show too. */
+export function watchContents(el: HTMLElement, measure: () => void): () => void {
+  measure();
+  const sizes = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(measure);
+  const watch = () => { sizes?.disconnect(); sizes?.observe(el); for (const child of el.children) sizes?.observe(child); };
+  watch();
+  const contents = typeof MutationObserver === "undefined" ? null : new MutationObserver(() => { watch(); measure(); });
+  contents?.observe(el, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ["class", "hidden", "open", "disabled"] });
+  // A picture's load does not bubble, but it can be caught on the way down.
+  el.addEventListener("load", measure, true);
+  return () => { sizes?.disconnect(); contents?.disconnect(); el.removeEventListener("load", measure, true); };
+}
+
 export interface ScrollerProps extends HTMLAttributes<HTMLElement> {
   /** The way it scrolls: up and down, sideways, or both. */
   axis: "x" | "y" | "both";
@@ -84,24 +102,14 @@ export function Scroller({ axis, as = "div", frame, className, style, tabIndex, 
     const next = edgesOf(el, axis);
     setEdges((was) => ((Object.keys(next) as Edge[]).every((k) => was[k] === next[k]) ? was : next));
     setSmall((axis === "x" ? el.clientHeight : Math.min(el.clientHeight, el.clientWidth)) < SMALL_PX);
-    const scrolls = next.top || next.right || next.bottom || next.left;
-    if (scrolls) loadAhead(el);
-    setOwnStop(scrolls && !el.querySelector(FOCUSABLE));
+    if (Object.values(next).some(Boolean)) loadAhead(el);
+    setOwnStop(needsOwnStop(el, next));
   }, [axis]);
 
-  // The frame, and everything in it: a row that gains a photo without changing its own width has more to show too.
   useLayoutEffect(() => {
     const el = area.current;
     if (!el) return;
-    measure();
-    const sizes = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(measure);
-    const watch = () => { sizes?.disconnect(); sizes?.observe(el); for (const child of el.children) sizes?.observe(child); };
-    watch();
-    const contents = typeof MutationObserver === "undefined" ? null : new MutationObserver(() => { watch(); measure(); });
-    contents?.observe(el, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ["class", "hidden", "open", "disabled"] });
-    // A picture's load does not bubble, but it can be caught on the way down.
-    el.addEventListener("load", measure, true);
-    return () => { sizes?.disconnect(); contents?.disconnect(); el.removeEventListener("load", measure, true); };
+    return watchContents(el, measure);
   }, [measure]);
 
   const fade = small ? 24 : 48;

@@ -325,6 +325,8 @@ function assembleSections(
   notes: string[],
   /** What sits between two sections (the recipe's `shape.join`; a space by default). */
   sep = " ",
+  /** The longest the whole may be: raised only by an outfit's own wording (`compileDirect`). */
+  ceiling = MAX_PROMPT_CHARS,
 ): { prompt: string; breakdown: PromptSection[]; overflowBy: number } {
   let assembled = "";
   const breakdown: PromptSection[] = [];
@@ -372,13 +374,13 @@ function assembleSections(
     // Optional section: it may only use budget NOT reserved for later required
     // sections (requiredLenAfter[idx+1], since this section isn't required).
     const reserve = requiredLenAfter[idx + 1];
-    if (candidate.length <= MAX_PROMPT_CHARS - reserve) {
+    if (candidate.length <= ceiling - reserve) {
       assembled = candidate;
       record(section, "included", deduped, raw);
       continue;
     }
     if (section.compressible) {
-      const remaining = MAX_PROMPT_CHARS - reserve - assembled.length - sep.length;
+      const remaining = ceiling - reserve - assembled.length - sep.length;
       const fitted = fitSentences(deduped, remaining);
       if (fitted) {
         assembled = assembled ? `${assembled}${sep}${fitted}` : fitted;
@@ -397,7 +399,7 @@ function assembleSections(
   // overflows the budget — impossible for save-validated content (§10.1–10.3),
   // reachable only by legacy over-budget rows — surface it so the caller fails
   // loud + terminal rather than shipping a guardrail-truncated prompt.
-  const overflowBy = Math.max(0, prompt.length - MAX_PROMPT_CHARS);
+  const overflowBy = Math.max(0, prompt.length - ceiling);
   if (overflowBy > 0) {
     notes.push(`Required content exceeds the engine prompt budget by ${overflowBy} characters.`);
   }
@@ -465,7 +467,7 @@ export interface DirectCompileArgs {
    * intent 3). Read from the stored attempt, never from a request.
    */
   someone?: boolean;
-  /** PROTOTYPE (#2281): the frozen outfit the star wears; its picture is sent after the photo. */
+  /** The frozen outfit the star wears; its picture is sent after the photo. */
   outfit?: { lettering: boolean } | null;
 }
 
@@ -495,8 +497,11 @@ export function compileDirect(args: DirectCompileArgs): CompiledImagePrompt {
   const activeBubbles = args.gag.bubbles.filter((b) => b.entity.trim() && b.text.trim());
   const warnings: PromptWarning[] = moderatorSceneWarnings(coreScene, activeBubbles.length > 0);
 
+  // An outfit's wording comes with its own room, so whatever fits without one fits whole with it (Issue #2281).
+  const outfitWords = args.outfit ? outfitInstruction(subjectNoun(subjectName, mode), mode === "human_identity_i2i" ? "person" : "pet", args.outfit.lettering) : "";
+  const ceiling = MAX_PROMPT_CHARS + (outfitWords ? outfitWords.length + 1 : 0);
   const identity = [fillPiece(r, mode === "human_identity_i2i" ? "identity.person" : "identity.pet"), mode === "nonhuman_subject_i2i" ? DIRECT_PET_INSTRUCTION : "",
-    args.outfit ? outfitInstruction(subjectNoun(subjectName, mode), mode === "human_identity_i2i" ? "person" : "pet", args.outfit.lettering) : ""]
+    outfitWords]
     .filter(Boolean).join(" ");
 
   // Speaker bindings come from the gag's own cast.
@@ -541,7 +546,7 @@ export function compileDirect(args: DirectCompileArgs): CompiledImagePrompt {
   ];
   const sections = rawSections.map((s) => ({ ...s, text: render(s.text) }));
 
-  const { prompt, breakdown, overflowBy } = assembleSections(sections, notes, r.pieces["shape.join"] || " ");
+  const { prompt, breakdown, overflowBy } = assembleSections(sections, notes, r.pieces["shape.join"] || " ", ceiling);
   if (hasUnresolvedFactTokens(prompt)) {
     warnings.push({
       code: "unresolved-token-in-final-prompt",
@@ -560,7 +565,7 @@ export function compileDirect(args: DirectCompileArgs): CompiledImagePrompt {
     diagnostics: {
       removedPlannerProseSentences: [],
       warnings,
-      ...(overflowBy > 0 ? { requiredBudgetOverflow: { overBy: overflowBy, totalLength: prompt.length, budget: MAX_PROMPT_CHARS } } : {}),
+      ...(overflowBy > 0 ? { requiredBudgetOverflow: { overBy: overflowBy, totalLength: prompt.length, budget: ceiling } } : {}),
     },
   };
   if (notes.length) out.engineNotes = notes.join(" ");

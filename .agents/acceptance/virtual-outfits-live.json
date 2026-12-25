@@ -4,7 +4,7 @@
   "digests": [
     "eb85aef00c1a1b2062390b2095953d86008eecf4b1d2c2d2ef2b4b41c0510a3f"
   ],
-  "builtThrough": 0,
+  "builtThrough": 1,
   "helpers": [
     "artifacts/overhype-me/e2e/acceptance/oneBuilderKit.ts",
     "artifacts/overhype-me/e2e/acceptance/purchaseKit.ts",
@@ -13,7 +13,7 @@
   "items": {
     "PI-1": {
       "increment": 1,
-      "state": "pending",
+      "state": "required",
       "tests": [
         {
           "file": "artifacts/overhype-me/e2e/acceptance/virtualOutfits.spec.ts",
@@ -23,7 +23,7 @@
     },
     "PI-2": {
       "increment": 1,
-      "state": "pending",
+      "state": "required",
       "tests": [
         {
           "file": "artifacts/overhype-me/e2e/acceptance/virtualOutfits.spec.ts",
@@ -51,7 +51,7 @@
     },
     "PI-4": {
       "increment": 1,
-      "state": "pending",
+      "state": "required",
       "tests": [
         {
           "file": "artifacts/overhype-me/e2e/acceptance/virtualOutfits.spec.ts",
@@ -61,7 +61,7 @@
     },
     "PI-5": {
       "increment": 1,
-      "state": "pending",
+      "state": "required",
       "tests": [
         {
           "file": "artifacts/overhype-me/e2e/acceptance/virtualOutfits.spec.ts",
@@ -79,7 +79,7 @@
     },
     "PI-6": {
       "increment": 1,
-      "state": "pending",
+      "state": "required",
       "tests": [
         {
           "file": "artifacts/overhype-me/e2e/acceptance/virtualOutfits.spec.ts",
@@ -89,7 +89,7 @@
     },
     "PI-7": {
       "increment": 1,
-      "state": "pending",
+      "state": "required",
       "tests": [
         {
           "file": "artifacts/overhype-me/e2e/acceptance/virtualOutfits.spec.ts",
@@ -103,7 +103,7 @@
     },
     "PI-8": {
       "increment": 1,
-      "state": "pending",
+      "state": "required",
       "tests": [
         {
           "file": "artifacts/overhype-me/e2e/acceptance/virtualOutfits.spec.ts",
@@ -117,7 +117,7 @@
     },
     "PI-9": {
       "increment": 1,
-      "state": "pending",
+      "state": "required",
       "tests": [
         {
           "file": "artifacts/overhype-me/e2e/acceptance/virtualOutfits.spec.ts",
@@ -127,7 +127,7 @@
     },
     "PI-10": {
       "increment": 1,
-      "state": "pending",
+      "state": "required",
       "tests": [
         {
           "file": "artifacts/overhype-me/e2e/acceptance/virtualOutfits.spec.ts",

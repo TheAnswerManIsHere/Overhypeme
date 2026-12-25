@@ -45,6 +45,15 @@ describe("a radio group", () => {
     expect(getByTestId("c").getAttribute("aria-checked")).toBe("true");
     expect(getByTestId("c").tabIndex).toBe(0);
   });
+
+  it("reaches an item marked data-arrows=\"look\" without pressing it", () => {
+    const { getByTestId } = render(<Group role="radiogroup" />);
+    getByTestId("c").dataset.arrows = "look";
+    getByTestId("b").focus();
+    press(getByTestId("b"), "ArrowRight");
+    expect(document.activeElement).toBe(getByTestId("c"));
+    expect(getByTestId("b").getAttribute("aria-checked"), "the choice stays").toBe("true");
+  });
 });
 
 describe("a tab list", () => {

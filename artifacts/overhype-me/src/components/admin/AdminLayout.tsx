@@ -1,4 +1,4 @@
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link, useLocation } from "wouter";
 import { useAuth } from "@workspace/replit-auth-web";
 import { useSignOut } from "@/hooks/use-sign-out";
@@ -37,7 +37,7 @@ import {
 } from "lucide-react";
 import { BusyLabel } from "@/components/ui/BusyLabel";
 import { FocusedDialog } from "@/components/FocusedDialog";
-import { Scroller } from "@/components/ui/Scroller";
+import { edgesOf, needsOwnStop, Scroller, watchContents } from "@/components/ui/Scroller";
 
 interface AdminLayoutProps {
   children: ReactNode;
@@ -134,8 +134,18 @@ export function isAdminNavItemActive(location: string, href: string, exact?: boo
 function ContentPane({ path, children }: { path: string; children: ReactNode }) {
   const ref = useRef<HTMLDivElement>(null);
   useLandOnFragment(path, ref, path.startsWith("/admin/help"));
+  // A page with nothing to press (Features) is scrolled by a keyboard only if the pane itself takes focus.
+  const [ownStop, setOwnStop] = useState(false);
+  useLayoutEffect(() => {
+    const el = ref.current!;
+    return watchContents(el, () => setOwnStop(needsOwnStop(el, edgesOf(el, "both"))));
+  }, []);
   // The page's own scroll: the shell is fixed to the screen and this pane fills it, so it shows no cue (check-scroll-areas.mjs names it).
-  return <div ref={ref} className="flex-1 min-h-0 p-3 sm:p-6 overflow-auto" data-page-scroll="">{children}</div>;
+  return (
+    <div ref={ref} tabIndex={ownStop ? 0 : undefined} className="flex-1 min-h-0 p-3 sm:p-6 overflow-auto focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary" data-page-scroll="">
+      {children}
+    </div>
+  );
 }
 
 export function AdminLayout({ children, title }: AdminLayoutProps) {
