@@ -9,8 +9,7 @@
  * and after it, so the steps they share accept either journey: the old
  * button's words or the new, a finished drawing that opens its own page or the
  * caption step. What the new journey must be is asserted only in the tests
- * that own it. What those need beyond words and roles is one thing: the first
- * step's two sources are radios inside `picture-source`.
+ * that own it.
  */
 import type { Browser, Locator, Page } from "@playwright/test";
 import { brandOrangeRgb } from "../helpers/brandTokens";
