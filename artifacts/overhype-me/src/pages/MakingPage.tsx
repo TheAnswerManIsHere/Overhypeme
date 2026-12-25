@@ -16,6 +16,7 @@ import { useIdentityGate, useRenderIdentity } from "@/hooks/use-identity-gate";
 import { useSignedIn } from "@/hooks/use-make";
 import { useWriter } from "@/hooks/use-writer";
 import { JUST_SAVED } from "@/lib/justSaved";
+import { takingAlong } from "@/components/making/photoStart";
 import { captionPath, makingHref, makingPath } from "@/lib/makingAddress";
 import { lazyWithRetry } from "@/lib/lazy-retry";
 import { signupHrefFrom } from "@/lib/safe-return-to";
@@ -117,7 +118,8 @@ export default function MakingPage() {
           initialAttemptId={Number(asked.get("attempt")) || null}
           canRemoveWatermark={entitlements?.["remove_watermark"]?.allowed === true}
           drawable={fact.canDrawAiImage !== false}
-          onMakeOverhype={() => setLocation(makingHref({ kind: "overhype", factId, signedIn }), { replace: signedIn })}
+          // Back returns to the form as it was left.
+          onMakeOverhype={(start) => setLocation(makingHref({ kind: "overhype", factId, signedIn }), { state: start && writer ? takingAlong(writer, String(factId), start) : null })}
           onBack={toFact}
           onNearlyFinished={captionStepSoon}
           onFinished={(slug) => setLocation(captionPath(factId, slug), { replace: true })}
@@ -153,7 +155,6 @@ export default function MakingPage() {
         if (result.kind === "saved" && result.permalinkUrl) setLocation(result.permalinkUrl, { state: JUST_SAVED });
         else toFact();
       }}
-      onDraw={() => setLocation(makingPath("ai-image", factId), { replace: true })}
       drawable={fact.canDrawAiImage !== false}
       onCancel={() => { relist(); toFact(); }}
       onSignedOut={() => setLocation(signupHrefFrom(pictureSlug ? captionPath(factId, pictureSlug) : makingPath("overhype", factId)))}

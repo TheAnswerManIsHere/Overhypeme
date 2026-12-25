@@ -154,7 +154,7 @@ test.describe("Overhype builder on wide screens (Issue #850)", () => {
     const colour = page.getByRole("button", { name: /^Text color / }).nth(2);
     await colour.click();
     // The member's photo picker (a builder is for members, Issue #1731, version 3).
-    const parts = await Promise.all([page.getByTestId("picture-source-photo"), page.getByTestId("advanced-options-trigger"), page.getByTestId("caption-who-me")].map((l) => l.elementHandle()));
+    const parts = await Promise.all([page.getByRole("button", { name: "Upload new" }), page.getByTestId("advanced-options-trigger"), page.getByTestId("caption-who-me")].map((l) => l.elementHandle()));
 
     for (const [turned, layout] of [[SIDEWAYS, "wide"], [UPRIGHT, "stacked"]] as const) {
       await page.setViewportSize(turned);

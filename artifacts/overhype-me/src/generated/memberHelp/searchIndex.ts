@@ -152,7 +152,7 @@ export const MEMBER_HELP_SEARCH_INDEX: MemberHelpSearchEntry[] = [
     "doc": "facts",
     "section": "what-does-overhype-me-do",
     "sectionTitle": "What does Overhype me do?",
-    "text": "What does Overhype me do? Overhype me opens the builder, where you make an Overhype: a picture with the fact's words on it. First pick your picture. An AI Image shows you, a friend or your pet acting out the fact, and uses Hypium. Your own photo is free. Then add the words and share it. See AI Images and Making Overhypes for each way."
+    "text": "What does Overhype me do? Overhype me opens the builder, where you make an Overhype: a picture with the fact's words on it. Choose who it's about, and AI draws you, a friend or your pet acting out the fact, which uses Hypium. If you have none, you can put the fact on your own photo instead, free. Then add the words and share it. See AI Images and Making Overhypes for each way."
   },
   {
     "doc": "facts",
@@ -188,7 +188,7 @@ export const MEMBER_HELP_SEARCH_INDEX: MemberHelpSearchEntry[] = [
     "doc": "making-overhypes",
     "section": "how-do-i-use-my-own-photo",
     "sectionTitle": "How do I use my own photo?",
-    "text": "How do I use my own photo? Open a fact, tap Overhype me and choose My own photo , which is free. The preview and the make button stay in view while the choices scroll between them, and when the button can't be pressed, the line above it says why. Pick or upload a photo, check the preview, and choose Make my Overhype . It opens on its own page, and if it's public, ready to share. To use an AI Image instead, choose AI Image . To use one you already have, open it from your Library and tap Turn this into an Overhype : that's free, and it comes back with whatever you had changed on it. You need to be signed in to make an Overhype."
+    "text": "How do I use my own photo? Open a fact, tap Overhype me and fill in who it's about. When you have no Hy, or AI can't draw for you right now, the end of the form offers Make an Overhype on your own photo, free . It opens the photo builder with the photo, the person and the layout you had already chosen, so nothing is uploaded twice. The preview and the make button stay in view while the choices scroll between them, and when the button can't be pressed, the line above it says why. Pick or upload a photo, check the preview, and choose Make my Overhype . It opens on its own page, and if it's public, ready to share. Make your own on an Overhype someone made with a photo opens the photo builder too. If you leave an Overhype on your own photo unfinished, the form offers to Continue your unfinished photo Overhype , whether or not you have Hy, and it's as you left it. To use an AI Image you already have, open it from your Library and tap Turn this into an Overhype : that's free, and it comes back with whatever you had changed on it. You need to be signed in to make an Overhype."
   },
   {
     "doc": "making-overhypes",
@@ -236,7 +236,7 @@ export const MEMBER_HELP_SEARCH_INDEX: MemberHelpSearchEntry[] = [
     "doc": "ai-images",
     "section": "how-do-i-make-an-overhype",
     "sectionTitle": "How do I make an Overhype?",
-    "text": "How do I make an Overhype? Open a fact and tap Overhype me . It starts on an AI Image, with an example of the fact; for a free one made from your own photo, see Making Overhypes . Choose who's in it and a photo, pick how the fact is pictured, then tap Make it . When your AI Image is drawn, it opens with the fact's words already on it. Change anything you like, then tap Make my Overhype . Your Overhype opens on its own page, ready to share. You need to be signed in with a verified email. The steps, in order: Who are we Overhyping? : Me or Someone Else , and a clear photo of their face, at least 512 pixels on its shorter side. My photos shows only photos we can use: one clear face or pet, at least that size. The rest stay in your library, and you can still put a fact's words on them yourself. Fact Visual Interpretations : how the fact is pictured. Stylize it : a realistic photo look or a drawn style. The drawn styles come with Legendary. Your free AI Image, the one your free Hy pays for, can use any of them. Pick an outfit : put your star in one of our costumes, for people or for pets. See How do I wear an outfit? Layout : Horizontal , Square or Vertical . The AI draws your picture in that shape, your Overhype keeps it, and an example of each is shown. Watermark : whether the AI Image carries the Overhype.me watermark. Make it : check the cost and start. The button stays at the bottom of the screen and shows the cost. When it can't be pressed, the line above it says why. If AI can't draw a fact yet, the builder says so and starts on your own photo instead. If you leave before you add the words, your AI Image waits in your Library. Open it and choose Turn this into an Overhype to finish: that costs no more Hy."
+    "text": "How do I make an Overhype? Open a fact and tap Overhype me . Choose who's in it and a photo, pick how the fact is pictured, then tap Make it . When your AI Image is drawn, it opens with the fact's words already on it. Change anything you like, then tap Make my Overhype . Your Overhype opens on its own page, ready to share. You need to be signed in with a verified email. The steps, in order: Who are we Overhyping? : Me or Someone Else , and a clear photo of their face, at least 512 pixels on its shorter side. My photos shows only photos we can use: one clear face or pet, at least that size. The rest stay in your library, and you can still put a fact's words on them yourself. Fact Visualizations : how the fact is pictured. Every way we have for the fact is there to pick from. Stylize it : a realistic photo look or a drawn style. The drawn styles come with Legendary. Your free AI Image, the one your free Hy pays for, can use any of them. Pick an outfit : put your star in one of our costumes, for people or for pets. See How do I wear an outfit? Layout : Horizontal , Square or Vertical . The AI draws your picture in that shape, your Overhype keeps it, and an example of each is shown. Watermark : whether the AI Image carries the Overhype.me watermark. Make it : check the cost and start. It says how long drawing usually takes, where we know, and that your AI Image is kept in your Library, private to you. The button stays at the bottom of the screen and shows the cost. When it can't be pressed, the line above it says why. If AI can't draw a fact yet, the builder says so and starts on your own photo instead. If you have no Hy, Make it also offers to Make an Overhype on your own photo, free . See Making Overhypes . If you leave before you add the words, your AI Image waits in your Library. Open it and choose Turn this into an Overhype to finish: that costs no more Hy."
   },
   {
     "doc": "ai-images",
@@ -248,7 +248,7 @@ export const MEMBER_HELP_SEARCH_INDEX: MemberHelpSearchEntry[] = [
     "doc": "ai-images",
     "section": "can-i-overhype-a-friend-or-my-pet",
     "sectionTitle": "Can I Overhype a friend or my pet?",
-    "text": "Can I Overhype a friend or my pet? Yes. For a friend, choose Someone Else , give their name and pronouns, and add a photo of them. For your pet, stay on Me and choose a photo of your pet. When we spot a pet in the photo, we ask for its name and pronouns. A new photo you upload of a friend is used for that AI Image only. It isn't kept with your photos, and it's deleted soon after."
+    "text": "Can I Overhype a friend or my pet? Yes. For a friend, choose Someone Else , give their name and pronouns, and add a photo of them. For your pet, stay on Me and choose a photo of your pet. When we spot a pet in the photo, we ask for its name and pronouns. A new photo you upload of a friend is used only for what you make of them there: the AI Image, or a free Overhype on the photo itself. It isn't kept with your photos, and it's deleted within about a day. What you made keeps its own picture."
   },
   {
     "doc": "ai-images",
@@ -258,9 +258,9 @@ export const MEMBER_HELP_SEARCH_INDEX: MemberHelpSearchEntry[] = [
   },
   {
     "doc": "ai-images",
-    "section": "what-are-fact-visual-interpretations",
-    "sectionTitle": "What are Fact Visual Interpretations?",
-    "text": "What are Fact Visual Interpretations? Each one is a different way of picturing the same fact, shown side by side. The pictures are marked EXAMPLE because they star someone else; yours will show the person or pet you chose. Tap the one you want and it's chosen."
+    "section": "what-are-fact-visualizations",
+    "sectionTitle": "What are Fact Visualizations?",
+    "text": "What are Fact Visualizations? Each one is a different way of picturing the same fact, shown side by side. A fact with only one shows that one, already chosen. The pictures are marked EXAMPLE because they star someone else; yours will show the person or pet you chose. Tap the one you want and it's chosen."
   },
   {
     "doc": "ai-images",
@@ -686,7 +686,7 @@ export const MEMBER_HELP_SEARCH_INDEX: MemberHelpSearchEntry[] = [
     "doc": "privacy-and-terms",
     "section": "what-happens-to-the-photos-i-upload",
     "sectionTitle": "What happens to the photos I upload?",
-    "text": "What happens to the photos I upload? Photos of you that you upload stay in My Photos in your Library until you delete them. A new photo of a friend, uploaded for an AI Image, is used for that AI Image only and deleted soon after. See AI Images ."
+    "text": "What happens to the photos I upload? Photos of you that you upload stay in My Photos in your Library until you delete them. A new photo of a friend, uploaded for an AI Image, is used only for the AI Image or the Overhype you make of them there, and deleted within about a day. See AI Images ."
   },
   {
     "doc": "privacy-and-terms",

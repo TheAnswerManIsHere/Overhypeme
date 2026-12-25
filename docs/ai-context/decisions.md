@@ -13,7 +13,20 @@
 
 ---
 
+### 2026-12-25 · The builder starts with who, and the free photo is offered only at the end (Issues #2295, #2384)
+
+- **Decision:** "Overhype me" always means an AI Image. The form has no **How it works** and no choice of picture source: after the pinned fact it starts with **Who are we Overhyping?**. An Overhype on a photo, free, is offered only at **Make it**, only to a member with no Hy or one AI cannot draw for, below and quieter than the offer to buy, and it takes their choices along. An unfinished one is offered to continue whatever the balance.
+- **Why:** David, on the UAT of increment 5: *"There's almost no value in creating an old-school meme with just your photo. The real value of the platform is in the AI generation. It's what we want people to pay for and what the default should be. If someone doesn't have any Hy and wants to do something for free, that should be a secondary option they can choose at the end. Nobody reads the instructions."*
+- **Two overrides of Claude's recommendations (David, the same day):** *"Facts should show all the visualizations that are available. Let the user pick. Newly uploaded photo of a friend DOES NOT need to be uploaded again. That's annoying. Never make the user suffer."*
+  - Every visualization a fact has is a card to pick, its only one too. Claude had shown a lone one as an example with nothing to press.
+  - A friend's new photo may back an Overhype made on the photo itself. Claude had kept it to AI Images alone and asked for the photo again. It is still never listed with the member's photos and is deleted on the same schedule; the finished Overhype has its own file. On Claude's recommendation, that Overhype stays out of search engines, as one made from an AI Image of a friend does.
+- **The rule to carry forward:** where a protection would make a member do something twice, change how it is built before asking them to.
+- **Supersedes:** the first screen's two choices and **How it works** in the entry below; "used for that Overhype only" now covers an Overhype on the photo itself in [the friend's-photo entry](#2026-11-28--who-are-we-overhyping-a-friends-photo-with-fewer-guardrails-issues-1356-1360).
+- **Reference:** [`PLAN_ONE_BUILDER.md`](../plans/PLAN_ONE_BUILDER.md), increment 6.
+- **Revisit if:** members with no Hy leave at **Make it** without noticing the free way.
+
 ### 2026-12-25 · The builder's first screen offers two choices, and keeps the fact in view (Issues #2295, #2376)
+- **Superseded in part (2026-12-25):** the two choices and **How it works** are gone ([The builder starts with who](#2026-12-25--the-builder-starts-with-who-and-the-free-photo-is-offered-only-at-the-end-issues-2295-2384)); the pinned fact stands.
 
 - **Decision:** the first screen offers a new AI Image or the member's own photo, and nothing else. AI Images a member already has are not listed there: one is made into an Overhype from the Library, for free. **How it works** comes first, whichever is chosen, and the fact's text stays pinned at the top while the drawing form scrolls. A fact too long to pin whole shows its beginning and an ellipsis, with nothing to open the rest.
 - **Why:** David, on the UAT's screenshot: *"there's just too many choices because we're choosing if I should create an AI overhype or a photo overhype, and one's free and one's not, and then it's free again. It's way too confusing."* On the ellipsis: *"The reason it's pinned is so you don't forget which fact you're Overhyping."*
@@ -678,6 +691,7 @@
 - **Revisit at:** the seed. From then on, a substantive legal change takes a new version that accounts accept again, and the question is his again.
 
 ### 2026-11-28 · "Who are we Overhyping?": a friend's photo, with fewer guardrails (Issues #1356, #1360)
+- **Superseded in part (2026-12-25):** a friend's new photo may also back an Overhype made on the photo itself ([The builder starts with who](#2026-12-25--the-builder-starts-with-who-and-the-free-photo-is-offered-only-at-the-end-issues-2295-2384)).
 - **Superseded in part (2026-12-03):** a friend's photo is on at launch, US only, with no counsel review; "switched off at launch until counsel answers" no longer holds ([No law firm before launch](#2026-12-03--no-law-firm-before-launch-counsel-waits-for-real-revenue-a-friends-photo-is-on-at-launch)).
 - **Decision:** David, at the UAT of PR #1349 and in answers Q28, Q30, Q33–Q35; plan `docs/plans/PLAN_OVERHYPE_WHO.md`, approved 2026-11-28.
   - The Overhype Me page asks **"Who are we Overhyping?"** — Me (default) or Someone Else. The name and pronoun picker follows that choice, not a token in a gag; the full chosen name is stored with the Overhype and seeds the meme.

@@ -234,8 +234,8 @@ export const MEMBER_HELP_PAGES: MemberHelpPageMeta[] = [
         "depth": 2
       },
       {
-        "id": "what-are-fact-visual-interpretations",
-        "title": "What are Fact Visual Interpretations?",
+        "id": "what-are-fact-visualizations",
+        "title": "What are Fact Visualizations?",
         "depth": 2
       },
       {

@@ -123,7 +123,8 @@ are built before launch, in their own workstream. The rules it keeps:
   and are 18 or older; for a pet, that its owner agreed — and warrants it in
   the Terms.
 - No face recognition or stored face templates; a new friend's photo is used
-  for that Overhype only and deleted soon after (once it is ready, or 24 hours
+  for that Overhype only, drawn by AI or made on the photo itself (David,
+  2026-12-25), and deleted soon after (once the AI Image is ready, or 24 hours
   after upload), and the engine's copy with it. A stored photo the member
   chooses stays in their photos (Q37); only the engine's copy of it is deleted,
   once the Overhype settles.

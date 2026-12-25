@@ -14,6 +14,7 @@ import {
   factsTable,
   overhypesTable,
   heatEventsTable,
+  uploadImageMetadataTable,
 } from "@workspace/db/schema";
 import { eq, like, inArray } from "drizzle-orm";
 import sharp from "sharp";
@@ -21,6 +22,7 @@ import { insertLiveFact } from "@workspace/db/live-fact-fixture";
 import { buildPlaceholderFactEnrichment, buildPlaceholderGag } from "@workspace/api-zod";
 
 import { createOverhypeRecord, CreateOverhypeError, type OverhypeAuthorizationDecisions } from "../lib/createOverhypeRecord.js";
+import { runFriendPhotoCleanup } from "../lib/memberPictures/friendPhoto.js";
 import { ObjectStorageService } from "../lib/objectStorage.js";
 import { overhypeKey } from "../lib/storageKeys.js";
 import { ownUpload } from "./helpers/ownedUpload.js";
@@ -118,6 +120,57 @@ describe("createOverhypeRecord (photos in the local storage double)", () => {
         createOverhypeRecord({ userId, factId, imageSource: { type: "upload", uploadKey: "/objects/uploads/t_cmr_nobody.jpg" }, aspectRatio: "landscape", decisions: ALLOW_ALL }),
         (err: unknown) => err instanceof CreateOverhypeError && err.status === 403,
       );
+    });
+  });
+
+  // David, 2026-12-25 (plan PLAN_ONE_BUILDER.md, PI-28): a friend's photo uploaded for an AI Image backs a free Overhype too.
+  describe("createOverhypeRecord — a friend's photo", () => {
+    const friendUpload = async (userId: string, name: string, more: Partial<typeof uploadImageMetadataTable.$inferInsert> = {}) => {
+      const key = await ownUpload(userId, `/objects/uploads/t_cmr_friend_${name}_${userId}.jpg`);
+      await db.update(uploadImageMetadataTable).set({ purpose: "friend", friendDeadline: new Date(Date.now() + 3_600_000), ...more }).where(eq(uploadImageMetadataTable.objectPath, key));
+      return key;
+    };
+    const make = (userId: string, factId: number, uploadKey: string) =>
+      createOverhypeRecord({ userId, factId, imageSource: { type: "upload", uploadKey }, aspectRatio: "landscape", decisions: ALLOW_ALL });
+
+    it("saves on an open one, holds its cleanup meanwhile, stays out of search engines, and outlives the photo", async () => {
+      const userId = await createTestUser();
+      const factId = await insertFact();
+      const key = await friendUpload(userId, "open");
+      const { overhypeId, permalinkSlug } = await make(userId, factId, key);
+      const [row] = await db.select().from(overhypesTable).where(eq(overhypesTable.id, overhypeId));
+      assert.equal(row!.searchExcluded, true);
+
+      // Its day is over: nothing is deleted while a save may still be reading it, then it is.
+      const photo = () => db.select().from(uploadImageMetadataTable).where(eq(uploadImageMetadataTable.objectPath, key)).then((r) => r[0]!);
+      const ends = (at: Partial<typeof uploadImageMetadataTable.$inferInsert>) => db.update(uploadImageMetadataTable).set(at).where(eq(uploadImageMetadataTable.objectPath, key));
+      assert.equal((await photo()).purpose, "friend", "it is still a friend's photo");
+      await ends({ friendDeadline: new Date(Date.now() - 1000) });
+      await runFriendPhotoCleanup();
+      assert.equal((await photo()).friendCleanedAt, null);
+      await ends({ friendLastAdmittedAt: new Date(Date.now() - 3_600_000) });
+      await runFriendPhotoCleanup();
+      assert.ok((await photo()).friendCleanedAt);
+      const storage = new ObjectStorageService();
+      await assert.rejects(storage.getObjectEntityFile(key));
+      assert.ok(await storage.getObjectEntityFile(`/objects/${overhypeKey(permalinkSlug)}`));
+    });
+
+    it("refuses another member's, a closed one, one past its day and a cleaned one, and saves nothing", async () => {
+      const owner = await createTestUser();
+      const stranger = await createTestUser();
+      const factId = await insertFact();
+      const past = new Date(Date.now() - 1000);
+      const cases: [string, string, number][] = [
+        [stranger, await friendUpload(owner, "theirs"), 403],
+        [owner, await friendUpload(owner, "closed", { friendClosedAt: past }), 410],
+        [owner, await friendUpload(owner, "expired", { friendDeadline: past }), 410],
+        [owner, await friendUpload(owner, "cleaned", { friendClosedAt: past, friendCleanedAt: past }), 403],
+      ];
+      for (const [userId, key, status] of cases) {
+        await assert.rejects(make(userId, factId, key), (err: unknown) => err instanceof CreateOverhypeError && err.status === status, key);
+      }
+      assert.equal((await db.select({ id: overhypesTable.id }).from(overhypesTable).where(eq(overhypesTable.factId, factId))).length, 0);
     });
   });
 

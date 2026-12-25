@@ -22,6 +22,7 @@ import { dismissReport, liftOneRestriction, upholdReport } from "../lib/reports/
 import { restoreSomeoneElse } from "../lib/reports/someoneElse.js";
 import { restrictOnArrival } from "../lib/reports/arrival.js";
 import { isRefusedPhoto, someoneElseRefusal } from "../lib/memberPictures/someoneElse.js";
+import { createOverhypeRecord, CreateOverhypeError } from "../lib/createOverhypeRecord.js";
 import { MEMBER_PICTURE_IMAGE_TYPE } from "../lib/memberPictures/settlement.js";
 import { someoneElseDefault, someoneElseOn } from "./helpers/someoneElseSwitch.js";
 
@@ -304,6 +305,12 @@ describe("upholding it", () => {
       ids.push(r.id);
     }
     assert.equal(await isRefusedPhoto(path), true, "another account's upload of the same file");
+    // Nor does it back an Overhype made on the photo itself (PLAN_ONE_BUILDER.md, PI-28).
+    await db.update(uploadImageMetadataTable).set({ purpose: "friend", friendDeadline: new Date(Date.now() + 3_600_000) }).where(eq(uploadImageMetadataTable.objectPath, path));
+    await assert.rejects(
+      createOverhypeRecord({ userId: later, factId: 1, imageSource: { type: "upload", uploadKey: path }, decisions: { overhype_private_visibility: true, overhype_rate_limit_high: true, remove_watermark: true } }),
+      (err: unknown) => err instanceof CreateOverhypeError && err.body["error"] === "photo_refused",
+    );
 
     const holdOf = async (reportId: number) => (await db.select().from(contentRestrictionsTable).where(and(
       eq(contentRestrictionsTable.reportId, reportId), eq(contentRestrictionsTable.cause, "report"), isNull(contentRestrictionsTable.liftedAt))))[0]!;

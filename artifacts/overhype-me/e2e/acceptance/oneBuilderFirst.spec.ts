@@ -1,7 +1,8 @@
 /**
  * Acceptance tests for "one builder", increment 5: the builder's first screen
- * explains itself, keeps the fact in view and offers two choices
- * (docs/plans/PLAN_ONE_BUILDER.md, Issue #2376). LOCKED once merged:
+ * keeps the fact in view and lists none of the AI Images already made
+ * (docs/plans/PLAN_ONE_BUILDER.md, Issue #2376); what increment 6 replaced is in
+ * oneBuilderWho.spec.ts. LOCKED once merged:
  * .agents/acceptance/one-builder.json maps each to its plan item. They run on
  * the purchase acceptance server, where every picture is really drawn and kept.
  */
@@ -9,7 +10,7 @@ import type { Browser, Locator, Page } from "@playwright/test";
 import { boxOf } from "../helpers/box";
 import { expect, obligation, test } from "./fixture";
 import { hypiumOf, member, offerSomeoneElse, sql, type Person } from "./purchaseKit";
-import { PHONE, SOON, draw, drawPage, drawn, finishedOf, id, inLibrary, nothingToDraw, ownFact, photoPage, save, saveIt, source, turnInto, upload } from "./oneBuilderKit";
+import { PHONE, SOON, draw, drawPage, drawn, finishedOf, id, inLibrary, nothingToDraw, onTheForm, onThePhotoBuilder, ownFact, photoPage, save, saveIt, turnInto } from "./oneBuilderKit";
 
 test.describe.configure({ mode: "parallel" });
 test.beforeAll(() => { offerSomeoneElse(); });
@@ -38,7 +39,6 @@ const LONGEST = "{NAME} does not read books, and never has. One long hard stare 
 const NEAR_LIMIT = `{NAME} counted to infinity.${" Then the second infinity turned out to be larger, and everybody agreed never to mention it.".repeat(20)} The very end.`;
 
 const theFact = (page: Page): Locator => id(page, "ai-picture-fact");
-const how = (page: Page): Locator => page.getByRole("region", { name: "How it works" });
 const scrolledTo = (page: Page, part: number) =>
   page.evaluate((p) => window.scrollTo(0, (document.documentElement.scrollHeight - innerHeight) * p), part);
 /** How the fact's text is drawn: its size, and whether any of it is cut off. */
@@ -144,106 +144,6 @@ test("no control reached by Tab is under the pinned fact, a name made longer on 
   });
 });
 
-test("How it works comes first, above the choice of picture, with either choice selected", async ({ browser }) => {
-  const { page } = await onAPhone(browser, "first", { hypium: 1 });
-  await page.goto(drawPage());
-  await expect(source(page, "ai")).toBeChecked(SOON);
-  await obligation("PI-22", async () => {
-    for (const which of ["ai", "photo"] as const) {
-      if (which === "photo") await source(page, "photo").click();
-      await expect(source(page, which)).toBeChecked(SOON);
-      await expect(how(page)).toBeVisible(SOON);
-      const card = await boxOf(how(page));
-      expect(card.y + card.height, `${which}: above the choice`).toBeLessThanOrEqual((await boxOf(source(page, "ai"))).y);
-      // Nothing to press or read stands between the fact and it.
-      const before = await how(page).evaluate((el) => {
-        const all = [...document.querySelectorAll('main h2, main h3, main [role="radio"], main input, main [role="slider"]')];
-        return all.filter((x) => !el.contains(x) && !!(el.compareDocumentPosition(x) & Node.DOCUMENT_POSITION_PRECEDING)).map((x) => x.textContent);
-      });
-      expect(before, `${which}: first on the form`).toEqual([]);
-    }
-  });
-});
-
-/** The explanation's words, once they hold still. */
-async function explained(page: Page): Promise<string> {
-  await expect(how(page)).toBeVisible(SOON);
-  await page.waitForTimeout(1_000);
-  return (await how(page).innerText()).replace(/\s+/g, " ");
-}
-const inOrder = (words: string): void => {
-  const at = [/pick your picture/i, /add the words/i, /share it/i].map((w) => words.search(w));
-  expect(at.every((n) => n >= 0), `all three steps are in: ${words}`).toBe(true);
-  expect([...at].sort((a, b) => a - b), "in order").toEqual(at);
-};
-/** The picture options as the server gives them, changed. */
-const optionsSay = (page: Page, change: Record<string, unknown>) => page.route(/\/api\/facts\/\d+\/picture-options/, async (r) => {
-  const res = await r.fetch();
-  await r.fulfill({ response: res, json: { ...((await res.json()) as object), ...change } });
-});
-
-test("How it works gives the steps in order and both prices, and where an AI Image is kept", async ({ browser }) => {
-  const { page } = await onAPhone(browser, "words", { hypium: 1 });
-  await page.goto(drawPage());
-  await obligation("PI-23", async () => {
-    await expect(how(page)).toContainText("1 Hy", SOON);
-    const ai = await explained(page);
-    inOrder(ai);
-    expect(ai).toMatch(/your own photo \(free\)/i);
-    expect(ai).toMatch(/kept in your Library/i);
-    expect(ai).toMatch(/private/i);
-    await source(page, "photo").click();
-    await expect(source(page, "photo")).toBeChecked(SOON);
-    await expect(how(page)).toContainText("1 Hy", SOON);
-    const photo = await explained(page);
-    inOrder(photo);
-    expect(photo).toMatch(/your own photo \(free\)/i);
-    expect(photo, "what is kept is said of an AI Image alone").not.toMatch(/Library/i);
-  });
-});
-
-test("a member whose next AI Image is free is told so on both choices, one opened directly included", async ({ browser }) => {
-  const { page } = await onAPhone(browser, "free");
-  await optionsSay(page, { nextIsFree: true, credits: 1 });
-  await page.goto(photoPage());
-  await obligation("PI-23", async () => {
-    await expect(source(page, "photo")).toBeChecked(SOON);
-    await expect(how(page)).toContainText(/free AI Image/i, SOON);
-    await expect(how(page)).not.toContainText("1 Hy");
-    await page.goto(drawPage());
-    await expect(how(page)).toContainText(/free AI Image/i, SOON);
-    await expect(how(page)).not.toContainText("1 Hy");
-  });
-});
-
-test("without the options the photo choice claims nothing free of AI, and still makes an Overhype", async ({ browser }) => {
-  const { page, email } = await onAPhone(browser, "noanswer");
-  await page.route(/\/api\/facts\/\d+\/picture-options/, (r) => r.fulfill({ status: 500, json: { error: "no" } }));
-  await page.goto(photoPage());
-  await obligation("PI-23", async () => {
-    const words = await explained(page);
-    inOrder(words);
-    expect(words).not.toMatch(/free AI Image/i);
-    await upload(page);
-    await saveIt(page);
-    expect(finishedOf(email)).toMatchObject([{ aiImageId: "" }]);
-  });
-});
-
-test("where AI has nothing to draw, How it works offers the member's own photo alone", async ({ browser }) => {
-  const { page } = await onAPhone(browser, "nothing");
-  const fact = ownFact();
-  await nothingToDraw(page, fact);
-  await page.goto(photoPage(fact));
-  await obligation("PI-23", async () => {
-    await expect(source(page, "ai")).toBeDisabled(SOON);
-    const words = await explained(page);
-    inOrder(words);
-    expect(words).toMatch(/your own photo/i);
-    expect(words).not.toMatch(/\bAI\b|\bHy\b/);
-  });
-});
-
 /** The first screen, given long enough for a list to have come, shows none of the member's AI Images. */
 async function listsNone(page: Page, slug: string, where: string): Promise<void> {
   await page.waitForLoadState("networkidle");
@@ -253,16 +153,16 @@ async function listsNone(page: Page, slug: string, where: string): Promise<void>
   await expect(page.getByText(/already have/i), `${where}: none named`).toHaveCount(0);
 }
 
-test("the first screen lists no AI Image the member already has, whichever choice is selected", async ({ browser }) => {
+test("neither the drawing form nor the photo builder lists an AI Image the member already has", async ({ browser }) => {
   const { page, email } = await onAPhone(browser, "nolist", { hypium: 1 });
   const image = await drawn(page, email);
   await obligation("PI-24", async () => {
     await page.goto(drawPage());
-    await expect(source(page, "ai")).toBeChecked(SOON);
-    await listsNone(page, image.slug, "AI Image chosen");
-    await source(page, "photo").click();
-    await expect(source(page, "photo")).toBeChecked(SOON);
-    await listsNone(page, image.slug, "own photo chosen");
+    await onTheForm(page);
+    await listsNone(page, image.slug, "the drawing form");
+    await page.goto(photoPage());
+    await onThePhotoBuilder(page);
+    await listsNone(page, image.slug, "the photo builder");
   });
 });
 
@@ -280,7 +180,7 @@ test("a fact with nothing to draw lists no AI Image the member already has of it
   const { fact, image } = await ofAFactWithNothingLeft(page, email);
   await obligation("PI-24", async () => {
     await page.goto(photoPage(fact));
-    await expect(source(page, "photo")).toBeChecked(SOON);
+    await onThePhotoBuilder(page);
     await listsNone(page, image.slug, "nothing to draw");
   });
 });

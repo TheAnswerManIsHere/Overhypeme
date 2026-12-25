@@ -13,7 +13,7 @@ Changing the name only changes how facts look to you. Nobody else sees the name 
 
 ## What does Overhype me do?
 
-**Overhype me** opens the builder, where you make an Overhype: a picture with the fact's words on it. First pick your picture. An AI Image shows you, a friend or your pet acting out the fact, and uses Hypium. Your own photo is free. Then add the words and share it.
+**Overhype me** opens the builder, where you make an Overhype: a picture with the fact's words on it. Choose who it's about, and AI draws you, a friend or your pet acting out the fact, which uses Hypium. If you have none, you can put the fact on your own photo instead, free. Then add the words and share it.
 
 See [AI Images](ai-images.md) and [Making Overhypes](making-overhypes.md) for each way.
 

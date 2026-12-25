@@ -731,7 +731,8 @@ test("two tabs keep their own name and photo, and going on to another fact witho
 test("both making pages work by keyboard alone, in reading order, and nothing moves by itself with less motion asked for", async ({ page }) => {
   test.setTimeout(120_000);
   await page.emulateMedia({ reducedMotion: "reduce" });
-  await page.setViewportSize(COMPUTER);
+  // Low enough that both forms still run on below: the photo builder has fewer sections since increment 6 of the one builder.
+  await page.setViewportSize({ ...COMPUTER, height: 640 });
   await signIn(page);
   const stubs = await serveMaking(page);
   /** Tab until the control has focus, seen on screen. Never round to the page's start again: a control passed by is out of order. */

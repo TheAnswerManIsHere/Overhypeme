@@ -1,14 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
 import type { AspectRatio, OverhypeTextOptions, MyImageSource, ViewerContext } from "../../types";
 import {
   UnifiedUpgradeModal,
   type UpgradeModalContext,
 } from "../../../upgrade/UnifiedUpgradeModal";
 import { VisibilityToggle } from "../../parts/VisibilityToggle";
-import { pictureOptionsQuery } from "@/components/ai-picture/pictureApi";
-import { HowItWorks } from "@/components/making/HowItWorks";
-import { PictureSource } from "@/components/making/PictureSource";
 import { MakeBar, MakingShell, useShownWhenSaid } from "@/components/making/MakingShell";
 import type { OverhypeDraft, OverhypeSource, OpeningPicture } from "../state/wizardStorage";
 import type { WizardAction, WizardRuntimeState } from "../state/useWizardState";
@@ -25,7 +21,7 @@ import { AdvancedOptionsSheet } from "./AdvancedOptionsSheet";
 import { intelligentSplit } from "./sliders/splitLogic";
 import { saveFailureText } from "../util/saveErrorText";
 import { LimitOffer } from "@/components/upgrade/LimitOffer";
-import { throwFailure } from "@/lib/failure-copy";
+import { readFailure, throwFailure } from "@/lib/failure-copy";
 import { buildSaveOverhypePayload } from "../util/saveOverhypePayload";
 import { captionFontOf } from "../../captionFont";
 import { CaptionFontStatus } from "../../parts/CaptionFontPicker";
@@ -38,6 +34,9 @@ import { useBuilderLayout } from "../../hooks/useWideBuilderLayout";
 import { WatermarkCheckbox } from "../../parts/WatermarkCheckbox";
 
 /** The Layout step's three fixed examples (plan PLAN_LAYOUT_STEP.md). */
+/** The save's refusals that are about the chosen photo itself: sending it again can never work. */
+const PHOTO_UNUSABLE = new Set(["friend_photo_closed", "photo_refused", "upload_not_owned"]);
+
 const OVERHYPE_LAYOUT_EXAMPLES = layoutExamples("overhype");
 
 interface Props {
@@ -52,7 +51,7 @@ interface Props {
   onPictureGone?: () => void;
   state: WizardRuntimeState;
   dispatch: (action: WizardAction) => void;
-  /** The state was brought back from a draft, so its background may have gone since. */
+  /** The state came from a draft or the drawing form, so its background may have gone since. */
   restored?: boolean;
   /** The Overhype is being sent; what it answers is called once it is made, even if the member has left. */
   onSending: () => () => void;
@@ -64,8 +63,6 @@ interface Props {
   onRequestSignup: () => void;
   /** X, or Escape: back to the fact. */
   onClose: () => void;
-  /** An AI Image instead of a photo: the drawing page. */
-  onDraw: () => void;
   /** Whether AI has anything to draw for this fact. */
   drawable: boolean;
 }
@@ -102,7 +99,6 @@ export function Step2Image({
   onSaved,
   onRequestSignup,
   onClose,
-  onDraw,
   drawable,
 }: Props) {
   // The tier comes from the live auth state on every render (the builder's
@@ -110,9 +106,6 @@ export function Step2Image({
   // has resolved, so "unregistered" here means signed out now, including a
   // session that ended while the builder was open.
   const signedIn = viewerContext.tier !== "unregistered";
-  // The AI choice's price beside this one, as the server gives it; nothing here waits for it.
-  const aiOptions = useQuery({ ...pictureOptionsQuery(factId), enabled: signedIn && drawable && !picture });
-  const firstIsFree = aiOptions.data?.nextIsFree === true;
   // Told, not derived — the same answer createOverhypeRecord will apply.
   const canSetPrivate = viewerContext.entitlements?.["overhype_private_visibility"]?.allowed === true;
   const canRemoveWatermark = viewerContext.entitlements?.["remove_watermark"]?.allowed === true;
@@ -167,6 +160,9 @@ export function Step2Image({
   const [selfUploadImage, setSelfUploadImage] = useState<MyImageSource | null>(
     state.source?.kind === "self-upload" ? state.source.image : null,
   );
+  // The photo chosen now, for an answer about the one a save sent.
+  const chosenPath = useRef<string | undefined>(undefined);
+  chosenPath.current = selfUploadImage?.objectPath;
   // The picker's own first pick, until the member chooses one.
   const [photoIsDefault, setPhotoIsDefault] = useState(state.sourceIsDefault ?? false);
   // The background they chose has gone: nothing is picked for them until they choose.
@@ -244,6 +240,7 @@ export function Step2Image({
   const captionFontReady = captionFontStatus === "ready";
 
   const handleSelfUploadImageSelect = (next: MyImageSource) => {
+    if (!selfUploadImage) setSaveError(null);
     if (!mounted.current) { onLate({ source: { kind: "self-upload", image: next }, sourceIsDefault: false, sourceGone: false }); return; }
     setSelfUploadImage(next);
     setPhotoIsDefault(false);
@@ -276,6 +273,7 @@ export function Step2Image({
     setSaving(true);
     setSaveError(null);
     setSaveFailure(null);
+    const sentPath = selfUploadImage?.objectPath;
     const made = onSending();
     try {
       const payload = buildSaveOverhypePayload({
@@ -328,7 +326,11 @@ export function Step2Image({
       });
     } catch (err) {
       setSaving(false);
-      setSaveError(saveFailureText(err));
+      // Refused for the photo itself: it is asked for again, with everything else kept, unless they have already chosen another.
+      const photoRefused = !picture && PHOTO_UNUSABLE.has(readFailure(err).code ?? "");
+      const replaced = photoRefused && !!chosenPath.current && chosenPath.current !== sentPath;
+      if (photoRefused && !replaced) { setChosenGone(true); setSelfUploadImage(null); }
+      setSaveError(replaced ? "Your Overhype wasn't made: the photo you had before can't be used. Make it again with the one you've chosen since." : saveFailureText(err));
       setSaveFailure(err);
     }
   };
@@ -362,8 +364,9 @@ export function Step2Image({
     <>
       {!picture && (
         <>
-          <HowItWorks drawable={drawable} firstIsFree={firstIsFree} />
-          <PictureSource value="photo" onChange={onDraw} drawable={drawable} firstIsFree={firstIsFree} />
+          {!drawable && (
+            <p className="text-sm text-muted-foreground" data-testid="photo-only">This fact's visuals aren't ready yet, so AI can't draw it. Your own photo works now.</p>
+          )}
 
           <SelfUploadSourcePanel
             factId={factId}

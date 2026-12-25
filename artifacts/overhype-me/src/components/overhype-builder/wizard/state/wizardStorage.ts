@@ -47,6 +47,9 @@ export interface OverhypeDraft {
   photoTab?: "library" | "upload";
 }
 
+/** Whether it is work on a photo, and not on an AI Image. */
+export const onPhoto = (d: OverhypeDraft): boolean => d.source?.kind !== "ai-picture";
+
 /** Whether a member has made any choice on it. */
 export function isOverhypeWork(d: OverhypeDraft): boolean {
   return (!!d.source && !d.sourceIsDefault) || !!d.sourceGone

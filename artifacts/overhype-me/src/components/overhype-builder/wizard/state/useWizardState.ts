@@ -8,7 +8,8 @@ import { useCallback, useEffect, useReducer, useRef, useState } from "react";
 import { registerWork } from "@/lib/leavingWork";
 import { finishDraft, newestDraft, openDraft, readDraft, saveDraft } from "@/lib/makingDrafts";
 import { FRIEND_PRONOUNS_DEFAULT } from "@/lib/pronouns";
-import { isOverhypeWork, type OverhypeDraft, type OpeningPicture } from "./wizardStorage";
+import { broughtAlong, spendPhotoStart } from "@/components/making/photoStart";
+import { isOverhypeWork, onPhoto, type OverhypeDraft, type OpeningPicture } from "./wizardStorage";
 
 export interface WizardRuntimeState extends OverhypeDraft {
   /** The caption's name and pronouns, as drawn: worked out from who it is about, so never kept. */
@@ -71,7 +72,7 @@ export interface UseWizardStateReturn {
   sending: () => () => void;
   /** A choice that arrived after the page was left (a photo that was still uploading), kept with the rest of the work. */
   afterLeaving: (choices: Partial<OverhypeDraft>) => void;
-  /** The background was brought back with a draft, so it may have gone since. */
+  /** The background came with a draft or from the drawing form, so it may have gone since. */
   restored: boolean;
 }
 
@@ -81,8 +82,11 @@ export function useWizardState({ factId: fact, userId, initialName, initialProno
   // once, as it mounts. Nothing is removed here, since this can run twice.
   const [begun] = useState(() => {
     const base: WizardRuntimeState = { ...(initialName ? { name: initialName } : {}), ...(initialPronouns ? { pronouns: initialPronouns } : {}) };
+    // Started from the drawing form with its choices: an Overhype of its own, beside any other left unfinished (PLAN_ONE_BUILDER.md, PI-28).
+    const brought = picture ? null : broughtAlong(userId, fact);
+    if (brought) return { id: null, borrowed: null, older: null, state: { ...base, ...brought }, restored: true };
     // The photo builder never opens a caption on an AI Image: one kept among this fact's photo work waits for its picture.
-    const kept = userId ? openDraft<OverhypeDraft>("overhype", userId, factId, (d) => !!picture || d.source?.kind !== "ai-picture") : null;
+    const kept = userId ? openDraft<OverhypeDraft>("overhype", userId, factId, (d) => !!picture || onPhoto(d)) : null;
     const older = userId && picture && !kept ? keptBefore(userId, fact, picture) : null;
     const state: WizardRuntimeState = { ...base, ...(kept?.data ?? older?.data) };
     return {
@@ -90,6 +94,7 @@ export function useWizardState({ factId: fact, userId, initialName, initialProno
       state: picture ? openedOn(state, picture) : state, restored: !!(kept ?? older),
     };
   });
+  useEffect(() => { spendPhotoStart(); }, []);
   const [state, dispatch] = useReducer(reducer, begun.state);
   const draftId = useRef<string | null>(begun.id);
   // Another tab's Overhype, as it was opened, until something on it is changed here.
