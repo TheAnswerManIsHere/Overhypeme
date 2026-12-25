@@ -343,7 +343,8 @@ body:has([data-main-buttons]) #sentry-feedback {
   --actor-inset: auto auto calc(var(--foot-h) + var(--foot-notices-h)) 0;
 }
 body:has([data-main-buttons]) main ~ footer {
-  padding-bottom: calc(var(--foot-h) + 2.5rem);
+  /* 3rem is its own padding from tablet width up. */
+  padding-bottom: calc(var(--foot-h) + 3rem);
 }
 @media (min-width: 640px) and (min-height: 501px) {
   body:has([data-main-buttons]) [data-toasts] {

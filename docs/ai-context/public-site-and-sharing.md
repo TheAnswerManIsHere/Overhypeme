@@ -215,7 +215,9 @@ facts"), so a tab switch's route focus lands on it.
 
 - **`layout/MainButtons.tsx` is the one place the main buttons sit.** On a
   phone they are fixed above the tab bar. On a larger screen `beside` keeps
-  them in their column next to the picture (sticky, under the header) and
+  them in their column next to the picture (sticky, under the header; the
+  column reaches the page's end, over what follows `main`, so the footer never
+  carries them off) and
   `foot` along the foot of the window. They are the same elements in every
   case, in their place in the document, so there is one of each and tab order
   is the reading order. Which buttons they are is still `itemActions`' answer,

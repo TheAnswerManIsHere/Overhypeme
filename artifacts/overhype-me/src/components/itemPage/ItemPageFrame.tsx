@@ -6,6 +6,7 @@ import { useState, type ReactNode } from "react";
 import { sizedPictureUrl } from "@/lib/pictureSize";
 import { PageMoreBelow } from "@/components/ui/MoreBelow";
 import { Scroller } from "@/components/ui/Scroller";
+import { cn } from "@/lib/utils";
 import { useRoomForButtons } from "./useRoomForButtons";
 
 interface Slots {
@@ -38,7 +39,12 @@ export function ItemPageFrame({ prefix, picture, belowPicture, fact, byline, rea
         <ItemPicture prefix={prefix} {...picture} />
         {belowPicture}
       </div>
-      <div ref={column} className="flex min-w-0 flex-col gap-5">
+      <div
+        ref={column}
+        // Sticky buttons stop where their column does, so beside the picture it reaches the page's end: over this frame's own
+        // padding, the ad and the footer (--tail), taking neither room in the page nor taps meant for them.
+        className={cn("flex min-w-0 flex-col gap-5", "md:pointer-events-none md:-mb-[var(--tail)] md:*:pointer-events-auto md:[--tail:calc(2.5rem+var(--page-ad-h,0px)+var(--page-footer-h,0px))] md:after:h-[calc(var(--tail)-1.25rem)] md:after:shrink-0 md:after:content-['']")}
+      >
         {fact && (
           factHeight
             ? <Scroller axis="y" frame="shrink-0" style={{ maxHeight: factHeight }} data-item-fact="">{words}</Scroller>

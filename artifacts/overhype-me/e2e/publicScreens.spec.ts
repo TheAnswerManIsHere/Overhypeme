@@ -18,6 +18,7 @@
  */
 import { expect, test } from "@playwright/test";
 import { factDetail, memeDetail, memeItem, stubPublicFacts } from "./helpers/apiStubs";
+import { json, overhypePage, SLUG } from "./helpers/overhypeStubs";
 import { signedIn } from "./a11y/open";
 import { seedIdentity } from "./helpers/identity";
 import { expectPictureFillsItsSpace } from "./helpers/itemPage";
@@ -152,6 +153,59 @@ test.describe("Public described screens", () => {
         return apart && inside && bar!.y + bar!.height <= nav!.y + 1 && sign!.y + sign!.height <= bar!.y + 1 && nav!.y + nav!.height <= viewport.height + 1;
       }, { message: `each has its own room, ${where}` }).toBe(true);
     }
+  });
+
+  // PR #2328, round 1. The buttons beside a picture are sticky, and what follows their column (an ad, the footer) must not carry them off;
+  // and the room worked out for a long fact counts the sign-in-failed notice. Sizes the locked tests don't open.
+  test("beside a picture the main buttons stay whole at the page's end in a short window or over an ad, and beside a long fact with the sign-in check failed", async ({ page }) => {
+    const wide = '<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="900"><rect width="1600" height="900" fill="#f60"/></svg>';
+    const long = "{NAME} counted to infinity. Twice. Then, unsatisfied with the result, demanded a recount by an independent panel of mathematicians, who all quietly agreed that the second infinity was noticeably larger than the first and that nobody should ever mention it in public again.";
+    await stubPublicFacts(page, {
+      facts: [factDetail({ id: 544, text: "{NAME} made it rain. Then it exploded." })],
+      memeDetails: [memeDetail({ id: 5441, factId: 544, permalinkSlug: "e2e-short-window", factText: "David Franklin made it rain." })],
+    });
+    await page.route(/\/api\/(memes|overhypes)\/[^/]+\/image/, (r) => r.fulfill({ status: 200, contentType: "image/svg+xml", body: wide }));
+    await page.route(new RegExp(`/api/overhypes/${SLUG}$`), (r) => json(r, { ...overhypePage(false), factReading: { template: long, name: "Maximiliano Featherstonehaughton", pronouns: "he/him" } }));
+    await seedIdentity(page);
+    /** The page as it stays: its picture, its buttons and its lettering in, and whatever they moved moved. */
+    const settled = async (picture: string) => {
+      await expect(page.locator("[data-main-buttons]")).toBeVisible();
+      await expect.poll(() => page.getByTestId(picture).evaluate((i: HTMLImageElement) => i.naturalWidth)).toBeGreaterThan(0);
+      await page.evaluate(async () => { await document.fonts.ready; });
+      await page.waitForTimeout(400);
+    };
+    /** What is wrong with where the buttons are; "" when each is whole, under the header, over whatever is at the foot, and takes a tap. */
+    const wrong = () => page.evaluate(() => {
+      const head = Math.max(...[...document.querySelectorAll("[data-sticky-nav]")].map((e) => e.getBoundingClientRect().bottom));
+      const tops = [...document.querySelectorAll('[data-testid="auth-failed-banner"], [data-testid="analytics-notice"], [data-scroll-cue="bottom"]')].filter((e) => !e.closest("[data-scroll-frame]")).map((e) => e.getBoundingClientRect().top);
+      const foot = Math.min(innerHeight, ...tops);
+      const buttons = [...document.querySelectorAll("[data-main-buttons] :is(a, button)")];
+      return buttons.length < 2 ? "a button is missing" : buttons.map((b) => {
+        const r = b.getBoundingClientRect();
+        const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+        return r.top >= head && r.bottom <= foot && b.contains(hit) ? "" : `${b.textContent} at ${Math.round(r.top)}-${Math.round(r.bottom)}, between ${Math.round(head)} and ${Math.round(foot)}`;
+      }).filter(Boolean).join("; ");
+    });
+    for (const path of ["/m/e2e-short-window", `/o/${SLUG}`]) for (const [height, ad] of [[640, 0], [720, 90]] as const) {
+      await page.setViewportSize({ width: 1280, height });
+      await page.goto(path);
+      await settled(path.startsWith("/m/") ? "meme-image" : "overhype-image");
+      // No ad is served here, so one's height stands in its place.
+      await page.locator("main + div").evaluate((el, h) => { el.style.minHeight = h ? `${h + 32}px` : ""; }, ad);
+      await page.evaluate(() => window.scrollTo({ top: document.documentElement.scrollHeight, behavior: "instant" as ScrollBehavior }));
+      await expect.poll(wrong, { message: `${path}, ${height} tall, an ad ${ad} tall, at the page's end` }).toBe("");
+      // What makes them reach the end lengthens nothing, and the footer's links still take a tap.
+      expect(await page.evaluate(() => Math.abs(document.querySelector("footer")!.getBoundingClientRect().bottom - innerHeight)), "the footer ends the page").toBeLessThan(1);
+      const report = page.getByTestId("footer-report");
+      expect(await report.evaluate((el) => { const r = el.getBoundingClientRect(); return el.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)); }), "a footer link takes a tap").toBe(true);
+    }
+
+    await page.route("**/api/auth/user", (r) => json(r, { error: "down" }, 500));
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await page.goto(`/o/${SLUG}`);
+    await expect(page.getByTestId("auth-failed-banner")).toBeVisible();
+    await settled("overhype-image");
+    await expect.poll(wrong, { message: "a long fact, and the sign-in check failed" }).toBe("");
   });
 
   // PLAN_PHASE17_MEME_MAXIT.md, D9. Who sees the control, and what it offers, is MemeMaxIt.test.tsx's.

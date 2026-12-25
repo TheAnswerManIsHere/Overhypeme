@@ -7,6 +7,8 @@ import { useCallback, useLayoutEffect, useRef, useState } from "react";
 /** Two lines of the fact and a little of the third, so it always reads as a fact that goes on. */
 const LEAST_PX = 84;
 const GAP_PX = 12;
+/** The sign-in-failed notice stands this far over what is under it (index.css). */
+const FAILED_GAP_PX = 8;
 /** The height of the page's sign (PageMoreBelow). */
 const SIGN_PX = 32;
 
@@ -27,7 +29,9 @@ export function useRoomForButtons(): { column: (el: HTMLElement | null) => void;
         if (part.contains(buttons)) break;
         top += (part.contains(fact) ? fact.scrollHeight : (part as HTMLElement).offsetHeight) + gap;
       }
-      const notices = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--analytics-notice-h")) || 0;
+      const root = getComputedStyle(document.documentElement);
+      const [firstVisit, signInFailed] = ["--analytics-notice-h", "--auth-failed-h"].map((v) => parseFloat(root.getPropertyValue(v)) || 0) as [number, number];
+      const notices = firstVisit + (signInFailed && signInFailed + FAILED_GAP_PX);
       const over = top + buttons.offsetHeight + GAP_PX - (window.innerHeight - notices - SIGN_PX);
       if (over > 0) next = Math.max(LEAST_PX, fact.scrollHeight - over);
       if (next !== null && next >= fact.scrollHeight) next = null;
