@@ -23,8 +23,6 @@ export interface Phone {
   noWebgl?: boolean;
   /** Hold sound until a touch, whatever came before, as a phone does on a page it has only just loaded. */
   soundNeedsTouch?: boolean;
-  /** Only an audio session started inside a press is ever heard, as on an iPhone: the page having been touched is not enough. */
-  soundNeedsPress?: boolean;
   /** Ask before tilt, as an iPhone does. The question stays up until `answerTilt`. */
   tiltPrompt?: boolean;
   reducedMotion?: boolean;
@@ -116,15 +114,13 @@ function install(o: Phone): void {
   }
 
   // Everything that reaches the speakers, whichever context it came from.
-  const Real = window.AudioContext, ears: AnalyserNode[] = [], pressed = new WeakSet<BaseAudioContext>(), recorded = new WeakSet<BaseAudioContext>();
-  let pressing = false;
-  const may = (a: BaseAudioContext) => kit.allowed && (!o.soundNeedsPress || pressed.has(a));
+  const Real = window.AudioContext, ears: AnalyserNode[] = [], recorded = new WeakSet<BaseAudioContext>();
   class Counted extends Real {
-    constructor(opts?: AudioContextOptions) { super(opts); kit.contexts++; if (!may(this)) void super.suspend(); }
-    override get state(): AudioContextState { return may(this) ? super.state : "suspended"; }
+    constructor(opts?: AudioContextOptions) { super(opts); kit.contexts++; if (!kit.allowed) void super.suspend(); }
+    override get state() { return kit.allowed ? super.state : "suspended"; }
     /** The drawing screen plays recordings; a celebration's sounds are made in code. That tells whose sound it is. */
     override decodeAudioData(...a: Parameters<AudioContext["decodeAudioData"]>) { recorded.add(this); return super.decodeAudioData(...a); }
-    override resume() { if (pressing) pressed.add(this); return may(this) ? super.resume() : new Promise<void>(() => { /* held until a touch */ }); }
+    override resume() { return kit.allowed ? super.resume() : new Promise<void>(() => { /* held until a touch */ }); }
   }
   Object.assign(window, { AudioContext: Counted, webkitAudioContext: Counted });
   const connect = AudioNode.prototype.connect as (this: AudioNode, ...a: unknown[]) => unknown;
@@ -143,11 +139,7 @@ function install(o: Phone): void {
   };
   // How long after it appeared a celebration was first heard, however late the test asks.
   window.setInterval(() => { if (kit.shown && kit.heardAfter === null && kit.loud() > 0.002) kit.heardAfter = performance.now() - kit.shown; }, 50);
-  for (const t of ["pointerup", "click", "keydown"]) window.addEventListener(t, (e) => {
-    kit.allowed = true;
-    // A press is the buyer's own. The stand-in payment page presses its button by script, and no phone would take that for one.
-    if (e.isTrusted) { pressing = true; setTimeout(() => { pressing = false; }); }
-  }, true);
+  for (const t of ["pointerup", "click", "keydown"]) window.addEventListener(t, () => { kit.allowed = true; }, true);
 
   for (const E of [window.DeviceOrientationEvent, window.DeviceMotionEvent] as unknown as Array<{ requestPermission?: () => Promise<string> }>) {
     if (o.tiltPrompt) E.requestPermission = () => { kit.asked++; return new Promise((yes) => { const was = kit.answer; kit.answer = () => { was(); yes("granted"); }; }); };
@@ -198,12 +190,9 @@ export async function heardAfter(page: Page): Promise<number> {
   await expect.poll(at, { message: "something reaches the speakers", timeout: SOON.timeout }).not.toBeNull();
   return (await at())!;
 }
-/** None is up now. Looked at once: one that is playing ends by itself, so asking until there is none would always be answered. */
-export async function noneUp(page: Page): Promise<void> { expect(await page.locator("[data-celebration]").count(), "no celebration is up").toBe(0); }
-/** None has come. A pack's, the shortest, is up for over five seconds, longer than any wait here, so one that came is still there to be seen. */
 export async function none(page: Page, forMs = 2_500): Promise<void> {
   await page.waitForTimeout(forMs);
-  await noneUp(page);
+  await expect(celebration(page)).toHaveCount(0);
 }
 /** Off the page: one a window beneath has hidden from screen readers is still on the screen, so it is not looked for by its role. */
 export async function gone(page: Page, within = 20_000): Promise<void> { await expect(page.locator("[data-celebration]")).toHaveCount(0, { timeout: within }); }

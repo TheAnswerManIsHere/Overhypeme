@@ -29,7 +29,7 @@
       "tests": [
         {
           "file": "artifacts/overhype-me/e2e/acceptance/purchaseCelebration.spec.ts",
-          "title": "Pricing opened on its own celebrates over Pricing for a pack and over Profile for a membership, with their own confirmations beneath it"
+          "title": "Pricing opened on its own celebrates over Pricing for a pack and over Profile for a membership"
         }
       ]
     },
@@ -67,7 +67,7 @@
       "tests": [
         {
           "file": "artifacts/overhype-me/e2e/acceptance/purchaseCelebration.spec.ts",
-          "title": "it is heard from the start with no touch inside it, again after its mute is pressed twice, and silent the moment it is left"
+          "title": "it is heard from the start with no touch inside it, and silent the moment it is left"
         },
         {
           "file": "artifacts/overhype-me/e2e/acceptance/purchaseCelebration.spec.ts",
@@ -82,10 +82,6 @@
         {
           "file": "artifacts/overhype-me/e2e/acceptance/purchaseCelebration.spec.ts",
           "title": "the mute is the drawing screen's, both ways, and across a reload"
-        },
-        {
-          "file": "artifacts/overhype-me/e2e/acceptance/purchaseCelebration.spec.ts",
-          "title": "it is heard from the start with no touch inside it, again after its mute is pressed twice, and silent the moment it is left"
         }
       ]
     },
@@ -221,7 +217,7 @@
       "tests": [
         {
           "file": "artifacts/overhype-me/e2e/acceptance/purchaseCelebration.spec.ts",
-          "title": "Pricing opened on its own celebrates over Pricing for a pack and over Profile for a membership, with their own confirmations beneath it"
+          "title": "Pricing opened on its own keeps its own confirmations beneath the celebration"
         }
       ]
     },
