@@ -797,7 +797,7 @@ other, save that a paid membership invoice will grant credits (increment 5).
   /facts/:factId/picture-options` carries `looks: { locked,
   freePictureOpensLooks }`; the picker never derives a lock from the tier.
 - **Virtual outfits** (Issue #2281; `docs/plans/PLAN_VIRTUAL_OUTFITS_LIVE.md`;
-  migration 0251) follow members-only looks exactly, under their own grid
+  migration 0252) follow members-only looks exactly, under their own grid
   feature, `virtual_outfits` (Legendary, admin). The rule both share is one
   function, `mayUseMembersOnly`
   (`artifacts/api-server/src/lib/memberPictures/membersOnly.ts`): the

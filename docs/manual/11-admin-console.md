@@ -34,7 +34,9 @@ every admin surface under headings — **Review** (moderation, safety,
 reports, facts), **People** (users, invites), **Money** (billing, costs,
 refunds and disputes), **System** (operations, queue health, the email
 queue, image tracing) and **Reference** (eval, AI settings, features,
-this manual) — with the Dashboard above them all.
+this manual) — with the Dashboard above them all. The dev site
+alone also lists **Reels**, a prototype for directing Overhype Reels; the
+published site has neither the entry nor the page.
 
 The items where work waits carry a count: [Moderation](../ai-context/glossary.md#moderation) (facts under review
 plus held comments), Safety, Reports, Refunds & Disputes and the Email

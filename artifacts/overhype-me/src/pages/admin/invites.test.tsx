@@ -1,5 +1,5 @@
 /**
- * @purpose The Invites screen's Admit box (issue #1828; plan docs/plans/PLAN_SEED_ADMIT_EXISTING.md, *Testing Plan*): Admit posts the one address to its own endpoint, shows the invite number it answers with and re-reads the list, which then shows the joined row; each refusal reaches the screen in the server's plain words; a lost connection never says nothing changed; the list's date column reads "Sent or admitted". Sending (#1600): one person from three fields or a pasted list, unreadable lines shown before sending and kept, people not sent kept in the box with the name rule's words; the Name column; an unnamed invite's Resend asks for the names.
+ * @purpose The Invites screen's Admit box (issue #1828; plan docs/plans/PLAN_SEED_ADMIT_EXISTING.md, *Testing Plan*): Admit posts the one address to its own endpoint, shows the invite number it answers with and re-reads the list, which then shows the joined row; each refusal reaches the screen in the server's plain words; a lost connection never says nothing changed, on Admit, Send, Resend and Revoke alike (#2292); the list's date column reads "Sent or admitted". Sending (#1600): one person from three fields or a pasted list, unreadable lines shown before sending and kept, people not sent kept in the box with the name rule's words; the Name column; an unnamed invite's Resend asks for the names.
  * @subsystem admin-console
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -21,10 +21,13 @@ let posts: Array<{ url: string; body: unknown }>;
 let admitAnswer: () => Promise<Response>;
 let sendAnswer: (body: { people: Array<{ email: string }> }) => Promise<Response>;
 let resendAnswer: () => Promise<Response>;
+/** The connection drops once the request has gone: the server may have done the work. */
+let answerLost: boolean;
 const json = (body: unknown, status = 200) => Promise.resolve(new Response(JSON.stringify(body), { status }));
 
 beforeEach(() => {
   rows = [];
+  answerLost = false;
   listReads = 0;
   posts = [];
   admitAnswer = () => { rows = [joined]; return json({ admitted: true, inviteId: 7 }); };
@@ -33,6 +36,7 @@ beforeEach(() => {
   vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
     if ((init?.method ?? "GET") === "POST") {
       posts.push({ url, body: JSON.parse(String(init?.body ?? "{}")) });
+      if (answerLost) throw new TypeError("Failed to fetch");
       if (url === "/api/admin/invites/admit") return admitAnswer();
       if (url === "/api/admin/invites") return sendAnswer(posts[posts.length - 1]!.body as { people: Array<{ email: string }> });
       if (url.endsWith("/resend")) return resendAnswer();
@@ -145,5 +149,27 @@ describe("Send invites (#1600)", () => {
     fireEvent.change(ask.querySelector('input[aria-label="Last name"]')!, { target: { value: "Lee" } });
     fireEvent.click(ask.querySelector("button")!);
     await waitFor(() => expect(posts).toEqual([{ url: "/api/admin/invites/9/resend", body: { firstName: "Sam", lastName: "Lee" } }]));
+  });
+});
+
+describe("a connection lost after pressing Send, Resend or Revoke (Issue #2292)", () => {
+  const press = async (name: string) => fireEvent.click((await screen.findAllByRole("button", { name }))[0]!);
+
+  it.each([
+    ["Send", async () => {
+      fireEvent.change(await screen.findByTestId("invites-people"), { target: { value: "Kim, Lee, kim@test.local" } });
+      fireEvent.click(screen.getByTestId("invites-send-button"));
+    }, /don't know whether the invites were sent/],
+    ["Resend", () => press("Resend"), /don't know whether the invite was sent again/],
+    ["Revoke", async () => { await press("Revoke"); await press("Confirm revoke"); }, /don't know whether the invite was revoked/],
+  ])("%s says the outcome is unknown and to refresh, never that nothing changed", async (_what, act, words) => {
+    rows = [sent];
+    answerLost = true;
+    render(<AdminInvites />);
+    await act();
+    const said = (await screen.findByText(/connection failed/)).textContent!;
+    expect(said).toMatch(words);
+    expect(said).toMatch(/Refresh the list below/);
+    expect(said).not.toMatch(/nothing/i);
   });
 });

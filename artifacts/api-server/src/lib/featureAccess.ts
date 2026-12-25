@@ -80,7 +80,7 @@ export const FEATURE_KEYS = [
   // Pick the five styled looks for an Overhype; a member's free picture may use any look (Q80: 3; Phase 17
   // plan 3, L1; migration 0237).
   "styled_looks",
-  // Put the star in one of our outfits; a member's free picture may wear any (Issue #2281; migration 0251).
+  // Put the star in one of our outfits; a member's free picture may wear any (Issue #2281; migration 0252).
   "virtual_outfits",
   // Enlarge one of your own Overhypes once for its full-screen view and download (Phase 17 plan 3, M1;
   // migration 0239).

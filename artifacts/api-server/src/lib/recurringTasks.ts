@@ -502,6 +502,7 @@ export const TIMER_SITES: readonly TimerSite[] = [
   { file: "lib/moderation/arachnid.ts", calls: 1, kind: "not-recurring", note: "A request timeout." },
   { file: "lib/moderation/nsfwClassifier.ts", calls: 2, kind: "not-recurring", note: "Request timeouts." },
   { file: "lib/profilePhotoCheck.ts", calls: 1, kind: "not-recurring", note: "The pause between reads while one profile photo choice waits, within its bound, for the photo's subject check." },
+  { file: "lib/reels/takes.ts", calls: 1, kind: "not-recurring", note: "The pause between reads while one Reel take renders, within its limit (prototype, #2235)." },
   { file: "lib/renderRequestRecovery.ts", calls: 1, kind: "not-recurring", note: "An abortable sleep." },
   { file: "routes/admin.ts", calls: 1, kind: "not-recurring", note: "A retry backoff inside one request." },
   { file: "routes/adminOperations.ts", calls: 1, kind: "not-recurring", note: "The crash drill's half-second delay before it ends the process, once per confirmed request." },

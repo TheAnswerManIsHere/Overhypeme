@@ -1,0 +1,10 @@
+{
+  "sections": {
+    "manual/6-meme-and-video-studio.md#How it works > Building a background": {
+      "sources": {
+        "artifacts/overhype-me/src/components/meme-builder/hooks/useUploadModeration.ts": "89206e1f9add5e37f8e1d66293ee6a558a595ae521dd47caed8dcaea7b12f430",
+        "artifacts/overhype-me/src/components/meme-builder/parts/SelfUploadZone.tsx": "73674853ae92902c22732008c74ae8e87e6c954e2a09ab38cea2a8f9c0586686"
+      }
+    }
+  }
+}

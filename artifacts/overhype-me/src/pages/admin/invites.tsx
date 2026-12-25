@@ -12,6 +12,9 @@ import { readError } from "@/components/admin/readError";
 import {
   type InviteRow,
   ADMIT_CONNECTION_LOST,
+  RESEND_CONNECTION_LOST,
+  REVOKE_CONNECTION_LOST,
+  SEND_CONNECTION_LOST,
   admittedWords,
   type SendResultRow,
   canResend,
@@ -78,7 +81,7 @@ function SendForm({ onSent }: { onSent: () => void }) {
       setList([...unreadable, ...kept].flatMap((e) => (e.line != null ? [e.line] : [])).join("\n"));
       onSent();
     } catch {
-      setError("The invites could not be sent: the connection failed. Nothing you can see below was changed by this attempt; try again.");
+      setError(SEND_CONNECTION_LOST);
     } finally {
       setSending(false);
     }
@@ -244,7 +247,7 @@ function RowActions({ row, onChanged }: { row: InviteRow; onChanged: () => void 
       setAskNames(false);
       onChanged();
     } catch {
-      setNote({ tone: "bad", text: "The connection failed; nothing changed. Try again." });
+      setNote({ tone: "bad", text: action === "resend" ? RESEND_CONNECTION_LOST : REVOKE_CONNECTION_LOST });
     } finally {
       setBusy(null);
       setConfirmRevoke(false);
