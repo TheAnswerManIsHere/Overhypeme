@@ -13,6 +13,15 @@
 
 ---
 
+### 2026-12-24 · A page's main buttons are always on screen (Issue #2286)
+
+- **Decision:** on a meme's, an Overhype's and a fact's page the main buttons are on screen when the page opens and stay there however far it is scrolled, on every device: side by side above the tab bar on a phone, beside the picture on a computer's or a tablet's meme and Overhype pages, along the foot of the window on its fact page. The picture gives way to them, whole. A fade and an arrow show while there is more of the page below, and nothing floating (Help, Report a Bug, a notice) covers a button.
+- **Why:** David: *"it's unclear what the call to action is to share it or to create something new because the button is below the fold. So we need to adjust that such that the call to action buttons are not being hidden anywhere when we render a page."* And: *"Make sure it's clear that the screen is scrollable."*
+- **Computers too** (Q4: 1): the buttons stay in view while scrolling there as well.
+- **On Claude's recommendation:** which buttons a page has is decided where it was (`itemActions`, `FactDetail`); a page with one button gives it the width, and one with none has no bar. Delete and the other lesser controls stay in the page.
+- **Reference:** [`PLAN_BUTTONS_IN_VIEW.md`](../plans/PLAN_BUTTONS_IN_VIEW.md); `artifacts/overhype-me/src/components/layout/MainButtons.tsx`.
+- **Revisit if:** a page needs a third main button: the strip is taken from the picture.
+
 ### 2026-12-24 · The rename reaches the addresses and the system's own names (Issue #2297)
 
 - **Decision:** David, in session chat, after reading the plan built on his first answers. A finished Overhype's address is `/o/<slug>`; the AI Image moves to an address of its own; the Library's link keys follow the new names; and the system's own names (tables, routes, stored kinds, files, code) say "overhype" for the finished thing and "AI image" for the bare picture. Nothing has to stay compatible with the past: old `/m/` links, the old meaning of `/o/` and old Library keys may stop working.
