@@ -152,7 +152,7 @@ export function BubbleEditor({
         const nearCap = len >= BUBBLE_TEXT_SOFT_WARN;
         return (
           <div key={i} data-testid="bubble-row">
-            <div className="flex gap-2 items-start">
+            <div className="flex flex-wrap gap-2 items-start">
               <select
                 className={`${INPUT_CLASS} max-w-[6.5rem]`}
                 data-testid="bubble-type"
@@ -163,7 +163,7 @@ export function BubbleEditor({
                 <option value="speech">Speech</option>
                 <option value="thought">Thought</option>
               </select>
-              <div className="max-w-[12rem]">
+              <div className="min-w-0 max-w-[12rem] flex-1">
                 <select
                   className={INPUT_CLASS}
                   data-testid="bubble-entity"
@@ -179,7 +179,7 @@ export function BubbleEditor({
                   ))}
                 </select>
               </div>
-              <div className="flex-1">
+              <div className="order-last basis-full">
                 <input
                   className={INPUT_CLASS}
                   data-token-insert-target="true"
@@ -199,7 +199,7 @@ export function BubbleEditor({
                 type="button"
                 disabled={disabled}
                 onClick={() => setBubbles(bubbles.filter((_, idx) => idx !== i))}
-                className="px-2 border border-border rounded-sm hover:bg-muted text-muted-foreground disabled:opacity-50"
+                className="ml-auto min-h-9 px-2 border border-border rounded-sm hover:bg-muted text-muted-foreground disabled:opacity-50"
                 aria-label="Remove bubble"
               >
                 <Trash2 className="w-4 h-4" />
@@ -239,16 +239,19 @@ export function BubbleEditor({
     );
   }
   return (
-    <div className="bg-background border-2 border-border rounded-sm p-4 space-y-2" data-testid="bubble-editor">
+    <div className="space-y-2" data-testid="bubble-editor">
       <div className="flex items-center gap-1.5">
         <MessageCircle className="w-4 h-4 text-muted-foreground" />
         <FieldLabel docKey="vso.bubbles" />
       </div>
-      <p className="text-xs text-muted-foreground">
-        {cast
-          ? "Make a character speak or think an exact line — the balloon and lettering are rendered into the image. Pick who says it from the subject and the people in this scene; to add someone, say in the scene that they are there. Keep the text short."
-          : "Make a character speak or think an exact line — the balloon and lettering are rendered into the image. Pick who says it from the fact's characters or this gag's Scene Role Assignments; keep the text short."}
-      </p>
+      <details className="text-xs text-muted-foreground">
+        <summary className="cursor-pointer text-primary">How bubbles work</summary>
+        <p className="mt-2">
+          {cast
+            ? "Make a character speak or think an exact line: the balloon and lettering are drawn into the picture. Pick who says it from the subject and the people in this scene; to add someone, say in the scene that they are there. Keep the text short."
+            : "Make a character speak or think an exact line: the balloon and lettering are drawn into the picture. Pick who says it from the fact's characters or this gag's Scene Role Assignments; keep the text short."}
+        </p>
+      </details>
       {body}
     </div>
   );

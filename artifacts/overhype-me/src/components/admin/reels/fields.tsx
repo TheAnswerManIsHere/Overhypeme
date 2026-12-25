@@ -2,6 +2,7 @@
 import { useId, type ReactNode } from "react";
 import { Sparkles } from "lucide-react";
 import { BusyLabel } from "@/components/ui/BusyLabel";
+import { AutoTextarea } from "../workspace/AutoTextarea";
 import type { ReelPart } from "@workspace/api-zod/reelDirection";
 
 export const inputClass = "w-full rounded-md border border-border bg-background p-2 text-sm text-foreground";
@@ -38,7 +39,7 @@ export function Field({ label, value, onChange, max, rows, hint, hideLabel, test
     <div className="space-y-1">
       <label htmlFor={id} className={hideLabel ? "sr-only" : "block text-xs text-muted-foreground"}>{label}</label>
       {rows
-        ? <textarea {...shared} rows={rows} onChange={(e) => onChange(e.target.value)} />
+        ? <AutoTextarea {...shared} rows={rows} onChange={(e) => onChange(e.target.value)} />
         : <input {...shared} onChange={(e) => onChange(e.target.value)} />}
       {hint && <p id={`${id}-hint`} className="text-xs text-muted-foreground">{hint}</p>}
     </div>
@@ -60,12 +61,12 @@ export function Choices<T extends string>({ label, value, options, onChange }: {
   );
 }
 
-export function Section({ title, line, children, testId }: { title: string; line?: string; children: ReactNode; testId?: string }) {
+export function Section({ title, line, children, testId, part }: { title: string; line?: string; children: ReactNode; testId?: string; part?: string }) {
   return (
-    <section className="space-y-3 rounded-lg border border-border bg-card p-4" data-testid={testId}>
+    <section className="space-y-3 border-t border-border pt-4" data-testid={testId} data-part={part}>
       <div>
-        <h2 className="font-display text-lg uppercase tracking-wide text-foreground">{title}</h2>
-        {line && <p className="text-sm text-muted-foreground">{line}</p>}
+        <h3 className="font-display text-base uppercase tracking-wide text-foreground">{title}</h3>
+        {line && <p className="text-xs text-muted-foreground">{line}</p>}
       </div>
       {children}
     </section>

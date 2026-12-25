@@ -26,9 +26,9 @@ export const SHORTCUTS: { keys: string; does: string }[] = [
   { keys: "j / k", does: "Previous / next fact" },
   { keys: "a", does: "Accept, at Triage" },
   { keys: "1 – 4", does: "Reject as duplicate, spam, offensive, lame — press it twice to confirm" },
-  { keys: "s", does: "Save the gag you last clicked" },
-  { keys: "d", does: "Save and draw that gag" },
-  { keys: "e", does: "Approve the render you last clicked" },
+  { keys: "s", does: "Save the picture gag on screen" },
+  { keys: "d", does: "Save and draw the picture on screen" },
+  { keys: "e", does: "Approve the picture on screen" },
   { keys: "p", does: "Publish (Approve for Production), when ready" },
   { keys: "?", does: "Show or hide this sheet" },
   { keys: "Esc", does: "Cancel a reject waiting for its second key; close the sheet" },
@@ -43,39 +43,37 @@ export function isTypingTarget(e: Pick<KeyboardEvent, "target" | "ctrlKey" | "me
   return !!el.closest("input, textarea, select, [contenteditable=''], [contenteditable='true']");
 }
 
+/** Live, and on screen: a gag that is not the one shown keeps its buttons, hidden. */
 function enabled(b: Element): b is HTMLButtonElement {
-  return b instanceof HTMLButtonElement && !b.disabled;
+  return b instanceof HTMLButtonElement && !b.disabled && !b.closest("[hidden]");
 }
 
 /**
  * The button a key presses inside `root`.
  *
- * A key a gag or a render owns (its scope lists it in `data-shortcut-owns`:
- * a gag owns `s`, `d` and `e`, a render owns `e`) acts only inside the gag or
- * render David last clicked or focused (`near`): the innermost scope around
- * it that has the key's button, or that owns the key, decides — its one
- * enabled button, or nothing when that button is disabled, absent (a render
- * already approved), or one of several. Nothing touched, or a touched
- * element since removed (the Approve button just clicked), presses nothing:
- * such a key never reaches another picture or another gag.
+ * A key a gag owns (its scope lists it in `data-shortcut-owns`: `s`, `d` and
+ * `e`) acts only inside the gag on screen: the gags screen shows one gag, and
+ * one picture of it, at a time (plan PLAN_FACT_GAG_WORKSPACE.md), so what a key
+ * acts on is what he is looking at, whatever he last clicked. A gag whose
+ * button is disabled or absent (a picture already approved, a video gag)
+ * presses nothing. Where a scope around what he last touched (`near`) is on
+ * screen, that one decides. Such a key never reaches a gag that is not showing.
  *
  * A key no scope owns (`a`, `p`) presses the only enabled button carrying it.
  */
 export function findShortcutButton(root: ParentNode, key: string, near: Element | null): HTMLButtonElement | null {
   const sel = `[data-shortcut="${key}"]`;
   const owns = (el: Element) => (el.getAttribute("data-shortcut-owns") ?? "").split(/\s+/).includes(key);
-  const touched = near && near.isConnected && (!(root instanceof Node) || root.contains(near)) ? near : null;
-  for (let scope = touched?.closest("[data-shortcut-scope]") ?? null; scope; scope = scope.parentElement?.closest("[data-shortcut-scope]") ?? null) {
-    if (root instanceof Node && !root.contains(scope)) break;
-    const inScope = Array.from(scope.querySelectorAll(sel));
-    if (inScope.length) {
-      const live = inScope.filter(enabled);
-      return live.length === 1 ? live[0]! : null;
-    }
-    if (owns(scope)) return null;
+  const shown = (el: Element | null) => (el && !el.closest("[hidden]") ? el : null);
+  const touched = near && near.isConnected && (!(root instanceof Node) || root.contains(near)) ? shown(near.closest("[data-shortcut-scope]")) : null;
+  const owners = Array.from(root.querySelectorAll("[data-shortcut-scope]")).filter(owns);
+  const onScreen = owners.filter((el) => shown(el));
+  const scope = touched && owns(touched) ? touched : onScreen.length === 1 ? onScreen[0]! : null;
+  if (scope) {
+    const live = Array.from(scope.querySelectorAll(sel)).filter(enabled);
+    return live.length === 1 ? live[0]! : null;
   }
-  const scoped = Array.from(root.querySelectorAll("[data-shortcut-owns]")).some(owns);
-  if (scoped) return null;
+  if (owners.length) return null;
   const all = Array.from(root.querySelectorAll(sel)).filter(enabled);
   return all.length === 1 ? all[0]! : null;
 }

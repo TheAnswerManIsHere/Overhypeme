@@ -2,7 +2,7 @@ import type { CommentHoldReason } from "@workspace/api-client-react";
 import { scrollBehavior } from "@/lib/motion";
 import { useState, useEffect, useCallback, useRef, useMemo } from "react";
 import { AdminLayout } from "@/components/admin/AdminLayout";
-import { Link } from "wouter";
+import { Link, useLocation, useSearch } from "wouter";
 import { Button } from "@/components/ui/Button";
 import {
   CheckCircle, CheckCircle2, XCircle, Clock, ChevronLeft, ChevronRight,
@@ -46,6 +46,7 @@ import { useGagIdeaActions } from "@/components/admin/gags/useGagIdeaActions";
 import { DEFAULT_SUBJECT_EXAMPLE_NAMES } from "@/components/admin/subjectExampleNames";
 import { BusyLabel } from "@/components/ui/BusyLabel";
 import { FocusedDialog } from "@/components/FocusedDialog";
+import { FullScreen, Page } from "@/components/admin/workspace/FullScreen";
 import { rovingKeys, rovingTabIndex } from "@/lib/rovingFocus";
 import { useFocusWhenLost } from "@/lib/dialogFocus";
 import { Scroller } from "@/components/ui/Scroller";
@@ -269,7 +270,7 @@ interface ReviewDetail extends Review {
 const WIZARD_STEPS: { id: WizardStep; label: string }[] = [
   { id: "triage", label: "Triage" },
   { id: "reading", label: "Analysis" },
-  { id: "concept", label: "Gags and renders" },
+  { id: "concept", label: "Gags" },
   { id: "render", label: "Approved Renders" },
 ];
 
@@ -289,11 +290,11 @@ function StepIndicator({
 }) {
   const stepIndex = WIZARD_STEPS.findIndex((s) => s.id === step);
   return (
-    <div className="flex items-center justify-center" data-testid="moderation-step-indicator">
+    <Scroller axis="x" className="flex items-center lg:justify-center" data-testid="moderation-step-indicator">
       {WIZARD_STEPS.map((s, i) => {
         const current = step === s.id;
         const clickable = !current && canOpen(s.id);
-        const className = `flex items-center gap-2 px-4 py-1.5 rounded-full text-sm font-bold tracking-wide transition-all ${
+        const className = `flex items-center gap-1.5 whitespace-nowrap my-1 px-2.5 py-1.5 rounded-full text-xs font-bold tracking-wide transition-all sm:px-4 sm:text-sm ${
           current
             ? "bg-primary text-primary-foreground"
             : stepIndex > i
@@ -313,7 +314,7 @@ function StepIndicator({
           </>
         );
         return (
-          <div key={s.id} className="flex items-center">
+          <div key={s.id} className="flex shrink-0 items-center">
             {clickable ? (
               <button type="button" className={className} onClick={() => onSelect(s.id)}
                 data-testid={`step-tab-${s.id}`}>
@@ -325,12 +326,12 @@ function StepIndicator({
               </div>
             )}
             {i < WIZARD_STEPS.length - 1 && (
-              <div className={`w-10 h-px mx-1 ${stepIndex > i ? "bg-green-500/40" : "bg-border"}`} />
+              <div className={`w-2 sm:w-10 h-px mx-0.5 sm:mx-1 ${stepIndex > i ? "bg-green-500/40" : "bg-border"}`} />
             )}
           </div>
         );
       })}
-    </div>
+    </Scroller>
   );
 }
 
@@ -382,6 +383,8 @@ function ReviewModal({
   onNext,
   onLostFailure,
   keysSuspended = false,
+  gag,
+  onGag,
 }: {
   review: Review;
   onClose: () => void;
@@ -399,6 +402,9 @@ function ReviewModal({
   onRendersEnqueued: () => void;
   /** The shortcut sheet covers the review: its keys do nothing until it closes. */
   keysSuspended?: boolean;
+  /** The gag the address names, and where a choice is told. */
+  gag: string | null;
+  onGag: (key: string) => void;
 }) {
   const [detail, setDetail] = useState<ReviewDetail | null>(null);
   const [stage, setStage] = useState<ReviewWorkflowStage>(review.workflowStage);
@@ -428,8 +434,11 @@ function ReviewModal({
   const [wordingDirty, setWordingDirty] = useState(false);
 
   // Decision inputs (local; the decision POST is the commit).
+  // Two notes, since one written for a rejection must never go out with an approval.
   const [note, setNote] = useState("");
+  const [rejectNote, setRejectNote] = useState("");
   const [reason, setReason] = useState<RejectionReason | "">("");
+  const [noteOpen, setNoteOpen] = useState(false);
 
   const modalBodyRef = useRef<HTMLDivElement | null>(null);
 
@@ -440,9 +449,10 @@ function ReviewModal({
   /** Past triage and unresolved: the stages Reading has a screen at. */
   const isPreparing = isPreparingStage(stage);
   const isResolved = review.status !== "pending";
-  // Reject past triage asks first: it deletes the submission's gags and emails
-  // the submitter, and cannot be undone.
-  const [confirmReject, setConfirmReject] = useState(false);
+  // "Reject…" asks for the reason and says what it does before anything is
+  // sent: it emails the submitter, past triage it deletes the submission's
+  // gags, and it cannot be undone.
+  const [rejecting, setRejecting] = useState(false);
 
   // The duplicate verdict belongs to the saved wording: the on-open check
   // (David, Q1) applies only while that wording stands, and a wording save
@@ -663,10 +673,8 @@ function ReviewModal({
   const onReject = () => {
     // The rejection reason judges whether the FACT belongs in the database.
     if (!reason) { setError("Please select a rejection reason before rejecting."); return; }
-    // Past triage, Reject deletes the submission's gags: ask first.
-    if (stage !== "triage" && !confirmReject) { setError(""); setConfirmReject(true); return; }
-    setConfirmReject(false);
-    void runAction("reject", { rejectionReason: reason, adminNote: note || undefined });
+    setRejecting(false);
+    void runAction("reject", { rejectionReason: reason, adminNote: rejectNote || undefined });
   };
   const onApproveProduction = () => {
     const body: Record<string, unknown> = {
@@ -677,17 +685,20 @@ function ReviewModal({
   };
 
   // ── Keyboard review (launch Phase 13, increment 3) ──
-  // a / s / d / e / p press the on-screen button carrying that key, nearest
-  // what David last clicked; 1–4 choose a reject reason and a second press of
+  // a / s / d / e / p press the on-screen button carrying that key: a gag's
+  // keys act on the gag and picture on screen; 1–4 choose a reject reason and a second press of
   // the same key rejects (the second press is the confirmation, past triage
   // too); Esc or any other key cancels a waiting reject.
   const modalRef = useRef<HTMLDivElement>(null);
   const lastTouchedRef = useRef<Element | null>(null);
   const [armedReject, setArmedReject] = useState<string | null>(null);
   useShortcutKeys((key) => {
-    // Esc cancels a waiting reject; with none waiting it closes the window, as a click outside does.
+    // Something is open over the review (a picture, a comparison): the keys are its own.
+    if (document.querySelector("[data-workspace-overlay]")) return false;
+    // Esc cancels a waiting reject; with none waiting it closes the review.
     if (key === "Escape") {
       if (armedReject && !isResolved && !loading) setArmedReject(null);
+      else if (rejecting) setRejecting(false);
       else onClose();
       return true;
     }
@@ -697,8 +708,8 @@ function ReviewModal({
       setError("");
       if (armedReject === key) {
         setArmedReject(null);
-        setConfirmReject(false);
-        void runAction("reject", { rejectionReason: rejectAs, adminNote: note || undefined });
+        setRejecting(false);
+        void runAction("reject", { rejectionReason: rejectAs, adminNote: rejectNote || undefined });
       } else {
         setArmedReject(key);
         setReason(rejectAs);
@@ -872,115 +883,184 @@ function ReviewModal({
     </>
   );
 
-  const DecisionInputs = (
-    <div className="space-y-4">
-      {/* Rejection Reason judges whether the FACT belongs in the database. */}
-      <div>
-        <label className="block text-sm font-semibold text-foreground mb-2">
-          Rejection Reason <span className="text-muted-foreground font-normal">(required to reject)</span>
-        </label>
+  const NoteField = (value: string, onChange: (v: string) => void) => (
+    <label className="block text-sm font-semibold text-foreground">
+      Admin Note <span className="text-muted-foreground font-normal">(optional, sent to user)</span>
+      <textarea
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        rows={2}
+        maxLength={500}
+        placeholder="Add a personal message to explain your decision…"
+        className="mt-1 w-full px-3 py-2 bg-background border border-border rounded-sm text-sm font-normal text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary resize-none"
+      />
+      <span className="text-xs font-normal text-muted-foreground">{value.length}/500</span>
+    </label>
+  );
+
+  const RejectPanel = rejecting && !isResolved && (
+    <div className="space-y-3" data-testid="reject-confirm">
+      <p className="text-sm text-foreground">
+        <strong>Reject this submission?</strong> {stage !== "triage" ? "Its gags are deleted, it" : "It"} never goes live, and the submitter is emailed
+        the reason{rejectNote ? " and your note" : ""}. This can&apos;t be undone.
+      </p>
+      <label className="block text-sm font-semibold text-foreground">
+        Rejection Reason
         <select
           value={reason}
           onChange={(e) => { setReason(e.target.value as RejectionReason | ""); setError(""); }}
-          className="w-full px-3 py-2 bg-background border border-border rounded-sm text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary"
+          data-testid="reject-reason"
+          className="mt-1 w-full px-3 py-2 bg-background border border-border rounded-sm text-sm font-normal text-foreground focus:outline-none focus:ring-2 focus:ring-primary"
         >
           <option value="">— Select a reason —</option>
           {REJECTION_REASONS.map((r) => (
             <option key={r.value} value={r.value}>{r.label}</option>
           ))}
         </select>
-      </div>
-      <div>
-        <label className="block text-sm font-semibold text-foreground mb-2">
-          Admin Note{" "}
-          <span className="text-muted-foreground font-normal">
-            (optional, sent to user)
-          </span>
-        </label>
-        <textarea
-          value={note}
-          onChange={(e) => setNote(e.target.value)}
-          rows={3}
-          maxLength={500}
-          placeholder="Add a personal message to explain your decision…"
-          className="w-full px-3 py-2 bg-background border border-border rounded-sm text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary resize-none"
-        />
-        <span className="text-xs text-muted-foreground">{note.length}/500</span>
-      </div>
-    </div>
-  );
-
-  // The submitted/live fact card, repeated at the top of Reading, Gags and Test Renders (each
-  // may be reviewed in a separate pass, so the fact must be in view on both).
-  const SubmittedFactCard = (
-    <div className="bg-background border-2 border-border rounded-sm p-4">
-      <p className="text-xs font-bold text-muted-foreground uppercase tracking-wide mb-3">
-        Submitted Fact
-      </p>
-      <p className="text-base italic text-foreground leading-relaxed">"{review.submittedText}"</p>
-    </div>
-  );
-
-  // Reject past triage, confirmed first.
-  const RejectConfirm = confirmReject && (
-    <div className="rounded-sm border-2 border-destructive/60 bg-destructive/10 p-4 space-y-3" data-testid="reject-confirm">
-      <p className="text-sm text-foreground">
-        <strong>Reject this submission?</strong> Its gags are deleted, it never goes live, and the submitter is emailed
-        the reason{note ? " and your note" : ""}. This can't be undone.
-      </p>
+      </label>
+      {NoteField(rejectNote, setRejectNote)}
       <div className="flex flex-wrap gap-3">
-        <Button onClick={onReject} isLoading={loading} disabled={loading}
+        <Button size="sm" onClick={onReject} isLoading={loading} disabled={loading}
           className="bg-destructive hover:bg-destructive/90 text-destructive-foreground gap-2" data-testid="reject-confirm-yes">
           <XCircle className="w-4 h-4" /> Yes, reject it
         </Button>
-        <Button variant="outline" onClick={() => setConfirmReject(false)} disabled={loading}>Keep it</Button>
+        <Button size="sm" variant="outline" onClick={() => setRejecting(false)} disabled={loading}>Keep it</Button>
       </div>
     </div>
   );
 
-  // data-modal-overlay: FieldInfo's popover uses this to close ONLY itself
-  // (not the whole modal) when an outside-tap lands on this backdrop.
-  return (
-    <div data-modal-overlay className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4" onClick={onClose}>
-      {/* Focus starts on the window itself: the keys act on what was last clicked or focused, and nothing is yet. */}
-      <FocusedDialog
-        ref={modalRef}
-        initialFocus="panel"
-        aria-label={`Review #${review.id}`}
-        data-keyboard-review=""
-        className="bg-card border-2 border-border rounded-sm w-full max-w-3xl shadow-2xl flex flex-col max-h-[90vh]"
-        onClick={(e) => e.stopPropagation()}
-        onPointerDownCapture={(e) => { lastTouchedRef.current = e.target as Element; }}
-        onFocusCapture={(e) => { lastTouchedRef.current = e.target as Element; }}
-      >
-        <div className="border-b border-border px-6 py-4 flex flex-wrap items-center justify-between gap-3 shrink-0">
-          <div className="flex items-center gap-3 flex-wrap">
-            <ClipboardList className="w-5 h-5 text-primary" />
-            <h2 className="font-display font-bold uppercase tracking-wide text-foreground">Review #{review.id}</h2>
-            <StageBadge stage={stage} />
-            <ReasonBadge reason={review.reason} />
-          </div>
-          <div className="flex items-center gap-2 ml-auto shrink-0">
-            {/* The queue owns j / k, so these carry no data-shortcut. j is Previous and k is Next, matching their places on the keyboard and on screen (David, 2026-12-13). */}
-            <Button size="sm" variant="outline" className="normal-case" data-testid="review-previous"
-              aria-label="Previous fact (j)" disabled={!onPrevious} onClick={onPrevious}>
-              ← Previous (j)
-            </Button>
-            <Button size="sm" variant="outline" className="normal-case" data-testid="review-next"
-              aria-label="Next fact (k)" disabled={!onNext} onClick={onNext}>
-              Next → (k)
-            </Button>
-            <button onClick={onClose} aria-label="Close" className="text-muted-foreground hover:text-foreground text-xl leading-none shrink-0 ml-1">×</button>
-          </div>
+  // ── The bar ────────────────────────────────────────────────────────────────
+  const RejectButton = (
+    <Button size="sm" variant="outline" onClick={() => { setError(""); setRejecting((v) => !v); }} disabled={loading} aria-expanded={rejecting}
+      className="border-destructive text-destructive hover:bg-destructive/10 gap-2" data-testid="reject-open">
+      <XCircle className="w-4 h-4" /> Reject… <Kbd k="1–4" />
+    </Button>
+  );
+  const approves = !isResolved && ((step === "triage" && stage === "triage") || (step === "render" && isProductionReview));
+  const NoteButton = approves && (
+    <Button size="sm" variant="outline" onClick={() => setNoteOpen((v) => !v)} aria-expanded={noteOpen} disabled={loading} data-testid="approval-note-open">
+      {note ? "Note to the member ✓" : "Add a note"}
+    </Button>
+  );
+  const Next = isResolved ? (
+    <>
+      {review.approvedFactId && (
+        <a href={`/facts/${review.approvedFactId}`} target="_blank" rel="noreferrer">
+          <Button size="sm" variant="outline" className="gap-2"><ExternalLink className="w-4 h-4" /> View Live Fact</Button>
+        </a>
+      )}
+      <Button size="sm" variant="outline" onClick={onClose}>Close</Button>
+    </>
+  ) : step === "triage" && stage === "triage" ? (
+    <Button size="sm" onClick={onProvisionalApprove} isLoading={loading} disabled={loading || wordingDirty}
+      className="bg-green-600 hover:bg-green-700 text-white gap-2" data-shortcut="a">
+      <CheckCircle2 className="w-4 h-4" /> Provisional Approve — Start Prep <Kbd k="a" />
+    </Button>
+  ) : step === "triage" && isPreparing ? (
+    <Button size="sm" onClick={() => setStep("reading")} disabled={loading}
+      className="bg-primary hover:bg-primary/90 text-primary-foreground gap-2" data-testid="continue-reading">
+      Continue to Analysis <ChevronRight className="w-4 h-4" />
+    </Button>
+  ) : step === "reading" && isPreparing && !isReading ? (
+    // On the first pass approving the note is in the step itself; past it, this goes forward whatever a re-run is doing.
+    <Button size="sm" onClick={() => setStep("concept")} disabled={loading}
+      className="bg-primary hover:bg-primary/90 text-primary-foreground gap-2" data-testid="continue-gags">
+      Continue to Gags <ChevronRight className="w-4 h-4" />
+    </Button>
+  ) : step === "concept" && isProductionReview ? (
+    <Button size="sm" onClick={() => setStep("render")} disabled={loading || gagsUnsaved}
+      title={gagsUnsaved ? `Save or undo your edits to ${unsavedGagsWords} first: Approved Renders and publishing use what is saved.` : undefined}
+      className="bg-primary hover:bg-primary/90 text-primary-foreground gap-2" data-testid="continue-approved-renders">
+      Approved Renders <ChevronRight className="w-4 h-4" />
+    </Button>
+  ) : step === "render" && isProductionReview ? (
+    <Button size="sm" onClick={() => void onApproveProduction()} isLoading={loading} disabled={!canApproveProduction || loading}
+      title={canApproveProduction ? undefined : "Approve is disabled — see the note above"}
+      className="bg-green-600 hover:bg-green-700 text-white gap-2 disabled:opacity-50"
+      data-testid="approve-for-production" data-shortcut="p">
+      <Rocket className="w-4 h-4" /> Approve for Production <Kbd k="p" />
+    </Button>
+  ) : null;
+
+  const onGags = !isResolved && step === "concept" && (isConceptReview || isProductionReview);
+  const locked = !isResolved && step === "render" && isProductionReview && !canApproveProduction
+    ? !draftReady.ok
+      ? `Approve is locked: ${draftReady.reason ?? "every visual gag needs its male render approved."}`
+      : "Approve is locked until there's at least one hashtag. Add a tag under Final hashtags — clearing them all is usually a mistake."
+    : onGags && isProductionReview && gagsUnsaved
+      ? `Save or undo your edits to ${unsavedGagsWords} first: Approved Renders and publishing use what is saved.`
+      : null;
+  const notices = (error || RejectArmed || RejectPanel || (approves && noteOpen) || locked) && (
+    <>
+      {error && (
+        <div className="flex items-start gap-2 rounded-sm border border-destructive/50 bg-destructive/10 px-3 py-2" role="alert">
+          <AlertTriangle className="w-4 h-4 text-destructive shrink-0 mt-0.5" />
+          <p className="text-sm text-destructive">{error}</p>
         </div>
+      )}
+      {locked && (
+        <p className="text-xs text-amber-600 dark:text-amber-400 flex items-center gap-1.5" data-testid={onGags ? "workbench-unsaved" : "approve-locked"}>
+          <AlertTriangle className="w-3.5 h-3.5 shrink-0" /> {locked}
+        </p>
+      )}
+      {RejectArmed}
+      {RejectPanel}
+      {approves && noteOpen && NoteField(note, setNote)}
+    </>
+  );
+  // The gags screen stays alive behind the other steps, so its unfinished words and answers on their way survive a look at one.
+  const gagsOpenedRef = useRef(false);
+  if (onGags) gagsOpenedRef.current = true;
+  const keepGags = !isResolved && (isConceptReview || isProductionReview) && stagingFactId > 0 && gagsOpenedRef.current;
 
-        <Scroller axis="y" frame="min-h-0" className="p-6 space-y-6" ref={modalBodyRef}>
-          {/* Step indicator — only for the non-terminal wizard. */}
-          {!isResolved && (
-            <StepIndicator step={step} onSelect={setStep}
-              canOpen={(target) => !loading && canOpenWizardStep(target, stage, { gagsUnsaved })} />
-          )}
-
+  return (
+    <FullScreen
+      dialogRef={modalRef}
+      // Focus starts on the window itself: the keys act on what is on screen, not on a first button.
+      initialFocus="panel"
+      label={`Review #${review.id}`}
+      data-keyboard-review=""
+      onPointerDownCapture={(e) => { lastTouchedRef.current = e.target as Element; }}
+      onFocusCapture={(e) => { lastTouchedRef.current = e.target as Element; }}
+      closeLabel="Close"
+      onClose={onClose}
+      wording={wording.submittedText}
+      wordingTestId="review-wording"
+      title={
+        <>
+          <h2 className="font-display font-bold uppercase tracking-wide text-foreground">Review #{review.id}</h2>
+          <StageBadge stage={stage} />
+          <ReasonBadge reason={review.reason} />
+        </>
+      }
+      controls={
+        <>
+          {/* The queue owns j / k, so these carry no data-shortcut. j is Previous and k is Next, matching their places on the keyboard and on screen (David, 2026-12-13). */}
+          <Button size="sm" variant="outline" className="normal-case px-2" data-testid="review-previous"
+            aria-label="Previous fact (j)" disabled={!onPrevious} onClick={onPrevious}>
+            ←<span className="hidden sm:inline"> Previous (j)</span>
+          </Button>
+          <Button size="sm" variant="outline" className="normal-case px-2" data-testid="review-next"
+            aria-label="Next fact (k)" disabled={!onNext} onClick={onNext}>
+            <span className="hidden sm:inline">Next </span>→<span className="hidden sm:inline"> (k)</span>
+          </Button>
+        </>
+      }
+      tabs={!isResolved && (
+        <StepIndicator step={step} onSelect={setStep}
+          canOpen={(target) => !loading && canOpenWizardStep(target, stage, { gagsUnsaved })} />
+      )}
+      notices={notices}
+      bar={onGags ? undefined : (
+        <div className="flex flex-wrap items-center justify-end gap-2">
+          {!isResolved && <div className="mr-auto">{RejectButton}</div>}
+          {NoteButton}
+          {Next}
+        </div>
+      )}
+    >
+      {!onGags && (
+        <Page scrollRef={modalBodyRef}>
           {/* Submitter + fact + duplicate context: Triage step, and always when resolved. */}
           {(isResolved || step === "triage") && SubmitterContext}
 
@@ -991,65 +1071,19 @@ function ReviewModal({
 
           {/* ── READING: the draft humor note and the research beneath it ── */}
           {!isResolved && step === "reading" && isPreparing && (
-            <div className="space-y-4">
-              {SubmittedFactCard}
-              <ReadingStep
-                reading={detail?.reading}
-                stage={stage}
-                disabled={loading}
-                onApprove={onApproveReading}
-                onUseNote={onSaveHumorNote}
-                onRetry={onRetryReading}
-              />
-            </div>
-          )}
-
-          {/* ── GAGS AND RENDERS — the workbench (launch Phase 13, increment 2) ── */}
-          {!isResolved && step === "concept" && (isConceptReview || isProductionReview) && (
-            <div className="space-y-4">
-              {SubmittedFactCard}
-
-              <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground" data-testid="workbench-phase">
-                {isConceptReview ? "Writing gags" : "Testing renders"}
-              </p>
-
-              {/* Gag ideas first (David, 2026-12-03): they show at once that
-                  ideas are being written, and each card's uses apply to the
-                  gags below. */}
-              <VisualConceptCandidates
-                visualConcepts={detail?.visualConcepts}
-                disabled={loading || !gagsView || ideaSaving}
-                pickBlockedReason={gagsUnsaved ? `Save or undo your edits to ${unsavedGagsWords} first: using an idea replaces that gag's saved version.` : null}
-                actions={conceptActions}
-                onGenerate={onGenerateConcepts}
-                onSaveNote={onSaveHumorNote}
-              />
-
-              {/* Each gag: its editor, one render window with a subject
-                  choice, "Save and draw", and its drawn versions. */}
-              {stagingFactId > 0 && (
-                <GagsPanel
-                  factId={stagingFactId}
-                  characters={classification?.characters}
-                  reviewId={review.id}
-                  rendersEnabled={false}
-                  subjectNames={SUBJECT_NAMES}
-                  reloadKey={gagsReloadKey}
-                  onView={setGagsView}
-                  onUnsavedChange={setGagsUnsavedNames}
-                  disabled={loading || ideaSaving}
-                  startWithGag1={isConceptReview}
-                  awaitingIdeas={ideasPending}
-                  workbench={workbench}
-                />
-              )}
-            </div>
+            <ReadingStep
+              reading={detail?.reading}
+              stage={stage}
+              disabled={loading}
+              onApprove={onApproveReading}
+              onUseNote={onSaveHumorNote}
+              onRetry={onRetryReading}
+            />
           )}
 
           {/* ── APPROVED RENDERS — a view of what is approved; final hashtags ── */}
           {!isResolved && step === "render" && isProductionReview && (
             <div className="space-y-4">
-              {SubmittedFactCard}
               <div className="rounded-sm border border-border bg-card p-3" data-testid="final-hashtags-section">
                 <FinalHashtagsEditor
                   finalHashtags={finalHashtags}
@@ -1059,9 +1093,6 @@ function ReviewModal({
               {stagingFactId > 0 && <ApprovedRenders factId={stagingFactId} reloadKey={gagsReloadKey} onView={setGagsView} />}
             </div>
           )}
-
-          {/* ── Decision inputs on the Triage step (Gags and Test Renders show them beside their actions) ── */}
-          {!isResolved && step === "triage" && DecisionInputs}
 
           {/* ── Resolved: stored reason / note ── */}
           {isResolved && (review.reason || review.adminNote) && (
@@ -1080,155 +1111,41 @@ function ReviewModal({
               )}
             </div>
           )}
+        </Page>
+      )}
 
-          {error && (
-            <div className="flex items-start gap-2 rounded-sm border border-destructive/50 bg-destructive/10 px-3 py-2">
-              <AlertTriangle className="w-4 h-4 text-destructive shrink-0 mt-0.5" />
-              <p className="text-sm text-destructive">{error}</p>
-            </div>
-          )}
-
-          {/* ── Stage-specific actions ── */}
-          <div className="pt-2 border-t border-border space-y-3">
-            {RejectArmed}
-            {RejectConfirm}
-            {/* Triage-step decisions: provisional approve / reject. */}
-            {!isResolved && step === "triage" && stage === "triage" && (
-              <div className="flex flex-wrap gap-3">
-                <Button onClick={onProvisionalApprove} isLoading={loading} disabled={loading || wordingDirty}
-                  className="bg-green-600 hover:bg-green-700 text-white gap-2" data-shortcut="a">
-                  <CheckCircle2 className="w-4 h-4" /> Provisional Approve — Start Prep <Kbd k="a" />
-                </Button>
-                <Button variant="outline" onClick={onReject} isLoading={loading}
-                  className="border-destructive text-destructive hover:bg-destructive/10 gap-2">
-                  <XCircle className="w-4 h-4" /> Reject <Kbd k="1–4" />
-                </Button>
-                <Button variant="outline" onClick={onClose} disabled={loading}>Cancel</Button>
-              </div>
-            )}
-
-            {/* A later step reachable from Triage: a "next" affordance. */}
-            {!isResolved && step === "triage" && isPreparing && (
-              <div className="flex flex-wrap gap-3">
-                <Button onClick={() => setStep("reading")} disabled={loading}
-                  className="bg-primary hover:bg-primary/90 text-primary-foreground gap-2" data-testid="continue-reading">
-                  Continue to Analysis <ChevronRight className="w-4 h-4" />
-                </Button>
-                <Button variant="outline" onClick={onReject} isLoading={loading}
-                  className="border-destructive text-destructive hover:bg-destructive/10 gap-2">
-                  <XCircle className="w-4 h-4" /> Reject <Kbd k="1–4" />
-                </Button>
-                <Button variant="outline" onClick={onClose} disabled={loading}>Cancel</Button>
-              </div>
-            )}
-
-            {/* Reading: on the first pass approving the note is in the step body;
-                past it, Continue goes forward whatever a re-run is doing. */}
-            {!isResolved && step === "reading" && isPreparing && (
-              <div className="space-y-3">
-                {DecisionInputs}
-                <div className="flex flex-wrap gap-3">
-                  <Button variant="outline" onClick={() => setStep("triage")} disabled={loading} className="gap-2"
-                    data-testid="back-to-triage">
-                    <ChevronLeft className="w-4 h-4" /> Back to Triage
-                  </Button>
-                  {!isReading && (
-                    <Button onClick={() => setStep("concept")} disabled={loading}
-                      className="bg-primary hover:bg-primary/90 text-primary-foreground gap-2" data-testid="continue-gags">
-                      Continue to Gags and renders <ChevronRight className="w-4 h-4" />
-                    </Button>
-                  )}
-                  <Button variant="outline" onClick={onReject} isLoading={loading}
-                    className="border-destructive text-destructive hover:bg-destructive/10 gap-2">
-                    <XCircle className="w-4 h-4" /> Reject <Kbd k="1–4" />
-                  </Button>
-                  <Button variant="outline" onClick={onClose} disabled={loading}>Cancel</Button>
-                </div>
-              </div>
-            )}
-
-            {/* Gags and renders: continue to Approved Renders once renders are being tested, or reject. */}
-            {!isResolved && step === "concept" && (isConceptReview || isProductionReview) && (
-              <div className="space-y-3">
-                {DecisionInputs}
-                <div className="flex flex-wrap gap-3">
-                  <Button variant="outline" onClick={() => setStep("reading")} disabled={loading} className="gap-2"
-                    data-testid="back-to-reading">
-                    <ChevronLeft className="w-4 h-4" /> Back to Analysis
-                  </Button>
-                  {isProductionReview && (
-                    <Button onClick={() => setStep("render")} disabled={loading || gagsUnsaved}
-                      title={gagsUnsaved ? `Save or undo your edits to ${unsavedGagsWords} first` : undefined}
-                      className="bg-primary hover:bg-primary/90 text-primary-foreground gap-2" data-testid="continue-approved-renders">
-                      Continue to Approved Renders <ChevronRight className="w-4 h-4" />
-                    </Button>
-                  )}
-                  <Button variant="outline" onClick={onReject} isLoading={loading}
-                    className="border-destructive text-destructive hover:bg-destructive/10 gap-2">
-                    <XCircle className="w-4 h-4" /> Reject <Kbd k="1–4" />
-                  </Button>
-                  <Button variant="outline" onClick={onClose} disabled={loading}>Cancel</Button>
-                </div>
-                {isProductionReview && gagsUnsaved && (
-                  <p className="text-xs text-amber-600 dark:text-amber-400 flex items-center gap-1.5" data-testid="workbench-unsaved">
-                    <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
-                    Save or undo your edits to {unsavedGagsWords} first: Approved Renders and publishing use what is saved.
-                  </p>
-                )}
-                {isConceptReview && (
-                  <p className="text-xs text-muted-foreground" data-testid="workbench-first-draw">
-                    The first "Save and draw" starts testing renders for this fact; until then nothing is drawn.
-                  </p>
-                )}
-              </div>
-            )}
-
-            {/* Approved Renders: approve for production. */}
-            {!isResolved && step === "render" && isProductionReview && (
-              <div className="space-y-3">
-                {DecisionInputs}
-                <div className="flex flex-wrap gap-3">
-                  <Button variant="outline" onClick={() => setStep("concept")} disabled={loading}
-                    className="gap-2" data-testid="back-to-workbench">
-                    <ChevronLeft className="w-4 h-4" /> Back to Gags and renders
-                  </Button>
-                  <Button onClick={() => void onApproveProduction()} isLoading={loading} disabled={!canApproveProduction || loading}
-                    title={canApproveProduction ? undefined : "Approve is disabled — see the note below"}
-                    className="bg-green-600 hover:bg-green-700 text-white gap-2 disabled:opacity-50"
-                    data-testid="approve-for-production" data-shortcut="p">
-                    <Rocket className="w-4 h-4" /> Approve for Production <Kbd k="p" />
-                  </Button>
-                  <Button variant="outline" onClick={onReject} isLoading={loading}
-                    className="border-destructive text-destructive hover:bg-destructive/10 gap-2">
-                    <XCircle className="w-4 h-4" /> Reject <Kbd k="1–4" />
-                  </Button>
-                  <Button variant="outline" onClick={onClose} disabled={loading}>Cancel</Button>
-                </div>
-                {!canApproveProduction && (
-                  <p className="text-xs text-amber-600 dark:text-amber-400 flex items-center gap-1.5">
-                    <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
-                    {!draftReady.ok
-                      ? `Approve is locked: ${draftReady.reason ?? "every visual gag needs its male render approved."}`
-                      : "Approve is locked until there's at least one hashtag. Add a tag under Final hashtags (above) — clearing them all is usually a mistake."}
-                  </p>
-                )}
-              </div>
-            )}
-
-            {isResolved && (
-              <div className="flex gap-3">
-                {review.approvedFactId && (
-                  <a href={`/facts/${review.approvedFactId}`} target="_blank" rel="noreferrer">
-                    <Button variant="outline" className="gap-2"><ExternalLink className="w-4 h-4" /> View Live Fact</Button>
-                  </a>
-                )}
-                <Button variant="outline" onClick={onClose}>Close</Button>
-              </div>
-            )}
-          </div>
-        </Scroller>
-      </FocusedDialog>
-    </div>
+      {/* ── GAGS — the gags screen Facts has too (plan PLAN_FACT_GAG_WORKSPACE.md) ── */}
+      {keepGags && (
+        <div hidden={!onGags} className={onGags ? "flex min-h-0 flex-1 flex-col" : "hidden"} data-testid="review-gags">
+          <GagsPanel
+            factId={stagingFactId}
+            characters={classification?.characters}
+            reviewId={review.id}
+            subjectNames={SUBJECT_NAMES}
+            reloadKey={gagsReloadKey}
+            onView={setGagsView}
+            onUnsavedChange={setGagsUnsavedNames}
+            disabled={loading || ideaSaving}
+            startWithGag1={isConceptReview}
+            awaitingIdeas={ideasPending}
+            workbench={workbench}
+            chosen={gag}
+            onChosen={onGag}
+            next={<>{RejectButton}{Next}</>}
+            ideas={
+              <VisualConceptCandidates
+                visualConcepts={detail?.visualConcepts}
+                disabled={loading || !gagsView || ideaSaving}
+                pickBlockedReason={gagsUnsaved ? `Save or undo your edits to ${unsavedGagsWords} first: using an idea replaces that gag's saved version.` : null}
+                actions={conceptActions}
+                onGenerate={onGenerateConcepts}
+                onSaveNote={onSaveHumorNote}
+              />
+            }
+          />
+        </div>
+      )}
+    </FullScreen>
   );
 }
 
@@ -1239,7 +1156,35 @@ function FactReviewsPanel() {
   // applied after a short pause so each keystroke isn't a request.
   const [searchInput, setSearchInput] = useState("");
   const [search, setSearch] = useState("");
-  const [selectedReview, setSelectedReview] = useState<Review | null>(null);
+  // The address names the open review and its gag (?review=501&gag=p12), so a refresh, a link and the Back button agree with the screen.
+  const [path, navigate] = useLocation();
+  const search_ = useSearch();
+  const asked = useMemo(() => { const q = new URLSearchParams(search_); const id = Number(q.get("review")); return { id: Number.isInteger(id) && id > 0 ? id : null, gag: q.get("gag") }; }, [search_]);
+  const [held, setHeld] = useState<Review | null>(null);
+  const [openError, setOpenError] = useState("");
+  const openId = useRef(asked.id);
+  openId.current = asked.id;
+  const go = useCallback((id: number | null, gag: string | null, replace: boolean) => {
+    const q = new URLSearchParams(window.location.search);
+    if (id) q.set("review", String(id)); else q.delete("review");
+    if (id && gag) q.set("gag", gag); else q.delete("gag");
+    navigate(`${path}${q.size ? `?${q}` : ""}`, { replace });
+  }, [navigate, path]);
+  const setSelectedReview = useCallback((r: Review | null) => { setHeld(r); go(r?.id ?? null, null, r === null || asked.id !== null); }, [go, asked.id]);
+  const selectedReview = asked.id !== null && held?.id === asked.id ? held : null;
+  // A review the address names that was not opened from this list: read it by its number.
+  useEffect(() => {
+    if (asked.id === null || held?.id === asked.id) { setOpenError(""); return; }
+    let live = true;
+    fetch(`/api/admin/reviews?${new URLSearchParams({ status: "all", q: `#${asked.id}`, limit: "100" })}`, { credentials: "include" })
+      .then(async (r) => (r.ok ? ((await r.json()) as { reviews?: Review[] }) : null))
+      .then((d) => {
+        if (!live) return;
+        const found = d?.reviews?.find((r) => r.id === asked.id);
+        if (found) setHeld(found); else setOpenError(d ? `Review #${asked.id} is gone.` : `Review #${asked.id} could not be opened. Refresh to try again.`);
+      }, () => { if (live) setOpenError(`Review #${asked.id} could not be opened. Refresh to try again.`); });
+    return () => { live = false; };
+  }, [asked.id, held?.id]);
   const [actionMsg, setActionMsg] = useState("");
   // Decisions that failed after their window was gone (#1564). Kept until
   // dismissed: a later reload of the list must not hide one.
@@ -1441,7 +1386,7 @@ function FactReviewsPanel() {
         );
       })}
 
-      {error && <div className="p-3 bg-destructive/10 text-destructive text-sm rounded-sm">{error}</div>}
+      {(error || openError) && <div className="p-3 bg-destructive/10 text-destructive text-sm rounded-sm">{error || openError}</div>}
 
       {loading && !data && (
         <div className="flex justify-center py-16">
@@ -1563,13 +1508,15 @@ function FactReviewsPanel() {
           review={selectedReview}
           // Closes only the review that asked: a decision still saving when
           // j / k (or a click) opened the next one must not close that one.
-          onClose={() => { const closing = selectedReview.id; setSelectedReview((cur) => (cur?.id === closing ? null : cur)); }}
+          onClose={() => { if (openId.current === selectedReview.id) setSelectedReview(null); }}
           onActionDone={reloadList}
           onRendersEnqueued={() => void load()}
           onPrevious={previousReview ? () => setSelectedReview(previousReview) : undefined}
           onNext={nextReview ? () => setSelectedReview(nextReview) : undefined}
           onLostFailure={onLostFailure}
           keysSuspended={sheetOpen}
+          gag={asked.gag}
+          onGag={(gag) => go(selectedReview.id, gag, true)}
         />
       )}
     </div>
