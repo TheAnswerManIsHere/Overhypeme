@@ -277,7 +277,10 @@ test.describe("arriving by touch", () => {
         const y = await scrollY(page);
         const room = await page.evaluate(() => document.documentElement.scrollHeight - innerHeight - scrollY);
         expect(room, "this screen has page below the last fact").toBeGreaterThan(40);
-        await swipeOn(page, 0.35);
+        // The finger on the last fact itself: this card ends above where the other swipes begin.
+        const card = await boxOf(page.locator(`[data-testid="hero-fact-card"][data-fact-id="${FIRST + last}"]`));
+        const from = card.y + card.height - 30;
+        await swipe(page, from, from - PHONE.height * 0.35);
         await settled(page);
         expect(await scrollY(page), "past the last fact").toBeGreaterThan(y + 30);
         await expect(loadMore(page)).toBeInViewport();

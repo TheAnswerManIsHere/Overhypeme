@@ -182,6 +182,7 @@ test("each making page has one scroll, the page's own, with none of the fact pag
     for (const { name, address } of PAGES) {
       for (const screen of [PHONE, COMPUTER]) {
         await page.setViewportSize(screen);
+        await page.goto("about:blank"); // the page before has gone, and with it any read of its own still to come
         stubs.asked.length = 0;
         await open(page, address);
         await furniture(page, false, `${name} at ${screen.width}`);
