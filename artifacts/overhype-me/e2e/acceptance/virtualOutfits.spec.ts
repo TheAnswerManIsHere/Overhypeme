@@ -4,6 +4,7 @@
  * each test maps to one plan item in .agents/acceptance/virtual-outfits-live.json.
  */
 import { type Page } from "@playwright/test";
+import { boxOf } from "../helpers/box";
 import { expect, obligation, test } from "./fixture";
 import { COMPUTER, DRAWN, SOON, draw, drawPage, id, imagesOf, onScreen, upload } from "./oneBuilderKit";
 import { backAt, buy, cardForm, choose, hypiumOf, offerSomeoneElse, overhypesOf, payAtTheBank, returnUrlOf, sql, takeOffer } from "./purchaseKit";
@@ -62,7 +63,7 @@ for (const screen of ["phone", "computer"] as const) {
       await expect(row(page)).toHaveAttribute("aria-expanded", "false", SOON);
       await expect(row(page)).toContainText(DEFAULT);
       await expect(outfitsShown(page)).toHaveCount(0);
-      expect((await step(page).boundingBox())!.height, "folded, it takes little room").toBeLessThan(200);
+      expect((await boxOf(step(page))).height, "folded, it takes little room").toBeLessThan(200);
 
       await row(page).click();
       await expect(row(page)).toHaveAttribute("aria-expanded", "true");
@@ -503,7 +504,7 @@ test("the step sits between the look and the layout, and an unfinished picture k
   await obligation("MNC-4", async () => {
     await withAPhoto(page);
     await wear(page, TACO);
-    const tops = await Promise.all([id(page, "ai-picture-style"), step(page), id(page, "aspect-square")].map(async (l) => (await l.boundingBox())!.y));
+    const tops = await Promise.all([id(page, "ai-picture-style"), step(page), id(page, "aspect-square")].map(async (l) => (await boxOf(l)).y));
     expect(tops, "look, outfit, layout").toEqual([...tops].sort((a, b) => a - b));
     await comeBack(page);
     await expect(draw(page)).toBeEnabled(SOON);
