@@ -54,6 +54,7 @@ import { applyCatalogue, planRetirement, type ApplyResult } from "../lib/stripeC
 import { creditBalance } from "../lib/credits/ledger.js";
 import { clearStripeEnv } from "./helpers/stripeGuardHarness.js";
 import { acceptCurrentLegal } from "./helpers/legalAcceptance.js";
+import { joinBySeedInvite } from "./helpers/seedInvite.js";
 import { CATALOGUE_NOW as NOW, MEMBER_META, PACK_META, price, product } from "./helpers/stripeCatalogueObjects.js";
 import { fillFakeCatalogueMirror } from "./helpers/fakeCatalogueMirror.js";
 
@@ -382,7 +383,8 @@ describe("Phase 17, Plan 2, increment 2b: apply", () => {
 
     it("the route refuses a non-admin and a confirmation that does not name the account, and applies on the right one", async () => {
       placeholderValues();
-      const { sid: plain } = await admin(false);
+      const { userId: plainId, sid: plain } = await admin(false);
+      await joinBySeedInvite(plainId); // Invited, so the refusal below is the admin check's and not the invite gate's.
       const { sid } = await admin();
       const post = (s: string, body: unknown) => request(app).post("/api/admin/stripe/catalogue/apply").set("authorization", `Bearer ${s}`).send(body as object);
 

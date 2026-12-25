@@ -280,10 +280,9 @@ has-pronouns flag (`factHouseStyle.test.ts`).
 
 **Its SQL twin** is `pg_temp.house_style` in migration 0165, the one-time pass
 that brought every stored fact and pending submission to the rule.
-`houseStyleParity.test.ts` holds the two equal over the rule's table, a
-generated corpus, the emoji set over every code point and capitalization over
-every Latin letter; letter case elsewhere comes from the database's locale
-and can differ on a few letters of other scripts. A change to
+The two were held equal by a test until 2026-12-24, when it went with the other
+tests of merged migrations (`docs/tests/UNIT_TEST_PROOF.md`); the rule itself
+is held by `factHouseStyle.test.ts`. A change to
 `applyHouseStyle` after that pass changes nothing stored, and any fact it
 would now tidy differently keeps its draft ideas only while the record below
 still matches.

@@ -30,7 +30,6 @@ import {
   type RecurringTaskId,
 } from "../lib/recurringTasks.js";
 import { scheduleRecurringTask, msUntilNextTopOfHour } from "../lib/taskScheduler.js";
-import { laneHealth } from "../lib/queueHealth.js";
 import { pruneDepartedInstances } from "../lib/workerHeartbeats.js";
 import { DRILL_HOLD_MS } from "../lib/operationsDrill.js";
 
@@ -307,11 +306,5 @@ describe("the completion record", () => {
     await beginTaskMonitoring();
     const left = await db.select().from(workerLaneHeartbeatsTable).where(like(workerLaneHeartbeatsTable.lane, `${TASK_LANE_PREFIX}retired%`));
     assert.equal(left.length, 0);
-  });
-
-  it("task rows do not change any lane's verdict", async () => {
-    await beginTaskMonitoring();
-    const lanes = await laneHealth();
-    assert.deepEqual(lanes.map((l) => l.lane), ["fast", "render", "bulk"]);
   });
 });

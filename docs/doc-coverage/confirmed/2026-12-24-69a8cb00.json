@@ -1,0 +1,75 @@
+{
+  "sections": {
+    "help/overhypes.md#Can I Overhype a friend or my pet?": {
+      "sources": {
+        "artifacts/api-server/src/lib/memberPictures/command.ts#requestMemberPicture": "79be24e1b2051d7f048cd245db00c4af332aa5a236695f0dc8cbb55927a44afa",
+        "artifacts/overhype-me/src/components/ai-picture/AiPictureFlow.tsx": "b6a71581a15331254391cbf9b649e1c90bf9b389ab3eb18712f10e3812244e75"
+      }
+    },
+    "help/overhypes.md#How do I make an Overhype?": {
+      "sources": {
+        "artifacts/api-server/src/routes/memberPictures.ts#GET /facts/:factId/picture-options": "405e0fc6f97e2d1442620d414b082e23816118d1c517b3869ccf6ae6ed17c0d9",
+        "artifacts/api-server/src/routes/memberPictures.ts#POST /facts/:factId/member-pictures": "1acaae4aef209bd00ed7a9028ab57112982423efa3e97febc10a185b2081a98c",
+        "artifacts/overhype-me/src/components/ai-picture/AiPictureFlow.tsx": "b6a71581a15331254391cbf9b649e1c90bf9b389ab3eb18712f10e3812244e75"
+      }
+    },
+    "help/overhypes.md#What are Fact Visual Interpretations?": {
+      "sources": {
+        "artifacts/api-server/src/routes/memberPictures.ts#GET /facts/:factId/picture-options": "405e0fc6f97e2d1442620d414b082e23816118d1c517b3869ccf6ae6ed17c0d9"
+      }
+    },
+    "help/overhypes.md#What does it cost?": {
+      "sources": {
+        "artifacts/api-server/src/lib/memberPictures/command.ts#requestMemberPicture": "79be24e1b2051d7f048cd245db00c4af332aa5a236695f0dc8cbb55927a44afa",
+        "artifacts/overhype-me/src/components/ai-picture/AiPictureFlow.tsx": "b6a71581a15331254391cbf9b649e1c90bf9b389ab3eb18712f10e3812244e75"
+      }
+    },
+    "help/overhypes.md#What if I leave before I make it?": {
+      "sources": {
+        "artifacts/overhype-me/src/components/ai-picture/overhypeDraft.ts": "177e268cee7a391bc12f9348bccdb6618e1c6e8cf3ef9eee886098217e766e3e"
+      }
+    },
+    "help/overhypes.md#Who can see my Overhype?": {
+      "sources": {
+        "artifacts/api-server/src/lib/memberPictures/command.ts#requestMemberPicture": "79be24e1b2051d7f048cd245db00c4af332aa5a236695f0dc8cbb55927a44afa"
+      }
+    },
+    "help/overhypes.md#Why do I have to tick a permission box?": {
+      "sources": {
+        "artifacts/api-server/src/lib/memberPictures/command.ts#requestMemberPicture": "79be24e1b2051d7f048cd245db00c4af332aa5a236695f0dc8cbb55927a44afa",
+        "artifacts/overhype-me/src/components/ai-picture/AiPictureFlow.tsx": "b6a71581a15331254391cbf9b649e1c90bf9b389ab3eb18712f10e3812244e75"
+      }
+    },
+    "help/overhypes.md#_intro": {
+      "sources": {
+        "artifacts/overhype-me/src/components/ai-picture/AiPictureFlow.tsx": "b6a71581a15331254391cbf9b649e1c90bf9b389ab3eb18712f10e3812244e75"
+      }
+    },
+    "manual/5-visual-pipeline.md#How it works > Render modes: what the engine is asked to preserve": {
+      "sources": {
+        "artifacts/api-server/src/lib/imagePrompt/compilers/nanoBanana2.ts#compileDirect": "01735a9e8bd48ad55260bfc4fb84295a32e069308ecc3c0455e2a64cc65a215c"
+      }
+    },
+    "manual/5-visual-pipeline.md#How it works > The Visual Concept leads": {
+      "sources": {
+        "artifacts/api-server/src/lib/imagePrompt/compilers/nanoBanana2.ts#compileDirect": "01735a9e8bd48ad55260bfc4fb84295a32e069308ecc3c0455e2a64cc65a215c"
+      }
+    },
+    "manual/5-visual-pipeline.md#How it works > The engine gets a scene, never bare instructions to avoid text": {
+      "sources": {
+        "artifacts/api-server/src/lib/imagePrompt/compilers/nanoBanana2.ts#compileDirect": "01735a9e8bd48ad55260bfc4fb84295a32e069308ecc3c0455e2a64cc65a215c"
+      }
+    },
+    "manual/5-visual-pipeline.md#What it does": {
+      "sources": {
+        "artifacts/api-server/src/lib/imagePrompt/compilers/nanoBanana2.ts#compileDirect": "01735a9e8bd48ad55260bfc4fb84295a32e069308ecc3c0455e2a64cc65a215c",
+        "artifacts/api-server/src/lib/imagePromptJobs.ts#imageGenerationHandler": "8ff7dae5aa20546cdefc494862623b0b3071c2ce9347b7a31a569c6059534c3f"
+      }
+    },
+    "manual/5-visual-pipeline.md#Why it works this way": {
+      "sources": {
+        "artifacts/api-server/src/lib/imagePrompt/compilers/nanoBanana2.ts#compileDirect": "01735a9e8bd48ad55260bfc4fb84295a32e069308ecc3c0455e2a64cc65a215c"
+      }
+    }
+  }
+}

@@ -38,6 +38,7 @@ import { GagOptions } from "./GagOptions";
 import { DrawingProgress } from "./DrawingProgress";
 import { FriendPhotoUpload, type FriendPhoto } from "./FriendPhotoUpload";
 import { StylePicker } from "./StylePicker";
+import { OutfitPicker } from "./outfits/OutfitPicker";
 import { StepHeading } from "./StepHeading";
 import { typicalWords } from "./show/pacing";
 import {
@@ -229,6 +230,7 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
   // The gag the member (or the address) named, as distinct from the first one shown by default.
   const [gagChosen, setGagChosen] = useState<number | null>(start.gagId);
   const [lookStyleId, setLookStyleId] = useState<string | null>(start.lookStyleId);
+  const [outfitId, setOutfitId] = useState(start.outfitId);
   const [shape, setShape] = useState<AspectRatio>(start.shape);
   const [isPublic, setIsPublic] = useState(start.isPublic);
   // The Legendary offer open, and for which locked control (Phase 17, increment 5): null when closed.
@@ -344,6 +346,12 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
   const subject = check?.state === "checked" && check.subject !== "unusable" ? check.subject : null;
   // A tick for a person is not one for a pet, nor the other way round: judged by its own photo, never another on screen.
   useEffect(() => { if (consentFor && consentFor.photo === uploadKey && subject && consentFor.kind !== subject) setConsentFor(null); }, [consentFor, uploadKey, subject]);
+  // PROTOTYPE (#2281): an outfit goes with the kind of photo it was picked for; a photo of the other kind, or an outfit
+  // no longer offered, puts it back to whatever the scene calls for. While the photo is being read, it waits.
+  const outfits = options.data?.outfits ?? [];
+  const outfit = outfits.find((o) => o.id === outfitId && o.fits === subject) ?? null;
+  const outfitGone = outfitId !== undefined && !!options.data && subject !== null && outfit === null;
+  useEffect(() => { if (outfitGone) setOutfitId(undefined); }, [outfitGone]);
   // The tick is a change to another tab's work too, unless that is waiting on a request, which is only ever sent again as it is.
   const partFromBorrowed = useRef(() => {});
   // What a failed press says is brought into view, wherever the member had scrolled to.
@@ -449,7 +457,7 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
   // again as the member leaves for Pricing, which asks first if this browser refused.
   const work: OverhypeDraft = {
     who: whoChosen, photo, photoPicked: photoChosen, photoTab, friendPhoto, someoneStored, friendName, friendPronouns, petName, petPronouns,
-    gagId: gagChosen, lookStyleId, shape, isPublic, watermark: includeWatermark, consent: consentFor, request: pending.current,
+    gagId: gagChosen, lookStyleId, outfitId, shape, isPublic, watermark: includeWatermark, consent: consentFor, request: pending.current,
   };
   const latest = useRef(work);
   latest.current = work;
@@ -574,7 +582,7 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
   const typicalMs = typical.isSuccess ? typical.data?.medianMs ?? null : null;
   // The steps are numbered in the order they show: the interpretations step only shows when there is a choice.
   const gagChoice = gags && gags.length > 1 ? gags : null;
-  const steps = ["who", ...(gagChoice ? ["gag"] : []), "style", "shape", "sharing", "make"] as const;
+  const steps = ["who", ...(gagChoice ? ["gag"] : []), "style", ...(outfits.length > 0 ? ["outfit"] : []), "shape", "sharing", "make"] as const;
   const step = (key: (typeof steps)[number]) => steps.indexOf(key) + 1;
 
   // Why Make it cannot be pressed yet, in words (#1315: no silent disabled form).
@@ -621,6 +629,7 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
         gagId: options.data?.choice ? gagId : null,
         uploadKey,
         lookStyleId,
+        ...(outfit ? { outfitId: outfit.id } : {}),
         subject: someone
           ? { kind: "someone", name: drawn.name, pronouns: simplePronouns(drawn.pronouns), consent: subject, consentVersion: tick?.version }
           : isPet ? { kind: "pet", name: drawn.name, pronouns: simplePronouns(drawn.pronouns) } : { kind: "me" },
@@ -668,6 +677,7 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
           setUpgrade({ context: "look-overhype", headline: chosenLook ? lookOfferHeadline(chosenLook.label) : undefined });
           void queryClient.invalidateQueries({ queryKey: pictureKeys.options(factId) });
         }
+        if (failure.code === "outfit_unavailable") void queryClient.invalidateQueries({ queryKey: pictureKeys.options(factId) });
         return;
       }
       // Refused before it was looked at, because the site is in maintenance, which says so by itself: nothing started.
@@ -951,6 +961,10 @@ function FlowForm({ factId, factText, memberName, memberPronouns, initialGagId, 
               freePictureOpensLooks={options.data?.looks?.freePictureOpensLooks === true}
               onLockedLook={(look) => setUpgrade({ context: "look-overhype", headline: lookOfferHeadline(look.label) })}
             /></div>
+          )}
+
+          {outfits.length > 0 && (
+            <OutfitPicker step={step("outfit")} who={whoWords} outfits={outfits} kind={subject} value={outfit?.id ?? null} onChange={(id) => setOutfitId(id ?? undefined)} />
           )}
 
           <section className="space-y-2">

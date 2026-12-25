@@ -79,6 +79,46 @@ test("fact page → Overhype me → its own page → Turn this into a meme: the 
   await expect(page.getByTestId("aspect-square")).toHaveAttribute("aria-checked", "true");
 });
 
+// PROTOTYPE (#2281; plan PLAN_VIRTUAL_OUTFITS.md, Done when).
+for (const [size, viewport] of [["a phone", { width: 390, height: 844 }], ["a computer", { width: 1280, height: 900 }]] as const) {
+  test(`Pick an outfit at ${size}'s width: its pictures load and fit, a tap chooses one, a trip to Pricing and back keeps it, and it is what is sent`, async ({ page }) => {
+    await page.setViewportSize(viewport);
+    await signedIn(page, "paid");
+    await stubPublicFacts(page, { facts: [factDetail({ id: FACT_ID, text: FACT_TEXT, canOverhype: true })] });
+    const { commands } = await stubOverhypes(page);
+    await page.route(/\/api\/users\/me\/uploads\/subject-check/, (r) => json(r, { path: "/objects/uploads/rex.jpg", subjectCheck: { state: "checked", subject: "person" } }));
+    const outfit = (id: string, label: string, fits: string) => ({ id, label, fits, imagePath: `/images/outfits/${id}.webp` });
+    await page.route(new RegExp(`/api/facts/${FACT_ID}/picture-options$`), (r) => json(r, {
+      gags: [{ gagId: 9, slot: 1, description: null, examples: { male: null, female: null, pet: null } }],
+      choice: false, credits: 3, nextIsFree: false, someoneElse: SOMEONE_ELSE_OFFERED,
+      outfits: [outfit("rams-head-tunic", "Ram's-Head Tunic", "person"), outfit("stunt-jumpsuit", "Stunt Jumpsuit", "person"), outfit("opera-gown", "Opera Gown", "person"), outfit("prizefighter", "Prizefighter", "person"), outfit("cat-admiral", "Pet Admiral", "pet")],
+    }));
+
+    await page.goto(`/facts/${FACT_ID}/overhype`);
+    const tiles = page.getByTestId("ai-picture-outfit");
+    await expect(tiles).toHaveCount(5);
+    await tiles.first().scrollIntoViewIfNeeded();
+    for (const img of await tiles.locator("img").all()) {
+      await img.scrollIntoViewIfNeeded();
+      await expect.poll(() => img.evaluate((el: HTMLImageElement) => el.complete && el.naturalWidth > 0)).toBe(true);
+    }
+    for (const tile of await tiles.all()) {
+      const box = await boxOf(tile);
+      expect(box.x).toBeGreaterThanOrEqual(0);
+      expect(box.x + box.width).toBeLessThanOrEqual(viewport.width);
+    }
+    await tiles.filter({ hasText: "Opera Gown" }).click();
+    await expect(page.getByRole("radio", { name: "Opera Gown" })).toBeChecked();
+
+    await page.goto("/pricing");
+    await page.goBack();
+    await expect(page.getByRole("radio", { name: "Opera Gown" })).toBeChecked();
+    await page.getByTestId("ai-picture-confirm").click();
+    await expect.poll(() => commands.length).toBe(1);
+    expect(commands[0]).toMatchObject({ outfitId: "opera-gown" });
+  });
+}
+
 test("a fresh meme starts on Horizontal and on Photos, and the Overhypes tab opens", async ({ page }) => {
   await signedIn(page, "paid");
   await stubPublicFacts(page, { facts: [factDetail({ id: FACT_ID, text: FACT_TEXT, canOverhype: true })] });
