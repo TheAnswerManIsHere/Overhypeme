@@ -151,7 +151,7 @@ for (const control of ["size", "top", "bottom"] as const) {
       await toCaption(page);
       expectClear(await inkOn(page, [STAR]), "as it opened");
       const opened = await settings(page);
-      await press(page, CONTROLS[control], control === "bottom" ? "ArrowRight" : "ArrowLeft", control === "size" ? 6 : 2);
+      await press(page, CONTROLS[control], "ArrowLeft", control === "size" ? 6 : 2);
       const chosen = await settings(page);
       expect(chosen[control], `the ${control} moved`).not.toBe(opened[control]);
       near(chosen, opened, "the others stay where they were drawn", control);
@@ -213,7 +213,7 @@ test("until anything is changed, a new split finds a clear place of its own", as
 
 test("a size under the control's usual start is shown, can be left, and can be come back to", async ({ browser }) => {
   // On a wide picture 60% of the usual 50 is 30, under the 32 the control starts at on a photo.
-  const star = band("star", 0.01, 0.785);
+  const star = band("star", 0.01, 0.795);
   const { page, email } = await pictured(browser, "undermin", "{NAME} naps. The world naps.", { boxes: [star] }, "landscape");
   await obligation("PI-33", async () => {
     await toCaption(page);
