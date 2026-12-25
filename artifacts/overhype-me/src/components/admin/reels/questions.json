@@ -1,0 +1,14 @@
+{
+  "feature": "Reel prompt builder (Issue #2235)",
+  "plan": "docs/plans/PLAN_REEL_PROMPT_BUILDER.md",
+  "answeredIn": "session chat",
+  "version": 1,
+  "questions": [
+    { "id": "directing", "type": "choice", "text": "Did you feel you were directing the video?", "options": ["yes", "partly", "no"] },
+    { "id": "draft", "type": "choice", "text": "Was the AI's first draft worth starting from?", "options": ["yes", "needed a lot of work", "no"] },
+    { "id": "change", "type": "choice", "text": "When you changed one part, did the video change the way you wanted?", "options": ["yes", "sometimes", "no"] },
+    { "id": "missing", "type": "text", "text": "What did you want to control and couldn't?" },
+    { "id": "unused", "type": "text", "text": "Which parts did you never touch?" },
+    { "id": "notes", "type": "text", "text": "Anything else?" }
+  ]
+}

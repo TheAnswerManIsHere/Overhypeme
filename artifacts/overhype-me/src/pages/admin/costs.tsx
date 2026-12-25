@@ -122,6 +122,7 @@ const KIND_LABELS: Record<string, string> = {
   submission_helper: "Sign-up and submission helpers",
   comment_screening: "Comment screening",
   picture_enlargement: "Max it (enlarging Overhypes)",
+  reel_builder: "Reel test renders",
   admin_analysis: "Admin analysis",
   triage_suggestion: "Triage suggestions",
   unlabelled: "Unlabelled work",

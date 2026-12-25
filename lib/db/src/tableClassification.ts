@@ -146,6 +146,8 @@ export const TABLE_CLASSIFICATION: Readonly<Record<string, TableEntry>> = {
   async_jobs: { class: "excluded", excluded: "jobs" },
   // The fold's reversal record (0147): names gags by this environment's ids.
   fact_gag_fold_archive: { class: "excluded", excluded: "jobs" },
+  // An admin's test renders of a Reel (0251, prototype #2235): paid requests, each naming fal's receipt.
+  reel_takes: { class: "excluded", excluded: "jobs" },
   // Scheduled destructive work (launch Phase 5, 0117): copied elsewhere, a
   // request would purge an account there.
   account_deletion_requests: { class: "excluded", excluded: "jobs" },
