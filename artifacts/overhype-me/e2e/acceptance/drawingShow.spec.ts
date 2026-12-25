@@ -33,9 +33,10 @@ const near = (a: number[], b: number[], within: number) => a.every((v, i) => Mat
 const QUARTERS: Record<keyof typeof QUADRANT_COLOURS, [number, number, number, number]> = { tl: [0.1, 0.1, 0.4, 0.4], tr: [0.6, 0.1, 0.9, 0.4], bl: [0.1, 0.6, 0.4, 0.9], br: [0.6, 0.6, 0.9, 0.9] };
 /** The outermost line of the frame along each side, clear of its corners. */
 const SIDES: Array<[number, number, number, number]> = [[0.2, 0, 0.8, 0.01], [0.2, 0.99, 0.8, 1], [0, 0.2, 0.01, 0.8], [0.99, 0.2, 1, 0.8]];
-/** Whether the frame is filled by the whole four-colour picture: each colour in its own corner, and its edge along every side. */
-const showsQuadrants = (f: Frame) => (Object.keys(QUARTERS) as Array<keyof typeof QUARTERS>).every((k) => near(colourAt(f, ...QUARTERS[k]), QUADRANT_COLOURS[k], 45))
-  && SIDES.every((side) => near(colourAt(f, ...side), EDGE_COLOUR, 60));
+/** Whether the frame is filled by the four-colour picture, each colour in its own corner. Zoomed into or not, it has appeared: this is what must not be so before its time. */
+const showsQuadrants = (f: Frame) => (Object.keys(QUARTERS) as Array<keyof typeof QUARTERS>).every((k) => near(colourAt(f, ...QUARTERS[k]), QUADRANT_COLOURS[k], 45));
+/** Whether that picture is there whole: its edge along every side of the frame too. This is what must be so once it is ready. */
+const showsWhole = (f: Frame) => showsQuadrants(f) && SIDES.every((side) => near(colourAt(f, ...side), EDGE_COLOUR, 60));
 
 /** The show on screen is one of the five: nothing else said about a show means anything until it is. */
 async function isOneOfTheFive(s: Screen): Promise<void> { expect(APPROVED as readonly string[]).toContain(await s.name()); }
@@ -423,7 +424,7 @@ for (const shape of ["landscape", "square", "portrait"] as Shape[]) {
         await s.finish(d);
         await s.pass(2_600, 200);
         const f = await s.shot();
-        expect(showsQuadrants(f), `${await s.name()}: each corner of the picture in its own corner`).toBe(true);
+        expect(showsWhole(f), `${await s.name()}: each corner of the picture in its own corner`).toBe(true);
       }
     });
   });
@@ -445,7 +446,7 @@ test("a picture that loads late still appears, and one that never loads holds no
       const before = wait > 3_000 ? await count() : 11;
       s.releaseImages();
       await s.pass(3_000, 200);
-      expect(showsQuadrants(await s.shot()), `arriving ${wait} ms after ready`).toBe(true);
+      expect(showsWhole(await s.shot()), `arriving ${wait} ms after ready`).toBe(true);
       await expect(s.continueButton).toBeVisible();
       expect(await count()).toBeLessThan(before);
     }
@@ -474,7 +475,7 @@ test("a finished picture that loads after the member has switched never shows in
     for (let i = 0; i < 9; i++) { await s.pass(200, 200); await never("while the second waits for its own picture"); }
     s.releaseImages();
     await s.pass(3_000, 200);
-    expect(showsQuadrants(await s.shot())).toBe(true);
+    expect(showsWhole(await s.shot())).toBe(true);
   });
 });
 
@@ -546,7 +547,7 @@ test("a phone that cannot keep up gets a lighter version, then a lighter one, th
     expect(await s.bar()).toBeGreaterThan(20);
     await s.finish();
     await s.pass(3_000, 200);
-    expect(showsQuadrants(await s.shot())).toBe(true);
+    expect(showsWhole(await s.shot())).toBe(true);
     await expect(s.continueButton).toBeVisible();
   });
 });
@@ -566,7 +567,7 @@ test("a browser with no WebGL gets the still image at once, with its phrases, ba
     await expect(s.phrase).not.toHaveText("");
     await s.finish();
     await s.pass(3_000, 200);
-    expect(showsQuadrants(await s.shot())).toBe(true);
+    expect(showsWhole(await s.shot())).toBe(true);
   });
 });
 
@@ -578,7 +579,7 @@ for (const ordinal of FIVE) {
     await s.open(d);
     await s.finish(d);
     await s.pass(3_000, 200);
-    expect(showsQuadrants(await s.shot())).toBe(true);
+    expect(showsWhole(await s.shot())).toBe(true);
     await expect(s.continueButton).toBeVisible();
     await obligation("PI-10", async () => {
       await s.open(runs[0]!);
@@ -604,7 +605,7 @@ test("music that cannot be loaded changes nothing else", async ({ page }) => {
     expect(changed(a, await s.shot()), "still live").toBeGreaterThan(0.02);
     await s.finish();
     await s.pass(3_000, 200);
-    expect(showsQuadrants(await s.shot())).toBe(true);
+    expect(showsWhole(await s.shot())).toBe(true);
     await expect(s.continueButton).toBeVisible();
   });
 });
@@ -661,7 +662,7 @@ test("with reduced motion: a still image, the phrases, the bar, and the finished
     await expect(s.phrase).not.toHaveText("");
     await s.finish();
     await s.pass(1_500, 150);
-    expect(showsQuadrants(await s.shot())).toBe(true);
+    expect(showsWhole(await s.shot())).toBe(true);
     await expect(s.continueButton).toBeVisible();
   });
 });
@@ -756,7 +757,7 @@ test("leaving, returning and switching show each picture's own animation at its 
     expect(Math.abs((await s.bar()) - (56 / 60) * 80)).toBeLessThan(3);
     await s.finish(two);
     await s.pass(2_800, 200);
-    expect(showsQuadrants(await s.shot())).toBe(true);
+    expect(showsWhole(await s.shot())).toBe(true);
   });
 });
 

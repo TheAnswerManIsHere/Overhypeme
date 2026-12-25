@@ -931,8 +931,8 @@ the file takes 641 seconds of test time before this change.
 | Item | What passed | Now |
 |---|---|---|
 | MNC-5, 20 Max its a month | a limit of 200; a daily limit; a limit never enforced. The test looked for the digits "20" | one left is said, none left is said, and a 21st is refused |
-| MNC-5, 20 photos a day | a limit of 5 | the limit met must be 20 |
-| MNC-5, daily limits | the Legendary limit was never read | the 200th photo is taken, the 201st refused; the 20th and 21st likewise for a free account |
+| MNC-5, 20 photos a day | a limit of 5 | 20 photos in a row are taken, counted by the server from none, and the 21st is refused |
+| MNC-5, daily limits | the Legendary limit was never read | the 200th photo is taken, the 201st refused |
 | MNC-5, the sheet's other billing controls | one button being there was enough | each is used and put back, except "End this record", which needs a Stripe account this stack has none of |
 | MNC-1, stopping AI by hand | a stop that let AI run: maintenance refused the photo | the admin's writing helper, open during maintenance, must be refused by the stop |
 | PI-6, a stopped account's new work | a new picture from a photo already checked was never tried | tried, and refused in the agreed words |
@@ -1024,7 +1024,7 @@ the file took 1,723 and 2,191 seconds of test time in two runs.
 |---|---|---|
 | PI-3, PI-6: the tilt to the side | sideways tilt switched off: three of the five animations' tests, and both that start tilt by the button. The pretend phone tipped back a little as it rolled, and the shows answered that | the phone rolls and nothing else |
 | PI-4 and every test that listens for music | the recording never played: the forge's own low roar passed for it | the limit is above any roar and well below the music |
-| PI-7: the member's own picture | a picture zoomed in two and a half times; a square one in a wide frame. Four colours look the same from any distance | the picture has an edge, needed along every side |
+| PI-7: the member's own picture | a picture zoomed in two and a half times; a square one in a wide frame. Four colours look the same from any distance | the picture has an edge, needed along every side once it is ready; before that, the picture may not be there even without its edge |
 
 **One test can still fail by chance.** The lightning is compared with music that
 brightens by itself. Fourteen healthy runs read 1.58 to 3.43 times it, against a
