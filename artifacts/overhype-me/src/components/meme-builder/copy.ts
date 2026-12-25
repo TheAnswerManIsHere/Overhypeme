@@ -6,7 +6,7 @@
 import { AI_ACCOUNT_REFUSALS, PHOTO_SIZE_UNREADABLE_MESSAGE, PHOTO_TOO_SMALL_MESSAGE } from "@workspace/api-zod";
 import type { HeaderCopyKey } from "./types";
 import { READ_ONLY_REFUSED_FULL } from "@/lib/readOnlyNotice";
-import { AI_PAUSED_LINE, UPLOAD_LIMIT_REACHED } from "@/lib/failure-copy";
+import { AI_PAUSED_LINE, PHOTO_UPLOAD_FAILED, UPLOAD_LIMIT_REACHED, failureCopy, type Failure } from "@/lib/failure-copy";
 
 export const HEADER_COPY: Record<HeaderCopyKey, { eyebrow: string; title: string; subtitle: string }> = {
   "make-this-your-own": {
@@ -72,8 +72,15 @@ export const UPLOAD_ERROR_COPY = {
   ...AI_ACCOUNT_REFUSALS,
   busy: "We're converting a lot of photos right now. Try again in a moment.",
   limit: UPLOAD_LIMIT_REACHED,
+  // Refused for a reason the refusal names: `uploadErrorCopy` says which.
+  refused: PHOTO_UPLOAD_FAILED,
   network: "Something went wrong. Check your connection and try again.",
 } as const;
+
+/** What a photo box says about an upload that failed: a refusal's own words where it has them. */
+export function uploadErrorCopy(error: keyof typeof UPLOAD_ERROR_COPY, failure: Failure | null): string {
+  return error === "refused" && failure ? failureCopy(failure, { fallback: PHOTO_UPLOAD_FAILED }) : UPLOAD_ERROR_COPY[error];
+}
 
 export const TIER_LOCK_COPY = {
   registered: {
