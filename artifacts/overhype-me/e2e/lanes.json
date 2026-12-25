@@ -190,6 +190,13 @@
         "acceptance-purchase"
       ]
     },
+    "acceptance/oneBuilderCaption.spec.ts": {
+      "lane": "parallel",
+      "reason": "Every test makes its own members and pictures on the purchase acceptance server, as the other purchase specs do.",
+      "jobs": [
+        "acceptance-purchase"
+      ]
+    },
     "acceptance/oneBuilderRefused.spec.ts": {
       "lane": "serial",
       "reason": "Sets the AI's answers for the whole stack and starts each test on a new day, as the spending tests do.",

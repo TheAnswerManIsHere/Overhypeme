@@ -6,6 +6,29 @@ Workstream: #2295
 
 ## Summary for David
 
+*Increments 1 to 3 are built. Increment 4 (Issue #2353) was added on 2026-12-25; its own summary comes first, and the approved summary of the first three follows it unchanged.*
+
+### Increment 4
+
+1. **Problem.** After an AI Image is drawn, the caption screen asks again for the picture, the person and the layout, which were all just chosen, and hides the text controls it exists for.
+2. **What you get.**
+   - After an AI Image is drawn, the caption screen is about the words: where they split, their size and where they sit, open from the start. "Advanced options" stays folded.
+   - It no longer asks for the picture, who it is about or the layout.
+   - Tapping a visual interpretation picks it, with no second screen.
+   - On your own photo, the photo picker comes before the layout.
+3. **What it leaves out.** The text controls on the own-photo screen stay folded, below the choices only that screen asks.
+4. **Questions for David.** None.
+5. **Answered on my recommendation.**
+   - Do Public or Private and the watermark stay on the caption screen? Yes: public or private is asked nowhere else.
+   - How does someone change the picture from there? Close, then "Overhype me" again, where the AI Images they already have are offered free.
+   - What does "My own photo" open for someone with an unfinished AI Image? Their photo, never the AI Image. The unfinished caption is kept, and choosing that AI Image again opens it as they left it.
+   - What if a pet's or friend's name holds something a finished Overhype can't carry, such as an emoji? The drawing form doesn't take it as it is typed, before the Hy is spent, as every other name field already does by your 2026-11-02 rule ("simply don't allow the bad behavior"). No picture drawn so far has such a name (0 of 60 on the dev site, 0 of 5 in production).
+   - What stands in for the larger view when an interpretation has no example picture? Its one-line description, on the card.
+6. **How you'll check it.** Draw an AI Image and look at the caption screen; tap between two interpretations; open the builder on your own photo.
+7. **Costs and risks that are yours.** A friend's name mistyped before drawing can no longer be corrected on the caption screen, so putting it right means drawing again for 1 Hy. It follows from not asking who it is about.
+
+### Increments 1 to 3
+
 1. **Problem.** A fact offers two parallel buttons, "Overhype me" and "Make a meme", and members cannot tell the two results apart. A paid AI picture lands on a page whose orange button says Share, although the bare picture carries no joke once it leaves the site.
 2. **What you get.**
    - One orange "Overhype me" button on every fact card and on the fact's own page.
@@ -42,11 +65,11 @@ Serves the product strategy's loop, personalize → render → share ([`product-
 
 Vocabulary in these items: an **Overhype** is the finished thing, a picture with the fact's caption (stored in `memes`); an **AI Image** is the bare AI picture (stored as a `user_ai_images` row of `image_type = 'member_picture'`).
 
-- PI-1 [increment 1]: when a member watches an AI Image finish drawing, after its reveal the caption step opens on that picture, with the caption (the fact's wording, the name and pronouns it was drawn with), the picture's own shape, the watermark default and the public default already set, and each still adjustable under the existing entitlements.
+- PI-1 [increment 1]: when a member watches an AI Image finish drawing, after its reveal the caption step opens on that picture, with the caption (the fact's wording, the name and pronouns it was drawn with), the picture's own shape, the watermark default and the public default already set. The caption's split, size, position and style, the watermark and the audience are adjustable there under the existing entitlements; the picture, its shape and who it is about are not asked again (amended by increment 4; until then the name and shape were adjustable there too).
 - PI-2 [increment 1]: saving a public Overhype lands on its page with the share window open, once; a reload or a later visit does not reopen it. The window opens only after the page's own read of the item confirms it is public.
 - PI-3 [increment 1]: the making path asks public or private once, for the finished Overhype, in the caption step. The drawing step asks nothing about audience.
 - PI-4 [increment 1]: a member who leaves after the AI Image is drawn finds it in their Library, and finishing an Overhype from it later costs no further Hy.
-- PI-5 [increment 2]: the builder's first step is the picture source: an AI Image (showing its price, 1 Hy) or the member's own photo (showing that it is free). It opens with the AI Image selected and the fact's gag example as its preview. Both sources lead to the same caption step.
+- PI-5 [increment 2]: the builder's first step is the picture source: an AI Image (showing its price, 1 Hy) or the member's own photo (showing that it is free). It opens with the AI Image selected and the fact's gag example as its preview. Both sources lead to the caption step on the picture chosen; what only a photo still needs (the photo, who it is about, the layout) is asked there for a photo alone (amended by increment 4).
 - PI-6 [increment 2]: a fact card and the fact's own page each carry one primary "Overhype me" button into the builder, and no "Make a meme" button.
 - PI-7 [increment 2]: the old meme-builder address opens the one builder with the member's own photo selected.
 - PI-8 [increment 3]: the primary button stays in view while the page scrolls on the fact page, the Overhype page and the AI Image page, on a phone and on a wide screen.
@@ -56,6 +79,12 @@ Vocabulary in these items: an **Overhype** is the finished thing, a picture with
 - PI-12 [increment 1]: the builder's product-written words, its dialogs and accessible names included, say "Overhype" for the finished thing and "AI Image" for the bare picture, and never "meme"; and the visibility help (`docs/manual/help/overhypes.md` and the page that shows it) states a new AI Image's audience as Q6 settles it.
 - PI-13 [increment 2]: the same on the fact card and the whole fact page (its actions, gallery headings, empty states and privacy guidance).
 - PI-14 [increment 3]: the same on the Overhype page and the AI Image page, the share window they open, and the visibility help they link to, in the new words.
+- PI-15 [increment 4]: in the builder on the member's own photo, the photo picker comes directly after the choice of source, above who the Overhype is about and above the layout.
+- PI-16 [increment 4]: pressing a visual interpretation selects it at once, and nothing opens over the page. One with no example picture shows its description on its card.
+- PI-17 [increment 4]: the caption step on an AI Image asks for no picture, no person and no layout: it shows no source choice, no other AI Images and no offer to draw another. The Overhype takes the shape the picture was drawn in and the name and pronouns it was drawn with. Those stay as drawn whatever the member's profile says later. One with no recorded name takes the member's own, as today.
+- PI-18 [increment 4]: on that step the text controls (the split, the size, the top and bottom positions) are in view without pressing anything to open them, and Advanced options starts closed.
+- PI-19 [increment 4]: choosing "My own photo" in the builder opens on the member's photo even when an AI Image of that fact is unfinished in the caption step, a fact with nothing to draw included. The unfinished caption is kept: choosing that AI Image again, from the drawing form's list or its own page, opens it as it was left. An AI Image never opens with another picture's work.
+- PI-20 [increment 4]: on the drawing form, a pet's or friend's name takes no character a finished Overhype could not carry, and says so as it is typed.
 
 ## Must Not Change
 
@@ -71,6 +100,8 @@ Vocabulary in these items: an **Overhype** is the finished thing, a picture with
 - MNC-10 [increment 3]: what a visitor or a signed-out reader is offered on an item page ("Make your own", then Share), the private and retained cases, and Report.
 - MNC-11 [increment 1]: the builder's primary button stays pinned in view through every step, with the line that explains a disabled button beside it.
 - MNC-12 [increment 1]: saving a private Overhype lands on its page with "Make it public to share" as the primary action and no share window.
+- MNC-13 [increment 4]: leaving the caption step on an AI Image, for Pricing or by a reload, and coming back restores that picture with every change made to its text, its audience and its watermark.
+- MNC-14 [increment 4]: the builder on the member's own photo still asks who it is about and for the layout, and saves what was chosen.
 
 ## Settled Decisions
 
@@ -87,7 +118,14 @@ Vocabulary in these items: an **Overhype** is the finished thing, a picture with
 - **Now / next / never.** Now: PI-1 to PI-14. Next: pinning on the remaining screens, tile shapes and a "made from" inset. Never: nothing named.
 - **Ceremony tier.** Production-phase product feature: full loop, acceptance lock, UAT. Increment 1 and increment 3 touch who can see an item and add a column, so each takes the migration review and is written at the Opus tier.
 
+- **Increment 4 replaces part of PI-1 and PI-5** (David, 2026-12-25, Issue #2353: "Don't ask to pick the picture at this point... Don't ask who were Overhyping... Don't ask for the layout again... This screen should only be for adjusting the text"). It also replaces the larger view of an interpretation that `PLAN_MAKING_PAGES.md` PI-12 agreed: "Just tap to select and that's it." The example's EXAMPLE band and the side-by-side cards of that item stand.
+- **Increment 4's affected surface.** Class: every place that puts an AI Image under the caption step. Oracle, run at 8171cfd5b: `git grep -n -E 'captionPath\(|kind: "ai-picture"|setAiPicture\(' -- artifacts/overhype-me/src ':!*.test.*'`. Its product hits are the finished drawing and the drawing page's own list, and the AI Image page's button (all by `captionPath`), a restored draft, and `Step2Image`'s own two: the source toggle, and the list a fact with nothing to draw shows on the photo screen.
+
 ## Source-of-Truth Analysis
+
+- **Whether the caption step is on an AI Image (increment 4)**: the background it holds, which a restored draft holds too; not the address, which lets the picture go once a draft has it.
+- **Who the Overhype is about, on an AI Image**: the name and pronouns the picture was drawn with, read from its record on the server (`drawnAs`) every time the caption step opens, and used for both the preview and the save. Nothing about it is kept in the draft, and the account's current name is never read for it except where the picture recorded none. Its shape is read the same way.
+- **Which picture the caption step is on**: its address, `/facts/:id/meme?picture=<slug>`, which now stays there. The plain address is the photo builder.
 
 - **Who may see an AI Image by link**: `itemAccess` in `lib/memeVisibility.ts`, unchanged.
 - **Whether an AI Image is publicly listed**: `overhypeListable()`, shared by the creator page (tiles, counts, reactions received) and global search. PI-10 adds one condition to it; no second listing rule is written beside it. The broader `publiclyListable()` is not changed: it also picks the recipient's own picture for the Fact of the Day email (the 2026-12-10 decision), which Q3 does not touch.
@@ -115,7 +153,25 @@ Vocabulary in these items: an **Overhype** is the finished thing, a picture with
 
 **Sequencing.** Increment 1 changes where a finished drawing leads while both buttons still exist. Increment 2 removes the second button and merges the entrances. Increment 3 changes item pages and the listing rule. Each is usable alone. The other session's Library and naming sweep must not edit the surfaces PI-12 to PI-14 name; shared copy both touch (the share window, the visibility help) is this plan's to change, and where the two meet, this plan's increments merge first.
 
+### Increment 4
+
+**One caption screen, told by its picture.** The builder is on an AI Image or on a photo for as long as it is open. On an AI Image it renders the preview, the open text controls, Advanced options, the audience and the watermark. On a photo it renders what it does today with the picker moved up. The in-place switch between the two inside `Step2Image` goes: choosing AI Image from a photo already opens the drawing page, and the list of AI Images a fact with nothing to draw shows on the photo screen opens the caption step on the one pressed, by the same address every other entry uses. That leaves no path on which a choice disappears from under the member.
+
+**No one is held by a question they cannot see.** The screen never asks who, so every AI Image must arrive with a name that can be saved. The drawing form's two typed names (a pet's, a friend's) become the shared name field every other name input already is, so an unusable character is never taken; a name brought back with a draft is read through the same rule. The server is unchanged: it already refuses such a friend's name at the drawing and any such name at the save. Counted on 2026-12-25, no existing picture holds an unusable name or lacks one (0 of 60 on the dev site, 0 of 5 in production), so there is no recovery screen; were one to appear, the caption keeps the characters it can carry, and the member's own name where there are none.
+
+**Which unfinished work opens is told by the address.** Today the caption step drops the picture from its address once the draft is kept, and every way in then shares one address and one place in the draft store. Instead the address keeps the picture, and unfinished work on an AI Image is kept under that picture, apart from the photo work of the same fact. So:
+- choosing a photo, the redirect of a fact with nothing to draw, and "Make your own" on a shared photo Overhype all open the plain address: unfinished photo work, or a fresh photo builder;
+- choosing an AI Image, from any list or its own page, opens that picture's own unfinished caption, or a fresh one;
+- a reload or a purchase return opens the address left.
+
+The draft store's rules on account, tab ownership, expiry and late uploads hold for each place. An AI Image caption left unfinished on the day this ships, under the old shared place, is not opened at the plain address and lapses within its day; the picture itself is untouched and opens a fresh caption. An AI Image that has been deleted, restricted or lost its fact is answered as any address naming it is today.
+
+**The interpretation's description.** The larger view was the only place that showed the gag's one-line description. It stays available to a screen reader on every card. A gag approved before example sets can have no example picture, and "No example yet" would leave a sighted member nothing to choose by, so that card shows the description instead. One with neither keeps "No example yet".
+
 ## Data Model and Migration Impact
+
+Increment 4 changes no stored data on the server. The draft kept in the browser gains one optional field, and a draft without it reads as today.
+
 
 One nullable timestamp on `user_ai_images`: when the picture was first used as an Overhype's source. Null means never.
 
@@ -162,6 +218,16 @@ Acceptance tests, one or more per PI and MNC item, drive the dev app as a member
 - Leaving straight after a drawing arrives, with the Library visited earlier, shows the new picture there without a wait.
 - A new AI Image is not found by a stranger's link until its maker publishes it.
 
+Increment 4, with negatives:
+
+- A drawn friend and shape reach the saved Overhype with none of the three questions on the screen; a photo's screen still asks all three, picker first, and saves them.
+- After the member changes their profile's name and pronouns, an AI Image of them still previews and saves the ones it was drawn with, on a fact whose words change with the pronouns, after a reload too.
+- An emoji typed into a pet's or a friend's name is not taken, and the hint says why; an AI Image that recorded no name saves with the member's own.
+- One press selects an interpretation, no dialog opens, and the drawing uses that one.
+- The four text sliders are there on arrival, and moving one changes what is saved; Advanced options is closed.
+- With an unfinished AI Image caption, "My own photo" opens on a photo with no trace of the AI Image, and choosing that AI Image again from the drawing form's list and from its own page brings back its changed text, a photo Overhype made in between included; a second AI Image of the fact opens with none of it. The same with a fact that has nothing to draw, and from "Make your own" on somebody's shared photo Overhype.
+- A fact with nothing left to draw opens the caption step on an AI Image already had.
+
 **The acceptance PR runs against today's product.** New behaviour enters as `pending`, with its failure inside the obligation step; a protection already true today (most MNC items) enters as `required`; each item has one starting state, shared by all its mapped tests. Where a protection already passes and new behaviour still fails, they are separate numbered items (as MNC-11 beside PI-8, and MNC-12 beside PI-2), or the existing locked coverage is kept for the protection and the new obligation tested separately. Each item's results are checked against its proposed state on the admission head and on every intermediate increment. Before admission the IDs `parsePlan` reads from this plan are checked against PI-1 to PI-14 and MNC-1 to MNC-12.
 
 **Existing locked tests are amended in the increment that replaces what they assert, never earlier**, so required coverage passes on every intermediate head; each amendment is the exact change both assessors agree to. The acceptance PR carries the inventory: every locked item, spec and helper that names either fact button, a making address, the drawing step's Private control, Continue's destination, "Make my meme" or "Send meme", found by search and checked against the manifests in `.agents/acceptance/`. Known at this revision: `makingPages.spec.ts`, `makingPagesReal.spec.ts` and `makingPagesKit.ts`; `drawingShow.spec.ts`; `walkPageChanges.spec.ts`; `upgradeReturnMaking.spec.ts` and `upgradeReturnRoute.spec.ts`; `aiSpendKit.ts` and `aiSpendAlert.spec.ts`; `welcomeScreen.spec.ts`; `sharing.spec.ts` (whose manifest has an increment still pending, to be coordinated). The inventory sorts each into **superseded** (the four requirements named in the Summary, item 7) or **preserved with a changed journey or wording** (spending and maintenance checks, the return from a purchase to a real offer with the work unchanged, signed-out entry and its sign-up explanation, a private item never shared, the Mine shortcut).
@@ -177,14 +243,21 @@ UAT, judgement only: whether the picture-source step reads as one obvious choice
 3. **Increment 2**: PI-5 to PI-7, PI-13, MNC-8, MNC-9.
 4. **Increment 3**: PI-8 to PI-10, PI-14, MNC-10, the migration.
 
+5. **Increment 4's acceptance PR**: this revision, PI-15 to PI-20 pending, MNC-13 and MNC-14 required.
+6. **Increment 4**: those items. It amends the locked tests that assert what it replaces: PI-1's test (name and shape changed on the caption step) and PI-12's (the text panel opened by pressing it) in `oneBuilder.spec.ts`, and the larger view of an interpretation in `makingPages.spec.ts` and `upgradeReturnMaking.spec.ts`. The overhypes and making-memes help pages change with it.
+
 ## Risks and Mitigations
+
+- **A mistyped friend's name costs a redraw (increment 4).** Accepted as the consequence of David's direction, and named in the Summary.
 
 - **The paid choice loses to the free one beside it.** Mitigated by opening on the AI Image with the example as preview. Not measurable before launch; the choice is one default and is reversible.
 - **Two sessions editing neighbouring copy.** Mitigated by the surface split in Settled Decisions and by this plan merging first where they meet.
-- **A locked-test amendment is refused.** Each amendment states the protection it keeps; three refusals over one requirement go to David (`planning-contract.md`, section 9).
+- **A locked-test amendment is refused.** Each amendment states the protection it keeps; three refusals over one requirement go to Astra as one focused question (`planning-contract.md`, section 9).
 - **Members who relied on a bare picture being public by default.** Under Q6: 1 they publish it from its page; existing public ones are untouched until used.
 
 ## Questions for David
+
+Increment 4 has none. Q6 below was answered on 2026-12-24 (Q6: 1) and is kept as the record of the choice.
 
 - **Q6: When someone has drawn an AI Image but not yet saved an Overhype, who can see the picture?** Options and recommendation as in the Summary. Supporting detail: today the form's choice is applied at settlement, and a public delivery can at once appear in search, on the creator page and in the fact submitter's activity; a later "private" on the Overhype cannot undo that. Under option 2, PI-11 is dropped, and PI-3 becomes "asked once, before the picture is chosen, and carried into the caption step as its adjustable default", on the photo path as on the drawing path.
 
@@ -193,4 +266,4 @@ UAT, judgement only: whether the picture-source step reads as one obvious choice
 - Every item in `.agents/acceptance/one-builder.json` is `required` and passing; none is `pending`.
 - The intended behaviour can be exercised on the dev site from a fact, by both sources, to the share window.
 - The migration has run on the dev database and its log line is in the PR's post-merge verification.
-- `decisions.md` carries Q2, Q3, Q5, Q6 and the vocabulary reversal.
+- `decisions.md` carries Q2, Q3, Q5, Q6, the vocabulary reversal and increment 4's direction.
