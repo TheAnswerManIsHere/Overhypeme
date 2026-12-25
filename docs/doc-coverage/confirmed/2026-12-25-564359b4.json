@@ -1,0 +1,68 @@
+{
+  "sections": {
+    "help/finding-facts.md#Where did Top Facts go?": {
+      "sources": {
+        "artifacts/overhype-me/src/App.tsx#Router": "0d7b62d525a74fb1ddf1325de4a7176ade9307b5322d74555f8161b5f11d16ca"
+      }
+    },
+    "help/home.md#I landed on a page that doesn't exist": {
+      "sources": {
+        "artifacts/overhype-me/src/App.tsx#Router": "0d7b62d525a74fb1ddf1325de4a7176ade9307b5322d74555f8161b5f11d16ca"
+      }
+    },
+    "legal/privacy.md#How long we keep it": {
+      "sources": {
+        "lib/db/src/retentionSchedule.ts": "6729987db621d3889c62478e883aaedae07bc5450d62f155b197b3474b540a44"
+      }
+    },
+    "manual/10-payments-and-membership.md#How it works > For the admin": {
+      "sources": {
+        "artifacts/api-server/src/lib/adminDashboard.ts": "c88f28b9d45306fce4fc824fbfef107297d4da39d6a1c50310776a62527a857e"
+      }
+    },
+    "manual/11-admin-console.md#Boundaries & known limitations": {
+      "sources": {
+        "artifacts/api-server/src/lib/adminDashboard.ts": "c88f28b9d45306fce4fc824fbfef107297d4da39d6a1c50310776a62527a857e",
+        "artifacts/overhype-me/src/components/admin/helpMap.ts": "6cc3bc45e4e2476a5788ac0db205c3b1ce68f1281575c997589a59dcd2c9c869"
+      }
+    },
+    "manual/11-admin-console.md#How it works > Getting in and finding your way around": {
+      "text": "cda93be9ec207cf0d447128bcff66d16cfa7c9c725430f91f7eef808cb2dfded",
+      "sources": {
+        "artifacts/api-server/src/lib/adminDashboard.ts#menuCounts": "f373d1be5a33b603d8fe715f60506e97e0297578b26c5d017369c5553eabe8f1",
+        "artifacts/api-server/src/lib/adminDashboard.ts#menuCountsOf": "e0a81fa9b1c49affad8f61f8707e7c4c0dc150ed4abd4d2de7635a69e09f135e",
+        "artifacts/overhype-me/src/components/admin/AdminLayout.tsx": "17f7aca720101b967697383628c5b062e262d3fd85c9f6c61fd1ee20647c9e5f"
+      }
+    },
+    "manual/11-admin-console.md#How it works > Money": {
+      "sources": {
+        "artifacts/overhype-me/src/pages/admin/costs.tsx": "a567d1754b8021f65e28b4c073ad41ddf15c7d505b2a0016ff2c0337e368672a"
+      }
+    },
+    "manual/11-admin-console.md#How it works > Reading this manual without leaving the console": {
+      "sources": {
+        "artifacts/overhype-me/src/components/admin/helpMap.ts": "6cc3bc45e4e2476a5788ac0db205c3b1ce68f1281575c997589a59dcd2c9c869"
+      }
+    },
+    "manual/11-admin-console.md#How it works > The dashboard: what needs you now": {
+      "sources": {
+        "artifacts/api-server/src/lib/adminDashboard.ts": "c88f28b9d45306fce4fc824fbfef107297d4da39d6a1c50310776a62527a857e"
+      }
+    },
+    "manual/11-admin-console.md#What it does": {
+      "sources": {
+        "artifacts/overhype-me/src/components/admin/AdminLayout.tsx": "17f7aca720101b967697383628c5b062e262d3fd85c9f6c61fd1ee20647c9e5f"
+      }
+    },
+    "manual/11-admin-console.md#Why it works this way": {
+      "sources": {
+        "artifacts/api-server/src/lib/adminDashboard.ts": "c88f28b9d45306fce4fc824fbfef107297d4da39d6a1c50310776a62527a857e"
+      }
+    },
+    "manual/7-public-site-and-sharing.md#How it works > Counting the friends who open a share": {
+      "sources": {
+        "artifacts/api-server/src/lib/adminDashboard.ts": "c88f28b9d45306fce4fc824fbfef107297d4da39d6a1c50310776a62527a857e"
+      }
+    }
+  }
+}
