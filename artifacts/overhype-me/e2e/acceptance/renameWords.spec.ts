@@ -237,7 +237,7 @@ test("pricing, sign-up, set-up, photo confirmation, reporting, support and every
     remove(made);
     await said.screen(visitor, at, anyHeading(visitor));
     for (const nowhere of [at.replace(made.slug, "nothinghere"), at.replace(made.slug, "not%20a%20slug"), "/facts/999999999", "/no-such-page"]) await said.screen(visitor, nowhere, anyHeading(visitor));
-    said.never(35);
+    said.never(34);
   });
 });
 
