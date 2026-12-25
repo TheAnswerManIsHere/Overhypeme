@@ -267,7 +267,7 @@ test("Make it says what the AI Image costs this member, that it is kept private 
     const res = await r.fetch();
     await r.fulfill({ response: res, json: { ...((await res.json()) as object), nextIsFree: true, credits: 1 } });
   });
-  const time = (page: Page, medianMs: number | null) => page.route(/typical-time/, (r) => r.fulfill({ json: { medianMs } }));
+  const time = (page: Page, medianMs: number | null) => page.route(/typical-time/, (r) => r.fulfill({ json: { pacing: medianMs === null ? null : { medianMs, p90Ms: medianMs * 2 } } }));
   await time(paid.page, 45_000);
   await time(free.page, null);
   const makeIt = (page: Page) => page.locator('main section[data-spot="make"]');

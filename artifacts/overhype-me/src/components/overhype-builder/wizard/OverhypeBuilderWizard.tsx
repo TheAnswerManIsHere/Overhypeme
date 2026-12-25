@@ -29,8 +29,6 @@ export interface OverhypeBuilderWizardProps {
   onCancel: () => void;
   /** Saving found nobody signed in. */
   onSignedOut: () => void;
-  /** An AI Image instead of a photo: the drawing page. */
-  onDraw: () => void;
   /** Whether AI has anything to draw for this fact. */
   drawable: boolean;
 }
@@ -50,7 +48,7 @@ function useEscape(leave: () => void): void {
   }, []);
 }
 
-export function OverhypeBuilderWizard({ factId, factText, viewerContext, initialName, initialPronouns, picture, onPictureGone, onComplete, onCancel, onSignedOut, onDraw, drawable }: OverhypeBuilderWizardProps) {
+export function OverhypeBuilderWizard({ factId, factText, viewerContext, initialName, initialPronouns, picture, onPictureGone, onComplete, onCancel, onSignedOut, drawable }: OverhypeBuilderWizardProps) {
   const { state, dispatch, sending, afterLeaving, restored } = useWizardState({
     factId,
     userId: viewerContext.userId,
@@ -76,7 +74,6 @@ export function OverhypeBuilderWizard({ factId, factText, viewerContext, initial
       onSaved={(result) => onComplete({ kind: "saved", overhypeId: "", permalinkUrl: result.permalinkUrl })}
       onRequestSignup={onSignedOut}
       onClose={onCancel}
-      onDraw={onDraw}
       drawable={drawable}
     />
   );
