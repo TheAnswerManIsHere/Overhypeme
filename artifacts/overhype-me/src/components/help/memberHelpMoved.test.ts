@@ -7,7 +7,7 @@ describe("help addresses renamed with the currency (Phase 17 plan 2, increment 1
     expect(currentHelpAddress("credits-and-membership", "what-are-credits")).toEqual({ page: "hypium-and-membership", section: "what-is-hypium" });
     expect(currentHelpAddress("credits-and-membership", "")).toEqual({ page: "hypium-and-membership", section: "" });
     expect(currentHelpAddress("overhypes", "do-i-get-my-credit-back-if-my-overhype-is-removed"))
-      .toEqual({ page: "overhypes", section: "do-i-get-my-hypium-back-if-my-overhype-is-removed" });
+      .toEqual({ page: "overhypes", section: "do-i-get-my-hypium-back-if-my-ai-image-is-removed" });
   });
 
   it("an address that did not move is returned as it is", () => {

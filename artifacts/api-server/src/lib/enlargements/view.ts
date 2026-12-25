@@ -23,8 +23,8 @@ const FAILURE_WORDS: Record<string, string> = {
 };
 const GENERIC_FAILURE = "Something went wrong while maxing this picture.";
 
-/** `noun` names the source: "Overhype" or "photo". */
-export function enlargementFailureWords(code: string | null, noun: "Overhype" | "photo" = "Overhype"): string {
+/** `noun` names the source: "AI Image" or "photo". */
+export function enlargementFailureWords(code: string | null, noun: "AI Image" | "photo" = "AI Image"): string {
   if (code === ENLARGEMENT_FAILURES.pictureGone) return `This ${noun} changed while it was being maxed.`;
   return (code && FAILURE_WORDS[code]) || GENERIC_FAILURE;
 }

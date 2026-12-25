@@ -10,8 +10,8 @@ export type ItemKind = "overhype" | "meme-on-photo" | "meme-on-overhype";
 /** Who is looking: its maker, someone else signed in, or someone signed out. Never a role or a tier. */
 export type ItemViewer = "maker" | "signed-in" | "signed-out";
 
-export type ItemPrimary = "share" | "make-public" | "make-your-own" | "retained";
-export type ItemNextStep = "share" | "turn-into-meme" | "overhype-it" | null;
+export type ItemPrimary = "share" | "make-public" | "turn-into-overhype" | "make-your-own" | "retained";
+export type ItemNextStep = "share" | "make-public" | "overhype-it" | null;
 
 export interface ItemActions {
   primary: ItemPrimary;
@@ -26,15 +26,11 @@ export interface ItemActions {
   report: boolean;
 }
 
-const MAKER_NEXT_STEP: Record<ItemKind, ItemNextStep> = {
-  overhype: "turn-into-meme",
-  "meme-on-photo": "overhype-it",
-  "meme-on-overhype": null,
-};
-
 /**
- * The approved matrix. A maker's job is to send it: Share, or, while it is
- * private and its link opens for nobody else, "Make it public to share".
+ * The approved matrix. A maker's job is to send the finished thing: Share, or,
+ * while it is private and its link opens for nobody else, "Make it public to
+ * share". A bare AI Image is not finished, so there the job is to turn it into
+ * an Overhype, and sending it is the quiet step (PLAN_ONE_BUILDER.md, PI-9).
  * Anyone else's job is to make one: Make your own, then Share — which exists
  * only on a public item, since someone else can see a private one only as an
  * admin, and an admin is not its maker.
@@ -42,14 +38,18 @@ const MAKER_NEXT_STEP: Record<ItemKind, ItemNextStep> = {
 /**
  * `retained`: an Overhype whose fact is off the site, which only its maker is ever shown (Phase 17 plan 1,
  * Amendment 1, B): a plain notice in place of the primary, and only Download and Delete — nothing that would
- * put it in front of anyone else (Share, Make it public, Turn this into a meme, the switch).
+ * put it in front of anyone else (Share, Make it public, Turn this into an Overhype, the switch).
  */
 export function itemActions({ kind, viewer, isPublic, retained = false }: { kind: ItemKind; viewer: ItemViewer; isPublic: boolean; retained?: boolean }): ItemActions {
   if (viewer === "maker" && retained) {
     return { primary: "retained", nextStep: null, makerExtras: true, visibilitySwitch: false, signUpLine: false, report: false };
   }
   if (viewer === "maker") {
-    return { primary: isPublic ? "share" : "make-public", nextStep: MAKER_NEXT_STEP[kind], makerExtras: true, visibilitySwitch: true, signUpLine: false, report: false };
+    const send = isPublic ? "share" : "make-public";
+    const steps: Pick<ItemActions, "primary" | "nextStep"> = kind === "overhype"
+      ? { primary: "turn-into-overhype", nextStep: send }
+      : { primary: send, nextStep: kind === "meme-on-photo" ? "overhype-it" : null };
+    return { ...steps, makerExtras: true, visibilitySwitch: true, signUpLine: false, report: false };
   }
   return { primary: "make-your-own", nextStep: isPublic ? "share" : null, makerExtras: false, visibilitySwitch: false, signUpLine: viewer === "signed-out", report: true };
 }

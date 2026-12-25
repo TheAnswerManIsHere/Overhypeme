@@ -192,7 +192,7 @@ export async function memeMaxItView(req: Request, meme: MemeForMaxIt, maxed: boo
   return {
     ...base,
     state: run?.state === "failed" ? "source_failed" : "idle",
-    failure: run?.state === "failed" ? enlargementFailureWords(run.failureCode, source?.kind === "photo" ? "photo" : "Overhype") : null,
+    failure: run?.state === "failed" ? enlargementFailureWords(run.failureCode, source?.kind === "photo" ? "photo" : "AI Image") : null,
     available: reason === null,
     reason,
     canOverride: reason === "not_needed",
