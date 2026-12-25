@@ -304,8 +304,7 @@ export interface RenderControls {
 //
 // The render policy is built so Phase 2 can override it per-fact and future
 // child-safe / NSFW modes can swap the global defaults — without re-touching the
-// compiler. The render-policy slot is the one named (but unimplemented) in
-// `visualPromptStrategies.ts` ("render policy — what content level is allowed?").
+// compiler.
 
 /**
  * Platform/moderator policy controlling whether in-WORLD readable text (signs,
