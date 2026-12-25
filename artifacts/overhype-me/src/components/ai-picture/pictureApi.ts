@@ -51,6 +51,8 @@ export interface PictureOptions {
 export interface OutfitOption {
   id: string;
   label: string;
+  /** The type it is shown under. */
+  group: string;
   /** Whose photo it can go on. */
   fits: "person" | "pet";
   imagePath: string;

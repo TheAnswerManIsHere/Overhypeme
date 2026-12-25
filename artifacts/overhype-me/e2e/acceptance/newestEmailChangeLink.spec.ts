@@ -7,10 +7,9 @@
  *
  * They run against the production-mode stack (the `acceptance-auth` job),
  * because its captured mail holds the real links. That stack allows ten
- * sign-ups an hour and the cancel specs use nine, so each test signs in as its
- * own seeded account instead. A test that opens a working link changes that
- * account's address for good, so no two tests share one and a second run needs
- * a freshly seeded database.
+ * sign-ups an hour, so each test signs in as its own seeded account instead. A
+ * test that opens a working link changes that account's address for good, so no
+ * two tests share one and a second run needs a freshly seeded database.
  */
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
@@ -179,6 +178,8 @@ test("signing in with an email and password opens that account", async ({ page }
   await obligation("MNC-5", async () => {
     const email = paid(0);
     await page.goto("/profile");
+    // The signed-out page is up before it is said to show no address.
+    await expect(page.getByText("Sign up or sign in").filter({ visible: true }).first()).toBeVisible();
     await expect(currentAddress(page)).toHaveCount(0);
     await signInAs(page, email);
   });

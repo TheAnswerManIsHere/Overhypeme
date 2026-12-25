@@ -22,6 +22,10 @@ const FIVE = [0, 1, 2, 3, 4];
 const SILENT = 0.0002;
 /** Loud enough to be the music, which reaches 0.026 here. A show's own low roar reaches 0.0013 without it, and must not pass for it. */
 const MUSIC = 0.005;
+/** How much brighter the lightning makes the star than the same moments untouched: never less than twice here, and 1.4 with the crackle at half strength. */
+const CRACKLES = 1.6;
+/** The same moments of two untouched stretches agree within 3% here; half a crackle left over adds 40%. */
+const RECOVERED = 1.2;
 /** A moment of the wait with no change of phrase due for several seconds. */
 const MID_PHRASE = 22_000;
 /** Two runs with the same input may differ by this share of the frame; a gesture must beat it clearly. */
@@ -233,19 +237,29 @@ test("five pictures in a row play five different recordings, all from our own si
 });
 
 test("lightning crackles only while a finger is on the star", async ({ page }) => {
-  const five = FIVE.map((ordinal) => drawing({ attemptId: 10 + ordinal, ordinal }));
-  const s = await Screen.prepare(page, five);
-  for (const d of five) { await s.open(d); if ((await s.name()) === "star") break; }
+  const first = drawing({ ordinal: 1 });
+  const [untouched, touched] = copies(first, 2) as [Drawing, Drawing];
+  const s = await Screen.prepare(page, [first, untouched, touched]);
   await obligation("PI-4", async () => {
-    expect(await s.name()).toBe("star");
-    const before = (await s.listen(1200)).bright;
-    await s.down(0.3, 0.3);
-    const held = (await s.listen(1200)).bright;
-    await s.up();
-    await s.listen(1200);
-    const after = (await s.listen(1200)).bright;
-    expect(held).toBeGreaterThan(before * 1.5);
-    expect(held).toBeGreaterThan(after * 1.5);
+    // The music brightens and dims by itself, so a touched run is held against the same moments of an untouched one.
+    const heard = async (d: Drawing, press: () => Promise<void>, release: () => Promise<void>) => {
+      await s.open(d, "reload");
+      expect(await s.name()).toBe("star");
+      const before = (await s.listen(1200)).bright;
+      await press();
+      const held = (await s.listen(1200)).bright;
+      await release();
+      await s.listen(1200);
+      return { before, held, after: (await s.listen(1200)).bright };
+    };
+    const nothing = async () => {};
+    const quiet = await heard(untouched, nothing, nothing);
+    const star = await heard(touched, () => s.down(0.3, 0.3), () => s.up());
+    const readings = `untouched ${JSON.stringify(quiet)}, touched ${JSON.stringify(star)}`;
+    expect(star.held, `a finger on the star, against the same moment untouched: ${readings}`).toBeGreaterThan(quiet.held * CRACKLES);
+    expect(star.held, `against the moment before the touch: ${readings}`).toBeGreaterThan(star.before * 1.5);
+    expect(star.held, `against the moment after it: ${readings}`).toBeGreaterThan(star.after * 1.5);
+    expect(star.after, `let go, against the same moment untouched: ${readings}`).toBeLessThan(quiet.after * RECOVERED);
   });
 });
 
