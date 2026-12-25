@@ -129,6 +129,7 @@ opens, as one row:
 | One fact at a time in the fact lists outside the Facts page (#2202) | production | 2026-12-23 | `main` (pre-launch, nothing downstream) | `artifacts/overhype-me/src/components/facts/hero/` (hardened by `docs/plans/PLAN_FACT_LIST_ONE_AT_A_TIME_LIVE.md`) |
 | Virtual outfits: the star of an Overhype wears an outfit we designed (#2281) | production | 2026-12-25 | `main` (pre-launch, nothing downstream) | `artifacts/overhype-me/src/components/ai-picture/outfits/` (hardened by `docs/plans/PLAN_VIRTUAL_OUTFITS_LIVE.md`) |
 | Reel prompt builder: David directs an Overhype Reel in six parts and renders it on Muse Video 2 (#2235) | prototype | 2026-12-25 | `main` (pre-launch, nothing downstream) | `artifacts/overhype-me/src/components/admin/reels/questions.json`, with `LEDGER.md` beside it |
+| Fact gag workspace: one full-screen screen for a fact's picture gags and video gags, in Facts and Moderation, replacing the picture-gag editor there and the Reels page (#2235) | prototype | 2026-12-25 | `main` (pre-launch, nothing downstream) | none yet: written with version 1 |
 
 Overhype.me has users downstream of `main` once it launches (#628), so a
 prototype declared after launch takes the **branch regime** —

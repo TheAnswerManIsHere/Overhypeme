@@ -1284,7 +1284,7 @@
     {
       "doc": "help/ai-images.md",
       "section": "How do I wear an outfit?",
-      "text": "Done",
+      "text": "Show outfits",
       "kind": "name",
       "screen": "/facts/:id/overhype",
       "render": "artifacts/overhype-me/src/components/ai-picture/outfits/OutfitPicker.tsx",

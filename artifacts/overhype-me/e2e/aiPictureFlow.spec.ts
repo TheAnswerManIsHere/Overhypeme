@@ -117,7 +117,8 @@ for (const [size, viewport] of [["a phone", { width: 390, height: 844 }], ["a co
     }
     expect(await page.evaluate(() => document.documentElement.scrollWidth), "the page itself never slides").toBeLessThanOrEqual(viewport.width);
     await tiles.filter({ hasText: "Opera Gown" }).click();
-    await expect(page.getByRole("radio", { name: "Opera Gown" })).toBeChecked();
+    await expect(tiles).toHaveCount(0);
+    await expect(page.getByTestId("ai-picture-outfit-row")).toContainText("Opera Gown");
 
     await page.goto("/pricing");
     await page.goBack();
