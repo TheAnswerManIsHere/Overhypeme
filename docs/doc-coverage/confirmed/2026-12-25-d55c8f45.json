@@ -39,6 +39,11 @@
       "sources": {
         "artifacts/overhype-me/src/pages/FactDetail.tsx": "fa5a7173de73cdd95c6c03d11533c8b1fc3175c5b30900a5d72b8191f1f5bda1"
       }
+    },
+    "manual/README.md#This manual is also a shipped surface — editing it can fail CI": {
+      "sources": {
+        ".github/workflows/build.yml": "9d27d507c3772a1662a857edbb69ec808e37fef07e220f9f027b81ce1f5ef500"
+      }
     }
   }
 }
