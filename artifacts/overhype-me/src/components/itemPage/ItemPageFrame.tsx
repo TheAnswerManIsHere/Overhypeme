@@ -29,8 +29,8 @@ export function ItemPageFrame({ prefix, picture, belowPicture, fact, byline, rea
   return (
     <div
       // --item-chrome: what the header, this page's own padding and, on a phone, the pinned buttons under it take from the
-      // window's height, so the whole picture is seen above them.
-      className="mx-auto grid max-w-6xl gap-6 px-4 py-6 [--item-chrome:calc(5.5rem+var(--foot-h,0px))] md:grid-cols-[3fr_2fr] md:gap-10 md:py-10 md:[--item-chrome:13rem]"
+      // window's height, so the whole picture is seen above them and the page's sign.
+      className="mx-auto grid max-w-6xl gap-6 px-4 py-6 [--item-chrome:calc(7rem+var(--foot-h,0px))] md:grid-cols-[3fr_2fr] md:gap-10 md:py-10 md:[--item-chrome:13rem]"
       data-testid={`${prefix}-page`}
       data-item-page=""
     >
