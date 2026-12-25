@@ -51,7 +51,7 @@ test("size counts non-blank lines after the header, so adding a header never gro
 test("SQL relations: keywords, schemas, quotes, placeholders, and the shapes that are not relations", () => {
   assert.deepEqual(relationsInSql("SELECT * FROM facts f JOIN public.users u ON u.id = f.user_id").names, ["facts", "users"]);
   assert.deepEqual(relationsInSql('UPDATE "stripe"."products" SET x = 1').names, ["stripe.products"]);
-  assert.deepEqual(relationsInSql("INSERT INTO overhypes (a, b) VALUES (1, 2)").names, ["overhypes"]);
+  assert.deepEqual(relationsInSql("INSERT INTO memes (a, b) VALUES (1, 2)").names, ["memes"]);
   assert.deepEqual(relationsInSql("DROP TABLE IF EXISTS old_things").names, ["old_things"]);
   assert.deepEqual(relationsInSql("SELECT * FROM unnest($1::int[])").names, []);
   assert.deepEqual(relationsInSql("SELECT EXTRACT(EPOCH FROM created_at) FROM jobs").names, ["jobs"]);
@@ -83,7 +83,7 @@ test("routes: mount composition and matching", () => {
   assert.ok(routeMatches("/facts/:id", "/facts/:id"));
   assert.ok(!routeMatches("/facts/:id", "/facts/12/comments"));
   assert.ok(routeMatches("/wear/:slug?", "/wear"));
-  assert.ok(routeMatches("regex:/^\\/m\\/([a-z]+)$/", "/o/abc"));
+  assert.ok(routeMatches("regex:/^\\/m\\/([a-z]+)$/", "/m/abc"));
   assert.ok(routeMatches("prefix:/share/", "/share/x"));
   // Express 5 named wildcards (#212): `*name` takes one or more segments, `{*name}` any.
   assert.ok(routeMatches("/storage/public-objects/*filePath", "/storage/public-objects/foo.png"));
