@@ -67,9 +67,9 @@ test.describe("Public described screens", () => {
     await page.goto("/facts/551");
     const empty = page.getByTestId("fact-gallery-empty");
     // Your own lists haven't answered: nothing is claimed yet.
-    await expect(empty).toHaveText("Loading memes…");
+    await expect(empty).toHaveText("Loading Overhypes…");
     answerMine();
-    await expect(empty).toHaveText("No memes from anyone else yet. What you made is under Mine.");
+    await expect(empty).toHaveText("No Overhypes from anyone else yet. What you made is under Mine.");
     await expect(page.getByText("1 total")).toBeVisible();
     await page.getByRole("button", { name: /^mine/i }).click();
     await expect(page.getByTestId("owner-tile-meme")).toHaveCount(1);

@@ -364,7 +364,7 @@ export function ImageCard({
       {menuOpen && <ActionMenu items={items} onClose={() => setMenuOpen(false)} anchorRef={menuButtonRef as React.RefObject<HTMLElement | null>} />}
       {/* Mounted only while open: a grid of tiles keeps no closed dialogs. */}
       {confirmingDelete && onDelete && deleteKind && (
-        <DeleteConfirmDialog open onOpenChange={setConfirmingDelete} kind={deleteKind} onConfirm={onDelete} />
+        <DeleteConfirmDialog open onOpenChange={setConfirmingDelete} kind={deleteKind} noun={noun} onConfirm={onDelete} />
       )}
       {modalOpen && !href && displaySrc && (
         <TileModal src={modalSrc ?? src} isAuthProtected={isAuthProtected} onOpenChange={setModalOpen} title={modalTitle} description={alt ?? modalTitle} alt={alt} />

@@ -40,6 +40,7 @@ function renderWizard(
   const onComplete = vi.fn();
   const onCancel = vi.fn();
   const onSignedOut = vi.fn();
+  const onDraw = vi.fn();
   const utils = render(
     <MemeBuilderWizard
       factId="fact-42"
@@ -48,11 +49,13 @@ function renderWizard(
       onComplete={onComplete}
       onCancel={onCancel}
       onSignedOut={onSignedOut}
+      onDraw={onDraw}
+      drawable
       {...overrides}
     />,
     { wrapper: withQueryClient },
   );
-  return { ...utils, onComplete, onCancel, onSignedOut };
+  return { ...utils, onComplete, onCancel, onSignedOut, onDraw };
 }
 
 /** A fact whose words change with the pronouns, so the builder asks for a friend's. */
@@ -80,6 +83,25 @@ describe("MemeBuilderWizard", () => {
     expect(screen.queryByRole("button", { name: /^video$/i })).toBeNull();
     expect(screen.queryByLabelText("Back")).toBeNull();
     expect(screen.queryByRole("progressbar")).toBeNull();
+  });
+
+  // PLAN_ONE_BUILDER.md, PI-5: the picture's source is the first question.
+  it("opens on the member's own photo, and AI Image goes to drawing one", async () => {
+    const { onDraw } = renderWizard();
+    const ai = await screen.findByRole("radio", { name: /AI Image/ }, S2);
+    expect(screen.getByRole("radio", { name: /own photo/i }).getAttribute("aria-checked")).toBe("true");
+    expect(ai.getAttribute("aria-checked")).toBe("false");
+    fireEvent.click(ai);
+    expect(onDraw).toHaveBeenCalledTimes(1);
+  });
+
+  it("a fact AI cannot draw offers the photo alone, and says why", async () => {
+    const { onDraw } = renderWizard({ drawable: false });
+    const ai = (await screen.findByRole("radio", { name: /AI Image/ }, S2)) as HTMLButtonElement;
+    expect(ai.disabled).toBe(true);
+    fireEvent.click(ai);
+    expect(onDraw).not.toHaveBeenCalled();
+    expect(screen.getByTestId("picture-source-not-ready")).toBeTruthy();
   });
 
   it("close button invokes onCancel", () => {
@@ -324,6 +346,8 @@ describe("MemeBuilderWizard", () => {
           onComplete={vi.fn()}
           onCancel={vi.fn()}
           onSignedOut={onSignedOut}
+          onDraw={vi.fn()}
+          drawable
         />,
       );
       fireEvent.click(screen.getByRole("button", { name: "Make my Overhype" }));
@@ -363,6 +387,8 @@ describe("MemeBuilderWizard", () => {
           onComplete={onComplete}
           onCancel={vi.fn()}
           onSignedOut={vi.fn()}
+          onDraw={vi.fn()}
+          drawable
         />,
       );
       expect(screen.getByTestId("meme-visibility-private").getAttribute("aria-pressed")).toBe("false");

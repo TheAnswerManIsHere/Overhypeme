@@ -5,7 +5,7 @@ An Overhype is a finished picture with a fact's words on it, starring you, a fri
 
 ## How do I make an Overhype?
 
-Open a fact and tap **Overhype me**. Choose who's in it and a photo, pick how the fact is pictured, then tap **Make it**. When your AI Image is drawn, it opens with the fact's words already on it. Change anything you like, then tap **Make my Overhype**. Your Overhype opens on its own page, ready to share. You need to be signed in with a verified email.
+Open a fact and tap **Overhype me**. It starts on an AI Image, with an example of the fact; for a free one made from your own photo, see [Making memes](https://overhype.me/help/making-memes). Choose who's in it and a photo, pick how the fact is pictured, then tap **Make it**. When your AI Image is drawn, it opens with the fact's words already on it. Change anything you like, then tap **Make my Overhype**. Your Overhype opens on its own page, ready to share. You need to be signed in with a verified email.
 
 The steps, in order:
 
@@ -16,7 +16,7 @@ The steps, in order:
 - **Watermark**: whether the AI Image carries the Overhype.me watermark.
 - **Make it**: check the cost and start. The button stays at the bottom of the screen and shows the cost. When it can't be pressed, the line above it says why.
 
-If AI can't draw a fact yet, the page says so and offers your own photo instead.
+If AI can't draw a fact yet, the builder says so and starts on your own photo instead.
 
 If you leave before you add the words, your AI Image waits in your Library. Open it and choose **Turn this into a meme** to finish: that costs no more Hy.
 

@@ -407,7 +407,7 @@ test.describe("on a first visit", () => {
       for (const { name, address, make } of PAGES) {
         // Monitoring is off here, and Report a Bug shows only with it: started, then into the page without a reload.
         await page.goto(`/facts/${FACT}`);
-        await expect(id(page, "fact-make-meme")).toBeVisible();
+        await expect(id(page, "fact-overhype-me")).toBeVisible();
         await startSentryFeedback(page);
         await navigateInApp(page, address);
         await expect(make(page)).toBeEnabled();
@@ -492,10 +492,8 @@ test("signed out, every make button goes to Create account without passing throu
   await page.route(/\/api\/memes\/shared-one\/image/, (r) => r.fulfill({ status: 200, contentType: "image/svg+xml", body: picture(1200, 630) }));
   const card = page.locator(`[data-testid="hero-fact-card"][data-fact-id="${FACT}"]`);
   const ways: Array<[string, string, "meme" | "overhype", () => Promise<void>]> = [
-    ["a card's Make a meme", "/goat", "meme", async () => { await id(page, "fact-card-make-meme").first().click(); }],
     ["a card's Overhype me", "/goat", "overhype", async () => { await id(page, "fact-card-overhype").first().click(); }],
-    ["the button under a card's comments", "/goat", "meme", async () => { await card.getByTitle("Comments").click(); await page.getByRole("button", { name: /make a meme of this/i }).click(); }],
-    ["the fact page's Make a meme", `/facts/${FACT}`, "meme", async () => { await id(page, "fact-make-meme").click(); }],
+    ["the button under a card's comments", "/goat", "overhype", async () => { await card.getByTitle("Comments").click(); await page.getByRole("button", { name: /make an overhype of this/i }).click(); }],
     ["the fact page's Overhype me", `/facts/${FACT}`, "overhype", async () => { await id(page, "fact-overhype-me").click(); }],
     ["a shared meme's Make your own", "/m/shared-one", "meme", async () => { await page.getByRole("link", { name: /make your own/i }).first().click(); }],
   ];

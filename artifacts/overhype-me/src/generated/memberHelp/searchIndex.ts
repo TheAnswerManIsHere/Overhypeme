@@ -38,7 +38,7 @@ export const MEMBER_HELP_SEARCH_INDEX: MemberHelpSearchEntry[] = [
     "doc": "home",
     "section": "what-can-i-do-with-a-fact-in-the-list",
     "sectionTitle": "What can I do with a fact in the list?",
-    "text": "What can I do with a fact in the list? Each fact card has the same actions as a fact's own page: reactions, comments, Share , Overhype me and Make a meme . Tap the fact itself to open its page. Each card shows the fact in your name, its hashtags, its picture and, on Hot Now and G.O.A.T , its number, with its actions along the bottom. Tapping the fact's words or its picture opens its page. On a phone the cards come one per swipe. Comments open under the card, and a comment you started stays where you left it. See A fact's page for what each one does. When you reach the end of the list, Load more brings in the next facts."
+    "text": "What can I do with a fact in the list? Each fact card has the same actions as a fact's own page: reactions, comments, Share and Overhype me . Tap the fact itself to open its page. Each card shows the fact in your name, its hashtags, its picture and, on Hot Now and G.O.A.T , its number, with its actions along the bottom. Tapping the fact's words or its picture opens its page. On a phone the cards come one per swipe. Comments open under the card, and a comment you started stays where you left it. See A fact's page for what each one does. When you reach the end of the list, Load more brings in the next facts."
   },
   {
     "doc": "home",
@@ -140,7 +140,7 @@ export const MEMBER_HELP_SEARCH_INDEX: MemberHelpSearchEntry[] = [
     "doc": "facts",
     "section": "a-facts-page",
     "sectionTitle": "A fact's page",
-    "text": "A fact's page A fact's page shows one fact with the name you chose, the memes people made from it, and its comments. From here you can react, share it, or make something of your own."
+    "text": "A fact's page A fact's page shows one fact with the name you chose, the Overhypes people made from it, and its comments. From here you can react, share it, or make something of your own."
   },
   {
     "doc": "facts",
@@ -150,15 +150,15 @@ export const MEMBER_HELP_SEARCH_INDEX: MemberHelpSearchEntry[] = [
   },
   {
     "doc": "facts",
-    "section": "whats-the-difference-between-overhype-me-and-make-a-meme",
-    "sectionTitle": "What's the difference between Overhype me and Make a meme?",
-    "text": "What's the difference between Overhype me and Make a meme? Overhype me draws a picture of you, a friend or your pet acting out the fact, and uses Hypium. Make a meme puts the fact as a caption over your own photo or an AI Image you already made. See Overhypes and Making memes for each step."
+    "section": "what-does-overhype-me-do",
+    "sectionTitle": "What does Overhype me do?",
+    "text": "What does Overhype me do? Overhype me opens the builder, where you make an Overhype: a picture with the fact's words on it. First pick your picture. An AI Image shows you, a friend or your pet acting out the fact, and uses Hypium. Your own photo is free. Then add the words and share it. See Overhypes and Making memes for each way."
   },
   {
     "doc": "facts",
     "section": "how-do-reactions-work",
     "sectionTitle": "How do reactions work?",
-    "text": "How do reactions work? Tap an emoji to react, and tap it again to take it back. You can pick as many of the five as you feel about a fact, meme or comment; each count shows how many people chose that emoji. Your own reactions are marked. The small thumbs-down, Not for me , stands alone: choosing it clears your other reactions on that item, and choosing any of the others clears it. It is never added to the visible counts. You need to be signed in to react."
+    "text": "How do reactions work? Tap an emoji to react, and tap it again to take it back. You can pick as many of the five as you feel about a fact, Overhype or comment; each count shows how many people chose that emoji. Your own reactions are marked. The small thumbs-down, Not for me , stands alone: choosing it clears your other reactions on that item, and choosing any of the others clears it. It is never added to the visible counts. You need to be signed in to react."
   },
   {
     "doc": "facts",
@@ -176,19 +176,19 @@ export const MEMBER_HELP_SEARCH_INDEX: MemberHelpSearchEntry[] = [
     "doc": "facts",
     "section": "what-are-the-community-and-mine-tabs",
     "sectionTitle": "What are the Community and Mine tabs?",
-    "text": "What are the Community and Mine tabs? Community shows memes other people made from this fact. Mine shows the memes you made; a Private label marks a private one. Sort either list by Top or Newest . Your memes are public unless you make them private. Making a meme private is part of Legendary ."
+    "text": "What are the Community and Mine tabs? Community shows Overhypes other people made from this fact. Mine shows the ones you made; a Private label marks a private one. Sort either list by Top or Newest . Your Overhypes are public unless you make them private. Making an Overhype private is part of Legendary ."
   },
   {
     "doc": "making-memes",
     "section": "making-memes",
     "sectionTitle": "Making memes",
-    "text": "Making memes The meme builder puts a fact over a picture to make a meme you can share. Every meme also gets its own page, with its own link."
+    "text": "Making memes The builder puts a fact over a picture to make an Overhype you can share. Every Overhype also gets its own page, with its own link."
   },
   {
     "doc": "making-memes",
-    "section": "how-do-i-make-a-meme",
-    "sectionTitle": "How do I make a meme?",
-    "text": "How do I make a meme? Open a fact and tap Make a meme . The preview and the make button stay in view while the choices scroll between them, and when the button can't be pressed, the line above it says why. Pick a picture, check the preview, and choose Make my Overhype . It opens on its own page, and if it's public, ready to share. For the picture, the Photos tab uses one of your photos or uploads a new one. The AI Images tab uses an AI Image you made of this fact. You need to be signed in to use your own photo."
+    "section": "how-do-i-use-my-own-photo",
+    "sectionTitle": "How do I use my own photo?",
+    "text": "How do I use my own photo? Open a fact, tap Overhype me and choose My own photo , which is free. The preview and the make button stay in view while the choices scroll between them, and when the button can't be pressed, the line above it says why. Pick or upload a photo, check the preview, and choose Make my Overhype . It opens on its own page, and if it's public, ready to share. To use an AI Image instead, choose AI Image . If you already have one of this fact, it's there to use again, for free. You need to be signed in to make an Overhype."
   },
   {
     "doc": "making-memes",
@@ -200,13 +200,13 @@ export const MEMBER_HELP_SEARCH_INDEX: MemberHelpSearchEntry[] = [
     "doc": "making-memes",
     "section": "how-do-i-change-how-the-text-looks",
     "sectionTitle": "How do I change how the text looks?",
-    "text": "How do I change how the text looks? Open Adjust the text to choose where the fact splits between the top and bottom captions, change the text size, and move each caption up or down. Advanced options changes the text color, outline, effect and capitals. Layout sets the meme's shape: Horizontal , Square or Vertical , with an example of each. Your picture fills the shape you choose. If any edges are cropped, drag the picture in the preview, or press the arrows under it, to choose what shows. The line under the preview is there only when there is something to move."
+    "text": "How do I change how the text looks? Open Adjust the text to choose where the fact splits between the top and bottom captions, change the text size, and move each caption up or down. Advanced options changes the text color, outline, effect and capitals. Layout sets the Overhype's shape: Horizontal , Square or Vertical , with an example of each. Your picture fills the shape you choose. If any edges are cropped, drag the picture in the preview, or press the arrows under it, to choose what shows. The line under the preview is there only when there is something to move."
   },
   {
     "doc": "making-memes",
     "section": "what-if-i-leave-before-i-save-it",
     "sectionTitle": "What if I leave before I save it?",
-    "text": "What if I leave before I save it? The X at the top takes you back to the fact. Your choices are kept for a day, in this browser. Come back to the same fact and your meme is as you left it. Signing out removes it."
+    "text": "What if I leave before I save it? The X at the top takes you back to the fact. Your choices are kept for a day, in this browser. Come back to the same fact and everything is as you left it. Signing out removes it."
   },
   {
     "doc": "making-memes",
@@ -236,7 +236,7 @@ export const MEMBER_HELP_SEARCH_INDEX: MemberHelpSearchEntry[] = [
     "doc": "overhypes",
     "section": "how-do-i-make-an-overhype",
     "sectionTitle": "How do I make an Overhype?",
-    "text": "How do I make an Overhype? Open a fact and tap Overhype me . Choose who's in it and a photo, pick how the fact is pictured, then tap Make it . When your AI Image is drawn, it opens with the fact's words already on it. Change anything you like, then tap Make my Overhype . Your Overhype opens on its own page, ready to share. You need to be signed in with a verified email. The steps, in order: Who are we Overhyping? : Me or Someone Else , and a clear photo of their face, at least 512 pixels on its shorter side. My photos shows only photos we can use: one clear face or pet, at least that size. The rest stay in your library, and you can still put a fact's words on them yourself. Fact Visual Interpretations : how the fact is pictured. Stylize it : a realistic photo look or a drawn style. The drawn styles come with Legendary. Your free Overhype, the one your free Hy pays for, can use any of them. Layout : Horizontal , Square or Vertical . The AI draws your picture in that shape, your Overhype starts in it too, and an example of each is shown. Watermark : whether the AI Image carries the Overhype.me watermark. Make it : check the cost and start. The button stays at the bottom of the screen and shows the cost. When it can't be pressed, the line above it says why. If AI can't draw a fact yet, the page says so and offers your own photo instead. If you leave before you add the words, your AI Image waits in your Library. Open it and choose Turn this into a meme to finish: that costs no more Hy."
+    "text": "How do I make an Overhype? Open a fact and tap Overhype me . It starts on an AI Image, with an example of the fact; for a free one made from your own photo, see Making memes . Choose who's in it and a photo, pick how the fact is pictured, then tap Make it . When your AI Image is drawn, it opens with the fact's words already on it. Change anything you like, then tap Make my Overhype . Your Overhype opens on its own page, ready to share. You need to be signed in with a verified email. The steps, in order: Who are we Overhyping? : Me or Someone Else , and a clear photo of their face, at least 512 pixels on its shorter side. My photos shows only photos we can use: one clear face or pet, at least that size. The rest stay in your library, and you can still put a fact's words on them yourself. Fact Visual Interpretations : how the fact is pictured. Stylize it : a realistic photo look or a drawn style. The drawn styles come with Legendary. Your free Overhype, the one your free Hy pays for, can use any of them. Layout : Horizontal , Square or Vertical . The AI draws your picture in that shape, your Overhype starts in it too, and an example of each is shown. Watermark : whether the AI Image carries the Overhype.me watermark. Make it : check the cost and start. The button stays at the bottom of the screen and shows the cost. When it can't be pressed, the line above it says why. If AI can't draw a fact yet, the builder says so and starts on your own photo instead. If you leave before you add the words, your AI Image waits in your Library. Open it and choose Turn this into a meme to finish: that costs no more Hy."
   },
   {
     "doc": "overhypes",

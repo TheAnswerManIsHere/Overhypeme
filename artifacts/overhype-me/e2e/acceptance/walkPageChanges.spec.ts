@@ -126,29 +126,29 @@ const NEEDS = /at least 512 pixels/i;
 
 // ── W7: one meme button on a fact's page ─────────────────────────────
 
-test("a fact's page offers Make a meme once, under the fact, and nothing after the gallery repeats it", async ({ page }) => {
+test("a fact's page offers Overhype me once, under the fact, and nothing after the gallery repeats it", async ({ page }) => {
   await stubPublicFacts(page, { facts: [LIST[0]!], memes: { 9601: [memeItem({ id: 96011, factId: 9601, permalinkSlug: "walk-meme" })] }, images: ["/api/memes/walk-meme/image"] });
   await seedIdentity(page);
   for (const screen of [PHONE, COMPUTER]) {
     await page.setViewportSize(screen);
     await page.goto("/facts/9601");
-    await expect(page.getByRole("button", { name: /^make a meme$/i })).toBeVisible();
-    await expect(page.getByRole("heading", { name: "Memes from this fact" })).toBeVisible();
+    await expect(page.getByRole("button", { name: /^overhype me$/i })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Overhypes of this fact" })).toBeVisible();
     await expect(page.getByText(/comments \(0\)/i)).toBeVisible();
     await obligation("PI-1", async () => {
-      await expect(page.getByRole("button", { name: /make a meme/i })).toHaveCount(1);
+      await expect(page.getByRole("button", { name: /overhype me|make a meme|make an overhype/i })).toHaveCount(1);
     });
   }
 });
 
-test("the Mine tab with no memes of yours offers its own Make a meme of this", async ({ page }) => {
+test("the Mine tab with none of yours offers its own Make an Overhype of this", async ({ page }) => {
   await signIn(page);
   await stubPublicFacts(page, { facts: [LIST[0]!] });
   await page.goto("/facts/9601");
   await page.getByRole("button", { name: /^mine/i }).click();
   await obligation("MNC-1", async () => {
-    await page.getByRole("button", { name: /make a meme of this/i }).first().click();
-    await expect(page).toHaveURL(/\/facts\/9601\/meme$/);
+    await page.getByRole("button", { name: /make an overhype of this/i }).first().click();
+    await expect(page).toHaveURL(/\/facts\/9601\/overhype$/);
   });
 });
 
@@ -532,6 +532,6 @@ test("a fact quoted beside your own comment in Submissions stays a quotation", a
     await expect(page.getByText("Can confirm, I was the moon.")).toBeVisible();
     await expect(page.getByText("Pat parallel parked the moon.")).toBeVisible();
     await expect(page.getByTestId("hero-fact-card")).toHaveCount(0);
-    await expect(page.getByRole("button", { name: /^make a meme$/i })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: /^(make a meme|overhype me)$/i })).toHaveCount(0);
   });
 });

@@ -70,7 +70,7 @@ interface Props {
   /**
    * `feed` renders the compact inline variant used when a fact card opens its comments
    * and on the hero (3-comment limit, "View all" link, optimistic adds,
-   * footer CTAs to make a meme / open the fact page).
+   * footer CTAs to make an Overhype / open the fact page).
    *
    * `detail` renders the full-page variant used on FactDetail (50-comment
    * limit, no "View all" link, full comment cards, no footer CTAs because
@@ -520,10 +520,10 @@ export function FactComments({
 
           <PausedWhenReadOnly className="w-full">
           <button
-            onClick={() => setLocation(makingHref({ kind: "meme", factId: fact.id, signedIn }))}
+            onClick={() => setLocation(makingHref({ kind: "overhype", factId: fact.id, signedIn }))}
             className="w-full h-11 bg-primary text-white rounded-xl font-display font-bold text-sm tracking-widest uppercase flex items-center justify-center gap-2 hover:opacity-90 transition-opacity shadow-[0_4px_16px_rgba(255,101,0,0.25)]"
           >
-            <Flame className="w-4 h-4" /> Make a meme of this
+            <Flame className="w-4 h-4" /> Make an Overhype of this
           </button>
           </PausedWhenReadOnly>
 

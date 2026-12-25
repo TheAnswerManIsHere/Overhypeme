@@ -175,7 +175,7 @@ test("on a shared fact, once the visitor has given a name, share opens the share
   await expect(page.getByText(/Your Name out-paced the rain/i).filter({ visible: true }).first()).toBeVisible();
   await expectNoSheet(page);
   await expect(page.getByTestId("make-it-about-you")).toHaveCount(0);
-  await page.getByLabel("Sort memes").selectOption("new");
+  await page.getByLabel("Sort Overhypes").selectOption("new");
   await expect(sheet(page)).toBeVisible();
   await saveIdentity(page, "Raena");
   await expect(page.getByText(/Raena out-paced the rain/i).filter({ visible: true }).first()).toBeVisible();
@@ -222,7 +222,7 @@ test("a cold fact page never shows its fact before sign-in is known, then shows 
   releaseAuth();
   await expect(page.getByText(/Your Name raced the dawn/i).filter({ visible: true }).first()).toBeVisible();
   await expectNoSheet(page);
-  await expect(page.getByRole("heading", { name: "Memes from this fact" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Overhypes of this fact" })).toBeVisible();
 });
 
 test("closing the ask lets the tab browse as Your Name, saves nothing, lasts a reload, and leaves sign-up's name empty (#1557)", async ({ page }) => {

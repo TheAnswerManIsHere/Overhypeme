@@ -433,6 +433,8 @@ export function deleteOverhype(aiImageId: number): Promise<void> {
 export interface FinishedPicture {
   id: number;
   storagePath: string;
+  /** Its own page's address (`/o/<slug>`). */
+  slug: string;
 }
 
 /** A page of the member's finished pictures of one fact, newest first. */

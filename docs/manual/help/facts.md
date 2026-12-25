@@ -1,7 +1,7 @@
 <!-- support-category: content -->
 # A fact's page
 
-A fact's page shows one fact with the name you chose, the memes people made from it, and its comments. From here you can react, share it, or make something of your own.
+A fact's page shows one fact with the name you chose, the Overhypes people made from it, and its comments. From here you can react, share it, or make something of your own.
 
 ## How do I make a fact about someone else?
 
@@ -11,15 +11,15 @@ To read facts about someone else yourself, use the name tag at the top of the pa
 
 Changing the name only changes how facts look to you. Nobody else sees the name you typed.
 
-## What's the difference between Overhype me and Make a meme?
+## What does Overhype me do?
 
-**Overhype me** draws a picture of you, a friend or your pet acting out the fact, and uses Hypium. **Make a meme** puts the fact as a caption over your own photo or an AI Image you already made.
+**Overhype me** opens the builder, where you make an Overhype: a picture with the fact's words on it. First pick your picture. An AI Image shows you, a friend or your pet acting out the fact, and uses Hypium. Your own photo is free. Then add the words and share it.
 
-See [Overhypes](overhypes.md) and [Making memes](making-memes.md) for each step.
+See [Overhypes](overhypes.md) and [Making memes](making-memes.md) for each way.
 
 ## How do reactions work?
 
-Tap an emoji to react, and tap it again to take it back. You can pick as many of the five as you feel about a fact, meme or comment; each count shows how many people chose that emoji. Your own reactions are marked. The small thumbs-down, **Not for me**, stands alone: choosing it clears your other reactions on that item, and choosing any of the others clears it. It is never added to the visible counts.
+Tap an emoji to react, and tap it again to take it back. You can pick as many of the five as you feel about a fact, Overhype or comment; each count shows how many people chose that emoji. Your own reactions are marked. The small thumbs-down, **Not for me**, stands alone: choosing it clears your other reactions on that item, and choosing any of the others clears it. It is never added to the visible counts.
 
 You need to be signed in to react.
 
@@ -37,6 +37,6 @@ You can delete your own comment at any time. Deleting removes it for everyone an
 
 ## What are the Community and Mine tabs?
 
-**Community** shows memes other people made from this fact. **Mine** shows the memes you made; a **Private** label marks a private one. Sort either list by **Top** or **Newest**.
+**Community** shows Overhypes other people made from this fact. **Mine** shows the ones you made; a **Private** label marks a private one. Sort either list by **Top** or **Newest**.
 
-Your memes are public unless you make them private. Making a meme private is part of [Legendary](hypium-and-membership.md#what-does-legendary-give-me).
+Your Overhypes are public unless you make them private. Making an Overhype private is part of [Legendary](hypium-and-membership.md#what-does-legendary-give-me).

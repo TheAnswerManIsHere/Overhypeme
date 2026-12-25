@@ -154,7 +154,7 @@ test.describe("Meme builder on wide screens (Issue #850)", () => {
     const colour = page.getByRole("button", { name: /^Text color / }).nth(2);
     await colour.click();
     // The member's photo picker (a builder is for members, Issue #1731, version 3).
-    const parts = await Promise.all([page.locator('[data-testid^="picker-tab-"]').first(), page.getByTestId("advanced-options-trigger"), page.getByTestId("caption-who-me")].map((l) => l.elementHandle()));
+    const parts = await Promise.all([page.getByTestId("picture-source-photo"), page.getByTestId("advanced-options-trigger"), page.getByTestId("caption-who-me")].map((l) => l.elementHandle()));
 
     for (const [turned, layout] of [[SIDEWAYS, "wide"], [UPRIGHT, "stacked"]] as const) {
       await page.setViewportSize(turned);
@@ -176,7 +176,8 @@ test.describe("Meme builder on wide screens (Issue #850)", () => {
     await expect(page.getByTestId("hero-fact-card").first()).toBeVisible();
     const before = await held();
     expect(before, "nothing of the builder's on another page").toEqual(["auto", "auto", false]);
-    await page.getByTestId("fact-make-meme").click();
+    await page.getByTestId("fact-overhype-me").click();
+    await page.getByTestId("picture-source-photo").click();
     await expect(page.getByRole("button", { name: "Make my Overhype" })).toBeVisible();
     // Every part of the hold, so none can be on the fact's page already and pass unnoticed.
     const inside = await held();

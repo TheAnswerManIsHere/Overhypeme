@@ -4,7 +4,7 @@
   "digests": [
     "f6a2d6a79b78581f8df7047db59acd7710ae1d8d63c3fe85320ecacb737b88b2"
   ],
-  "builtThrough": 1,
+  "builtThrough": 2,
   "helpers": [
     "artifacts/overhype-me/e2e/acceptance/aiSpendKit.ts",
     "artifacts/overhype-me/e2e/acceptance/oneBuilderKit.ts",
@@ -57,7 +57,7 @@
     },
     "PI-5": {
       "increment": 2,
-      "state": "pending",
+      "state": "required",
       "tests": [
         {
           "file": "artifacts/overhype-me/e2e/acceptance/oneBuilder.spec.ts",
@@ -67,7 +67,7 @@
     },
     "PI-6": {
       "increment": 2,
-      "state": "pending",
+      "state": "required",
       "tests": [
         {
           "file": "artifacts/overhype-me/e2e/acceptance/oneBuilder.spec.ts",
@@ -77,7 +77,7 @@
     },
     "PI-7": {
       "increment": 2,
-      "state": "pending",
+      "state": "required",
       "tests": [
         {
           "file": "artifacts/overhype-me/e2e/acceptance/oneBuilder.spec.ts",
@@ -137,7 +137,7 @@
     },
     "PI-13": {
       "increment": 2,
-      "state": "pending",
+      "state": "required",
       "tests": [
         {
           "file": "artifacts/overhype-me/e2e/acceptance/oneBuilder.spec.ts",

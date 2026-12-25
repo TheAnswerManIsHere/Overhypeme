@@ -12,7 +12,7 @@ let answer: (r: Response) => void;
 const press = () => {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const hook = renderHook(() => useMake(7, null), { wrapper: ({ children }: { children: ReactNode }) => <QueryClientProvider client={client}>{children}</QueryClientProvider> });
-  act(() => hook.result.current.make("overhype"));
+  act(() => hook.result.current.make());
   return hook;
 };
 const fact = (canOverhype: boolean) => new Response(JSON.stringify({ id: 7, canOverhype }), { headers: { "content-type": "application/json" } });
@@ -25,7 +25,7 @@ beforeEach(() => {
 
 it.each([
   ["can be drawn: Create account", () => fact(true), "/signup"],
-  ["has nothing to draw: its own page, which offers a meme", () => fact(false), "/facts/7/overhype"],
+  ["has nothing to draw: its own page, which offers their own photo", () => fact(false), "/facts/7/overhype"],
   ["cannot be read: the page decides", () => new Response("{}", { status: 500 }), "/facts/7/overhype"],
 ])("a fact that %s", async (_what, reply, to) => {
   const { result } = press();

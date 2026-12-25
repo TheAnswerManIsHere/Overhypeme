@@ -203,11 +203,12 @@ describe("deleteConfirmCopy", () => {
   it("names the thing, promises the window, and adds only what is true of the kind", () => {
     const meme = deleteConfirmCopy("meme");
     expect(meme.title).toBe("Delete this meme?");
+    expect(deleteConfirmCopy("meme", { noun: "Overhype" }).title).toBe("Delete this Overhype?");
     expect(meme.restore).toBe("You can restore it from Recently deleted in your Library for 30 days.");
     expect(meme.extra.join(" ")).toMatch(/up to a day/);
     expect(meme.extra.join(" ")).not.toMatch(/\bHy\b|Hypium/);
     expect(deleteConfirmCopy("overhype").extra).toContain("Its Hypium is not returned.");
     expect(deleteConfirmCopy("photo").extra.join(" ")).not.toMatch(/\bHy\b|Hypium|up to a day|leaves Overhype/);
-    expect(deleteConfirmCopy("photo", 14).restore).toContain("14 days");
+    expect(deleteConfirmCopy("photo", { windowDays: 14 }).restore).toContain("14 days");
   });
 });
