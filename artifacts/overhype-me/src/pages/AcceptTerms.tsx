@@ -66,7 +66,7 @@ export default function AcceptTerms() {
   return (
     <AccountStateShell title="Our Terms">
       <p className="text-sm text-muted-foreground" data-testid="accept-terms-why">
-        Before you post, vote or make memes, please agree to our current Terms of Service and confirm you've read our
+        Before you post, vote or make Overhypes, please agree to our current Terms of Service and confirm you've read our
         Privacy Policy. We ask once, and again only if either one changes.
       </p>
       <p className="text-sm">

@@ -236,11 +236,11 @@ async function main() {
   const snap35 = clone(snap36);
   removeTable(snap35, 'oauth_pending_states');
 
-  // ── 0035 → 0034: undo 0035 (create reactions; add heart_count to memes/comments) ──
+  // ── 0035 → 0034: undo 0035 (create reactions; add heart_count to overhypes/comments) ──
   const snap34 = clone(snap35);
   removeTable(snap34, 'reactions');
-  removeColumn(snap34, 'memes', 'heart_count');
-  removeIndex(snap34, 'memes', 'IDX_memes_heart_count');
+  removeColumn(snap34, 'overhypes', 'heart_count');
+  removeIndex(snap34, 'overhypes', 'IDX_overhypes_heart_count');
   removeColumn(snap34, 'comments', 'heart_count');
 
   // ── 0034 → 0033: undo 0034 (add source to affiliate_clicks) ─────────────
@@ -369,17 +369,17 @@ async function main() {
   removeIndex(snap06, 'upload_image_metadata', 'IDX_uim_user_id');
   removeColumn(snap06, 'upload_image_metadata', 'user_id');
 
-  // ── 0006 → 0005: undo 0006 (add 4 memes cols; create upload_image_metadata) ──
+  // ── 0006 → 0005: undo 0006 (add 4 Overhypes cols; create upload_image_metadata) ──
   const snap05 = clone(snap06);
-  removeColumn(snap05, 'memes', 'is_low_res');
-  removeColumn(snap05, 'memes', 'original_width');
-  removeColumn(snap05, 'memes', 'original_height');
-  removeColumn(snap05, 'memes', 'upload_file_size_bytes');
+  removeColumn(snap05, 'overhypes', 'is_low_res');
+  removeColumn(snap05, 'overhypes', 'original_width');
+  removeColumn(snap05, 'overhypes', 'original_height');
+  removeColumn(snap05, 'overhypes', 'upload_file_size_bytes');
   removeTable(snap05, 'upload_image_metadata');
 
-  // ── 0005 → 0004b: undo 0005 (add is_public to memes) ────────────────────
+  // ── 0005 → 0004b: undo 0005 (add is_public to Overhypes) ────────────────────
   const snap04b = clone(snap05);
-  removeColumn(snap04b, 'memes', 'is_public');
+  removeColumn(snap04b, 'overhypes', 'is_public');
 
   // ── 0004b → 0004: undo 0004b (add pexels_images to facts; create user_fact_preferences) ──
   const snap04 = clone(snap04b);
@@ -390,9 +390,9 @@ async function main() {
   const snap03 = clone(snap04);
   replaceEnumValues(snap03, 'affiliate_destination', ['zazzle', 'cafepress']);
 
-  // ── 0003 → 0002: undo 0003 (add image_source to memes) ──────────────────
+  // ── 0003 → 0002: undo 0003 (add image_source to Overhypes) ──────────────────
   const snap02 = clone(snap03);
-  removeColumn(snap02, 'memes', 'image_source');
+  removeColumn(snap02, 'overhypes', 'image_source');
 
   // ── 0002 → 0001b: undo 0002 (ADD VALUE 'comment_approved','comment_rejected') ──
   const snap01b = clone(snap02);

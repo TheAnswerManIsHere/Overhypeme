@@ -77,14 +77,14 @@ describe("signing out", () => {
     const { clearWriting } = await import("@/lib/writing");
     const { clearMakingDrafts, saveDraft } = await import("@/lib/makingDrafts");
     const page = await openForm("typed just now");
-    const meme = saveDraft("meme", "a", "1", null, "a meme");
+    const overhype = saveDraft("overhype", "a", "1", null, "an Overhype");
     stopKeeping(); clearWriting(); clearMakingDrafts();
     act(() => { vi.advanceTimersByTime(5_000); });
     window.dispatchEvent(new Event("pagehide"));
     page.unmount();
-    saveDraft("meme", "a", "1", meme, "a late change");
+    saveDraft("overhype", "a", "1", overhype, "a late change");
     saveDraft("ai-image", "a", "1", null, "another");
-    expect(JSON.stringify([{ ...localStorage }, { ...sessionStorage }])).not.toMatch(/typed|meme|late|another/);
+    expect(JSON.stringify([{ ...localStorage }, { ...sessionStorage }])).not.toMatch(/typed|Overhype|late|another/);
   });
 
   it("is told to the other tabs, once each; a tab opened since, or one that has acted on it, does nothing", async () => {

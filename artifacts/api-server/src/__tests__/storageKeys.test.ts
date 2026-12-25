@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import {
   hashPrefix,
   aiBackgroundKey,
-  memeKey,
+  overhypeKey,
   uploadKey,
   filenameFromKey,
 } from "../lib/storageKeys.js";
@@ -45,13 +45,13 @@ describe("aiBackgroundKey", () => {
   });
 });
 
-describe("memeKey", () => {
-  it("formats memes/<hash2>/<slug>.jpg by default", () => {
-    assert.equal(memeKey("my-slug"), "memes/5f/my-slug.jpg");
+describe("overhypeKey", () => {
+  it("formats overhypes/<hash2>/<slug>.jpg by default", () => {
+    assert.equal(overhypeKey("my-slug"), "overhypes/5f/my-slug.jpg");
   });
 
   it("respects a custom extension", () => {
-    assert.equal(memeKey("my-slug", "png"), "memes/67/my-slug.png");
+    assert.equal(overhypeKey("my-slug", "png"), "overhypes/67/my-slug.png");
   });
 });
 

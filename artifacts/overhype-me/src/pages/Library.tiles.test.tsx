@@ -1,5 +1,5 @@
 /**
- * What the Library passes to each kind of tile (Phase 17, increments 4, 5 and 5b): a member's memes, Overhypes and
+ * What the Library passes to each kind of tile (Phase 17, increments 4, 5 and 5b): a member's Overhypes, AI Images and
  * photos, each with its own labels, controls and counts; an Overhype whose fact is off the site is its owner's alone; a
  * refused photo's offer. These were read off the capture set (`e2e/capture`) until Issue #1971. The tile itself is
  * `ImageCard.test.tsx`'s; where its labels sit is the browser's (`e2e/capture/tiles.capture.spec.ts`).
@@ -20,8 +20,8 @@ vi.mock("@/components/layout/Layout", () => ({ Layout: ({ children }: { children
 vi.mock("@/components/library/SubmissionsPanel", () => ({ SubmissionsPanel: () => null, submissionTotal: () => null, useSubmissionCounts: () => ({ data: undefined }) }));
 vi.mock("@/hooks/use-toast", () => ({ useToast: () => ({ toast: vi.fn() }) }));
 const refusedUpload = vi.hoisted(() => ({ on: false }));
-vi.mock("@/components/meme-builder/hooks/useUploadModeration", async (orig) => {
-  const real = await orig<typeof import("@/components/meme-builder/hooks/useUploadModeration")>();
+vi.mock("@/components/overhype-builder/hooks/useUploadModeration", async (orig) => {
+  const real = await orig<typeof import("@/components/overhype-builder/hooks/useUploadModeration")>();
   const { failureOf } = await import("@/lib/failure-copy");
   const refusal = { status: "error", error: "limit", failure: failureOf(429, { code: "upload_limit_reached", limit: 20 }), upload: vi.fn(), reset: vi.fn() };
   return { ...real, useUploadModeration: () => (refusedUpload.on ? refusal : real.useUploadModeration()) };
@@ -29,8 +29,8 @@ vi.mock("@/components/meme-builder/hooks/useUploadModeration", async (orig) => {
 
 const NONE = { like: 0, fire: 0, laugh: 0, love: 0, mindblown: 0 };
 const NOW = "2026-12-01T00:00:00Z";
-const meme = (id: number, slug: string, over: object = {}) => ({
-  id, factId: 7, templateId: "t", imageUrl: `/api/memes/${slug}/image`, permalinkSlug: slug, isPublic: true, createdAt: NOW, originalWidth: 1, originalHeight: 1,
+const overhype = (id: number, slug: string, over: object = {}) => ({
+  id, factId: 7, templateId: "t", imageUrl: `/api/overhypes/${slug}/image`, permalinkSlug: slug, isPublic: true, createdAt: NOW, originalWidth: 1, originalHeight: 1,
   uploadFileSizeBytes: 1, madeWithAi: false, reactionCounts: NONE, reactionTotal: 0, viewerReactions: [], viewerOwns: true, ...over,
 });
 const aiImage = (id: number, slug: string, over: object = {}) => ({
@@ -40,7 +40,7 @@ const aiImage = (id: number, slug: string, over: object = {}) => ({
 const upload = (name: string, over: object = {}) => ({ objectPath: `/objects/uploads/${name}.jpg`, width: 900, height: 900, isLowRes: false, fileSizeBytes: 1, createdAt: NOW, isProfile: false, ...over });
 
 const sent: string[] = [];
-let lists: { memes?: unknown[]; images?: unknown[]; uploads?: unknown[]; pictures?: unknown[] } = {};
+let lists: { overhypes?: unknown[]; images?: unknown[]; uploads?: unknown[]; pictures?: unknown[] } = {};
 function open(tab: string) {
   render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
@@ -60,29 +60,29 @@ beforeEach(() => {
   vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} });
   vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
     if (init?.method) sent.push(`${init.method} ${url}`);
-    return new Response(JSON.stringify({ items: [], memes: [], images: [], uploads: [], pictures: [], ...lists, nextCursor: null }));
+    return new Response(JSON.stringify({ items: [], overhypes: [], images: [], uploads: [], pictures: [], ...lists, nextCursor: null }));
   }));
 });
 afterEach(() => { lists = {}; vi.unstubAllGlobals(); });
 
-it("My Memes: each opens its page, and all but a private one can be shared; Private, Made with AI and counts only on the ones they are true of; Delete deletes that one", async () => {
-  lists = { memes: [
-    meme(1, "public", { reactionCounts: { ...NONE, fire: 2 }, reactionTotal: 2 }), meme(2, "private", { isPublic: false }), meme(3, "ai", { madeWithAi: true }),
+it("My Overhypes: each opens its page, and all but a private one can be shared; Private, Made with AI and counts only on the ones they are true of; Delete deletes that one", async () => {
+  lists = { overhypes: [
+    overhype(1, "public", { reactionCounts: { ...NONE, fire: 2 }, reactionTotal: 2 }), overhype(2, "private", { isPublic: false }), overhype(3, "ai", { madeWithAi: true }),
   ] };
-  open("memes");
-  const tiles = await screen.findAllByTestId("owner-tile-meme");
-  expect(tiles.map((t) => within(t).getByRole("link").getAttribute("href"))).toEqual(["/m/public", "/m/private", "/m/ai"]);
+  open("overhypes");
+  const tiles = await screen.findAllByTestId("owner-tile-overhype");
+  expect(tiles.map((t) => within(t).getByRole("link").getAttribute("href"))).toEqual(["/o/public", "/o/private", "/o/ai"]);
   const having = (id: string) => tiles.map((t) => within(t).queryAllByTestId(id).length);
-  expect(having("tile-share"), "a private meme offers no Share (PLAN_SHARING.md, PI-4)").toEqual([1, 0, 1]);
+  expect(having("tile-share"), "a private Overhype offers no Share (PLAN_SHARING.md, PI-4)").toEqual([1, 0, 1]);
   expect(having("tile-private")).toEqual([0, 1, 0]);
   expect(having("made-with-ai")).toEqual([0, 0, 1]);
   expect(having("library-own-counts"), "counts only where there are some (Q38: 1)").toEqual([1, 0, 0]);
   expect(menuOf(tiles[0]!)).toEqual(["Share", "Download", "Make private Legendary", "Details", "Delete"]);
   fireEvent.click(screen.getByTestId("tile-menu-delete"));
   const confirm = screen.getByTestId("delete-confirm");
-  expect(confirm.textContent).toContain("Delete this meme?");
+  expect(confirm.textContent).toContain("Delete this Overhype?");
   fireEvent.click(within(confirm).getByRole("button", { name: /^delete/i }));
-  await waitFor(() => expect(sent).toContain("DELETE /api/memes/public"));
+  await waitFor(() => expect(sent).toContain("DELETE /api/overhypes/public"));
 });
 
 it("My AI Images: AI is said once for the tab; a private one says so; one still drawing and one that failed open their progress", async () => {

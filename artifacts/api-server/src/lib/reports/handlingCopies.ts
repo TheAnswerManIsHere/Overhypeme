@@ -11,10 +11,10 @@
 import { randomUUID } from "node:crypto";
 import { and, eq, isNull, sql } from "drizzle-orm";
 import { db } from "@workspace/db";
-import { contentReportsTable, handlingCopiesTable, memesTable, preservationClaimsTable, type ContentReport, type PreservationClaim } from "@workspace/db/schema";
+import { contentReportsTable, handlingCopiesTable, overhypesTable, preservationClaimsTable, type ContentReport, type PreservationClaim } from "@workspace/db/schema";
 import { ObjectNotFoundError, ObjectStorageService } from "../objectStorage";
 import { childSafetyHoldsTargetSql } from "./preservation";
-import { renderStoredMeme } from "../memeBake";
+import { renderStoredOverhype } from "../overhypeBake";
 import { logger } from "../logger";
 
 export type CopyOutcome = "made" | "already" | "pending" | "not_needed";
@@ -91,11 +91,11 @@ export async function makeHandlingCopy(claimId: number, storage = new ObjectStor
         });
         copies.push({ objectPath, contentType: stored.contentType, sourcePath: path });
       }
-      // A recipe meme never baked has no file: render it from its recipe.
-      if (!failed && copies.length === 0 && claim.targetKind === "meme") {
-        const [meme] = await db.select().from(memesTable).where(eq(memesTable.id, Number(claim.targetKey))).limit(1);
-        if (meme?.imageSource) {
-          const bytes = await renderStoredMeme(meme);
+      // A recipe Overhype never baked has no file: render it from its recipe.
+      if (!failed && copies.length === 0 && claim.targetKind === "overhype") {
+        const [overhype] = await db.select().from(overhypesTable).where(eq(overhypesTable.id, Number(claim.targetKey))).limit(1);
+        if (overhype?.imageSource) {
+          const bytes = await renderStoredOverhype(overhype);
           const objectPath = await storage.uploadRestrictedObjectBuffer({ subPath: handlingSubPath("jpg"), buffer: bytes, contentType: "image/jpeg" });
           copies.push({ objectPath, contentType: "image/jpeg" });
         }
@@ -126,8 +126,8 @@ export async function makeHandlingCopy(claimId: number, storage = new ObjectStor
     const paths = claim.material.objectPaths ?? [];
     // Every file the claim names is verifiably gone (destroyed before the
     // claim could protect it): recorded as unavailable, not retried forever.
-    // A meme with a recipe is not gone while its row is there.
-    const gone = paths.length > 0 && missing === paths.length && !(claim.targetKind === "meme" && (await memeHasRecipe(claim.targetKey)));
+    // An Overhype with a recipe is not gone while its row is there.
+    const gone = paths.length > 0 && missing === paths.length && !(claim.targetKind === "overhype" && (await overhypeHasRecipe(claim.targetKey)));
     await db.update(preservationClaimsTable)
       .set(gone ? { unavailableAt: new Date(), lastError: "its files were already gone" } : { lastError: "nothing could be copied yet" })
       .where(eq(preservationClaimsTable.id, claimId));
@@ -167,8 +167,8 @@ async function publishCopies(claim: PreservationClaim, copies: Array<{ objectPat
   });
 }
 
-async function memeHasRecipe(key: string): Promise<boolean> {
-  const [m] = await db.select({ s: memesTable.imageSource }).from(memesTable).where(eq(memesTable.id, Number(key))).limit(1);
+async function overhypeHasRecipe(key: string): Promise<boolean> {
+  const [m] = await db.select({ s: overhypesTable.imageSource }).from(overhypesTable).where(eq(overhypesTable.id, Number(key))).limit(1);
   return !!m?.s;
 }
 

@@ -15,7 +15,7 @@
  */
 import { type BrowserContext, type Locator, type Page, type Route } from "@playwright/test";
 import { expect, obligation, test } from "./fixture";
-import { factDetail, factSummary, json, memeDetail, stubPublicFacts } from "../helpers/apiStubs";
+import { factDetail, factSummary, json, overhypeDetail, stubPublicFacts } from "../helpers/apiStubs";
 import { boxOf } from "../helpers/box";
 
 const PHONE = { width: 390, height: 844 };
@@ -35,7 +35,7 @@ const FACTS = [
   { id: 8103, text: "Clocks ask {NAME} what time it is." },
 ];
 const TOTAL = 412;
-const REASON_MEME = "To make your own meme, you'll need to create an account first.";
+const REASON_OVERHYPE = "To make your own Overhype, you'll need to create an account first.";
 const REASON_AI_IMAGE = "To create an Overhype, you'll need to create an account first.";
 
 test.use({ viewport: PHONE, hasTouch: true, isMobile: true });
@@ -831,8 +831,8 @@ test("a shared fact, meme or Overhype shows first, Pricing never asks, and an or
   await answer(page);
   await stubPublicFacts(page, {
     facts: FACTS.map((f) => factDetail(f)),
-    memeDetails: [memeDetail({ id: 8111, factId: 8101, permalinkSlug: "acceptance-shared", factText: "Alex taught his shadow to fetch." })],
-    images: ["/api/memes/acceptance-shared/image", "/api/ai-images/acceptshared/image"],
+    overhypeDetails: [overhypeDetail({ id: 8111, factId: 8101, permalinkSlug: "acceptance-shared", factText: "Alex taught his shadow to fetch." })],
+    images: ["/api/overhypes/acceptance-shared/image", "/api/ai-images/acceptshared/image"],
   });
   await page.route(/\/api\/ai-images\/acceptshared$/, (route) => json(route, {
     slug: "acceptshared", factId: 8101, factText: "Rex taught his shadow to fetch.", imageUrl: "/api/ai-images/acceptshared/image",
@@ -842,7 +842,7 @@ test("a shared fact, meme or Overhype shows first, Pricing never asks, and an or
   await page.goto("/facts/8101");
   await expect(page.getByText(/Your Name taught his shadow to fetch/i).filter({ visible: true }).first()).toBeVisible();
   await expectNoAsk(page);
-  for (const path of ["/m/acceptance-shared", "/i/acceptshared"]) {
+  for (const path of ["/o/acceptance-shared", "/i/acceptshared"]) {
     await page.goto(path);
     await expect(page.getByTestId("make-your-own").filter({ visible: true }).first(), path).toBeVisible();
     await expectNoAsk(page);
@@ -907,8 +907,8 @@ test("signed out with no name, every make button ends at Create account, which s
   await answer(page);
   await stubPublicFacts(page, {
     facts: [factDetail({ ...FACTS[0]!, canDrawAiImage: true })],
-    memeDetails: [memeDetail({ id: 8111, factId: 8101, permalinkSlug: "acceptance-make", factText: "Alex taught his shadow to fetch." })],
-    images: ["/api/memes/acceptance-make/image"],
+    overhypeDetails: [overhypeDetail({ id: 8111, factId: 8101, permalinkSlug: "acceptance-make", factText: "Alex taught his shadow to fetch." })],
+    images: ["/api/overhypes/acceptance-make/image"],
   });
   await page.addInitScript(() => {
     const w = window as unknown as { asked: boolean };
@@ -917,7 +917,7 @@ test("signed out with no name, every make button ends at Create account, which s
   });
   const journeys: [string, (p: Page) => Locator, string, string][] = [
     ["/facts/8101", (p) => p.getByRole("button", { name: /overhype me/i }), "/facts/8101/ai-image", REASON_AI_IMAGE],
-    ["/m/acceptance-make", (p) => p.getByRole("link", { name: /make your own/i }), "/facts/8101/meme", REASON_MEME],
+    ["/o/acceptance-make", (p) => p.getByRole("link", { name: /make your own/i }), "/facts/8101/overhype", REASON_OVERHYPE],
   ];
   for (const [from, button, to, reason] of journeys) {
     await page.goto(from);

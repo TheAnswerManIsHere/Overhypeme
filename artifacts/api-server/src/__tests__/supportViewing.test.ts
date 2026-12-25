@@ -21,7 +21,7 @@ import {
   imagePromptAttemptsTable,
   imageProvenanceTable,
   uploadImageMetadataTable,
-  memesTable,
+  overhypesTable,
   sessionsTable,
   userAiImagesTable,
   supportAccessGrantsTable as grants,
@@ -140,7 +140,7 @@ after(async () => {
     await db.delete(viewings).where(inArray(viewings.memberId, users));
     await db.delete(grants).where(inArray(grants.memberId, users));
     await db.delete(imagePromptAttemptsTable).where(inArray(imagePromptAttemptsTable.userId, users));
-    await db.delete(memesTable).where(inArray(memesTable.createdById, users));
+    await db.delete(overhypesTable).where(inArray(overhypesTable.createdById, users));
     await db.delete(userAiImagesTable).where(inArray(userAiImagesTable.userId, users));
     await db.delete(accountDeletionRequestsTable).where(inArray(accountDeletionRequestsTable.userId, users));
     await db.delete(activityFeedTable).where(inArray(activityFeedTable.userId, users));
@@ -334,7 +334,7 @@ async function snapshot(): Promise<Map<string, string>> {
 
 describe("rule 3: an allow-listed read writes nothing about the member", () => {
   it("serves every allow-listed route as the member, against fixtures built to trigger each conditional write, and no row changes", async () => {
-    // A member with no email-choice rows, an unread notification, a handle, a meme and a picture attempt: real ids.
+    // A member with no email-choice rows, an unread notification, a handle, an Overhype and a picture attempt: real ids.
     const { credential, member } = await liveViewing({ member: { handle: `sv${RUN}${n}` } });
     await db.delete(emailListChoicesTable).where(eq(emailListChoicesTable.userId, member));
     await db.insert(activityFeedTable).values({ userId: member, actionType: "fact_approved", message: "unread" } as never);
@@ -344,7 +344,7 @@ describe("rule 3: an allow-listed read writes nothing about the member", () => {
     );
     factIds.push(f.id);
     const slug = `sv-${RUN}-${n}`;
-    await db.insert(memesTable).values({ factId: f.id, createdById: member, templateId: "classic", imageUrl: `/api/memes/${slug}/image`, permalinkSlug: slug, isPublic: true } as never);
+    await db.insert(overhypesTable).values({ factId: f.id, createdById: member, templateId: "classic", imageUrl: `/api/overhypes/${slug}/image`, permalinkSlug: slug, isPublic: true } as never);
     const [att] = await db.insert(imagePromptAttemptsTable).values({
       factId: f.id, userId: member, generationMode: "t2i", subjectRenderMode: "human_subject_i2i", targetEngine: "test",
       sourceImageAnalysis: {}, identityPolicy: {}, renderControls: {}, factEnrichmentSnapshot: {}, archetypeStrategyVersion: "test",
@@ -363,7 +363,7 @@ describe("rule 3: an allow-listed read writes nothing about the member", () => {
     } as never);
     const [{ handle } = { handle: "" }] = await db.select({ handle: usersTable.handle }).from(usersTable).where(eq(usersTable.id, member));
     const fill: Record<string, string> = {
-      ":factId": String(f.id), ":slug": slug, ":handle": String(handle), ":kind": "memes", ":attemptId": String(att!.id),
+      ":factId": String(f.id), ":slug": slug, ":handle": String(handle), ":kind": "overhypes", ":attemptId": String(att!.id),
     };
     const paths = SUPPORT_ALLOW_LIST.map((key) => {
       const [method, path] = key.split(" ") as [string, string];
@@ -372,7 +372,7 @@ describe("rule 3: an allow-listed read writes nothing about the member", () => {
     const before = await snapshot();
     for (const [method, path] of paths) {
       const url = path === "/api/search" ? `${path}?q=help`
-        : path === "/api/memes/ai-user/image" ? `${path}?storagePath=${encodeURIComponent(aiPath)}` : path;
+        : path === "/api/overhypes/ai-user/image" ? `${path}?storagePath=${encodeURIComponent(aiPath)}` : path;
       const res = method === "POST" ? await request(app).post(url).set(H, credential).send({ token: "no-such-token" }) : await request(app).get(url).set(H, credential);
       assert.ok(res.status < 500 && res.status !== 401 && res.status !== 403, `${method} ${url} answered ${res.status} ${JSON.stringify(res.body).slice(0, 200)}`);
     }
@@ -380,16 +380,16 @@ describe("rule 3: an allow-listed read writes nothing about the member", () => {
     const changed = [...after].filter(([t, d]) => before.get(t) !== d).map(([t]) => t);
     assert.deepEqual(changed, [], `tables changed by support reads: ${changed.join(", ")}`);
     // The member's own AI picture passes the ownership check (the file itself is absent here, so 404, never 403).
-    const own = await request(app).get(`/api/memes/ai-user/image?storagePath=${encodeURIComponent(aiPath)}`).set(H, credential);
+    const own = await request(app).get(`/api/overhypes/ai-user/image?storagePath=${encodeURIComponent(aiPath)}`).set(H, credential);
     assert.equal(own.status, 404);
     const stranger = await account();
     const otherPath = `/objects/${PREFIX}${randomUUID()}.png`;
     await db.insert(userAiImagesTable).values({ userId: stranger, factId: f.id, gender: "neutral", storagePath: otherPath, imageType: "member_picture", permalinkSlug: `svb-${RUN}-${n}` } as never);
-    const theirs = await request(app).get(`/api/memes/ai-user/image?storagePath=${encodeURIComponent(otherPath)}`).set(H, credential);
+    const theirs = await request(app).get(`/api/overhypes/ai-user/image?storagePath=${encodeURIComponent(otherPath)}`).set(H, credential);
     assert.equal(theirs.status, 403, "another member's picture is refused");
-    // The member read as themselves: Library's own list names their meme.
-    const memes = await request(app).get("/api/users/me/memes").set(H, credential);
-    assert.ok(JSON.stringify(memes.body).includes(slug));
+    // The member read as themselves: Library's own list names their Overhype.
+    const overhypes = await request(app).get("/api/users/me/overhypes").set(H, credential);
+    assert.ok(JSON.stringify(overhypes.body).includes(slug));
   });
 });
 

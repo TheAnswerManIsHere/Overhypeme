@@ -97,7 +97,7 @@ console.log("  row counts:", JSON.stringify(m.rowCounts));
 console.log("  excluded by predicate:", JSON.stringify(m.excludedByPredicate));
 console.log("  kept fact texts:", m.keptFactTexts, " placeholder fact texts:", m.placeholderFactTexts);
 console.log("  embedding-backfill predicate on the source:", m.embeddingBackfillPredicateCount);
-console.log("  media placeholders:", m.placeholders.length, " legacy meme images:", m.legacyMemeImages.length);
+console.log("  media placeholders:", m.placeholders.length, " legacy Overhype images:", m.legacyMemeImages.length);
 console.log("  predicate outcomes:", JSON.stringify(m.predicateCounts));
 console.log("  checks:", JSON.stringify(m.checks));
 process.exit(0);

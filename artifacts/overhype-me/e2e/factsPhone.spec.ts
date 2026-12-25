@@ -36,14 +36,14 @@ async function stubHeroPictures(page: Page, opts: { shapes?: Record<number, Shap
     await opts.gate;
     return json(route, { pictures: ids.map((id) => ({
       factId: id,
-      ...(id === 9100 ? { imageUrl: "/api/memes/ai-user/image?storagePath=%2Fobjects%2Fmine.png", source: "own", shape: opts.shapes?.[id] ?? "portrait" }
+      ...(id === 9100 ? { imageUrl: "/api/overhypes/ai-user/image?storagePath=%2Fobjects%2Fmine.png", source: "own", shape: opts.shapes?.[id] ?? "portrait" }
         : id === 9101 || opts.shapes?.[id] ? { imageUrl: "/api/member-pictures/examples/1/image", source: "example", shape: opts.shapes?.[id] ?? "portrait" }
         : { imageUrl: null, source: null, shape: null }),
     })) });
   });
   // A small orange square stands in for both pictures.
   const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFBQIAX8jx0gAAAABJRU5ErkJggg==", "base64");
-  await page.route(/\/api\/(memes\/ai-user\/image|member-pictures\/examples\/\d+\/image)/, (route) => route.fulfill({ status: 200, contentType: "image/png", body: png }));
+  await page.route(/\/api\/(overhypes\/ai-user\/image|member-pictures\/examples\/\d+\/image)/, (route) => route.fulfill({ status: 200, contentType: "image/png", body: png }));
 }
 
 /** Back after a week: the strip above the list. Before the page opens. */

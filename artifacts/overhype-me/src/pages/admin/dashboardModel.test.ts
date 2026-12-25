@@ -135,7 +135,7 @@ function numbers(over: Partial<NumbersData> = {}): NumbersData {
   const pair = ok({ current: 1, previous: 0 });
   return {
     windows: { current: { from: "2026-11-26", to: "2026-12-02" }, previous: { from: "2026-11-19", to: "2026-11-25" }, timeZone: "UTC" },
-    newMembers: pair, factsSubmitted: pair, memesMade: pair, shares: pair,
+    newMembers: pair, factsSubmitted: pair, overhypesMade: pair, shares: pair,
     linkOpens: ok({ current: 4, previous: 2 }),
     aiImages: pair,
     payingMembers: ok({ now: 6, joined: 2, cancelled: 0 }),

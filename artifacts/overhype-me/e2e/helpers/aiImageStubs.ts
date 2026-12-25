@@ -24,7 +24,7 @@ export const upload = (objectPath: string) => ({
 export const picture = (status: "drawing" | "done", sent: Record<string, unknown>) => ({
   attemptId: 5, factId: FACT_ID, status, reason: null, creditReturned: false,
   aiImageId: status === "done" ? 77 : null,
-  imageUrl: status === "done" ? "/api/memes/ai-user/image?storagePath=pic.png" : null,
+  imageUrl: status === "done" ? "/api/overhypes/ai-user/image?storagePath=pic.png" : null,
   aspectRatio: sent["aspectRatio"], caption: null,
   drawnAs: { name: (sent["subject"] as { name?: string }).name ?? "Alex", pronouns: (sent["subject"] as { pronouns?: string }).pronouns ?? null },
   slug: status === "done" ? SLUG : null, createdAt: "2026-11-27T00:00:00Z",
@@ -50,7 +50,7 @@ export async function stubAiImages(page: Page, opts: { finished?: boolean; someo
   await page.route(/\/api\/users\/me\/uploads\/subject-check/, (r) => json(r, { path: "/objects/uploads/rex.jpg", subjectCheck: { state: "checked", subject: "pet" } }));
   await page.route(/\/api\/users\/me\/uploads(\?.*)?$/, (r) => json(r, { uploads: [upload("/objects/uploads/rex.jpg")], nextCursor: null }));
   await page.route(/\/api\/storage\/objects\//, (r) => r.fulfill({ status: 200, contentType: "image/png", body: PIXEL }));
-  await page.route(/\/api\/memes\/ai-user\/image/, (r) => r.fulfill({ status: 200, contentType: "image/png", body: PIXEL }));
+  await page.route(/\/api\/overhypes\/ai-user\/image/, (r) => r.fulfill({ status: 200, contentType: "image/png", body: PIXEL }));
   await page.route(/\/api\/ai-images\/[^/]+\/image/, (r) => r.fulfill({ status: 200, contentType: "image/png", body: PIXEL }));
   await page.route(/\/api\/users\/me\/ai-images/, (r) => json(r, {
     images: opts.finished ? [{ id: 77, storagePath: "pic.png", permalinkSlug: SLUG }] : [], nextCursor: null,

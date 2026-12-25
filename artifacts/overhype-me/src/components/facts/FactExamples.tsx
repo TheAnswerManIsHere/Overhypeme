@@ -16,7 +16,7 @@ import { MaskedExampleImage } from "@/components/facts/example-mask/MaskedExampl
  * drawn, so a visitor sees the joke before signing up. Only the male example,
  * the one every gag has and the one the AI Image page shows (plan
  * PLAN_PHASE7_OVERHYPES.md §3, §6). Each example is shown whole, never cropped
- * (#1351), and has no "use this" action: it is never a meme background. Its
+ * (#1351), and has no "use this" action: it is never an Overhype background. Its
  * one link opens the AI Image page on that gag (the page's `?gag=` contract),
  * which shows a signed-out or unverified visitor its sign-up and verify panels.
  *

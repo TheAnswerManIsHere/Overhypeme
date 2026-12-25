@@ -10,9 +10,9 @@ import { DeleteAccountSection } from "./DeleteAccountSection";
 import { pageNavigation } from "@/lib/navigation";
 import { PersonNameProvider } from "@/hooks/use-person-name";
 
-const WIZARD_KEY = "pending_meme_wizard_v2::42";
+const WIZARD_KEY = "pending_overhype_wizard_v2::42";
 
-/** The member's identity and a meme draft in this browser, as a signed-in member leaves them. */
+/** The member's identity and an Overhype draft in this browser, as a signed-in member leaves them. */
 function seedBrowser() {
   window.localStorage.setItem("fact_db_name", "David");
   window.localStorage.setItem("fact_db_pronouns", "they/them");
@@ -61,7 +61,7 @@ describe("DeleteAccountSection", () => {
     expect((submit as HTMLButtonElement).disabled).toBe(false);
     fireEvent.click(submit);
     await waitFor(() => expect(go).toHaveBeenCalledWith("/account/deletion?scheduled=2026-11-15T23%3A00%3A00.000Z"));
-    expect(browserAtLeaving, "name, pronouns and the meme draft are gone before the page is left").toEqual([null, null, null]);
+    expect(browserAtLeaving, "name, pronouns and the Overhype draft are gone before the page is left").toEqual([null, null, null]);
     const [url, init] = fetchMock.mock.calls.find((c) => (c[1] as RequestInit | undefined)?.method === "POST") as unknown as [string, RequestInit];
     expect(url).toBe("/api/users/me/deletion");
     expect(JSON.parse(String(init.body))).toEqual({ password: "hunter22" });

@@ -82,15 +82,15 @@ function base(url: string, _body: Record<string, unknown> | undefined, method: s
 function renderFlow(props: Partial<AiPictureFlowProps> = {}) {
   const onBack = vi.fn();
   const onFinished = vi.fn();
-  const onMakeMeme = vi.fn();
+  const onMakeOverhype = vi.fn();
   const client = new QueryClient({ defaultOptions: { queries: { retryDelay: 1 } } });
   render(
     <QueryClientProvider client={client}>
       <AiPictureFlow factId="3" factText="{NAME} lifts cars." memberName="Alex" memberPronouns="she/her" signedIn verified
-        initialGagId={null} drawable onMakeMeme={onMakeMeme} onBack={onBack} onFinished={onFinished} {...props} />
+        initialGagId={null} drawable onMakeOverhype={onMakeOverhype} onBack={onBack} onFinished={onFinished} {...props} />
     </QueryClientProvider>,
   );
-  return { onBack, onFinished, onMakeMeme, client };
+  return { onBack, onFinished, onMakeOverhype, client };
 }
 
 const confirm = () => screen.getByTestId("ai-picture-confirm");
@@ -119,11 +119,11 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals());
 
 describe("the AI Image page", () => {
-  it("is titled Overhype Me, with X to the fact and no way back to a meme", async () => {
+  it("is titled Overhype Me, with X to the fact and no way back to an Overhype", async () => {
     stub();
     const { onBack } = renderFlow();
     expect(screen.getByRole("heading", { name: "Overhype Me" })).toBeTruthy();
-    expect(screen.queryByText(/back to your meme/i)).toBeNull();
+    expect(screen.queryByText(/back to your overhype/i)).toBeNull();
     fireEvent.click(screen.getByTestId("ai-picture-back"));
     expect(onBack).toHaveBeenCalled();
   });
@@ -196,7 +196,7 @@ describe("the AI Image page", () => {
     stub();
     const answered = globalThis.fetch;
     // The new photo's upload never answers, so the test sees the screen while it is in flight.
-    vi.stubGlobal("fetch", vi.fn((url: string, init?: RequestInit) => (url === "/api/storage/upload-meme" ? new Promise(() => undefined) : answered(url, init))));
+    vi.stubGlobal("fetch", vi.fn((url: string, init?: RequestInit) => (url === "/api/storage/upload-overhype" ? new Promise(() => undefined) : answered(url, init))));
     renderFlow();
     await screen.findAllByText("This photo cannot be used: no face.", {}, S);
     fireEvent.click(screen.getByText("Upload new"));
@@ -216,7 +216,7 @@ describe("the AI Image page", () => {
     const answered = globalThis.fetch;
     // The upload's body is the photo's bytes, which the JSON stub cannot read, so it is answered here.
     const stored = { objectPath: "/objects/uploads/new.jpg", width: 800, height: 800, isLowRes: false, fileSizeBytes: 1 };
-    vi.stubGlobal("fetch", vi.fn((url: string, init?: RequestInit) => (url === "/api/storage/upload-meme" ? Promise.resolve(new Response(JSON.stringify(stored))) : answered(url, init))));
+    vi.stubGlobal("fetch", vi.fn((url: string, init?: RequestInit) => (url === "/api/storage/upload-overhype" ? Promise.resolve(new Response(JSON.stringify(stored))) : answered(url, init))));
     renderFlow();
     await screen.findAllByText("This photo cannot be used: no face.", {}, S);
     fireEvent.click(screen.getByText("Upload new"));
@@ -343,7 +343,7 @@ describe("the AI Image page", () => {
     fireEvent.change(screen.getByTestId("ai-picture-someone-pronouns"), { target: { value: "she/her" } });
     expect(screen.getByTestId("ai-picture-fact").textContent).toBe("Mary Jane lifts cars.");
     uploadFriendPhoto();
-    await waitFor(() => expect(uploadUserImage).toHaveBeenCalledWith(expect.any(File), expect.objectContaining({ kind: "meme", purpose: "friend" })), S);
+    await waitFor(() => expect(uploadUserImage).toHaveBeenCalledWith(expect.any(File), expect.objectContaining({ kind: "overhype", purpose: "friend" })), S);
     const box = await screen.findByTestId("ai-picture-consent-box", {}, S);
     expect(screen.getByTestId("ai-picture-consent").textContent).toBe(TICK.person);
     expect(confirm().hasAttribute("disabled")).toBe(true);
@@ -413,7 +413,7 @@ describe("the AI Image page", () => {
     expect(sent()[0]).toMatchObject({ uploadKey: "/objects/uploads/mary.jpg", subject: { kind: "someone", name: "Mary Jane", consent: "person", consentVersion: TICK.version } });
   });
 
-  it("the watermark's lock offers Overhypes without it, never memes (Phase 17, increment 5)", async () => {
+  it("the watermark's lock offers Overhypes without it, never Overhypes (Phase 17, increment 5)", async () => {
     stub(() => undefined);
     renderFlow();
     await ready();
@@ -649,7 +649,7 @@ describe("the AI Image page", () => {
     stub((url) => (url === "/api/facts/3/member-pictures" ? [202, { picture: picture("queued"), credits: 1 }] : undefined));
     renderFlow();
     await ready();
-    expect(screen.queryByTestId("meme-visibility")).toBeNull();
+    expect(screen.queryByTestId("overhype-visibility")).toBeNull();
     fireEvent.click(confirm());
     await waitFor(() => expect(sent()).toHaveLength(1), S);
     expect(sent()[0]).not.toHaveProperty("isPublic");
@@ -818,24 +818,24 @@ describe("Someone Else only while the server offers it (plan PLAN_FRIEND_PHOTO_P
 });
 
 describe("a fact with nothing drawable yet (Q26: 1, #1350)", () => {
-  it("says its visuals aren't ready and offers Make a meme, even signed out, and draws nothing", async () => {
+  it("says its visuals aren't ready and offers Make an Overhype, even signed out, and draws nothing", async () => {
     stub();
-    const { onMakeMeme } = renderFlow({ drawable: false, signedIn: false });
+    const { onMakeOverhype } = renderFlow({ drawable: false, signedIn: false });
     expect(screen.getByTestId("ai-picture-not-ready").textContent).toContain("visuals aren't ready yet");
     expect(screen.queryByTestId("ai-picture-confirm")).toBeNull();
-    fireEvent.click(screen.getByTestId("ai-picture-not-ready-make-meme"));
-    expect(onMakeMeme).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByTestId("ai-picture-not-ready-make-overhype"));
+    expect(onMakeOverhype).toHaveBeenCalledTimes(1);
     expect(sent()).toHaveLength(0);
   });
 
   it("gives the same answer when the options come back with no gags", async () => {
     gags = [];
     stub();
-    const { onMakeMeme } = renderFlow();
+    const { onMakeOverhype } = renderFlow();
     await screen.findByTestId("ai-picture-not-ready", undefined, S);
     expect(screen.queryByTestId("ai-picture-confirm")).toBeNull();
-    fireEvent.click(screen.getByTestId("ai-picture-not-ready-make-meme"));
-    expect(onMakeMeme).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByTestId("ai-picture-not-ready-make-overhype"));
+    expect(onMakeOverhype).toHaveBeenCalledTimes(1);
   });
 
   it("a drawable fact shows the form, not the not-ready answer", async () => {

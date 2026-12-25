@@ -4,7 +4,7 @@
  *
  * The inventory (read from the code at the branch point of Issue #1551):
  *   - Bytes in: only `express.raw` routes take a file. Three are a member's:
- *     POST /storage/upload-avatar and POST /storage/upload-meme (a friend's
+ *     POST /storage/upload-avatar and POST /storage/upload-overhype (a friend's
  *     photo is `?purpose=friend` on the second) both go through
  *     `processAndStoreUserUpload`, which refuses a missing or outdated
  *     confirmation before anything is stored or sent out and records it first
@@ -16,7 +16,7 @@
  *   - A picture fetched by the server: the Google profile picture
  *     (lib/providerPicture.ts), which goes through the same pipeline and is
  *     refused unconfirmed before it is fetched.
- *   - Every later use of a stored photo — a profile photo, a meme, a render, a
+ *   - Every later use of a stored photo — a profile photo, an Overhype, a render, a
  *     member picture, a photo or subject check — reads the confirmation back
  *     (`isPhotoConfirmed` / `unconfirmedRefusalFor`; behaviour: the same test).
  * No member-reachable gap was found, so nothing was repaired. Two admin-only
@@ -62,7 +62,7 @@ describe("the photo confirmation covers every path a photo enters by", () => {
       "POST /admin/provenance/trace-image (routes/adminProvenance.ts)",
       "POST /storage/prepare-heic (routes/storage.ts)",
       "POST /storage/upload-avatar (routes/storage.ts)",
-      "POST /storage/upload-meme (routes/storage.ts)",
+      "POST /storage/upload-overhype (routes/storage.ts)",
     ], "a new route taking a file: confirm it goes through processAndStoreUserUpload with the member's confirmation, or classify it here with why it needs none");
   });
 

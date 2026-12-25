@@ -53,7 +53,7 @@ const filter = (words: string) => fireEvent.change(screen.getByRole("textbox", {
 
 beforeEach(() => {
   vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} });
-  vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ items: [], images: [], uploads: [], memes: [], pictures: [], nextCursor: null }))));
+  vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ items: [], images: [], uploads: [], overhypes: [], pictures: [], nextCursor: null }))));
   server.lists = {
     "facts:review": Array.from({ length: 30 }, (_, i) => ({ ...blank, kind: "review" as const, id: 1000 + i, text: `{NAME} pending fact ${i + 1}${i === 4 ? " about the moon" : ""}`, progress: "first_look" as const })),
     "facts:declined": [

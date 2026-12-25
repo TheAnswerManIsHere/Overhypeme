@@ -55,7 +55,7 @@ const card = async () => (await screen.findByPlaceholderText("Add a comment…")
 const type = (box: HTMLElement, value: string) => fireEvent.change(box, { target: { value } });
 const kept = (id: number) => (writingAdapter<{ text: string }>({ form: `comment.${id}`, userId: "u1", store: "browser" }).load() as { value: { text: string } } | null)?.value.text ?? null;
 
-beforeEach(() => { localStorage.clear(); sessionStorage.clear(); post.mockReset(); vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ memes: [] })))); });
+beforeEach(() => { localStorage.clear(); sessionStorage.clear(); post.mockReset(); vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ overhypes: [] })))); });
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
 it("each fact keeps its own, straight from one to the other and back, the last key included", async () => {

@@ -1,7 +1,7 @@
 /**
  * Browser-storage backing for the `useFormDraft` autosave hook.
  *
- * Mirrors the house style of `components/meme-builder/state/pendingBuilderState.ts`:
+ * Mirrors the house style of `components/overhype-builder/state/pendingBuilderState.ts`:
  * an `isStorageAvailable()` guard, a schema-versioned + TTL'd JSON envelope, and
  * try/catch that swallows quota / private-mode / parse errors so a failed draft
  * save never breaks the form.

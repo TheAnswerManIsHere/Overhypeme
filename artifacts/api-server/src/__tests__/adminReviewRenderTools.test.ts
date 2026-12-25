@@ -28,7 +28,7 @@ import { and, eq, gte, inArray, like } from "drizzle-orm";
 import type { FactEnrichment } from "@workspace/api-zod";
 
 import reviewsRouter from "../routes/reviews.js";
-import memesRouter from "../routes/memes.js";
+import overhypesRouter from "../routes/overhypes.js";
 import { buildRenderStatusPayload } from "../lib/imagePromptAttempts.js";
 import { resolveRenderReviewInput } from "../lib/imagePrompt/resolveRenderReviewInput.js";
 import { __setReferenceFalUploadForTest } from "../lib/defaultReferenceResolver.js";
@@ -381,16 +381,16 @@ describe("GET /admin/reviews/:id/renders/:renderJobId", () => {
 });
 
 // ── Security: no public poll route serves review renders ──────────────────────
-// The public user poll went with the legacy meme studio (launch Phase 4,
+// The public user poll went with the legacy Overhype studio (launch Phase 4,
 // removal 1). Review renders are read only through the admin-gated route; this
 // pins that the public path stays gone rather than reappearing ungated.
 
-describe("public /memes/ai/renders/:renderJobId is gone (review attempts stay admin-only)", () => {
-  function memesApp(): Express {
+describe("public /overhypes/ai/renders/:renderJobId is gone (review attempts stay admin-only)", () => {
+  function overhypesApp(): Express {
     const app = express();
     app.use(express.json());
     app.use(authMiddleware);
-    app.use(memesRouter);
+    app.use(overhypesRouter);
     return app;
   }
 
@@ -409,10 +409,10 @@ describe("public /memes/ai/renders/:renderJobId is gone (review attempts stay ad
   it("answers 404 for a review attempt's renderJobId, anonymously and as an admin", async () => {
     const { reviewId, stagingFactId } = await seedReview({ submittedById: plainId });
     const renderJobId = await seedReviewAttempt(reviewId, stagingFactId!);
-    const anon = await request(memesApp()).get(`/memes/ai/renders/${renderJobId}`);
+    const anon = await request(overhypesApp()).get(`/overhypes/ai/renders/${renderJobId}`);
     assert.equal(anon.status, 404);
     assert.equal(anon.body.compiledPrompt, undefined, "no attempt data may leak through the public path");
-    const asAdmin = await request(memesApp()).get(`/memes/ai/renders/${renderJobId}`).set("Authorization", `Bearer ${adminSid}`);
+    const asAdmin = await request(overhypesApp()).get(`/overhypes/ai/renders/${renderJobId}`).set("Authorization", `Bearer ${adminSid}`);
     assert.equal(asAdmin.status, 404);
   });
 });

@@ -31,7 +31,7 @@ async function lockedOffer(page: Page): Promise<void> {
 // ── Back where they were ─────────────────────────────────────────────
 
 const ways: Array<{ from: string; at: string; by: (page: Page) => Promise<void>; what: Purchase }> = [
-  { from: "the balance in the header, over a Library tab", at: "/library?tab=memes", by: async (p) => { await p.goto("/library?tab=memes"); await headerBalance(p); }, what: "pack" },
+  { from: "the balance in the header, over a Library tab", at: "/library?tab=overhypes", by: async (p) => { await p.goto("/library?tab=overhypes"); await headerBalance(p); }, what: "pack" },
   { from: "the footer, under a search with punctuation", at: "/search?q=a%26b%3Dc%3F%23d", by: async (p) => { await p.goto("/search?q=a%26b%3Dc%3F%23d"); await footer(p); }, what: "annual" },
 ];
 for (const way of ways) {
@@ -287,7 +287,7 @@ test("signed out with the password forgotten: after resetting it from the email,
 
 test("Pricing leads back without buying, and still does after looking at checkout", async ({ browser }) => {
   const { page } = await member(browser, "back");
-  await page.goto("/library?tab=memes");
+  await page.goto("/library?tab=overhypes");
   await footer(page);
   await obligation("PI-5", async () => {
     await choose(page, "monthly");
@@ -295,7 +295,7 @@ test("Pricing leads back without buying, and still does after looking at checkou
     await page.getByTestId("checkout-back").click();
     await expect(page.getByTestId("pricing-page")).toBeVisible();
     await backLink(page).click();
-    await backAt(page, "/library?tab=memes");
+    await backAt(page, "/library?tab=overhypes");
   });
 });
 

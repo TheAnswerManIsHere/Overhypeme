@@ -61,7 +61,7 @@ const FRONTEND_SRC = join(REPO_ROOT, "artifacts/overhype-me/src");
  */
 const ALLOWLIST = [
   {
-    file: "artifacts/overhype-me/src/components/meme-builder/integration/studioAdapter.ts",
+    file: "artifacts/overhype-me/src/components/overhype-builder/integration/studioAdapter.ts",
     pattern: /role === "legendary" \|\| role === "admin"\) return "legendary"/,
     reason:
       "roleToIdentity() is the identity-prerequisite mapper itself — it collapses " +
@@ -70,12 +70,12 @@ const ALLOWLIST = [
       "fed went with PuLID, launch Phase 4 removal 3.)",
   },
   {
-    file: "artifacts/overhype-me/src/pages/memePage/useViewerCell.ts",
+    file: "artifacts/overhype-me/src/pages/overhypePage/useViewerCell.ts",
     pattern: /role === "legendary" \|\| role === "admin"/,
     reason:
       "isLegendaryRole() feeds ONLY the 'other' branches (viewing someone " +
-      "else's meme) — the remix button's styling, not any actual capability. " +
-      "The OWN-meme branch, which once gated the PuLID flow, is one 'own' cell " +
+      "else's Overhype) — the remix button's styling, not any actual capability. " +
+      "The OWN-Overhype branch, which once gated the PuLID flow, is one 'own' cell " +
       "for every owner since PuLID's removal (launch Phase 4, removal 3).",
   },
   {

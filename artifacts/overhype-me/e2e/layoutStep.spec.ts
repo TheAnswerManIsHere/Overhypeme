@@ -16,12 +16,12 @@ import { expect, test, type BrowserContext, type Locator, type Page } from "@pla
 import { factDetail, json, stubPublicFacts } from "./helpers/apiStubs";
 import { PAID_ACCOUNT, TEST_ACCOUNT_PASSWORD, signInThroughForm } from "./helpers/testAccounts";
 import { seedIdentity } from "./helpers/identity";
-import { keptMeme } from "./helpers/memeDraft";
+import { keptOverhype } from "./helpers/overhypeDraft";
 
 const FACT_ID = 1893;
 const FACT_TEXT = "{NAME} out-ran the weekend.";
 const PHOTO = "/objects/uploads/layout.jpg";
-// A 2×1 PNG: wider than square, so a Square or Vertical meme crops its sides and leaves room to drag.
+// A 2×1 PNG: wider than square, so a Square or Vertical Overhype crops its sides and leaves room to drag.
 const WIDE_PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAIAAAABCAIAAAB7QOjdAAAAD0lEQVR4nGP4n20qJ3cCAApKAqTWFwTVAAAAAElFTkSuQmCC", "base64");
 const RATIO = { landscape: 16 / 9, square: 1, portrait: 9 / 16 } as const;
 const IDS = ["landscape", "square", "portrait"] as const;
@@ -101,7 +101,7 @@ test.describe("The Layout choice (plan PLAN_LAYOUT_STEP.md)", () => {
 
   test("the row keeps equal areas, true proportions and aligned radios, with nothing clipped, in the builder on a computer and two phones and on the Overhype page on the smallest", async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
-    await page.goto(`/facts/${FACT_ID}/meme`);
+    await page.goto(`/facts/${FACT_ID}/overhype`);
     await expect(page.getByRole("button", { name: "Make my Overhype" })).toBeVisible();
     const group = page.getByRole("radiogroup", { name: "Layout" });
     const heights: number[] = [];
@@ -148,13 +148,13 @@ test.describe("The Layout choice (plan PLAN_LAYOUT_STEP.md)", () => {
   // Tapped, and without scroll anchoring, as on an iPhone: Chromium keeps a tile
   // in place by itself when the preview above it grows, and scrolls to one an
   // arrow key focuses, so either way the test passed with ours gone (Issue #1971).
-  test("320x568 meme builder, a background chosen, Public or Private: a tapped tile is brought back above the action bar as the preview takes its shape", async ({ page }) => {
+  test("320x568 Overhype builder, a background chosen, Public or Private: a tapped tile is brought back above the action bar as the preview takes its shape", async ({ page }) => {
     await page.setViewportSize({ width: 320, height: 568 });
-    await page.goto(`/facts/${FACT_ID}/meme`);
+    await page.goto(`/facts/${FACT_ID}/overhype`);
     await page.locator(`button:has(img[src*="layout.jpg"])`).first().click();
     await page.addStyleTag({ content: "* { overflow-anchor: none !important; }" });
     for (const visibility of ["public", "private"] as const) {
-      await page.getByTestId(`meme-visibility-${visibility}`).click();
+      await page.getByTestId(`overhype-visibility-${visibility}`).click();
       for (const id of ["portrait", "landscape", "square", "landscape"] as const) {
         const tile = page.getByTestId(`aspect-${id}`);
         // At the foot of the open space, where a taller preview pushes it under the bar.
@@ -174,12 +174,12 @@ test.describe("The Layout choice (plan PLAN_LAYOUT_STEP.md)", () => {
 
   test("T-6: after a layout change the photo is moved by a drag, as far as the finger went, then by keyboard alone to its edge and back, and the framing and layout are saved (#2247)", async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
-    await page.goto(`/facts/${FACT_ID}/meme`);
+    await page.goto(`/facts/${FACT_ID}/overhype`);
     await page.locator(`button:has(img[src*="layout.jpg"])`).first().click();
     const right = page.getByRole("button", { name: "Move the photo right" });
     await page.getByTestId("aspect-square").click();
     await expect(right).toBeVisible();
-    const kept = async () => (await keptMeme(page, FACT_ID)) as { aspectRatio?: string; framingOffset?: { x: number; y: number } };
+    const kept = async () => (await keptOverhype(page, FACT_ID)) as { aspectRatio?: string; framingOffset?: { x: number; y: number } };
     const x = async () => (await kept()).framingOffset?.x ?? 0;
     await expect.poll(async () => (await kept()).aspectRatio).toBe("square");
     expect(await x()).toBe(0);
@@ -192,8 +192,8 @@ test.describe("The Layout choice (plan PLAN_LAYOUT_STEP.md)", () => {
     await page.mouse.down();
     await page.mouse.move(b.x + b.width / 2 + 80, b.y + b.height / 2, { steps: 8 });
     await page.mouse.up();
-    // A Square meme is drawn 1080 px wide.
-    await expect.poll(x, "the photo moved as far as the finger, on the meme").toBeCloseTo((80 * 1080) / b.width, -1);
+    // A Square Overhype is drawn 1080 px wide.
+    await expect.poll(x, "the photo moved as far as the finger, on the Overhype").toBeCloseTo((80 * 1080) / b.width, -1);
     await expect.poll(pixels, "the preview shows it").not.toBe(before);
 
     const size = await box(right);

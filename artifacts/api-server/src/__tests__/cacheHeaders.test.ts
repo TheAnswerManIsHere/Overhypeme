@@ -53,7 +53,7 @@ describe("CACHE constants", () => {
     assert.equal(CACHE.NO_STORE, "no-store");
     assert.equal(CACHE.STATIC_IMMUTABLE, "public, max-age=31536000, immutable");
     assert.equal(
-      CACHE.MEME_IMAGE,
+      CACHE.OVERHYPE_IMAGE,
       "public, max-age=3600, s-maxage=86400",
     );
     assert.equal(CACHE.PUBLIC_OBJECT, "public, max-age=3600, s-maxage=86400");
@@ -88,15 +88,15 @@ describe("setNoStore", () => {
 describe("setPublicCache", () => {
   it("sets only Cache-Control when no etagSeed is provided", () => {
     const res = makeRes();
-    setPublicCache(res as unknown as Response, CACHE.MEME_IMAGE);
-    assert.equal(res.headers["Cache-Control"], CACHE.MEME_IMAGE);
+    setPublicCache(res as unknown as Response, CACHE.OVERHYPE_IMAGE);
+    assert.equal(res.headers["Cache-Control"], CACHE.OVERHYPE_IMAGE);
     assert.equal(res.headers["ETag"], undefined);
   });
 
   it("sets a quoted ETag when etagSeed is provided", () => {
     const res = makeRes();
-    setPublicCache(res as unknown as Response, CACHE.MEME_IMAGE, "abc123");
-    assert.equal(res.headers["Cache-Control"], CACHE.MEME_IMAGE);
+    setPublicCache(res as unknown as Response, CACHE.OVERHYPE_IMAGE, "abc123");
+    assert.equal(res.headers["Cache-Control"], CACHE.OVERHYPE_IMAGE);
     assert.equal(res.headers["ETag"], '"abc123"');
   });
 });
@@ -115,7 +115,7 @@ describe("the origin cache-intent header (Issue #596, Phase One)", () => {
   });
 
   it("carries the true public policy for every public constant", () => {
-    for (const policy of [CACHE.MEME_IMAGE, CACHE.PUBLIC_OBJECT, CACHE.OG_SHELL, CACHE.STATIC_IMMUTABLE]) {
+    for (const policy of [CACHE.OVERHYPE_IMAGE, CACHE.PUBLIC_OBJECT, CACHE.OG_SHELL, CACHE.STATIC_IMMUTABLE]) {
       const res = makeRes();
       setPublicCache(res as unknown as Response, policy);
       assert.equal(res.headers[ORIGIN_CACHE_INTENT_HEADER], policy);
@@ -132,7 +132,7 @@ describe("the origin cache-intent header (Issue #596, Phase One)", () => {
 
   it("is withdrawn by the noStore middleware too", () => {
     const res = makeRes();
-    setPublicCache(res as unknown as Response, CACHE.MEME_IMAGE);
+    setPublicCache(res as unknown as Response, CACHE.OVERHYPE_IMAGE);
     noStore({} as Request, res as unknown as Response, () => {});
     assert.equal(res.headers[ORIGIN_CACHE_INTENT_HEADER], undefined);
   });

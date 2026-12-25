@@ -27,8 +27,8 @@ function copies(liftedLate: boolean) {
   return [
     { kind: "photo", key: "/objects/uploads/b.jpg", why: "exact", found: "after_decision", foundAt: "2026-12-03T09:00:00Z", restriction: { id: 7, active: true }, childSafety: false, ref: { slug: null, owner: { id: "u-b", label: "@bee" } } },
     { kind: "photo", key: "/objects/uploads/c.jpg", why: "exact", found: "after_decision", foundAt: "2026-12-04T09:00:00Z", restriction: { id: 8, active: !liftedLate }, childSafety: false, ref: { slug: null, owner: { id: "u-c", label: "@cee" } } },
-    { kind: "meme", key: "9", why: "embeds", found: "receipt", foundAt: null, restriction: { id: 9, active: true }, childSafety: true, ref: { slug: null, owner: { id: "u-b", label: "@bee" } } },
-    { kind: "meme", key: "10", why: "embeds", found: "before_decision", foundAt: null, restriction: null, childSafety: false, ref: { slug: "memeslug10", owner: null } },
+    { kind: "overhype", key: "9", why: "embeds", found: "receipt", foundAt: null, restriction: { id: 9, active: true }, childSafety: true, ref: { slug: null, owner: { id: "u-b", label: "@bee" } } },
+    { kind: "overhype", key: "10", why: "embeds", found: "before_decision", foundAt: null, restriction: null, childSafety: false, ref: { slug: "overhypeslug10", owner: null } },
   ];
 }
 
@@ -62,8 +62,8 @@ describe("a report's known copies", () => {
     expect(within(rows[1]!).getByTestId("lift-copy-8-open")).toBeTruthy();
     expect(rows[2]!.textContent).toMatch(/child safety governs it/);
     expect(within(rows[2]!).queryByRole("button", { name: /Lift this copy/ })).toBeNull();
-    expect(within(rows[2]!).queryByRole("link", { name: /Meme/ })).toBeNull();
-    expect(within(rows[3]!).getByRole("link", { name: "Meme" }).getAttribute("href")).toBe("/m/memeslug10");
+    expect(within(rows[2]!).queryByRole("link", { name: /Overhype/ })).toBeNull();
+    expect(within(rows[3]!).getByRole("link", { name: "Meme" }).getAttribute("href")).toBe("/o/overhypeslug10");
 
     fireEvent.click(screen.getByTestId("lift-copy-8-open"));
     fireEvent.click(screen.getByTestId("lift-copy-8-confirm"));

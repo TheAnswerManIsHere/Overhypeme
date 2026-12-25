@@ -453,7 +453,7 @@ test("the meme builder and the Overhype page take a HEIC as before: your own is 
     await expect.poll(() => myPhotos(page), SOON).toBe(1);
     await expect(editor(page)).toHaveCount(0);
 
-    await page.goto(`/facts/${FACT}/meme`);
+    await page.goto(`/facts/${FACT}/overhype`);
     await page.getByRole("button", { name: "Upload new" }).click();
     await page.locator('input[type="file"]').first().setInputFiles({ name: "IMG_0003.HEIC", mimeType: "image/heic", buffer: HEIC });
     await confirmPhoto(page);

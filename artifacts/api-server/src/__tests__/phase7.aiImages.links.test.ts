@@ -1,6 +1,6 @@
 /**
  * AI Images, Phase 1 (plan docs/plans/PLAN_PHASE7_OVERHYPES.md §2, Issue
- * #1346): an AI Image has a link and an audience, and is seen by the meme
+ * #1346): an AI Image has a link and an audience, and is seen by the Overhype
  * rule exactly.
  *
  * The invariants held here, for its page, its image, its share copy and its
@@ -11,7 +11,7 @@
  *   - a deleted, taken-down one, or one whose fact is not live, is not found
  *     to anyone;
  *   - only its owner switches its audience, and making it private needs the
- *     meme-private entitlement;
+ *     Overhype-private entitlement;
  *   - it carries the name it was drawn with, never the owner's later profile.
  */
 import { describe, it, before, after } from "node:test";
@@ -106,7 +106,7 @@ after(async () => {
   await photos.tearDown();
 });
 
-describe("an AI Image's page, image, share copy and preview card follow the meme visibility rule", () => {
+describe("an AI Image's page, image, share copy and preview card follow the Overhype visibility rule", () => {
   it("a public one is open to anyone, with the name it was drawn with; its image is publicly cacheable and its card is rich", async () => {
     const o = await aiImage(owner, { isPublic: true });
     for (const who of [null, stranger]) {
@@ -205,7 +205,7 @@ describe("an AI Image's page, image, share copy and preview card follow the meme
     assert.equal((await request(as(null)(aiImagesRouter)).get(`/api/ai-images/${onRetired.slug}`)).status, 404);
   });
 
-  it("only its owner switches its audience, and making it private needs the meme-private entitlement", async () => {
+  it("only its owner switches its audience, and making it private needs the Overhype-private entitlement", async () => {
     const o = await aiImage(owner, { isPublic: true });
     const toPrivate = await request(as(owner)(aiImagesRouter)).patch(`/api/ai-images/${o.slug}/visibility`).send({ isPublic: false });
     assert.equal(toPrivate.status, 403);

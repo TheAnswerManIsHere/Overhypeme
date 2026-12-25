@@ -1,7 +1,7 @@
 /**
  * #1716: the profile-photo route opened nothing. It checked only the declared
  * type and stored the bytes as sent, public, with everything embedded in them
- * (a phone photo's location included). It now opens every file as the meme
+ * (a phone photo's location included). It now opens every file as the Overhype
  * route does, refuses one that is not the image it claims to be, and stores a
  * re-encoding of what it keeps, so nothing embedded survives. Through the real
  * route, the local storage double and the database.

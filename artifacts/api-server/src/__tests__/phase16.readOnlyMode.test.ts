@@ -154,7 +154,7 @@ describe("with the switch on", () => {
   });
 
   it("refuses through a mixed-case path, which Express routes the same", async () => {
-    const res = await request(createApp()).post("/API/Memes").set("authorization", `Bearer ${sid}`).send({});
+    const res = await request(createApp()).post("/API/Overhypes").set("authorization", `Bearer ${sid}`).send({});
     assert.equal(res.body.code, READ_ONLY_CODE);
   });
 
@@ -215,7 +215,7 @@ describe("with the switch on", () => {
     const off = await request(app).put("/api/admin/operations/read-only").set("authorization", `Bearer ${adminSid}`).send({ on: false });
     assert.equal(off.status, 200, JSON.stringify(off.body));
     assert.equal(off.body.readOnly.enforcing, "off");
-    const res = await request(app).post("/api/memes").set("authorization", `Bearer ${sid}`).send({});
+    const res = await request(app).post("/api/overhypes").set("authorization", `Bearer ${sid}`).send({});
     assert.notEqual(res.body?.code, READ_ONLY_CODE);
     const on = await request(app).put("/api/admin/operations/read-only").set("authorization", `Bearer ${adminSid}`).send({ on: true });
     assert.equal(on.body.readOnly.enforcing, "on");

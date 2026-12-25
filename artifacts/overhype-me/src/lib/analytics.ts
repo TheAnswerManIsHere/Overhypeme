@@ -23,7 +23,7 @@ export type FunnelEvent =
   | "sign_up"
   | "verify"
   | "submit"
-  | "meme_made"
+  | "overhype_made"
   | "share"
   | "upgrade";
 
@@ -82,7 +82,7 @@ const DYNAMIC_ROUTES: Array<[RegExp, string]> = [
   [/^\/facts\/[^/]+\/[^/]+$/, "/facts/:id/:sub"],
   [/^\/facts\/[^/]+$/, "/facts/:id"],
   [/^\/help\/[^/]+$/, "/help/:page"],
-  [/^\/m\/[^/]+$/, "/m/:slug"],
+  [/^\/o\/[^/]+$/, "/o/:slug"],
   [/^\/i\/[^/]+$/, "/i/:slug"],
   [/^\/@[^/]+$/, "/@:handle"],
   [/^\/admin\/eval\/judge\/[^/]+$/, "/admin/eval/judge/:setId"],
@@ -560,7 +560,7 @@ export function normalizePathToRouteKey(path: string): string | null {
     case "profile": return "profile";
     case "onboard": return "onboard";
     case "activity":return "activity";
-    case "m":       return "meme";
+    case "o":       return "overhype";
     case "pricing": return "pricing";
     case "login":   return "login";
     default:        return null; // admin, auth flows, redirects — skip

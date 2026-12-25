@@ -10,7 +10,7 @@ import { memoryLocation } from "wouter/memory-location";
 import MakingPage from "./MakingPage";
 
 let signedIn: boolean | null = true;
-let sub = "meme";
+let sub = "overhype";
 let canDrawAiImage = true;
 vi.mock("@workspace/replit-auth-web", () => ({ useAuth: () => ({ user: { id: "u1", displayName: "Alex" }, role: "registered", entitlements: {} }) }));
 vi.mock("@/hooks/use-make", () => ({ useSignedIn: () => signedIn }));
@@ -26,12 +26,12 @@ vi.mock("@/hooks/use-fact-address", () => ({
 vi.mock("@/components/layout/Layout", () => ({ Layout: ({ children }: { children: React.ReactNode }) => <>{children}</> }));
 type Props = { picture?: object; onDraw: () => void; drawable: boolean; onPictureGone?: () => void; onAiImage: (slug: string) => void; onSignedOut: () => void };
 const { wizard } = vi.hoisted(() => ({ wizard: { props: null as unknown, mounts: 0 } }));
-vi.mock("@/components/meme-builder/wizard", async () => {
+vi.mock("@/components/overhype-builder/wizard", async () => {
   const { useEffect } = await import("react");
-  return { MemeBuilderWizard: (props: Props) => { wizard.props = props; useEffect(() => { wizard.mounts++; }, []); return <div data-testid="wizard" />; } };
+  return { OverhypeBuilderWizard: (props: Props) => { wizard.props = props; useEffect(() => { wizard.mounts++; }, []); return <div data-testid="wizard" />; } };
 });
 vi.mock("@/components/ai-picture/AiPictureFlow", () => ({
-  AiPictureFlow: ({ onFinished, onMakeMeme }: { onFinished: (slug: string) => void; onMakeMeme: () => void }) => <><button onClick={() => onFinished("rex01")}>finish</button><button onClick={onMakeMeme}>own photo</button></>,
+  AiPictureFlow: ({ onFinished, onMakeOverhype }: { onFinished: (slug: string) => void; onMakeOverhype: () => void }) => <><button onClick={() => onFinished("rex01")}>finish</button><button onClick={onMakeOverhype}>own photo</button></>,
 }));
 
 const mine = { slug: "rex01", factId: 42, isOwner: true, aiImageId: 7, imageUrl: "/pic/7", aspectRatio: "portrait", drawnAs: { name: "Rex", pronouns: "he/him" }, isPublic: false, factOff: null };
@@ -49,7 +49,7 @@ function open(path: string) {
 }
 
 beforeEach(() => {
-  signedIn = true; sub = "meme"; canDrawAiImage = true; wizard.props = null; wizard.mounts = 0; answers = [ok(mine)]; asked.mockClear();
+  signedIn = true; sub = "overhype"; canDrawAiImage = true; wizard.props = null; wizard.mounts = 0; answers = [ok(mine)]; asked.mockClear();
   vi.stubGlobal("fetch", (url: string) => { asked(url); return (answers.length > 1 ? answers.shift()! : answers[0]!)(); });
 });
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
@@ -59,15 +59,15 @@ describe("the caption step opened on an AI Image", () => {
     sub = "ai-image";
     const location = open("/facts/42/ai-image?gag=3");
     fireEvent.click(await screen.findByText("finish"));
-    expect(location.history).toEqual(["/facts/42/meme?picture=rex01"]);
+    expect(location.history).toEqual(["/facts/42/overhype?picture=rex01"]);
   });
 
   it("opens on the owner read's picture, which stays in the address, and sends one that has since gone to its own page", async () => {
-    const location = open("/facts/42/meme?picture=rex01");
+    const location = open("/facts/42/overhype?picture=rex01");
     await screen.findByTestId("wizard");
     expect(asked).toHaveBeenCalledWith("/api/ai-images/rex01");
     expect(props().picture).toEqual({ aiImageId: 7, imageUrl: "/pic/7", aspectRatio: "portrait", caption: { name: "Rex", pronouns: "he/him" } });
-    expect(location.history.at(-1)).toBe("/facts/42/meme?picture=rex01");
+    expect(location.history.at(-1)).toBe("/facts/42/overhype?picture=rex01");
     answers = [ok({}, 404)];
     act(() => props().onPictureGone!());
     await waitFor(() => expect(location.history).toEqual(["/i/rex01"]));
@@ -75,11 +75,11 @@ describe("the caption step opened on an AI Image", () => {
 
   it("a read that fails offers it again, opening nothing else meanwhile", async () => {
     answers = [ok({}, 500), ok({}, 500), ok(mine)];
-    const location = open("/facts/42/meme?picture=rex01");
+    const location = open("/facts/42/overhype?picture=rex01");
     fireEvent.click(await screen.findByTestId("missing-retry"));
     await screen.findByTestId("wizard");
     expect(wizard.mounts).toBe(1);
-    expect(location.history).toEqual(["/facts/42/meme?picture=rex01"]);
+    expect(location.history).toEqual(["/facts/42/overhype?picture=rex01"]);
   });
 
   it.each([
@@ -90,26 +90,26 @@ describe("the caption step opened on an AI Image", () => {
     ["one that is gone", {}, 404],
   ])("%s goes to its own page, which says why", async (_what, body, status) => {
     answers = [ok(body, status)];
-    const location = open("/facts/42/meme?picture=rex01");
+    const location = open("/facts/42/overhype?picture=rex01");
     await waitFor(() => expect(location.history).toEqual(["/i/rex01"]));
     expect(wizard.mounts).toBe(0);
   });
 
   it("signed out, on arrival or mid-way, the way back still names the picture", async () => {
-    const back = `/signup?from=${encodeURIComponent("/facts/42/meme?picture=rex01")}`;
-    const midway = open("/facts/42/meme?picture=rex01");
+    const back = `/signup?from=${encodeURIComponent("/facts/42/overhype?picture=rex01")}`;
+    const midway = open("/facts/42/overhype?picture=rex01");
     await screen.findByTestId("wizard");
     act(() => props().onSignedOut());
     expect(midway.history.at(-1)).toBe(back);
     cleanup();
     signedIn = false; asked.mockClear();
-    const arriving = open("/facts/42/meme?picture=rex01");
+    const arriving = open("/facts/42/overhype?picture=rex01");
     await waitFor(() => expect(arriving.history).toEqual([back]));
     expect(asked).not.toHaveBeenCalled();
   });
 
   it("with no picture named, reads none and opens on the member's own photo", async () => {
-    open("/facts/42/meme");
+    open("/facts/42/overhype");
     await screen.findByTestId("wizard");
     expect(props().picture).toBeUndefined();
     expect(asked).not.toHaveBeenCalled();
@@ -121,22 +121,22 @@ describe("the picture's two sources", () => {
     sub = "ai-image";
     const drawing = open("/facts/42/ai-image");
     fireEvent.click(await screen.findByText("own photo"));
-    expect(drawing.history).toEqual(["/facts/42/meme"]);
+    expect(drawing.history).toEqual(["/facts/42/overhype"]);
     cleanup();
-    sub = "meme";
-    const photo = open("/facts/42/meme");
+    sub = "overhype";
+    const photo = open("/facts/42/overhype");
     await screen.findByTestId("wizard");
     expect(props().drawable).toBe(true);
     act(() => props().onDraw());
     expect(photo.history).toEqual(["/facts/42/ai-image"]);
     act(() => props().onAiImage("rex01"));
-    expect(photo.history).toEqual(["/facts/42/meme?picture=rex01"]);
+    expect(photo.history).toEqual(["/facts/42/overhype?picture=rex01"]);
   });
 
   it("a member starts on their own photo when AI has nothing to draw", async () => {
     sub = "ai-image"; canDrawAiImage = false;
     const location = open("/facts/42/ai-image?gag=3");
-    await waitFor(() => expect(location.history).toEqual(["/facts/42/meme"]));
+    await waitFor(() => expect(location.history).toEqual(["/facts/42/overhype"]));
     expect(screen.queryByText("finish")).toBeNull();
   });
 

@@ -124,7 +124,7 @@ export const SEEDVR_SIDE_MULTIPLE_PX = 16;
 /**
  * The size `endpoint` returns for a planned output: SeedVR2 rounds each side up to a multiple of 16 and
  * stretches the whole picture to fill it, so its ratio is off by up to 15 px a side; Bria returns the
- * planned size. The larger meme is drawn at the planned ratio, not the returned one (memes.ts).
+ * planned size. The larger Overhype is drawn at the planned ratio, not the returned one (overhypes.ts).
  */
 export function returnedSize(endpoint: EnlargementEndpoint, planned: Size): Size {
   if (endpoint !== SEEDVR_ENDPOINT) return planned;

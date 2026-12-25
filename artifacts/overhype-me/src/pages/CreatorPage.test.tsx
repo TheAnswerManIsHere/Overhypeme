@@ -34,7 +34,7 @@ const PATTERN = new RegExp(/<Route path=\{\/(\S+)\/\} component=\{CreatorPage\} 
 
 const creator = (over: Record<string, unknown> = {}) => ({
   handle: "chuck", displayName: "Chuck Norris", avatarUrl: null, pronouns: "he/him", memberSince: "2026-01-15T00:00:00Z",
-  counts: { memes: 2, "ai-images": 0, facts: 0 }, reactionsReceived: 7, isYou: false, ...over,
+  counts: { overhypes: 2, "ai-images": 0, facts: 0 }, reactionsReceived: 7, isYou: false, ...over,
 });
 const ok = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
 
@@ -59,34 +59,34 @@ afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 
 describe("the creator page", () => {
   it("shows the creator, their chosen pronouns and counts, and pages its list with Load more to the end", async () => {
-    const meme = (id: number) => ({ id, permalinkSlug: `m${id}`, imageUrl: `/api/memes/m${id}/image`, factId: 1, aspectRatio: "square", createdAt: "", reactionCounts: {}, reactionTotal: 0 });
+    const overhype = (id: number) => ({ id, permalinkSlug: `m${id}`, imageUrl: `/api/overhypes/m${id}/image`, factId: 1, aspectRatio: "square", createdAt: "", reactionCounts: {}, reactionTotal: 0 });
     renderAt("/@chuck", (url) => {
       if (url === "/api/creators/chuck") return ok({ creator: creator() });
-      if (url === "/api/creators/chuck/memes") return ok({ kind: "memes", items: [meme(9)], next: "9" });
-      if (url === "/api/creators/chuck/memes?before=9") return ok({ kind: "memes", items: [meme(4)], next: null });
+      if (url === "/api/creators/chuck/overhypes") return ok({ kind: "overhypes", items: [overhype(9)], next: "9" });
+      if (url === "/api/creators/chuck/overhypes?before=9") return ok({ kind: "overhypes", items: [overhype(4)], next: null });
       return ok({}, 500);
     });
     expect((await screen.findByTestId("creator-name")).textContent).toBe("Chuck Norris");
     expect(screen.getByTestId("creator-handle").textContent).toBe("@chuck");
     expect(screen.getByTestId("creator-pronouns").textContent).toBe("he/him");
     expect(screen.getByTestId("creator-counts").textContent).toContain("7");
-    expect(await screen.findAllByTestId("creator-meme")).toHaveLength(1);
+    expect(await screen.findAllByTestId("creator-overhype")).toHaveLength(1);
     fireEvent.click(screen.getByTestId("load-more"));
-    await waitFor(() => expect(screen.getAllByTestId("creator-meme")).toHaveLength(2));
+    await waitFor(() => expect(screen.getAllByTestId("creator-overhype")).toHaveLength(2));
     expect(screen.getByTestId("list-end")).toBeTruthy();
     expect(screen.queryByTestId("load-more")).toBeNull();
   });
 
   it("carries the Legendary mark beside the name only when the server says so (Phase 17, increment 5)", async () => {
     for (const legendary of [true, false]) {
-      renderAt("/@chuck", (url) => (url === "/api/creators/chuck" ? ok({ creator: creator({ legendary }) }) : ok({ kind: "memes", items: [], next: null })));
+      renderAt("/@chuck", (url) => (url === "/api/creators/chuck" ? ok({ creator: creator({ legendary }) }) : ok({ kind: "overhypes", items: [], next: null })));
       expect(within(await screen.findByTestId("creator-name")).queryAllByTestId("legendary-mark")).toHaveLength(legendary ? 1 : 0);
       cleanup();
     }
   });
 
   it("says nothing public yet when there is nothing, and lists nothing", async () => {
-    renderAt("/@chuck", () => ok({ creator: creator({ counts: { memes: 0, "ai-images": 0, facts: 0 }, reactionsReceived: 0, pronouns: null }) }));
+    renderAt("/@chuck", () => ok({ creator: creator({ counts: { overhypes: 0, "ai-images": 0, facts: 0 }, reactionsReceived: 0, pronouns: null }) }));
     expect((await screen.findByTestId("creator-empty")).textContent).toMatch(/^Nothing (public here|to see) yet\./);
     expect(screen.queryByTestId("creator-pronouns")).toBeNull();
   });
@@ -111,7 +111,7 @@ describe("the creator page", () => {
   });
 
   it("moves an old handle to the current one", async () => {
-    const location = renderAt("/@oldname", (url) => (url === "/api/creators/oldname" ? ok({ redirectTo: "chuck" }) : url === "/api/creators/chuck" ? ok({ creator: creator() }) : ok({ kind: "memes", items: [], next: null })));
+    const location = renderAt("/@oldname", (url) => (url === "/api/creators/oldname" ? ok({ redirectTo: "chuck" }) : url === "/api/creators/chuck" ? ok({ creator: creator() }) : ok({ kind: "overhypes", items: [], next: null })));
     await waitFor(() => expect(location.history.at(-1)).toBe("/@chuck"));
     expect(await screen.findByTestId("creator-name")).toBeTruthy();
   });
@@ -126,37 +126,37 @@ describe("the creator page", () => {
   // PR #1577 round 1: a tab visited before starts again from its first page,
   // and a failed later page keeps what is shown.
   it("going back to a tab shows its first page; a failed Load more keeps the items and tries again", async () => {
-    const meme = (id: number) => ({ id, permalinkSlug: `m${id}`, imageUrl: `/api/memes/m${id}/image`, factId: 1, aspectRatio: "square", createdAt: "", reactionCounts: {}, reactionTotal: 0 });
+    const overhype = (id: number) => ({ id, permalinkSlug: `m${id}`, imageUrl: `/api/overhypes/m${id}/image`, factId: 1, aspectRatio: "square", createdAt: "", reactionCounts: {}, reactionTotal: 0 });
     let failMore = false;
     renderAt("/@chuck", (url) => {
-      if (url === "/api/creators/chuck") return ok({ creator: creator({ counts: { memes: 2, "ai-images": 1, facts: 0 } }) });
-      if (url === "/api/creators/chuck/memes") return ok({ kind: "memes", items: [meme(9)], next: "9" });
-      if (url === "/api/creators/chuck/memes?before=9") {
+      if (url === "/api/creators/chuck") return ok({ creator: creator({ counts: { overhypes: 2, "ai-images": 1, facts: 0 } }) });
+      if (url === "/api/creators/chuck/overhypes") return ok({ kind: "overhypes", items: [overhype(9)], next: "9" });
+      if (url === "/api/creators/chuck/overhypes?before=9") {
         if (failMore) { failMore = false; return ok({ error: "down" }, 503); }
-        return ok({ kind: "memes", items: [meme(4)], next: null });
+        return ok({ kind: "overhypes", items: [overhype(4)], next: null });
       }
       if (url === "/api/creators/chuck/ai-images") return ok({ kind: "ai-images", items: [], next: null });
       return ok({}, 500);
     });
-    expect(await screen.findAllByTestId("creator-meme")).toHaveLength(1);
+    expect(await screen.findAllByTestId("creator-overhype")).toHaveLength(1);
     failMore = true;
     fireEvent.click(screen.getByTestId("load-more"));
     expect(await screen.findByTestId("load-more-failed")).toBeTruthy();
-    expect(screen.getAllByTestId("creator-meme")).toHaveLength(1);
+    expect(screen.getAllByTestId("creator-overhype")).toHaveLength(1);
     fireEvent.click(screen.getByTestId("load-more"));
-    await waitFor(() => expect(screen.getAllByTestId("creator-meme")).toHaveLength(2));
+    await waitFor(() => expect(screen.getAllByTestId("creator-overhype")).toHaveLength(2));
 
     fireEvent.click(screen.getByTestId("creator-tab-ai-images"));
     expect(await screen.findByTestId("creator-list-empty")).toBeTruthy();
-    fireEvent.click(screen.getByTestId("creator-tab-memes"));
-    await waitFor(() => expect(screen.getAllByTestId("creator-meme")).toHaveLength(1));
+    fireEvent.click(screen.getByTestId("creator-tab-overhypes"));
+    await waitFor(() => expect(screen.getAllByTestId("creator-overhype")).toHaveLength(1));
     expect(screen.getByTestId("load-more")).toBeTruthy();
   });
 
   it("the route matches a handle, and not a path under it or a non-handle", () => {
     expect(PATTERN.test("/@chuck")).toBe(true);
     expect(PATTERN.test("/@chuck.norris_2/")).toBe(true);
-    expect(PATTERN.test("/@chuck/memes")).toBe(false);
+    expect(PATTERN.test("/@chuck/overhypes")).toBe(false);
     expect(PATTERN.test("/@")).toBe(false);
     expect(PATTERN.test("/chuck")).toBe(false);
   });
@@ -177,18 +177,18 @@ describe("a creator's name", () => {
   });
 
   it("filters the open list on the server by the address's words, says how many match, and clears to the whole list (plan PLAN_SEARCH_AND_FILTER.md §2)", async () => {
-    const meme = (id: number) => ({ id, permalinkSlug: `m${id}`, imageUrl: `/api/memes/m${id}/image`, factId: 1, aspectRatio: "square", createdAt: "", reactionCounts: {}, reactionTotal: 0 });
+    const overhype = (id: number) => ({ id, permalinkSlug: `m${id}`, imageUrl: `/api/overhypes/m${id}/image`, factId: 1, aspectRatio: "square", createdAt: "", reactionCounts: {}, reactionTotal: 0 });
     const location = renderAt("/@chuck?q=moon", (url) => {
       if (url === "/api/creators/chuck") return ok({ creator: creator() });
-      if (url === "/api/creators/chuck/memes?q=moon") return ok({ kind: "memes", items: [], next: null, matches: 0 });
-      if (url === "/api/creators/chuck/memes") return ok({ kind: "memes", items: [meme(9), meme(4)], next: null });
+      if (url === "/api/creators/chuck/overhypes?q=moon") return ok({ kind: "overhypes", items: [], next: null, matches: 0 });
+      if (url === "/api/creators/chuck/overhypes") return ok({ kind: "overhypes", items: [overhype(9), overhype(4)], next: null });
       return ok({}, 500);
     });
     expect(await screen.findByText('Nothing here matches "moon".')).toBeTruthy();
-    expect(screen.getByRole("textbox", { name: "Filter these memes" })).toBeTruthy();
+    expect(screen.getByRole("textbox", { name: "Filter these Overhypes" })).toBeTruthy();
     expect(screen.getByTestId("list-filter-count").textContent).toBe("0 matches");
     fireEvent.click(within(screen.getByTestId("list-filter-empty")).getByRole("button", { name: "Clear filter" }));
-    expect(await screen.findAllByTestId("creator-meme")).toHaveLength(2);
+    expect(await screen.findAllByTestId("creator-overhype")).toHaveLength(2);
     await waitFor(() => expect(location.history.at(-1)).toBe("/@chuck"));
   });
 });

@@ -2,7 +2,7 @@ import { track, type SharePlatform } from "@/lib/analytics";
 
 export type ShareIntentPlatform = SharePlatform;
 /** What a share names (kept in step with the server's `SHARE_ITEM_KINDS`). */
-export type ShareItemKind = "meme" | "ai_image" | "fact";
+export type ShareItemKind = "overhype" | "ai_image" | "fact";
 
 /** The item a share is about: its kind and its address (a slug, or a fact's number). */
 export interface ShareItem {

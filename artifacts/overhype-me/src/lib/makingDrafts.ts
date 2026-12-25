@@ -4,7 +4,7 @@
  */
 import { keepingStopped } from "@/lib/keeping";
 
-export type MakingKind = "ai-image" | "meme";
+export type MakingKind = "ai-image" | "overhype";
 
 /** How long unfinished work is kept after its last change: the time the server holds a friend's new photo. */
 export const DRAFT_MS = 24 * 60 * 60 * 1000;

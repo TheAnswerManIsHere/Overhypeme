@@ -2,7 +2,7 @@
  * @purpose The one wording of what Legendary gives besides its credits (David, Q2: 1 on #1447), shared by the pricing page and every upsell so the list cannot drift (#1483); since Phase 17, increment 5 each perk speaks of Overhypes and AI Images where it covers both (F48), and the list advertises no ads and the daily Overhype limit, stated from the limit the server enforces.
  * @subsystem membership
  */
-import { MEME_DAILY_SAVE_CAP_LEGENDARY, maxItAllowanceWords, maxItFactorWords } from "@workspace/api-zod";
+import { OVERHYPE_DAILY_SAVE_CAP_LEGENDARY, maxItAllowanceWords, maxItFactorWords } from "@workspace/api-zod";
 import { HY, HYPIUM } from "@/lib/creditWord";
 
 /** Each perk by name, so an offer can lead with the one being unlocked at that moment. */
@@ -17,7 +17,7 @@ export const LEGENDARY_PERK = {
   redo: `One redo each membership month: return an AI Image you're not happy with and get its ${HY} back`,
   // "Max it" (Phase 17 plan 3, M11): named on Pricing, the offers and help in the release that makes it work.
   maxIt: `Max it: a sharper version of your Overhypes and AI Images, up to ${maxItFactorWords()} as wide and tall, for full screen and downloads (${maxItAllowanceWords()})`,
-  memeLimit: `Save up to ${MEME_DAILY_SAVE_CAP_LEGENDARY} Overhypes a day`,
+  overhypeLimit: `Save up to ${OVERHYPE_DAILY_SAVE_CAP_LEGENDARY} Overhypes a day`,
   noAds: "No ads",
 } as const;
 
@@ -31,7 +31,7 @@ export const LEGENDARY_PERKS = [
   LEGENDARY_PERK.outfits,
   LEGENDARY_PERK.redo,
   LEGENDARY_PERK.maxIt,
-  LEGENDARY_PERK.memeLimit,
+  LEGENDARY_PERK.overhypeLimit,
   LEGENDARY_PERK.noAds,
 ] as const;
 

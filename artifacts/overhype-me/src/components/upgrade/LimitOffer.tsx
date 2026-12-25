@@ -2,19 +2,19 @@
  * @purpose The offer beside a daily limit Legendary raises (Phase 17, increment 5): the server's limit answer carries a code and the limit as data, the surface's plain line says what happened, and this adds what Legendary raises it to and a Go Legendary button opening the matching offer. It shows only when Legendary would raise the limit the member met, read from the answer's own limit, so a Legendary member who meets theirs is offered nothing.
  * @subsystem membership
  */
-import { MEME_DAILY_SAVE_CAP_LEGENDARY, UPLOAD_DAILY_LIMIT_LEGENDARY } from "@workspace/api-zod";
+import { OVERHYPE_DAILY_SAVE_CAP_LEGENDARY, UPLOAD_DAILY_LIMIT_LEGENDARY } from "@workspace/api-zod";
 import { readFailure } from "@/lib/failure-copy";
 import type { UpgradeModalContext } from "./UnifiedUpgradeModal";
 import { UpgradeOfferButton } from "./UpgradeOfferButton";
 
-type LimitContext = Extract<UpgradeModalContext, "meme-limit" | "upload-limit">;
+type LimitContext = Extract<UpgradeModalContext, "overhype-limit" | "upload-limit">;
 
 /** Each limit Legendary raises: the answer's code, Legendary's limit, and the line that says so. */
 const LIMITS: Readonly<Record<string, { context: LimitContext; legendary: number; line: string }>> = {
   daily_cap_reached: {
-    context: "meme-limit",
-    legendary: MEME_DAILY_SAVE_CAP_LEGENDARY,
-    line: `Legendary members can save up to ${MEME_DAILY_SAVE_CAP_LEGENDARY} Overhypes a day.`,
+    context: "overhype-limit",
+    legendary: OVERHYPE_DAILY_SAVE_CAP_LEGENDARY,
+    line: `Legendary members can save up to ${OVERHYPE_DAILY_SAVE_CAP_LEGENDARY} Overhypes a day.`,
   },
   upload_limit_reached: {
     context: "upload-limit",

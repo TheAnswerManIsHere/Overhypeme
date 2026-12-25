@@ -11,7 +11,7 @@ import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { Switch } from "@/components/ui/switch";
 import { MemberSheet } from "@/components/admin/memberSheet/MemberSheet";
-import { useDebouncedValue } from "@/components/meme-builder/hooks/useDebouncedValue";
+import { useDebouncedValue } from "@/components/overhype-builder/hooks/useDebouncedValue";
 import { formatShortDate } from "@/lib/formatDate";
 import { rovingKeys, rovingTabIndex } from "@/lib/rovingFocus";
 import {

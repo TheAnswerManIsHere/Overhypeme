@@ -258,7 +258,7 @@ export default function Pricing() {
           <OfferCard
             testId="pricing-offer-free"
             name="Free"
-            gist="Browse and personalise every fact, and make memes with your own photo."
+            gist="Browse and personalise every fact, and make Overhypes on your own photo."
             price="$0"
             terms="First AI Image free"
             action={freeAction}
@@ -301,7 +301,7 @@ export default function Pricing() {
           <Details title="Free" items={[
             "Browse and personalise every fact, for anyone you like",
             "Vote, comment and submit facts",
-            "Memes with your own photo behind the fact",
+            "Overhypes on your own photo, free",
             "One free AI Image per verified account",
           ]} />
           <Details title={HYPIUM_PACK} items={[

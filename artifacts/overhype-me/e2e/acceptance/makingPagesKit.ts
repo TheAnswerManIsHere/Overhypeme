@@ -239,19 +239,19 @@ export const toFoot = async (page: Page): Promise<void> => {
 // ── The making pages ─────────────────────────────────────────────────
 
 export const FACT = 7431;
-export const memePage = `/facts/${FACT}/meme`;
+export const overhypePage = `/facts/${FACT}/overhype`;
 export const aiImagePage = `/facts/${FACT}/ai-image`;
 /** A template whose words change with the pronouns, so every control is there. */
 export const TEXT = "{NAME} out-lifted the forklift. {Subj} {was|were} not even trying.";
 
-export const makeMeme = (page: Page): Locator => page.getByRole("button", { name: "Make my Overhype" });
+export const makeOverhype = (page: Page): Locator => page.getByRole("button", { name: "Make my Overhype" });
 export const makeIt = (page: Page): Locator => page.getByTestId("ai-picture-confirm");
 export const closePage = (page: Page): Locator => page.getByRole("button", { name: /^close/i }).filter({ visible: true }).first();
 export const preview = (page: Page): Locator => page.locator('canvas[aria-label="Overhype preview"]');
 
 /** One page of the two, by what is on it. */
 export const PAGES = [
-  { name: "the meme builder", address: memePage, make: makeMeme },
+  { name: "the Overhype builder", address: overhypePage, make: makeOverhype },
   { name: "the Overhype page", address: aiImagePage, make: makeIt },
 ] as const;
 
@@ -275,11 +275,11 @@ export interface MakingStubs {
 }
 
 /** Everything the two pages read, in the server's own shapes: the dev database holds no facts, photos or gags. Answers what was asked for, in order. */
-export async function serveMaking(page: Page, o: MakingStubs = {}): Promise<{ asked: string[]; set: (next: MakingStubs) => void; commands: Array<Record<string, unknown>>; memes: Array<Record<string, unknown>> }> {
+export async function serveMaking(page: Page, o: MakingStubs = {}): Promise<{ asked: string[]; set: (next: MakingStubs) => void; commands: Array<Record<string, unknown>>; overhypes: Array<Record<string, unknown>> }> {
   let now: MakingStubs = { ...o };
   const asked: string[] = [];
   const commands: Array<Record<string, unknown>> = [];
-  const memes: Array<Record<string, unknown>> = [];
+  const overhypes: Array<Record<string, unknown>> = [];
   page.on("request", (r) => { const u = new URL(r.url()); if (u.pathname.startsWith("/api/")) asked.push(`${r.method()} ${u.pathname}${u.search}`); });
   await stubPublicFacts(page, { facts: [factDetail({ id: FACT, text: o.text ?? TEXT, canDrawAiImage: o.canDrawAiImage ?? true }), ...(o.facts ?? [])] });
   await page.route(/\/api\/facts\/hero-pictures\?/, (r) => json(r, { pictures: [] }));
@@ -309,12 +309,12 @@ export async function serveMaking(page: Page, o: MakingStubs = {}): Promise<{ as
   });
   await page.route(/\/api\/member-pictures$/, (r) => json(r, { pictures: commands.length ? [attempt()] : [], credits: now.credits ?? 3 }));
   await page.route(/\/api\/member-pictures\/5$/, (r) => json(r, { picture: attempt(), credits: now.credits ?? 3 }));
-  await page.route(/\/api\/memes$/, (r) => {
+  await page.route(/\/api\/overhypes$/, (r) => {
     if (r.request().method() !== "POST") return r.fallback();
-    memes.push(r.request().postDataJSON() as Record<string, unknown>);
-    return json(r, { memeId: 1, permalinkSlug: "made-one", permalinkUrl: "/m/made-one" }, 201);
+    overhypes.push(r.request().postDataJSON() as Record<string, unknown>);
+    return json(r, { overhypeId: 1, permalinkSlug: "made-one", permalinkUrl: "/o/made-one" }, 201);
   });
-  return { asked, set: (next) => { now = { ...now, ...next }; }, commands, memes };
+  return { asked, set: (next) => { now = { ...now, ...next }; }, commands, overhypes };
 }
 
 /** The free account, or the Legendary one, through the real form. */
@@ -324,7 +324,7 @@ export const signIn = (page: Page, who: "free" | "paid" = "free") =>
 /** Opened, and past anything still loading. */
 export async function open(page: Page, address: string): Promise<void> {
   await page.goto(address);
-  const make = address.startsWith(memePage) ? makeMeme(page) : makeIt(page);
+  const make = address.startsWith(overhypePage) ? makeOverhype(page) : makeIt(page);
   await expect(make).toBeVisible();
   await expect(page.locator('button:has(img[src*="/objects/uploads/p0"])').first()).toBeVisible();
   await expect(make).toBeEnabled();

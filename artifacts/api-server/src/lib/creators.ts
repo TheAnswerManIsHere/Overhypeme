@@ -1,20 +1,20 @@
 /**
- * @purpose The public creator page `/@handle` (launch Phase 6, increment 5; plan docs/plans/PLAN_PHASE6_THE_LOOP.md §5): the handle a name links to, the page's header (name, chosen pronouns, member since, counts, reactions received) and its three lists — public memes, public AI Images, approved facts — newest first, a page at a time. Every list reads the privacy rule's `publiclyListable` and nothing else; an AI Image also needs its fact public, and a fact must be live and not restricted by a report (`factPublic`), as the rule's per-row form says.
+ * @purpose The public creator page `/@handle` (launch Phase 6, increment 5; plan docs/plans/PLAN_PHASE6_THE_LOOP.md §5): the handle a name links to, the page's header (name, chosen pronouns, member since, counts, reactions received) and its three lists — public Overhypes, public AI Images, approved facts — newest first, a page at a time. Every list reads the privacy rule's `publiclyListable` and nothing else; an AI Image also needs its fact public, and a fact must be live and not restricted by a report (`factPublic`), as the rule's per-row form says.
  * @subsystem studio
  */
-import { memeMadeWithAi } from "./madeWithAi";
+import { overhypeMadeWithAi } from "./madeWithAi";
 import { and, desc, eq, isNotNull, isNull, lt, sql, type AnyColumn, type SQL } from "drizzle-orm";
 import { db, usersTable } from "@workspace/db";
-import { factsTable, memesTable, userAiImagesTable, type ReactionCounts } from "@workspace/db/schema";
+import { factsTable, overhypesTable, userAiImagesTable, type ReactionCounts } from "@workspace/db/schema";
 import { legendaryMarkOf, publicPageShown } from "./contentVisibility";
-import { publiclyListable } from "./memeVisibility";
+import { publiclyListable } from "./overhypeVisibility";
 import { factPublic } from "./reports/restrictions";
 import { MEMBER_PICTURE_IMAGE_TYPE } from "./memberPictures/settlement";
 import { COUNT, allTermsMatch, factMatches, factWords, matchCount, queryTerms } from "./textMatch";
 import { aiImageUrl } from "./aiImages";
 import { maxedSql } from "./enlargements/files";
 import { profilePictureUrl } from "./profilePicture";
-import { memeDisplayUrl } from "./pictureCopies/memeFile";
+import { overhypeDisplayUrl } from "./pictureCopies/overhypeFile";
 
 /** The public AI Images, as SQL over user_ai_images joined to facts: not one already made into an Overhype, which stands in its place (plan PLAN_ONE_BUILDER.md, PI-10). */
 export function aiImageListable(): SQL {
@@ -34,7 +34,7 @@ export interface CreatorHeader {
   /** Only when the member chose a set; null otherwise. */
   pronouns: string | null;
   memberSince: string;
-  counts: { memes: number; "ai-images": number; facts: number };
+  counts: { overhypes: number; "ai-images": number; facts: number };
   /** The five counted reactions on everything listed; the 👎 never leaves the server. */
   reactionsReceived: number;
   /** The Legendary mark beside the name (Phase 17, increment 5). */
@@ -50,8 +50,8 @@ export async function loadCreatorHeader(userId: string): Promise<CreatorHeader |
       handle: usersTable.handle, displayName: usersTable.displayName, profileImageUrl: usersTable.profileImageUrl,
       pronouns: usersTable.pronouns, createdAt: usersTable.createdAt, legendary: legendaryMarkOf(),
     }).from(usersTable).where(and(eq(usersTable.id, userId), publicPageShown())),
-    db.select(tally(sql`${memesTable.reactionTotal}`)).from(memesTable)
-      .where(and(eq(memesTable.createdById, userId), publiclyListable(memesTable))),
+    db.select(tally(sql`${overhypesTable.reactionTotal}`)).from(overhypesTable)
+      .where(and(eq(overhypesTable.createdById, userId), publiclyListable(overhypesTable))),
     db.select(tally(sql`${userAiImagesTable.reactionTotal}`)).from(userAiImagesTable)
       .innerJoin(factsTable, eq(factsTable.id, userAiImagesTable.factId))
       .where(and(eq(userAiImagesTable.userId, userId), aiImageListable())),
@@ -67,7 +67,7 @@ export async function loadCreatorHeader(userId: string): Promise<CreatorHeader |
     avatarUrl: profilePictureUrl(u.profileImageUrl),
     pronouns: u.pronouns,
     memberSince: u.createdAt.toISOString(),
-    counts: { memes: m!.n, "ai-images": o!.n, facts: f!.n },
+    counts: { overhypes: m!.n, "ai-images": o!.n, facts: f!.n },
     reactionsReceived: m!.r + o!.r + f!.r,
     legendary: u.legendary,
   };
@@ -93,29 +93,29 @@ function page<T extends { id: number }, U>(rows: T[], map: (r: T) => U): { items
 
 // ── The filter (plan PLAN_SEARCH_AND_FILTER.md §2–3) ─────────────────
 //
-// A public surface: a meme or an AI Image matches on its fact's words only,
+// A public surface: an Overhype or an AI Image matches on its fact's words only,
 // never on the name of whoever it is about (David, Q8 part 1); a fact on its
 // words and its tags. The filter only narrows each list's own rule above, and
 // a filtered first page also says how many items match.
 
-/** A meme's or an AI Image's fact words, by the row's fact id. */
+/** An Overhype's or an AI Image's fact words, by the row's fact id. */
 function factWordsOf(factId: AnyColumn, q: string | undefined): SQL | undefined {
   return allTermsMatch(queryTerms(q), (p) => [sql`EXISTS (SELECT 1 FROM facts cf WHERE cf.id = ${factId} AND ${factWords(sql`cf.text`)} ILIKE ${p})`]);
 }
 
-export async function listCreatorMemes(userId: string, cursor: number | null, q?: string) {
-  const filter = factWordsOf(memesTable.factId, q);
-  const scope = and(eq(memesTable.createdById, userId), publiclyListable(memesTable), filter);
+export async function listCreatorOverhypes(userId: string, cursor: number | null, q?: string) {
+  const filter = factWordsOf(overhypesTable.factId, q);
+  const scope = and(eq(overhypesTable.createdById, userId), publiclyListable(overhypesTable), filter);
   const [rows, matches] = await Promise.all([
-    db.select().from(memesTable)
-      .where(and(scope, cursor ? lt(memesTable.id, cursor) : undefined))
-      .orderBy(desc(memesTable.id)).limit(PAGE_SIZE + 1),
-    matchCount(filter, cursor, () => db.select(COUNT).from(memesTable).where(scope)),
+    db.select().from(overhypesTable)
+      .where(and(scope, cursor ? lt(overhypesTable.id, cursor) : undefined))
+      .orderBy(desc(overhypesTable.id)).limit(PAGE_SIZE + 1),
+    matchCount(filter, cursor, () => db.select(COUNT).from(overhypesTable).where(scope)),
   ]);
   return { ...page(rows, (r) => ({
-    id: r.id, permalinkSlug: r.permalinkSlug, imageUrl: memeDisplayUrl(r), factId: r.factId, aspectRatio: r.aspectRatio ?? "landscape",
+    id: r.id, permalinkSlug: r.permalinkSlug, imageUrl: overhypeDisplayUrl(r), factId: r.factId, aspectRatio: r.aspectRatio ?? "landscape",
     createdAt: r.createdAt.toISOString(), reactionCounts: r.reactionCounts as ReactionCounts, reactionTotal: r.reactionTotal,
-    madeWithAi: memeMadeWithAi(r.imageSource),
+    madeWithAi: overhypeMadeWithAi(r.imageSource),
   })), matches };
 }
 

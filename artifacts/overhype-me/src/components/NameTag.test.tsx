@@ -13,7 +13,7 @@ vi.mock("@/hooks/use-person-name", () => ({
   usePersonName: () => ({ ...person, pronounSubject: "he", pronounObject: "him", setName: vi.fn(), setPronouns: vi.fn() }),
 }));
 vi.mock("@workspace/replit-auth-web", () => ({ useAuth: () => auth }));
-vi.mock("wouter", () => ({ useLocation: () => ["/m/abc", vi.fn()] }));
+vi.mock("wouter", () => ({ useLocation: () => ["/o/abc", vi.fn()] }));
 
 function tag() {
   render(<NameTag />);

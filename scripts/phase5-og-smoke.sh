@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Phase-5 OG smoke test.
 #
-# Hits /api/og/m/:slug on the target host with several crawler UAs and a
+# Hits /api/og/o/:slug on the target host with several crawler UAs and a
 # plain Chrome UA. Asserts the response codes and that og:image is present
 # in the body. The endpoint is UA-agnostic — UA-based routing happens in
 # the Cloudflare Worker — so all calls should return 200 with og:* tags
@@ -31,7 +31,7 @@ failures=0
 for ua in "${UAS[@]}"; do
   echo
   echo "── $ua"
-  response=$(curl -sS -A "$ua" -o /tmp/phase5-og-body.html -w "%{http_code}" "$BASE_URL/api/og/m/$SLUG")
+  response=$(curl -sS -A "$ua" -o /tmp/phase5-og-body.html -w "%{http_code}" "$BASE_URL/api/og/o/$SLUG")
   echo "HTTP $response"
   if [[ "$response" != "200" && "$response" != "404" && "$response" != "410" ]]; then
     echo "✗ unexpected status"

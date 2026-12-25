@@ -7,7 +7,7 @@ import {
   servePublicCached, storableIntent, cappedCacheControl, addVary,
   EDGE_TTL_SECONDS, INTENT_HEADER, EDGE_STATE_HEADER, type EdgeDeps, type OriginInit,
 } from "../src/edgeCache.ts";
-import { EDGE_PATH_RE, edgeUrl, MEME_IMAGE_EDGE_CACHE_VERSION } from "../src/edgePaths.ts";
+import { EDGE_PATH_RE, edgeUrl, OVERHYPE_IMAGE_EDGE_CACHE_VERSION } from "../src/edgePaths.ts";
 
 const PUBLIC = "public, max-age=3600, s-maxage=86400";
 
@@ -52,7 +52,7 @@ function deps(origin: ReturnType<typeof originOf>, cache = memoryCache()) {
 const answer = (status: number, headers: Record<string, string>, body = "bytes") => () =>
   new Response(status === 304 ? null : body, { status, headers: { "Set-Cookie": "GAESA=x; path=/", "Cache-Control": "private, max-age=3600", ...headers } });
 
-const URL_IMG = "https://overhype.me/api/memes/abc/image?rv=4";
+const URL_IMG = "https://overhype.me/api/overhypes/abc/image?rv=4";
 const get = (url = URL_IMG, headers: Record<string, string> = {}) => new Request(url, { headers });
 
 test("a public 200 is stored, and the next identical GET is served without reaching the origin", async () => {
@@ -143,15 +143,15 @@ test("storableIntent reads only the intent header, never Cache-Control", () => {
   assert.equal(storableIntent(r(200, { [INTENT_HEADER]: "max-age=60" })), null);
 });
 
-test("the edge path covers meme pictures, AI Images and OG shells, never the owner-only reference image", () => {
-  for (const p of ["/api/memes/abc/image", "/api/ai-images/abc/image", "/api/og/m/abc", "/api/og/i/abc", "/api/og"]) assert.ok(EDGE_PATH_RE.test(p), p);
-  for (const p of ["/api/memes/ai-user/image", "/api/memes/abc", "/api/ai-images/abc", "/api/memes/abc/image/x", "/m/abc", "/api/facts"]) assert.ok(!EDGE_PATH_RE.test(p), p);
+test("the edge path covers Overhype pictures, AI Images and OG shells, never the owner-only reference image", () => {
+  for (const p of ["/api/overhypes/abc/image", "/api/ai-images/abc/image", "/api/og/o/abc", "/api/og/i/abc", "/api/og"]) assert.ok(EDGE_PATH_RE.test(p), p);
+  for (const p of ["/api/overhypes/ai-user/image", "/api/overhypes/abc", "/api/ai-images/abc", "/api/overhypes/abc/image/x", "/o/abc", "/api/facts"]) assert.ok(!EDGE_PATH_RE.test(p), p);
 });
 
-test("a meme image's origin URL and key carry rv; other paths and their query strings are kept as they are", () => {
-  assert.equal(edgeUrl(new URL("https://overhype.me/api/memes/abc/image")), `https://overhype.me/api/memes/abc/image?rv=${MEME_IMAGE_EDGE_CACHE_VERSION}`);
-  assert.equal(edgeUrl(new URL("https://overhype.me/api/og/m/abc?noredirect=1")), "https://overhype.me/api/og/m/abc?noredirect=1");
-  assert.notEqual(edgeUrl(new URL("https://overhype.me/api/og/m/abc?noredirect=1")), edgeUrl(new URL("https://overhype.me/api/og/m/abc")));
+test("an Overhype image's origin URL and key carry rv; other paths and their query strings are kept as they are", () => {
+  assert.equal(edgeUrl(new URL("https://overhype.me/api/overhypes/abc/image")), `https://overhype.me/api/overhypes/abc/image?rv=${OVERHYPE_IMAGE_EDGE_CACHE_VERSION}`);
+  assert.equal(edgeUrl(new URL("https://overhype.me/api/og/o/abc?noredirect=1")), "https://overhype.me/api/og/o/abc?noredirect=1");
+  assert.notEqual(edgeUrl(new URL("https://overhype.me/api/og/o/abc?noredirect=1")), edgeUrl(new URL("https://overhype.me/api/og/o/abc")));
 });
 
 test("addVary adds User-Agent once and keeps what is there", () => {

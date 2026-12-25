@@ -98,7 +98,7 @@ export class MemberPictureError extends Error {
   }
 }
 
-/** The shape a member's picture is drawn in: the meme builder's three. */
+/** The shape a member's picture is drawn in: the Overhype builder's three. */
 export type MemberPictureShape = "landscape" | "square" | "portrait";
 
 export interface MemberPictureCommand {
@@ -132,7 +132,7 @@ export interface MemberPictureCommand {
     };
   aspectRatio: MemberPictureShape;
   /**
-   * The name and pronouns the meme's caption is meant to carry (plan
+   * The name and pronouns the Overhype's caption is meant to carry (plan
    * PLAN_PHASE7_AI_PICTURE_FLOW.md): recorded on the attempt and read back by
    * the picture's state. Never used to draw: the picture's identity is the
    * subject's. Absent from older clients. `chosen` is present, and true,

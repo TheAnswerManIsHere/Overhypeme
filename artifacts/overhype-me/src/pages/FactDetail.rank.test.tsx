@@ -31,7 +31,7 @@ vi.mock("@/components/AdSlot", () => ({ AdSlot: () => null }));
 import FactDetail from "./FactDetail";
 
 function open() {
-  vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ memes: [] }))));
+  vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ overhypes: [] }))));
   const at = memoryLocation({ path: "/facts/9200" });
   render(
     <QueryClientProvider client={new QueryClient()}><FactExpansionProvider><Router hook={at.hook} searchHook={at.searchHook}>

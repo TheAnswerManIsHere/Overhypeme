@@ -3,20 +3,20 @@
  * @subsystem public-site
  */
 import { describe, it, expect } from "vitest";
-import { itemActions, makeYourOwnKind, memeKind, type ItemKind, type ItemViewer } from "./itemActions";
+import { itemActions, makeYourOwnKind, overhypeKind, type ItemKind, type ItemViewer } from "./itemActions";
 
-const KINDS: ItemKind[] = ["ai_image", "meme-on-photo", "meme-on-ai-image"];
+const KINDS: ItemKind[] = ["ai_image", "overhype-on-photo", "overhype-on-ai-image"];
 const VIEWERS: ItemViewer[] = ["maker", "signed-in", "signed-out"];
 
 describe("itemActions — the approved matrix", () => {
   it.each([
-    ["meme-on-photo", "overhype-it"],
-    ["meme-on-ai-image", null],
+    ["overhype-on-photo", "overhype-it"],
+    ["overhype-on-ai-image", null],
   ] as const)("its maker shares a public %s, with %s as the next step", (kind, next) => {
     expect(itemActions({ kind, viewer: "maker", isPublic: true })).toEqual({ primary: "share", nextStep: next, makerExtras: true, visibilitySwitch: true, signUpLine: false, report: false });
   });
 
-  it.each(["meme-on-photo", "meme-on-ai-image"] as const)("its maker is asked to make a private %s public to share it", (kind) => {
+  it.each(["overhype-on-photo", "overhype-on-ai-image"] as const)("its maker is asked to make a private %s public to share it", (kind) => {
     expect(itemActions({ kind, viewer: "maker", isPublic: false }).primary).toBe("make-public");
   });
 
@@ -54,16 +54,16 @@ describe("itemActions — invariants over every input", () => {
 });
 
 describe("what the item is", () => {
-  it("a meme built on an AI Image is told by its stored recipe; anything else, or none, is a meme on a photo", () => {
-    expect(memeKind({ type: "ai_picture" })).toBe("meme-on-ai-image");
-    expect(memeKind({ type: "upload" })).toBe("meme-on-photo");
-    expect(memeKind({ type: "identity" })).toBe("meme-on-photo");
-    expect(memeKind(null)).toBe("meme-on-photo");
+  it("an Overhype built on an AI Image is told by its stored recipe; anything else, or none, is an Overhype on a photo", () => {
+    expect(overhypeKind({ type: "ai_picture" })).toBe("overhype-on-ai-image");
+    expect(overhypeKind({ type: "upload" })).toBe("overhype-on-photo");
+    expect(overhypeKind({ type: "identity" })).toBe("overhype-on-photo");
+    expect(overhypeKind(null)).toBe("overhype-on-photo");
   });
 
-  it("Make your own on a meme built on an AI Image leads to the AI Image page (Q4: 1)", () => {
-    expect(makeYourOwnKind("meme-on-photo")).toBe("meme");
-    expect(makeYourOwnKind("meme-on-ai-image")).toBe("ai-image");
+  it("Make your own on an Overhype built on an AI Image leads to the AI Image page (Q4: 1)", () => {
+    expect(makeYourOwnKind("overhype-on-photo")).toBe("overhype");
+    expect(makeYourOwnKind("overhype-on-ai-image")).toBe("ai-image");
     expect(makeYourOwnKind("ai_image")).toBe("ai-image");
   });
 });

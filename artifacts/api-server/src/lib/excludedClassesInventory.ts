@@ -173,7 +173,7 @@ export interface ExcludedClassesInventory {
   childSafety: {
     ncmecReports: number;
     ncmecReportsByStatus: Record<string, number>;
-    quarantinedMemes: number;
+    quarantinedOverhypes: number;
     auditLogRows: number;
   };
   payments: {
@@ -278,7 +278,7 @@ async function inventoryWithin(
   const childSafety = {
     ncmecReports: reportStatusRows.reduce((s, r) => s + Number(r.n), 0),
     ncmecReportsByStatus: tally(reportStatusRows, (r) => String(r.status)),
-    quarantinedMemes: await countOf(sql`SELECT count(*) AS n FROM quarantined_memes`),
+    quarantinedOverhypes: await countOf(sql`SELECT count(*) AS n FROM quarantined_overhypes`),
     // The audit ledger only exists from migration 0097 on; an older database
     // simply has none to carry.
     auditLogRows: (await tableExists("ncmec_safety_audit_log"))
@@ -312,7 +312,7 @@ async function inventoryWithin(
   if (nonTerminalJobs.total > 0) reasons.push(`${nonTerminalJobs.total} non-terminal job(s) to dispose of before workers start`);
 
   const carryForwardRequired =
-    childSafety.ncmecReports + childSafety.quarantinedMemes + childSafety.auditLogRows > 0;
+    childSafety.ncmecReports + childSafety.quarantinedOverhypes + childSafety.auditLogRows > 0;
   if (carryForwardRequired) reasons.push("child-safety records present: a verified carry-forward artifact is required");
 
   const liveSubscriptions = liveStripe.checked

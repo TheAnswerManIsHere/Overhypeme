@@ -331,7 +331,7 @@ describe("an approved fact's lifecycle actions", () => {
       const res = await del(factId);
       assert.equal(res.status, 409);
       assert.equal(res.body.code, "MEMBER_CONTENT_ATTACHED");
-      assert.deepEqual(res.body.attached, { memes: 0, aiPictures: 0, comments: 1 });
+      assert.deepEqual(res.body.attached, { overhypes: 0, aiPictures: 0, comments: 1 });
       assert.equal(res.body.error, "Members have 1 comment on this fact, so it can't be deleted. Deactivating keeps it off the site.");
       assert.ok(await factRow(factId));
       // The sheet counts it the same way, though the public counter (approved only) reads 0.
@@ -347,7 +347,7 @@ describe("an approved fact's lifecycle actions", () => {
       const res = await del(factId);
       assert.equal(res.body.code, "MEMBER_CONTENT_ATTACHED");
       const sheet = await request(app).get(`/api/admin/facts/${factId}/sheet`);
-      assert.deepEqual(sheet.body.usage, { memes: 0, aiPictures: 0, comments: 1 });
+      assert.deepEqual(sheet.body.usage, { overhypes: 0, aiPictures: 0, comments: 1 });
     });
 
     it("lowers each of the fact's hashtags by one, keeping another fact's share; a refused delete changes none", async () => {

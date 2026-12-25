@@ -1,5 +1,5 @@
 /**
- * @purpose The page both making pages are drawn on, the meme builder and the Overhype page (docs/plans/PLAN_MAKING_PAGES.md, PI-3 to PI-8): an ordinary page outside the site's `Layout`, whose one scroll is the document's own. Locked in view are the top row (the Hypium balance, Help, Report a Bug and X), the meme's preview, and the make button with its one line; everything else scrolls between them. The locked parts are sticky, so each takes real room in the page, and their measured heights are the document's scroll padding (index.css, "The making pages"), so whatever is scrolled or tabbed to lands clear of them. Over the button a fade and an arrow show while there is more below.
+ * @purpose The page both making pages are drawn on, the Overhype builder and the AI Image page (docs/plans/PLAN_MAKING_PAGES.md, PI-3 to PI-8): an ordinary page outside the site's `Layout`, whose one scroll is the document's own. Locked in view are the top row (the Hypium balance, Help, Report a Bug and X), the Overhype's preview, and the make button with its one line; everything else scrolls between them. The locked parts are sticky, so each takes real room in the page, and their measured heights are the document's scroll padding (index.css, "The making pages"), so whatever is scrolled or tabbed to lands clear of them. Over the button a fade and an arrow show while there is more below.
  * @subsystem studio
  */
 import { useEffect, useId, useRef, type ReactNode } from "react";
@@ -29,7 +29,7 @@ interface ShellProps {
   testId: string;
   closeTestId: string;
   reportTestId: string;
-  /** The meme's preview, locked under the top row or, `wide`, beside the controls. */
+  /** The Overhype's preview, locked under the top row or, `wide`, beside the controls. */
   preview?: ReactNode;
   wide?: boolean;
   /** The make button (`MakeBar`), while there is something to make. */

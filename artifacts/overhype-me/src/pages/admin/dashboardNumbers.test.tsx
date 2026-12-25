@@ -11,7 +11,7 @@ const NUMBERS = {
   windows: { current: { from: "2026-11-26", to: "2026-12-02" }, previous: { from: "2026-11-19", to: "2026-11-25" }, timeZone: "UTC" },
   newMembers: { status: "ok", data: { current: 23, previous: 17 } },
   factsSubmitted: { status: "ok", data: { current: 1, previous: 0 } },
-  memesMade: { status: "ok", data: { current: 1, previous: 0 } },
+  overhypesMade: { status: "ok", data: { current: 1, previous: 0 } },
   shares: { status: "ok", data: { current: 1, previous: 0 } },
   linkOpens: { status: "ok", data: { current: null, previous: null } },
   aiImages: { status: "ok", data: { current: 1, previous: 0 } },

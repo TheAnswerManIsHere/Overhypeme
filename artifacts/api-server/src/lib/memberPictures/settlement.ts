@@ -171,7 +171,7 @@ export async function deliverMemberPicture(attemptId: number, storedPath: string
   // A friend's photo closes when its AI Image is delivered; cleanup follows
   // once nothing else still draws from it (plan PLAN_OVERHYPE_WHO.md, C3).
   if (attempt.memberFriendUpload) await closeFriendPhoto(attempt.memberFriendUpload, tx as never);
-  // Making an AI Image heats its fact, once per person per fact across memes
+  // Making an AI Image heats its fact, once per person per fact across Overhypes
   // and AI Images (Q10; lib/heat.ts), in its own savepoint: a failed credit
   // never fails the delivery. Only a first "made" by this member takes the
   // fact's row (FOR NO KEY UPDATE, which the AI Image's foreign key above does

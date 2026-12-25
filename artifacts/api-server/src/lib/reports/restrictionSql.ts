@@ -4,7 +4,7 @@
  */
 import { and, eq, getTableName, sql, type SQL } from "drizzle-orm";
 import type { PgColumn, PgTable } from "drizzle-orm/pg-core";
-import { commentsTable, factsTable, memesTable, uploadImageMetadataTable, userAiImagesTable, type ReportTargetKind } from "@workspace/db/schema";
+import { commentsTable, factsTable, overhypesTable, uploadImageMetadataTable, userAiImagesTable, type ReportTargetKind } from "@workspace/db/schema";
 
 /**
  * The SQL expression for an unlifted restriction on (kind, key). `key` must
@@ -47,7 +47,7 @@ function qualified(table: PgTable, column: PgColumn): SQL {
 
 /** Each target kind's own key column, qualified by its table's name. */
 export const keyOf = {
-  meme: () => qualified(memesTable, memesTable.id),
+  overhype: () => qualified(overhypesTable, overhypesTable.id),
   ai_image: () => qualified(userAiImagesTable, userAiImagesTable.id),
   photo: () => qualified(uploadImageMetadataTable, uploadImageMetadataTable.objectPath),
   fact: () => qualified(factsTable, factsTable.id),

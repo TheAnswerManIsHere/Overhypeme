@@ -1,5 +1,5 @@
 /**
- * @purpose Real-browser check of the meme upload's PNG/WebP-to-JPEG re-encode and scaling (#702, #714): loads the app's own lib/image-upload.ts from the dev server and runs preProcessImageFile on images the browser itself draws, because jsdom cannot decode or encode images.
+ * @purpose Real-browser check of the Overhype upload's PNG/WebP-to-JPEG re-encode and scaling (#702, #714): loads the app's own lib/image-upload.ts from the dev server and runs preProcessImageFile on images the browser itself draws, because jsdom cannot decode or encode images.
  * @subsystem studio
  */
 import { expect, test, type Page } from "@playwright/test";

@@ -10,7 +10,7 @@ import { logger } from "../logger";
 import { referenceFor } from "./reference";
 
 export const NOUN: Record<ReportTargetKind, string> = {
-  meme: "meme", ai_image: "AI Image", photo: "photo", fact: "fact", comment: "comment",
+  overhype: "meme", ai_image: "AI Image", photo: "photo", fact: "fact", comment: "comment",
 };
 
 export const CATEGORY_WORDS: Record<ContentReport["category"], string> = {

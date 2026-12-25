@@ -1,5 +1,5 @@
 /**
- * @purpose Where a page's main buttons sit, on the meme, Overhype and fact pages (docs/plans/PLAN_BUTTONS_IN_VIEW.md): always on screen, however far the page is scrolled. On a phone they are side by side above the tab bar. On a larger screen `beside` keeps them in their column next to the picture, and `foot` along the foot of the window. The same elements in every case, in their place in the document, so there is one of each and the reading order holds. Which buttons they are is the page's to say.
+ * @purpose Where a page's main buttons sit, on the Overhype, AI Image and fact pages (docs/plans/PLAN_BUTTONS_IN_VIEW.md): always on screen, however far the page is scrolled. On a phone they are side by side above the tab bar. On a larger screen `beside` keeps them in their column next to the picture, and `foot` along the foot of the window. The same elements in every case, in their place in the document, so there is one of each and the reading order holds. Which buttons they are is the page's to say.
  * @subsystem frontend-shell
  */
 import { type ReactNode } from "react";

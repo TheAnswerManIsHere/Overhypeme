@@ -26,7 +26,7 @@ import pg from "pg";
 import { createCanvas } from "@napi-rs/canvas";
 
 import { logger } from "../../lib/logger";
-import { memeKey } from "../../lib/storageKeys";
+import { hashPrefix } from "../../lib/storageKeys";
 import { includedTables, primaryKey, quoteIdent, sqlColumnRules, sqlName } from "./allowlist";
 import type { ExportManifest, Row } from "./export";
 import { journalHead, migrationSql } from "./journal";
@@ -55,6 +55,29 @@ const CHUNK = 200;
  */
 const ERA_REACTION_TYPE = "reaction_type";
 
+/**
+ * The names before 0254 (docs/plans/PLAN_OVERHYPE_RENAME.md). The committed fixture and the migrations replayed below
+ * are written in them, so the target goes back to them for the load (0254's own reverse, on tables still empty) and
+ * 0254 runs again at its end. A fixture taken since carries today's names: its rows are put in the old ones here.
+ */
+const RENAME = "0254_overhype_kind";
+const ERA_TABLES: Readonly<Record<string, string>> = { overhypes: "memes" };
+const ERA_COLUMNS: Readonly<Record<string, Readonly<Record<string, string>>>> = { facts: { legacy_ai_images: "ai_meme_images" } };
+/** Columns the old shape does not have. */
+const SINCE_THE_RENAME: Readonly<Record<string, readonly string[]>> = { overhypes: ["file_path"] };
+const eraTable = (table: string): string => ERA_TABLES[table] ?? table;
+const eraColumn = (table: string, column: string): string => ERA_COLUMNS[table]?.[column] ?? column;
+
+export function eraRow(table: string, row: Row): Row {
+  const out: Row = {};
+  for (const [k, v] of Object.entries(row)) if (!SINCE_THE_RENAME[table]?.includes(k)) out[eraColumn(table, k)] = v;
+  if (table === "reactions" && out["target_type"] === "overhype") out["target_type"] = "meme";
+  if (table === "overhypes" && typeof out["image_url"] === "string") out["image_url"] = out["image_url"].replace(/^\/api\/overhypes\//, "/api/memes/");
+  const key = table === "feature_flags" ? "key" : table === "tier_feature_permissions" ? "feature_key" : null;
+  if (key && typeof out[key] === "string") out[key] = out[key].replace(/^overhype_(private_visibility|rate_limit_high)$/, "meme_$1");
+  return out;
+}
+
 export interface LoadReport {
   rowCounts: Record<string, number>;
   placeholdersWritten: number;
@@ -67,8 +90,8 @@ export function readManifest(fixtureDir: string): ExportManifest {
 }
 
 export function readRows(fixtureDir: string, table: string): Row[] {
-  const file = path.join(fixtureDir, `${table}.ndjson`);
-  if (!fs.existsSync(file)) return [];
+  const file = [table, eraTable(table)].map((t) => path.join(fixtureDir, `${t}.ndjson`)).find((f) => fs.existsSync(f));
+  if (!file) return [];
   return fs.readFileSync(file, "utf8").split("\n").filter(Boolean).map((l) => JSON.parse(l) as Row);
 }
 
@@ -106,8 +129,8 @@ export async function loadFixtureRows(
   const retirement = fixtureRetirement(rowsOf);
   const retiredAt = new Date().toISOString();
   try {
-    // The target must be empty of people, facts and memes: the loader inserts the fixture's own ids.
-    for (const t of ["users", "facts", "memes"]) {
+    // The target must be empty of people, facts and Overhypes: the loader inserts the fixture's own ids.
+    for (const t of ["users", "facts", "overhypes"]) {
       const { rows } = await client.query<{ n: string }>(`SELECT count(*)::text AS n FROM public.${quoteIdent(t)}`);
       if (Number(rows[0]!.n) > 0) throw new Error(`[legacy-fixture] refusing to load: public.${t} already holds rows (load into a fresh database, before the account seed)`);
     }
@@ -125,6 +148,9 @@ export async function loadFixtureRows(
     }
 
     await client.query("BEGIN");
+    // The reverse takes 0254 off the ledger; the ledger is right again once it has run again below.
+    const { rows: ledger } = await client.query<{ hash: string; created_at: string }>("SELECT hash, created_at FROM drizzle.__drizzle_migrations");
+    await client.query(migrationSql(`reverse/${RENAME}`));
     // The fixture predates the approval record (0152) and the published and
     // draft sets (0157): its rows load in their own era's shape, with 0157's
     // rule off, and the two migrations run over them below, as a migrated
@@ -138,17 +164,17 @@ export async function loadFixtureRows(
       const allRows = retireRows(table, rowsOf(table), retirement, retiredAt);
       const rows = table === "admin_config"
         ? allRows.filter((r) => !RETIRED_ADMIN_CONFIG_KEYS.includes(String((r as Record<string, unknown>)["key"])))
-        : allRows;
+        : allRows.map((r) => eraRow(table, r));
       rowCounts[table] = rows.length;
       if (rows.length === 0) continue;
-      const columns = sqlColumnRules(entry).filter((c) => c.rule !== "drop").map((c) => c.column);
+      const columns = sqlColumnRules(entry).filter((c) => c.rule !== "drop" && !SINCE_THE_RENAME[table]?.includes(c.column)).map((c) => eraColumn(table, c.column));
       if (table === "reactions") columns.push(ERA_REACTION_TYPE);
       const colList = columns.map(quoteIdent).join(", ");
       const pk = primaryKey(table);
       for (let i = 0; i < rows.length; i += CHUNK) {
         const chunk = rows.slice(i, i + CHUNK);
-        let sql = `INSERT INTO public.${quoteIdent(table)} (${colList}) OVERRIDING SYSTEM VALUE
-                   SELECT ${colList} FROM json_populate_recordset(NULL::public.${quoteIdent(table)}, $1::json)`;
+        let sql = `INSERT INTO public.${quoteIdent(eraTable(table))} (${colList}) OVERRIDING SYSTEM VALUE
+                   SELECT ${colList} FROM json_populate_recordset(NULL::public.${quoteIdent(eraTable(table))}, $1::json)`;
         if (CONFIG_TABLES.has(table)) {
           const updates = columns.filter((c) => !pk.includes(c)).map((c) => `${quoteIdent(c)} = EXCLUDED.${quoteIdent(c)}`);
           sql += ` ON CONFLICT (${pk.map(quoteIdent).join(", ")}) DO ${updates.length ? `UPDATE SET ${updates.join(", ")}` : "NOTHING"}`;
@@ -167,7 +193,7 @@ export async function loadFixtureRows(
          JOIN pg_namespace n ON n.oid = c.relnamespace AND n.nspname = 'public'
          JOIN pg_attribute a ON a.attrelid = c.oid AND a.attnum = d.refobjsubid
         WHERE s.relkind = 'S' AND c.relname = ANY($1::text[])`,
-      [includedTables().map((e) => sqlName(e.table))],
+      [includedTables().map((e) => eraTable(sqlName(e.table)))],
     );
     for (const { tbl, col, seq } of owned) {
       await client.query(
@@ -205,13 +231,18 @@ export async function loadFixtureRows(
     // 0203 again, whole: every onboarded account gets the handle a migrated
     // database would hold, derived from its synthetic display name.
     await client.query(migrationSql("0203_handles"));
-    // 0248 again, whole: the old AI pictures no meme needs are left out, as on
+    // 0248 again, whole: the old AI pictures no finished item needs are left out, as on
     // a migrated database. Their files are never written, so nothing is queued.
     await client.query(migrationSql("0248_old_ai_pictures"));
     // 0250 again, whole: an AI Image a loaded Overhype names is marked, as on a migrated database.
     await client.query(migrationSql("0250_ai_image_used_in_overhype"));
     // 0253 again, whole: 0199 above put back the rule on reactions in the words of its day.
     await client.query(migrationSql("0253_ai_image_kind"));
+    // 0254 again, whole: the loaded rows take today's names, as on a migrated database.
+    await client.query(migrationSql(RENAME));
+    await client.query(`INSERT INTO drizzle.__drizzle_migrations (hash, created_at)
+      SELECT x.hash, x.created_at::bigint FROM json_to_recordset($1::json) AS x(hash text, created_at text)
+       WHERE NOT EXISTS (SELECT 1 FROM drizzle.__drizzle_migrations m WHERE m.hash = x.hash)`, [JSON.stringify(ledger)]);
     retiredFiles = new Set((await client.query<{ path: string }>(
       `DELETE FROM stored_file_deletions WHERE reason = 'old_ai_pictures' RETURNING path`)).rows.map((r) => r.path));
     rowCounts["user_ai_images"] = Number((await client.query<{ n: string }>(`SELECT count(*)::text AS n FROM user_ai_images`)).rows[0]!.n);
@@ -266,9 +297,9 @@ export async function writePlaceholders(manifest: ExportManifest, retiredFiles: 
     await write(objectPath, p, p.acl);
     n++;
   }
-  // Legacy memes (no recipe): the image route reads memeKey(slug) (routes/memes.ts:609-633); saved memes are public, owned by their creator.
+  // One stored before recipes: under the prefix of its day, where the image route still looks; public, owned by its creator.
   for (const m of manifest.legacyMemeImages) {
-    await write(`/objects/${memeKey(m.slug, "jpg")}`, { ext: "jpg", width: 64, height: 64 }, m.owner ? { owner: m.owner, visibility: "public" } : null);
+    await write(`/objects/memes/${hashPrefix(`${m.slug}.jpg`)}/${m.slug}.jpg`, { ext: "jpg", width: 64, height: 64 }, m.owner ? { owner: m.owner, visibility: "public" } : null);
     n++;
   }
   return n;

@@ -9,7 +9,7 @@ import { checkSharedRateLimit } from "../lib/sharedRateLimiter";
 import { setNoStore } from "../lib/cacheHeaders";
 import { requireVerifiedAccount } from "../lib/verifiedAccount";
 import { claimHandle, handleAllowance, handleRefusal, judgeHandle, reassignHandle, resolveHandle, suggestHandle } from "../lib/handles";
-import { listCreatorFacts, listCreatorMemes, listCreatorAiImages, loadCreatorHeader, parseCursor } from "../lib/creators";
+import { listCreatorFacts, listCreatorOverhypes, listCreatorAiImages, loadCreatorHeader, parseCursor } from "../lib/creators";
 import { buildFactSummaries } from "../lib/factSummaries";
 import { parseFilterParam } from "../lib/textMatch";
 import { requireAdmin } from "./admin";
@@ -115,13 +115,13 @@ router.get("/creators/:handle", async (req: Request, res: Response) => {
   res.json({ creator: { ...header, isYou: req.user?.id === userId } });
 });
 
-// GET /creators/:handle/:kind?before=&q= — one page of public memes, public
+// GET /creators/:handle/:kind?before=&q= — one page of public Overhypes, public
 // AI Images or approved facts, newest first; `next` is null at the end. Facts
 // go out as the summaries every fact list sends, so the page draws them with
 // the feed's card, reactions and comments.
 router.get("/creators/:handle/:kind", async (req: Request, res: Response) => {
   const kind = req.params["kind"];
-  if (kind !== "memes" && kind !== "ai-images" && kind !== "facts") { res.status(404).json({ error: "Not found" }); return; }
+  if (kind !== "overhypes" && kind !== "ai-images" && kind !== "facts") { res.status(404).json({ error: "Not found" }); return; }
   // A list under an old handle still in its hold is the account's list, as the
   // preview card is: a page opened before a rename keeps working (PR #1543 round 1).
   const userId = await creatorOf(req, res, { followRedirect: true });
@@ -129,7 +129,7 @@ router.get("/creators/:handle/:kind", async (req: Request, res: Response) => {
   const filter = parseFilterParam(req.query["q"]);
   if (!filter.ok) { res.status(400).json({ error: "Invalid filter" }); return; }
   const before = parseCursor(req.query["before"]);
-  if (kind === "memes") { res.json({ kind, ...(await listCreatorMemes(userId, before, filter.q)) }); return; }
+  if (kind === "overhypes") { res.json({ kind, ...(await listCreatorOverhypes(userId, before, filter.q)) }); return; }
   if (kind === "ai-images") { res.json({ kind, ...(await listCreatorAiImages(userId, before, filter.q)) }); return; }
   const facts = await listCreatorFacts(userId, before, filter.q);
   res.json({ kind, items: await buildFactSummaries(facts.items, req.user?.id), next: facts.next, matches: facts.matches });

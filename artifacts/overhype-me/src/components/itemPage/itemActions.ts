@@ -1,11 +1,11 @@
 /**
- * @purpose The one decision behind a meme's page and an AI Image's page (plan docs/plans/PLAN_ITEM_PAGES.md): from what the item is, who is looking and whether it is public, which primary button shows, which one next step sits under it, and whether its maker's own controls show, and whether the Report control does. Both pages render this answer and decide nothing themselves.
+ * @purpose The one decision behind an Overhype's page and an AI Image's page (plan docs/plans/PLAN_ITEM_PAGES.md): from what the item is, who is looking and whether it is public, which primary button shows, which one next step sits under it, and whether its maker's own controls show, and whether the Report control does. Both pages render this answer and decide nothing themselves.
  * @subsystem public-site
  */
 import type { SharedKind } from "@/lib/loop-journey";
 
-/** What the item is: an AI Image, a meme on the member's own photo, or a meme built on an AI Image. */
-export type ItemKind = "ai_image" | "meme-on-photo" | "meme-on-ai-image";
+/** What the item is: an AI Image, an Overhype on the member's own photo, or an Overhype built on an AI Image. */
+export type ItemKind = "ai_image" | "overhype-on-photo" | "overhype-on-ai-image";
 
 /** Who is looking: its maker, someone else signed in, or someone signed out. Never a role or a tier. */
 export type ItemViewer = "maker" | "signed-in" | "signed-out";
@@ -48,18 +48,18 @@ export function itemActions({ kind, viewer, isPublic, retained = false }: { kind
     const send = isPublic ? "share" : "make-public";
     const steps: Pick<ItemActions, "primary" | "nextStep"> = kind === "ai_image"
       ? { primary: "turn-into-overhype", nextStep: send }
-      : { primary: send, nextStep: kind === "meme-on-photo" ? "overhype-it" : null };
+      : { primary: send, nextStep: kind === "overhype-on-photo" ? "overhype-it" : null };
     return { ...steps, makerExtras: true, visibilitySwitch: true, signUpLine: false, report: false };
   }
   return { primary: "make-your-own", nextStep: isPublic ? "share" : null, makerExtras: false, visibilitySwitch: false, signUpLine: viewer === "signed-out", report: true };
 }
 
-/** Where Make your own leads: a meme built on an AI Image to the fact's AI Image page (Q4: 1); any other meme to the meme builder. */
+/** Where Make your own leads: an Overhype built on an AI Image to the fact's AI Image page (Q4: 1); any other Overhype to the Overhype builder. */
 export function makeYourOwnKind(kind: ItemKind): SharedKind {
-  return kind === "meme-on-photo" ? "meme" : "ai-image";
+  return kind === "overhype-on-photo" ? "overhype" : "ai-image";
 }
 
-/** A meme's kind, from its stored recipe; a meme with no recipe was stored before recipes, so on a photo. */
-export function memeKind(imageSource: { type?: string } | null | undefined): ItemKind {
-  return imageSource?.type === "ai_picture" ? "meme-on-ai-image" : "meme-on-photo";
+/** An Overhype's kind, from its stored recipe; an Overhype with no recipe was stored before recipes, so on a photo. */
+export function overhypeKind(imageSource: { type?: string } | null | undefined): ItemKind {
+  return imageSource?.type === "ai_picture" ? "overhype-on-ai-image" : "overhype-on-photo";
 }

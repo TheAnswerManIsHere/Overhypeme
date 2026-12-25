@@ -67,7 +67,7 @@ async function main() {
     if (ids.length > 0) {
       // Dependent tables (some cascade, some not — be explicit)
       await client.query(`DELETE FROM transient_renders WHERE fact_id = ANY($1::int[])`, [ids]);
-      await client.query(`DELETE FROM memes WHERE fact_id = ANY($1::int[])`, [ids]);
+      await client.query(`DELETE FROM overhypes WHERE fact_id = ANY($1::int[])`, [ids]);
       await client.query(`DELETE FROM upload_image_metadata WHERE fact_id = ANY($1::int[])`, [ids]);
       await client.query(`DELETE FROM user_fact_preferences WHERE fact_id = ANY($1::int[])`, [ids]);
       await client.query(`DELETE FROM user_ai_images WHERE fact_id = ANY($1::int[])`, [ids]);
@@ -87,7 +87,7 @@ async function main() {
       await client.query(`DELETE FROM activity_feed WHERE user_id = ANY($1::text[])`, [uids]);
       await client.query(`DELETE FROM transient_renders WHERE user_id = ANY($1::text[])`, [uids]);
       await client.query(`DELETE FROM session_data WHERE user_id = ANY($1::text[])`, [uids]).catch(() => {});
-      await client.query(`DELETE FROM memes WHERE created_by_id = ANY($1::text[])`, [uids]);
+      await client.query(`DELETE FROM overhypes WHERE created_by_id = ANY($1::text[])`, [uids]);
       await client.query(`DELETE FROM upload_image_metadata WHERE user_id = ANY($1::text[])`, [uids]);
       await client.query(`DELETE FROM user_fact_preferences WHERE user_id = ANY($1::text[])`, [uids]);
       await client.query(`DELETE FROM user_ai_images WHERE user_id = ANY($1::text[])`, [uids]);

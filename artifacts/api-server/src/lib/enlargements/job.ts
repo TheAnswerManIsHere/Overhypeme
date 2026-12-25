@@ -1,5 +1,5 @@
 /**
- * @purpose The "Max it" job (Phase 17 plan 3, M3-M5, M8, M9; PLAN_PHASE17_MEME_MAXIT.md D1, D3, D4, D7): enlarges a member's AI Image from its stored unmarked original, or a member's uploaded photo from its stored file, as the meme renderer draws it, by the pinned recipe (SeedVR2, then Bria when SeedVR2 refuses the picture, Q91: 1, only within Bria's input limits) to the output fixed for the run (at most 36 MP); checks the result (the planned size and ratio up to the upscaler's own rounding, the ceiling, and the output check every new picture passes); stores, for an AI Image, the larger original and a larger marked copy, and for a photo its one larger private original, each with its own provenance record chained to its source's; and publishes them with the run's `done` in one step while the worker owns its job and the source is still eligible. Every submission is recorded before it is sent and found again by its run, so a restart collects it and never pays twice; anything else ends the run failed, its place given back and its unpublished files queued for deletion.
+ * @purpose The "Max it" job (Phase 17 plan 3, M3-M5, M8, M9; PLAN_PHASE17_MEME_MAXIT.md D1, D3, D4, D7): enlarges a member's AI Image from its stored unmarked original, or a member's uploaded photo from its stored file, as the Overhype renderer draws it, by the pinned recipe (SeedVR2, then Bria when SeedVR2 refuses the picture, Q91: 1, only within Bria's input limits) to the output fixed for the run (at most 36 MP); checks the result (the planned size and ratio up to the upscaler's own rounding, the ceiling, and the output check every new picture passes); stores, for an AI Image, the larger original and a larger marked copy, and for a photo its one larger private original, each with its own provenance record chained to its source's; and publishes them with the run's `done` in one step while the worker owns its job and the source is still eligible. Every submission is recorded before it is sent and found again by its run, so a restart collects it and never pays twice; anything else ends the run failed, its place given back and its unpublished files queued for deletion.
  * @subsystem visual-pipeline
  */
 import sharp from "sharp";
@@ -35,7 +35,7 @@ import {
   type EnlargementEndpoint, type Size,
 } from "./recipe";
 import { drawnSource } from "./sourcePicture";
-import { scheduleMemeRedraws } from "./memes";
+import { scheduleOverhypeRedraws } from "./overhypes";
 import { ENLARGEMENT_FAILURES, failRun, failRunIn, type EnlargementFailureCode } from "./settlement";
 import { readStoredOrMissing } from "../reports/handlingCopies";
 import type { Executor } from "../visualConceptOwner";
@@ -158,7 +158,7 @@ export const enlargementHandler: JobHandler = {
     const stored = await readStoredOrMissing(storage, source.storagePath);
     if (stored === "missing") return endFailed(runId, ENLARGEMENT_FAILURES.noOriginal, `This ${noun}'s original could not be read, so it can't be maxed.`);
     if (!stored) return retry("the original could not be read now");
-    // As the meme renderer draws it (D3): its orientation applied, an animated picture's first frame.
+    // As the Overhype renderer draws it (D3): its orientation applied, an animated picture's first frame.
     const src = await drawnSource(stored.bytes).catch(() => null);
     if (!src) return endFailed(runId, ENLARGEMENT_FAILURES.noOriginal, `This ${noun}'s original could not be read, so it can't be maxed.`);
     const original = src.bytes;
@@ -374,8 +374,8 @@ export const enlargementHandler: JobHandler = {
           outputWidth: got.width, outputHeight: got.height, attemptId,
           recipe: { ...run.recipe, fellBack }, finishedAt: sql`now()` as never, updatedAt: sql`now()` as never,
         }).where(and(eq(t.id, runId), eq(t.state, "running"))).returning({ id: t.id });
-        // Every eligible meme of the source gets its larger file, scheduled with the run's done (D5).
-        if (done) await scheduleMemeRedraws(tx, { runId });
+        // Every eligible Overhype of the source gets its larger file, scheduled with the run's done (D5).
+        if (done) await scheduleOverhypeRedraws(tx, { runId });
         return done ? { done: true as const } : { queued: null };
       });
       if ("done" in published) return { ok: true, result: { runId, endpoint: usedEndpoint, fellBack } };

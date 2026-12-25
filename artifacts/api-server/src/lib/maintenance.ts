@@ -107,9 +107,9 @@ const shapeOnly = (counts: readonly string[], flags: readonly string[] = []): Fa
 
 const PURGE_COUNTS = ["selected", "purged", "skipped", "failed"] as const;
 
-/** The content purge: a row it could not purge, per kind (photos, generated images, memes). */
+/** The content purge: a row it could not purge, per kind (photos, generated images, Overhypes). */
 const contentPurgeFailure: FailureJudge = (result) => {
-  const kinds = ["photos", "generated", "memes"] as const;
+  const kinds = ["photos", "generated", "overhypes"] as const;
   if (!isRecord(result) || !kinds.every((k) => hasShape(result[k], PURGE_COUNTS))) return unrecognised(result);
   const failed = kinds
     .map((kind) => [kind, (result[kind] as { failed: number }).failed] as const)

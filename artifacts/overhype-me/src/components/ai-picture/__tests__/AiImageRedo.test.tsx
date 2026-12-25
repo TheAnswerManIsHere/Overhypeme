@@ -123,7 +123,7 @@ describe("Something wrong with this picture?", () => {
 
   it("the form fills in nothing for a link that isn't one of this site's AI Images", () => {
     expect(messageFrom("?link=https://evil.example/i/abc")).toBe("");
-    expect(messageFrom(`?link=${encodeURIComponent(`${window.location.origin}/m/abc`)}`)).toBe("");
+    expect(messageFrom(`?link=${encodeURIComponent(`${window.location.origin}/o/abc`)}`)).toBe("");
     expect(messageFrom("")).toBe("");
   });
 });

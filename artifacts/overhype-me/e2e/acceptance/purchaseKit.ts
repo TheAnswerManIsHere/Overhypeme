@@ -229,8 +229,8 @@ export const hypiumOf = (email: string): number =>
 /** How many Overhypes the server has started for this member. */
 export const aiImagesOf = (email: string): number =>
   Number(sql("SELECT count(*) FROM image_prompt_attempts p JOIN users u ON u.id = p.user_id WHERE u.email = :'email' AND p.member_request_id IS NOT NULL;", { email }));
-export const memesOf = (email: string): number =>
-  Number(sql("SELECT count(*) FROM memes m JOIN users u ON u.id = m.created_by_id WHERE u.email = :'email';", { email }));
+export const overhypesOf = (email: string): number =>
+  Number(sql("SELECT count(*) FROM overhypes m JOIN users u ON u.id = m.created_by_id WHERE u.email = :'email';", { email }));
 
 /** Signs in on whichever side of the sign-in page is open, as a person does, and waits to have left it. */
 export async function signInHere(page: Page, email: string, password = TEST_ACCOUNT_PASSWORD): Promise<void> {

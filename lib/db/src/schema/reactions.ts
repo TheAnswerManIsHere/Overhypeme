@@ -5,7 +5,7 @@ import { usersTable } from "./auth";
 /**
  * The reaction row (launch Phase 6, increment 4; migration 0199; several per
  * person since 0223, Issue #1625, whose single reaction_type 0225 dropped):
- * one row per person per item, on a fact, a meme, an AI Image or a comment,
+ * one row per person per item, on a fact, an Overhype, an AI Image or a comment,
  * holding the set of reactions that person chose. Any of the five counted reactions may be held together; 👎 is held
  * alone (a CHECK). A row whose set empties is deleted. Each target stores the
  * counts derived from these rows (lib/reactions.ts): an emoji's count is the
@@ -27,7 +27,7 @@ export const reactionsTable = pgTable(
     uniqueIndex("UQ_reactions_user_target").on(t.userId, t.targetType, t.targetId),
     index("IDX_reactions_target").on(t.targetType, t.targetId),
     index("IDX_reactions_user").on(t.userId),
-    check("reactions_target_type_check", sql`${t.targetType} IN ('fact','meme','ai_image','comment')`),
+    check("reactions_target_type_check", sql`${t.targetType} IN ('fact','overhype','ai_image','comment')`),
     check("reactions_types_vocabulary_check", sql`${t.reactionTypes} <@ ARRAY['like', 'fire', 'laugh', 'love', 'mindblown', 'dislike']::varchar(16)[]`),
     check("reactions_types_dislike_exclusive_check", sql`NOT ('dislike' = ANY (${t.reactionTypes})) OR ${t.reactionTypes} <@ ARRAY['dislike']::varchar(16)[]`),
   ],
@@ -36,7 +36,7 @@ export const reactionsTable = pgTable(
 export type Reaction = typeof reactionsTable.$inferSelect;
 export type InsertReaction = typeof reactionsTable.$inferInsert;
 
-export const REACTION_TARGET_TYPES = ["fact", "meme", "ai_image", "comment"] as const;
+export const REACTION_TARGET_TYPES = ["fact", "overhype", "ai_image", "comment"] as const;
 export type ReactionTargetType = (typeof REACTION_TARGET_TYPES)[number];
 
 /** The five counted reactions, in the row's order: 👍 🔥 😂 ❤️ 🤯. */

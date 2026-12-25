@@ -178,7 +178,7 @@ describe("anchored names", () => {
   });
 
   it("fails when the caller-supplied part changes", () => {
-    expect(check(edit(SHOP, `listName="these facts"`, `listName="these memes"`)).join("\n")).toMatch(/Filter these facts\*\*: expected 1 use/);
+    expect(check(edit(SHOP, `listName="these facts"`, `listName="these overhypes"`)).join("\n")).toMatch(/Filter these facts\*\*: expected 1 use/);
   });
 
   it("fails when the constant part changes", () => {
@@ -254,7 +254,7 @@ describe("anchored names", () => {
 
   it("matches a route parameter and a list mapped from as-const data, and drops a count beside a name", () => {
     const model = new AppModel({ srcDir: join(dir, "src"), appFile: join(dir, "src/App.tsx") });
-    expect(model.routeFor("/items/:id/meme")?.component).toMatch(/pages\/Item\.tsx$/);
+    expect(model.routeFor("/items/:id/overhype")?.component).toMatch(/pages\/Item\.tsx$/);
     expect(normalise("Liked Facts (\u0000)")).toBe("liked facts");
     expect(normalise("Community\u0000")).toBe("community");
   });

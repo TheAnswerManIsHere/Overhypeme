@@ -8,7 +8,7 @@
  * guarantee.
  *
  * It also covers the failure the middleware-only sweep would have missed:
- * `createMemeRecord` and `budgetGate` make AUTHORIZATION and SPENDING decisions
+ * `createOverhypeRecord` and `budgetGate` make AUTHORIZATION and SPENDING decisions
  * from their own selects, and `getActiveLegendarySubscribers` and the admin
  * dashboard select before any row exists to hand to a row helper.
  *

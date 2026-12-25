@@ -69,7 +69,7 @@ describe("resolveIdentityForms — token forms", () => {
 
   it("resolves ze/zir and xe/xem to their OWN possessive/reflexive set, not they-style", () => {
     // PR #398 round 1: these are two of PRONOUN_ALLOWLIST's own five options
-    // (validators/memeBuilder.ts), not an obscure edge case — before this
+    // (validators/overhypeBuilder.ts), not an obscure edge case — before this
     // fix they silently fell through to "their"/"theirs"/"themselves" here.
     const ze = resolveIdentityForms("Alex", "ze/zir").tokens;
     assert.equal(ze.POSS, "zir"); assert.equal(ze.POSS_PRO, "zirs"); assert.equal(ze.REFL, "zirself");

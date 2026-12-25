@@ -37,10 +37,10 @@ async function setSwitch(page: Page, on: boolean): Promise<void> {
 /** The grayed-out wrapper around a control, found by the control's text. */
 const paused = (page: Page, text: string | RegExp) => page.getByTestId("read-only-paused").filter({ hasText: text });
 
-/** One meme of the member's own in the Library, so its picture menu can be opened. */
-async function stubMyMeme(page: Page): Promise<void> {
-  const image = "/api/storage/objects/e2e-read-only-meme.png";
-  await page.route(/\/api\/users\/me\/memes(\?.*)?$/, (route) => route.fulfill({ json: { memes: [{
+/** One Overhype of the member's own in the Library, so its picture menu can be opened. */
+async function stubMyOverhype(page: Page): Promise<void> {
+  const image = "/api/storage/objects/e2e-read-only-overhype.png";
+  await page.route(/\/api\/users\/me\/overhypes(\?.*)?$/, (route) => route.fulfill({ json: { overhypes: [{
     id: 9101, factId: FACT.id, templateId: "t", imageUrl: image, permalinkSlug: "e2e-toes", isPublic: true,
     createdAt: new Date().toISOString(), originalWidth: 1, originalHeight: 1, uploadFileSizeBytes: 1,
     reactionCounts: { like: 0, fire: 0, laugh: 0, love: 0, mindblown: 0 }, reactionTotal: 0, viewerReactions: [],
@@ -104,9 +104,9 @@ test("read-only mode: the notice, a refused comment, the grayed controls' explan
     await expect(paused(member, "POST COMMENT")).toBeVisible();
 
     // Hovering explains, over the picture's open menu.
-    await stubMyMeme(member);
-    await member.goto("/library?tab=memes");
-    await member.getByRole("img", { name: "Meme" }).first().hover();
+    await stubMyOverhype(member);
+    await member.goto("/library?tab=overhypes");
+    await member.getByRole("img", { name: "Overhype" }).first().hover();
     await member.getByTestId("tile-menu").first().click();
     await paused(member, "Delete").first().hover();
     await expectExplainedOnTop(member);
@@ -114,8 +114,8 @@ test("read-only mode: the notice, a refused comment, the grayed controls' explan
     // On a touch screen a tap explains, over the menu's sheet, and opens nothing.
     await phoneContext.addCookies(await memberContext.cookies());
     const phone = await phoneContext.newPage();
-    await stubMyMeme(phone);
-    await phone.goto("/library?tab=memes");
+    await stubMyOverhype(phone);
+    await phone.goto("/library?tab=overhypes");
     await phone.getByTestId("tile-menu").first().tap();
     // A person can tap a disabled control; Playwright has to be told to.
     await paused(phone, "Delete").first().tap({ force: true });

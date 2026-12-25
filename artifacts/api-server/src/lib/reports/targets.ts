@@ -1,8 +1,8 @@
 /**
- * @purpose What a report names (launch Phase 9, increment 2): resolves a reported meme, AI Image, photo, fact or comment to its canonical key, its owner, a snapshot of what it showed, where its material lives, and whether the reporter may see it; and finds an intimate image's known copies.
+ * @purpose What a report names (launch Phase 9, increment 2): resolves a reported Overhype, AI Image, photo, fact or comment to its canonical key, its owner, a snapshot of what it showed, where its material lives, and whether the reporter may see it; and finds an intimate image's known copies.
  * @subsystem community
  *
- * A meme and an AI Image are reported by their public slug and keyed by
+ * An Overhype and an AI Image are reported by their public slug and keyed by
  * their row id (`content_reports.target_key`); a photo by its object path; a
  * fact and a comment by id. A target that does not exist resolves to
  * `exists: false`, and every intake path answers it exactly as it answers
@@ -14,7 +14,7 @@ import { db } from "@workspace/db";
 import {
   commentsTable,
   factsTable,
-  memesTable,
+  overhypesTable,
   uploadImageMetadataTable,
   userAiImagesTable,
   type ClaimMaterial,
@@ -22,11 +22,10 @@ import {
   type ReportTargetKind,
 } from "@workspace/db/schema";
 import { liveContent } from "../contentVisibility";
-import { itemAccess, memeItem, aiImageItem } from "../memeVisibility";
+import { itemAccess, overhypeItem, aiImageItem } from "../overhypeVisibility";
 import { aiImageObjectPaths, enlargedPathsSql } from "../objectAccess";
 import { enlargedFileOwnersSql, enlargedPhotoOwnersSql, photoEnlargedPathsSql, publishedEnlargementSql, uploadObjectPaths } from "../enlargements/files";
-import { memeEnlargedPathsSql, memeFilePaths, publishedLargerMemeSql } from "../enlargements/memes";
-import { memeObjectPaths } from "../storageKeys";
+import { overhypeEnlargedPathsSql, overhypeFilePaths, publishedLargerOverhypeSql } from "../enlargements/overhypes";
 import { MEMBER_PICTURE_IMAGE_TYPE } from "../memberPictures/settlement";
 import { commentVisible } from "../comments/visibility";
 import { factPublic, rowRestricted, type Executor } from "./restrictions";
@@ -68,7 +67,7 @@ function reportedItemPlace(kind: ReportTargetKind, key: string, snapshot: Record
   const s = snapshot ?? {};
   const slug = typeof s["slug"] === "string" ? (s["slug"] as string) : null;
   switch (kind) {
-    case "meme":
+    case "overhype":
     case "ai_image": return slug ? { lookup: slug, href: itemHref(kind, slug) } : null;
     case "fact": return { lookup: key, href: itemHref(kind, key) };
     case "comment": return typeof s["factId"] === "number" ? { lookup: key, href: `/facts/${s["factId"]}` } : null;
@@ -81,28 +80,28 @@ export async function resolveTarget(kind: ReportTargetKind, submitted: string, e
   const key = submitted.trim().slice(0, 300);
   if (!key) return nothing(kind, key);
   switch (kind) {
-    case "meme": {
+    case "overhype": {
       const [m] = await executor
         .select({
-          id: memesTable.id, slug: memesTable.permalinkSlug, createdById: memesTable.createdById, isPublic: memesTable.isPublic,
-          status: memesTable.status, isLive: liveContent(memesTable), restricted: rowRestricted("meme"),
-          text: memesTable.renderedFactText, factId: memesTable.factId,
-          enlargedPaths: memeEnlargedPathsSql, bakedAt: memesTable.bakedAt,
+          id: overhypesTable.id, slug: overhypesTable.permalinkSlug, createdById: overhypesTable.createdById, isPublic: overhypesTable.isPublic,
+          status: overhypesTable.status, isLive: liveContent(overhypesTable), restricted: rowRestricted("overhype"),
+          text: overhypesTable.renderedFactText, factId: overhypesTable.factId,
+          enlargedPaths: overhypeEnlargedPathsSql, bakedAt: overhypesTable.bakedAt, filePath: overhypesTable.filePath,
           // The larger file the full-screen view and a download served at intake, when it was maxed (D7).
-          fullPath: publishedLargerMemeSql,
+          fullPath: publishedLargerOverhypeSql,
         })
-        .from(memesTable)
-        .where(eq(memesTable.permalinkSlug, key))
+        .from(overhypesTable)
+        .where(eq(overhypesTable.permalinkSlug, key))
         .limit(1);
       if (!m) return nothing(kind, key);
       return {
         exists: true, kind, key: String(m.id), ownerId: m.createdById,
-        // Which file each view was served at intake (D7), as an AI Image's: a report taken before the meme's
+        // Which file each view was served at intake (D7), as an AI Image's: a report taken before the Overhype's
         // larger file was published records none and keeps referring to the version it saw.
-        // A meme never baked has no file of its own to record, and is read as before (rendered from its recipe).
-        snapshot: { slug: m.slug, ownerId: m.createdById, text: m.text, factId: m.factId, isPublic: m.isPublic, ...(m.bakedAt ? { served: { screen: memeObjectPaths(m.slug)[0], full: m.fullPath ?? null } } : {}) },
-        material: { objectPaths: memeFilePaths({ slug: m.slug, enlargedPaths: m.enlargedPaths }), ownerId: m.createdById },
-        viewableBy: (req) => itemAccess(memeItem(m), req) === "viewable",
+        // An Overhype never baked has no file of its own to record, and is read as before (rendered from its recipe).
+        snapshot: { slug: m.slug, ownerId: m.createdById, text: m.text, factId: m.factId, isPublic: m.isPublic, ...(m.bakedAt ? { served: { screen: m.filePath, full: m.fullPath ?? null } } : {}) },
+        material: { objectPaths: overhypeFilePaths({ slug: m.slug, enlargedPaths: m.enlargedPaths }), ownerId: m.createdById },
+        viewableBy: (req) => itemAccess(overhypeItem(m), req) === "viewable",
       };
     }
     case "ai_image": {
@@ -185,7 +184,7 @@ export async function resolveTarget(kind: ReportTargetKind, submitted: string, e
   }
 }
 
-/** The content hashes of stored files: their provenance sha256, an upload's scan hash (the stored bytes' hash for a meme photo; for a profile photo, stored re-encoded, the hash of the file as sent: #1716), and their published screen-size copies' (Issue #2017). */
+/** The content hashes of stored files: their provenance sha256, an upload's scan hash (the stored bytes' hash for an Overhype photo; for a profile photo, stored re-encoded, the hash of the file as sent: #1716), and their published screen-size copies' (Issue #2017). */
 export async function hashesOfPaths(paths: string[], executor: Executor = db): Promise<string[]> {
   if (!paths.length) return [];
   const list = sql.join(paths.map((p) => sql`${p}`), sql`, `);
@@ -200,22 +199,22 @@ export async function hashesOfPaths(paths: string[], executor: Executor = db): P
 }
 
 /**
- * Every item holding a stored file with one of `hashes`: memes, uploads and
+ * Every item holding a stored file with one of `hashes`: Overhypes, uploads and
  * AI Images, by provenance, and uploads by their scan hash. The one rule for
  * "the same picture" (intake's and uphold's discovery both use it).
  */
 export async function itemsWithHashes(hashes: string[], executor: Executor = db): Promise<KnownCopy[]> {
   if (!hashes.length) return [];
-  const exact = await executor.execute<{ object_path: string | null; meme_slug: string | null }>(sql`
-    SELECT DISTINCT object_path, meme_slug FROM image_provenance WHERE sha256 IN (${sql.join(hashes.map((h) => sql`${h}`), sql`, `)})
+  const exact = await executor.execute<{ object_path: string | null; overhype_slug: string | null }>(sql`
+    SELECT DISTINCT object_path, overhype_slug FROM image_provenance WHERE sha256 IN (${sql.join(hashes.map((h) => sql`${h}`), sql`, `)})
       -- A screen-size copy is never an item, and two pictures are never linked because their copies coincide
       -- (two photos can share a centre crop; Issue #2017): a copy's hash matches only an upload of its bytes.
       AND kind <> 'screen_copy'`);
-  const slugs = [...new Set(exact.rows.map((r) => r.meme_slug).filter((x): x is string => !!x))];
-  const files = [...new Set(exact.rows.filter((r) => !r.meme_slug && r.object_path).map((r) => r.object_path!))];
+  const slugs = [...new Set(exact.rows.map((r) => r.overhype_slug).filter((x): x is string => !!x))];
+  const files = [...new Set(exact.rows.filter((r) => !r.overhype_slug && r.object_path).map((r) => r.object_path!))];
   const fileList = files.length ? sql.join(files.map((f) => sql`${f}`), sql`, `) : null;
-  const [memes, uploads, enlargedPhotos, scanned, aiImages] = await Promise.all([
-    slugs.length ? executor.select({ id: memesTable.id }).from(memesTable).where(inArray(memesTable.permalinkSlug, slugs)) : [],
+  const [overhypes, uploads, enlargedPhotos, scanned, aiImages] = await Promise.all([
+    slugs.length ? executor.select({ id: overhypesTable.id }).from(overhypesTable).where(inArray(overhypesTable.permalinkSlug, slugs)) : [],
     files.length ? executor.select({ p: uploadImageMetadataTable.objectPath }).from(uploadImageMetadataTable).where(inArray(uploadImageMetadataTable.objectPath, files)) : [],
     // A larger copy "Max it" made of a photo is the photo's too (D7), found by the run's enlarged path.
     fileList ? executor.execute<{ p: string }>(sql`SELECT o.photo_path AS p FROM ${enlargedPhotoOwnersSql(fileList)} AS o(photo_path)`).then((r) => r.rows) : [],
@@ -232,25 +231,25 @@ export async function itemsWithHashes(hashes: string[], executor: Executor = db)
       : [],
   ]);
   return [
-    ...memes.map((m): KnownCopy => ({ kind: "meme", key: String(m.id), why: "exact" })),
+    ...overhypes.map((m): KnownCopy => ({ kind: "overhype", key: String(m.id), why: "exact" })),
     ...[...uploads, ...enlargedPhotos, ...scanned].map((u): KnownCopy => ({ kind: "photo", key: u.p, why: "exact" })),
     ...aiImages.map((o): KnownCopy => ({ kind: "ai_image", key: String(o.id), why: "exact" })),
   ];
 }
 
-/** Memes built on any of `sources` (photos and AI Images), as known copies: the shared "built on it" rule, `memesBuiltOn`, applied per kind. */
-export async function memesEmbedding(sources: Array<{ kind: ReportTargetKind; key: string }>, executor: Executor = db): Promise<KnownCopy[]> {
+/** Overhypes built on any of `sources` (photos and AI Images), as known copies: the shared "built on it" rule, `overhypesBuiltOn`, applied per kind. */
+export async function overhypesEmbedding(sources: Array<{ kind: ReportTargetKind; key: string }>, executor: Executor = db): Promise<KnownCopy[]> {
   const ids = [
-    ...(await memesBuiltOn("uploadKey", sources.filter((s) => s.kind === "photo").map((s) => s.key), executor)),
-    ...(await memesBuiltOn("aiImageId", sources.filter((s) => s.kind === "ai_image").map((s) => s.key), executor)),
+    ...(await overhypesBuiltOn("uploadKey", sources.filter((s) => s.kind === "photo").map((s) => s.key), executor)),
+    ...(await overhypesBuiltOn("aiImageId", sources.filter((s) => s.kind === "ai_image").map((s) => s.key), executor)),
   ];
-  return [...new Set(ids)].map((id) => ({ kind: "meme", key: String(id), why: "embeds" }));
+  return [...new Set(ids)].map((id) => ({ kind: "overhype", key: String(id), why: "embeds" }));
 }
 
 /**
  * An intimate image's known copies (plan, *The intimate-image request*):
  * exact copies of the reported picture, found by its stored files' content
- * hashes, and memes or AI Images that embed it, found by their recorded
+ * hashes, and Overhypes or AI Images that embed it, found by their recorded
  * source. A picture that merely shares a source photo with it is not a copy
  * and is not listed.
  */
@@ -259,7 +258,7 @@ export async function findKnownCopies(target: ResolvedTarget, executor: Executor
   const out = new Map<string, KnownCopy>();
   const found = [
     ...(await itemsWithHashes(await hashesOfPaths(target.material.objectPaths, executor), executor)),
-    ...(await memesEmbedding([{ kind: target.kind, key: target.key }], executor)),
+    ...(await overhypesEmbedding([{ kind: target.kind, key: target.key }], executor)),
   ];
   for (const c of found) {
     if (c.kind === target.kind && c.key === target.key) continue;
@@ -269,16 +268,16 @@ export async function findKnownCopies(target: ResolvedTarget, executor: Executor
 }
 
 /**
- * The memes (not rejected) whose recorded source (`memes.image_source`) is one
+ * The Overhypes (not rejected) whose recorded source (`overhypes.image_source`) is one
  * of these photos (`uploadKey`) or AI Images (`aiImageId`), by id: the one
  * "built on it" rule known copies and the Someone Else lineage share.
  */
-export async function memesBuiltOn(field: "uploadKey" | "aiImageId", keys: string[], executor: Executor = db, createdById?: string): Promise<number[]> {
+export async function overhypesBuiltOn(field: "uploadKey" | "aiImageId", keys: string[], executor: Executor = db, createdById?: string): Promise<number[]> {
   if (keys.length === 0) return [];
-  const rows = await executor.select({ id: memesTable.id }).from(memesTable).where(and(
-    inArray(sql<string>`${memesTable.imageSource}->>${field}`, keys),
-    ne(memesTable.status, "rejected"),
-    ...(createdById ? [eq(memesTable.createdById, createdById)] : []),
+  const rows = await executor.select({ id: overhypesTable.id }).from(overhypesTable).where(and(
+    inArray(sql<string>`${overhypesTable.imageSource}->>${field}`, keys),
+    ne(overhypesTable.status, "rejected"),
+    ...(createdById ? [eq(overhypesTable.createdById, createdById)] : []),
   ));
   return rows.map((r) => r.id);
 }
@@ -291,9 +290,9 @@ export async function originalPaths(kind: ReportTargetKind, key: string, executo
   }
   const id = positiveInt(key);
   if (id === null) return [];
-  if (kind === "meme") {
-    const [m] = await executor.select({ slug: memesTable.permalinkSlug, enlargedPaths: memeEnlargedPathsSql }).from(memesTable).where(eq(memesTable.id, id)).limit(1);
-    return m ? memeFilePaths(m) : [];
+  if (kind === "overhype") {
+    const [m] = await executor.select({ slug: overhypesTable.permalinkSlug, enlargedPaths: overhypeEnlargedPathsSql }).from(overhypesTable).where(eq(overhypesTable.id, id)).limit(1);
+    return m ? overhypeFilePaths(m) : [];
   }
   if (kind === "ai_image") {
     const [o] = await executor.select({ storagePath: userAiImagesTable.storagePath, markedPath: userAiImagesTable.markedPath, enlargedPaths: enlargedPathsSql }).from(userAiImagesTable).where(eq(userAiImagesTable.id, id)).limit(1);

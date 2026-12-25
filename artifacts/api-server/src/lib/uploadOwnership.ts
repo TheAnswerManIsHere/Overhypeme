@@ -1,6 +1,6 @@
 /**
- * @purpose The one answer to "may this account build an image from this upload" (and, for an AI picture, "from this picture of theirs"): the upload's metadata row must exist, be live, and belong to the account. Used wherever the server reads a user-named upload into an image it makes, the render routes and saving a meme, so no route can pull bytes the caller does not own.
- * @subsystem meme-studio
+ * @purpose The one answer to "may this account build an image from this upload" (and, for an AI picture, "from this picture of theirs"): the upload's metadata row must exist, be live, and belong to the account. Used wherever the server reads a user-named upload into an image it makes, the render routes and saving an Overhype, so no route can pull bytes the caller does not own.
+ * @subsystem Overhype-studio
  */
 import { rowNotRestricted } from "./reports/restrictions";
 import { db } from "@workspace/db";
@@ -16,7 +16,7 @@ import { liveContent } from "./contentVisibility";
  * theirs to build with until they restore it (plan S2). A friend's photo
  * (purpose 'friend') is never one of these: it is used only by the Someone Else
  * check and command (`friendPhoto.ts`), never as a member's own photo, a raw
- * meme background or anything else (plan PLAN_OVERHYPE_WHO.md, C5).
+ * Overhype background or anything else (plan PLAN_OVERHYPE_WHO.md, C5).
  */
 export async function userOwnsUpload(uploadKey: string, userId: string | null): Promise<boolean> {
   if (!userId) return false;
@@ -54,7 +54,7 @@ export async function ownedAiPicturePath(aiImageId: number, userId: string | nul
   return row?.storagePath ?? null;
 }
 
-/** A saved meme's AI picture path, read for its stored recipe: the ownership check ran when the meme was saved. */
+/** A saved Overhype's AI picture path, read for its stored recipe: the ownership check ran when the Overhype was saved. */
 export async function aiPictureObjectPath(aiImageId: number): Promise<string | null> {
   const [row] = await db.select({ storagePath: userAiImagesTable.storagePath })
     .from(userAiImagesTable).where(eq(userAiImagesTable.id, aiImageId)).limit(1);

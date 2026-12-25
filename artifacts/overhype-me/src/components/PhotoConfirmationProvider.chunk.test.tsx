@@ -52,13 +52,13 @@ describe("PhotoConfirmationProvider: the dialog's code failing to load", () => {
     const reload = vi.spyOn(pageReload, "now").mockImplementation(() => {});
     render(
       <PhotoConfirmationProvider>
-        <FocusedDialog onEscape={windowEscape} aria-label="The meme builder">
+        <FocusedDialog onEscape={windowEscape} aria-label="The Overhype builder">
           <button type="button">Back</button>
           <button type="button">Use this photo</button>
         </FocusedDialog>
       </PhotoConfirmationProvider>,
     );
-    const upload = window.fetch("/api/storage/upload-meme", { method: "POST", body: "bytes" });
+    const upload = window.fetch("/api/storage/upload-overhype", { method: "POST", body: "bytes" });
     const fallback = await screen.findByTestId("photo-confirmation-load-failed");
     const cancel = screen.getByTestId("photo-confirmation-load-cancel");
     const retry = screen.getByTestId("photo-confirmation-load-retry");
@@ -77,7 +77,7 @@ describe("PhotoConfirmationProvider: the dialog's code failing to load", () => {
     expect((await upload).status).toBe(409);
     expect(windowEscape).not.toHaveBeenCalled();
     expect(screen.queryByTestId("photo-confirmation-load-failed")).toBeNull();
-    expect(screen.getByRole("dialog", { name: "The meme builder" })).toBeTruthy();
+    expect(screen.getByRole("dialog", { name: "The Overhype builder" })).toBeTruthy();
     expect(reload).not.toHaveBeenCalled();
     // Only the wording was asked for; the photo was never sent.
     expect(base.mock.calls.map(([u]) => String(u))).toEqual(["/api/photo-confirmation"]);

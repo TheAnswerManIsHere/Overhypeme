@@ -1,5 +1,5 @@
 /**
- * @purpose An AI Image read by its permalink (plan docs/plans/PLAN_PHASE7_OVERHYPES.md §2): a member's finished picture (`user_ai_images`, `image_type = 'member_picture'`) with its slug, audience, fact, shape and the name it was drawn with. Who may see it is the meme rule exactly (`itemAccess`, lib/memeVisibility.ts): public to everyone; a private one to its owner and admins. A deleted one is not found; one whose fact is not live is its owner's alone (`retained`) and not found to anyone else. The one lookup the page, image, share-copy and preview routes share.
+ * @purpose An AI Image read by its permalink (plan docs/plans/PLAN_PHASE7_OVERHYPES.md §2): a member's finished picture (`user_ai_images`, `image_type = 'member_picture'`) with its slug, audience, fact, shape and the name it was drawn with. Who may see it is the Overhype rule exactly (`itemAccess`, lib/overhypeVisibility.ts): public to everyone; a private one to its owner and admins. A deleted one is not found; one whose fact is not live is its owner's alone (`retained`) and not found to anyone else. The one lookup the page, image, share-copy and preview routes share.
  * @subsystem studio
  */
 import { isSomeoneSubject } from "./imagePrompt/likenessRule";
@@ -9,7 +9,7 @@ import { and, eq, sql, type SQL } from "drizzle-orm";
 import { db } from "@workspace/db";
 import { factsTable, imagePromptAttemptsTable, usersTable, userAiImagesTable } from "@workspace/db/schema";
 import { legendaryMarkOf, liveContent, publicHandleOf } from "./contentVisibility";
-import { itemAccess, aiImageItem } from "./memeVisibility";
+import { itemAccess, aiImageItem } from "./overhypeVisibility";
 import { renderPersonalized } from "./renderCanonical";
 import { MEMBER_PICTURE_IMAGE_TYPE } from "./memberPictures/settlement";
 import type { ReactionCounts } from "@workspace/db/schema";
@@ -42,7 +42,7 @@ export interface AiImageRecord {
    * a decided report. Null while the fact is public. A report-restricted fact's words are withheld.
    */
   factOff: FactOff | null;
-  /** The untouched engine original: the meme renderer's and admin provenance's only. */
+  /** The untouched engine original: the Overhype renderer's and admin provenance's only. */
   storagePath: string;
   /**
    * What every member and public read serves (plan PLAN_OVERHYPE_WHO_2.md):
@@ -93,7 +93,7 @@ export function loadAiImage(slug: string): Promise<AiImageRecord | null> {
   return loadAiImageWhere(eq(userAiImagesTable.permalinkSlug, slug));
 }
 
-/** The AI Image with this row id (a meme's source, PLAN_PHASE17_MEME_MAXIT.md D2), as `loadAiImage` reads one. */
+/** The AI Image with this row id (an Overhype's source, PLAN_PHASE17_MEME_MAXIT.md D2), as `loadAiImage` reads one. */
 export function loadAiImageById(id: number): Promise<AiImageRecord | null> {
   return loadAiImageWhere(eq(userAiImagesTable.id, id));
 }

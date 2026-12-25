@@ -304,7 +304,7 @@ export class Screen {
       const d = drawings.find((x) => r.request().url().endsWith(`/${x.attemptId}`));
       return d ? json(r, { picture: s.state(d), credits: 2 }) : json(r, {}, 404);
     });
-    await page.route(/\/api\/memes\/ai-user\/image/, async (r) => {
+    await page.route(/\/api\/overhypes\/ai-user\/image/, async (r) => {
       const d = drawings.find((x) => r.request().url().includes(`pic${x.attemptId}.png`))!;
       if (d.imageAnswer === "fail") return r.abort();
       if (d.imageAnswer === "hold") { s.busy.delete(r.request()); await new Promise<void>((go) => s.heldImages.push(go)); }
@@ -334,7 +334,7 @@ export class Screen {
     const done = d.status === "done";
     return {
       attemptId: d.attemptId, factId: FACT_ID, status: d.status, reason: null, creditReturned: false,
-      aiImageId: done ? 77 : null, imageUrl: done ? `/api/memes/ai-user/image?storagePath=pic${d.attemptId}.png` : null,
+      aiImageId: done ? 77 : null, imageUrl: done ? `/api/overhypes/ai-user/image?storagePath=pic${d.attemptId}.png` : null,
       aspectRatio: d.shape, caption: null, drawnAs: { name: "Rex", pronouns: "he/him" }, slug: done ? SLUG : null,
       createdAt: new Date(CREATED).toISOString(), serverNow: new Date(CREATED + d.elapsedMs).toISOString(),
       gagId: 9, subject: { kind: d.kind, name: "Rex", pronouns: "he/him" },

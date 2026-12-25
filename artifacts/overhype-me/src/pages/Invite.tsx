@@ -92,7 +92,7 @@ export default function Invite() {
                 <PartyPopper className="w-14 h-14 text-primary mx-auto mb-5" />
                 <h1 className="font-display text-2xl font-bold tracking-wider mb-2">You&apos;re invited</h1>
                 <p className="text-muted-foreground text-sm mb-2">
-                  Overhype.me is a community-built collection of impossible facts about real people, and the memes that go with them.
+                  Overhype.me is a community-built collection of impossible facts about real people, and the Overhypes that go with them.
                 </p>
                 <p className="text-muted-foreground text-sm mb-6">
                   Create your account in this browser to accept your invite. It works once.

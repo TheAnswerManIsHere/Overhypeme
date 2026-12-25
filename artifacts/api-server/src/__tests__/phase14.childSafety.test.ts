@@ -13,7 +13,7 @@ import {
   maintenanceRunsTable,
   ncmecReportsTable,
   ncmecSafetyAuditLogTable,
-  quarantinedMemesTable,
+  quarantinedOverhypesTable,
   usersTable,
 } from "@workspace/db/schema";
 import { and, desc, eq, like, sql } from "drizzle-orm";
@@ -56,11 +56,11 @@ async function bearer(userId: string, isAdmin = false): Promise<string> {
 /** A preserved case owing a report, as quarantine.ts now writes it, with no report row. */
 async function preservedCase(userId: string | null, owed: boolean | null = true): Promise<{ quarantineId: number; path: string }> {
   const path = `/objects/restricted/quarantine/test/${randomUUID()}.jpg`;
-  const [q] = await db.insert(quarantinedMemesTable).values({
+  const [q] = await db.insert(quarantinedOverhypesTable).values({
     userId, evidenceObjectPath: path, source: "arachnid", reportIntent: owed,
     reporterSnapshot: userId ? { email: `${userId}@test.local`, displayName: "Test Uploader", espIdentifier: userId } : null,
     requestMetadata: { ip: "203.0.113.9", userAgent: "TestBrowser/1.0", route: "/api/test" },
-  }).returning({ id: quarantinedMemesTable.id });
+  }).returning({ id: quarantinedOverhypesTable.id });
   return { quarantineId: q!.id, path };
 }
 
@@ -93,8 +93,8 @@ after(async () => {
   // for purging, filing or alerting that this one planted.
   await db.execute(sql`UPDATE ncmec_reports SET evidence_deleted_at = now(), submission_status = 'not_reportable'
     WHERE evidence_uri LIKE '/objects/restricted/quarantine/test/%'`);
-  await db.execute(sql`UPDATE quarantined_memes SET report_intent = false WHERE evidence_object_path LIKE '/objects/restricted/quarantine/test/%'`);
-  await db.execute(sql`UPDATE quarantined_memes SET user_id = NULL WHERE user_id LIKE ${`${PREFIX}%`}`);
+  await db.execute(sql`UPDATE quarantined_overhypes SET report_intent = false WHERE evidence_object_path LIKE '/objects/restricted/quarantine/test/%'`);
+  await db.execute(sql`UPDATE quarantined_overhypes SET user_id = NULL WHERE user_id LIKE ${`${PREFIX}%`}`);
   await db.execute(sql`UPDATE ncmec_reports SET user_id = NULL WHERE user_id LIKE ${`${PREFIX}%`}`);
   await db.delete(usersTable).where(like(usersTable.id, `${PREFIX}%`));
 });
@@ -118,14 +118,14 @@ describe("recovery from the preserved case", () => {
     assert.equal(rows[0]!.evidenceUri, path);
     assert.equal(rows[0]!.submissionStatus, "pending");
     assert.equal(rows[0]!.evidenceRetentionUntil, null, "no retention date until filed");
-    const [q] = await db.select({ createdAt: quarantinedMemesTable.createdAt }).from(quarantinedMemesTable).where(eq(quarantinedMemesTable.id, quarantineId));
+    const [q] = await db.select({ createdAt: quarantinedOverhypesTable.createdAt }).from(quarantinedOverhypesTable).where(eq(quarantinedOverhypesTable.id, quarantineId));
     assert.equal(rows[0]!.createdAt.getTime(), q!.createdAt.getTime(), "the case's time is the upload's, not the recovery's");
   });
 
   it("a case recovered days later keeps the upload's time, its age and its place in the 90-day count", async () => {
     const { quarantineId } = await preservedCase(null);
     const found = new Date(Date.now() - 95 * 86_400_000);
-    await db.update(quarantinedMemesTable).set({ createdAt: found }).where(eq(quarantinedMemesTable.id, quarantineId));
+    await db.update(quarantinedOverhypesTable).set({ createdAt: found }).where(eq(quarantinedOverhypesTable.id, quarantineId));
     const before = (await safetySummary()).casesLast90Days;
     await recoverChildSafetyCases();
     const [r] = await reportFor(quarantineId);

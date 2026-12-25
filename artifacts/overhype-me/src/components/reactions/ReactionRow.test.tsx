@@ -18,7 +18,7 @@ import { render, screen, fireEvent, act, waitFor } from "@testing-library/react"
 import { QueryClient, QueryClientProvider, useMutation } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 
-type Vars = { targetType: string; targetId: number; data: { reaction: string; on: boolean } };
+type Vars = { target: string; targetId: number; data: { reaction: string; on: boolean } };
 type Deferred = { vars: Vars; resolve: (v: unknown) => void; reject: (e: unknown) => void };
 let requests: Deferred[] = [];
 vi.mock("@workspace/api-client-react", () => ({
@@ -84,7 +84,7 @@ describe("ReactionRow", () => {
     expect(screen.getByTestId("reaction-like").getAttribute("aria-pressed")).toBe("true");
     fireEvent.click(screen.getByTitle("Fire"));
     await flush();
-    expect(requests.map((r) => r.vars)).toEqual([{ targetType: "fact", targetId: 5, data: { reaction: "fire", on: true } }]);
+    expect(requests.map((r) => r.vars)).toEqual([{ target: "facts", targetId: 5, data: { reaction: "fire", on: true } }]);
     expect(screen.getByTestId("reaction-like").textContent).toContain("2");
     expect(screen.getByTestId("reaction-like").getAttribute("aria-pressed")).toBe("true");
     expect(screen.getByTestId("reaction-fire").textContent).toContain("1");
@@ -172,7 +172,7 @@ describe("ReactionRow", () => {
     fireEvent.click(screen.getByTitle("Funny"));
     fireEvent.click(screen.getByRole("group", { name: "Reactions" }));
     await flush();
-    expect(requests.map((r) => r.vars)).toEqual([{ targetType: "comment", targetId: 9, data: { reaction: "laugh", on: true } }]);
+    expect(requests.map((r) => r.vars)).toEqual([{ target: "comments", targetId: 9, data: { reaction: "laugh", on: true } }]);
     expect(outer).not.toHaveBeenCalled();
   });
 
@@ -189,7 +189,7 @@ describe("ReactionRow", () => {
 
 describe("ReactionRow on the viewer's own item", () => {
   it("shows the counts others gave, with nothing to press and no 👎", () => {
-    wrap(<ReactionRow ownContent targetType="meme" targetId={3} initialCounts={{ ...EMPTY_COUNTS, like: 2, love: 1 }} initialViewerReactions={[]} />);
+    wrap(<ReactionRow ownContent targetType="overhype" targetId={3} initialCounts={{ ...EMPTY_COUNTS, like: 2, love: 1 }} initialViewerReactions={[]} />);
     expect(screen.queryAllByRole("button")).toHaveLength(0);
     expect(screen.getByRole("list", { name: "Reactions from others" })).toBeTruthy();
     expect(screen.getByLabelText("Like, 2")).toBeTruthy();
@@ -206,24 +206,24 @@ describe("ReactionRow on the viewer's own item", () => {
 
   it("a write refused as the viewer's own, from a stale screen, restores the row, says so plainly and refreshes the item", async () => {
     const invalidate = vi.spyOn(client, "invalidateQueries");
-    wrap(<ReactionRow ownContent={false} targetType="meme" targetId={3} initialCounts={EMPTY_COUNTS} initialViewerReactions={[]} />);
+    wrap(<ReactionRow ownContent={false} targetType="overhype" targetId={3} initialCounts={EMPTY_COUNTS} initialViewerReactions={[]} />);
     fireEvent.click(screen.getByTitle("Fire"));
     await flush();
     await act(async () => { requests[0]!.reject({ status: 403, data: { error: "Own content takes no reaction from its owner", code: "OWN_CONTENT" } }); });
     await waitFor(() => expect(toast).toHaveBeenCalled());
     expect(toast.mock.calls[0]![0].description).toBe("This is yours. Others can react to it, but you can't.");
     expect(screen.getByTitle("Fire").getAttribute("aria-pressed")).toBe("false");
-    expect(invalidate).toHaveBeenCalledWith({ queryKey: ["meme-page"] });
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ["overhype-page"] });
   });
 });
 
 describe("syncAfterReaction", () => {
   const keys = [
     ["/api/facts", { sort: "top" }], ["/api/facts/5"], ["/api/facts/5/related"], ["/api/facts/5/comments", { sort: "top" }],
-    ["/api/users/me"], ["my-liked", "/api/users/me/liked"], ["my-liked", "/api/users/me/liked?q=moon"], ["listFactMemes", 5, "community", "top"], ["meme-page", "abc"], ["profile-my-memes"], ["ai-images", "o1"],
+    ["/api/users/me"], ["my-liked", "/api/users/me/liked"], ["my-liked", "/api/users/me/liked?q=moon"], ["listFactOverhypes", 5, "community", "top"], ["overhype-page", "abc"], ["profile-my-overhypes"], ["ai-images", "o1"],
     ["something-else"],
   ];
-  const refreshed = (type: "fact" | "meme" | "comment" | "ai_image") => {
+  const refreshed = (type: "fact" | "overhype" | "comment" | "ai_image") => {
     const c = new QueryClient();
     for (const k of keys) c.setQueryData(k, { x: 1 });
     syncAfterReaction(c, type, 5);
@@ -234,7 +234,7 @@ describe("syncAfterReaction", () => {
     // The Library's Liked list, under every filter, follows a fact reaction (PR #1658 round 1).
     expect(refreshed("fact")).toEqual(["/api/facts", "/api/facts/5", "/api/facts/5/related", "/api/users/me", "my-liked", "my-liked"]);
     expect(refreshed("comment")).toEqual(["/api/facts/5/comments"]);
-    expect(refreshed("meme")).toEqual(["listFactMemes", "meme-page", "profile-my-memes"]);
+    expect(refreshed("overhype")).toEqual(["listFactOverhypes", "overhype-page", "profile-my-overhypes"]);
     expect(refreshed("ai_image")).toEqual(["ai-images"]);
   });
 });

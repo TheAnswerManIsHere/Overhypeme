@@ -1,5 +1,5 @@
 /**
- * @purpose The two making pages' addresses (docs/plans/PLAN_MAKING_PAGES.md): `/facts/:id/meme`, the meme builder, and `/facts/:id/ai-image`, the Overhype page. Each is a page of its own, with nothing of the fact page running behind it. It reads the fact, waits for the member's identity, sends a signed-out visitor to Create account and back, and mounts the form for someone signed in alone; a signed-out visitor sees one thing here, that a fact has nothing to draw and can be made from their own photo. A drawing just finished opens the caption step on itself (`?picture=<slug>`), once the server's owner read of that picture says it can be used (plan docs/plans/PLAN_ONE_BUILDER.md).
+ * @purpose The two making pages' addresses (docs/plans/PLAN_MAKING_PAGES.md): `/facts/:id/overhype`, the Overhype builder, and `/facts/:id/ai-image`, the AI Image page. Each is a page of its own, with nothing of the fact page running behind it. It reads the fact, waits for the member's identity, sends a signed-out visitor to Create account and back, and mounts the form for someone signed in alone; a signed-out visitor sees one thing here, that a fact has nothing to draw and can be made from their own photo. A drawing just finished opens the caption step on itself (`?picture=<slug>`), once the server's owner read of that picture says it can be used (plan docs/plans/PLAN_ONE_BUILDER.md).
  * @subsystem studio
  */
 import { Suspense, useEffect, useRef } from "react";
@@ -8,8 +8,8 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@workspace/replit-auth-web";
 import { aiImagePagePath, aiImageQuery, type AiImageView } from "@/components/ai-picture/pictureApi";
 import { MakingLoading } from "@/components/making/MakingShell";
-import { roleToIdentity } from "@/components/meme-builder/integration/studioAdapter";
-import type { OpeningPicture } from "@/components/meme-builder/wizard/state/wizardStorage";
+import { roleToIdentity } from "@/components/overhype-builder/integration/studioAdapter";
+import type { OpeningPicture } from "@/components/overhype-builder/wizard/state/wizardStorage";
 import { MissingItem, missingOf } from "@/components/MissingItem";
 import { useFactAddress } from "@/hooks/use-fact-address";
 import { useIdentityGate, useRenderIdentity } from "@/hooks/use-identity-gate";
@@ -21,11 +21,11 @@ import { lazyWithRetry } from "@/lib/lazy-retry";
 import { signupHrefFrom } from "@/lib/safe-return-to";
 
 const loadAiImage = () => import("@/components/ai-picture/AiPictureFlow");
-const loadMeme = () => import("@/components/meme-builder/wizard");
+const loadOverhype = () => import("@/components/overhype-builder/wizard");
 /** The caption step's file, asked for early; one that fails is asked for again as it opens. */
-const captionStepSoon = () => { loadMeme().catch(() => undefined); };
+const captionStepSoon = () => { loadOverhype().catch(() => undefined); };
 const AiPictureFlow = lazyWithRetry(() => loadAiImage().then(m => ({ default: m.AiPictureFlow })));
-const MemeBuilderWizard = lazyWithRetry(() => loadMeme().then(m => ({ default: m.MemeBuilderWizard })));
+const OverhypeBuilderWizard = lazyWithRetry(() => loadOverhype().then(m => ({ default: m.OverhypeBuilderWizard })));
 
 /** What a builder opens with from its maker's own usable picture of this fact; null when it is not one. */
 function openingOn(read: AiImageView | "private" | null | undefined, factId: number): OpeningPicture | null {
@@ -46,12 +46,12 @@ export default function MakingPage() {
   const { pronouns } = useRenderIdentity();
   // A builder copies the identity once, as it mounts, so it waits for a complete one (#719).
   const { builderReady, builderSeed } = useIdentityGate();
-  const making = sub === "meme" ? "meme" : "ai-image";
+  const making = sub === "overhype" ? "overhype" : "ai-image";
   // The Overhype page's old address.
   const old = sub === "picture";
 
   // The AI Image the words go on. Its address keeps it, so a reload or a purchase comes back to it; without one, this is the member's own photo.
-  const pictureSlug = making === "meme" ? asked.get("picture") : null;
+  const pictureSlug = making === "overhype" ? asked.get("picture") : null;
   // Read once: a builder that is open is never replaced by a later answer, and the save checks the picture again.
   const pictureRead = useQuery({
     ...aiImageQuery(pictureSlug ?? ""),
@@ -69,7 +69,7 @@ export default function MakingPage() {
 
   // The form's file comes beside the fact, not after it; one that fails is asked for again as the form opens.
   useEffect(() => {
-    if (signedIn) (making === "meme" ? loadMeme() : loadAiImage()).catch(() => undefined);
+    if (signedIn) (making === "overhype" ? loadOverhype() : loadAiImage()).catch(() => undefined);
   }, [signedIn, making]);
 
   useEffect(() => {
@@ -78,7 +78,7 @@ export default function MakingPage() {
 
   // Signed out, this address is Create account's, which says why and returns here (Issue #1731, version 3). A fact
   // with nothing to draw keeps its own answer, so an Overhype waits for the fact.
-  const away = signedIn === false && !old && (making === "meme" || (!factLoading && fact?.canDrawAiImage !== false && !factError));
+  const away = signedIn === false && !old && (making === "overhype" || (!factLoading && fact?.canDrawAiImage !== false && !factError));
   useEffect(() => {
     if (away) setLocation(signupHrefFrom(`${location}${search ? `?${search}` : ""}`), { replace: true });
   }, [away, location, search, setLocation]);
@@ -86,7 +86,7 @@ export default function MakingPage() {
   // With nothing for AI to draw, a member starts on their own photo (PI-5); following a drawing already made still opens it.
   const photoOnly = signedIn === true && making === "ai-image" && !old && !asked.get("attempt") && fact?.canDrawAiImage === false;
   useEffect(() => {
-    if (photoOnly) setLocation(makingPath("meme", factId), { replace: true });
+    if (photoOnly) setLocation(makingPath("overhype", factId), { replace: true });
   }, [photoOnly, factId, setLocation]);
 
   if (!addressOk) return <MissingItem item="fact" missing={{ kind: "bad_address" }} />;
@@ -98,7 +98,7 @@ export default function MakingPage() {
 
   const toFact = () => setLocation(`/facts/${factId}`);
   const account = user as { displayName?: string | null; pronouns?: string; eligibility?: string } | null;
-  const relist = () => void queryClient.invalidateQueries({ queryKey: ["listFactMemes", factId] });
+  const relist = () => void queryClient.invalidateQueries({ queryKey: ["listFactOverhypes", factId] });
 
   if (making === "ai-image") {
     return (
@@ -117,7 +117,7 @@ export default function MakingPage() {
           initialAttemptId={Number(asked.get("attempt")) || null}
           canRemoveWatermark={entitlements?.["remove_watermark"]?.allowed === true}
           drawable={fact.canDrawAiImage !== false}
-          onMakeMeme={() => setLocation(makingHref({ kind: "meme", factId, signedIn }), { replace: signedIn })}
+          onMakeOverhype={() => setLocation(makingHref({ kind: "overhype", factId, signedIn }), { replace: signedIn })}
           onBack={toFact}
           onNearlyFinished={captionStepSoon}
           onFinished={(slug) => setLocation(captionPath(factId, slug), { replace: true })}
@@ -133,7 +133,7 @@ export default function MakingPage() {
   }
   return (
     <Suspense fallback={<MakingLoading />}>
-    <MemeBuilderWizard
+    <OverhypeBuilderWizard
       key={pictureSlug ?? "own-photo"}
       picture={picture ?? undefined}
       onPictureGone={() => void pictureRead.refetch()}
@@ -157,7 +157,7 @@ export default function MakingPage() {
       onDraw={() => setLocation(makingPath("ai-image", factId), { replace: true })}
       drawable={fact.canDrawAiImage !== false}
       onCancel={() => { relist(); toFact(); }}
-      onSignedOut={() => setLocation(signupHrefFrom(pictureSlug ? captionPath(factId, pictureSlug) : makingPath("meme", factId)))}
+      onSignedOut={() => setLocation(signupHrefFrom(pictureSlug ? captionPath(factId, pictureSlug) : makingPath("overhype", factId)))}
     />
     </Suspense>
   );

@@ -1,5 +1,5 @@
 /**
- * Tests for the meme rejection reason flow (Task #327).
+ * Tests for the Overhype rejection reason flow (Task #327).
  *
  * Covers three requirements:
  *  1. The reject endpoint persists the rejectionReason to pending_reviews.reason.

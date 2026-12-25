@@ -1,5 +1,5 @@
 /**
- * @purpose The permalink slug alphabet and length a meme's and an AI Image's links share (ten characters of A-Z, a-z, 0-9): lib/createMemeRecord.ts, the AI Image delivery and migration 0177 all draw from it.
+ * @purpose The permalink slug alphabet and length an Overhype's and an AI Image's links share (ten characters of A-Z, a-z, 0-9): lib/createOverhypeRecord.ts, the AI Image delivery and migration 0177 all draw from it.
  * @subsystem studio
  */
 import { customAlphabet } from "nanoid";

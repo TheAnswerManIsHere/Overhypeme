@@ -16,7 +16,7 @@
  */
 import { settleFactStatus, withFactStatus } from "./itemStatus";
 import { and, eq, inArray, isNull, sql } from "drizzle-orm";
-import { db, factsTable, factGagsTable, factHashtagsTable, memesTable, userAiImagesTable, commentsTable } from "@workspace/db";
+import { db, factsTable, factGagsTable, factHashtagsTable, overhypesTable, userAiImagesTable, commentsTable } from "@workspace/db";
 import { detachHashtags } from "./factHashtags";
 import { recordAdminAction } from "./adminActions";
 import type { Executor } from "./visualConceptOwner";
@@ -164,13 +164,13 @@ export async function reactivateFact(factId: number, adminId: string): Promise<F
 
 /** Members' content attached to a fact: what a permanent delete would destroy. */
 export interface AttachedContent {
-  memes: number;
+  overhypes: number;
   aiPictures: number;
   comments: number;
 }
 
 /**
- * What members have attached to a fact: every meme, AI picture and comment
+ * What members have attached to a fact: every Overhype, AI picture and comment
  * row, whatever a comment's review status, and every member picture still
  * owed its outcome (its credit spent, neither delivered nor returned). One definition, read by the delete
  * and by the fact sheet, so the sheet offers the delete exactly when the
@@ -178,8 +178,8 @@ export interface AttachedContent {
  * only, so it cannot be this.)
  */
 export async function attachedContent(factId: number, executor: Executor = db): Promise<AttachedContent> {
-  const [[memes], [aiPictures], [comments], inFlight] = await Promise.all([
-    executor.select({ n: sql<number>`count(*)::int` }).from(memesTable).where(eq(memesTable.factId, factId)),
+  const [[overhypes], [aiPictures], [comments], inFlight] = await Promise.all([
+    executor.select({ n: sql<number>`count(*)::int` }).from(overhypesTable).where(eq(overhypesTable.factId, factId)),
     executor.select({ n: sql<number>`count(*)::int` }).from(userAiImagesTable).where(eq(userAiImagesTable.factId, factId)),
     executor.select({ n: sql<number>`count(*)::int` }).from(commentsTable).where(eq(commentsTable.factId, factId)),
     // A member's picture still owed an outcome (its credit spent, neither
@@ -187,16 +187,16 @@ export async function attachedContent(factId: number, executor: Executor = db): 
     // fact would delete it and strand the credit (Codex review, PR #1300).
     unsettledPicturesOnFact(factId, executor),
   ]);
-  return { memes: memes?.n ?? 0, aiPictures: (aiPictures?.n ?? 0) + inFlight, comments: comments?.n ?? 0 };
+  return { overhypes: overhypes?.n ?? 0, aiPictures: (aiPictures?.n ?? 0) + inFlight, comments: comments?.n ?? 0 };
 }
 
 /**
- * Permanent delete (plan 3B, oracle item 21): refused while any member's meme,
+ * Permanent delete (plan 3B, oracle item 21): refused while any member's Overhype,
  * AI picture or comment is attached, naming the counts, and offered only for a
  * deactivated fact, so a delete is never the first removal.
  *
  * The check and the delete are one protected operation. The fact row is taken
- * `FOR UPDATE`; inserting a meme, AI picture or comment takes `FOR KEY SHARE`
+ * `FOR UPDATE`; inserting an Overhype, AI picture or comment takes `FOR KEY SHARE`
  * on the fact row through its foreign key, and the two conflict. So a member
  * attaching content at the same moment either committed first, and the count
  * sees it, or waits for this transaction and then fails on the deleted fact.
@@ -213,7 +213,7 @@ export async function deleteFact(factId: number, adminId: string): Promise<FactL
     if (!fact || fact.approvedAt == null) return { kind: "not_found" } as const;
     if (fact.isActive) return { kind: "still_live" } as const;
     const attached = await attachedContent(factId, tx);
-    if (attached.memes + attached.aiPictures + attached.comments > 0) return { kind: "attached", attached } as const;
+    if (attached.overhypes + attached.aiPictures + attached.comments > 0) return { kind: "attached", attached } as const;
     await recordAdminAction({ factId }, adminId, "delete", { factId, text: fact.text }, tx);
     await deleteFactRow(tx, factId);
     return { kind: "done", value: { deleted: true } } as const;

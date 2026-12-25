@@ -45,14 +45,14 @@ afterEach(() => {
 
 describe("Login with the real router (Issue #1541)", () => {
   it("a tab switch keeps the typed email and `from`, and replaces the address", async () => {
-    window.history.replaceState(null, "", "/signup?from=%2Ffacts%2F7%2Fmeme");
+    window.history.replaceState(null, "", "/signup?from=%2Ffacts%2F7%2Foverhype");
     render(<App />);
     expect(selected()).toBe("Create account");
     fireEvent.change(await screen.findByPlaceholderText("your@email.com"), { target: { value: "alex@example.com" } });
     const lengthBefore = window.history.length;
     fireEvent.click(screen.getByRole("tab", { name: "Sign in" }));
     expect(selected()).toBe("Sign in");
-    expect(window.location.pathname + window.location.search).toBe("/login?from=%2Ffacts%2F7%2Fmeme");
+    expect(window.location.pathname + window.location.search).toBe("/login?from=%2Ffacts%2F7%2Foverhype");
     expect(window.history.length).toBe(lengthBefore);
     expect((screen.getByPlaceholderText("your@email.com") as HTMLInputElement).value).toBe("alex@example.com");
   });

@@ -87,7 +87,7 @@ function isCookieSessionRequest(req: Request): boolean {
 // at the edge — a second-order disaster for OG performance.
 const PUBLIC_ASSET_PATH_PATTERNS: RegExp[] = [
   /^\/api\/og\//,                  // OG shell endpoint (consumed by crawlers)
-  /^\/api\/memes\/[^/]+\/image$/,  // meme image endpoint (the actual og:image)
+  /^\/api\/overhypes\/[^/]+\/image$/,  // Overhype image endpoint (the actual og:image)
   /^\/api\/facts\/\d+\/email-picture$/, // the Fact of the Day email's picture (mail apps' image proxies)
 ];
 
@@ -403,7 +403,7 @@ export function createApp(options: { limiterOverrides?: GlobalRateLimiterOverrid
     "/api/share",
     "/api/storage/uploads",
     "/api/storage/upload-avatar",
-    "/api/storage/upload-meme",
+    "/api/storage/upload-overhype",
     "/api/storage/prepare-heic",
   ], noStore);
 

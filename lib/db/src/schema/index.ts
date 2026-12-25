@@ -5,7 +5,7 @@ export * from "./reactions";
 export * from "./comments";
 export * from "./links";
 export * from "./search-history";
-export * from "./memes";
+export * from "./overhypes";
 export * from "./memberships";
 export * from "./membershipEntitlements";
 export * from "./reviews";

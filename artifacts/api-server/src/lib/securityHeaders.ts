@@ -2,7 +2,7 @@
  * Application security headers (finding C5).
  *
  * This is an API-only server: it serves `/api/*` JSON, the crawler-facing OG
- * HTML shells (`/api/og/*`), and public image bytes (`/api/memes/:slug/image`,
+ * HTML shells (`/api/og/*`), and public image bytes (`/api/overhypes/:slug/image`,
  * templates). The React SPA is served by a SEPARATE static origin (Replit's
  * application router / the Vite dev server), same-origin via path routing — so
  * a Content-Security-Policy set here governs only this server's responses and
@@ -32,8 +32,8 @@
  *    `same-origin` is the safe baseline set here; the `cross-origin` relaxation
  *    is applied by `setPublicCors()` (lib/cacheHeaders.ts) — which routes call
  *    ONLY after a response is confirmed public. This avoids the trap where a
- *    path pattern like `/api/memes/:slug/image` matches BOTH a public meme and a
- *    private/owner-only one (or the owner-gated `/api/memes/ai-user/image`): a
+ *    path pattern like `/api/overhypes/:slug/image` matches BOTH a public Overhype and a
+ *    private/owner-only one (or the owner-gated `/api/overhypes/ai-user/image`): a
  *    private response never calls `setPublicCors`, so it correctly stays
  *    `same-origin` (non-embeddable), and a genuinely public object gets
  *    `cross-origin` even though its path isn't in any allowlist here.

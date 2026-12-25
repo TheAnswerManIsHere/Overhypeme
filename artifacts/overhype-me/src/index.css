@@ -247,7 +247,7 @@
   }
 }
 
-/* The making pages, the meme builder and the Overhype page (Issue #1566;
+/* The making pages, the Overhype builder and the AI Image step (Issue #1566;
    docs/plans/PLAN_MAKING_PAGES.md; components/making/MakingShell.tsx). Every
    rule here holds only while one is on screen, so leaving puts the document
    back as it was. The locked parts publish their heights, and the document's

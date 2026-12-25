@@ -68,7 +68,7 @@ describe("the legacy fixture's allowlist classifies the whole schema", () => {
     for (const t of [
       "sessions", "email_verification_tokens", "password_reset_tokens", "oauth_pending_states",
       "async_jobs",
-      "quarantined_memes", "ncmec_reports", "ncmec_safety_audit_log",
+      "quarantined_overhypes", "ncmec_reports", "ncmec_safety_audit_log",
       "stripe_processed_events", "stripe_webhook_audit", "stripe_checkout_request_ledger", "entitlement_source_disputes",
       "rate_limit_counters", "transient_renders",
     ]) assert.ok(excluded.has(t), `${t} must be excluded`);

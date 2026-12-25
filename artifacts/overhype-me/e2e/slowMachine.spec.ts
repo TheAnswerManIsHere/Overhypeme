@@ -16,7 +16,7 @@ async function standIn(page: Page, at: string, body: string): Promise<void> {
 test("a locked control is pressed once the page has settled, not whatever lies over it before", async ({ page }) => {
   await standIn(page, "/settling", `
     <button aria-disabled="true" style="position: absolute; top: 40px; left: 40px; width: 120px; height: 40px" onclick="document.title = 'Offer'">Private</button>
-    <a href="#elsewhere" style="position: absolute; top: 40px; left: 40px; width: 120px; height: 40px; background: white">Make a meme</a>
+    <a href="#elsewhere" style="position: absolute; top: 40px; left: 40px; width: 120px; height: 40px; background: white">Make an Overhype</a>
     <script>setTimeout(() => { document.querySelector("a").style.top = "200px"; }, 1500);</script>`);
   await pressLocked(page.getByRole("button", { name: "Private" }));
   await expect(page).toHaveTitle("Offer");

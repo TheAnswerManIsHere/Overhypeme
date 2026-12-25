@@ -11,7 +11,7 @@
  * "ever approved" record (`facts.approved_at`, 1.2b), and no other open
  * review on it. Two more conditions keep anything that is not the
  * submission's own from going with it by cascade: no member content attached
- * (memes, AI pictures, comments, the permanent delete's own rule) and no
+ * (Overhypes, AI pictures, comments, the permanent delete's own rule) and no
  * engine-comparison panel drawn from it. A fact that fails any is skipped and
  * counted by reason; one already gone is a no-op.
  *
@@ -82,7 +82,7 @@ export async function assessRejectedFact(
     .limit(1);
   if (open) return { outcome: "open_review", ...none };
   const attached = await attachedContent(factId, tx);
-  if (attached.memes + attached.aiPictures + attached.comments > 0) return { outcome: "member_content", ...none };
+  if (attached.overhypes + attached.aiPictures + attached.comments > 0) return { outcome: "member_content", ...none };
   const [panel] = await tx.select({ id: comparisonPanelsTable.id }).from(comparisonPanelsTable)
     .where(eq(comparisonPanelsTable.factId, factId)).limit(1);
   if (panel) return { outcome: "in_comparison", ...none };

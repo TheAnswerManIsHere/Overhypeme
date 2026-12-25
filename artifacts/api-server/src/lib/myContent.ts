@@ -1,22 +1,22 @@
 /**
- * @purpose My content's data layer (launch Phase 5, plan S2/S18): one page at a time of a member's live photos, generated images and memes, their Recently deleted list, and the delete and restore of a photo or a generated image. Deleting stamps `deleted_at` and `purge_after`; nothing in storage changes until the content purger (`jobs/contentPurger.ts`) runs after the restore window.
+ * @purpose My content's data layer (launch Phase 5, plan S2/S18): one page at a time of a member's live photos, generated images and Overhypes, their Recently deleted list, and the delete and restore of a photo or a generated image. Deleting stamps `deleted_at` and `purge_after`; nothing in storage changes until the content purger (`jobs/contentPurger.ts`) runs after the restore window.
  * @subsystem studio
  */
 import { maxedSql } from "./enlargements/files";
-import { publishedLargerMemeSql } from "./enlargements/memes";
+import { publishedLargerOverhypeSql } from "./enlargements/overhypes";
 import { settleItemStatus, withItemStatus } from "./itemStatus";
 import { factOffSql, notRestrictedSql, rowNotRestricted, rowRestricted, type FactOff } from "./reports/restrictions";
 import { SUBJECT_CHECK_COLUMNS, storedSubjectOf, type StoredSubjectCheck } from "./photoSubjectCheck";
 import { db } from "@workspace/db";
-import { memeMadeWithAi } from "./madeWithAi";
-import { factsTable, memesTable, uploadImageMetadataTable, userAiImagesTable } from "@workspace/db/schema";
+import { overhypeMadeWithAi } from "./madeWithAi";
+import { factsTable, overhypesTable, uploadImageMetadataTable, userAiImagesTable } from "@workspace/db/schema";
 import type { ReactionCounts } from "@workspace/db/schema";
 import { and, desc, eq, isNull, lt, ne, sql, type SQL } from "drizzle-orm";
 import { MEMBER_PICTURE_IMAGE_TYPE } from "./memberPictures/settlement";
 import { COUNT, allTermsMatch, factWords, matchCount, queryTerms } from "./textMatch";
 import { RESTORED, aiImageIsOwnersOwn, deletionStamp, liveContent, restorable } from "./contentVisibility";
 import { measureStoredUpload } from "./photoSize";
-import { memeDisplayUrl } from "./pictureCopies/memeFile";
+import { overhypeDisplayUrl } from "./pictureCopies/overhypeFile";
 import { isPhotoSizeKnown } from "@workspace/api-zod";
 
 /** A page and where the next one starts; `nextCursor` is null on the last page. */
@@ -49,17 +49,17 @@ const uploadNotQuarantined = and(isNull(uploadImageMetadataTable.arachnidMatchTy
 //
 // The one matching rule (`./textMatch`, plan PLAN_SEARCH_AND_FILTER.md §3),
 // over the fields each of the owner's own lists declares. These are the
-// owner's own lists, so a meme's caption and an AI Image's subject name are
+// owner's own lists, so an Overhype's caption and an AI Image's subject name are
 // matched (David, Q8 part 2); public surfaces never match either.
 
 /**
- * A meme in its owner's lists: its saved caption, name included. A meme with
+ * An Overhype in its owner's lists: its saved caption, name included. An Overhype with
  * no saved caption matches the caption its page falls back to: its fact's
  * words, and the owner's name where the fact has a name placeholder.
  */
-function ownMemeFields(p: string): SQL[] {
-  const m = memesTable;
-  return withheldWhenRestricted("meme", [
+function ownOverhypeFields(p: string): SQL[] {
+  const m = overhypesTable;
+  return withheldWhenRestricted("overhype", [
     sql`${m.renderedFactText} ILIKE ${p}`,
     sql`(${m.renderedFactText} IS NULL AND EXISTS (
       SELECT 1 FROM facts mf WHERE mf.id = ${m.factId} AND (
@@ -90,7 +90,7 @@ function ownAiImageFields(p: string): SQL[] {
  * shows none of its words, so none of them can match (plan §3: a filter never
  * matches on text the surface withholds). It stays in the unfiltered list.
  */
-function withheldWhenRestricted(kind: "meme" | "ai_image", fields: SQL[]): SQL[] {
+function withheldWhenRestricted(kind: "overhype" | "ai_image", fields: SQL[]): SQL[] {
   const shown = rowNotRestricted(kind);
   return fields.map((f) => sql`(${shown} AND ${f})`);
 }
@@ -210,7 +210,7 @@ export type ContentChangeResult = "ok" | "not_found" | "profile_photo";
  * window. Its derivatives (the retired styling's copies of it) go with it and
  * come back with it. The current profile photo is refused: it is on show as
  * the member's face, and a profile with a deleted photo would show nothing.
- * Memes made from the photo are untouched (plan S14, S16).
+ * Overhypes made from the photo are untouched (plan S14, S16).
  */
 export async function deleteUpload(userId: string, objectPath: string): Promise<ContentChangeResult> {
   const t = uploadImageMetadataTable;
@@ -281,7 +281,7 @@ export interface AiImageRow {
 
 /**
  * What every member action here works on: an AI Image. An older AI picture kept
- * because a meme is made from it (migration 0248) is that meme's, not a thing
+ * because an Overhype is made from it (migration 0248) is that Overhype's, not a thing
  * its owner lists, deletes, restores or purges (plan PLAN_WALK_REMOVALS.md).
  */
 const isAiImage = eq(userAiImagesTable.imageType, MEMBER_PICTURE_IMAGE_TYPE);
@@ -356,13 +356,13 @@ export async function restoreAiImage(userId: string, id: number): Promise<Conten
   return row ? "ok" : "not_found";
 }
 
-// ── Memes ──────────────────────────────────────────────────────────
+// ── Overhypes ──────────────────────────────────────────────────────────
 
-/** A page of the member's live memes, newest first. Quarantined memes are never listed. */
-export async function listMemesPage(userId: string, opts: { cursor?: string; limit: number; q?: string }) {
-  const t = memesTable;
+/** A page of the member's live Overhypes, newest first. Quarantined Overhypes are never listed. */
+export async function listOverhypesPage(userId: string, opts: { cursor?: string; limit: number; q?: string }) {
+  const t = overhypesTable;
   const afterId = parseIdCursor(opts.cursor);
-  const filter = allTermsMatch(queryTerms(opts.q), ownMemeFields);
+  const filter = allTermsMatch(queryTerms(opts.q), ownOverhypeFields);
   const scope = and(eq(t.createdById, userId), liveContent(t), ne(t.status, "quarantined"), filter);
   const [rows, matches] = await Promise.all([
     db
@@ -380,9 +380,9 @@ export async function listMemesPage(userId: string, opts: { cursor?: string; lim
         reactionCounts: t.reactionCounts,
         imageSource: t.imageSource,
         bakedAt: t.bakedAt,
-        restricted: rowRestricted("meme"),
-        // "Maxed" (PLAN_PHASE17_MEME_MAXIT.md, Admin/User UX): the meme's larger file is published.
-        maxed: sql<boolean>`${publishedLargerMemeSql} IS NOT NULL`.mapWith(Boolean),
+        restricted: rowRestricted("overhype"),
+        // "Maxed" (PLAN_PHASE17_MEME_MAXIT.md, Admin/User UX): the Overhype's larger file is published.
+        maxed: sql<boolean>`${publishedLargerOverhypeSql} IS NOT NULL`.mapWith(Boolean),
       })
       .from(t)
       .where(and(scope, afterId !== null ? lt(t.id, afterId) : undefined))
@@ -391,7 +391,7 @@ export async function listMemesPage(userId: string, opts: { cursor?: string; lim
     matchCount(filter, opts.cursor, () => db.select(COUNT).from(t).where(scope)),
   ]);
   const page = idPage(rows, opts.limit);
-  return { ...page, items: page.items.map(({ bakedAt, ...r }) => ({ ...r, imageUrl: memeDisplayUrl({ ...r, bakedAt }) })), matches };
+  return { ...page, items: page.items.map(({ bakedAt, ...r }) => ({ ...r, imageUrl: overhypeDisplayUrl({ ...r, bakedAt }) })), matches };
 }
 
 // ── Recently deleted ───────────────────────────────────────────────
@@ -399,7 +399,7 @@ export async function listMemesPage(userId: string, opts: { cursor?: string; lim
 export type DeletedItem =
   | { kind: "photo"; key: string; objectPath: string; deletedAt: string; purgeAfter: string }
   | { kind: "generated"; key: string; id: number; storagePath: string; deletedAt: string; purgeAfter: string }
-  | { kind: "meme"; key: string; slug: string; deletedAt: string; purgeAfter: string; madeWithAi: boolean; imageUrl: string };
+  | { kind: "overhype"; key: string; slug: string; deletedAt: string; purgeAfter: string; madeWithAi: boolean; imageUrl: string };
 
 /**
  * "Delete now" from Recently deleted: ends a deleted item's restore window at
@@ -409,7 +409,7 @@ export type DeletedItem =
  */
 export async function purgeNow(
   userId: string,
-  item: { kind: "photo" | "generated" | "meme"; key: string },
+  item: { kind: "photo" | "generated" | "overhype"; key: string },
   now = new Date(),
 ): Promise<ContentChangeResult> {
   const ended = { purgeAfter: now };
@@ -440,7 +440,7 @@ export async function purgeNow(
       .returning({ id: t.id });
     return row ? "ok" : "not_found";
   }
-  const m = memesTable;
+  const m = overhypesTable;
   const [row] = await db
     .update(m)
     .set(ended)
@@ -450,7 +450,7 @@ export async function purgeNow(
 }
 
 /** The label each kind is shown under in Recently deleted (the Library's `KIND_LABEL`), matched by its filter. */
-const DELETED_KIND_LABEL: Record<DeletedItem["kind"], string> = { photo: "Photo", generated: "AI Image", meme: "Meme" };
+const DELETED_KIND_LABEL: Record<DeletedItem["kind"], string> = { photo: "Photo", generated: "AI Image", overhype: "Overhype" };
 
 /** The most items Recently deleted shows; older ones are still restorable by their key. */
 const RECENTLY_DELETED_LIMIT = 200;
@@ -464,7 +464,7 @@ const RECENTLY_DELETED_LIMIT = 200;
  *
  * With `q`, only the items matching it, filtered before the cap (plan
  * PLAN_SEARCH_AND_FILTER.md §2): an item matches on the kind label the list
- * shows it under, and on its words as its own list matches them (a meme's
+ * shows it under, and on its words as its own list matches them (an Overhype's
  * caption, an AI Image's fact and subject); never on a storage path or an id.
  */
 export async function listRecentlyDeleted(userId: string, q?: string): Promise<{ items: DeletedItem[]; truncated: boolean }> {
@@ -474,8 +474,8 @@ export async function listRecentlyDeleted(userId: string, q?: string): Promise<{
     allTermsMatch(terms, (p) => [sql`${label} ILIKE ${p}`, ...(own ? own(p) : [])]);
   const u = uploadImageMetadataTable;
   const a = userAiImagesTable;
-  const m = memesTable;
-  const [photos, generated, memes] = await Promise.all([
+  const m = overhypesTable;
+  const [photos, generated, overhypes] = await Promise.all([
     db
       .select({ objectPath: u.objectPath, deletedAt: u.deletedAt, purgeAfter: u.purgeAfter })
       .from(u)
@@ -491,7 +491,7 @@ export async function listRecentlyDeleted(userId: string, q?: string): Promise<{
     db
       .select({ slug: m.permalinkSlug, deletedAt: m.deletedAt, purgeAfter: m.purgeAfter, imageSource: m.imageSource, imageUrl: m.imageUrl, bakedAt: m.bakedAt })
       .from(m)
-      .where(and(eq(m.createdById, userId), restorable(m, now), ne(m.status, "quarantined"), match(DELETED_KIND_LABEL.meme, ownMemeFields)))
+      .where(and(eq(m.createdById, userId), restorable(m, now), ne(m.status, "quarantined"), match(DELETED_KIND_LABEL.overhype, ownOverhypeFields)))
       .orderBy(desc(m.deletedAt))
       .limit(RECENTLY_DELETED_LIMIT + 1),
   ]);
@@ -499,7 +499,7 @@ export async function listRecentlyDeleted(userId: string, q?: string): Promise<{
   const all: DeletedItem[] = [
     ...photos.map((r) => ({ kind: "photo" as const, key: r.objectPath, objectPath: r.objectPath, deletedAt: iso(r.deletedAt), purgeAfter: iso(r.purgeAfter) })),
     ...generated.map((r) => ({ kind: "generated" as const, key: String(r.id), id: r.id, storagePath: r.storagePath, deletedAt: iso(r.deletedAt), purgeAfter: iso(r.purgeAfter) })),
-    ...memes.map((r) => ({ kind: "meme" as const, key: r.slug, slug: r.slug, deletedAt: iso(r.deletedAt), purgeAfter: iso(r.purgeAfter), madeWithAi: memeMadeWithAi(r.imageSource), imageUrl: memeDisplayUrl(r) })),
+    ...overhypes.map((r) => ({ kind: "overhype" as const, key: r.slug, slug: r.slug, deletedAt: iso(r.deletedAt), purgeAfter: iso(r.purgeAfter), madeWithAi: overhypeMadeWithAi(r.imageSource), imageUrl: overhypeDisplayUrl(r) })),
   ].sort((x, y) => y.deletedAt.localeCompare(x.deletedAt));
   return { items: all.slice(0, RECENTLY_DELETED_LIMIT), truncated: all.length > RECENTLY_DELETED_LIMIT };
 }

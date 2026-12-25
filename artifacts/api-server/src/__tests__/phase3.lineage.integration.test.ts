@@ -3,7 +3,7 @@
  *
  * Verifies that /users/me/uploads lists only a member's own photos, never a
  * picture made from one, that it answers the lineage fields, and that the
- * database refuses an unknown transform on an upload or a meme.
+ * database refuses an unknown transform on an upload or an Overhype.
  *
  * Test rows are prefixed with USER_PREFIX so they don't collide with
  * other suites running against the same DB.
@@ -21,7 +21,7 @@ import {
   usersTable,
   factsTable,
   uploadImageMetadataTable,
-  memesTable,
+  overhypesTable,
 } from "@workspace/db/schema";
 import { eq, like } from "drizzle-orm";
 
@@ -68,13 +68,13 @@ async function createTestFact(userId: string): Promise<number> {
 }
 
 async function cleanup() {
-  // Delete child rows first (memes & uploads), then facts, then users.
+  // Delete child rows first (Overhypes & uploads), then facts, then users.
   const users = await db
     .select({ id: usersTable.id })
     .from(usersTable)
     .where(like(usersTable.id, `${USER_PREFIX}%`));
   for (const u of users) {
-    await db.delete(memesTable).where(eq(memesTable.createdById, u.id));
+    await db.delete(overhypesTable).where(eq(overhypesTable.createdById, u.id));
     await db.delete(uploadImageMetadataTable).where(eq(uploadImageMetadataTable.userId, u.id));
     await db.delete(factsTable).where(eq(factsTable.submittedById, u.id));
   }
@@ -178,14 +178,14 @@ describe("Phase 3 — GET /users/me/uploads filters", () => {
   });
 });
 
-describe("Phase 3 — memes.image_transform", () => {
+describe("Phase 3 — overhypes.image_transform", () => {
   it("accepts NULL, 'pulid', and 'pulid_fallback_text' but rejects garbage", async () => {
     const userId = await createTestUser();
     const factId = await createTestFact(userId);
     const slug = () => randomUUID().replace(/-/g, "").slice(0, 12);
 
     // Three valid inserts.
-    await db.insert(memesTable).values([
+    await db.insert(overhypesTable).values([
       { factId, templateId: "tpl", imageUrl: "https://e/a.jpg", permalinkSlug: slug(), createdById: userId, imageTransform: null },
       { factId, templateId: "tpl", imageUrl: "https://e/b.jpg", permalinkSlug: slug(), createdById: userId, imageTransform: "pulid" },
       { factId, templateId: "tpl", imageUrl: "https://e/c.jpg", permalinkSlug: slug(), createdById: userId, imageTransform: "pulid_fallback_text" },
@@ -194,7 +194,7 @@ describe("Phase 3 — memes.image_transform", () => {
     // One invalid insert.
     await assert.rejects(
       () =>
-        db.insert(memesTable).values({
+        db.insert(overhypesTable).values({
           factId,
           templateId: "tpl",
           imageUrl: "https://e/x.jpg",
@@ -206,7 +206,7 @@ describe("Phase 3 — memes.image_transform", () => {
         const e = err as { cause?: { code?: string }; code?: string; message?: string };
         return e?.cause?.code === "23514"
           || e?.code === "23514"
-          || /check\s*constraint|memes_image_transform_chk/i.test(e?.message ?? "");
+          || /check\s*constraint|overhypes_image_transform_chk/i.test(e?.message ?? "");
       },
     );
   });

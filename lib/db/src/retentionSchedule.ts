@@ -15,7 +15,7 @@
  *   - `gap`: no rule is enforced yet. Named so it is visible, never hidden;
  *     each says what would close it.
  *
- * A table may carry several rules (a meme goes at its account's purge and
+ * A table may carry several rules (an Overhype goes at its account's purge and
  * after its restore window). The tests (api-server
  * `retentionSchedule.test.ts`) fail when a table exists that this file does
  * not name, when it names one that does not exist, and when a `job` rule
@@ -170,7 +170,7 @@ export const RETENTION_SCHEDULE: Readonly<Record<string, RetentionEntry>> = {
       { kind: "kept", reason: "votes stay in every total, without the person's name (decisions.md, account deletion)" },
     ],
   },
-  memes: {
+  overhypes: {
     personal: "the maker, the meme's text and picture",
     rules: [
       { kind: "job", job: "content-purge", window: "deleted ones, after the restore window (30 days)" },
@@ -199,10 +199,10 @@ export const RETENTION_SCHEDULE: Readonly<Record<string, RetentionEntry>> = {
       { kind: "account-deletion", effect: "deleted" },
     ],
   },
-  meme_enlargements: {
+  overhype_enlargements: {
     personal: "the larger file of a member's meme, redrawn from the picture or photo they maxed",
     rules: [
-      { kind: "with-parent", parent: "memes" },
+      { kind: "with-parent", parent: "overhypes" },
       { kind: "account-deletion", effect: "deleted" },
     ],
   },
@@ -231,7 +231,7 @@ export const RETENTION_SCHEDULE: Readonly<Record<string, RetentionEntry>> = {
   },
   share_intents: {
     personal: "who shared which meme where",
-    rules: [{ kind: "account-deletion", effect: "deleted" }, { kind: "with-parent", parent: "memes" }],
+    rules: [{ kind: "account-deletion", effect: "deleted" }, { kind: "with-parent", parent: "overhypes" }],
   },
   legal_acceptances: {
     personal: "which version of the Terms and the Privacy page an account accepted, and when; and each photo an account confirmed, with the wording version and when",
@@ -466,7 +466,7 @@ export const RETENTION_SCHEDULE: Readonly<Record<string, RetentionEntry>> = {
   },
 
   // ── Child safety ─────────────────────────────────────────────────────────
-  quarantined_memes: { personal: "the uploader and the preserved evidence", rules: [{ kind: "job", job: "child-safety-evidence-purge", window: "the evidence bytes, only once the case is filed and its retention date (filing + 1 year + 30 days) has passed with no hold; the row is kept" }, { kind: "legal-hold", reason: "18 U.S.C. § 2258A preservation; the case record outlives its evidence" }] },
+  quarantined_overhypes: { personal: "the uploader and the preserved evidence", rules: [{ kind: "job", job: "child-safety-evidence-purge", window: "the evidence bytes, only once the case is filed and its retention date (filing + 1 year + 30 days) has passed with no hold; the row is kept" }, { kind: "legal-hold", reason: "18 U.S.C. § 2258A preservation; the case record outlives its evidence" }] },
   ncmec_reports: { personal: "the uploader's details a report needs", rules: [{ kind: "legal-hold", reason: "18 U.S.C. § 2258A; the case is the record of a report, kept after its evidence is deleted" }] },
   ncmec_safety_audit_log: { personal: "the admin who acted", rules: [{ kind: "legal-hold", reason: "the audit trail of the reports it records" }] },
 

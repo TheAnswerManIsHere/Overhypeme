@@ -1,5 +1,5 @@
 /**
- * @purpose The one set of share options for a fact, a meme or an Overhype (launch Phase 6, increment 2; plan docs/plans/PLAN_PHASE6_THE_LOOP.md, Proposed Design 2): copy link, the device's own share sheet, the picture itself, X, Facebook, WhatsApp, Telegram, LinkedIn, Download, and email through the invite route. Which of them, and in what order, is `shareChoices`'s (plan docs/plans/PLAN_SHARING.md). Each records the share when it is handed off (`logShareIntent`).
+ * @purpose The one set of share options for a fact, an Overhype or an AI Image (launch Phase 6, increment 2; plan docs/plans/PLAN_PHASE6_THE_LOOP.md, Proposed Design 2): copy link, the device's own share sheet, the picture itself, X, Facebook, WhatsApp, Telegram, LinkedIn, Download, and email through the invite route. Which of them, and in what order, is `shareChoices`'s (plan docs/plans/PLAN_SHARING.md). Each records the share when it is handed off (`logShareIntent`).
  * @subsystem studio
  *
  * **Every button calls its browser API inside the tap (#854).** Browsers let
@@ -41,9 +41,9 @@ export interface ShareOptionsProps {
   text: string;
   /** The X composer link the server built (its text fitted to X's length); built here from `text` when absent. */
   twitterIntentUrl?: string;
-  /** The recipient's name, for an invite to a personalised fact page; a meme or an AI Image needs none. */
+  /** The recipient's name, for an invite to a personalised fact page; an Overhype or an AI Image needs none. */
   recipientName?: string;
-  /** The picture itself, for a meme or an Overhype, once the server has said it may be shared: until then the choices are drawn and nothing leaves. */
+  /** The picture itself, for an Overhype or an AI Image, once the server has said it may be shared: until then the choices are drawn and nothing leaves. */
   picture?: SharedPicture;
   /** Called once a share has been handed off, e.g. to close the dialog. */
   onShared?: () => void;

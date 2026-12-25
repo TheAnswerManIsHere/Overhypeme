@@ -1,7 +1,7 @@
 import { pgTable, varchar, text, boolean, timestamp, primaryKey, uniqueIndex } from "drizzle-orm/pg-core";
 
 /** Which kind of public item a status record is about. */
-export type ItemStatusKind = "fact" | "meme" | "ai_image";
+export type ItemStatusKind = "fact" | "overhype" | "ai_image";
 /** Why the item is not available (Phase 17, increment 2; David's Q18–Q20). */
 export type ItemStatusClassification = "maker_deleted" | "under_review" | "removed";
 /** The one public reason a removal may give (Q20: 1): a copyright complaint, or breaking the Community Guidelines. */
@@ -24,7 +24,7 @@ export const itemStatusRecordsTable = pgTable("item_status_records", {
   itemKind: varchar("item_kind", { length: 16 }).$type<ItemStatusKind>().notNull(),
   /** The item's internal id, as text (the restriction key). */
   itemKey: text("item_key").notNull(),
-  /** The public address: a fact's id, a meme's or an AI Image's slug. */
+  /** The public address: a fact's id, an Overhype's or an AI Image's slug. */
   address: text("address").notNull(),
   classification: varchar("classification", { length: 16 }).$type<ItemStatusClassification>().notNull(),
   /** A removal's public reason, when a report's outcome establishes one. */

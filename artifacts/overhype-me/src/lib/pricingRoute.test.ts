@@ -23,8 +23,8 @@ describe("where a member comes back to", () => {
   });
 
   it("from Pricing or checkout, keeps the page already carried, and lands on the pack when asked", () => {
-    at("/pricing?from=%2Flibrary%3Ftab%3Dmemes");
-    expect(pricingHrefHere({ pack: true })).toBe("/pricing?from=%2Flibrary%3Ftab%3Dmemes#credits");
+    at("/pricing?from=%2Flibrary%3Ftab%3Doverhypes");
+    expect(pricingHrefHere({ pack: true })).toBe("/pricing?from=%2Flibrary%3Ftab%3Doverhypes#credits");
     at("/pricing?pack=success&session_id=cs_1");
     expect(pricingHrefHere()).toBe("/pricing");
   });

@@ -15,7 +15,7 @@ test.beforeEach(async ({ browser }) => {
 });
 test.afterEach(() => { setAi({}); });
 
-const finished = (email: string): number => Number(sql("SELECT count(*) FROM memes m JOIN users u ON u.id = m.created_by_id WHERE u.email = :'email';", { email }));
+const finished = (email: string): number => Number(sql("SELECT count(*) FROM overhypes m JOIN users u ON u.id = m.created_by_id WHERE u.email = :'email';", { email }));
 
 test("a refused drawing gives its Hy back", async ({ browser }) => {
   const email = free(0); // free(3) has used its photos for the day by now (aiSpendAlert.spec.ts)

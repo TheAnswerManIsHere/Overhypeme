@@ -1,7 +1,7 @@
 /**
  * The Library's filter (plan docs/plans/PLAN_SEARCH_AND_FILTER.md §1–2,
  * increment 3): the shared control on every tab whose items carry words
- * (AI Images, Memes, Liked, History, Recently deleted), never on My Photos;
+ * (AI Images, Overhypes, Liked, History, Recently deleted), never on My Photos;
  * the words live in the address, replaced as they are typed; each paged list
  * asks its server reader with them, so the filter runs before paging; History
  * is whole and filtered here by the same rule; a filter matching nothing says
@@ -29,7 +29,7 @@ vi.mock("@/hooks/use-toast", () => ({ useToast: () => ({ toast: vi.fn() }) }));
 const ok = (body: unknown) => new Response(JSON.stringify(body), { status: 200 });
 const urls: string[] = [];
 
-function renderAt(path: string, answers: Partial<Record<"memes" | "liked" | "deleted", (url: string) => unknown>> = {}) {
+function renderAt(path: string, answers: Partial<Record<"overhypes" | "liked" | "deleted", (url: string) => unknown>> = {}) {
   urls.length = 0;
   vi.stubGlobal("ResizeObserver", class { observe() {} disconnect() {} });
   vi.stubGlobal("fetch", vi.fn(async (url: string) => {
@@ -39,7 +39,7 @@ function renderAt(path: string, answers: Partial<Record<"memes" | "liked" | "del
     if (url.includes("ai-images")) return ok({ images: [], nextCursor: null, matches: null });
     if (url.includes("uploads")) return ok({ uploads: [], nextCursor: null });
     if (url.includes("/liked")) return ok(answers.liked?.(url) ?? { facts: [], nextCursor: null, matches: null });
-    return ok(answers.memes?.(url) ?? { memes: [], nextCursor: null, matches: null });
+    return ok(answers.overhypes?.(url) ?? { overhypes: [], nextCursor: null, matches: null });
   }));
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const memory = memoryLocation({ path, record: true });
@@ -55,17 +55,17 @@ afterEach(() => { vi.unstubAllGlobals(); vi.useRealTimers(); });
 
 describe("the Library's filter", () => {
   it("is on every tab whose items carry words, named for its list, and never on My Photos", () => {
-    renderAt("/library?tab=memes");
-    expect(screen.getByRole("textbox", { name: "Filter your memes" })).toBeTruthy();
+    renderAt("/library?tab=overhypes");
+    expect(screen.getByRole("textbox", { name: "Filter your Overhypes" })).toBeTruthy();
     renderAt("/library?tab=photos");
     expect(screen.queryAllByTestId("list-filter")).toHaveLength(1);
   });
 
   it("asks the server with the address's words, shows how many match, and says so when nothing does", async () => {
-    renderAt("/library?tab=memes&q=moon%20pie", { memes: () => ({ memes: [], nextCursor: null, matches: 0 }) });
+    renderAt("/library?tab=overhypes&q=moon%20pie", { overhypes: () => ({ overhypes: [], nextCursor: null, matches: 0 }) });
     expect(await screen.findByTestId("list-filter-empty")).toBeTruthy();
     expect(screen.getByText('Nothing here matches "moon pie".')).toBeTruthy();
-    expect(urls.some((u) => u.includes("/users/me/memes?q=moon%20pie"))).toBe(true);
+    expect(urls.some((u) => u.includes("/users/me/overhypes?q=moon%20pie"))).toBe(true);
     expect(screen.getByTestId("list-filter-count").textContent).toBe("0 matches");
   });
 
@@ -90,9 +90,9 @@ describe("the Library's filter", () => {
   });
 
   it("filters Recently deleted on the server, while its tab keeps the whole list's count", async () => {
-    const item = { kind: "meme", key: "m1", slug: "m1", deletedAt: "2026-12-01T00:00:00Z", purgeAfter: "2026-12-30T00:00:00Z" };
-    renderAt("/library?tab=deleted&q=meme", {
-      deleted: (url) => (url.includes("q=meme")
+    const item = { kind: "overhype", key: "m1", slug: "m1", deletedAt: "2026-12-01T00:00:00Z", purgeAfter: "2026-12-30T00:00:00Z" };
+    renderAt("/library?tab=deleted&q=overhype", {
+      deleted: (url) => (url.includes("q=overhype")
         ? { items: [item], truncated: false, restoreWindowDays: 30 }
         : { items: [item, { ...item, key: "m2", slug: "m2" }], truncated: false, restoreWindowDays: 30 }),
     });

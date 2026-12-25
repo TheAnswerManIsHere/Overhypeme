@@ -12,7 +12,7 @@ import type { Request } from "express";
 import { db } from "@workspace/db";
 import {
   commentsTable, contentReportsTable, contentRestrictionsTable, copyrightCounterNoticesTable, copyrightNoticesTable,
-  copyrightStrikesTable, factsTable, memesTable, usersTable,
+  copyrightStrikesTable, factsTable, overhypesTable, usersTable,
 } from "@workspace/db/schema";
 import { and, eq, inArray, isNull, like, sql } from "drizzle-orm";
 import { insertLiveFact } from "@workspace/db/live-fact-fixture";
@@ -56,13 +56,13 @@ async function user(opts: { isAdmin?: boolean } = {}): Promise<string> {
   return id;
 }
 
-async function meme(ownerId: string): Promise<{ id: number; slug: string; filePath: string }> {
+async function overhype(ownerId: string): Promise<{ id: number; slug: string; filePath: string }> {
   const slug = `cr${randomUUID().replace(/-/g, "").slice(0, 10)}`;
   const filePath = await storage.uploadObjectBuffer({ subPath: `memes/${slug}.jpg`, buffer: solidJpeg(64, 64), contentType: "image/jpeg" });
-  const [row] = await db.insert(memesTable).values({
-    factId, createdById: ownerId, templateId: "legacy", renderedFactText: `Someone copies ${RUN}`, imageUrl: `/api/memes/${slug}/image`,
+  const [row] = await db.insert(overhypesTable).values({
+    factId, createdById: ownerId, templateId: "legacy", renderedFactText: `Someone copies ${RUN}`, imageUrl: `/api/overhypes/${slug}/image`,
     permalinkSlug: slug, isPublic: true,
-  } as never).returning({ id: memesTable.id });
+  } as never).returning({ id: overhypesTable.id });
   return { id: row!.id, slug, filePath };
 }
 
@@ -70,7 +70,7 @@ const asReq = (userId: string | null) => ({ user: userId ? { id: userId, isRealA
 
 function notice(over: Partial<ReportSubmission>): ReportSubmission {
   return {
-    kind: "meme", key: "", category: "copyright", intimate: false, details: null,
+    kind: "overhype", key: "", category: "copyright", intimate: false, details: null,
     form: { address: "1 Main St, Springfield", phone: "555-0100", work: "My photograph of a lighthouse", signature: "A. Owner", goodFaith: true, accurate: true },
     intake: "legal", reporterUserId: null, reporterName: "A. Owner", reporterEmail: "owner@test.local",
     addressHash: `addr-${randomUUID()}`, networkHash: null,
@@ -78,9 +78,9 @@ function notice(over: Partial<ReportSubmission>): ReportSubmission {
   };
 }
 
-/** File a notice about a meme and return its report and notice ids. */
-async function fileNotice(memeSlug: string, over: Partial<ReportSubmission> = {}): Promise<{ reportId: number; noticeId: number }> {
-  const r = await submitReport(notice({ key: memeSlug, ...over }), asReq(null));
+/** File a notice about an Overhype and return its report and notice ids. */
+async function fileNotice(overhypeSlug: string, over: Partial<ReportSubmission> = {}): Promise<{ reportId: number; noticeId: number }> {
+  const r = await submitReport(notice({ key: overhypeSlug, ...over }), asReq(null));
   assert.equal(r.outcome, "received");
   const id = parseInt((r as { reference: string }).reference.slice(2), 36);
   const [n] = await db.select().from(copyrightNoticesTable).where(eq(copyrightNoticesTable.reportId, id));
@@ -88,8 +88,8 @@ async function fileNotice(memeSlug: string, over: Partial<ReportSubmission> = {}
 }
 
 /** Accept a notice and give it a known counter-notice token (the real one only travels in the mail). */
-async function accepted(memeSlug: string): Promise<{ reportId: number; noticeId: number; token: string }> {
-  const f = await fileNotice(memeSlug);
+async function accepted(overhypeSlug: string): Promise<{ reportId: number; noticeId: number; token: string }> {
+  const f = await fileNotice(overhypeSlug);
   await upholdReport(f.reportId, admin, "valid notice");
   const token = `tok-${randomUUID()}`;
   await db.update(copyrightNoticesTable).set({ counterTokenHash: hashCounterToken(token) }).where(eq(copyrightNoticesTable.id, f.noticeId));
@@ -98,7 +98,7 @@ async function accepted(memeSlug: string): Promise<{ reportId: number; noticeId:
 
 const counter = (over: Partial<CounterSubmission> = {}): CounterSubmission => ({
   name: "Poster Person", email: "poster@test.local", address: "2 Side St, Shelbyville", phone: "555-0199", signature: "Poster Person",
-  material: "the meme", receivedAt: new Date(), channel: "form", enteredBy: null, ...over,
+  material: "the Overhype", receivedAt: new Date(), channel: "form", enteredBy: null, ...over,
 });
 
 async function strikeOf(noticeId: number) {
@@ -118,7 +118,7 @@ before(async () => {
 
 after(async () => {
   await db.execute(sql`DELETE FROM comments WHERE author_id LIKE ${`${PREFIX}%`}`);
-  await db.execute(sql`DELETE FROM memes WHERE created_by_id LIKE ${`${PREFIX}%`}`);
+  await db.execute(sql`DELETE FROM overhypes WHERE created_by_id LIKE ${`${PREFIX}%`}`);
   await db.delete(usersTable).where(like(usersTable.id, `${PREFIX}%`)).catch(() => undefined);
   await db.delete(factsTable).where(eq(factsTable.id, factId)).catch(() => undefined);
   await photos.tearDown();
@@ -168,8 +168,8 @@ describe("notices", () => {
     await db.execute(sql`DELETE FROM rate_limit_counters WHERE key_raw LIKE '%reports.%'`);
     const app = buildTestApp({ kind: "unauthenticated" }, express.Router().use(reportsRouter));
     const owner = await user();
-    const m = await meme(owner);
-    const base = { kind: "meme", key: m.slug, category: "copyright", name: "A. Owner", email: "owner@test.local", work: "My photograph", signature: "A. Owner", goodFaith: true, accurate: true, captchaToken: "XXXX.DUMMY.TOKEN.XXXX" };
+    const m = await overhype(owner);
+    const base = { kind: "overhype", key: m.slug, category: "copyright", name: "A. Owner", email: "owner@test.local", work: "My photograph", signature: "A. Owner", goodFaith: true, accurate: true, captchaToken: "XXXX.DUMMY.TOKEN.XXXX" };
     const missing = await request(app).post("/api/reports/legal").send(base);
     assert.equal(missing.status, 400);
     assert.equal(missing.body.field, "address");
@@ -179,12 +179,12 @@ describe("notices", () => {
     const [n] = await db.select().from(copyrightNoticesTable).where(eq(copyrightNoticesTable.id, f.noticeId));
     assert.equal(n!.channel, "form");
     assert.ok(n!.receivedAt.getTime() >= before - 1000);
-    assert.equal(await isRestricted("meme", m.id), false, "a notice awaiting David's check leaves the item up");
+    assert.equal(await isRestricted("overhype", m.id), false, "a notice awaiting David's check leaves the item up");
   });
 
   it("a notice David enters carries its true receipt date and who entered it", async () => {
     const owner = await user();
-    const m = await meme(owner);
+    const m = await overhype(owner);
     const arrived = new Date(Date.now() - 6 * DAY);
     const f = await fileNotice(m.slug, { notice: { receivedAt: arrived, channel: "post", enteredBy: admin } });
     const [n] = await db.select().from(copyrightNoticesTable).where(eq(copyrightNoticesTable.id, f.noticeId));
@@ -195,10 +195,10 @@ describe("notices", () => {
 
   it("accepting a notice removes the item, strikes the poster once and issues the counter-notice link; rejecting does neither", async () => {
     const owner = await user();
-    const m = await meme(owner);
+    const m = await overhype(owner);
     const f = await fileNotice(m.slug);
     await upholdReport(f.reportId, admin, null);
-    assert.equal(await isRestricted("meme", m.id), true);
+    assert.equal(await isRestricted("overhype", m.id), true);
     const s = await strikeOf(f.noticeId);
     assert.equal(s?.userId, owner);
     const [n] = await db.select().from(copyrightNoticesTable).where(eq(copyrightNoticesTable.id, f.noticeId));
@@ -206,10 +206,10 @@ describe("notices", () => {
     const [r] = await db.select().from(contentReportsTable).where(eq(contentReportsTable.id, f.reportId));
     assert.ok(r!.ownerNotifiedAt, "the poster was mailed");
 
-    const m2 = await meme(owner);
+    const m2 = await overhype(owner);
     const g = await fileNotice(m2.slug);
     await dismissReport(g.reportId, admin, "not a valid notice");
-    assert.equal(await isRestricted("meme", m2.id), false);
+    assert.equal(await isRestricted("overhype", m2.id), false);
     assert.equal(await strikeOf(g.noticeId), undefined, "a rejected notice records no strike");
     const [n2] = await db.select().from(copyrightNoticesTable).where(eq(copyrightNoticesTable.id, g.noticeId));
     assert.equal(n2!.counterTokenHash, null);
@@ -220,7 +220,7 @@ describe("counter-notices", () => {
   it("the link works signed out, shows nothing of the complainant, and a wrong link names nothing", async () => {
     await db.execute(sql`DELETE FROM rate_limit_counters WHERE key_raw LIKE '%copyright.%'`);
     const owner = await user();
-    const m = await meme(owner);
+    const m = await overhype(owner);
     const a = await accepted(m.slug);
     const app = buildTestApp({ kind: "unauthenticated" }, express.Router().use(copyrightRouter));
 
@@ -231,7 +231,7 @@ describe("counter-notices", () => {
     assert.ok(!JSON.stringify(look.body).includes("owner@test.local"), "the complainant's address is not shown");
     assert.equal((await request(app).post("/api/copyright/counter-notice/lookup").send({ token: "not-a-real-token-at-all" })).status, 404);
 
-    const body = { token: a.token, name: "Poster Person", email: "poster@test.local", address: "2 Side St", phone: "555-0199", signature: "Poster Person", material: "the meme", mistake: true, jurisdiction: true, service: true };
+    const body = { token: a.token, name: "Poster Person", email: "poster@test.local", address: "2 Side St", phone: "555-0199", signature: "Poster Person", material: "the Overhype", mistake: true, jurisdiction: true, service: true };
     assert.equal((await request(app).post("/api/copyright/counter-notice").send({ ...body, jurisdiction: false })).status, 400, "every statement must be affirmed");
     const sent = await request(app).post("/api/copyright/counter-notice").send(body);
     assert.equal(sent.status, 201);
@@ -243,14 +243,14 @@ describe("counter-notices", () => {
 
   it("a counter-notice is refused on a notice that removed nothing", async () => {
     const owner = await user();
-    const m = await meme(owner);
+    const m = await overhype(owner);
     const f = await fileNotice(m.slug);
     await assert.rejects(submitCounterNotice(f.noticeId, counter()), /not open to a counter-notice/);
   });
 
   it("accepting schedules restoration from receipt; nothing happens before the window; then the item returns, the strike is voided, once", async () => {
     const owner = await user();
-    const m = await meme(owner);
+    const m = await overhype(owner);
     const a = await accepted(m.slug);
     // Entered late: it arrived by post three days ago.
     const receivedAt = new Date(Date.now() - 3 * DAY);
@@ -263,64 +263,64 @@ describe("counter-notices", () => {
     assert.ok(c!.forwardedAt);
 
     assert.equal(await restoreCounterNotice(id, new Date(w.restoreAfter.getTime() - 1000)), false, "not before 10 business days");
-    assert.equal(await isRestricted("meme", m.id), true);
+    assert.equal(await isRestricted("overhype", m.id), true);
 
     const run = await runCopyrightRestorations(new Date(w.restoreAfter.getTime() + 1000));
     assert.ok(run.restored >= 1);
-    assert.equal(await isRestricted("meme", m.id), false, "restored");
+    assert.equal(await isRestricted("overhype", m.id), false, "restored");
     const s = await strikeOf(a.noticeId);
     assert.ok(s!.voidedAt, "restoration voids the notice's strike");
     assert.equal(await restoreCounterNotice(id, new Date(w.restoreBy.getTime())), false, "a second run changes nothing");
-    const [meme2] = await db.select({ id: memesTable.id }).from(memesTable).where(eq(memesTable.id, m.id));
-    assert.ok(meme2, "nothing was destroyed");
+    const [overhype2] = await db.select({ id: overhypesTable.id }).from(overhypesTable).where(eq(overhypesTable.id, m.id));
+    assert.ok(overhype2, "nothing was destroyed");
     assert.ok(await storage.getObjectEntityFile(m.filePath).then(() => true, () => false), "the file is still there");
   });
 
   it("court action reported cancels the restoration and keeps the strike", async () => {
     const owner = await user();
-    const m = await meme(owner);
+    const m = await overhype(owner);
     const a = await accepted(m.slug);
     const id = await submitCounterNotice(a.noticeId, counter());
     await acceptCounterNotice(id, admin, null);
     await reportCourtAction(id, admin, "Complainant filed in N.D. Cal.");
     const far = new Date(Date.now() + 60 * DAY);
     assert.equal(await restoreCounterNotice(id, far), false);
-    assert.equal(await isRestricted("meme", m.id), true);
+    assert.equal(await isRestricted("overhype", m.id), true);
     assert.equal((await strikeOf(a.noticeId))!.voidedAt, null);
     await assert.rejects(reportCourtAction(id, admin, "again"), /already recorded/);
   });
 
   it("restoration lifts only its own notice's restriction: another report keeps the item hidden", async () => {
     const owner = await user();
-    const m = await meme(owner);
+    const m = await overhype(owner);
     const a = await accepted(m.slug);
-    const other = await placeRestriction(db, { kind: "meme", key: m.id, cause: "report", reportId: null, placedBy: admin });
+    const other = await placeRestriction(db, { kind: "overhype", key: m.id, cause: "report", reportId: null, placedBy: admin });
     const id = await submitCounterNotice(a.noticeId, counter());
     await acceptCounterNotice(id, admin, null);
     assert.equal(await restoreCounterNotice(id, new Date(Date.now() + 60 * DAY)), true);
-    assert.equal(await isRestricted("meme", m.id), true, "the other restriction stands");
+    assert.equal(await isRestricted("overhype", m.id), true, "the other restriction stands");
     const [x] = await db.select().from(contentRestrictionsTable).where(eq(contentRestrictionsTable.id, other));
     assert.equal(x!.liftedAt, null);
-    assert.match(restoredOwnerMail("meme", "R-1", "still_hidden").text, /stays hidden/);
+    assert.match(restoredOwnerMail("overhype", "R-1", "still_hidden").text, /stays hidden/);
   });
 
   it("an item its owner deleted meanwhile stays deleted, and the counter-notice records it", async () => {
     const owner = await user();
-    const m = await meme(owner);
+    const m = await overhype(owner);
     const a = await accepted(m.slug);
     const id = await submitCounterNotice(a.noticeId, counter());
     await acceptCounterNotice(id, admin, null);
-    await db.update(memesTable).set({ deletedAt: new Date() } as never).where(eq(memesTable.id, m.id));
+    await db.update(overhypesTable).set({ deletedAt: new Date() } as never).where(eq(overhypesTable.id, m.id));
     assert.equal(await restoreCounterNotice(id, new Date(Date.now() + 60 * DAY)), true);
     const [c] = await db.select().from(copyrightCounterNoticesTable).where(eq(copyrightCounterNoticesTable.id, id));
     assert.match(c!.restoreNote ?? "", /deleted before restoration/);
-    const [row] = await db.select({ deletedAt: memesTable.deletedAt }).from(memesTable).where(eq(memesTable.id, m.id));
+    const [row] = await db.select({ deletedAt: overhypesTable.deletedAt }).from(overhypesTable).where(eq(overhypesTable.id, m.id));
     assert.ok(row!.deletedAt, "still deleted");
   });
 
   it("only one counter-notice per notice is accepted; a rejected one schedules nothing", async () => {
     const owner = await user();
-    const m = await meme(owner);
+    const m = await overhype(owner);
     const a = await accepted(m.slug);
     const first = await submitCounterNotice(a.noticeId, counter());
     const second = await submitCounterNotice(a.noticeId, counter());
@@ -353,7 +353,7 @@ describe("counter-notices", () => {
 
   it("a sender's contact details go 3 years after the matter closes, not before", async () => {
     const owner = await user();
-    const m = await meme(owner);
+    const m = await overhype(owner);
     const a = await accepted(m.slug);
     const id = await submitCounterNotice(a.noticeId, counter());
     await rejectCounterNotice(id, admin, null);
@@ -371,7 +371,7 @@ describe("counter-notices", () => {
 describe("strikes", () => {
   async function strikeAt(userId: string, at: Date, voided = false): Promise<void> {
     const owner = await user();
-    const m = await meme(owner);
+    const m = await overhype(owner);
     const f = await fileNotice(m.slug);
     await db.insert(copyrightStrikesTable).values({ noticeId: f.noticeId, userId, struckAt: at, voidedAt: voided ? new Date() : null });
   }
@@ -400,10 +400,10 @@ describe("strikes", () => {
 
 describe("mail and the recurring task", () => {
   it("the removal mail carries the counter-notice link and the strike; the forward carries the window", () => {
-    const m = removalMail("meme", "R-9", "a photograph", "https://overhype.me/copyright/counter-notice#t=abc", true);
+    const m = removalMail("overhype", "R-9", "a photograph", "https://overhype.me/copyright/counter-notice#t=abc", true);
     assert.match(m.text, /counter-notice#t=abc/);
     assert.match(m.text, /Three strikes in any twelve months/);
-    const f = counterForwardMail("R-9", { name: "P", address: "A", phone: "1", email: "e@x", signature: "P", material: "the meme" },
+    const f = counterForwardMail("R-9", { name: "P", address: "A", phone: "1", email: "e@x", signature: "P", material: "the Overhype" },
       new Date("2026-12-03T20:00:00Z"), new Date("2026-12-18T05:00:00Z"), new Date("2026-12-24T05:00:00Z"));
     assert.match(f.text, /between Friday, December 18, 2026 and Wednesday, December 23, 2026/);
     assert.match(f.text, /penalty of perjury/);
@@ -420,20 +420,20 @@ describe("round 1 corrections (Codex, PR #1556)", () => {
   it("an urgent report from the complainant's own address holds the item itself, so restoration cannot expose it", async () => {
     for (const urgent of [{ category: "about_me" as const, intimate: true }, { category: "minor" as const, intimate: false }]) {
       const owner = await user();
-      const m = await meme(owner);
+      const m = await overhype(owner);
       const addressHash = `addr-${randomUUID()}`;
       const f = await fileNotice(m.slug, { addressHash });
       await upholdReport(f.reportId, admin, null);
       // The same person, from the same address, now reports it as urgent.
       await submitReport(notice({ key: m.slug, category: urgent.category, intimate: urgent.intimate, addressHash, form: {} }), asReq(null));
       const own = await db.select().from(contentRestrictionsTable).where(and(
-        eq(contentRestrictionsTable.targetKind, "meme"), eq(contentRestrictionsTable.targetKey, String(m.id)), isNull(contentRestrictionsTable.liftedAt),
+        eq(contentRestrictionsTable.targetKind, "overhype"), eq(contentRestrictionsTable.targetKey, String(m.id)), isNull(contentRestrictionsTable.liftedAt),
       ));
       assert.equal(own.length, 2, `${urgent.category}: the urgent report placed its own hold beside the copyright one`);
       const id = await submitCounterNotice(f.noticeId, counter());
       await acceptCounterNotice(id, admin, null);
       assert.equal(await restoreCounterNotice(id, new Date(Date.now() + 60 * DAY)), true);
-      assert.equal(await isRestricted("meme", m.id), true, `${urgent.category}: still hidden while the urgent report is open`);
+      assert.equal(await isRestricted("overhype", m.id), true, `${urgent.category}: still hidden while the urgent report is open`);
       assert.ok((await strikeOf(f.noticeId))!.voidedAt, "the strike is still voided");
     }
   });
@@ -458,7 +458,7 @@ describe("round 1 corrections (Codex, PR #1556)", () => {
 
   it("accepting a notice and queueing the poster's mail commit together: a refused queue changes nothing", async () => {
     const owner = await user();
-    const m = await meme(owner);
+    const m = await overhype(owner);
     const f = await fileNotice(m.slug);
     const real = removalMailer.enqueue;
     let queued = 0;
@@ -468,7 +468,7 @@ describe("round 1 corrections (Codex, PR #1556)", () => {
     } finally {
       removalMailer.enqueue = real;
     }
-    assert.equal(await isRestricted("meme", m.id), false, "no removal");
+    assert.equal(await isRestricted("overhype", m.id), false, "no removal");
     assert.equal(await strikeOf(f.noticeId), undefined, "no strike");
     const [n] = await db.select().from(copyrightNoticesTable).where(eq(copyrightNoticesTable.id, f.noticeId));
     assert.equal(n!.counterTokenHash, null, "no token");
@@ -482,14 +482,14 @@ describe("round 1 corrections (Codex, PR #1556)", () => {
       removalMailer.enqueue = real;
     }
     assert.equal(queued, 1);
-    assert.equal(await isRestricted("meme", m.id), true);
+    assert.equal(await isRestricted("overhype", m.id), true);
     const [after] = await db.select().from(contentReportsTable).where(eq(contentReportsTable.id, f.reportId));
     assert.ok(after!.ownerNotifiedAt, "recorded as told, in the same commit");
   });
 
   it("every notice stays reachable, page by page, however many arrive after it", async () => {
     const owner = await user();
-    const m = await meme(owner);
+    const m = await overhype(owner);
     const base = Date.now() + 365 * DAY; // newer than any other test's notices
     const made: number[] = [];
     for (let i = 0; i < 7; i++) {
@@ -563,11 +563,11 @@ describe("round 2 corrections (Codex, PR #1556)", () => {
     await db.execute(sql`DELETE FROM rate_limit_counters WHERE key_raw LIKE '%copyright.%'`);
     const app = buildTestApp({ kind: "unauthenticated" }, express.Router().use(copyrightRouter));
     const owner = await user();
-    const m = await meme(owner);
+    const m = await overhype(owner);
     const a = await accepted(m.slug);
     const before = await request(app).post("/api/copyright/counter-notice/lookup").send({ token: a.token });
     assert.match(before.body.what, new RegExp(m.slug));
-    await placeRestriction(db, { kind: "meme", key: m.id, cause: "child_safety", placedBy: admin });
+    await placeRestriction(db, { kind: "overhype", key: m.id, cause: "child_safety", placedBy: admin });
     const after = await request(app).post("/api/copyright/counter-notice/lookup").send({ token: a.token });
     assert.equal(after.body.what, null);
   });
@@ -576,7 +576,7 @@ describe("round 2 corrections (Codex, PR #1556)", () => {
 describe("the Reports count (merged with launch Phase 13's shared count)", () => {
   it("a counter-notice waiting on David counts among the other reports, and leaves once decided", async () => {
     const owner = await user();
-    const m = await meme(owner);
+    const m = await overhype(owner);
     const a = await accepted(m.slug);
     const before = await openReportCounts();
     const id = await submitCounterNotice(a.noticeId, counter());
@@ -593,7 +593,7 @@ describe("round 6 correction (Codex 4793544833, PR #1556)", () => {
   const CLAIMS_VISIBLE = /visible again|is back|is restored|have restored|restored the material/i;
 
   it("no restoration mail claims the item is visible: lifting a hold says what was lifted, never what shows", () => {
-    for (const kind of ["comment", "fact", "meme", "ai_image", "photo"] as const) {
+    for (const kind of ["comment", "fact", "overhype", "ai_image", "photo"] as const) {
       for (const state of ["lifted", "gone", "still_hidden"] as RestoredState[]) {
         const m = restoredOwnerMail(kind, "R-1", state);
         assert.doesNotMatch(`${m.subject}\n${m.text}`, CLAIMS_VISIBLE, `${kind}/${state}`);

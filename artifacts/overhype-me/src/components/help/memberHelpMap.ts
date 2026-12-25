@@ -22,7 +22,7 @@ const BY_ROOT: Record<string, MemberHelpSlug> = {
   search: "finding-facts",
   library: "finding-facts",
   activity: "finding-facts",
-  m: "making-memes",
+  o: "making-memes",
   i: "ai-images",
   submit: "submitting-facts",
   profile: "your-profile",
@@ -45,7 +45,7 @@ const BY_ROOT: Record<string, MemberHelpSlug> = {
 
 /** The fact page's own sub-surfaces (`/facts/:id/:sub?`). */
 const FACT_SUBS: Record<string, MemberHelpSlug> = {
-  meme: "making-memes",
+  overhype: "making-memes",
   "ai-image": "ai-images",
   picture: "ai-images",
 };

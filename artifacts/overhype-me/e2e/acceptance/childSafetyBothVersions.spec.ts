@@ -14,7 +14,7 @@ import { obligation, test } from "./fixture";
 import { csrfToken } from "../helpers/testAccounts";
 import {
   admin, breakReads, caseOf, casesAbout, confirmMinor, dailyDeletion, dailyRecovery, earlierCase, evidenceFiles, expect, fileAutomatically,
-  fileByHand, fileLines, fingerprint, handOver, hold, keptCopies, keptUntilPassed, lose, max, meme, openCase, openReport, aiImage, photo,
+  fileByHand, fileLines, fingerprint, handOver, hold, keptCopies, keptUntilPassed, lose, max, overhype, openCase, openReport, aiImage, photo,
   pressConfirm, recipient, reportMinor, shownToAnyone, sql, withCasesHeld, withReportRowsRefused, type Picture, type Recipient,
 } from "./childSafetyKit";
 import { makeAccount } from "./walkRemovalsKit";
@@ -71,7 +71,7 @@ test("a maxed Overhype confirmed as a child-safety matter makes one case holding
 });
 
 test("a meme with a larger version confirmed as a child-safety matter makes one case holding both", async ({ browser }) => {
-  const picture = meme({ maxed: true });
+  const picture = overhype({ maxed: true });
   const prints = [fingerprint(picture.maxed!), fingerprint(picture.page)];
   const reportId = await reportMinor(browser, picture);
   const david = await admin(browser);
@@ -281,7 +281,7 @@ test("a later report adds the missing version to a case made before this change,
 
 test("an Overhype never maxed, a plain meme and a photo each still make a one-file case", async ({ browser }) => {
   const david = await admin(browser);
-  for (const picture of [aiImage(), meme(), photo()]) {
+  for (const picture of [aiImage(), overhype(), photo()]) {
     const print = fingerprint(picture.page);
     const before = evidenceFiles().length;
     const caseId = await confirmMinor(david, await reportMinor(browser, picture));
@@ -351,7 +351,7 @@ test("evidence cannot be opened in the app, and the one view to assess is spent 
     expect(sql("SELECT count(*) || ' by ' || bool_and(u.is_admin) FROM admin_actions a JOIN users u ON u.id = a.actor_id WHERE a.action = 'report_assess_view' AND a.detail->>'reportId' = :'r';", { r: reportId }), "the one view is in the audit, with the admin who took it").toBe("1 by true");
 
     const caseId = await confirmMinor(david, reportId);
-    const kept = sql("SELECT q.evidence_object_path FROM quarantined_memes q JOIN ncmec_reports n ON n.quarantine_id = q.id WHERE n.id = :'c'::bigint;", { c: caseId });
+    const kept = sql("SELECT q.evidence_object_path FROM quarantined_overhypes q JOIN ncmec_reports n ON n.quarantine_id = q.id WHERE n.id = :'c'::bigint;", { c: caseId });
     for (const address of [`/api/storage${kept}`, `/api/storage/public-objects/${kept.replace(/^\/objects\//, "")}`, `/api/admin/reports/${reportId}/image`]) {
       const res = await david.request.get(address);
       expect(/^image\//.test(res.headers()["content-type"] ?? "") && res.ok(), "no address opens it, for an admin either").toBe(false);

@@ -8,7 +8,7 @@
  *     scan sees the bytes, so it exists whatever the scan then decides;
  *   - every classified new use of a stored photo refuses one with no
  *     confirmation, naming it — addressed directly and as the profile photo
- *     (the `identity` alias): a preview, a download, a saved meme, choosing it
+ *     (the `identity` alias): a preview, a download, a saved Overhype, choosing it
  *     as the profile photo, the subject check, the AI Image photo check, and
  *     the shared boundary every send to the image engine passes;
  *   - the member confirms a stored photo of their own, at the current wording
@@ -31,7 +31,7 @@ import { buildPlaceholderFactEnrichment, buildPlaceholderGag } from "@workspace/
 import storageRouter from "../routes/storage.js";
 import usersRouter from "../routes/users.js";
 import renderRouter from "../routes/render.js";
-import memesRouter from "../routes/memes.js";
+import overhypesRouter from "../routes/overhypes.js";
 import memberPicturesRouter from "../routes/memberPictures.js";
 import legalAcceptanceRouter from "../routes/legalAcceptance.js";
 import { ARACHNID_BASE_URL } from "../lib/moderation/arachnid.js";
@@ -63,7 +63,7 @@ function app(userId: string | null): express.Express {
   // The upload route logs through req.log, which the production app's request logger provides.
   const outer = express();
   outer.use((req, _res, next) => { (req as unknown as { log: typeof logger }).log = logger; next(); });
-  outer.use(buildTestApp(auth, express.Router().use(storageRouter, usersRouter, renderRouter, memesRouter, memberPicturesRouter, legalAcceptanceRouter)));
+  outer.use(buildTestApp(auth, express.Router().use(storageRouter, usersRouter, renderRouter, overhypesRouter, memberPicturesRouter, legalAcceptanceRouter)));
   return outer;
 }
 
@@ -106,7 +106,7 @@ describe("a photo's confirmation (launch Phase 14, increment 5)", () => {
         return realFetch(input, init);
       }) as typeof fetch;
       try {
-        for (const route of ["/api/storage/upload-meme", "/api/storage/upload-meme?purpose=friend", "/api/storage/upload-avatar"]) {
+        for (const route of ["/api/storage/upload-overhype", "/api/storage/upload-overhype?purpose=friend", "/api/storage/upload-avatar"]) {
           const missing = await request(app(id)).post(route).set("Content-Type", "image/jpeg").send(solidJpeg());
           assert.equal(missing.status, 409, route);
           assert.equal(missing.body.error, "photo_confirmation_required", route);
@@ -144,7 +144,7 @@ describe("a photo's confirmation (launch Phase 14, increment 5)", () => {
       }) as typeof fetch;
       let res: request.Response;
       try {
-        res = await request(app(id)).post("/api/storage/upload-meme").set("Content-Type", "image/jpeg")
+        res = await request(app(id)).post("/api/storage/upload-overhype").set("Content-Type", "image/jpeg")
           .set(PHOTO_CONFIRMATION_HEADER, PHOTO_CONFIRMATION.version).send(solidJpeg());
       } finally {
         globalThis.fetch = realFetch;
@@ -160,7 +160,7 @@ describe("a photo's confirmation (launch Phase 14, increment 5)", () => {
 
     it("of a friend's photo is recorded as a friend's-photo confirmation", async () => {
       const id = await member();
-      const res = await request(app(id)).post("/api/storage/upload-meme?purpose=friend").set("Content-Type", "image/jpeg")
+      const res = await request(app(id)).post("/api/storage/upload-overhype?purpose=friend").set("Content-Type", "image/jpeg")
         .set(PHOTO_CONFIRMATION_HEADER, PHOTO_CONFIRMATION.version).send(solidJpeg());
       assert.equal(res.status, 200);
       const rows = await db.select().from(legalAcceptancesTable).where(eq(legalAcceptancesTable.userId, id));
@@ -169,7 +169,7 @@ describe("a photo's confirmation (launch Phase 14, increment 5)", () => {
   });
 
   describe("a new use of a stored photo with no confirmation", () => {
-    it("is refused, naming the photo, for a preview, a download and a saved meme, directly and as the profile photo", async () => {
+    it("is refused, naming the photo, for a preview, a download and a saved Overhype, directly and as the profile photo", async () => {
       const id = await member();
       const legacy = await photos.seed(id, { confirmed: false });
       // Made the profile photo directly, as a photo stored before this increment was.
@@ -178,7 +178,7 @@ describe("a photo's confirmation (launch Phase 14, increment 5)", () => {
       const refusal = { error: "photo_confirmation_required", message: "Confirm this photo before using it.", uploadKey: legacy };
       for (const imageSource of [{ type: "upload", uploadKey: legacy }, { type: "identity" }]) {
         const body = { factId, imageSource, name: "Alex", pronouns: "they/them" };
-        for (const route of ["/api/render-preview", "/api/render-download", "/api/memes"]) {
+        for (const route of ["/api/render-preview", "/api/render-download", "/api/overhypes"]) {
           const res = await request(app(id)).post(route).send(body);
           assert.equal(res.status, 409, `${route} ${imageSource.type}`);
           assert.deepEqual(res.body, refusal, `${route} ${imageSource.type}`);
@@ -262,6 +262,20 @@ describe("a photo's confirmation (launch Phase 14, increment 5)", () => {
     });
   });
 
+  it("a form opened before the words changed, posting to the address it was built with, is told to reload and stores nothing (MNC-6)", async () => {
+    const id = await member();
+    const post = (version?: string) => {
+      const r = request(app(id)).post("/api/storage/upload-meme").set("Content-Type", "image/jpeg");
+      return (version ? r.set(PHOTO_CONFIRMATION_HEADER, version) : r).send(solidJpeg());
+    };
+    const old = await post("2026-11-30");
+    assert.deepEqual([old.status, old.body.error], [409, "photo_confirmation_outdated"]);
+    assert.equal((await post(PHOTO_CONFIRMATION.version)).status, 404, "today's words at an address that is gone: not found, never an upload");
+    assert.equal((await post()).status, 404);
+    assert.equal((await db.select().from(uploadImageMetadataTable).where(eq(uploadImageMetadataTable.userId, id))).length, 0);
+    assert.equal((await photoRows(id)).length, 0);
+  });
+
   it("a Terms acceptance still records once, beside photo confirmations (the previous release's write)", async () => {
     const id = await member();
     await photos.seed(id);
@@ -276,6 +290,7 @@ describe("the photo confirmation's wording names exactly one text per version", 
   /** The digest of each version's two texts. A text change keeps an old digest only by changing the version. */
   const LOCK: Record<string, string> = {
     "2026-11-30": "abf8f0d707b81c5d22da7ff04a679a6fc6546055352f0767aa7bdd2e9ddb7beb",
+    "2026-12-25": "14e567a832be06f6b8beb0e9735a5586ede7e3f5768e89bed1e87131ac890e4e",
   };
   it("the current version's texts are the ones locked under it", () => {
     const digest = createHash("sha256").update(JSON.stringify([PHOTO_CONFIRMATION.photo, PHOTO_CONFIRMATION.friend_photo])).digest("hex");

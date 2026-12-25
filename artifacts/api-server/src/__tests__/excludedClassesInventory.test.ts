@@ -14,7 +14,7 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 
 import { db } from "@workspace/db";
-import { usersTable, sessionsTable, asyncJobsTable, quarantinedMemesTable } from "@workspace/db/schema";
+import { usersTable, sessionsTable, asyncJobsTable, quarantinedOverhypesTable } from "@workspace/db/schema";
 import { inArray, like, sql } from "drizzle-orm";
 
 import {
@@ -78,7 +78,7 @@ function stubClient(opts: {
 async function cleanUp() {
   await db.delete(sessionsTable).where(inArray(sessionsTable.sid, sids));
   await db.delete(asyncJobsTable).where(like(asyncJobsTable.queue, `${PREFIX}%`));
-  await db.delete(quarantinedMemesTable).where(like(quarantinedMemesTable.evidenceObjectPath, `${PREFIX}%`));
+  await db.delete(quarantinedOverhypesTable).where(like(quarantinedOverhypesTable.evidenceObjectPath, `${PREFIX}%`));
   await db.delete(usersTable).where(inArray(usersTable.id, [adminId, userId]));
 }
 
@@ -141,17 +141,17 @@ describe("excluded-classes inventory", () => {
   });
 
   it("requires a carry-forward when a child-safety row exists, without blocking on it", async () => {
-    await db.insert(quarantinedMemesTable).values({
+    await db.insert(quarantinedOverhypesTable).values({
       evidenceObjectPath: `${PREFIX}restricted/quarantine/x`,
       source: "classifier",
     });
     try {
       const r = await inventoryExcludedClasses(cleanLive, now);
-      assert.equal(r.childSafety.quarantinedMemes - base.childSafety.quarantinedMemes, 1);
+      assert.equal(r.childSafety.quarantinedOverhypes - base.childSafety.quarantinedOverhypes, 1);
       assert.equal(r.verdict.carryForwardRequired, true);
       assert.equal(r.verdict.blocksReplacement, false);
     } finally {
-      await db.delete(quarantinedMemesTable).where(like(quarantinedMemesTable.evidenceObjectPath, `${PREFIX}%`));
+      await db.delete(quarantinedOverhypesTable).where(like(quarantinedOverhypesTable.evidenceObjectPath, `${PREFIX}%`));
     }
   });
 

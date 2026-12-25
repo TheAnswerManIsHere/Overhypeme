@@ -2,12 +2,12 @@
  * Loads a caption face in the browser from the same file the server draws
  * with, under the same internal family (names-and-fonts plan), and tracks
  * whether it is loading, ready or failed, so the preview draws only in the
- * face the saved meme will use and save and download wait until it has.
+ * face the saved Overhype will use and save and download wait until it has.
  *
  * Only the selected face is fetched; the others load when picked.
  *
  * @purpose Loads one caption font in the browser on demand (FontFace from public/fonts/caption under the catalogue's internal family) and exposes its loading, ready or failed status, with a retry, to the preview and the builders' save and download controls.
- * @subsystem meme-studio
+ * @subsystem Overhype-studio
  */
 import { useCallback, useEffect, useSyncExternalStore } from "react";
 import { captionFontById, type CaptionFontId } from "@workspace/api-zod";

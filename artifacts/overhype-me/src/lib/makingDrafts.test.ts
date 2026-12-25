@@ -29,7 +29,7 @@ describe("unfinished work", () => {
     expect(tab.open()?.data).toBe("mine");
     expect(tab.open("b")).toBeNull();
     expect(tab.open("a", "2")).toBeNull();
-    expect(tab.here((d) => d.openDraft("meme", "a", "1"))).toBeNull();
+    expect(tab.here((d) => d.openDraft("overhype", "a", "1"))).toBeNull();
   });
 
   it("two tabs each keep and reopen their own; a new tab opens the newest", async () => {
@@ -135,7 +135,7 @@ describe("unfinished work", () => {
   it("forgetting the browser removes every account's", async () => {
     const tab = await openTab();
     tab.save(null, "x");
-    tab.here((d) => { d.saveDraft("meme", "b", "2", null, "y"); d.clearMakingDrafts(); });
+    tab.here((d) => { d.saveDraft("overhype", "b", "2", null, "y"); d.clearMakingDrafts(); });
     expect(localStorage.length + sessionStorage.length).toBe(0);
   });
 });

@@ -42,7 +42,7 @@ vi.mock("@/components/PhotoCropEditor", () => ({
   ),
 }));
 
-const REFUSAL = "Sorry, we can't use this as your profile picture: Person's eyes are obscured by sunglasses. We've saved it in your Library, so you can still use it in a meme. Try a photo with one clear face, or a pet.";
+const REFUSAL = "Sorry, we can't use this as your profile picture: Person's eyes are obscured by sunglasses. We've saved it in your Library, so you can still use it in an Overhype. Try a photo with one clear face, or a pet.";
 
 function serve(choose: () => Response) {
   globalThis.fetch = vi.fn(async (url: RequestInfo | URL, init?: RequestInit) => {

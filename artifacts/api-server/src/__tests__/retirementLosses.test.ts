@@ -12,6 +12,7 @@
  */
 import { describe, it, before, after } from "node:test";
 import assert from "node:assert/strict";
+import { sqlAsOf0254 } from "../testing/namesAsOf0254.js";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -23,7 +24,7 @@ import { insertLiveFact } from "@workspace/db/live-fact-fixture";
 import { RETIRED_ADMIN_CONFIG_KEYS, RETIRED_AI_SETTING_KEYS, isIntendedSettingChange, isRetiredSettingValue, mergeLosses, refreshRetirementLosses, retiredSettingLosses, rowRetirementLosses, variantRetirementLosses } from "../lib/retirementLosses.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const MIGRATION_SQL = readFileSync(path.resolve(__dirname, "../../../../lib/db/migrations/0142_retire_variants.sql"), "utf8");
+const MIGRATION_SQL = sqlAsOf0254(readFileSync(path.resolve(__dirname, "../../../../lib/db/migrations/0142_retire_variants.sql"), "utf8"));
 const P = `t_rl_${randomUUID().slice(0, 8)}_`;
 
 async function one<T>(q: ReturnType<typeof sql>): Promise<T> {
@@ -74,7 +75,7 @@ async function cleanup() {
   await db.execute(sql`DELETE FROM users WHERE id LIKE ${P + "%"}`);
 }
 
-/** A root, a bystander and three variants with memes, comments, reactions, reviews and activity. */
+/** A root, a bystander and three variants with Overhypes, comments, reactions, reviews and activity. */
 async function plant(): Promise<{ bystander: number; userId: string }> {
   const userId = `${P}user`;
   await db.execute(sql`INSERT INTO users (id, email) VALUES (${userId}, ${userId + "@example.test"})`);
@@ -86,13 +87,13 @@ async function plant(): Promise<{ bystander: number; userId: string }> {
   const v2 = await live("v2");
   const v3 = (await one<{ id: number }>(sql`INSERT INTO facts (text, is_active) VALUES (${P + "v3"}, false) RETURNING id`)).id;
   await db.execute(sql`UPDATE facts SET parent_id = ${root} WHERE id IN (${v1}, ${v2}, ${v3})`);
-  const meme = await one<{ id: number }>(sql`
-    INSERT INTO memes (fact_id, template_id, image_url, permalink_slug)
+  const overhype = await one<{ id: number }>(sql`
+    INSERT INTO overhypes (fact_id, template_id, image_url, permalink_slug)
     VALUES (${v1}, 'classic', '/x.png', ${("r" + randomUUID().replace(/-/g, "")).slice(0, 16)}) RETURNING id`);
-  await db.execute(sql`INSERT INTO share_intents (meme_id, user_id, platform) VALUES (${meme.id}, ${userId}, 'twitter')`);
+  await db.execute(sql`INSERT INTO share_intents (overhype_id, user_id, platform) VALUES (${overhype.id}, ${userId}, 'twitter')`);
   const comment = await one<{ id: number }>(sql`INSERT INTO comments (fact_id, author_id, text) VALUES (${v2}, ${userId}, 'hi') RETURNING id`);
   await db.execute(sql`INSERT INTO reactions (user_id, target_type, target_id, reaction_types) VALUES
-    (${userId}, 'fact', ${v1}, '{like}'), (${userId}, 'meme', ${meme.id}, '{love}'), (${userId}, 'comment', ${comment.id}, '{love}'),
+    (${userId}, 'fact', ${v1}, '{like}'), (${userId}, 'overhype', ${overhype.id}, '{love}'), (${userId}, 'comment', ${comment.id}, '{love}'),
     (${userId}, 'fact', ${bystander}, '{like}')`);
   const review = await one<{ id: number }>(sql`
     INSERT INTO pending_reviews (submitted_text, submitted_by_id, status, workflow_stage, staging_fact_id, approved_fact_id)
@@ -138,10 +139,10 @@ describe("variantRetirementLosses: the rehearsal's expectation for 0142", () => 
     await plant();
     const expected = await losses();
     assert.equal(expected.get("facts"), 3, "the three variant facts");
-    assert.equal(expected.get("reactions"), 3, "the reactions on a variant, its meme and its comment, not the bystander's");
+    assert.equal(expected.get("reactions"), 3, "the reactions on a variant, its Overhype and its comment, not the bystander's");
     assert.equal(expected.get("activity_feed"), 2, "the approval and the comment on a variant, not the bystander's");
     assert.equal(expected.get("pending_reviews"), 1, "the review that staged and approved a variant, not the one that only matched");
-    assert.equal(expected.get("share_intents"), 1, "two levels down: a variant's meme's share");
+    assert.equal(expected.get("share_intents"), 1, "two levels down: a variant's Overhype's share");
     const beforeCounts = await counts();
     await db.execute(sql.raw(MIGRATION_SQL));
     const afterCounts = await counts();
@@ -246,7 +247,7 @@ describe("every intended deletion is declared once (#1302)", () => {
     await db.execute(sql.raw(`
       CREATE SCHEMA "${schema}";
       CREATE TABLE "${schema}".facts (id serial PRIMARY KEY, parent_id integer, created_at timestamptz NOT NULL DEFAULT now() - interval '1 day');
-      CREATE TABLE "${schema}".memes (id serial PRIMARY KEY, fact_id integer);
+      CREATE TABLE "${schema}".overhypes (id serial PRIMARY KEY, fact_id integer);
       CREATE TABLE "${schema}".comments (id serial PRIMARY KEY, fact_id integer);
       CREATE TABLE "${schema}".pending_reviews (
         id serial PRIMARY KEY, staging_fact_id integer, approved_fact_id integer,

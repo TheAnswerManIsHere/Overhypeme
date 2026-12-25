@@ -5,7 +5,7 @@
  *   - Pronoun allowlist enforcement
  *   - Name length, character class, control-char rejection
  *   - Mode derivation from imageSource
- *   - SaveMemeBody / RenderRequestBody round-trips
+ *   - SaveOverhypeBody / RenderRequestBody round-trips
  */
 
 import { describe, it } from "node:test";
@@ -16,10 +16,10 @@ import {
   PronounsSchema,
   NameSchema,
   RenderRequestBody,
-  SaveMemeBody,
+  SaveOverhypeBody,
   StoredTextOptionsSchema,
   deriveRenderMode,
-} from "../lib/validators/memeBuilder.js";
+} from "../lib/validators/overhypeBuilder.js";
 import { CAPTION_FONT_SIZE_MAX, CAPTION_FONT_SIZE_SLIDER_MIN } from "@workspace/api-zod";
 
 describe("Phase 4 — PronounsSchema", () => {
@@ -181,9 +181,9 @@ describe("Phase 4 — RenderRequestBody", () => {
   });
 });
 
-describe("Phase 4 — SaveMemeBody", () => {
+describe("Phase 4 — SaveOverhypeBody", () => {
   it("makes name and pronouns optional (server falls back to req.user)", () => {
-    const r = SaveMemeBody.safeParse({
+    const r = SaveOverhypeBody.safeParse({
       factId: 1,
       imageSource: { type: "upload", uploadKey: "/objects/uploads/x.jpg" },
     });
@@ -191,7 +191,7 @@ describe("Phase 4 — SaveMemeBody", () => {
   });
 
   it("still validates pronouns when provided", () => {
-    const r = SaveMemeBody.safeParse({
+    const r = SaveOverhypeBody.safeParse({
       factId: 1,
       imageSource: { type: "upload", uploadKey: "/objects/uploads/x.jpg" },
       pronouns: "one two three four five",
@@ -200,7 +200,7 @@ describe("Phase 4 — SaveMemeBody", () => {
   });
 
   it("strips a stale imageTransform: no save writes a PuLID label since removal 3", () => {
-    const r = SaveMemeBody.safeParse({
+    const r = SaveOverhypeBody.safeParse({
       factId: 1,
       imageSource: { type: "upload", uploadKey: "/objects/foo" },
       imageTransform: "pulid",
@@ -211,7 +211,7 @@ describe("Phase 4 — SaveMemeBody", () => {
 });
 
 // Issue #1387: the builder's font-size slider offered sizes the save refused
-// ("Invalid input" on Make my meme above 100 px). Every size the slider can
+// ("Invalid input" on Make my Overhype above 100 px). Every size the slider can
 // set is a size the save and the render endpoints accept, and the bound is
 // one constant both sides read.
 describe("Issue #1387 — the caption font size the builder offers", () => {
@@ -225,13 +225,13 @@ describe("Issue #1387 — the caption font size the builder offers", () => {
 
   it("accepts every whole size the slider offers, on save and on render", () => {
     for (let size = CAPTION_FONT_SIZE_SLIDER_MIN; size <= CAPTION_FONT_SIZE_MAX; size++) {
-      assert.equal(SaveMemeBody.safeParse(body(size)).success, true, `save refused ${size}px`);
+      assert.equal(SaveOverhypeBody.safeParse(body(size)).success, true, `save refused ${size}px`);
       assert.equal(RenderRequestBody.safeParse(body(size)).success, true, `render refused ${size}px`);
     }
   });
 
   it("still refuses a size past the largest the slider offers", () => {
-    assert.equal(SaveMemeBody.safeParse(body(CAPTION_FONT_SIZE_MAX + 1)).success, false);
+    assert.equal(SaveOverhypeBody.safeParse(body(CAPTION_FONT_SIZE_MAX + 1)).success, false);
     assert.equal(RenderRequestBody.safeParse(body(CAPTION_FONT_SIZE_MAX + 1)).success, false);
   });
 
@@ -243,9 +243,9 @@ describe("Issue #1387 — the caption font size the builder offers", () => {
 
 // Issue #1391: the builder sends the caption colour as `textColor`, and the
 // save and render schemas named only `color`, so `z.object` stripped it and
-// the saved meme drew the server's default. The general invariant: every
-// field the builder's text options carry (`MemeTextOptions` in the
-// frontend's meme-builder/types.ts) survives both request schemas unchanged.
+// the saved Overhype drew the server's default. The general invariant: every
+// field the builder's text options carry (`OverhypeTextOptions` in the
+// frontend's overhype-builder/types.ts) survives both request schemas unchanged.
 describe("Issue #1391 — the builder's text options survive save and render", () => {
   const builderTextOptions = {
     topText: "David can",
@@ -270,7 +270,7 @@ describe("Issue #1391 — the builder's text options survive save and render", (
   };
 
   it("keeps every builder field, the colour included, on save and on render", () => {
-    for (const [label, schema] of [["save", SaveMemeBody], ["render", RenderRequestBody]] as const) {
+    for (const [label, schema] of [["save", SaveOverhypeBody], ["render", RenderRequestBody]] as const) {
       const r = schema.safeParse(body);
       assert.equal(r.success, true, `${label} refused the builder's options`);
       assert.deepEqual(r.success && r.data.textOptions, builderTextOptions, `${label} dropped a field`);
@@ -279,7 +279,7 @@ describe("Issue #1391 — the builder's text options survive save and render", (
 
   it("refuses a caption colour that is not a hex colour", () => {
     const bad = { ...body, textOptions: { textColor: "red; background:url(x)" } };
-    assert.equal(SaveMemeBody.safeParse(bad).success, false);
+    assert.equal(SaveOverhypeBody.safeParse(bad).success, false);
     assert.equal(RenderRequestBody.safeParse(bad).success, false);
   });
 

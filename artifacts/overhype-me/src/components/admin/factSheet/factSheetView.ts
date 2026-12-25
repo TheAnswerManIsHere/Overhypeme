@@ -60,8 +60,8 @@ export interface FactSheetView {
   hasUnpublishedChanges: boolean;
   reviewId: number | null;
   hashtags: string[];
-  /** What members have attached, as the delete counts it: every meme, AI picture and comment row, whatever a comment's review status. */
-  usage: { memes: number; aiPictures: number; comments: number };
+  /** What members have attached, as the delete counts it: every Overhype, AI picture and comment row, whatever a comment's review status. */
+  usage: { overhypes: number; aiPictures: number; comments: number };
   pictures: FactSheetGagPictures[];
   reading: ReviewReadingView & { approvedByName: string | null };
 }

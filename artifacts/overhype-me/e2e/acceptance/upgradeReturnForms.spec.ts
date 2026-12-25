@@ -73,14 +73,14 @@ const forms: Form[] = [
   {
     name: "a report", at: "/report",
     type: async (p) => {
-      await p.getByPlaceholder("https://overhype.me/m/…").fill("https://overhype.me/facts/44");
+      await p.getByPlaceholder("https://overhype.me/o/…").fill("https://overhype.me/facts/44");
       await p.locator('input[name="category"][value="about_me"]').check();
       await p.getByLabel(/If you're reporting for someone else/).fill("My sister");
       await p.getByLabel(/Anything we should know/).fill("She never agreed to this.");
     },
     expectTyped: async (p) => {
       await expect(p.getByLabel(/Anything we should know/)).toHaveValue("She never agreed to this.", SOON);
-      await expect(p.getByPlaceholder("https://overhype.me/m/…")).toHaveValue("https://overhype.me/facts/44");
+      await expect(p.getByPlaceholder("https://overhype.me/o/…")).toHaveValue("https://overhype.me/facts/44");
       await expect(p.locator('input[name="category"][value="about_me"]')).toBeChecked();
       await expect(p.getByLabel(/If you're reporting for someone else/)).toHaveValue("My sister");
     },
@@ -270,7 +270,7 @@ test("a report begun signed out, whose sign-up and payment finish in another tab
   const since = new Date();
   await followSeededInvite(page);
   await page.goto("/report");
-  await page.getByPlaceholder("https://overhype.me/m/…").fill("https://overhype.me/facts/44");
+  await page.getByPlaceholder("https://overhype.me/o/…").fill("https://overhype.me/facts/44");
   await page.locator('input[name="category"][value="about_me"]').check();
   await page.getByLabel(/Anything we should know/).fill("Written before I had an account.");
   await footer(page);
@@ -327,7 +327,7 @@ test("photos refused in the meme builder and the Library are waiting after the u
   const person = await member(browser, "refused2");
   const { page } = person;
   useUpUploads(person.email);
-  await page.goto(`/facts/${FACT}/meme`);
+  await page.goto(`/facts/${FACT}/overhype`);
   await page.getByRole("button", { name: "Upload new" }).click();
   await page.locator('input[type="file"]').first().setInputFiles(newPhoto());
   await confirmPhoto(page);
@@ -431,23 +431,23 @@ test("returning to a fact opens the gallery on Mine, where the offer was", async
   const person = await member(browser, "mine");
   const { page } = person;
   const slug = randomUUID().slice(0, 8) + "mine";
-  sql(`INSERT INTO memes SELECT (jsonb_populate_record(m, jsonb_build_object('id', (SELECT max(id) + 1000 + floor(random() * 100000)::int FROM memes), 'fact_id', :fact, 'permalink_slug', :'slug',
-         'is_public', false, 'created_by_id', (SELECT id FROM users WHERE email = :'email')))).* FROM memes m WHERE deleted_at IS NULL LIMIT 1;`, { email: person.email, fact: String(FACT), slug });
+  sql(`INSERT INTO overhypes SELECT (jsonb_populate_record(m, jsonb_build_object('id', (SELECT max(id) + 1000 + floor(random() * 100000)::int FROM overhypes), 'fact_id', :fact, 'permalink_slug', :'slug',
+         'is_public', false, 'created_by_id', (SELECT id FROM users WHERE email = :'email')))).* FROM overhypes m WHERE deleted_at IS NULL LIMIT 1;`, { email: person.email, fact: String(FACT), slug });
   await page.goto(`/facts/${FACT}`);
   await page.getByRole("button", { name: /^mine/i }).click();
-  await id(page, "fact-private-meme-upgrade").click();
+  await id(page, "fact-private-overhype-upgrade").click();
   await takeOffer(page);
-  // The meme is private and so is the hint: only Mine ever shows them.
-  const mine = page.locator('[data-testid="fact-private-meme-hint"]');
+  // The Overhype is private and so is the hint: only Mine ever shows them.
+  const mine = page.locator('[data-testid="fact-private-overhype-hint"]');
   await obligation("PI-12", async () => {
     await goBack(page);
     await back(page, `/facts/${FACT}`);
     await expect(mine).toBeVisible(SOON);
-    await id(page, "fact-private-meme-upgrade").click();
+    await id(page, "fact-private-overhype-upgrade").click();
     await takeOffer(page);
     await buy(page, "monthly");
     await back(page, `/facts/${FACT}`);
-    await expect(page.locator(`a[href="/m/${slug}"]`).first()).toBeVisible(SOON);
+    await expect(page.locator(`a[href="/o/${slug}"]`).first()).toBeVisible(SOON);
   });
 });
 

@@ -1,5 +1,5 @@
 /**
- * Search engines are told not to index a Someone Else AI Image, or a meme
+ * Search engines are told not to index a Someone Else AI Image, or an Overhype
  * embedding one (plan docs/plans/PLAN_FRIEND_PHOTO_PROTECTIONS.md, product
  * intent 7; Q48: 1). Link previews and sharing are unchanged: the signal is
  * `X-Robots-Tag` on every response for such an item (its page's data, its
@@ -8,11 +8,11 @@
  * included, so the signal reaches a crawler at the edge too.
  *
  * Whether a picture is Someone Else is the attempt's stored subject, never a
- * request field; a meme inherits it at creation from its recorded AI-picture
- * source and keeps it (`memes.search_excluded`), so deleting the source never
- * makes the meme indexable.
+ * request field; an Overhype inherits it at creation from its recorded AI-picture
+ * source and keeps it (`overhypes.search_excluded`), so deleting the source never
+ * makes the Overhype indexable.
  *
- * @purpose The no-index signal for a Someone Else AI Image and any meme embedding one, and the lineage read that decides it.
+ * @purpose The no-index signal for a Someone Else AI Image and any Overhype embedding one, and the lineage read that decides it.
  * @subsystem legal-safety
  */
 import type { Response } from "express";
@@ -38,19 +38,19 @@ export async function isSomeoneAiImage(aiImageId: number): Promise<boolean> {
   return isSomeoneSubject(row?.memberSubject);
 }
 
-/** The AI picture a meme's recorded source names (`memes.image_source`), or null. */
-export function aiImageIdOfMemeSource(imageSource: unknown): number | null {
+/** The AI picture an Overhype's recorded source names (`overhypes.image_source`), or null. */
+export function aiImageIdOfOverhypeSource(imageSource: unknown): number | null {
   const s = imageSource as { type?: unknown; aiImageId?: unknown } | null;
   return s && s.type === "ai_picture" && Number.isInteger(Number(s.aiImageId)) ? Number(s.aiImageId) : null;
 }
 
 /**
- * Whether a meme embeds a Someone Else AI Image: its own stored flag, set at
- * creation and kept after the source is deleted, or, for a meme made before the
+ * Whether an Overhype embeds a Someone Else AI Image: its own stored flag, set at
+ * creation and kept after the source is deleted, or, for an Overhype made before the
  * flag existed whose source still exists, the source's stored subject.
  */
-export async function memeEmbedsSomeone(meme: { searchExcluded?: boolean | null; imageSource: unknown }): Promise<boolean> {
-  if (meme.searchExcluded) return true;
-  const id = aiImageIdOfMemeSource(meme.imageSource);
+export async function overhypeEmbedsSomeone(overhype: { searchExcluded?: boolean | null; imageSource: unknown }): Promise<boolean> {
+  if (overhype.searchExcluded) return true;
+  const id = aiImageIdOfOverhypeSource(overhype.imageSource);
   return id != null && (await isSomeoneAiImage(id));
 }

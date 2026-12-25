@@ -16,7 +16,7 @@
  *     never the fact's shared gallery; requested at about one megapixel;
  *   - every new paid submission passes the gate; cost is recorded once per
  *     engine request however often it is collected;
- *   - only the owner can make a meme from it.
+ *   - only the owner can make an Overhype from it.
  */
 import { describe, it, before, after, beforeEach, afterEach } from "node:test";
 import assert from "node:assert/strict";
@@ -30,7 +30,7 @@ import { db, factsTable, usersTable, factGagsTable, factGagExamplesTable, credit
 import { insertLiveFact } from "@workspace/db/live-fact-fixture";
 import {
   imagePromptAttemptsTable, asyncJobsTable, userAiImagesTable, imageProvenanceTable,
-  imageGenerationRequestsTable, userGenerationCostsTable, quarantinedMemesTable, memesTable,
+  imageGenerationRequestsTable, userGenerationCostsTable, quarantinedOverhypesTable, overhypesTable,
 } from "@workspace/db/schema";
 import { EMPTY_VISUAL_STRATEGY_OVERRIDE, buildPlaceholderFactEnrichment } from "@workspace/api-zod";
 
@@ -60,7 +60,7 @@ import { imagePromptGenerationHandler, imageGenerationHandler } from "../lib/ima
 import { __setRenderFalForTest } from "../lib/renderFalTransport.js";
 import { __setTier3ForTest } from "../lib/sourceImageAnalysis/index.js";
 import { creditBalance } from "../lib/credits/ledger.js";
-import { createMemeRecord, CreateMemeError } from "../lib/createMemeRecord.js";
+import { createOverhypeRecord, CreateOverhypeError } from "../lib/createOverhypeRecord.js";
 import { deleteFact, attachedContent } from "../lib/factLifecycle.js";
 import { runContentPurger } from "../jobs/contentPurger.js";
 import { atOnceOnAccount } from "./helpers/lockWaiters.js";
@@ -72,7 +72,7 @@ import { someoneElseDefault, someoneElseOn } from "./helpers/someoneElseSwitch.j
 import { clearPacingCache, currentEnginePacing, pacingFromSamples } from "../lib/memberPictures/pacing.js";
 import { showOrdinals, SHOW_EPOCH } from "../lib/memberPictures/show.js";
 import memberPicturesRouter from "../routes/memberPictures.js";
-import memesRouter from "../routes/memes.js";
+import overhypesRouter from "../routes/overhypes.js";
 import aiImagesRouter from "../routes/aiImages.js";
 import ogRouter from "../routes/og.js";
 import { NO_INDEX } from "../lib/memberPictures/searchExclusion.js";
@@ -92,7 +92,7 @@ const factIds: number[] = [];
 let png: Buffer;
 const photos = photoBackgrounds();
 
-const decisions = { meme_private_visibility: false, meme_rate_limit_high: false, remove_watermark: false };
+const decisions = { overhype_private_visibility: false, overhype_rate_limit_high: false, remove_watermark: false };
 
 async function newMember(credits = 1, opts: { verified?: boolean } = {}): Promise<string> {
   const id = `t-mp-${RUN}-${userIds.length}`;
@@ -242,8 +242,8 @@ after(async () => {
   }
   if (userIds.length) {
     await db.delete(userGenerationCostsTable).where(inArray(userGenerationCostsTable.userId, userIds));
-    await db.delete(quarantinedMemesTable).where(inArray(quarantinedMemesTable.userId, userIds));
-    await db.delete(memesTable).where(inArray(memesTable.createdById, userIds));
+    await db.delete(quarantinedOverhypesTable).where(inArray(quarantinedOverhypesTable.userId, userIds));
+    await db.delete(overhypesTable).where(inArray(overhypesTable.createdById, userIds));
     // The ledger and the pictures go with their accounts (cascade).
     await db.delete(usersTable).where(inArray(usersTable.id, userIds));
   }
@@ -448,7 +448,7 @@ describe("Phase 7 inc 2: delivered as the member's own", () => {
     assert.equal(pic!.userId, userId);
     assert.equal(pic!.gagId, gagIds[1]);
     assert.equal(pic!.imageType, "member_picture");
-    const [fact] = await db.select({ ai: factsTable.aiMemeImages }).from(factsTable).where(eq(factsTable.id, factId));
+    const [fact] = await db.select({ ai: factsTable.legacyAiImages }).from(factsTable).where(eq(factsTable.id, factId));
     assert.ok(!JSON.stringify(fact!.ai ?? {}).includes(pic!.storagePath), "never in the shared gallery");
     const settings = (await attempt(attemptId)).requestSettings as { purpose: string; megapixels: number };
     assert.equal(settings.purpose, "final");
@@ -505,7 +505,7 @@ describe("Phase 7 inc 2: every failure returns the credit", () => {
     assert.equal((await attempt(attemptId)).errorCode, "output_refused");
     assert.equal((await attempt(attemptId)).generatedImageObjectPath, null);
     await assertSettled(attemptId, "returned");
-    const q = await db.select().from(quarantinedMemesTable).where(eq(quarantinedMemesTable.userId, userId));
+    const q = await db.select().from(quarantinedOverhypesTable).where(eq(quarantinedOverhypesTable.userId, userId));
     assert.equal(q.length, 1);
   });
 
@@ -715,7 +715,7 @@ describe("Phase 7 inc 2: every failure returns the credit", () => {
   });
 });
 
-describe("Phase 7 inc 2: only the owner makes a meme from it", () => {
+describe("Phase 7 inc 2: only the owner makes an Overhype from it", () => {
   it("the owner can; another member, an example and another fact cannot", async () => {
     const userId = await newMember(1);
     const other = await newMember(1);
@@ -724,23 +724,23 @@ describe("Phase 7 inc 2: only the owner makes a meme from it", () => {
     await prompt(attemptId);
     await draw(attemptId);
     const [pic] = await delivered(attemptId);
-    const made = await createMemeRecord({ userId, factId, imageSource: { type: "ai_picture", aiImageId: pic!.id }, decisions });
-    assert.ok(made.memeId);
+    const made = await createOverhypeRecord({ userId, factId, imageSource: { type: "ai_picture", aiImageId: pic!.id }, decisions });
+    assert.ok(made.overhypeId);
     await assert.rejects(
-      createMemeRecord({ userId: other, factId, imageSource: { type: "ai_picture", aiImageId: pic!.id }, decisions }),
-      (e: unknown) => e instanceof CreateMemeError && e.status === 403,
+      createOverhypeRecord({ userId: other, factId, imageSource: { type: "ai_picture", aiImageId: pic!.id }, decisions }),
+      (e: unknown) => e instanceof CreateOverhypeError && e.status === 403,
     );
     const other2 = await liveFact();
     await assert.rejects(
-      createMemeRecord({ userId, factId: other2.factId, imageSource: { type: "ai_picture", aiImageId: pic!.id }, decisions }),
-      (e: unknown) => e instanceof CreateMemeError && e.status === 403,
+      createOverhypeRecord({ userId, factId: other2.factId, imageSource: { type: "ai_picture", aiImageId: pic!.id }, decisions }),
+      (e: unknown) => e instanceof CreateOverhypeError && e.status === 403,
     );
     // An approved example is a moderation render with no user_ai_images row of the member's.
     const examples = await giveExampleSet(factId, gagIds[0]!, {}, "approved");
     const [legacy] = await db.insert(userAiImagesTable).values({ userId, factId, gender: "neutral", storagePath: `/objects/ex-${examples.male}`, imageType: "reference" }).returning();
     await assert.rejects(
-      createMemeRecord({ userId, factId, imageSource: { type: "ai_picture", aiImageId: legacy!.id }, decisions }),
-      (e: unknown) => e instanceof CreateMemeError && e.status === 403,
+      createOverhypeRecord({ userId, factId, imageSource: { type: "ai_picture", aiImageId: legacy!.id }, decisions }),
+      (e: unknown) => e instanceof CreateOverhypeError && e.status === 403,
       "a row no member's picture delivered never satisfies the check",
     );
   });
@@ -875,7 +875,7 @@ describe("Phase 7 inc 2: the member's routes", () => {
     const mine = list.body.pictures.find((p: { attemptId: number }) => p.attemptId === attemptId);
     assert.equal(mine.status, "done");
     assert.ok(mine.aiImageId);
-    assert.match(mine.imageUrl, /^\/api\/memes\/ai-user\/image\?storagePath=/);
+    assert.match(mine.imageUrl, /^\/api\/overhypes\/ai-user\/image\?storagePath=/);
   });
 });
 
@@ -1095,7 +1095,7 @@ describe("Who are we Overhyping?: Someone Else and a friend's photo (plan PLAN_O
     assert.equal(none!.n, 0, "no attempt row");
   });
 
-  it("a friend's photo is refused everywhere else: a Me request, the upload check behind memes, and a profile photo", async () => {
+  it("a friend's photo is refused everywhere else: a Me request, the upload check behind Overhypes, and a profile photo", async () => {
     const userId = await newMember(1);
     const { factId } = await liveFact();
     const key = await friendPhoto(userId);
@@ -1355,7 +1355,7 @@ describe("Who are we Overhyping?: Someone Else and a friend's photo (plan PLAN_O
     await assert.rejects(requestMemberPicture(await command(userId, factId, { uploadKey: stored })),
       (e: unknown) => e instanceof MemberPictureError && e.code === "photo_unusable");
     assert.equal(await creditBalance(userId), 3, "no credit spent");
-    const cases = await db.execute(sql`SELECT count(*)::int AS n FROM quarantined_memes WHERE user_id = ${userId}`);
+    const cases = await db.execute(sql`SELECT count(*)::int AS n FROM quarantined_overhypes WHERE user_id = ${userId}`);
     assert.equal((cases.rows[0] as { n: number }).n, 0, "no child-safety case");
   });
 
@@ -1413,10 +1413,10 @@ describe("Who are we Overhyping?: Someone Else and a friend's photo (plan PLAN_O
     assert.equal((await attempt(attemptId)).memberConsent, null, "no live copy left on the attempt");
   });
 
-  it("a Someone Else AI Image's page, picture and preview card, and a meme embedding it, tell search engines not to index; a Me AI Image's do not (intent 7)", async () => {
+  it("a Someone Else AI Image's page, picture and preview card, and an Overhype embedding it, tell search engines not to index; a Me AI Image's do not (intent 7)", async () => {
     const userId = await newMember(3);
     const { factId } = await liveFact();
-    const anon = buildTestApp({ kind: "unauthenticated" }, express.Router().use(aiImagesRouter, memesRouter, ogRouter));
+    const anon = buildTestApp({ kind: "unauthenticated" }, express.Router().use(aiImagesRouter, overhypesRouter, ogRouter));
     const publicAiImage = async (cmd: MemberPictureCommand) => {
       const { attemptId } = await requestMemberPicture(cmd);
       await deliverIt(attemptId);
@@ -1441,37 +1441,37 @@ describe("Who are we Overhyping?: Someone Else and a friend's photo (plan PLAN_O
       assert.equal(card.text.includes(`<meta name="robots" content="${NO_INDEX}" />`), expected !== undefined);
       assert.match(card.text, /og:image/, "the link preview itself is unchanged");
     }
-    // A meme embedding the friend's AI Image inherits it at creation and keeps it; one from the Me AI Image does not.
-    const memes: { slug: string; expected: string | undefined; aiImageId: number }[] = [];
+    // An Overhype embedding the friend's AI Image inherits it at creation and keeps it; one from the Me AI Image does not.
+    const overhypes: { slug: string; expected: string | undefined; aiImageId: number }[] = [];
     for (const [pic, expected] of [[friend, NO_INDEX], [mine, undefined]] as const) {
-      const made = await createMemeRecord({ userId, factId, imageSource: { type: "ai_picture", aiImageId: pic.id }, decisions });
-      await db.update(memesTable).set({ isPublic: true }).where(eq(memesTable.id, made.memeId));
-      const page = await request(anon).get(`/api/memes/${made.permalinkSlug}`);
-      assert.equal(page.headers["x-robots-tag"], expected, "the meme's page data");
+      const made = await createOverhypeRecord({ userId, factId, imageSource: { type: "ai_picture", aiImageId: pic.id }, decisions });
+      await db.update(overhypesTable).set({ isPublic: true }).where(eq(overhypesTable.id, made.overhypeId));
+      const page = await request(anon).get(`/api/overhypes/${made.permalinkSlug}`);
+      assert.equal(page.headers["x-robots-tag"], expected, "the Overhype's page data");
       assert.equal(page.body.noIndex, expected !== undefined);
-      const card = await request(anon).get(`/api/og/m/${made.permalinkSlug}?noredirect=1`);
-      assert.equal(card.headers["x-robots-tag"], expected, "the meme's preview card");
-      const image = await request(anon).get(`/api/memes/${made.permalinkSlug}/image`).set("If-None-Match", `"meme-${made.permalinkSlug}"`);
-      assert.equal(image.headers["x-robots-tag"], expected, "the meme's picture");
-      memes.push({ slug: made.permalinkSlug, expected, aiImageId: pic.id });
+      const card = await request(anon).get(`/api/og/o/${made.permalinkSlug}?noredirect=1`);
+      assert.equal(card.headers["x-robots-tag"], expected, "the Overhype's preview card");
+      const image = await request(anon).get(`/api/overhypes/${made.permalinkSlug}/image`).set("If-None-Match", `"overhype-${made.permalinkSlug}"`);
+      assert.equal(image.headers["x-robots-tag"], expected, "the Overhype's picture");
+      overhypes.push({ slug: made.permalinkSlug, expected, aiImageId: pic.id });
     }
-    const flags = async () => Object.fromEntries((await db.select({ slug: memesTable.permalinkSlug, x: memesTable.searchExcluded })
-      .from(memesTable).where(inArray(memesTable.permalinkSlug, memes.map((m) => m.slug)))).map((r) => [r.slug, r.x]));
-    const want = Object.fromEntries(memes.map((m) => [m.slug, m.expected !== undefined]));
+    const flags = async () => Object.fromEntries((await db.select({ slug: overhypesTable.permalinkSlug, x: overhypesTable.searchExcluded })
+      .from(overhypesTable).where(inArray(overhypesTable.permalinkSlug, overhypes.map((m) => m.slug)))).map((r) => [r.slug, r.x]));
+    const want = Object.fromEntries(overhypes.map((m) => [m.slug, m.expected !== undefined]));
     assert.deepEqual(await flags(), want, "set at creation");
     // The member deletes both AI Images and the purger removes them; the baked
-    // memes stay, and the friend's keeps its signal (Codex review, PR #1546).
-    for (const m of memes) {
+    // Overhypes stay, and the friend's keeps its signal (Codex review, PR #1546).
+    for (const m of overhypes) {
       await db.update(userAiImagesTable).set({ deletedAt: new Date(Date.now() - 60_000), purgeAfter: new Date(Date.now() - 1_000) }).where(eq(userAiImagesTable.id, m.aiImageId));
       await runContentPurger({ generatedIds: [m.aiImageId] });
       assert.equal((await db.select().from(userAiImagesTable).where(eq(userAiImagesTable.id, m.aiImageId))).length, 0, "the source is gone");
-      const page = await request(anon).get(`/api/memes/${m.slug}`);
-      assert.equal(page.status, 200, "the meme survives");
+      const page = await request(anon).get(`/api/overhypes/${m.slug}`);
+      assert.equal(page.status, 200, "the Overhype survives");
       assert.equal(page.headers["x-robots-tag"], m.expected, "its page data, after the source is purged");
-      const card = await request(anon).get(`/api/og/m/${m.slug}?noredirect=1`);
+      const card = await request(anon).get(`/api/og/o/${m.slug}?noredirect=1`);
       assert.equal(card.headers["x-robots-tag"], m.expected, "its preview card");
       assert.equal(card.text.includes(`<meta name="robots" content="${NO_INDEX}" />`), m.expected !== undefined);
-      const image = await request(anon).get(`/api/memes/${m.slug}/image`).set("If-None-Match", `"meme-${m.slug}"`);
+      const image = await request(anon).get(`/api/overhypes/${m.slug}/image`).set("If-None-Match", `"overhype-${m.slug}"`);
       assert.equal(image.headers["x-robots-tag"], m.expected, "its picture, a revalidation included");
     }
   });
@@ -1576,7 +1576,7 @@ describe("Someone Else's switch and United States limit (plan PLAN_FRIEND_PHOTO_
     const ownKey = await photos.seed(userId);
 
     const upload = (country?: string) => {
-      const r = request(app(userId)).post("/api/storage/upload-meme?purpose=friend").set("Content-Type", "image/jpeg");
+      const r = request(app(userId)).post("/api/storage/upload-overhype?purpose=friend").set("Content-Type", "image/jpeg");
       return (country ? r.set("cf-ipcountry", country) : r).send(Buffer.from([0xff, 0xd8, 0xff]));
     };
     const checkAgain = (path: string, country?: string) => {
@@ -1683,8 +1683,8 @@ describe("The AI Image's drawn marks (plan PLAN_OVERHYPE_WHO_2.md)", () => {
     assert.equal((await prompt(attemptId)).ok, true);
     assert.equal((await draw(attemptId)).out.ok, true);
     const row = await delivered(attemptId);
-    const url = (fact: number) => `/api/memes/ai-picture/${row.id}/original?factId=${fact}`;
-    const as = (who: string | null) => request(buildTestApp(who ? { kind: "authenticated", userId: who } : { kind: "unauthenticated" }, memesRouter));
+    const url = (fact: number) => `/api/overhypes/ai-picture/${row.id}/original?factId=${fact}`;
+    const as = (who: string | null) => request(buildTestApp(who ? { kind: "authenticated", userId: who } : { kind: "unauthenticated" }, overhypesRouter));
 
     const res = await as(userId).get(url(factId)).buffer(true).parse((r, cb) => { const chunks: Buffer[] = []; r.on("data", (c: Buffer) => chunks.push(c)); r.on("end", () => cb(null, Buffer.concat(chunks))); });
     assert.equal(res.status, 200);
@@ -1695,7 +1695,7 @@ describe("The AI Image's drawn marks (plan PLAN_OVERHYPE_WHO_2.md)", () => {
     assert.equal((await as(other).get(url(factId))).status, 403, "another member");
     assert.equal((await as(userId).get(url(otherFact))).status, 403, "the owner, on another fact");
     assert.equal((await as(null).get(url(factId))).status, 401, "signed out");
-    assert.equal((await as(userId).get(`/api/memes/ai-picture/${row.id}/original`)).status, 400, "no fact");
+    assert.equal((await as(userId).get(`/api/overhypes/ai-picture/${row.id}/original`)).status, 400, "no fact");
     assert.equal(await ownedAiImageServedPath(userId, row.storagePath), row.markedPath, "the owner's AI-picture route still serves the marked copy");
     assert.equal((await loadAiImage(row.permalinkSlug!))!.servedPath, row.markedPath, "the AI Image's image route still serves it");
 
@@ -1704,13 +1704,13 @@ describe("The AI Image's drawn marks (plan PLAN_OVERHYPE_WHO_2.md)", () => {
 
   });
 
-  it("a meme save without the watermark is refused without remove_watermark", async () => {
+  it("an Overhype save without the watermark is refused without remove_watermark", async () => {
     const userId = await newMember(0);
     const { factId } = await liveFact();
     const uploadKey = await photos.seed(userId);
     await assert.rejects(
-      createMemeRecord({ userId, factId, imageSource: { type: "upload", uploadKey }, watermark: false, decisions }),
-      (e: unknown) => e instanceof CreateMemeError && e.status === 403 && e.body["error"] === "watermark_required",
+      createOverhypeRecord({ userId, factId, imageSource: { type: "upload", uploadKey }, watermark: false, decisions }),
+      (e: unknown) => e instanceof CreateOverhypeError && e.status === 403 && e.body["error"] === "watermark_required",
     );
   });
 });

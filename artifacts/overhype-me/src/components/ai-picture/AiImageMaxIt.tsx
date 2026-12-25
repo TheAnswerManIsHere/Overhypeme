@@ -19,17 +19,17 @@ import { formatShortDate } from "@/lib/formatDate";
 import { AI_ACCOUNT_REFUSALS, AI_ACCOUNT_OFF_CODE, AI_ACCOUNT_STOPPED_CODE, maxItFactorWords } from "@workspace/api-zod";
 import { MaxItRefusedError, pictureKeys, startMaxIt, type MaxItReason, type AiImageMaxIt as MaxIt } from "./pictureApi";
 
-/** The words for a "Max it" the rule refuses, by its reason, on an AI Image's page or a meme's. Null: say nothing. */
-export function maxItUnavailableLine(reason: MaxItReason | null, renewsAt: string | null, allowance: MaxIt["allowance"], on: "ai_image" | "meme" = "ai_image"): string | null {
+/** The words for a "Max it" the rule refuses, by its reason, on an AI Image's page or an Overhype's. Null: say nothing. */
+export function maxItUnavailableLine(reason: MaxItReason | null, renewsAt: string | null, allowance: MaxIt["allowance"], on: "ai_image" | "overhype" = "ai_image"): string | null {
   const when = renewsAt ? formatShortDate(renewsAt) : null;
   const item = ITEM_NOUN[on];
   switch (reason) {
     case "over_limit":
-      return `You've maxed ${allowance?.limit ?? "your"} ${on === "meme" ? "pictures" : "AI Images"} this ${allowance?.per ?? "month"}.${when ? ` You can max more on ${when}.` : ""}`;
+      return `You've maxed ${allowance?.limit ?? "your"} ${on === "overhype" ? "pictures" : "AI Images"} this ${allowance?.per ?? "month"}.${when ? ` You can max more on ${when}.` : ""}`;
     case "ai_paused": return "Max it is paused for a moment. Please try again later.";
     case AI_ACCOUNT_STOPPED_CODE:
     case AI_ACCOUNT_OFF_CODE: return AI_ACCOUNT_REFUSALS[reason];
-    case "not_available": return on === "meme"
+    case "not_available": return on === "overhype"
       ? "This Overhype's picture can't be maxed: it's no longer available to use."
       : "This AI Image can't be maxed while its fact is off the site.";
     case "off":
@@ -40,13 +40,13 @@ export function maxItUnavailableLine(reason: MaxItReason | null, renewsAt: strin
     case "not_needed": return "This picture is already large, so maxing it isn't needed. You can still max it if you like.";
     case "not_needed_final": return "This picture is already large, so maxing it isn't needed.";
     case "before_max_it": return "This Overhype was made before Max it, so it can't be maxed.";
-    // A picture far wider than the meme's frame cannot make the meme larger (Q1: 1): said before any Max it is spent.
+    // A picture far wider than the Overhype's frame cannot make the Overhype larger (Q1: 1): said before any Max it is spent.
     case "already_largest": return "This Overhype is already as large as its picture allows.";
     default: return null;
   }
 }
 
-/** What is left of the allowance, beside the button: one line on an AI Image's page and a meme's. */
+/** What is left of the allowance, beside the button: one line on an AI Image's page and an Overhype's. */
 export function allowanceLeftLine(allowance: MaxIt["allowance"]): string | null {
   return allowance ? `${Math.max(0, allowance.limit - allowance.used)} of ${allowance.limit} left this ${allowance.per}.` : null;
 }

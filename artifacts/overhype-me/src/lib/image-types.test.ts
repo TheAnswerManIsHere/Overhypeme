@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { MEME_PICKER_ACCEPT, convertOrSendAsIs, imageTypeOf } from "./image-types";
+import { OVERHYPE_PICKER_ACCEPT, convertOrSendAsIs, imageTypeOf } from "./image-types";
 
 // Plan PLAN_PHASE7_IMAGE_OFFERING.md §7: the browser's conversion to JPEG is an
 // optimisation; the server converts a PNG or HEIC itself.
@@ -41,5 +41,5 @@ describe("imageTypeOf", () => {
 });
 
 it("the picker offers HEIC by type and by extension", () => {
-  expect(MEME_PICKER_ACCEPT.split(",")).toEqual(expect.arrayContaining(["image/heic", "image/heif", ".heic", ".heif", "image/webp"]));
+  expect(OVERHYPE_PICKER_ACCEPT.split(",")).toEqual(expect.arrayContaining(["image/heic", "image/heif", ".heic", ".heif", "image/webp"]));
 });

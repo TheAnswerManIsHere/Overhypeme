@@ -515,7 +515,7 @@ describe("POST /admin/facts/:id/deactivate", () => {
 
     const rows = await db.select({ id: factsTable.id, isActive: factsTable.isActive }).from(factsTable).where(inArray(factsTable.id, [targetId, otherId]));
     const byId = new Map(rows.map((r) => [r.id, r.isActive]));
-    assert.equal(byId.get(targetId), false, "the fact row, and with it every member's memes, pictures and comments, is kept");
+    assert.equal(byId.get(targetId), false, "the fact row, and with it every member's Overhypes, pictures and comments, is kept");
     assert.equal(byId.get(otherId), true, "another fact is untouched");
 
     const actions = await db.select({ action: adminActionsTable.action, actorId: adminActionsTable.actorId })

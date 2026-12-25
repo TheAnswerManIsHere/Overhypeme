@@ -825,7 +825,7 @@ const ESP = {
 const BASE_REPORT = {
   matchSource: "arachnid",
   incidentAt: new Date("2026-07-30T12:00:00.000Z"),
-  platform: { name: "Overhype.me", url: "https://overhype.me/m/abc" },
+  platform: { name: "Overhype.me", url: "https://overhype.me/o/abc" },
   esp: ESP,
   reportedPerson: { email: "uploader@example.test", espIdentifier: "user_42" },
 } as const;
@@ -847,7 +847,7 @@ describe("buildReportXml", () => {
     </incidentSummary>
     <internetDetails>
         <webPageIncident>
-            <url>https://overhype.me/m/abc</url>
+            <url>https://overhype.me/o/abc</url>
         </webPageIncident>
     </internetDetails>
     <reporter>
@@ -931,7 +931,7 @@ describe("buildFileDetailsXml", () => {
       buildFileDetailsXml({
         reportId: "4564654",
         fileId: "b0754af766b426f2928a02c651ed4b99",
-        originalFileName: "meme.jpg",
+        originalFileName: "overhype.jpg",
         contentOrigin: "generated",
         potentialMeme: true,
         ipCapture: { ipAddress: "203.0.113.7", capturedAt: new Date("2026-07-30T12:00:00.000Z") },
@@ -941,7 +941,7 @@ describe("buildFileDetailsXml", () => {
 <fileDetails xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="https://report.cybertip.org/ispws/xsd">
     <reportId>4564654</reportId>
     <fileId>b0754af766b426f2928a02c651ed4b99</fileId>
-    <originalFileName>meme.jpg</originalFileName>
+    <originalFileName>overhype.jpg</originalFileName>
     <fileRelevance>Reported</fileRelevance>
     <fileAnnotations>
         <potentialMeme>true</potentialMeme>
@@ -1005,7 +1005,7 @@ describe("buildFileDetailsXml", () => {
   });
 
   it("emits <fileRelevance>Reported</fileRelevance>, which the annotations depend on", () => {
-    // "Only 'Reported' files may be identified as potential meme or be given an industry
+    // "Only 'Reported' files may be identified as potential Overhype or be given an industry
     // classification" — so the relevance is a precondition for the annotation, not decoration.
     const xml = buildFileDetailsXml({
       reportId: "1",

@@ -1,5 +1,5 @@
 /**
- * #1744: a meme photo's embedded data is cut out and its picture is not
+ * #1744: an Overhype photo's embedded data is cut out and its picture is not
  * touched. The invariant, for any JPEG: what comes out carries no EXIF beyond
  * the orientation tag, no XMP, IPTC, comment, extra embedded picture or
  * trailing bytes, decodes to exactly the same pixels, and holds the picture

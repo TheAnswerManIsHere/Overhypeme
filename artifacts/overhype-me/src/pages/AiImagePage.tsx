@@ -1,8 +1,8 @@
 /**
- * @purpose An AI Image's own page, `/i/:slug` (the bare AI picture, stored as an `ai_image`; plan docs/plans/PLAN_ONE_BUILDER.md) (plan docs/plans/PLAN_PHASE7_OVERHYPES.md §7), shown before any name is asked on a first landing (launch Phase 6, Q14), and built in the item-page frame a meme's page shares (plan docs/plans/PLAN_ITEM_PAGES.md): its maker gets "Turn this into an Overhype", then Share (or "Make it public to share" while private), Download, the visibility switch and Delete; anyone else gets "Make your own" (to this fact's Overhype page, through sign-up when signed out) and Share; anyone may react; someone else's private one says only that it is private.
+ * @purpose An AI Image's own page, `/i/:slug` (the bare AI picture, stored as an `ai_image`; plan docs/plans/PLAN_ONE_BUILDER.md) (plan docs/plans/PLAN_PHASE7_OVERHYPES.md §7), shown before any name is asked on a first landing (launch Phase 6, Q14), and built in the item-page frame an Overhype's page shares (plan docs/plans/PLAN_ITEM_PAGES.md): its maker gets "Turn this into an Overhype", then Share (or "Make it public to share" while private), Download, the visibility switch and Delete; anyone else gets "Make your own" (to this fact's Overhype page, through sign-up when signed out) and Share; anyone may react; someone else's private one says only that it is private.
  * @subsystem studio
  *
- * Who can see what is the server's (`GET /api/ai-images/:slug`, the meme
+ * Who can see what is the server's (`GET /api/ai-images/:slug`, the Overhype
  * visibility rule): this page shows what it is given.
  */
 import { captionPath } from "@/lib/makingAddress";
@@ -22,7 +22,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Lock } from "lucide-react";
 import { Layout } from "@/components/layout/Layout";
 import { HighlightedFactText } from "@/components/facts/HighlightedFactText";
-import { MemeShareModal } from "@/components/share/MemeShareModal";
+import { OverhypeShareModal } from "@/components/share/OverhypeShareModal";
 import { ReportControl } from "@/components/reports/ReportControl";
 import { ReactionRow } from "@/components/reactions/ReactionRow";
 import { UnifiedUpgradeModal } from "@/components/upgrade/UnifiedUpgradeModal";
@@ -75,7 +75,7 @@ export default function AiImagePage() {
           <Lock className="mx-auto mb-4 h-12 w-12 text-muted-foreground" />
           <h1 className="font-display text-3xl uppercase">This AI Image is private</h1>
           <p className="mt-2 text-sm text-muted-foreground">Only the person who made it can see it.</p>
-          {/* Sign in, only when signed out, and back here afterwards (plan §2; as the private meme page). */}
+          {/* Sign in, only when signed out, and back here afterwards (plan §2; as the private Overhype page). */}
           {!user && (
             <p className="mt-4 text-sm"><Link href={loginHrefFrom(`/i/${slug}`)} className="underline" data-testid="ai-image-private-sign-in">Sign in</Link> if it's yours.</p>
           )}
@@ -221,7 +221,7 @@ function AiImageView({ aiImage: o, signedIn }: { aiImage: AiImageView; signedIn:
           </div>
         }
       />
-      <MemeShareModal
+      <OverhypeShareModal
         open={shareOpen}
         onClose={() => setShareOpen(false)}
         slug={o.slug}

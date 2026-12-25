@@ -4,10 +4,10 @@
  * and draws differently from every other face; a new request can only name a
  * catalogue face; a stored recipe from before the catalogue renders byte for
  * byte as it did; and a face that failed to register refuses to render rather
- * than saving a meme in a fallback face.
+ * than saving an Overhype in a fallback face.
  *
  * @purpose Proves each caption font ships to the server build and the web app as one identical file, registers and renders distinctly, that requests accept catalogue ids only while stored legacy font strings render exactly as before, and that an unregistered face refuses to render.
- * @subsystem meme-studio
+ * @subsystem Overhype-studio
  */
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
@@ -18,8 +18,8 @@ import { fileURLToPath } from "node:url";
 import { GlobalFonts, createCanvas } from "@napi-rs/canvas";
 import { CAPTION_FONTS, CAPTION_FONT_IDS } from "@workspace/api-zod";
 
-import { captionCanvasFont, fontFileCandidates, generateMemeBuffer, withCaptionFontUnregisteredForTest, type TextOptions } from "../lib/memeGenerator.js";
-import { StoredTextOptionsSchema, TextOptionsSchema } from "../lib/validators/memeBuilder.js";
+import { captionCanvasFont, fontFileCandidates, generateOverhypeBuffer, withCaptionFontUnregisteredForTest, type TextOptions } from "../lib/overhypeGenerator.js";
+import { StoredTextOptionsSchema, TextOptionsSchema } from "../lib/validators/overhypeBuilder.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const artifactDir = path.resolve(here, "..", "..");
@@ -38,7 +38,7 @@ function background(): Buffer {
   return c.toBuffer("image/png");
 }
 
-const render = (opts: TextOptions) => generateMemeBuffer({ type: "image", imageData: background() }, "x", opts, "square");
+const render = (opts: TextOptions) => generateOverhypeBuffer({ type: "image", imageData: background() }, "x", opts, "square");
 
 describe("caption fonts", () => {
   it("each face is one file, identical on the server and in the web app, under src/assets where the build copies it", () => {
@@ -79,7 +79,7 @@ describe("caption fonts", () => {
   });
 
   // A stored recipe keeps its face: the renderer gives it the exact canvas
-  // font string the code before the catalogue built (memeGenerator.ts at main
+  // font string the code before the catalogue built (overhypeGenerator.ts at main
   // 61a2d8b3: `${italic}${bold}${size}px "${fontFamily ?? "Impact"}", sans-serif`,
   // bold by default), Impact is still Anton, and the old picker's stacks still
   // draw in Anton, so no new caption face can capture them. Machine-independent

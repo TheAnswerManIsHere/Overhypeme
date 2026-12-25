@@ -4,7 +4,7 @@
  */
 import { expect, type Page } from "@playwright/test";
 import { INVENTORY, type ScanEntry } from "../a11y/inventory";
-import { factDetail, json, memeDetail, memeItem, stubPublicFacts, NO_REACTIONS } from "../helpers/apiStubs";
+import { factDetail, json, overhypeDetail, overhypeItem, stubPublicFacts, NO_REACTIONS } from "../helpers/apiStubs";
 import type { CompositePair, KeyElement, RuleException } from "./rules";
 import { picture, SHAPES, type Shape } from "./pictures";
 import type { Size } from "../../playwright.rendering.config";
@@ -100,11 +100,11 @@ async function longFacts(page: Page): Promise<void> {
       factDetail({ id: 501, text: LONG_FACT, hashtags: ["math", "infinity", "recounts", "mathematicians"], canDrawAiImage: true }),
       factDetail({ id: 502, text: LONG_OTHER, hashtags: ["doors"] }),
     ],
-    memes: { 501: [memeItem({ id: 9001, factId: 501, permalinkSlug: "a11y-meme" })] },
-    memeDetails: [memeDetail({ id: 9001, factId: 501, permalinkSlug: "a11y-meme", factText: LONG_FACT.replace("{NAME}", LONG_NAME) })],
+    overhypes: { 501: [overhypeItem({ id: 9001, factId: 501, permalinkSlug: "a11y-overhype" })] },
+    overhypeDetails: [overhypeDetail({ id: 9001, factId: 501, permalinkSlug: "a11y-overhype", factText: LONG_FACT.replace("{NAME}", LONG_NAME) })],
     images: [],
   });
-  await servePictures(page, [[/\/api\/memes\/[^/]+\/image/, "landscape"]]);
+  await servePictures(page, [[/\/api\/overhypes\/[^/]+\/image/, "landscape"]]);
 }
 
 /**
@@ -214,19 +214,19 @@ const DESCRIBED: RenderPage[] = [
             facts: group([factDetail({ id: 501, text: LONG_FACT, hashtags: ["math"] }), factDetail({ id: 502, text: LONG_OTHER, hashtags: ["doors"] })]),
             creators: group([{ handle: "featherstonehaughton", displayName: LONG_NAME, avatarUrl: null }]),
             tags: group([{ name: "extraordinarilylongtagname", factCount: 1 }]),
-            memes: group([{ id: 9001, permalinkSlug: "a11y-meme", imageUrl: "/api/memes/a11y-meme/image", factId: 501, aspectRatio: "landscape", createdAt: "2026-12-01T00:00:00Z", reactionCounts: NO_REACTIONS, reactionTotal: 0 }]),
+            overhypes: group([{ id: 9001, permalinkSlug: "a11y-overhype", imageUrl: "/api/overhypes/a11y-overhype/image", factId: 501, aspectRatio: "landscape", createdAt: "2026-12-01T00:00:00Z", reactionCounts: NO_REACTIONS, reactionTotal: 0 }]),
             "ai-images": group([]),
           },
         }));
       },
       ready: async (page) => {
         await longTextShown(page, "search-results", "search");
-        await picturesLoaded(page, /\/api\/memes\/[^/]+\/image/, "search");
+        await picturesLoaded(page, /\/api\/overhypes\/[^/]+\/image/, "search");
       },
     },
   },
   {
-    id: "meme-builder", title: "Meme builder",
+    id: "overhype-builder", title: "Overhype builder",
     keys: [
       { name: "preview", kind: "block", locate: (p) => p.locator('canvas[aria-label="Overhype preview"]') },
       { name: "Make my Overhype", kind: "control", locate: (p) => p.getByRole("button", { name: "Make my Overhype" }) },

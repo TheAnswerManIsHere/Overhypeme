@@ -11,7 +11,7 @@ import { and, asc, eq, inArray, like, sql } from "drizzle-orm";
 import { db } from "@workspace/db";
 import {
   contentReportsTable, factsTable, ncmecReportsTable, ncmecSafetyAuditLogTable, pictureEnlargementsTable,
-  quarantinedMemesTable, userAiImagesTable, usersTable, type EvidenceVersion,
+  quarantinedOverhypesTable, userAiImagesTable, usersTable, type EvidenceVersion,
 } from "@workspace/db/schema";
 import { insertLiveFact } from "@workspace/db/live-fact-fixture";
 import { buildPlaceholderFactEnrichment, buildPlaceholderGag } from "@workspace/api-zod";
@@ -79,7 +79,7 @@ async function report(pic: Pic): Promise<number> {
   return r!.id;
 }
 
-const casesOf = (pic: Pic) => db.select().from(quarantinedMemesTable).where(sql`request_metadata->>'targetKind' = 'ai_image' AND request_metadata->>'targetKey' = ${String(pic.id)}`).orderBy(asc(quarantinedMemesTable.id));
+const casesOf = (pic: Pic) => db.select().from(quarantinedOverhypesTable).where(sql`request_metadata->>'targetKind' = 'ai_image' AND request_metadata->>'targetKey' = ${String(pic.id)}`).orderBy(asc(quarantinedOverhypesTable.id));
 async function caseOf(pic: Pic) {
   const all = await casesOf(pic);
   assert.equal(all.length, 1, "one item, one case");
@@ -188,7 +188,7 @@ describe("making a case", () => {
     const held = new Promise<void>((r) => { holding = r; });
     const writer = db.transaction(async (tx) => {
       await lockReportTarget(tx, target.targetKind, target.targetKey);
-      await tx.insert(quarantinedMemesTable).values({ evidenceObjectPath: "/objects/restricted/quarantine/other.jpg", source: "human_report", reportIntent: false, evidenceVersions: [{ version: "maxed", source: "x", path: "/objects/restricted/quarantine/other.jpg" }, { version: "page", source: "y", path }] });
+      await tx.insert(quarantinedOverhypesTable).values({ evidenceObjectPath: "/objects/restricted/quarantine/other.jpg", source: "human_report", reportIntent: false, evidenceVersions: [{ version: "maxed", source: "x", path: "/objects/restricted/quarantine/other.jpg" }, { version: "page", source: "y", path }] });
       holding();
       await mayCommit;
     });
@@ -222,7 +222,7 @@ describe("making a case", () => {
 
   it("only a member's report may carry a list", async () => {
     for (const [source, versions] of [["arachnid", [{ version: "page", source: null, path: "/x" }]], ["human_report", []]] as const) {
-      await assert.rejects(db.insert(quarantinedMemesTable).values({ evidenceObjectPath: "/x", source, evidenceVersions: versions as never }),
+      await assert.rejects(db.insert(quarantinedOverhypesTable).values({ evidenceObjectPath: "/x", source, evidenceVersions: versions as never }),
         (e: Error & { cause?: { message?: string } }) => /evidence_versions_check/.test(`${e.message} ${e.cause?.message ?? ""}`));
     }
   });
@@ -232,7 +232,7 @@ describe("a later report on the same item", () => {
   it("the case's own report, confirmed again after a lost decision, only links", async () => {
     const pic = await aiImage(false);
     const id = await report(pic);
-    const [q] = await db.insert(quarantinedMemesTable).values({ evidenceObjectPath: "/objects/restricted/quarantine/none.jpg", source: "human_report", reportIntent: true, requestMetadata: { contentReportId: id, targetKind: "ai_image", targetKey: String(pic.id) } }).returning({ id: quarantinedMemesTable.id });
+    const [q] = await db.insert(quarantinedOverhypesTable).values({ evidenceObjectPath: "/objects/restricted/quarantine/none.jpg", source: "human_report", reportIntent: true, requestMetadata: { contentReportId: id, targetKind: "ai_image", targetKey: String(pic.id) } }).returning({ id: quarantinedOverhypesTable.id });
     const out = await confirmChildSafety(id, admin, null);
     assert.deepEqual(out, { quarantineId: q!.id, linked: true });
     assert.equal((await casesOf(pic))[0]!.evidenceVersions, null, "nothing is added");
@@ -268,7 +268,7 @@ describe("a later report on the same item", () => {
     const earlier = async (pic: Pic, file: string, from: number | null) => {
       const path = `/objects/restricted/quarantine/${randomUUID()}.jpg`;
       await storage.uploadRestrictedObjectBuffer({ subPath: path.replace("/objects/", ""), buffer: await bytesAt(file), contentType: "image/jpeg" });
-      await db.insert(quarantinedMemesTable).values({ evidenceObjectPath: path, source: "human_report", reportIntent: true, requestMetadata: { contentReportId: from, targetKind: "ai_image", targetKey: String(pic.id) } });
+      await db.insert(quarantinedOverhypesTable).values({ evidenceObjectPath: path, source: "human_report", reportIntent: true, requestMetadata: { contentReportId: from, targetKind: "ai_image", targetKey: String(pic.id) } });
       await recoverMissingCaseRows();
       return (await caseOf(pic)).row.id;
     };

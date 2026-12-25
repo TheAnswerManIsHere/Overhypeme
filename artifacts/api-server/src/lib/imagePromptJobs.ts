@@ -605,7 +605,7 @@ export const imageGenerationHandler: JobHandler = {
       // under a SHARE lock on the fact's row (recordDeliveryOutcome, Phase 17
       // plan 1, Amendment 1, D), which waits for a fact coming off or back but
       // never for another delivery: members drawing the same fact never queue
-      // behind each other. A member's first AI Image or meme of a fact also
+      // behind each other. A member's first AI Image or Overhype of a fact also
       // holds the fact's row, briefly, for its heat credit (lib/heat.ts), FOR
       // NO KEY UPDATE, which no foreign-key insert waits on.
       const outcome = await fencedTransaction(db, (tx) => deliverMemberPicture(p.attemptId, storedPath, tx, markedPath));
@@ -772,7 +772,7 @@ async function loadAttempt(attemptId: number): Promise<ImagePromptAttempt | null
  * Every name it returns is prompt-reduced (`reducePromptName`: the first name,
  * capped), as David decided on 2026-07-20 and kept on 2026-10-15 (Issue #693):
  * the image model never gets a full display name. Sources 2 and 3 store the
- * full name, so they are reduced here; the meme caption is composited
+ * full name, so they are reduced here; the Overhype caption is composited
  * elsewhere and keeps the full name.
  */
 async function resolveAttemptIdentity(

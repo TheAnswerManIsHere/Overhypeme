@@ -17,7 +17,7 @@ import {
 } from "drizzle-orm/pg-core";
 import { isNull, sql } from "drizzle-orm";
 import { usersTable } from "./auth";
-import { memesTable } from "./memes";
+import { overhypesTable } from "./overhypes";
 
 /** Which version of the reported picture a file is; `record`: nothing says which (a case from before versions were recorded). */
 export type EvidenceVersionKind = "maxed" | "page" | "record";
@@ -41,14 +41,14 @@ export interface EvidenceVersion {
 }
 
 /**
- * Quarantine ledger. Separated from `memes` so we can record holds that
- * happen *before* a meme row exists (failed Arachnid scan on upload, fal
+ * Quarantine ledger. Separated from `overhypes` so we can record holds that
+ * happen *before* an Overhype row exists (failed Arachnid scan on upload, fal
  * safety trip during generation, classifier reject). Rows are soft-deleted
  * only — preservation rules are enforced via {@link ncmecReportsTable}.
  */
-export const quarantinedMemesTable = pgTable("quarantined_memes", {
+export const quarantinedOverhypesTable = pgTable("quarantined_overhypes", {
   id: bigserial("id", { mode: "number" }).primaryKey(),
-  memeId: integer("meme_id").references(() => memesTable.id, { onDelete: "set null" }),
+  overhypeId: integer("overhype_id").references(() => overhypesTable.id, { onDelete: "set null" }),
   userId: varchar("user_id").references(() => usersTable.id, { onDelete: "set null" }),
   /** Object-storage path under the `restricted/quarantine/...` prefix. Never publicly served. */
   evidenceObjectPath: text("evidence_object_path").notNull(),
@@ -101,18 +101,18 @@ export const quarantinedMemesTable = pgTable("quarantined_memes", {
   // Mirrors 0097's raw CHECK — see the note on `ncmecReportsTable`'s indexes for
   // why an object that exists only in a numbered migration is not safe here.
   check(
-    "quarantined_memes_content_origin_check",
+    "quarantined_overhypes_content_origin_check",
     sql`${t.contentOrigin} IS NULL OR ${t.contentOrigin} IN ('generated','user_upload','stock','template','identity')`,
   ),
   // Mirrors 0249's.
   check(
-    "quarantined_memes_evidence_versions_check",
+    "quarantined_overhypes_evidence_versions_check",
     sql`${t.evidenceVersions} IS NULL OR (${t.source} = 'human_report' AND jsonb_typeof(${t.evidenceVersions}) = 'array' AND ${t.evidenceVersions} <> '[]'::jsonb)`,
   ),
 ]);
 
-export type QuarantinedMeme = typeof quarantinedMemesTable.$inferSelect;
-export type InsertQuarantinedMeme = typeof quarantinedMemesTable.$inferInsert;
+export type QuarantinedOverhype = typeof quarantinedOverhypesTable.$inferSelect;
+export type InsertQuarantinedOverhype = typeof quarantinedOverhypesTable.$inferInsert;
 
 /**
  * NCMEC CyberTipline report ledger. Real submission is out-of-band (operator
@@ -284,7 +284,7 @@ export const ncmecReportsTable = pgTable("ncmec_reports", {
     .where(sql`${t.submissionStatus} = 'failed' AND ${t.alertNotifiedAt} IS NULL`),
   foreignKey({
     columns: [t.quarantineId],
-    foreignColumns: [quarantinedMemesTable.id],
+    foreignColumns: [quarantinedOverhypesTable.id],
     name: "ncmec_reports_quarantine_id_fk",
   }).onDelete("set null"),
   uniqueIndex("UQ_ncmec_reports_quarantine")
@@ -489,9 +489,9 @@ export const ncmecSafetyAuditLogTable = pgTable("ncmec_safety_audit_log", {
 export type NcmecSafetyAuditEntry = typeof ncmecSafetyAuditLogTable.$inferSelect;
 export type InsertNcmecSafetyAuditEntry = typeof ncmecSafetyAuditLogTable.$inferInsert;
 
-/** Meme moderation lifecycle. Mirrors the CHECK constraint in 0043. */
-export const MEME_STATUSES = ["live", "quarantined", "rejected"] as const;
-export type MemeStatus = typeof MEME_STATUSES[number];
+/** Overhype moderation lifecycle. Mirrors the CHECK constraint in 0043. */
+export const OVERHYPE_STATUSES = ["live", "quarantined", "rejected"] as const;
+export type OverhypeStatus = typeof OVERHYPE_STATUSES[number];
 
 /**
  * One row per daily maintenance run (launch Phase 14, increment 6b's run

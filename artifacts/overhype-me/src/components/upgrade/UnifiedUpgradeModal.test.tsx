@@ -16,13 +16,13 @@ describe("UnifiedUpgradeModal", () => {
 
   it("does not render content when closed", () => {
     render(
-      <UnifiedUpgradeModal open={false} onClose={() => {}} context="private-meme" />,
+      <UnifiedUpgradeModal open={false} onClose={() => {}} context="private-overhype" />,
     );
     expect(screen.queryByTestId("unified-upgrade-modal")).toBeNull();
   });
 
-  it("renders the private-meme headline when context=private-meme", () => {
-    render(<UnifiedUpgradeModal open onClose={() => {}} context="private-meme" />);
+  it("renders the private-overhype headline when context=private-overhype", () => {
+    render(<UnifiedUpgradeModal open onClose={() => {}} context="private-overhype" />);
     expect(screen.getByText(/go legendary to keep your overhypes private/i)).toBeTruthy();
   });
 
@@ -31,11 +31,11 @@ describe("UnifiedUpgradeModal", () => {
     expect(screen.getByText(/go legendary to make your ai images private again/i)).toBeTruthy();
   });
 
-  it("sells only perks Legendary has: no AI-meme promise since PuLID's removal (launch Phase 4, removal 3)", () => {
-    render(<UnifiedUpgradeModal open onClose={() => {}} context="private-meme" />);
+  it("sells only perks Legendary has: no AI-overhype promise since PuLID's removal (launch Phase 4, removal 3)", () => {
+    render(<UnifiedUpgradeModal open onClose={() => {}} context="private-overhype" />);
     const text = screen.getByTestId("unified-upgrade-modal").textContent ?? "";
     // No word boundaries: the list's lines run together in the text, "AI Images200 Overhypes a day".
-    expect(text).not.toMatch(/AI meme|stylize|face in the meme|generation budget/i);
+    expect(text).not.toMatch(/AI Overhype|stylize|face in the Overhype|generation budget/i);
   });
 
   it("sells the pricing page's Legendary list in every context, no ads and the daily limit included (#1483; Q46)", () => {
@@ -52,11 +52,11 @@ describe("UnifiedUpgradeModal", () => {
 
   // The upsell-matches rule (F14, F47, F48): the headline and the first perk name what is being made and unlocked.
   it.each<[UpgradeModalContext, RegExp, RegExp]>([
-    ["private-meme", /keep your Overhypes private/i, /^Private Overhypes/],
+    ["private-overhype", /keep your Overhypes private/i, /^Private Overhypes/],
     ["private-ai-image", /make your AI Images private again/i, /^Private Overhypes, .* AI Images made private again/],
-    ["watermark-meme", /Overhypes without the watermark/i, /^No Overhype\.me watermark on your Overhypes and AI Images/],
+    ["watermark-overhype", /Overhypes without the watermark/i, /^No Overhype\.me watermark on your Overhypes and AI Images/],
     ["watermark-ai-image", /AI Images without the watermark/i, /^No Overhype\.me watermark on your Overhypes and AI Images/],
-    ["meme-limit", /save more Overhypes today/i, /^Save up to 200 Overhypes a day$/],
+    ["overhype-limit", /save more Overhypes today/i, /^Save up to 200 Overhypes a day$/],
     ["upload-limit", /upload more photos today/i, /^Upload up to 200 photos a day$/],
   ])("%s: the headline and the first perk name what is unlocked", (context, headline, lead) => {
     render(<UnifiedUpgradeModal open onClose={() => {}} context={context} />);
@@ -65,7 +65,7 @@ describe("UnifiedUpgradeModal", () => {
     expect(screen.getByTestId("unified-upgrade-cta")).toBeTruthy();
   });
 
-  it("no offer calls anything a meme (David, 2026-12-24)", () => {
+  it("no offer calls anything an Overhype (David, 2026-12-24)", () => {
     for (const context of Object.keys(UPGRADE_OFFERS) as UpgradeModalContext[]) {
       expect([UPGRADE_OFFERS[context].headline, ...offerPerkLines(context)].join("\n")).not.toMatch(/meme/i);
     }
@@ -83,7 +83,7 @@ describe("UnifiedUpgradeModal", () => {
       <UnifiedUpgradeModal
         open
         onClose={() => {}}
-        context="private-meme"
+        context="private-overhype"
         headline="Custom headline"
       />,
     );
@@ -92,7 +92,7 @@ describe("UnifiedUpgradeModal", () => {
 
   it("CTA navigates to /pricing (MBFO-5 will replace with embedded checkout)", () => {
     render(
-      <UnifiedUpgradeModal open onClose={() => {}} context="private-meme" />,
+      <UnifiedUpgradeModal open onClose={() => {}} context="private-overhype" />,
     );
     fireEvent.click(screen.getByTestId("unified-upgrade-cta"));
     expect(goSpy, "carrying the page the offer was on").toHaveBeenCalledWith("/pricing?from=%2F");
@@ -101,7 +101,7 @@ describe("UnifiedUpgradeModal", () => {
   it("'Not now' invokes onClose", () => {
     const onClose = vi.fn();
     render(
-      <UnifiedUpgradeModal open onClose={onClose} context="private-meme" />,
+      <UnifiedUpgradeModal open onClose={onClose} context="private-overhype" />,
     );
     fireEvent.click(screen.getByRole("button", { name: /not now/i }));
     expect(onClose).toHaveBeenCalledTimes(1);

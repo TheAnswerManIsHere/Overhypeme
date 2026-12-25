@@ -1,6 +1,6 @@
 /**
  * The Library's tab row (David, 2026-12-01): My AI Images first and open by
- * default, then My Memes, My Photos, Liked Facts, Submissions,
+ * default, then My Overhypes, My Photos, Liked Facts, Submissions,
  * Search History and Recently Deleted. AI Images have a tab of their own,
  * and "My Images" is now My Photos, its old link still opening it. Activity
  * is no longer a tab: it is a link in the top navigation (David, 2026-12-02).
@@ -32,7 +32,7 @@ function renderAt(path: string, deleted: unknown[] = []) {
     if (url.includes("member-pictures")) return ok({ pictures: [] });
     if (url.includes("ai-images")) return ok({ images: [], nextCursor: null });
     if (url.includes("uploads")) return ok({ uploads: [], nextCursor: null });
-    return ok({ memes: [], nextCursor: null });
+    return ok({ overhypes: [], nextCursor: null });
   }));
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
@@ -52,7 +52,7 @@ describe("the Library's tabs", () => {
     const labels = screen.getAllByRole("button").map((b) => b.textContent?.trim().replace(/\s*\(.*\)$/, ""))
       .filter((t) => t && !/submit a fact/i.test(t));
     expect(labels).toEqual([
-      "My AI Images", "My Memes", "My Photos", "Liked Facts", "Submissions", "Search History", "Recently Deleted",
+      "My AI Images", "My Overhypes", "My Photos", "Liked Facts", "Submissions", "Search History", "Recently Deleted",
     ]);
   });
 
@@ -80,7 +80,7 @@ describe("Recently Deleted", () => {
     renderAt("/library?tab=deleted", [
       { kind: "generated", key: "generated:7", id: 7, storagePath: "/objects/p7.png", deletedAt: new Date().toISOString(), purgeAfter: new Date(Date.now() + 86_400_000).toISOString() },
     ]);
-    const address = "/api/memes/ai-user/image?storagePath=%2Fobjects%2Fp7.png";
+    const address = "/api/overhypes/ai-user/image?storagePath=%2Fobjects%2Fp7.png";
     expect((await screen.findByAltText("Deleted AI Image")).getAttribute("src")).toContain(`${address}&size=tile`);
     fireEvent.click(screen.getByRole("button", { name: "Open this AI Image large" }));
     expect((await screen.findByTestId("tile-modal")).querySelector("img")?.getAttribute("src")).toMatch(/storagePath=%2Fobjects%2Fp7\.png&full=1$/);

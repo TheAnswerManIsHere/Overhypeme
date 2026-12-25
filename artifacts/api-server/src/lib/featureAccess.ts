@@ -7,9 +7,9 @@
  *
  * WHY THE TIER-KEYED LOOKUP IS PRIVATE. `hasFeature(tier, key)` used to be
  * exported and callable from route code. That is exactly how PR #402
- * reproduced: the meme builder mapped `admin → legendary` client-side and
- * offered a Private pill, while `createMemeRecord` resolved the same
- * entitlement from the tier column, found `registered`, and coerced the meme
+ * reproduced: the Overhype builder mapped `admin → legendary` client-side and
+ * offered a Private pill, while `createOverhypeRecord` resolved the same
+ * entitlement from the tier column, found `registered`, and coerced the Overhype
  * public. Two surfaces, two vocabularies, no chokepoint. `hasFeature` is now
  * module-private and `scripts/check-permission-chokepoint.mjs` fails the build
  * if any file outside this one references it.
@@ -53,29 +53,29 @@ import { logger } from "./logger";
  * ships that beta adds it here and to `ENTITLEMENT_GRID`, and gates on
  * `can(principal, "beta_overlay")`.
  *
- * `meme_upload_photo` is deliberately absent — a dead row no code ever read,
+ * `overhype_upload_photo` is deliberately absent — a dead row no code ever read,
  * retired by this plan's migration. Its values encoded only the
  * registered-vs-unregistered distinction that authentication already enforces,
- * so photo-upload meme creation is an identity prerequisite, not an
+ * so photo-upload Overhype creation is an identity prerequisite, not an
  * entitlement. Every row in this grid should be a real dial.
  *
- * `meme_ai_background` was kept here once, rightly: a row whose reader is dead
+ * `overhype_ai_background` was kept here once, rightly: a row whose reader is dead
  * is not the same as a row whose capability is dead, and its capability (the
  * AI Background Picker's generate routes) was live. Launch Phase 4 then
  * deleted the capability itself — the picker with the legacy studio (removal
  * 1), the last route it gated with PuLID (removal 3) — so migration 0104
- * retired it beside `meme_pulid_stylize`.
+ * retired it beside `overhype_pulid_stylize`.
  *
  * `comment_captcha_bypass` went when the comment challenge did (David,
  * 2026-12-22): nobody signed in meets one, so there was nothing to bypass.
  */
 export const FEATURE_KEYS = [
-  "meme_private_visibility",
-  "meme_rate_limit_high",
+  "overhype_private_visibility",
+  "overhype_rate_limit_high",
   "fact_submit_captcha_bypass",
   "fact_submit_rate_limit_bypass",
   "ads_free",
-  // Leave "overhype.me" off a meme or an AI Image (Q41, decisions.md 2026-11-25; migration 0181).
+  // Leave "overhype.me" off an Overhype or an AI Image (Q41, decisions.md 2026-11-25; migration 0181).
   "remove_watermark",
   // Pick the five styled looks for an AI Image; a member's free picture may use any look (Q80: 3; Phase 17
   // plan 3, L1; migration 0237).

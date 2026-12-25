@@ -92,7 +92,7 @@ export default function AccountDeletion() {
       <AccountStateShell title={scheduledFor ? "Your account is scheduled for deletion" : "Keep your account"}>
         {scheduledFor ? (
           <p className="text-muted-foreground text-sm">
-            On <span className="text-foreground font-semibold">{deletionDateLabel(scheduledFor)}</span> your account, your memes,
+            On <span className="text-foreground font-semibold">{deletionDateLabel(scheduledFor)}</span> your account, your Overhypes,
             photos and images are removed for good. Until then they're hidden, and you've been signed out everywhere. Changed your
             mind? Sign in before that date and choose Keep my account.
           </p>
@@ -127,7 +127,7 @@ export default function AccountDeletion() {
     return (
       <AccountStateShell title="Your account is staying">
         <p className="text-muted-foreground text-sm">
-          The deletion is cancelled. Your memes, photos and images are back where they were. We've emailed you to confirm.
+          The deletion is cancelled. Your Overhypes, photos and images are back where they were. We've emailed you to confirm.
         </p>
         {mustFinish ? <Link href="/onboard"><Button className="w-full">Finish setting up</Button></Link> : <HomeButton />}
       </AccountStateShell>
@@ -161,11 +161,11 @@ export default function AccountDeletion() {
   return (
     <AccountStateShell title="Your account is scheduled for deletion">
       <p className="text-muted-foreground text-sm">
-        On <span className="text-foreground font-semibold">{deletionDateLabel(view.purgeAfter)}</span> your account, your memes,
+        On <span className="text-foreground font-semibold">{deletionDateLabel(view.purgeAfter)}</span> your account, your Overhypes,
         photos and images are removed from Overhype.me for good. Facts, comments and suggestions you submitted stay, credited to a former
         member.
       </p>
-      <p className="text-muted-foreground text-sm">Until then your memes, photos and images are hidden and you can't post. Keep your account to bring them back.</p>
+      <p className="text-muted-foreground text-sm">Until then your Overhypes, photos and images are hidden and you can't post. Keep your account to bring them back.</p>
       <Button onClick={() => void keep()} disabled={keeping} className="w-full">
         {keeping ? <><Loader2 className="w-4 h-4 animate-spin" /> Keeping…</> : "Keep my account"}
       </Button>

@@ -1,11 +1,11 @@
 /**
- * @purpose Why a public item's address stopped working (Phase 17, increment 2; David's Q18–Q20, Q60: 1): the item status record, written by the code that hides, deletes, removes or restores a fact, meme or AI Image, and read by the item's own page route to word its answer. It decides nothing — the access rule still refuses the address — and it answers only for an item that was publicly available immediately before it was first hidden, so a private, never-approved or born-restricted item answers exactly as one that never existed.
+ * @purpose Why a public item's address stopped working (Phase 17, increment 2; David's Q18–Q20, Q60: 1): the item status record, written by the code that hides, deletes, removes or restores a fact, Overhype or AI Image, and read by the item's own page route to word its answer. It decides nothing — the access rule still refuses the address — and it answers only for an item that was publicly available immediately before it was first hidden, so a private, never-approved or born-restricted item answers exactly as one that never existed.
  * @subsystem moderation
  */
 import { and, eq, inArray, isNotNull, ne, sql } from "drizzle-orm";
 import { db } from "@workspace/db";
 import {
-  itemStatusRecordsTable, memesTable, userAiImagesTable, factsTable,
+  itemStatusRecordsTable, overhypesTable, userAiImagesTable, factsTable,
   type ItemStatusClassification, type ItemStatusKind, type ItemStatusReason,
 } from "@workspace/db/schema";
 import { liveContent } from "./contentVisibility";
@@ -17,7 +17,7 @@ export type StatusExecutor = Pick<typeof db, "select" | "insert" | "update" | "d
 
 export type ItemKind = ItemStatusKind;
 
-const STATUS_KINDS: readonly string[] = ["fact", "meme", "ai_image"];
+const STATUS_KINDS: readonly string[] = ["fact", "overhype", "ai_image"];
 
 /** Whether a report target kind has status records (photos and comments have no public page). */
 export function hasStatusRecord(kind: string): kind is ItemKind {
@@ -33,7 +33,7 @@ interface ItemNow {
   deleted: boolean;
   /** Its maker's account is being deleted. */
   ownerLeaving: boolean;
-  /** Held by moderation (a meme's status other than live). */
+  /** Held by moderation (an Overhype's status other than live). */
   held: boolean;
   /** The fact is inactive (the fact itself, or an AI Image's fact). */
   factInactive: boolean;
@@ -43,7 +43,7 @@ interface ItemNow {
   factHeldId?: number;
   /** An AI Image's fact, whose restrictions it inherits while the fact is off. */
   factId?: number;
-  /** Who its Activity entries go to: a fact's submitter, a meme's or an AI Image's maker. */
+  /** Who its Activity entries go to: a fact's submitter, an Overhype's or an AI Image's maker. */
   ownerId: string | null;
 }
 
@@ -56,11 +56,11 @@ async function itemNow(ex: StatusExecutor, kind: ItemKind, key: string): Promise
     if (!f) return null;
     return { address: String(id), publicNow: f.isActive && !f.restricted, deleted: false, ownerLeaving: false, held: false, factInactive: !f.isActive, restricted: f.restricted, ownerId: f.ownerId };
   }
-  if (kind === "meme") {
-    const m = memesTable;
+  if (kind === "overhype") {
+    const m = overhypesTable;
     const [row] = await ex.select({
       slug: m.permalinkSlug, isPublic: m.isPublic, status: m.status, deleted: sql<boolean>`(${m.deletedAt} IS NOT NULL)`.mapWith(Boolean),
-      live: liveContent(m), restricted: rowRestricted("meme"), ownerId: m.createdById,
+      live: liveContent(m), restricted: rowRestricted("overhype"), ownerId: m.createdById,
     }).from(m).where(eq(m.id, id)).limit(1);
     if (!row) return null;
     return {
@@ -207,9 +207,9 @@ async function stretchSaid(ex: StatusExecutor, ownerId: string | null, stretch: 
   return new Set(rows.map((r) => r.event_key.slice(stretch.length + 1)));
 }
 
-/** The page a fact, meme or AI Image opens at: a fact by its id, the others by their slug. The one place these paths are spelt. */
+/** The page a fact, Overhype or AI Image opens at: a fact by its id, the others by their slug. The one place these paths are spelt. */
 export function itemHref(kind: ItemKind, address: string): string {
-  return kind === "fact" ? `/facts/${address}` : kind === "meme" ? `/m/${address}` : `/i/${address}`;
+  return kind === "fact" ? `/facts/${address}` : kind === "overhype" ? `/o/${address}` : `/i/${address}`;
 }
 
 /**
@@ -287,7 +287,7 @@ export async function settleFactStatus(ex: StatusExecutor, factId: number): Prom
  * that is not a removal goes with them (Q60: 1), after which the address gets the neutral answer. A
  * removal's record is kept.
  */
-export async function dropOnPurge(ex: StatusExecutor, kind: "meme" | "ai_image", keys: readonly (string | number)[]): Promise<void> {
+export async function dropOnPurge(ex: StatusExecutor, kind: "overhype" | "ai_image", keys: readonly (string | number)[]): Promise<void> {
   if (keys.length === 0) return;
   const t = itemStatusRecordsTable;
   await ex.delete(t).where(and(eq(t.itemKind, kind), inArray(t.itemKey, keys.map(String)), ne(t.classification, "removed")));

@@ -34,7 +34,7 @@ const OK_RESULTS: Record<JobName, unknown> = {
   "transient-renders": { deleted: 0, retentionDays: 7, cutoff: "2026-11-11T00:00:00.000Z" },
   "image-provenance": { retentionDays: 0, deletedRecords: 0, deletedRequests: 0 },
   "rate-limit-counters": { deleted: 0, runs: 1, budgetExhausted: false },
-  "content-purge": { photos: ZERO_PURGE, generated: ZERO_PURGE, memes: ZERO_PURGE },
+  "content-purge": { photos: ZERO_PURGE, generated: ZERO_PURGE, overhypes: ZERO_PURGE },
   "account-deletion": { opened: 0, selected: 0, advanced: 0, purged: 0, held: 0, failed: 0 },
   "media-backup": "skipped: not the published deployment",
   "child-safety-filing": { recovered: 0, enqueued: 0, finalisedFailed: 0, alerted: 0, alertsScheduled: 0, passes: 0, stillDue: 0 },
@@ -187,7 +187,7 @@ describe("the daily maintenance run", () => {
   describe("a job that reports failure in its result", () => {
     const allOk = () => Object.fromEntries(MAINTENANCE_JOB_NAMES.map((n) => [n, async () => OK_RESULTS[n]]));
     const failing: Array<[string, (typeof MAINTENANCE_JOB_NAMES)[number], unknown]> = [
-      ["a content-purge row it could not purge", "content-purge", { photos: ZERO_PURGE, generated: { ...ZERO_PURGE, failed: 2 }, memes: ZERO_PURGE }],
+      ["a content-purge row it could not purge", "content-purge", { photos: ZERO_PURGE, generated: { ...ZERO_PURGE, failed: 2 }, overhypes: ZERO_PURGE }],
       ["an account-deletion step that failed", "account-deletion", { opened: 0, selected: 1, advanced: 0, purged: 0, held: 0, failed: 1 }],
       ["an incomplete backup capture", "media-backup", "incomplete"],
       ["a backup that is not configured", "media-backup", "skipped: the media backup is not configured"],
@@ -210,7 +210,7 @@ describe("the daily maintenance run", () => {
     }
 
     const benign: Array<[string, (typeof MAINTENANCE_JOB_NAMES)[number], unknown]> = [
-      ["content purged with some rows skipped", "content-purge", { photos: { ...ZERO_PURGE, skipped: 3 }, generated: ZERO_PURGE, memes: { ...ZERO_PURGE, purged: 1 } }],
+      ["content purged with some rows skipped", "content-purge", { photos: { ...ZERO_PURGE, skipped: 3 }, generated: ZERO_PURGE, overhypes: { ...ZERO_PURGE, purged: 1 } }],
       ["an account deletion on hold", "account-deletion", { opened: 0, selected: 1, advanced: 0, purged: 0, held: 1, failed: 0 }],
       ["a recent backup pair", "media-backup", "skipped: pair abc is recent"],
       ["another instance capturing", "media-backup", "skipped: another instance is capturing"],
@@ -255,7 +255,7 @@ describe("the daily maintenance run", () => {
 
     it("fails the content purge when one kind's counts are missing or not numbers", () => {
       assert.ok(judgeJobResult("content-purge", { photos: ZERO_PURGE, generated: ZERO_PURGE }));
-      assert.ok(judgeJobResult("content-purge", { photos: ZERO_PURGE, generated: { ...ZERO_PURGE, failed: "2" }, memes: ZERO_PURGE }));
+      assert.ok(judgeJobResult("content-purge", { photos: ZERO_PURGE, generated: { ...ZERO_PURGE, failed: "2" }, overhypes: ZERO_PURGE }));
     });
 
     it("fails the account deletion when its failed count is missing", () => {
@@ -278,7 +278,7 @@ describe("the daily maintenance run", () => {
     // Each job called directly against the test database: its real answer is
     // recognised, and the same answer with its failure count renamed is not.
     // Scoped to rows that do not exist, so tests sharing the database are untouched.
-    const NO_ROWS = { photoPaths: [`/objects/none-${randomUUID()}`], generatedIds: [-1], memeIds: [-1] };
+    const NO_ROWS = { photoPaths: [`/objects/none-${randomUUID()}`], generatedIds: [-1], overhypeIds: [-1] };
     const real: Array<[JobName, () => Promise<unknown>]> = [
       ["expired-sessions", () => sweepExpiredSessions()],
       ["retention-windows", () => runRetentionWindowJobs()],

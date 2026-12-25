@@ -18,10 +18,10 @@ import {
   visualRenderApprovalWaiverSchema,
 } from "@workspace/api-zod";
 
-import { ImageSourceSchema, StoredTextOptionsSchema } from "../../lib/validators/memeBuilder";
+import { ImageSourceSchema, StoredTextOptionsSchema } from "../../lib/validators/overhypeBuilder";
 
 /**
- * A stored meme recipe: the live sources plus the two older code wrote and the
+ * A stored Overhype recipe: the live sources plus the two older code wrote and the
  * rows still hold (soft-deleted by migrations 0106 and 0107 when they were
  * live). The export reads history, so it describes history; the request
  * validator describes only what a request may send today.
@@ -48,7 +48,7 @@ export type ShapeName =
   | "factEnrichment"
   | "visualStrategyOverride"
   | "visualConceptCandidatesBlob"
-  | "aiMemeImages"
+  | "legacyAiImages"
   | "visualPlan"
   | "compiledPrompt"
   | "renderControls"
@@ -144,8 +144,8 @@ const visualConceptCandidatesBlob: ShapeDef = {
 
 // ─── fixture-local projections of interface-only shapes ────────────────────
 
-/** `AiMemeImages` (aiMemePipeline.ts:193-197): object paths per gender; "" is a deleted slot (routes/memes.ts:1664). */
-const aiMemeImagesProjection = z.object({
+/** `LegacyAiImages` (legacyAiImagePipeline.ts:193-197): object paths per gender; "" is a deleted slot (routes/overhypes.ts:1664). */
+const legacyAiImagesProjection = z.object({
   male: z.array(z.string()),
   female: z.array(z.string()),
   neutral: z.array(z.string()),
@@ -191,7 +191,7 @@ const compiledPromptProjection = z.object({
 
 /**
  * `RenderControlsWithRefs` (imagePromptAttempts.ts:29-49) plus the two fields
- * the generation routes persist (routes/memes.ts:1534-1537): the frozen
+ * the generation routes persist (routes/overhypes.ts:1534-1537): the frozen
  * `promptIdentity` (`PromptIdentitySnapshot`, imagePrompt/promptIdentity.ts:46-53)
  * and `resolvedRenderStyle`. A key outside this list stops the run.
  */
@@ -266,7 +266,7 @@ export const SHAPES: Record<ShapeName, ShapeDef> = {
   factEnrichment,
   visualStrategyOverride,
   visualConceptCandidatesBlob,
-  aiMemeImages: plain(aiMemeImagesProjection, {
+  legacyAiImages: plain(legacyAiImagesProjection, {
     "male[*]": { media: "fact-gallery" },
     "female[*]": { media: "fact-gallery" },
     "neutral[*]": { media: "fact-gallery" },

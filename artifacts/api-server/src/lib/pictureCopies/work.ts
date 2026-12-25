@@ -9,8 +9,9 @@ import { enqueueJob, registerJobHandler, terminalFailure, JOB_PRIORITY, RESUMES_
 import { queueStoredFileDeletions, cleanUpQueuedFiles } from "../storedFileDeletions";
 import { logger } from "../logger";
 import { MEMBER_PICTURE_IMAGE_TYPE } from "../memberPictures/settlement";
-import { makeCopiesOf, memeEligibleSql, outstandingSizes, aiImageEligibleSql, sourceOf, uploadEligibleSql, type CopyOutcome } from "./maker";
-import { objectExists, storedMemePath } from "./memeFile";
+import { makeCopiesOf, overhypeEligibleSql, outstandingSizes, aiImageEligibleSql, sourceOf, uploadEligibleSql, type CopyOutcome } from "./maker";
+import { OVERHYPE_PREFIXES } from "../storageKeys";
+import { objectExists, storedOverhypePath } from "./overhypeFile";
 import { APPLICABLE_SIZES, GENERATED_KINDS, ruleFor, type SourceKind } from "./sizes";
 
 export const PICTURE_COPY_QUEUE = "picture_copies";
@@ -23,29 +24,33 @@ export const ATTEMPT_LEASE = "30 minutes";
 export const LATE_UPLOAD_WINDOW = "1 hour";
 
 /**
- * A meme's hashed path, in SQL over `memes` aliased `alias`: what `memeKey(slug, ext)` names
- * (`memes/<first two hex of sha256("<slug>.<ext>")>/<slug>.<ext>`). With "jpg", a baked meme's one path,
- * `memeObjectPaths(slug)[0]`.
+ * Every path the file of a legacy Overhype aliased `alias` can sit under, in SQL: what `overhypeObjectPaths(slug)`
+ * lists. A baked one's path is its row's `file_path`.
  */
-export function memeBakePathSql(alias: string, ext: "jpg" | "png" = "jpg"): ReturnType<typeof sql> {
+export function legacyOverhypePathsSql(alias: string): ReturnType<typeof sql> {
   const m = sql.raw(alias);
-  const dotExt = sql.raw(`'.${ext}'`);
-  return sql`('/objects/memes/' || left(encode(sha256(convert_to(${m}.permalink_slug || ${dotExt}, 'UTF8')), 'hex'), 2) || '/' || ${m}.permalink_slug || ${dotExt})`;
+  const hashed = (prefix: string, ext: "jpg" | "png") => {
+    const dotExt = sql.raw(`'.${ext}'`);
+    return sql`${prefix} || left(encode(sha256(convert_to(${m}.permalink_slug || ${dotExt}, 'UTF8')), 'hex'), 2) || '/' || ${m}.permalink_slug || ${dotExt}`;
+  };
+  const [now, before] = OVERHYPE_PREFIXES as [string, string];
+  return sql`(${hashed(now, "jpg")}), (${hashed(before, "jpg")}), (${hashed(before, "png")}),
+          (${before} || ${m}.permalink_slug || '.jpg'), (${before} || ${m}.permalink_slug || '.png')`;
 }
 
 /**
  * Every source of a kind, as rows (`path`, `created_at`, `eligible`), optionally narrowed to one row by its
- * key (an upload's path; a meme's or an AI Image's id). A meme's source here is its baked file; a meme stored
- * before recipes has no one path SQL can name, so `legacyMemes` lists those and storage says where each file is.
+ * key (an upload's path; an Overhype's or an AI Image's id). An Overhype's source here is its baked file; an Overhype stored
+ * before recipes has no one path SQL can name, so `legacyOverhypes` lists those and storage says where each file is.
  */
 function sourcesSql(kind: SourceKind, key?: string): ReturnType<typeof sql> {
   switch (kind) {
     case "member_upload":
       return sql`SELECT u.object_path AS path, u.created_at, ${uploadEligibleSql("u")} AS eligible
         FROM upload_image_metadata u WHERE u.purpose IS DISTINCT FROM 'friend' ${key !== undefined ? sql`AND u.object_path = ${key}` : sql``}`;
-    case "meme_bake":
-      return sql`SELECT ${memeBakePathSql("m")} AS path, m.created_at, ${memeEligibleSql("m")} AS eligible
-        FROM memes m WHERE m.baked_at IS NOT NULL ${key !== undefined ? sql`AND m.id = ${Number(key)}` : sql``}`;
+    case "overhype_bake":
+      return sql`SELECT m.file_path AS path, m.created_at, ${overhypeEligibleSql("m")} AS eligible
+        FROM overhypes m WHERE m.baked_at IS NOT NULL ${key !== undefined ? sql`AND m.id = ${Number(key)}` : sql``}`;
     case "ai_image":
       return sql`SELECT coalesce(o.marked_path, o.storage_path) AS path, o.created_at, ${aiImageEligibleSql("o")} AS eligible
         FROM user_ai_images o WHERE o.image_type = ${MEMBER_PICTURE_IMAGE_TYPE} ${key !== undefined ? sql`AND o.id = ${Number(key)}` : sql``}`;
@@ -67,9 +72,9 @@ export async function inAutomaticScope(sourcePath: string): Promise<boolean> {
   const info = await sourceOf(db, sourcePath);
   if (!info || !GENERATED_KINDS.includes(info.kind)) return false;
   const key = info.kind === "member_upload" ? sourcePath : info.target.key;
-  // A meme stored before recipes has no baked path: its row is matched by id, whatever older path holds its file.
-  const r = info.kind === "meme_bake"
-    ? await db.execute(sql`SELECT 1 FROM memes s WHERE s.id = ${Number(key)} AND ${memeEligibleSql("s")} AND ${gateSql("meme_bake")} LIMIT 1`)
+  // An Overhype stored before recipes has no baked path: its row is matched by id, whatever older path holds its file.
+  const r = info.kind === "overhype_bake"
+    ? await db.execute(sql`SELECT 1 FROM overhypes s WHERE s.id = ${Number(key)} AND ${overhypeEligibleSql("s")} AND ${gateSql("overhype_bake")} LIMIT 1`)
     : await db.execute(sql`SELECT 1 FROM (${sourcesSql(info.kind, key)}) s WHERE s.path = ${sourcePath} AND s.eligible AND ${gateSql(info.kind)} LIMIT 1`);
   return r.rows.length > 0;
 }
@@ -210,7 +215,7 @@ async function sourcesMissingCopies(kind: SourceKind, limit: number, afterPath: 
   return (r.rows as { path: string }[]).map((x) => x.path);
 }
 
-interface LegacyMeme {
+interface LegacyOverhype {
   id: number;
   slug: string;
   eligible: boolean;
@@ -219,29 +224,28 @@ interface LegacyMeme {
 }
 
 /**
- * Memes stored as a file before recipes existed (no recipe, never baked), in id order after `afterId`.
+ * Overhypes stored as a file before recipes existed (no recipe, never baked), in id order after `afterId`.
  * `inScope`: only the eligible ones inside the conversion gate still missing a copy row, for the sweep and the
  * write pass; without it every one, for the dry run.
  */
-async function legacyMemes(opts: { inScope: boolean; limit: number; afterId: number }): Promise<LegacyMeme[]> {
-  const sizes = sql.join(APPLICABLE_SIZES.meme_bake.map((sz) => sql`${sz}`), sql`, `);
+async function legacyOverhypes(opts: { inScope: boolean; limit: number; afterId: number }): Promise<LegacyOverhype[]> {
+  const sizes = sql.join(APPLICABLE_SIZES.overhype_bake.map((sz) => sql`${sz}`), sql`, `);
   const r = await db.execute(sql`
     SELECT * FROM (
-      SELECT s.id, s.permalink_slug AS slug, ${memeEligibleSql("s")} AS eligible, ${gateSql("meme_bake")} AS gated,
+      SELECT s.id, s.permalink_slug AS slug, ${overhypeEligibleSql("s")} AS eligible, ${gateSql("overhype_bake")} AS gated,
         (SELECT count(*) FROM picture_copies pc WHERE pc.size IN (${sizes}) AND pc.source_object_path IN (
-          ${memeBakePathSql("s", "jpg")}, ${memeBakePathSql("s", "png")},
-          '/objects/memes/' || s.permalink_slug || '.jpg', '/objects/memes/' || s.permalink_slug || '.png'))::int AS rows
-      FROM memes s WHERE s.image_source IS NULL AND s.baked_at IS NULL AND s.id > ${opts.afterId}) l
-    ${opts.inScope ? sql`WHERE l.eligible AND l.gated AND l.rows < ${APPLICABLE_SIZES.meme_bake.length}` : sql``}
+          ${legacyOverhypePathsSql("s")}))::int AS rows
+      FROM overhypes s WHERE s.image_source IS NULL AND s.baked_at IS NULL AND s.id > ${opts.afterId}) l
+    ${opts.inScope ? sql`WHERE l.eligible AND l.gated AND l.rows < ${APPLICABLE_SIZES.overhype_bake.length}` : sql``}
     ORDER BY l.id LIMIT ${opts.limit}`);
-  return (r.rows as unknown as LegacyMeme[]).map((m) => ({ ...m, id: Number(m.id) }));
+  return (r.rows as unknown as LegacyOverhype[]).map((m) => ({ ...m, id: Number(m.id) }));
 }
 
-async function* everyLegacyMeme(inScope: boolean, cap: number): AsyncGenerator<LegacyMeme> {
+async function* everyLegacyOverhype(inScope: boolean, cap: number): AsyncGenerator<LegacyOverhype> {
   let afterId = 0;
   let seen = 0;
   while (seen < cap) {
-    const batch = await legacyMemes({ inScope, limit: Math.min(500, cap - seen), afterId });
+    const batch = await legacyOverhypes({ inScope, limit: Math.min(500, cap - seen), afterId });
     if (!batch.length) return;
     for (const m of batch) yield m;
     seen += batch.length;
@@ -249,13 +253,13 @@ async function* everyLegacyMeme(inScope: boolean, cap: number): AsyncGenerator<L
   }
 }
 
-/** Where an older meme's file is: its path, "missing" (no file in our storage), or "failed" (storage could not say; retryable). */
-async function legacyMemeFile(m: LegacyMeme): Promise<{ path: string } | "missing" | "failed"> {
+/** Where an older Overhype's file is: its path, "missing" (no file in our storage), or "failed" (storage could not say; retryable). */
+async function legacyOverhypeFile(m: LegacyOverhype): Promise<{ path: string } | "missing" | "failed"> {
   try {
-    const path = await storedMemePath({ slug: m.slug, bakedAt: null, imageSource: null });
+    const path = await storedOverhypePath({ slug: m.slug, bakedAt: null, filePath: null, imageSource: null });
     return path ? { path } : "missing";
   } catch (err) {
-    logger.warn({ err, memeId: m.id }, "[picture-copies] an older meme's file could not be looked for; the next sweep retries it");
+    logger.warn({ err, overhypeId: m.id }, "[picture-copies] an older Overhype's file could not be looked for; the next sweep retries it");
     return "failed";
   }
 }
@@ -284,8 +288,8 @@ export async function runCopySweep(): Promise<{ recovery: RecoveryResult; queued
       queued++;
     }
   }
-  for await (const m of everyLegacyMeme(true, 5000)) {
-    const file = await legacyMemeFile(m);
+  for await (const m of everyLegacyOverhype(true, 5000)) {
+    const file = await legacyOverhypeFile(m);
     if (typeof file === "string") continue;
     await enqueueCopies(file.path);
     queued++;
@@ -315,11 +319,11 @@ export interface DryRunReport {
   /** Estimated bytes the copies would add, from each source's recorded size and the sizes' areas. */
   estimatedAddedBytes: number;
   /**
-   * Memes only: the memes stored as a file before recipes existed, included in every count above.
+   * Overhypes only: the Overhypes stored as a file before recipes existed, included in every count above.
    * `noStoredFile` are eligible ones with no file in our storage, never counted as eligible above (storage is
    * always asked about these: it alone knows which older path holds the file).
    */
-  legacyMemes?: { sources: number; noStoredFile: number };
+  legacyOverhypes?: { sources: number; noStoredFile: number };
 }
 
 /**
@@ -379,17 +383,17 @@ export async function dryRun(kind: SourceKind, opts: { checkStorage?: boolean } 
     }
     count(row);
   }
-  if (kind === "meme_bake") {
+  if (kind === "overhype_bake") {
     const legacy = { sources: 0, noStoredFile: 0 };
-    for await (const m of everyLegacyMeme(false, Number.MAX_SAFE_INTEGER)) {
+    for await (const m of everyLegacyOverhype(false, Number.MAX_SAFE_INTEGER)) {
       legacy.sources++;
-      const file = m.eligible && m.rows < sizes.length ? await legacyMemeFile(m) : null;
+      const file = m.eligible && m.rows < sizes.length ? await legacyOverhypeFile(m) : null;
       if (file === "missing") { legacy.noStoredFile++; report.sources++; if (report.missingFile != null) report.missingFile++; continue; }
       const path = file && typeof file === "object" ? file.path : null;
       const rec = path ? (await db.execute(sql`SELECT width AS w, height AS h, byte_size AS bytes FROM image_provenance WHERE object_path = ${path} ORDER BY created_at DESC LIMIT 1`)).rows[0] as Pick<Row, "w" | "h" | "bytes"> | undefined : undefined;
       count({ path: path ?? "", bytes: rec?.bytes ?? null, w: rec?.w ?? null, h: rec?.h ?? null, has_record: rec !== undefined, rows: m.rows, eligible: m.eligible });
     }
-    report.legacyMemes = legacy;
+    report.legacyOverhypes = legacy;
   }
   return report;
 }
@@ -415,10 +419,10 @@ export async function backfill(kind: SourceKind, opts: { startedBy: string; limi
     sources++;
     for (const o of Object.values(await makeCopiesOf(p))) outcomes[o]++;
   }
-  if (kind === "meme_bake") {
-    for await (const m of everyLegacyMeme(true, (opts.limit ?? Number.MAX_SAFE_INTEGER) - sources)) {
+  if (kind === "overhype_bake") {
+    for await (const m of everyLegacyOverhype(true, (opts.limit ?? Number.MAX_SAFE_INTEGER) - sources)) {
       sources++;
-      const file = await legacyMemeFile(m);
+      const file = await legacyOverhypeFile(m);
       if (typeof file === "string") outcomes[file]++;
       else for (const o of Object.values(await makeCopiesOf(file.path))) outcomes[o]++;
     }
@@ -454,8 +458,8 @@ const FAILURE_PAGE = 50;
  * found or none are left. A lookup that fails throws: an unanswered question is never read as "nothing failing".
  */
 async function outstandingFailures(cap: number): Promise<string[]> {
-  // A meme's file is the only source under `memes/`; every other kind needs at least the smaller count of rows.
-  const others = Math.min(...GENERATED_KINDS.filter((k) => k !== "meme_bake").map((k) => APPLICABLE_SIZES[k].length));
+  // An Overhype's file is the only source under its prefixes; every other kind needs at least the smaller count of rows.
+  const others = Math.min(...GENERATED_KINDS.filter((k) => k !== "overhype_bake").map((k) => APPLICABLE_SIZES[k].length));
   const found: string[] = [];
   for (let offset = 0; ; offset += FAILURE_PAGE) {
     const r = await db.execute(sql`
@@ -464,7 +468,7 @@ async function outstandingFailures(cap: number): Promise<string[]> {
         WHERE queue = ${PICTURE_COPY_QUEUE} AND status = 'failed' AND payload->>'sourcePath' IS NOT NULL
         GROUP BY 1) f
       WHERE (SELECT count(*) FROM picture_copies pc WHERE pc.source_object_path = f.path)
-        < CASE WHEN f.path LIKE '/objects/memes/%' THEN ${APPLICABLE_SIZES.meme_bake.length}::int ELSE ${others}::int END
+        < CASE WHEN ${sql.join(OVERHYPE_PREFIXES.map((p) => sql`starts_with(f.path, ${p})`), sql` OR `)} THEN ${APPLICABLE_SIZES.overhype_bake.length}::int ELSE ${others}::int END
       ORDER BY f.at DESC, f.path LIMIT ${FAILURE_PAGE} OFFSET ${offset}`);
     const page = (r.rows as { path: string }[]).map((x) => x.path);
     for (const path of page) {

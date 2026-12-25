@@ -29,52 +29,62 @@ export function aiBackgroundKey(
 }
 
 /**
- * Key for a pre-rendered meme composite.
- * Format: memes/{hash2}/{slug}.{ext}
+ * Key a new Overhype's JPEG is stored under. Format: overhypes/{hash2}/{slug}.{ext}
+ * Where an EXISTING one is, is its row's `file_path` (`OverhypeFileRow`), never this rebuilt from its slug: files
+ * stored before the rename stay where they are (docs/plans/PLAN_OVERHYPE_RENAME.md).
  */
-export function memeKey(slug: string, ext: string = "jpg"): string {
+export function overhypeKey(slug: string, ext: string = "jpg"): string {
   const filename = `${slug}.${ext}`;
-  return `memes/${hashPrefix(filename)}/${filename}`;
+  return `overhypes/${hashPrefix(filename)}/${filename}`;
 }
 
+/** The prefix finished files were stored under before the rename, and still are. Nothing new is written there. */
+const LEGACY_PREFIX = "memes";
+
 /**
- * Every `/objects/...` path a meme's file can sit under: the baked key first,
- * then the older forms a legacy meme (stored before recipes) used. The one
- * list the image route reads, the purger deletes, and `memeSlugOfObjectPath`
- * inverts.
+ * Every `/objects/...` path an Overhype's own file can sit under: today's key first, then the hashed keys of before
+ * the rename, then the older forms of one stored as a file before recipes existed. The one list a file with no
+ * recorded place is looked for in, the purger deletes, and `overhypeSlugOfObjectPath` inverts.
  */
-export function memeObjectPaths(slug: string): string[] {
+export function overhypeObjectPaths(slug: string): string[] {
+  const legacy = (ext: string) => `/objects/${LEGACY_PREFIX}/${hashPrefix(`${slug}.${ext}`)}/${slug}.${ext}`;
   return [
-    `/objects/${memeKey(slug, "jpg")}`,
-    `/objects/${memeKey(slug, "png")}`,
-    `/objects/memes/${slug}.jpg`,
-    `/objects/memes/${slug}.png`,
+    `/objects/${overhypeKey(slug, "jpg")}`,
+    legacy("jpg"),
+    legacy("png"),
+    `/objects/${LEGACY_PREFIX}/${slug}.jpg`,
+    `/objects/${LEGACY_PREFIX}/${slug}.png`,
   ];
 }
 
 /**
- * Key for a meme's larger file ("Max it", PLAN_PHASE17_MEME_MAXIT.md D5), beside its own and named by its
- * `meme_enlargements` row and the attempt that stores it: every attempt names a file of its own, so a retry
+ * Key for an Overhype's larger file ("Max it", PLAN_PHASE17_MEME_MAXIT.md D5), named by its
+ * `overhype_enlargements` row and the attempt that stores it: every attempt names a file of its own, so a retry
  * never writes over (write-once storage refuses it) or publishes under a name an earlier attempt queued for
- * deletion. Format: memes/{hash2}/{slug}-max-{rowId}-{attempt}.jpg, the hash of the meme's own file.
+ * deletion. Format: overhypes/{hash2}/{slug}-max-{rowId}-{attempt}.jpg, the hash of the Overhype's own file.
  */
-export function memeEnlargedKey(slug: string, rowId: number, attempt: number): string {
-  return `memes/${hashPrefix(`${slug}.jpg`)}/${slug}-max-${rowId}-${attempt}.jpg`;
+export function overhypeEnlargedKey(slug: string, rowId: number, attempt: number): string {
+  return `overhypes/${hashPrefix(`${slug}.jpg`)}/${slug}-max-${rowId}-${attempt}.jpg`;
+}
+
+const FILE_PATH = new RegExp(`^/objects/(?:overhypes|${LEGACY_PREFIX})/(?:([0-9a-f]{2})/)?([A-Za-z0-9_-]+?)(-max-\\d+-\\d+)?\\.(?:jpg|png)$`);
+/** Whether a stored path is under a prefix only finished Overhypes' files use, today's or the old one. */
+export const OVERHYPE_PREFIXES: readonly string[] = ["/objects/overhypes/", `/objects/${LEGACY_PREFIX}/`];
+
+/**
+ * The slug whose file `objectPath` is, in any form `overhypeObjectPaths` gives or as its larger file
+ * (`overhypeEnlargedKey`, under either prefix); null for any other path. A slug is letters and digits, so "-max-" is unambiguous.
+ */
+export function overhypeSlugOfObjectPath(objectPath: string): string | null {
+  const m = FILE_PATH.exec(objectPath);
+  if (!m) return null;
+  const [, hash, slug, larger] = m;
+  if (larger) return objectPath.endsWith(".jpg") && hash === hashPrefix(`${slug}.jpg`) ? slug! : null;
+  return overhypeObjectPaths(slug!).includes(objectPath) ? slug! : null;
 }
 
 /**
- * The slug whose file `objectPath` is, in any form `memeObjectPaths` gives or as its larger file
- * (`memeEnlargedKey`); null for any other path. A slug is letters and digits, so "-max-" is unambiguous.
- */
-export function memeSlugOfObjectPath(objectPath: string): string | null {
-  const larger = /^\/objects\/memes\/[0-9a-f]{2}\/([A-Za-z0-9]+)-max-(\d+)-(\d+)\.jpg$/.exec(objectPath);
-  if (larger) return `/objects/${memeEnlargedKey(larger[1]!, Number(larger[2]), Number(larger[3]))}` === objectPath ? larger[1]! : null;
-  const slug = /^\/objects\/memes\/(?:[0-9a-f]{2}\/)?([^/]+)\.(?:jpg|png)$/.exec(objectPath)?.[1];
-  return slug && memeObjectPaths(slug).includes(objectPath) ? slug : null;
-}
-
-/**
- * Key for a user-uploaded image (avatar or meme background).
+ * Key for a user-uploaded image (avatar or Overhype background).
  * Format: uploads/{hash2}/{uploadId}.{ext}  or  uploads/{hash2}/{uploadId}
  */
 export function uploadKey(uploadId: string, ext?: string): string {

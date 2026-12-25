@@ -123,8 +123,8 @@ export const factsTable = pgTable("facts", {
   /** Who approved the humor note; null when the account is deleted. */
   humorNoteApprovedBy: varchar("humor_note_approved_by").references(() => usersTable.id, { onDelete: "set null" }),
   humorNoteApprovedAt: timestamp("humor_note_approved_at", { withTimezone: true }),
-  /** Object storage paths for generated AI meme background images (9 total: 3 genders × 3 each). */
-  aiMemeImages: jsonb("ai_meme_images"),
+  /** Object storage paths for generated AI Overhype background images (9 total: 3 genders × 3 each). */
+  legacyAiImages: jsonb("legacy_ai_images"),
   /**
    * The fact's stored AI taxonomy (FactEnrichment from @workspace/api-zod): the
    * latest stored run's output, read-only (plan PLAN_FACT_LIFECYCLE_REBUILD.md,

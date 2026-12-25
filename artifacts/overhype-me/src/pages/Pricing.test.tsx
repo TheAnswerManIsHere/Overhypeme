@@ -345,7 +345,7 @@ describe("Pricing — the copy", () => {
     const text = document.body.textContent!;
     for (const retired of [/higher limits/i, /avatar/i, /AI picture/i]) expect(text).not.toMatch(retired);
     expect(text, "nobody signed in meets one, so it is no perk").not.toContain("CAPTCHA");
-    // Advertised again since Q46 (Phase 17, increment 5): no ads, and the daily meme limit, stated from the enforced one.
+    // Advertised again since Q46 (Phase 17, increment 5): no ads, and the daily Overhype limit, stated from the enforced one.
     expect(text).toContain("No ads");
     expect(text).toContain("Save up to 200 Overhypes a day");
     expect(text).toContain("on your Overhypes and AI Images");

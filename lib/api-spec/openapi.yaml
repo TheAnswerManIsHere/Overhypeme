@@ -15,13 +15,13 @@ tags:
   - name: facts
     description: Overhype.me facts operations
   - name: reactions
-    description: The reaction row on facts, memes, AI Images and comments
+    description: The reaction row on facts, Overhypes, AI Images and comments
   - name: comments
     description: Comment operations
   - name: users
     description: User profile operations
-  - name: memes
-    description: Meme generator and permalink operations
+  - name: overhypes
+    description: Overhype generator and permalink operations
   - name: Storage
     description: Object storage upload and serving endpoints.
 paths:
@@ -905,24 +905,24 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorEnvelope'
 
-  /memes:
+  /overhypes:
     post:
-      operationId: createMeme
-      tags: [memes]
-      summary: Create a meme from a fact and a background image
+      operationId: createOverhype
+      tags: [overhypes]
+      summary: Create an Overhype from a fact and a background image
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/CreateMemeRequest"
+              $ref: "#/components/schemas/CreateOverhypeRequest"
       responses:
         "201":
-          description: Meme created
+          description: Overhype created
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/MemeRecord"
+                $ref: "#/components/schemas/OverhypeRecord"
         "400":
           description: Invalid input
           content:
@@ -936,11 +936,11 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorEnvelope"
 
-  /memes/{slug}:
+  /overhypes/{slug}:
     get:
-      operationId: getMemeBySlug
-      tags: [memes]
-      summary: Get a meme by its permalink slug
+      operationId: getOverhypeBySlug
+      tags: [overhypes]
+      summary: Get an Overhype by its permalink slug
       parameters:
         - name: slug
           in: path
@@ -949,11 +949,11 @@ paths:
             type: string
       responses:
         "200":
-          description: Meme detail
+          description: Overhype detail
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/MemeDetail"
+                $ref: "#/components/schemas/OverhypeDetail"
         "404":
           description: Not found
           content:
@@ -967,11 +967,11 @@ paths:
               schema:
                 $ref: "#/components/schemas/ItemUnavailable"
 
-  /facts/{factId}/memes:
+  /facts/{factId}/overhypes:
     get:
-      operationId: listFactMemes
-      tags: [memes]
-      summary: List memes generated for a specific fact
+      operationId: listFactOverhypes
+      tags: [overhypes]
+      summary: List Overhypes generated for a specific fact
       parameters:
         - name: factId
           in: path
@@ -991,23 +991,23 @@ paths:
             descending.
       responses:
         "200":
-          description: List of memes
+          description: List of Overhypes
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/MemeListResponse"
+                $ref: "#/components/schemas/OverhypeListResponse"
 
-  /reactions/{targetType}/{targetId}:
+  /reactions/{target}/{targetId}:
     put:
       operationId: setReaction
       tags: [reactions]
-      summary: Turn one of the caller's reactions on or off on a fact, meme, AI Image or comment
+      summary: Turn one of the caller's reactions on or off on a fact, Overhype, AI Image or comment
       parameters:
-        - name: targetType
+        - name: target
           in: path
           required: true
           schema:
-            $ref: "#/components/schemas/ReactionTargetType"
+            $ref: "#/components/schemas/ReactionTarget"
         - name: targetId
           in: path
           required: true
@@ -1256,7 +1256,7 @@ components:
     ItemUnavailable:
       type: object
       description: |
-        A fact, meme or AI Image that was publicly available and no longer is (Phase 17, increment 2), from its
+        A fact, Overhype or AI Image that was publicly available and no longer is (Phase 17, increment 2), from its
         item status record. Answered only for an item that was public immediately before it was first hidden;
         anything else answers as one that never existed. The client words it; `error` is never shown.
       required: [error, code]
@@ -1343,7 +1343,7 @@ components:
               description: Whether the fact offers at least one gag a member can make an AI Image of (plan PLAN_PHASE7_OVERHYPES.md §5). Public, so a signed-out visitor sees "Overhype me" too.
             aiImageExamples:
               type: array
-              description: What each offered gag looks like drawn (Launch Phase 7, increment 3, "Examples in public"). One entry per offered gag that has its male example, default gag first. Public; never a meme background.
+              description: What each offered gag looks like drawn (Launch Phase 7, increment 3, "Examples in public"). One entry per offered gag that has its male example, default gag first. Public; never an Overhype background.
               items:
                 $ref: "#/components/schemas/AiImageExample"
 
@@ -1595,9 +1595,12 @@ components:
           nullable: true
           description: Why a waiting comment waits.
 
-    ReactionTargetType:
+    ReactionTarget:
       type: string
-      enum: [fact, meme, ai_image, comment]
+      description: >-
+        What is reacted to, in the words of its address. Never the stored kind: "overhype" was the bare picture's
+        kind before the finished thing took the word, so a page opened back then is refused, not misread.
+      enum: [facts, overhypes, ai-images, comments]
 
     ReactionType:
       type: string
@@ -1937,7 +1940,7 @@ components:
           type: string
           minLength: 1
 
-    MemeTextOptions:
+    OverhypeTextOptions:
       type: object
       properties:
         fontSize:
@@ -1953,9 +1956,9 @@ components:
           type: string
           enum: [top, middle, bottom]
 
-    MemeImageSource:
+    OverhypeImageSource:
       description: >-
-        The meme's background: an uploaded photo the caller owns, the
+        The Overhype's background: an uploaded photo the caller owns, the
         caller's profile photo, or one of the caller's own AI pictures of the
         fact (launch Phase 7). (Stock photos and the gradient templates were
         deleted in launch Phase 4, removals 5 and 6.)
@@ -1986,18 +1989,18 @@ components:
               type: integer
               minimum: 1
 
-    CreateMemeRequest:
+    CreateOverhypeRequest:
       type: object
       required: [factId, imageSource]
       properties:
         factId:
           type: integer
         imageSource:
-          $ref: "#/components/schemas/MemeImageSource"
+          $ref: "#/components/schemas/OverhypeImageSource"
         textOptions:
-          $ref: "#/components/schemas/MemeTextOptions"
+          $ref: "#/components/schemas/OverhypeTextOptions"
 
-    MemeRecord:
+    OverhypeRecord:
       type: object
       required: [id, factId, templateId, imageUrl, permalinkSlug, createdAt, reactionCounts, reactionTotal, viewerReactions, viewerOwns]
       properties:
@@ -2028,7 +2031,7 @@ components:
             their own content (Phase 17, increment 3), so the row shows counts only; always false on
             the reaction write's answer and for a signed-out caller.
 
-    MemeDetail:
+    OverhypeDetail:
       type: object
       required: [id, factId, templateId, imageUrl, permalinkSlug, factText, createdAt, reactionCounts, reactionTotal, viewerReactions, viewerOwns]
       properties:
@@ -2071,12 +2074,12 @@ components:
             their own content (Phase 17, increment 3), so the row shows counts only; always false on
             the reaction write's answer and for a signed-out caller.
 
-    MemeListResponse:
+    OverhypeListResponse:
       type: object
-      required: [memes]
+      required: [overhypes]
       properties:
-        memes:
+        overhypes:
           type: array
           items:
-            $ref: "#/components/schemas/MemeRecord"
+            $ref: "#/components/schemas/OverhypeRecord"
 

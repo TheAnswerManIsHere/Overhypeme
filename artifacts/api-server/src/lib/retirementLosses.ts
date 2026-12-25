@@ -24,7 +24,7 @@
  * Read on the restored snapshot while `facts.parent_id` still exists, using
  * 0142's own ownership rules: the variant facts (V); every row a cascading
  * foreign key removes with them, followed through the catalogue to any depth;
- * reactions on V's facts, memes and comments; activity entries recording a fact
+ * reactions on V's facts, finished items and comments; activity entries recording a fact
  * in V or a review that staged or approved one (R); R itself, and whatever
  * cascades from it. Each row is counted once (by ctid). A database without the
  * column, or without a variant, gets an empty map: no allowance at all. Tables
@@ -117,7 +117,9 @@ export async function variantRetirementLosses(c: pg.ClientBase, counter?: Deleti
 
   const variantIds = (await c.query<{ id: number }>(`SELECT id FROM facts WHERE parent_id IS NOT NULL`)).rows.map((r) => r.id);
   if (variantIds.length === 0) return losses();
-  const memeIds = (await c.query<{ id: number }>(`SELECT id FROM memes WHERE fact_id = ANY($1)`, [variantIds])).rows.map((r) => r.id);
+  // The finished items by the name this database has for them: 0254 renamed `memes`.
+  const [finished, finishedKind] = (await hasTable(c, "memes")) ? ["memes", "meme"] : ["overhypes", "overhype"];
+  const finishedIds = (await c.query<{ id: number }>(`SELECT id FROM ${finished} WHERE fact_id = ANY($1)`, [variantIds])).rows.map((r) => r.id);
   const commentIds = (await c.query<{ id: number }>(`SELECT id FROM comments WHERE fact_id = ANY($1)`, [variantIds])).rows.map((r) => r.id);
   const reviewIds = (await c.query<{ id: number }>(
     `SELECT id FROM pending_reviews WHERE staging_fact_id = ANY($1) OR approved_fact_id = ANY($1)`, [variantIds],
@@ -126,8 +128,8 @@ export async function variantRetirementLosses(c: pg.ClientBase, counter?: Deleti
   // 0142's order: explicit deletions, the facts (with their cascades), then the reviews.
   if (await hasColumn(c, "reactions", "target_type")) {
     await cascade("reactions", await ctidsWhere("reactions",
-      `(target_type = 'fact' AND target_id = ANY($1)) OR (target_type = 'meme' AND target_id = ANY($2)) OR (target_type = 'comment' AND target_id = ANY($3))`,
-      [variantIds, memeIds, commentIds]));
+      `(target_type = 'fact' AND target_id = ANY($1)) OR (target_type = '${finishedKind}' AND target_id = ANY($2)) OR (target_type = 'comment' AND target_id = ANY($3))`,
+      [variantIds, finishedIds, commentIds]));
   }
   if (await hasColumn(c, "activity_feed", "metadata")) {
     await cascade("activity_feed", await ctidsWhere("activity_feed",

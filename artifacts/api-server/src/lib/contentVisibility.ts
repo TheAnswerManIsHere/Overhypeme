@@ -1,17 +1,17 @@
 /**
- * @purpose The one rule for whether a member's content is live (launch Phase 5, plan S2): a meme, an uploaded photo or a generated image is live when its owner has not deleted it. Every reader, the byte paths included, asks this module rather than spelling the test itself, so the second reason a thing is not live (its owner's account is being deleted, Increment 5) is added in one place.
+ * @purpose The one rule for whether a member's content is live (launch Phase 5, plan S2): an Overhype, an uploaded photo or a generated image is live when its owner has not deleted it. Every reader, the byte paths included, asks this module rather than spelling the test itself, so the second reason a thing is not live (its owner's account is being deleted, Increment 5) is added in one place.
  * @subsystem security
  */
 import { and, getTableName, gt, isNotNull, lt, sql, type SQL } from "drizzle-orm";
 import type { PgColumn } from "drizzle-orm/pg-core";
 import type { db } from "@workspace/db";
-import { memesTable, uploadImageMetadataTable, userAiImagesTable, usersTable } from "@workspace/db/schema";
+import { overhypesTable, uploadImageMetadataTable, userAiImagesTable, usersTable } from "@workspace/db/schema";
 
 import { CODE_SETTINGS } from "./codeSettings";
 import { effectiveTierExpr } from "./membershipState";
 
 /** The three tables that hold a member's own content. */
-export type ContentTable = typeof memesTable | typeof uploadImageMetadataTable | typeof userAiImagesTable;
+export type ContentTable = typeof overhypesTable | typeof uploadImageMetadataTable | typeof userAiImagesTable;
 
 /**
  * A column spelled with its table's name. A single-table select renders its
@@ -97,7 +97,7 @@ export function aiImageIsOwnersOwn(table: typeof userAiImagesTable = userAiImage
   return sql<boolean>`NOT EXISTS (
     SELECT 1 FROM facts f
     WHERE f.id = ${outer(table, table.factId)}
-      AND jsonb_path_exists(f.ai_meme_images, '$.*[*] ? (@ == $p)', jsonb_build_object('p', ${outer(table, table.storagePath)}))
+      AND jsonb_path_exists(f.legacy_ai_images, '$.*[*] ? (@ == $p)', jsonb_build_object('p', ${outer(table, table.storagePath)}))
   )`.mapWith(Boolean);
 }
 

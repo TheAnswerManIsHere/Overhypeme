@@ -19,11 +19,11 @@ import request from "supertest";
 import { db } from "@workspace/db";
 import { insertLiveFact } from "@workspace/db/live-fact-fixture";
 import { buildPlaceholderFactEnrichment, buildPlaceholderGag } from "@workspace/api-zod";
-import { activityFeedTable, contentReportsTable, contentRestrictionsTable, factsTable, memesTable, usersTable } from "@workspace/db/schema";
+import { activityFeedTable, contentReportsTable, contentRestrictionsTable, factsTable, overhypesTable, usersTable } from "@workspace/db/schema";
 import { and, eq, inArray, like, sql } from "drizzle-orm";
 
 import reactionsRouter from "../routes/reactions.js";
-import memesRouter from "../routes/memes.js";
+import overhypesRouter from "../routes/overhypes.js";
 import activityRouter from "../routes/activity.js";
 import { authMiddleware } from "../middlewares/authMiddleware.js";
 import { createSession, type SessionData } from "../lib/auth.js";
@@ -40,7 +40,7 @@ function makeApp(): Express {
   const app = express();
   app.use(express.json());
   app.use(authMiddleware);
-  app.use(reactionsRouter, memesRouter, activityRouter);
+  app.use(reactionsRouter, overhypesRouter, activityRouter);
   return app;
 }
 
@@ -60,25 +60,27 @@ async function fact(submitterId: string | null): Promise<number> {
   return row.id;
 }
 
-async function meme(factId: number, ownerId: string, isPublic = true): Promise<{ id: number; slug: string }> {
+async function overhype(factId: number, ownerId: string, isPublic = true): Promise<{ id: number; slug: string }> {
   const slug = `pa${randomUUID().replace(/-/g, "").slice(0, 10)}`;
-  const [m] = await db.insert(memesTable).values({
+  const [m] = await db.insert(overhypesTable).values({
     factId, templateId: "photo_upload", renderedFactText: "t", createdById: ownerId,
-    permalinkSlug: slug, imageUrl: `/api/memes/${slug}/image`, isPublic,
-  } as never).returning({ id: memesTable.id });
+    permalinkSlug: slug, imageUrl: `/api/overhypes/${slug}/image`, isPublic,
+  } as never).returning({ id: overhypesTable.id });
   return { id: m!.id, slug };
 }
 
 const entriesOf = (userId: string) => db.select().from(activityFeedTable).where(eq(activityFeedTable.userId, userId)).orderBy(activityFeedTable.id);
+/** The word a reaction's address uses for each stored kind. */
+const REACT_AT: Record<string, string> = { fact: "facts", overhype: "overhypes", ai_image: "ai-images", comment: "comments" };
 const react = (app: Express, bearer: string, type: string, id: number, reaction: string, on = true) =>
-  request(app).put(`/reactions/${type}/${id}`).set("authorization", `Bearer ${bearer}`).send({ reaction, on });
+  request(app).put(`/reactions/${REACT_AT[type] ?? type}/${id}`).set("authorization", `Bearer ${bearer}`).send({ reaction, on });
 const feed = (app: Express, bearer: string, q?: string) =>
   request(app).get(`/activity-feed${q === undefined ? "" : `?q=${encodeURIComponent(q)}`}`).set("authorization", `Bearer ${bearer}`);
 const asReq = (userId: string) => ({ user: { id: userId, isRealAdmin: false }, isAuthenticated: () => true }) as unknown as Request;
 
 function memberReport(reporterUserId: string, over: Partial<ReportSubmission>): ReportSubmission {
   return {
-    kind: "meme", key: "", category: "spam", intimate: false, details: null, form: {}, intake: "member",
+    kind: "overhype", key: "", category: "spam", intimate: false, details: null, form: {}, intake: "member",
     reporterUserId, reporterName: null, reporterEmail: null, addressHash: `addr-${randomUUID()}`, networkHash: null,
     ...over,
   };
@@ -90,7 +92,7 @@ async function cleanup() {
   await db.delete(activityFeedTable).where(like(activityFeedTable.userId, `${PREFIX}%`));
   await db.execute(sql`DELETE FROM reactions WHERE user_id LIKE ${`${PREFIX}%`}`);
   await db.execute(sql`DELETE FROM comments WHERE author_id LIKE ${`${PREFIX}%`}`);
-  await db.execute(sql`DELETE FROM memes WHERE created_by_id LIKE ${`${PREFIX}%`}`);
+  await db.execute(sql`DELETE FROM overhypes WHERE created_by_id LIKE ${`${PREFIX}%`}`);
   if (factIds.length) await db.delete(factsTable).where(inArray(factsTable.id, factIds)).catch(() => undefined);
   await db.delete(usersTable).where(like(usersTable.id, `${PREFIX}%`)).catch(() => undefined);
 }
@@ -105,7 +107,7 @@ after(cleanup);
 describe("one entry per occurrence", () => {
   it("delivering one occurrence twice writes once; a second occurrence writes again", async () => {
     const m = await member();
-    const once = { userId: m.id, kind: "report_received" as const, key: "report:1:received", data: { itemKind: "meme" } };
+    const once = { userId: m.id, kind: "report_received" as const, key: "report:1:received", data: { itemKind: "overhype" } };
     assert.equal(await recordActivity(db, once), true);
     assert.equal(await recordActivity(db, once), false, "the same occurrence again writes nothing");
     assert.equal(await recordActivity(db, { ...once, key: "report:2:received" }), true, "another occurrence writes");
@@ -119,7 +121,7 @@ describe("reports: the reporter's receipt, then the outcome", () => {
     const reporter = await member();
     const admin = await member({ admin: true });
     const f = await fact(null);
-    const pub = await meme(f, owner.id);
+    const pub = await overhype(f, owner.id);
     const out = await submitReport(memberReport(reporter.id, { key: pub.slug }), asReq(reporter.id));
     assert.equal(out.outcome, "received");
     const [r] = await db.select({ id: contentReportsTable.id }).from(contentReportsTable).where(eq(contentReportsTable.reporterUserId, reporter.id));
@@ -135,8 +137,8 @@ describe("reports: the reporter's receipt, then the outcome", () => {
     assert.equal(res.status, 200);
     const [outcome, receipt] = res.body.entries;
     assert.match(outcome.text, /didn't find a reason to act/);
-    assert.equal(outcome.link?.href, `/m/${pub.slug}`);
-    assert.match(receipt.text, /We got your report about a meme/);
+    assert.equal(outcome.link?.href, `/o/${pub.slug}`);
+    assert.match(receipt.text, /We got your report about an Overhype/);
   });
 
   it("an upheld report says action was taken, and opens nothing once the item is gone", async () => {
@@ -144,7 +146,7 @@ describe("reports: the reporter's receipt, then the outcome", () => {
     const reporter = await member();
     const admin = await member({ admin: true });
     const f = await fact(null);
-    const pub = await meme(f, owner.id);
+    const pub = await overhype(f, owner.id);
     await submitReport(memberReport(reporter.id, { key: pub.slug, category: "harassment" }), asReq(reporter.id));
     const [r] = await db.select({ id: contentReportsTable.id }).from(contentReportsTable).where(eq(contentReportsTable.reporterUserId, reporter.id));
     await upholdReport(r!.id, admin.id, "removed");
@@ -156,32 +158,32 @@ describe("reports: the reporter's receipt, then the outcome", () => {
   });
 });
 
-describe("reactions on your fact, meme or AI Image (Q59: 1)", () => {
+describe("reactions on your fact, Overhype or AI Image (Q59: 1)", () => {
   it("one entry per item per day, counting distinct people; never shrinks; unread again when it grows; never names anyone", async () => {
     const app = makeApp();
     const owner = await member();
     const a = await member();
     const b = await member();
     const f = await fact(null);
-    const m = await meme(f, owner.id);
+    const m = await overhype(f, owner.id);
 
-    assert.equal((await react(app, a.bearer, "meme", m.id, "like")).status, 200);
-    assert.equal((await react(app, a.bearer, "meme", m.id, "fire")).status, 200, "a second emotion from the same person");
-    assert.equal((await react(app, a.bearer, "meme", m.id, "dislike")).status, 200, "a 👎 is never told");
+    assert.equal((await react(app, a.bearer, "overhype", m.id, "like")).status, 200);
+    assert.equal((await react(app, a.bearer, "overhype", m.id, "fire")).status, 200, "a second emotion from the same person");
+    assert.equal((await react(app, a.bearer, "overhype", m.id, "dislike")).status, 200, "a 👎 is never told");
     let rows = await entriesOf(owner.id);
     assert.equal(rows.length, 1);
     assert.equal((rows[0]!.metadata!["reactors"] as string[]).length, 1);
 
     await request(app).post("/activity-feed/mark-read").set("authorization", `Bearer ${owner.bearer}`);
-    assert.equal((await react(app, b.bearer, "meme", m.id, "laugh")).status, 200);
-    assert.equal((await react(app, b.bearer, "meme", m.id, "laugh", false)).status, 200, "a later removal");
+    assert.equal((await react(app, b.bearer, "overhype", m.id, "laugh")).status, 200);
+    assert.equal((await react(app, b.bearer, "overhype", m.id, "laugh", false)).status, 200, "a later removal");
     rows = await entriesOf(owner.id);
     assert.equal(rows.length, 1, "still one entry for the item and day");
     assert.equal(rows[0]!.read, false, "unread again when the number grew");
 
     const res = await feed(app, owner.bearer);
-    assert.equal(res.body.entries[0].text, "2 people reacted to your meme.");
-    assert.equal(res.body.entries[0].link.href, `/m/${m.slug}`);
+    assert.equal(res.body.entries[0].text, "2 people reacted to your Overhype.");
+    assert.equal(res.body.entries[0].link.href, `/o/${m.slug}`);
     assert.doesNotMatch(JSON.stringify(res.body), new RegExp(`${a.id}|${b.id}|reactors`), "who reacted never leaves the server");
   });
 
@@ -237,53 +239,53 @@ describe("comments on your fact, and a comment's decision", () => {
 });
 
 describe("made from your fact", () => {
-  it("a private meme tells nobody; made public, it tells the fact's submitter once; the submitter's own meme tells nobody", async () => {
+  it("a private Overhype tells nobody; made public, it tells the fact's submitter once; the submitter's own Overhype tells nobody", async () => {
     const app = makeApp();
     const submitter = await member();
     const maker = await member();
     const f = await fact(submitter.id);
-    const priv = await meme(f, maker.id, false);
-    await recordMadeFromFact(db, { factId: f, makerId: submitter.id, item: { kind: "meme", id: priv.id, href: "/m/x" } });
+    const priv = await overhype(f, maker.id, false);
+    await recordMadeFromFact(db, { factId: f, makerId: submitter.id, item: { kind: "overhype", id: priv.id, href: "/o/x" } });
     assert.equal((await entriesOf(submitter.id)).length, 0, "the submitter's own make tells nobody");
 
-    const flip = (isPublic: boolean) => request(app).patch(`/memes/${priv.slug}/visibility`).set("authorization", `Bearer ${maker.bearer}`).send({ isPublic });
+    const flip = (isPublic: boolean) => request(app).patch(`/overhypes/${priv.slug}/visibility`).set("authorization", `Bearer ${maker.bearer}`).send({ isPublic });
     assert.equal((await flip(true)).status, 200);
     let rows = await entriesOf(submitter.id);
-    assert.deepEqual(rows.map((x) => [x.actionType, x.eventKey]), [["made_from_your_fact", `made:meme:${priv.id}`]]);
-    await db.update(memesTable).set({ isPublic: false }).where(eq(memesTable.id, priv.id));
+    assert.deepEqual(rows.map((x) => [x.actionType, x.eventKey]), [["made_from_your_fact", `made:overhype:${priv.id}`]]);
+    await db.update(overhypesTable).set({ isPublic: false }).where(eq(overhypesTable.id, priv.id));
     assert.equal((await flip(true)).status, 200);
     rows = await entriesOf(submitter.id);
     assert.equal(rows.length, 1, "made public again writes nothing more");
     const res = await feed(app, submitter.bearer);
-    assert.equal(res.body.entries[0].text, "Someone made a meme from your fact.");
-    assert.equal(res.body.entries[0].link.href, `/m/${priv.slug}`);
+    assert.equal(res.body.entries[0].text, "Someone made an Overhype from your fact.");
+    assert.equal(res.body.entries[0].link.href, `/o/${priv.slug}`);
   });
 
-  it("follows the meme's own public rule, not its fact's (Codex round 1, C1): a fact off the site still tells; a restricted meme does not", async () => {
+  it("follows the Overhype's own public rule, not its fact's (Codex round 1, C1): a fact off the site still tells; a restricted Overhype does not", async () => {
     const app = makeApp();
     const submitter = await member();
     const maker = await member();
-    const flip = (slug: string) => request(app).patch(`/memes/${slug}/visibility`).set("authorization", `Bearer ${maker.bearer}`).send({ isPublic: true });
+    const flip = (slug: string) => request(app).patch(`/overhypes/${slug}/visibility`).set("authorization", `Bearer ${maker.bearer}`).send({ isPublic: true });
 
     const offFact = await fact(submitter.id);
-    const onOff = await meme(offFact, maker.id, false);
+    const onOff = await overhype(offFact, maker.id, false);
     await db.update(factsTable).set({ isActive: false }).where(eq(factsTable.id, offFact));
     assert.equal((await flip(onOff.slug)).status, 200);
 
     const heldFact = await fact(submitter.id);
-    const onHeld = await meme(heldFact, maker.id, false);
+    const onHeld = await overhype(heldFact, maker.id, false);
     restrictedKeys.push(String(heldFact));
     await db.insert(contentRestrictionsTable).values({ targetKind: "fact", targetKey: String(heldFact), cause: "report" });
     assert.equal((await flip(onHeld.slug)).status, 200);
 
     const liveFact = await fact(submitter.id);
-    const restricted = await meme(liveFact, maker.id, false);
+    const restricted = await overhype(liveFact, maker.id, false);
     restrictedKeys.push(String(restricted.id));
-    await db.insert(contentRestrictionsTable).values({ targetKind: "meme", targetKey: String(restricted.id), cause: "report" });
+    await db.insert(contentRestrictionsTable).values({ targetKind: "overhype", targetKey: String(restricted.id), cause: "report" });
     await flip(restricted.slug);
 
     const keys = (await entriesOf(submitter.id)).map((x) => x.eventKey).sort();
-    assert.deepEqual(keys, [`made:meme:${onHeld.id}`, `made:meme:${onOff.id}`].sort(), "the two open memes tell; the restricted one does not");
+    assert.deepEqual(keys, [`made:overhype:${onHeld.id}`, `made:overhype:${onOff.id}`].sort(), "the two open Overhypes tell; the restricted one does not");
   });
 });
 
@@ -297,7 +299,7 @@ describe("the feed", () => {
       { userId: m.id, actionType: "vote_cast", message: "You voted." },
       { userId: m.id, actionType: "review_approved", message: "Your submitted fact was approved by an admin and added to the database!", metadata: { factId: 1 } },
     ]);
-    await recordActivity(db, { userId: m.id, kind: "reactions_received", key: "reactions:meme:1:2026-12-14", data: { itemKind: "meme", itemId: 1, href: "/m/abc", reactors: ["x", "y", "z"] } });
+    await recordActivity(db, { userId: m.id, kind: "reactions_received", key: "reactions:overhype:1:2026-12-14", data: { itemKind: "overhype", itemId: 1, href: "/o/abc", reactors: ["x", "y", "z"] } });
 
     const all = await feed(app, m.bearer);
     assert.equal(all.status, 200);

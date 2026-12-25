@@ -45,7 +45,7 @@ function outcomeOf(check: StoredSubjectCheck, analysis: AnalysisVerdictFields | 
   return check.subject === "unusable" ? { outcome: "refused", analysis } : { outcome: "passed" };
 }
 
-const SAVED = " We've saved it in your Library, so you can still use it in a meme.";
+const SAVED = " We've saved it in your Library, so you can still use it in an Overhype.";
 const TRY = " Try a photo with one clear face, or a pet.";
 
 /**

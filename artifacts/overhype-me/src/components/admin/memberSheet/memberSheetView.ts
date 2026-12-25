@@ -397,7 +397,7 @@ export interface MemberHistoryEntry {
 
 /** The lists the server pages by name (GET /admin/users/:id/lists/:list). */
 export type MemberListName = "handles" | "legal" | "identities" | "sessions" | "choice-history" | "contact-requests" | "history"
-  | "pictures" | "uploads" | "memes" | "attempts" | "reports-about" | "reports-by" | "strikes" | "quarantines" | "cases";
+  | "pictures" | "uploads" | "overhypes" | "attempts" | "reports-about" | "reports-by" | "strikes" | "quarantines" | "cases";
 
 // ── Content and safety (increment 4; the API's lib/adminMemberContent.ts) ────
 
@@ -411,7 +411,7 @@ export interface QuarantineLine { id: number; source: string; classification: st
 export interface CaseLine { id: number; status: string; createdAt: string; finishedAt: string | null }
 export interface ContentCounts { submissionsPending: number; submissionsRejected: number; facts: number; comments: number; reactions: number; shares: number; someonePermissions: number }
 export interface MemberContent {
-  pictures: Page<ContentItem>; uploads: Page<ContentItem>; memes: Page<ContentItem>; attempts: Page<PictureAttempt>;
+  pictures: Page<ContentItem>; uploads: Page<ContentItem>; overhypes: Page<ContentItem>; attempts: Page<PictureAttempt>;
   reportsAbout: Page<ReportLine>; reportsBy: Page<ReportLine>; strikes: Page<StrikeLine>; quarantines: Page<QuarantineLine>; cases: Page<CaseLine>;
   counts: ContentCounts;
 }

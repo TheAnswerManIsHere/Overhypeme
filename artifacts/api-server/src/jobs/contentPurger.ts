@@ -1,5 +1,5 @@
 /**
- * @purpose The content purger (launch Phase 5, plan "The purge job"): hourly, it removes from Overhype.me every photo, generated image and meme whose owner deleted it more than the restore window ago. Each row is claimed under its owner's lock and re-read, its storage objects deleted through preserve-before-change (the 7-day media backup keeps them, S15), then the row itself.
+ * @purpose The content purger (launch Phase 5, plan "The purge job"): hourly, it removes from Overhype.me every photo, generated image and Overhype whose owner deleted it more than the restore window ago. Each row is claimed under its owner's lock and re-read, its storage objects deleted through preserve-before-change (the 7-day media backup keeps them, S15), then the row itself.
  * @subsystem studio
  */
 import { dropOnPurge } from "../lib/itemStatus";
@@ -7,7 +7,7 @@ import type { ReportTargetKind } from "@workspace/db/schema";
 import { keyOf } from "../lib/reports/restrictions";
 import { destroyStoredFiles, holdBoundaryShared, preservationBlockedSql } from "../lib/reports/preservation";
 import { db } from "@workspace/db";
-import { memesTable, reactionsTable, uploadImageMetadataTable, userAiImagesTable } from "@workspace/db/schema";
+import { overhypesTable, reactionsTable, uploadImageMetadataTable, userAiImagesTable } from "@workspace/db/schema";
 import { and, asc, eq, getTableName, gt, inArray, sql } from "drizzle-orm";
 import type { PgColumn } from "drizzle-orm/pg-core";
 
@@ -17,7 +17,7 @@ import { logger } from "../lib/logger";
 import { ObjectStorageService } from "../lib/objectStorage";
 import { aiImageObjectPaths, enlargedPathsSql } from "../lib/objectAccess";
 import { photoEnlargedPathsSql, uploadObjectPaths } from "../lib/enlargements/files";
-import { memeEnlargedPathsSql, memeFilePaths } from "../lib/enlargements/memes";
+import { overhypeEnlargedPathsSql, overhypeFilePaths } from "../lib/enlargements/overhypes";
 
 const BATCH = 50;
 
@@ -35,14 +35,14 @@ export interface PurgeCounts {
 export interface ContentPurgeResult {
   photos: PurgeCounts;
   generated: PurgeCounts;
-  memes: PurgeCounts;
+  overhypes: PurgeCounts;
 }
 
 /** `ids` restricts the run to those rows; tests use it, since every file in a shard shares one database. */
 export interface PurgeScope {
   photoPaths?: string[];
   generatedIds?: number[];
-  memeIds?: number[];
+  overhypeIds?: number[];
 }
 
 type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
@@ -140,7 +140,7 @@ export async function runContentPurger(scope: PurgeScope = {}, now = new Date())
   const marked = await reconcileUsedInOverhype();
   if (marked > 0) logger.info({ marked }, "[content-purger] marked AI Images already made into an Overhype");
   const storage = new ObjectStorageService();
-  const result: ContentPurgeResult = { photos: zero(), generated: zero(), memes: zero() };
+  const result: ContentPurgeResult = { photos: zero(), generated: zero(), overhypes: zero() };
   const photos = uploadImageMetadataTable;
   await purgeTable({
     table: photos, key: photos.objectPath, owner: photos.userId, only: scope.photoPaths, kind: "photo",
@@ -179,21 +179,21 @@ export async function runContentPurger(scope: PurgeScope = {}, now = new Date())
     },
   }, now, result.generated);
 
-  const memes = memesTable;
+  const overhypes = overhypesTable;
   await purgeTable({
-    table: memes, key: memes.id, owner: memes.createdById, only: scope.memeIds, kind: "meme",
+    table: overhypes, key: overhypes.id, owner: overhypes.createdById, only: scope.overhypeIds, kind: "overhype",
     destroy: async (tx, id: number) => {
-      const [row] = await tx.select({ slug: memes.permalinkSlug, enlargedPaths: memeEnlargedPathsSql }).from(memes).where(eq(memes.id, id));
-      // The meme's own files only, in every key form it can use, and its larger
+      const [row] = await tx.select({ slug: overhypes.permalinkSlug, enlargedPaths: overhypeEnlargedPathsSql }).from(overhypes).where(eq(overhypes.id, id));
+      // The Overhype's own files only, in every key form it can use, and its larger
       // file (D5): never the photo it was made from (S14). A key it never used
       // is absent, which counts as deleted.
-      if (row) await destroyStoredFiles(tx, storage, memeFilePaths(row));
-      await tx.delete(reactionsTable).where(and(eq(reactionsTable.targetType, "meme"), eq(reactionsTable.targetId, id)));
-      await tx.delete(memes).where(eq(memes.id, id));
-      await dropOnPurge(tx, "meme", [id]);
+      if (row) await destroyStoredFiles(tx, storage, overhypeFilePaths(row));
+      await tx.delete(reactionsTable).where(and(eq(reactionsTable.targetType, "overhype"), eq(reactionsTable.targetId, id)));
+      await tx.delete(overhypes).where(eq(overhypes.id, id));
+      await dropOnPurge(tx, "overhype", [id]);
     },
-  }, now, result.memes);
-  const total = result.photos.selected + result.generated.selected + result.memes.selected;
+  }, now, result.overhypes);
+  const total = result.photos.selected + result.generated.selected + result.overhypes.selected;
   if (total > 0) logger.info(result, "[content-purger] run");
   return result;
 }

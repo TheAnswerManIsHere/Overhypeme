@@ -86,7 +86,7 @@ const SHARED_CODES: Readonly<Record<string, string>> = {
   IDENTITY_REQUIRED: "Choose which account to disconnect.",
   last_admin: "This would remove the last account that can reach the admin console.",
   self_demotion: "You can't remove your own admin access.",
-  // Pictures, photos and memes.
+  // Pictures, photos and Overhypes.
   AI_PAUSED: AI_PAUSED_LINE,
   ai_paused: AI_PAUSED_LINE,
   // This account's own daily stop, or its AI work turned off (Issue #2071).

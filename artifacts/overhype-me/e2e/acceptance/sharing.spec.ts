@@ -42,7 +42,7 @@ function expectItemLink(link: string | null, i: Item): void {
   expect(url.searchParams.get("s"), "marked as shared").toBe("1");
 }
 
-// ── PI-1, PI-2, PI-3: a meme or an Overhype on a phone or tablet ──────
+// ── PI-1, PI-2, PI-3: an Overhype or an AI Image on a phone or tablet ──────
 
 test("on a phone or tablet, Share on a meme or an Overhype offers the link and the picture, then Copy link and email, and no networks", async ({ browser }) => {
   test.setTimeout(150_000);
@@ -158,7 +158,7 @@ test("while the picture is fetched its button says so and the rest works; a fail
 
 /** The owner's tile of the item, wherever it is listed. */
 const tileOf = (page: Page, i: Item) => page.getByTestId(`owner-tile-${i.kind.replace("_", "-")}`).filter({ has: page.locator(`a[href$="${i.link}"]`) });
-const LIBRARY = { meme: "/library?tab=memes", ai_image: "/library?tab=ai-images" } as const;
+const LIBRARY = { overhype: "/library?tab=overhypes", ai_image: "/library?tab=ai-images" } as const;
 
 test("a private meme or Overhype offers no Share on any tile, and a screen from before it was made private never hands its picture over", async ({ browser }) => {
   test.setTimeout(180_000);
@@ -169,7 +169,7 @@ test("a private meme or Overhype offers no Share on any tile, and a screen from 
     for (const kind of KINDS) {
       const shown = item(kind, { owner, factId });
       const hidden = item(kind, { owner, factId, isPublic: false });
-      const places = kind === "meme" ? [LIBRARY.meme, `/facts/${factId}`] : [LIBRARY.ai_image];
+      const places = kind === "overhype" ? [LIBRARY.overhype, `/facts/${factId}`] : [LIBRARY.ai_image];
       for (const place of places) {
         await page.goto(place);
         const mine = page.getByRole("tab", { name: /^mine/i }).or(page.getByRole("button", { name: /^mine/i }));
@@ -200,7 +200,7 @@ test("a private meme or Overhype offers no Share on any tile, and a screen from 
         makePrivateElsewhere(stale);
         let answer = () => undefined as void;
         const held = new Promise<void>((go) => { answer = () => go(); });
-        const read = new RegExp(`/api/${kind === "meme" ? "memes" : "ai-images"}/${stale.slug}$`);
+        const read = new RegExp(`/api/${kind === "overhype" ? "overhypes" : "ai-images"}/${stale.slug}$`);
         await page.route(read, async (r) => { if (first === "the picture") await held; await r.continue().catch(() => undefined); });
         pictures.fetches = first === "the picture" ? "served" : "held";
         // The picture, if Share fetches it before it knows; one that waits for the answer never asks.
@@ -357,7 +357,7 @@ test("a fact's link opens the fact in the friend's name, and Fact of the Day's s
 
 test("email still goes by our invite, asks someone signed out for the CAPTCHA, and waits while the site is read-only", async ({ browser }) => {
   test.setTimeout(120_000);
-  const i = item("meme");
+  const i = item("overhype");
   await obligation("MNC-5", async () => {
     const member = await visit(browser, "iPhone", "files", makeAccount(sql, "free"));
     await openShare(member.page, i);
@@ -446,7 +446,7 @@ test("on a computer the list is Copy link, the networks, email, Download for a p
 
 test("a phone or tablet with no share sheet gets the computer's list, without Facebook on an iPhone", async ({ browser }) => {
   test.setTimeout(120_000);
-  const i = item("meme");
+  const i = item("overhype");
   const factId = fact();
   await obligation("PI-7", async () => {
     for (const device of HANDHELD) {

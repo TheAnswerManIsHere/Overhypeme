@@ -18,10 +18,10 @@ import type { QuarantineSource } from "@workspace/db/schema";
 
 export interface ModerationContext {
   userId?: string | null;
-  /** Optional fact id when the moderation runs as part of meme/AI generation. */
+  /** Optional fact id when the moderation runs as part of overhype/AI generation. */
   factId?: number | null;
-  /** Optional meme id once the row exists (Layer 3 reject path may not have one yet). */
-  memeId?: number | null;
+  /** Optional Overhype id once the row exists (Layer 3 reject path may not have one yet). */
+  overhypeId?: number | null;
   /** Free-form trace string surfaced into log lines. */
   trace?: string;
 }

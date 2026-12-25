@@ -1,13 +1,13 @@
 /**
  * Migration v2: Move ALL root-level AI meme background images into ai-backgrounds/ subfolder.
  *
- * The original migration only handled factsTable.aiMemeImages.
+ * The original migration only handled factsTable.legacyAiImages.
  * This version also covers user_ai_images.storage_path.
  *
  * Strategy (storage-first):
  *   1. List every root-level ai_meme_* file in the bucket.
  *   2. Copy each to ai-backgrounds/<filename>.
- *   3. Update facts.ai_meme_images JSONB where any path matches old root paths.
+ *   3. Update facts.legacy_ai_images JSONB where any path matches old root paths.
  *   4. Update user_ai_images.storage_path where any path matches old root paths.
  *   5. Delete old root-level files.
  *
@@ -25,7 +25,7 @@ import { factsTable } from "@workspace/db/schema";
 import { userAiImagesTable } from "@workspace/db/schema";
 import { isNotNull, eq, like } from "drizzle-orm";
 import { objectStorageClient } from "../src/lib/objectStorage";
-import type { AiMemeImages } from "../src/lib/aiMemePipeline";
+import type { LegacyAiImages } from "../src/lib/legacyAiImagePipeline";
 
 function getPrivateObjectDir(): string {
   const dir = process.env.PRIVATE_OBJECT_DIR || "";
@@ -58,21 +58,21 @@ async function main() {
 
   const [allFiles] = await bucket.getFiles({ prefix });
 
-  const rootAiMemeFiles = allFiles.filter(f => {
+  const rootAiFiles = allFiles.filter(f => {
     const rel = f.name.slice(prefix.length);
     return rel.startsWith("ai_meme_") && !rel.includes("/");
   });
 
-  console.log(`[migrate-v2] Found ${rootAiMemeFiles.length} root-level ai_meme_* files to migrate`);
+  console.log(`[migrate-v2] Found ${rootAiFiles.length} root-level ai_meme_* files to migrate`);
 
-  if (rootAiMemeFiles.length === 0) {
+  if (rootAiFiles.length === 0) {
     console.log("[migrate-v2] Nothing to do.");
     return;
   }
 
   const successfullyCopied: Array<{ oldSubPath: string; newSubPath: string }> = [];
 
-  for (const srcFile of rootAiMemeFiles) {
+  for (const srcFile of rootAiFiles) {
     const rel = srcFile.name.slice(prefix.length);
     const newSubPath = `ai-backgrounds/${rel}`;
     const newObjectName = `${prefix}${newSubPath}`;
@@ -86,7 +86,7 @@ async function main() {
     }
   }
 
-  console.log(`\n[migrate-v2] Copied ${successfullyCopied.length}/${rootAiMemeFiles.length} files`);
+  console.log(`\n[migrate-v2] Copied ${successfullyCopied.length}/${rootAiFiles.length} files`);
 
   if (successfullyCopied.length === 0) {
     console.error("[migrate-v2] No files were copied — aborting DB updates");
@@ -100,22 +100,22 @@ async function main() {
     ])
   );
 
-  // ── 1. Update facts.ai_meme_images ─────────────────────────────────────────
-  console.log("\n[migrate-v2] Updating facts.ai_meme_images...");
+  // ── 1. Update facts.legacy_ai_images ─────────────────────────────────────────
+  console.log("\n[migrate-v2] Updating facts.legacy_ai_images...");
 
   const facts = await db
-    .select({ id: factsTable.id, aiMemeImages: factsTable.aiMemeImages })
+    .select({ id: factsTable.id, legacyAiImages: factsTable.legacyAiImages })
     .from(factsTable)
-    .where(isNotNull(factsTable.aiMemeImages));
+    .where(isNotNull(factsTable.legacyAiImages));
 
   let factsUpdated = 0;
   for (const fact of facts) {
-    const images = fact.aiMemeImages as AiMemeImages | null;
+    const images = fact.legacyAiImages as LegacyAiImages | null;
     if (!images) continue;
 
-    const genders: Array<keyof AiMemeImages> = ["male", "female", "neutral"];
+    const genders: Array<keyof LegacyAiImages> = ["male", "female", "neutral"];
     let changed = false;
-    const newImages: AiMemeImages = { male: [], female: [], neutral: [] };
+    const newImages: LegacyAiImages = { male: [], female: [], neutral: [] };
 
     for (const gender of genders) {
       newImages[gender] = (images[gender] ?? []).map(p => {
@@ -126,7 +126,7 @@ async function main() {
     }
 
     if (changed) {
-      await db.update(factsTable).set({ aiMemeImages: newImages }).where(eq(factsTable.id, fact.id));
+      await db.update(factsTable).set({ legacyAiImages: newImages }).where(eq(factsTable.id, fact.id));
       console.log(`  updated fact ${fact.id}`);
       factsUpdated++;
     }

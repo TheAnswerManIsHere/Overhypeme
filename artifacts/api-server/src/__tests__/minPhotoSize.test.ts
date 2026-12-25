@@ -73,7 +73,7 @@ describe("the minimum photo size: 512 px on the shorter side (PLAN_MIN_PHOTO_SIZ
     a.use(buildTestApp({ kind: "authenticated", userId: memberId }, both));
     return a;
   };
-  const upload = (route: "upload-meme" | "upload-avatar", contentType: string, body: Buffer) =>
+  const upload = (route: "upload-overhype" | "upload-avatar", contentType: string, body: Buffer) =>
     request(app()).post(`/api/storage/${route}`).set("Content-Type", contentType).set(PHOTO_CONFIRMATION_HEADER, PHOTO_CONFIRMATION.version).send(body);
   const jpeg = (w: number, h: number) => sharp({ create: { width: w, height: h, channels: 3, background: "#336699" } }).jpeg().toBuffer();
 
@@ -105,7 +105,7 @@ describe("the minimum photo size: 512 px on the shorter side (PLAN_MIN_PHOTO_SIZ
   it("an upload under the minimum is refused on either route, in landscape and portrait, storing and counting nothing", async () => {
     const kept = await uploadsKept();
     const counted = await uploadsCounted();
-    for (const route of ["upload-meme", "upload-avatar"] as const) {
+    for (const route of ["upload-overhype", "upload-avatar"] as const) {
       for (const [w, h] of [[2000, 511], [511, 2000]]) {
         const res = await upload(route, "image/jpeg", await jpeg(w, h));
         assert.equal(res.status, 422, `${route} ${w}x${h}`);
@@ -115,15 +115,15 @@ describe("the minimum photo size: 512 px on the shorter side (PLAN_MIN_PHOTO_SIZ
     }
     // A PNG, converted on the server, is held to the same minimum before conversion.
     const png = await sharp({ create: { width: 700, height: 300, channels: 3, background: "#225588" } }).png().toBuffer();
-    assert.equal((await upload("upload-meme", "image/png", png)).body.code, PHOTO_TOO_SMALL_CODE);
+    assert.equal((await upload("upload-overhype", "image/png", png)).body.code, PHOTO_TOO_SMALL_CODE);
     assert.equal(await uploadsKept(), kept, "nothing is stored");
     assert.equal(await uploadsCounted(), counted, "no daily allowance is used");
   });
 
   it("exactly 512 on the shorter side passes on either route; a profile photo records its real size and no low-resolution flag", async () => {
-    const meme = await upload("upload-meme", "image/jpeg", await jpeg(512, 900));
-    assert.equal(meme.status, 200, JSON.stringify(meme.body));
-    assert.deepEqual([(await sizeOf(meme.body.objectPath))!.w, (await sizeOf(meme.body.objectPath))!.h], [512, 900]);
+    const overhype = await upload("upload-overhype", "image/jpeg", await jpeg(512, 900));
+    assert.equal(overhype.status, 200, JSON.stringify(overhype.body));
+    assert.deepEqual([(await sizeOf(overhype.body.objectPath))!.w, (await sizeOf(overhype.body.objectPath))!.h], [512, 900]);
     const avatar = await upload("upload-avatar", "image/jpeg", await jpeg(900, 512));
     assert.equal(avatar.status, 200, JSON.stringify(avatar.body));
     const row = (await sizeOf(avatar.body.objectPath))!;

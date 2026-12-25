@@ -23,8 +23,8 @@
  */
 import {
   CONTENT_RESTORE_WINDOW_DAYS,
-  MEME_DAILY_SAVE_CAP_FREE,
-  MEME_DAILY_SAVE_CAP_LEGENDARY,
+  OVERHYPE_DAILY_SAVE_CAP_FREE,
+  OVERHYPE_DAILY_SAVE_CAP_LEGENDARY,
   HEIC_PREPARE_DAILY_LIMIT_FREE,
   HEIC_PREPARE_DAILY_LIMIT_LEGENDARY,
   UPLOAD_DAILY_LIMIT_FREE,
@@ -71,20 +71,20 @@ export const CODE_SETTINGS = {
     webShareTitleTemplate: "{name} on overhype.me",
     webShareTextTemplate: "{fact_text}",
     aiImageEmailSubjectTemplate: "An AI Image of {name} on overhype.me",
-    aiImageWebShareTitleTemplate: "{name}, Overhyped, on overhype.me",
+    aiImageWebShareTitleTemplate: "An AI Image of {name} on overhype.me",
   },
   emailFromAddress: "legends@overhype.me",
   emailReplyTo: "support@overhype.me",
   /** Regular expressions a personal name may not match. */
   nameDenylistPatterns: [] as readonly string[],
   nameValidationMaxCharsPerWord: 20,
-  maxMemesPerFact: 40,
+  maxOverhypesPerFact: 40,
   userMaxImages: 1000,
   bgDisplayLimitUpload: 20,
   memberPicturesMaxInProgress: 3,
   /** The daily limits Legendary raises live in `@workspace/api-zod` (dailyLimits.ts), which the offers state. */
-  memeDailySaveCapFree: MEME_DAILY_SAVE_CAP_FREE,
-  memeDailySaveCapLegendary: MEME_DAILY_SAVE_CAP_LEGENDARY,
+  overhypeDailySaveCapFree: OVERHYPE_DAILY_SAVE_CAP_FREE,
+  overhypeDailySaveCapLegendary: OVERHYPE_DAILY_SAVE_CAP_LEGENDARY,
   /** Photos a free or signed-out member may upload in a day. */
   uploadDailyLimitFree: UPLOAD_DAILY_LIMIT_FREE,
   /** Photos a paying (Legendary) member may upload in a day. */

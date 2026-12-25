@@ -43,10 +43,10 @@ describe("isSuppressedPath", () => {
 
 describe("isLandingExceptionPath", () => {
   // A fact page joins them (Issue #1731, David's Q24: 1, 2026-12-08, reversing Phase 4's rule of 2026-11-04).
-  it.each(["/m/abc", "/m/abc?x=1", "/i/abc", "/i/abc?x=1", "/facts/7", "/facts/7?ref=share"])("treats %s as a landing page", (p) =>
+  it.each(["/o/abc", "/o/abc?x=1", "/i/abc", "/i/abc?x=1", "/facts/7", "/facts/7?ref=share"])("treats %s as a landing page", (p) =>
     expect(isLandingExceptionPath(p)).toBe(true),
   );
-  it.each(["/facts/7/meme", "/facts/7/ai-image", "/m", "/m/abc/x", "/i", "/i/abc/x", "/", "/search", "/video/12"])("does not treat %s as a landing page", (p) =>
+  it.each(["/facts/7/overhype", "/facts/7/ai-image", "/m", "/o/abc/x", "/i", "/i/abc/x", "/", "/search", "/video/12"])("does not treat %s as a landing page", (p) =>
     expect(isLandingExceptionPath(p)).toBe(false),
   );
 });
@@ -96,11 +96,11 @@ describe("shouldAskForIdentity", () => {
     expect(ask({ location: "/libraryx", landingLocation: "/libraryx" })).toBe(true);
   });
 
-  it("does not ask on the shared meme the visit landed on", () => {
-    expect(ask({ location: "/m/abc", landingLocation: "/m/abc" })).toBe(false);
+  it("does not ask on the shared Overhype the visit landed on", () => {
+    expect(ask({ location: "/o/abc", landingLocation: "/o/abc" })).toBe(false);
   });
 
-  // Issue #1731 (Q24: 1): a shared fact shows first, like a shared meme; it asks once the visitor moves on or acts.
+  // Issue #1731 (Q24: 1): a shared fact shows first, like a shared Overhype; it asks once the visitor moves on or acts.
   it("does not ask on the fact page the visit landed on, until the visitor moves on or acts", () => {
     expect(ask({ location: "/facts/7", landingLocation: "/facts/7" })).toBe(false);
     expect(ask({ location: "/facts/7", landingLocation: "/facts/7", completeness: NAME_ONLY })).toBe(false);
@@ -130,30 +130,30 @@ describe("shouldAskForIdentity", () => {
   });
 
   it("asks once the visitor leaves the landing page", () => {
-    expect(ask({ location: "/search", landingLocation: "/m/abc" })).toBe(true);
-    expect(ask({ location: "/m/def", landingLocation: "/m/abc" })).toBe(true);
+    expect(ask({ location: "/search", landingLocation: "/o/abc" })).toBe(true);
+    expect(ask({ location: "/o/def", landingLocation: "/o/abc" })).toBe(true);
   });
 
   it("keeps asking after the visit returns to its landing page (Back, or the app routing there)", () => {
-    expect(ask({ location: "/m/abc", landingLocation: "/m/abc", landingLapsed: true })).toBe(true);
+    expect(ask({ location: "/o/abc", landingLocation: "/o/abc", landingLapsed: true })).toBe(true);
   });
 
   // Phase 3: an in-page action on the landing page asks first.
   it("asks on the landing page while an in-page action waits, and only then", () => {
-    expect(ask({ location: "/m/abc", landingLocation: "/m/abc", actionPending: true })).toBe(true);
-    expect(ask({ location: "/m/abc", landingLocation: "/m/abc", actionPending: false })).toBe(false);
+    expect(ask({ location: "/o/abc", landingLocation: "/o/abc", actionPending: true })).toBe(true);
+    expect(ask({ location: "/o/abc", landingLocation: "/o/abc", actionPending: false })).toBe(false);
   });
 
   it("a waiting action never makes a complete identity, a suppressed page or loading auth ask", () => {
-    expect(ask({ location: "/m/abc", landingLocation: "/m/abc", actionPending: true, completeness: COMPLETE })).toBe(false);
-    expect(ask({ location: "/login", landingLocation: "/m/abc", actionPending: true })).toBe(false);
-    expect(ask({ location: "/m/abc", landingLocation: "/m/abc", actionPending: true, auth: "loading" })).toBe(false);
+    expect(ask({ location: "/o/abc", landingLocation: "/o/abc", actionPending: true, completeness: COMPLETE })).toBe(false);
+    expect(ask({ location: "/login", landingLocation: "/o/abc", actionPending: true })).toBe(false);
+    expect(ask({ location: "/o/abc", landingLocation: "/o/abc", actionPending: true, auth: "loading" })).toBe(false);
   });
 
   // Issue #1731, version 3: signed out, a builder means Create account, so nothing asks; a signed-in account missing its name is still asked there.
   it("asks a signed-in account on a builder sub-route even when the visit landed there, and never a signed-out visitor", () => {
-    expect(ask({ location: "/facts/7/meme", landingLocation: "/facts/7/meme", auth: "signedIn" as const, accountEligible: true, accountDisplayName: null, accountPronouns: null })).toBe(true);
-    expect(ask({ location: "/facts/7/meme", landingLocation: "/facts/7/meme" })).toBe(false);
+    expect(ask({ location: "/facts/7/overhype", landingLocation: "/facts/7/overhype", auth: "signedIn" as const, accountEligible: true, accountDisplayName: null, accountPronouns: null })).toBe(true);
+    expect(ask({ location: "/facts/7/overhype", landingLocation: "/facts/7/overhype" })).toBe(false);
   });
 
   // Phase 2: a set-up account is complete when the ACCOUNT has a name and
@@ -190,7 +190,7 @@ describe("canStartBuilder", () => {
 });
 
 describe("mustWaitForIdentity (Phase 3: whether an in-page action waits)", () => {
-  const base = { auth: "signedOut" as const, completeness: NONE, location: "/m/abc", landingLocation: "/m/abc", landingLapsed: false };
+  const base = { auth: "signedOut" as const, completeness: NONE, location: "/o/abc", landingLocation: "/o/abc", landingLapsed: false };
   it("waits on the landing page for an incomplete identity, though arrival never asked", () => {
     expect(mustWaitForIdentity(base)).toBe(true);
   });
@@ -261,14 +261,14 @@ describe("identityAuthStateFor (#866: a failed sign-in check never strands a fac
 // #1557: the sheet can be closed; a closed tab browses with the fallback, but
 // creation still asks (Q16) and closing there cancels it (Q18).
 describe("isCreationRoute", () => {
-  it.each(["/facts/7/meme", "/facts/7/ai-image", "/facts/7/picture", "/facts/7/meme?gag=2"])("treats %s as creation", (p) =>
+  it.each(["/facts/7/overhype", "/facts/7/ai-image", "/facts/7/picture", "/facts/7/overhype?gag=2"])("treats %s as creation", (p) =>
     expect(isCreationRoute(p)).toBe(true),
   );
-  it.each(["/facts/7", "/facts/7/comments", "/facts/meme", "/m/abc", "/i/abc", "/submit", "/facts/7/meme/x"])("does not treat %s as creation", (p) =>
+  it.each(["/facts/7", "/facts/7/comments", "/facts/overhype", "/o/abc", "/i/abc", "/submit", "/facts/7/overhype/x"])("does not treat %s as creation", (p) =>
     expect(isCreationRoute(p)).toBe(false),
   );
   it("names the fact page a creation route belongs to, and nothing for any other path", () => {
-    expect(creationRouteFactPath("/facts/7/meme?gag=2")).toBe("/facts/7");
+    expect(creationRouteFactPath("/facts/7/overhype?gag=2")).toBe("/facts/7");
     expect(creationRouteFactPath("/facts/7/ai-image")).toBe("/facts/7");
     expect(creationRouteFactPath("/facts/7")).toBeNull();
   });
@@ -287,16 +287,16 @@ describe("a dismissed tab (#1557)", () => {
   });
 
   it("is still asked on a creation route when signed in, whether the visit landed there or navigated to it", () => {
-    expect(ask({ dismissed: true, location: "/facts/7/meme", landingLocation: "/facts/7/meme", auth: "signedIn" as const, accountEligible: true, accountDisplayName: null, accountPronouns: null })).toBe(true);
+    expect(ask({ dismissed: true, location: "/facts/7/overhype", landingLocation: "/facts/7/overhype", auth: "signedIn" as const, accountEligible: true, accountDisplayName: null, accountPronouns: null })).toBe(true);
     expect(ask({ dismissed: true, location: "/facts/7/ai-image", landingLocation: "/" , landingLapsed: true, auth: "signedIn" as const, accountEligible: true, accountDisplayName: null, accountPronouns: null })).toBe(true);
     // Signed out, a builder goes to Create account instead (Issue #1731, version 3).
-    expect(ask({ dismissed: true, location: "/facts/7/meme", landingLocation: "/facts/7/meme" })).toBe(false);
+    expect(ask({ dismissed: true, location: "/facts/7/overhype", landingLocation: "/facts/7/overhype" })).toBe(false);
   });
 
   it("changes nothing for a complete identity, a suppressed page or loading auth", () => {
-    expect(ask({ dismissed: true, completeness: COMPLETE, location: "/facts/7/meme" })).toBe(false);
+    expect(ask({ dismissed: true, completeness: COMPLETE, location: "/facts/7/overhype" })).toBe(false);
     expect(ask({ dismissed: true, location: "/report", landingLocation: "/report" })).toBe(false);
-    expect(ask({ dismissed: true, auth: "loading", location: "/facts/7/meme" })).toBe(false);
+    expect(ask({ dismissed: true, auth: "loading", location: "/facts/7/overhype" })).toBe(false);
   });
 
   it("lets a fact page render, but never lets a builder start", () => {
@@ -305,9 +305,9 @@ describe("a dismissed tab (#1557)", () => {
     expect(canStartBuilder("signedOut", NONE)).toBe(false);
   });
 
-  it("does not undo the shared-meme landing exception", () => {
-    expect(ask({ location: "/m/abc", landingLocation: "/m/abc" })).toBe(false);
-    expect(ask({ dismissed: true, location: "/m/abc", landingLocation: "/m/abc" })).toBe(false);
+  it("does not undo the shared-overhype landing exception", () => {
+    expect(ask({ location: "/o/abc", landingLocation: "/o/abc" })).toBe(false);
+    expect(ask({ dismissed: true, location: "/o/abc", landingLocation: "/o/abc" })).toBe(false);
   });
 });
 

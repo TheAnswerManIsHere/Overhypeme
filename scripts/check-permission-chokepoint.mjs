@@ -5,9 +5,9 @@
  * "The wrong call must become impossible, not merely discouraged."
  *
  * A tier-keyed `hasFeature(tier, key)` reachable from route code is how the
- * PR #402 bug class reproduces: the meme builder mapped `admin → legendary`
+ * PR #402 bug class reproduces: the Overhype builder mapped `admin → legendary`
  * client-side and offered a Private pill, while the save path resolved the same
- * entitlement from the tier column, found `registered`, and coerced the meme
+ * entitlement from the tier column, found `registered`, and coerced the Overhype
  * public. Two surfaces, two vocabularies, no chokepoint.
  *
  * This guard enforces two things:

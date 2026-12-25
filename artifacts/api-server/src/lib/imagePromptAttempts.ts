@@ -1,9 +1,9 @@
 /**
  * Shared construction of a render-time image-prompt ATTEMPT row + its async job.
  *
- * Both `POST /memes/ai/:factId/generate-v2` (reference uploads) and the generic
- * (no-upload) branch of `POST /memes/ai/:factId/generate` enqueue work through
- * here, so the two user-facing meme-generation entry points are first-class
+ * Both `POST /overhypes/ai/:factId/generate-v2` (reference uploads) and the generic
+ * (no-upload) branch of `POST /overhypes/ai/:factId/generate` enqueue work through
+ * here, so the two user-facing Overhype-generation entry points are first-class
  * peers on the same Nano-Banana-2 pipeline (`lib/imagePromptJobs.ts`).
  *
  * The async `image_prompt_generation` handler later resolves the style prompt
@@ -49,7 +49,7 @@ export type RenderControlsWithRefs = RenderControls & {
    * Moderation-only ephemeral render: when explicitly `false`, the image
    * pipeline stores the generated image on the attempt (so the poll route can
    * surface it) but SKIPS mirroring it into the fact's shared production set
-   * (`facts.aiMemeImages` / `user_ai_images` / `upload_image_metadata`). Omitted
+   * (`facts.legacyAiImages` / `user_ai_images` / `upload_image_metadata`). Omitted
    * ⇒ treated as `true` (normal user-facing renders mirror as before).
    */
   mirrorToLegacyStorage?: boolean;
@@ -169,7 +169,7 @@ export class TooManyPicturesInProgressError extends Error {
 
 /**
  * Insert an `image_prompt_attempts` row and enqueue `image_prompt_generation`.
- * Returns the `renderJobId` (for `GET /memes/ai/renders/:renderJobId` polling)
+ * Returns the `renderJobId` (for `GET /overhypes/ai/renders/:renderJobId` polling)
  * and the numeric `attemptId`.
  */
 /**
@@ -351,7 +351,7 @@ export type RenderStatus = "pending" | "prompt_ready" | "image_ready" | "failed"
 
 /**
  * Map an `image_prompt_attempts` row to the render-poll payload. Shared by the
- * user-facing `GET /memes/ai/renders/:renderJobId` and the admin moderation poll
+ * user-facing `GET /overhypes/ai/renders/:renderJobId` and the admin moderation poll
  * `GET /admin/reviews/:id/renders/:renderJobId` so the two routes can't drift.
  *
  * LEGACY-ROW COMPATIBILITY ONLY: a "poor" subject↔fact compatibility used to be a
@@ -407,7 +407,7 @@ const ASPECT_RATIOS = new Set(["landscape", "square", "portrait"]);
 /**
  * Bound an arbitrary client-supplied aspect ratio to a value the Nano Banana 2
  * engines accept — never let a raw client string reach `renderControls.aspectRatio`.
- * Defaults to "landscape" (the meme canvas default) when unrecognised.
+ * Defaults to "landscape" (the Overhype canvas default) when unrecognised.
  */
 export function parseAspectRatio(value: unknown): "landscape" | "square" | "portrait" {
   if (typeof value === "string") {

@@ -3,7 +3,7 @@
  * (docs/plans/PLAN_SHARING.md, W21, Issue #1566). LOCKED with them:
  * .agents/acceptance/sharing.json lists it.
  *
- * Accounts, facts, memes and Overhypes are rows of the test's own in the
+ * Accounts, facts, Overhypes and AI Images are rows of the test's own in the
  * production-mode stack's database, so who may see an item is the server's own
  * answer. That stack stores no files, so the pictures' bytes are served here,
  * told apart by address. The browser's share sheet cannot be driven by a test,
@@ -105,7 +105,7 @@ export interface Pictures {
 async function servePictures(context: BrowserContext): Promise<Pictures> {
   let waiting: Array<() => void> = [];
   const state: Pictures = { fetches: "served", release: () => { waiting.forEach((go) => go()); waiting = []; } };
-  await context.route(/\/api\/(memes|ai-images)\/[^/?]+\/(image|full|original)(\?|$)|\/api\/memes\/ai-picture\/|\/api\/storage\//, async (r) => {
+  await context.route(/\/api\/(overhypes|ai-images)\/[^/?]+\/(image|full|original)(\?|$)|\/api\/overhypes\/ai-picture\/|\/api\/storage\//, async (r) => {
     const url = new URL(r.request().url());
     const fetched = r.request().resourceType() !== "image";
     if (fetched && state.fetches === "held") await new Promise<void>((go) => { waiting.push(go); });
@@ -113,7 +113,7 @@ async function servePictures(context: BrowserContext): Promise<Pictures> {
     const size = url.searchParams.get("size");
     const name: PictureVersion = /\/(ai-user|ai-picture|storage)\/|\/original$/.test(url.pathname) && !size ? "original"
       : url.pathname.endsWith("/full") ? "full" : size && size !== "screen" ? "small" : "own";
-    const slug = url.pathname.match(/^\/api\/(?:memes|ai-images)\/([^/]+)\/(?:image|full|original)$/)?.[1] ?? url.pathname;
+    const slug = url.pathname.match(/^\/api\/(?:overhypes|ai-images)\/([^/]+)\/(?:image|full|original)$/)?.[1] ?? url.pathname;
     // Closed since: nobody is waiting for it.
     return r.fulfill({ status: 200, contentType: "image/jpeg", headers: { "cache-control": "no-store" }, body: version(slug, name) }).catch(() => undefined);
   });
@@ -122,8 +122,8 @@ async function servePictures(context: BrowserContext): Promise<Pictures> {
 
 // ── Items ────────────────────────────────────────────────────────────
 
-export type Kind = "meme" | "ai_image";
-export const KINDS = ["meme", "ai_image"] as const;
+export type Kind = "overhype" | "ai_image";
+export const KINDS = ["overhype", "ai_image"] as const;
 export interface Item { kind: Kind; slug: string; link: string; id: string; factId: string; owner: Account }
 
 /** A fact whose words name its reader and change with their pronouns. */
@@ -145,22 +145,22 @@ export function item(kind: Kind, opts: { owner?: Account; factId?: string; isPub
   const factId = opts.factId ?? fact();
   const slug = randomUUID().replace(/-/g, "").slice(0, 10);
   const values = { u: owner.id, f: factId, s: slug, p: String(opts.isPublic ?? true) };
-  const id = kind === "meme"
-    ? sql(`INSERT INTO memes (fact_id, template_id, image_url, permalink_slug, text_options, created_by_id, original_width, original_height, rendered_fact_text, is_public, baked_at)
-           VALUES (:'f'::int, 'legacy', '/api/memes/' || :'s' || '/image', :'s', '{}', :'u', 1600, 1200, 'Casey parallel parked the moon.', :'p'::boolean, now()) RETURNING id;`, values)
+  const id = kind === "overhype"
+    ? sql(`INSERT INTO overhypes (fact_id, template_id, image_url, permalink_slug, text_options, created_by_id, original_width, original_height, rendered_fact_text, is_public, baked_at, file_path)
+           VALUES (:'f'::int, 'legacy', '/api/overhypes/' || :'s' || '/image', :'s', '{}', :'u', 1600, 1200, 'Casey parallel parked the moon.', :'p'::boolean, now(), '/objects/overhypes/' || :'s' || '.jpg') RETURNING id;`, values)
     : sql(`INSERT INTO user_ai_images (user_id, fact_id, gender, storage_path, marked_path, image_type, permalink_slug, is_public)
            VALUES (:'u', :'f'::int, 'neutral', '/objects/member-pictures/' || :'s' || '-o.jpg', '/objects/member-pictures/' || :'s' || '.jpg', 'member_picture', :'s', :'p'::boolean) RETURNING id;`, values);
-  return { kind, slug, link: `/${kind === "meme" ? "m" : "i"}/${slug}`, id, factId, owner };
+  return { kind, slug, link: `/${kind === "overhype" ? "o" : "i"}/${slug}`, id, factId, owner };
 }
 
 /** Its owner makes it private somewhere else: this browser is told nothing. */
 export function makePrivateElsewhere(i: Item): void {
-  sql(`UPDATE ${i.kind === "meme" ? "memes" : "user_ai_images"} SET is_public = false WHERE id = :'i'::int;`, { i: i.id });
+  sql(`UPDATE ${i.kind === "overhype" ? "overhypes" : "user_ai_images"} SET is_public = false WHERE id = :'i'::int;`, { i: i.id });
 }
 
 /** How many shares of the item are on record, by platform. */
 export const recorded = (i: Item): string =>
-  sql(`SELECT coalesce(string_agg(platform, ',' ORDER BY id), '') FROM share_intents WHERE ${i.kind === "meme" ? "meme_id" : "ai_image_id"} = :'i'::int;`, { i: i.id });
+  sql(`SELECT coalesce(string_agg(platform, ',' ORDER BY id), '') FROM share_intents WHERE ${i.kind === "overhype" ? "overhype_id" : "ai_image_id"} = :'i'::int;`, { i: i.id });
 
 // ── A visitor or a member, on a device ───────────────────────────────
 

@@ -3,9 +3,9 @@ import type { Request, Response, NextFunction } from "express";
 export const CACHE = {
   NO_STORE: "no-store",
   STATIC_IMMUTABLE: "public, max-age=31536000, immutable",
-  // Long TTLs are safe because the meme image endpoint emits a content-aware
-  // ETag (render-pipeline version + meme.createdAt + SHA of rendered bytes).
-  // Memes are immutable after save, so createdAt is the stable schema field
+  // Long TTLs are safe because the Overhype image endpoint emits a content-aware
+  // ETag (render-pipeline version + overhype.createdAt + SHA of rendered bytes).
+  // Overhypes are immutable after save, so createdAt is the stable schema field
   // used to distinguish saved rows while the bytes hash catches renderer
   // changes; clients/CDN edges
   // pull fresh bytes. Short TTLs were causing social crawlers (Twitter/X,
@@ -14,7 +14,7 @@ export const CACHE = {
   // `must-revalidate` directive makes it look user-specific.
   //   max-age=3600  → browser cache 1h
   //   s-maxage=86400 → Cloudflare/CDN cache 24h
-  MEME_IMAGE: "public, max-age=3600, s-maxage=86400",
+  OVERHYPE_IMAGE: "public, max-age=3600, s-maxage=86400",
   PUBLIC_OBJECT: "public, max-age=3600, s-maxage=86400",
   // Open Graph shells for crawlers (routes/og.ts): deterministic per slug at a
   // given moment, so an hour everywhere.
@@ -87,7 +87,7 @@ export function setPublicCors(res: Response): void {
   res.setHeader("Access-Control-Allow-Origin", "*");
   res.setHeader("Vary", "Origin");
   // This helper is called ONLY after a response is confirmed public (public
-  // memes, AI backgrounds, and public-ACL objects — private responses
+  // Overhypes, AI backgrounds, and public-ACL objects — private responses
   // call setNoStore instead). So it is the correct, visibility-classified place
   // to relax the default `same-origin` CORP to `cross-origin` for hotlinking and
   // social unfurls. Owner-only / private bytes never reach here and stay

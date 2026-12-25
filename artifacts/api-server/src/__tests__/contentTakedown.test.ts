@@ -1,5 +1,5 @@
 /**
- * @purpose Image-surface audit R9 (#875): an admin takes down a member's meme or photo. It leaves every surface at once, its owner cannot restore it, the purger removes it on its next run, a taken-down profile photo leaves the account, quarantined content is never touched, every takedown is recorded, and only an admin can do it.
+ * @purpose Image-surface audit R9 (#875): an admin takes down a member's Overhype or photo. It leaves every surface at once, its owner cannot restore it, the purger removes it on its next run, a taken-down profile photo leaves the account, quarantined content is never touched, every takedown is recorded, and only an admin can do it.
  * @subsystem studio
  */
 import { describe, it, before, after } from "node:test";
@@ -9,21 +9,21 @@ import express from "express";
 import request from "supertest";
 
 import { db } from "@workspace/db";
-import { activityFeedTable, adminActionsTable, factsTable, memesTable, uploadImageMetadataTable, usersTable } from "@workspace/db/schema";
+import { activityFeedTable, adminActionsTable, factsTable, overhypesTable, uploadImageMetadataTable, usersTable } from "@workspace/db/schema";
 import { and, eq, inArray, like } from "drizzle-orm";
 import { insertLiveFact } from "@workspace/db/live-fact-fixture";
 import { buildPlaceholderFactEnrichment, buildPlaceholderGag } from "@workspace/api-zod";
 
-import memesRouter from "../routes/memes.js";
+import overhypesRouter from "../routes/overhypes.js";
 import usersRouter from "../routes/users.js";
 import adminProvenanceRouter from "../routes/adminProvenance.js";
-import { createMemeRecord, type MemeAuthorizationDecisions } from "../lib/createMemeRecord.js";
+import { createOverhypeRecord, type OverhypeAuthorizationDecisions } from "../lib/createOverhypeRecord.js";
 import { runContentPurger } from "../jobs/contentPurger.js";
 import { buildTestApp } from "./helpers/buildTestApp.js";
 import { photoBackgrounds } from "./helpers/photoBackground.js";
 
 const PREFIX = "t-takedown-";
-const ALLOW_ALL: MemeAuthorizationDecisions = { meme_private_visibility: true, meme_rate_limit_high: true, remove_watermark: false };
+const ALLOW_ALL: OverhypeAuthorizationDecisions = { overhype_private_visibility: true, overhype_rate_limit_high: true, remove_watermark: false };
 const factIds: number[] = [];
 
 async function createUser(name: string, isAdmin = false): Promise<string> {
@@ -34,7 +34,7 @@ async function createUser(name: string, isAdmin = false): Promise<string> {
 
 async function cleanup(): Promise<void> {
   await db.delete(adminActionsTable).where(like(adminActionsTable.actorId, `${PREFIX}%`));
-  await db.delete(memesTable).where(like(memesTable.createdById, `${PREFIX}%`));
+  await db.delete(overhypesTable).where(like(overhypesTable.createdById, `${PREFIX}%`));
   await db.delete(uploadImageMetadataTable).where(like(uploadImageMetadataTable.userId, `${PREFIX}%`));
   if (factIds.length > 0) await db.delete(factsTable).where(inArray(factsTable.id, factIds));
   // A takedown tells the owner in Activity (Phase 17, increment 6b); their entries go before they do.
@@ -44,10 +44,10 @@ async function cleanup(): Promise<void> {
 
 function app(userId: string | null): express.Express {
   const auth = userId ? { kind: "authenticated" as const, userId } : { kind: "unauthenticated" as const };
-  return buildTestApp(auth, express.Router().use(usersRouter, memesRouter, adminProvenanceRouter));
+  return buildTestApp(auth, express.Router().use(usersRouter, overhypesRouter, adminProvenanceRouter));
 }
 
-describe("admin takedown of a member's meme or photo (#875 R9)", () => {
+describe("admin takedown of a member's Overhype or photo (#875 R9)", () => {
   const photos = photoBackgrounds();
   let owner: string;
   let admin: string;
@@ -59,7 +59,7 @@ describe("admin takedown of a member's meme or photo (#875 R9)", () => {
     await cleanup();
     owner = await createUser("Owner");
     admin = await createUser("Admin", true);
-    const row = await insertLiveFact({ text: `${PREFIX}{NAME} folds time`, enrichment: buildPlaceholderFactEnrichment(), canonicalText: `${PREFIX}They fold time`, aiMemeImages: null }, buildPlaceholderGag());
+    const row = await insertLiveFact({ text: `${PREFIX}{NAME} folds time`, enrichment: buildPlaceholderFactEnrichment(), canonicalText: `${PREFIX}They fold time`, legacyAiImages: null }, buildPlaceholderGag());
     factIds.push(row!.id);
     factId = row!.id;
   });
@@ -69,44 +69,44 @@ describe("admin takedown of a member's meme or photo (#875 R9)", () => {
   });
 
   it("only an admin can take content down, with a reason", async () => {
-    const saved = await createMemeRecord({ userId: owner, factId, imageSource: { type: "upload", uploadKey: await photos.seed(owner) }, textOptions: { topText: "{NAME}" }, aspectRatio: "square", decisions: ALLOW_ALL });
-    assert.equal((await takedown(null, { kind: "meme", key: saved.permalinkSlug, reason: "spam" })).status, 401);
-    assert.equal((await takedown(owner, { kind: "meme", key: saved.permalinkSlug, reason: "spam" })).status, 403);
-    assert.equal((await takedown(admin, { kind: "meme", key: saved.permalinkSlug })).status, 400, "a reason is required");
-    assert.equal((await takedown(admin, { kind: "meme", key: "no-such-meme", reason: "spam" })).status, 404);
-    assert.equal((await request(app(null)).get(`/api/memes/${saved.permalinkSlug}`)).status, 200, "nothing changed");
+    const saved = await createOverhypeRecord({ userId: owner, factId, imageSource: { type: "upload", uploadKey: await photos.seed(owner) }, textOptions: { topText: "{NAME}" }, aspectRatio: "square", decisions: ALLOW_ALL });
+    assert.equal((await takedown(null, { kind: "overhype", key: saved.permalinkSlug, reason: "spam" })).status, 401);
+    assert.equal((await takedown(owner, { kind: "overhype", key: saved.permalinkSlug, reason: "spam" })).status, 403);
+    assert.equal((await takedown(admin, { kind: "overhype", key: saved.permalinkSlug })).status, 400, "a reason is required");
+    assert.equal((await takedown(admin, { kind: "overhype", key: "no-such-overhype", reason: "spam" })).status, 404);
+    assert.equal((await request(app(null)).get(`/api/overhypes/${saved.permalinkSlug}`)).status, 200, "nothing changed");
   });
 
-  it("a taken-down meme leaves every surface, cannot be restored, is purged, and the takedown is recorded", async () => {
-    const saved = await createMemeRecord({ userId: owner, factId, imageSource: { type: "upload", uploadKey: await photos.seed(owner) }, textOptions: { topText: "{NAME}" }, aspectRatio: "square", decisions: ALLOW_ALL });
-    assert.equal((await takedown(admin, { kind: "meme", key: saved.permalinkSlug, reason: "harassment report" })).status, 200);
+  it("a taken-down Overhype leaves every surface, cannot be restored, is purged, and the takedown is recorded", async () => {
+    const saved = await createOverhypeRecord({ userId: owner, factId, imageSource: { type: "upload", uploadKey: await photos.seed(owner) }, textOptions: { topText: "{NAME}" }, aspectRatio: "square", decisions: ALLOW_ALL });
+    assert.equal((await takedown(admin, { kind: "overhype", key: saved.permalinkSlug, reason: "harassment report" })).status, 200);
 
-    const page = await request(app(null)).get(`/api/memes/${saved.permalinkSlug}`);
+    const page = await request(app(null)).get(`/api/overhypes/${saved.permalinkSlug}`);
     assert.equal(page.status, 410, "gone for visitors");
     assert.equal(page.body.code, "ITEM_REMOVED", "and the page does not say its creator removed it");
-    assert.equal((await request(app(null)).get(`/api/memes/${saved.permalinkSlug}/image`)).status, 404, "its image too");
+    assert.equal((await request(app(null)).get(`/api/overhypes/${saved.permalinkSlug}/image`)).status, 404, "its image too");
     const deleted = (await request(app(owner)).get("/api/users/me/recently-deleted")).body.items as Array<{ key: string }>;
     assert.ok(!deleted.some((i) => i.key === saved.permalinkSlug), "not in its owner's Recently deleted");
-    assert.equal((await request(app(owner)).post(`/api/memes/${saved.permalinkSlug}/restore`)).status, 404, "its owner cannot restore it");
+    assert.equal((await request(app(owner)).post(`/api/overhypes/${saved.permalinkSlug}/restore`)).status, 404, "its owner cannot restore it");
 
-    const [row] = await db.select({ id: memesTable.id }).from(memesTable).where(eq(memesTable.permalinkSlug, saved.permalinkSlug));
-    const result = await runContentPurger({ memeIds: [row!.id] });
-    assert.equal(result.memes.purged, 1, "the purger removes it");
+    const [row] = await db.select({ id: overhypesTable.id }).from(overhypesTable).where(eq(overhypesTable.permalinkSlug, saved.permalinkSlug));
+    const result = await runContentPurger({ overhypeIds: [row!.id] });
+    assert.equal(result.overhypes.purged, 1, "the purger removes it");
 
     const [action] = await db.select().from(adminActionsTable).where(and(eq(adminActionsTable.actorId, admin), eq(adminActionsTable.action, "content_takedown"), eq(adminActionsTable.factId, factId)));
     assert.ok(action, "recorded against its fact");
     assert.deepEqual(
       { kind: action!.detail["kind"], key: action!.detail["key"], ownerId: action!.detail["ownerId"], reason: action!.detail["reason"] },
-      { kind: "meme", key: saved.permalinkSlug, ownerId: owner, reason: "harassment report" },
+      { kind: "overhype", key: saved.permalinkSlug, ownerId: owner, reason: "harassment report" },
     );
-    assert.equal((await takedown(admin, { kind: "meme", key: saved.permalinkSlug, reason: "again" })).status, 404, "a second takedown finds nothing");
+    assert.equal((await takedown(admin, { kind: "overhype", key: saved.permalinkSlug, reason: "again" })).status, 404, "a second takedown finds nothing");
   });
 
-  it("a meme its owner already deleted can still be taken down, ending its restore window", async () => {
-    const saved = await createMemeRecord({ userId: owner, factId, imageSource: { type: "upload", uploadKey: await photos.seed(owner) }, textOptions: { topText: "{NAME}" }, aspectRatio: "square", decisions: ALLOW_ALL });
-    assert.equal((await request(app(owner)).delete(`/api/memes/${saved.permalinkSlug}`)).status, 200);
-    assert.equal((await takedown(admin, { kind: "meme", key: saved.permalinkSlug, reason: "reported" })).status, 200);
-    assert.equal((await request(app(owner)).post(`/api/memes/${saved.permalinkSlug}/restore`)).status, 404);
+  it("an Overhype its owner already deleted can still be taken down, ending its restore window", async () => {
+    const saved = await createOverhypeRecord({ userId: owner, factId, imageSource: { type: "upload", uploadKey: await photos.seed(owner) }, textOptions: { topText: "{NAME}" }, aspectRatio: "square", decisions: ALLOW_ALL });
+    assert.equal((await request(app(owner)).delete(`/api/overhypes/${saved.permalinkSlug}`)).status, 200);
+    assert.equal((await takedown(admin, { kind: "overhype", key: saved.permalinkSlug, reason: "reported" })).status, 200);
+    assert.equal((await request(app(owner)).post(`/api/overhypes/${saved.permalinkSlug}/restore`)).status, 404);
   });
 
   it("a taken-down profile photo leaves the account and its derivatives go with it", async () => {

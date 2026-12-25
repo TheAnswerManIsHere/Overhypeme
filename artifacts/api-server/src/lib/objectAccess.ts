@@ -5,38 +5,38 @@
 import type { Request } from "express";
 import type { File } from "@google-cloud/storage";
 import { db } from "@workspace/db";
-import { memesTable, uploadImageMetadataTable, userAiImagesTable } from "@workspace/db/schema";
+import { overhypesTable, uploadImageMetadataTable, userAiImagesTable } from "@workspace/db/schema";
 import { sql, and, eq } from "drizzle-orm";
 import type { ObjectStorageService } from "./objectStorage";
 import { ObjectPermission } from "./objectAcl";
 import { aiImageIsOwnersOwn, liveContent, purgeDue } from "./contentVisibility";
 import { rowNotRestricted, rowRestricted } from "./reports/restrictions";
-import { memeItem, type ItemState } from "./memeVisibility";
-import { memeSlugOfObjectPath } from "./storageKeys";
+import { overhypeItem, type ItemState } from "./overhypeVisibility";
+import { overhypeSlugOfObjectPath } from "./storageKeys";
 import { MEMBER_PICTURE_IMAGE_TYPE } from "./memberPictures/settlement";
 import { enlargedFileOwnersSql, enlargedPhotoOwnersSql, publishedEnlargementSql } from "./enlargements/files";
 
 /**
  * The content row whose bytes `objectPath` is, as the live rule sees it:
- * a meme as the privacy rule reads it, or another content row's `{ isLive,
- * ownerId }`, or null when no meme, upload or generated image names it. One statement on the object-serving path. A file several generated-image
+ * an Overhype as the privacy rule reads it, or another content row's `{ isLive,
+ * ownerId }`, or null when no Overhype, upload or generated image names it. One statement on the object-serving path. A file several generated-image
  * rows name (a mirror per request) is live while any of them is, and a fact
  * gallery's background always is.
  */
 export type ContentRowOfObject =
-  | { kind: "meme"; item: ItemState }
+  | { kind: "overhype"; item: ItemState }
   | { kind: "other"; isLive: boolean; ownerId: string | null; restricted: boolean };
 
 export async function contentRowOfObject(objectPath: string): Promise<ContentRowOfObject | null> {
-  // A meme's own file, or the larger one "Max it" drew of it (D5, `memeSlugOfObjectPath`): the meme's.
-  const memeSlug = memeSlugOfObjectPath(objectPath);
-  if (memeSlug) {
+  // An Overhype's own file, or the larger one "Max it" drew of it (D5, `overhypeSlugOfObjectPath`): the Overhype's.
+  const overhypeSlug = overhypeSlugOfObjectPath(objectPath);
+  if (overhypeSlug) {
     const [m] = await db
-      .select({ isLive: liveContent(memesTable), createdById: memesTable.createdById, isPublic: memesTable.isPublic, status: memesTable.status, restricted: rowRestricted("meme") })
-      .from(memesTable)
-      .where(eq(memesTable.permalinkSlug, memeSlug))
+      .select({ isLive: liveContent(overhypesTable), createdById: overhypesTable.createdById, isPublic: overhypesTable.isPublic, status: overhypesTable.status, restricted: rowRestricted("overhype") })
+      .from(overhypesTable)
+      .where(eq(overhypesTable.permalinkSlug, overhypeSlug))
       .limit(1);
-    return m ? { kind: "meme", item: memeItem(m) } : null;
+    return m ? { kind: "overhype", item: overhypeItem(m) } : null;
   }
   // Restricted (launch Phase 9, increment 2): a reported photo, or an
   // AI Image whose picture or marked copy this is. Refused to everyone.
@@ -119,14 +119,14 @@ export async function userCanReadObject(
 
 /**
  * Ownership check for a user's own AI picture, keyed on the `user_ai_images`
- * table: the authorization the `GET /memes/ai-user/image` serving route
+ * table: the authorization the `GET /overhypes/ai-user/image` serving route
  * enforces.
  *
  * This is a SEPARATE decision from `userCanReadObject`: these images may carry
  * a public object ACL, so `canAccessObjectEntity` could grant everyone read.
  * The real gate is a `user_ai_images` row of the caller's own (deleted ones
  * included, so Recently deleted can show what they would restore): a member's
- * AI Image (launch Phase 7, increment 2), never an older AI picture kept for a meme, and never
+ * AI Image (launch Phase 7, increment 2), never an older AI picture kept for an Overhype, and never
  * a picture a fact's shared gallery serves (`aiImageIsOwnersOwn`), which is no
  * one member's to be served as theirs.
  */

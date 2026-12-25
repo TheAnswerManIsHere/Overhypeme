@@ -12,7 +12,7 @@ import bcrypt from "bcryptjs";
 import { db } from "@workspace/db";
 import {
   accountDeletionRequestsTable, adminActionsTable, commentsTable, entitlementSourceDisputesTable, pendingReviewsTable, factsTable, membershipEntitlementsTable,
-  memesTable, ncmecReportsTable, reactionsTable, sessionsTable, supportRequestsTable, uploadImageMetadataTable, userAiImagesTable, usersTable,
+  overhypesTable, ncmecReportsTable, reactionsTable, sessionsTable, supportRequestsTable, uploadImageMetadataTable, userAiImagesTable, usersTable,
   userGenerationCostsTable, imagePromptAttemptsTable,
 } from "@workspace/db/schema";
 import { and, eq, inArray, like, sql } from "drizzle-orm";
@@ -22,7 +22,7 @@ import { buildPlaceholderFactEnrichment, buildPlaceholderGag } from "@workspace/
 import { authMiddleware } from "../middlewares/authMiddleware.js";
 import { requireEligibleActor } from "../middlewares/requireEligibleActor.js";
 import accountDeletionRouter from "../routes/accountDeletion.js";
-import memesRouter from "../routes/memes.js";
+import overhypesRouter from "../routes/overhypes.js";
 import usersRouter from "../routes/users.js";
 import storageRouter from "../routes/storage.js";
 import factsRouter from "../routes/facts.js";
@@ -35,11 +35,11 @@ import {
 } from "../lib/accountDeletion.js";
 import { isReachableAdminSql } from "../lib/adminIdentity.js";
 import { createSession, type SessionData } from "../lib/auth.js";
-import { createMemeRecord, type MemeAuthorizationDecisions } from "../lib/createMemeRecord.js";
+import { createOverhypeRecord, type OverhypeAuthorizationDecisions } from "../lib/createOverhypeRecord.js";
 import { runContentPurger } from "../jobs/contentPurger.js";
 import { lockOwnerContent } from "../lib/contentVisibility.js";
 import { ObjectStorageService } from "../lib/objectStorage.js";
-import { memeKey } from "../lib/storageKeys.js";
+import { overhypeKey } from "../lib/storageKeys.js";
 import { photoBackgrounds, solidJpeg } from "./helpers/photoBackground.js";
 import { acceptCurrentLegal } from "./helpers/legalAcceptance.js";
 import { joinBySeedInvite } from "./helpers/seedInvite.js";
@@ -47,7 +47,7 @@ import { unmarkedPictures } from "./helpers/unmarkedPictures.js";
 
 const PREFIX = "t-p5del-";
 const PASSWORD = "correct horse battery staple";
-const ALLOW_ALL: MemeAuthorizationDecisions = { meme_private_visibility: true, meme_rate_limit_high: true, remove_watermark: false };
+const ALLOW_ALL: OverhypeAuthorizationDecisions = { overhype_private_visibility: true, overhype_rate_limit_high: true, remove_watermark: false };
 const factIds: number[] = [];
 
 function makeApp(): Express {
@@ -55,7 +55,7 @@ function makeApp(): Express {
   app.use(express.json());
   app.use(authMiddleware);
   app.use(requireEligibleActor);
-  app.use("/api", accountDeletionRouter, usersRouter, memesRouter, storageRouter, adminRouter, factsRouter, reviewsRouter);
+  app.use("/api", accountDeletionRouter, usersRouter, overhypesRouter, storageRouter, adminRouter, factsRouter, reviewsRouter);
   return app;
 }
 
@@ -84,8 +84,8 @@ async function createFact(): Promise<number> {
   return row!.id;
 }
 
-async function memeIdOf(slug: string): Promise<number> {
-  const [row] = await db.select({ id: memesTable.id }).from(memesTable).where(eq(memesTable.permalinkSlug, slug));
+async function overhypeIdOf(slug: string): Promise<number> {
+  const [row] = await db.select({ id: overhypesTable.id }).from(overhypesTable).where(eq(overhypesTable.permalinkSlug, slug));
   return row!.id;
 }
 
@@ -119,7 +119,7 @@ function subscription(userId: string, status = "active") {
 async function cleanup(): Promise<void> {
   await db.delete(accountDeletionRequestsTable).where(like(accountDeletionRequestsTable.userId, `${PREFIX}%`));
   await db.delete(reactionsTable).where(like(reactionsTable.userId, `${PREFIX}%`));
-  await db.delete(memesTable).where(like(memesTable.createdById, `${PREFIX}%`));
+  await db.delete(overhypesTable).where(like(overhypesTable.createdById, `${PREFIX}%`));
   await db.delete(commentsTable).where(like(commentsTable.authorId, `${PREFIX}%`));
   await db.delete(userAiImagesTable).where(like(userAiImagesTable.userId, `${PREFIX}%`));
   await db.delete(uploadImageMetadataTable).where(like(uploadImageMetadataTable.userId, `${PREFIX}%`));
@@ -147,7 +147,7 @@ describe("the account deletion state machine (T3)", () => {
   it("a request needs the password; accepting it signs the account out everywhere, hides its content and confines it to keeping the account", async () => {
     const userId = await createUser();
     const uploadKey = await photos.seed(userId);
-    const saved = await createMemeRecord({ userId, factId, imageSource: { type: "upload", uploadKey }, textOptions: {}, aspectRatio: "landscape", decisions: ALLOW_ALL });
+    const saved = await createOverhypeRecord({ userId, factId, imageSource: { type: "upload", uploadKey }, textOptions: {}, aspectRatio: "landscape", decisions: ALLOW_ALL });
     const sid = await sessionFor(userId);
     const otherSid = await sessionFor(userId);
 
@@ -159,8 +159,8 @@ describe("the account deletion state machine (T3)", () => {
 
     const sessions = await db.select().from(sessionsTable).where(eq(sessionsTable.userId, userId));
     assert.equal(sessions.length, 0, `every session is gone, ${otherSid.slice(0, 4)}… included`);
-    // Hidden at once; to a visitor, a leaving account's meme answers as not found (Phase 17, increment 2: no status record for it).
-    assert.equal((await request(makeApp()).get(`/api/memes/${saved.permalinkSlug}`)).status, 404, "the meme is hidden at once");
+    // Hidden at once; to a visitor, a leaving account's Overhype answers as not found (Phase 17, increment 2: no status record for it).
+    assert.equal((await request(makeApp()).get(`/api/overhypes/${saved.permalinkSlug}`)).status, 404, "the Overhype is hidden at once");
     assert.equal((await request(makeApp()).get(`/api/storage${uploadKey}`)).status, 404, "the photo too");
 
     // Signing in again during the window: only keeping the account is allowed.
@@ -417,12 +417,12 @@ describe("the account deletion state machine (T3)", () => {
     const userId = await createUser();
     const other = await createUser();
     const standalone = await photos.seed(userId);
-    const memeSource = await photos.seed(userId);
-    const saved = await createMemeRecord({ userId, factId, imageSource: { type: "upload", uploadKey: memeSource }, textOptions: {}, aspectRatio: "landscape", decisions: ALLOW_ALL });
-    const othersMeme = await createMemeRecord({ userId: other, factId, imageSource: { type: "upload", uploadKey: await photos.seed(other) }, textOptions: {}, aspectRatio: "landscape", decisions: ALLOW_ALL });
-    const othersMemeId = await memeIdOf(othersMeme.permalinkSlug);
-    await db.insert(reactionsTable).values({ userId, targetType: "meme", targetId: othersMemeId, reactionTypes: ["love"] });
-    await db.update(memesTable).set({ reactionTotal: 1 }).where(eq(memesTable.id, othersMemeId));
+    const overhypeSource = await photos.seed(userId);
+    const saved = await createOverhypeRecord({ userId, factId, imageSource: { type: "upload", uploadKey: overhypeSource }, textOptions: {}, aspectRatio: "landscape", decisions: ALLOW_ALL });
+    const othersOverhype = await createOverhypeRecord({ userId: other, factId, imageSource: { type: "upload", uploadKey: await photos.seed(other) }, textOptions: {}, aspectRatio: "landscape", decisions: ALLOW_ALL });
+    const othersOverhypeId = await overhypeIdOf(othersOverhype.permalinkSlug);
+    await db.insert(reactionsTable).values({ userId, targetType: "overhype", targetId: othersOverhypeId, reactionTypes: ["love"] });
+    await db.update(overhypesTable).set({ reactionTotal: 1 }).where(eq(overhypesTable.id, othersOverhypeId));
     const ownFact = await insertLiveFact({ text: `${PREFIX}{NAME} submitted`, enrichment: buildPlaceholderFactEnrichment(), canonicalText: `${PREFIX}submitted`, submittedById: userId }, buildPlaceholderGag());
     factIds.push(ownFact!.id);
     // Comment counts: the person's approved comment and another member's on the same fact.
@@ -434,7 +434,7 @@ describe("the account deletion state machine (T3)", () => {
     ] as never).returning();
     const [submission] = await db.insert(pendingReviewsTable).values({ submittedText: `${PREFIX}{NAME} waits for review`, submittedById: userId } as never).returning();
     const shared = await new ObjectStorageService().uploadObjectBuffer({ subPath: `ai-images/t_p5del_${randomUUID()}.jpg`, buffer: solidJpeg(32, 32), contentType: "image/jpeg" });
-    await db.update(factsTable).set({ aiMemeImages: { neutral: [shared] } }).where(eq(factsTable.id, factId));
+    await db.update(factsTable).set({ legacyAiImages: { neutral: [shared] } }).where(eq(factsTable.id, factId));
     await db.insert(userAiImagesTable).values({ userId, factId, gender: "neutral", storagePath: shared, imageType: "reference" });
     const [report] = await db.insert(ncmecReportsTable).values({ userId, matchSource: "arachnid", evidenceUri: `/objects/restricted/t_p5del_${randomUUID()}` }).returning();
     // Q15 (David, 2026-11-18): what the person's pictures cost, and the
@@ -473,13 +473,13 @@ describe("the account deletion state machine (T3)", () => {
     assert.deepEqual(supportLeft.map((r) => r.id).sort((a, b) => a - b), [supportRows[2]!.id, supportRows[3]!.id].sort((a, b) => a - b), "the person's support requests go, signed in or from their address; others' stay");
     await db.delete(supportRequestsTable).where(inArray(supportRequestsTable.id, supportRows.map((r) => r.id)));
 
-    // Whoever asked: the account, its files, memes and uploads go; facts,
+    // Whoever asked: the account, its files, Overhypes and uploads go; facts,
     // safety records and a fact gallery's background stay.
     assert.equal((await db.select().from(usersTable).where(eq(usersTable.id, userId))).length, 0, "the account is gone");
     assert.equal(await objectExists(standalone), false, "a standalone upload is collected");
-    assert.equal(await objectExists(memeSource), false);
-    assert.equal(await objectExists(`/objects/${memeKey(saved.permalinkSlug, "jpg")}`), false, "the meme's own file is gone");
-    assert.equal((await db.select().from(memesTable).where(eq(memesTable.permalinkSlug, saved.permalinkSlug))).length, 0);
+    assert.equal(await objectExists(overhypeSource), false);
+    assert.equal(await objectExists(`/objects/${overhypeKey(saved.permalinkSlug, "jpg")}`), false, "the Overhype's own file is gone");
+    assert.equal((await db.select().from(overhypesTable).where(eq(overhypesTable.permalinkSlug, saved.permalinkSlug))).length, 0);
     assert.equal((await db.select().from(uploadImageMetadataTable).where(eq(uploadImageMetadataTable.objectPath, standalone))).length, 0);
     const [fact] = await db.select().from(factsTable).where(eq(factsTable.id, ownFact!.id));
     assert.equal(fact!.submittedById, null, "the fact stays");
@@ -515,15 +515,15 @@ describe("the account deletion state machine (T3)", () => {
 
     const [comment] = await db.select().from(commentsTable).where(eq(commentsTable.id, ownComment!.id));
     const [counted] = await db.select({ commentCount: factsTable.commentCount }).from(factsTable).where(eq(factsTable.id, countedFact!.id));
-    const [othersMemeNow] = await db.select({ heartCount: memesTable.reactionTotal }).from(memesTable).where(eq(memesTable.id, othersMemeId));
-    const heartRows = await db.select().from(reactionsTable).where(and(eq(reactionsTable.targetType, "meme"), eq(reactionsTable.targetId, othersMemeId)));
+    const [othersOverhypeNow] = await db.select({ heartCount: overhypesTable.reactionTotal }).from(overhypesTable).where(eq(overhypesTable.id, othersOverhypeId));
+    const heartRows = await db.select().from(reactionsTable).where(and(eq(reactionsTable.targetType, "overhype"), eq(reactionsTable.targetId, othersOverhypeId)));
     const [submissionNow] = await db.select().from(pendingReviewsTable).where(eq(pendingReviewsTable.id, submission!.id));
     if (submissionNow) await db.delete(pendingReviewsTable).where(eq(pendingReviewsTable.id, submission!.id));
-    await db.delete(reactionsTable).where(and(eq(reactionsTable.targetType, "meme"), eq(reactionsTable.targetId, othersMemeId)));
-    return { comment, commentCount: counted!.commentCount, heartCount: othersMemeNow!.heartCount, heartRows, submission: submissionNow };
+    await db.delete(reactionsTable).where(and(eq(reactionsTable.targetType, "overhype"), eq(reactionsTable.targetId, othersOverhypeId)));
+    return { comment, commentCount: counted!.commentCount, heartCount: othersOverhypeNow!.heartCount, heartRows, submission: submissionNow };
   }
 
-  it("a member who leaves: files, memes and uploads go; facts, comments and submissions stay credited to a former member; their reactions stay in the totals without their name", async () => {
+  it("a member who leaves: files, Overhypes and uploads go; facts, comments and submissions stay credited to a former member; their reactions stay in the totals without their name", async () => {
     const after = await purgeScenario("self");
     assert.ok(after.comment, "the comment stays");
     assert.equal(after.comment!.authorId, null);
@@ -532,7 +532,7 @@ describe("the account deletion state machine (T3)", () => {
     assert.ok(after.submission, "the submission awaiting review stays");
     assert.equal(after.submission!.submittedById, null);
     assert.ok(after.submission!.submitterDeletedAt, "marked as a former member's, unlike an import");
-    assert.equal(after.heartCount, 1, "another member's meme keeps the heart in its total");
+    assert.equal(after.heartCount, 1, "another member's Overhype keeps the heart in its total");
     assert.equal(after.heartRows.length, 1);
     assert.equal(after.heartRows[0]!.userId, null, "without the person's name");
 
@@ -567,7 +567,7 @@ describe("the account deletion state machine (T3)", () => {
     assert.equal(after.comment, undefined, "the comment is deleted");
     assert.equal(after.commentCount, 1, "the fact's comment count drops the person's comment and keeps the survivor's");
     assert.equal(after.submission, undefined, "the submission is deleted");
-    assert.equal(after.heartCount, 0, "another member's meme is recounted without the person's heart");
+    assert.equal(after.heartCount, 0, "another member's Overhype is recounted without the person's heart");
     assert.equal(after.heartRows.length, 0);
   });
 

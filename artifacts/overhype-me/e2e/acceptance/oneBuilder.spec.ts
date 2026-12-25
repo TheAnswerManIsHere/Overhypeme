@@ -13,7 +13,7 @@ import { expect, obligation, test } from "./fixture";
 import { FACT, OTHER_FACT, giveHypium, hypiumOf, member, newBrowser, offerSomeoneElse, secondGag, sql, type Person } from "./purchaseKit";
 import {
   COMPUTER, EXAMPLE, PHONE, SOON, arrivesSignedOut, carryOn, draw, drawPage, drawn, finishedOf, id, imagesOf, inLibrary, leads, madePublic, nothingToDraw, onScreen,
-  opensFor, ownFact, pathOf, photoPage, preview, readyToDraw, save, saveIt, saysNoMeme, shareWindow, source, staysOnScreen, turnInto, upload, withExamples,
+  opensFor, ownFact, pathOf, photoPage, preview, readyToDraw, save, saveIt, saysNoOverhype, shareWindow, source, staysOnScreen, turnInto, upload, withExamples,
 } from "./oneBuilderKit";
 
 // Every test has members of its own, so they may run side by side.
@@ -41,7 +41,7 @@ test("Continue opens the caption step on the picture just drawn, ready to save a
     await carryOn(page).click();
     await expect(save(page)).toBeEnabled(SOON);
     await expect(preview(page)).toBeVisible();
-    await expect(id(page, "meme-visibility-public")).toHaveAttribute("aria-pressed", "true");
+    await expect(id(page, "overhype-visibility-public")).toHaveAttribute("aria-pressed", "true");
     await expect(id(page, "watermark-checkbox-input")).toBeChecked();
     const split = page.getByRole("slider", { name: /split/i });
     const before = await split.getAttribute("aria-valuenow");
@@ -72,18 +72,18 @@ test("a public Overhype lands on its page with the share window open once, and o
     // Its page's own read waits, so that what opens the window is that answer.
     let letGo = (): void => undefined;
     const held = new Promise<void>((go) => { letGo = go; });
-    await page.route(/\/api\/memes\/[^/?]+$/, async (r) => { if (r.request().method() === "GET") await held; await r.fallback(); });
+    await page.route(/\/api\/overhypes\/[^/?]+$/, async (r) => { if (r.request().method() === "GET") await held; await r.fallback(); });
     const at = await saveIt(page);
     await page.waitForTimeout(1_500);
     await expect(shareWindow(page), "nothing opens before the page has read the item").toHaveCount(0);
     letGo();
     await expect(shareWindow(page)).toBeVisible(SOON);
-    await page.unroute(/\/api\/memes\/[^/?]+$/);
+    await page.unroute(/\/api\/overhypes\/[^/?]+$/);
     await shareWindow(page).getByRole("button", { name: "Close" }).click();
     await expect(shareWindow(page)).toHaveCount(0);
     for (const again of ["reload", "a later visit"]) {
       if (again === "reload") await page.reload(); else { await page.goto("/"); await page.goto(at); }
-      await expect(id(page, "meme-share")).toBeVisible(SOON);
+      await expect(id(page, "overhype-share")).toBeVisible(SOON);
       await page.waitForTimeout(1_500);
       await expect(shareWindow(page), `${again} opens nothing`).toHaveCount(0);
     }
@@ -91,12 +91,12 @@ test("a public Overhype lands on its page with the share window open once, and o
     // Made private elsewhere before its page has read it: no window.
     await page.goto(photoPage(OTHER_FACT));
     await upload(page, "second.jpg");
-    await page.route(/\/api\/memes\/[^/?]+$/, async (r) => {
-      if (r.request().method() === "GET") sql("UPDATE memes SET is_public = false WHERE id = :id;", { id: finishedOf(email)[0]!.id });
+    await page.route(/\/api\/overhypes\/[^/?]+$/, async (r) => {
+      if (r.request().method() === "GET") sql("UPDATE overhypes SET is_public = false WHERE id = :id;", { id: finishedOf(email)[0]!.id });
       await r.fallback();
     });
     await saveIt(page);
-    await expect(madePublic(page, "meme")).toBeVisible(SOON);
+    await expect(madePublic(page, "overhype")).toBeVisible(SOON);
     await page.waitForTimeout(1_500);
     await expect(shareWindow(page)).toHaveCount(0);
   });
@@ -106,12 +106,12 @@ test("public or private is asked once, in the caption step", async ({ browser })
   const { page } = await onAPhone(browser, "once", { hypium: 1 });
   await readyToDraw(page);
   await obligation("PI-3", async () => {
-    await expect(id(page, "meme-visibility")).toHaveCount(0);
+    await expect(id(page, "overhype-visibility")).toHaveCount(0);
     await draw(page).click();
     await expect(carryOn(page)).toBeVisible({ timeout: 90_000 });
     await carryOn(page).click();
     await expect(save(page)).toBeEnabled(SOON);
-    await expect(id(page, "meme-visibility")).toHaveCount(1);
+    await expect(id(page, "overhype-visibility")).toHaveCount(1);
   });
 });
 
@@ -166,37 +166,37 @@ test("the builder says Overhype and AI Image and never meme, and its help says w
     for (const tip of await id(page, "help-tip").all()) {
       await tip.click();
       await expect(id(page, "help-tip-content").getByRole("button").first()).toBeVisible();
-      await saysNoMeme(page, `${where}, a help tip`);
+      await saysNoOverhype(page, `${where}, a help tip`);
       await page.keyboard.press("Escape");
       await expect(id(page, "help-tip-content")).toHaveCount(0);
     }
-    for (const locked of ["watermark-upgrade", "meme-visibility-private"]) {
+    for (const locked of ["watermark-upgrade", "overhype-visibility-private"]) {
       if (!(await id(page, locked).count())) continue;
       // A locked Private says it is disabled, and still answers a press with its offer.
       await id(page, locked).click({ force: true });
       await expect(page.getByRole("dialog")).toBeVisible();
-      await saysNoMeme(page, `${where}, the ${locked} offer`);
+      await saysNoOverhype(page, `${where}, the ${locked} offer`);
       await page.keyboard.press("Escape");
       await expect(page.getByRole("dialog")).toHaveCount(0);
     }
   };
   await drawn(page, email);
   await obligation("PI-12", async () => {
-    await saysNoMeme(page, "the finished drawing");
+    await saysNoOverhype(page, "the finished drawing");
     await carryOn(page).click();
     await expect(save(page)).toBeEnabled(SOON);
     await expect(page.getByRole("button", { name: /^make my overhype$/i })).toBeVisible();
     await page.getByRole("button", { name: /advanced options/i }).click();
-    await saysNoMeme(page, "the caption step");
+    await saysNoOverhype(page, "the caption step");
     await openEverything("the caption step");
     await page.goto(drawPage(OTHER_FACT));
     await expect(draw(page)).toBeVisible();
-    await saysNoMeme(page, "the drawing step");
+    await saysNoOverhype(page, "the drawing step");
     await expect(page.locator("main")).toContainText("AI Image");
     await openEverything("the drawing step");
     await page.goto(photoPage(OTHER_FACT));
     await expect(save(page)).toBeVisible();
-    await saysNoMeme(page, "the caption step on their own photo");
+    await saysNoOverhype(page, "the caption step on their own photo");
     await page.goto("/help/ai-images");
     await expect(page.locator("main")).toContainText(/new AI Images? (is|are|starts?)( out)? (private|only)/i, SOON);
   });
@@ -237,9 +237,9 @@ test("a friend is drawn only once their permission is ticked, and their Overhype
     await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", /noindex/);
     await turnInto(page).click();
     const at = await saveIt(page);
-    await expect(id(page, "meme-image")).toBeVisible(SOON);
+    await expect(id(page, "overhype-image")).toBeVisible(SOON);
     await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", /noindex/);
-    const answer = await page.request.get(`/api/memes/${at.split("/").pop()}`);
+    const answer = await page.request.get(`/api/overhypes/${at.split("/").pop()}`);
     expect(answer.headers()["x-robots-tag"]).toMatch(/noindex/);
   });
 });
@@ -287,7 +287,7 @@ test("links to an AI Image and to an Overhype open for the same people as ever, 
     const finished = await saveIt(maker.page);
     const opened = async (address: string) => [await opensFor(maker.page, address), await opensFor(stranger.page, address), await opensFor(visitor.page, address)];
     for (const address of [`/i/${image.slug}`, finished]) expect(await opened(address), `${address}, public`).toEqual([true, true, true]);
-    sql("UPDATE user_ai_images SET is_public = false WHERE permalink_slug = :'slug'; UPDATE memes SET is_public = false WHERE id = :id;", { slug: image.slug, id: finishedOf(maker.email)[0]!.id });
+    sql("UPDATE user_ai_images SET is_public = false WHERE permalink_slug = :'slug'; UPDATE overhypes SET is_public = false WHERE id = :id;", { slug: image.slug, id: finishedOf(maker.email)[0]!.id });
     for (const address of [`/i/${image.slug}`, finished]) expect(await opened(address), `${address}, private`).toEqual([true, false, false]);
   });
 });
@@ -338,11 +338,11 @@ test("a private Overhype lands on its page offering to make it public, with no s
   await obligation("MNC-12", async () => {
     await page.goto(photoPage());
     await upload(page);
-    await id(page, "meme-visibility-private").click();
+    await id(page, "overhype-visibility-private").click();
     await saveIt(page);
     expect(finishedOf(email)).toMatchObject([{ isPublic: false }]);
-    await expect(madePublic(page, "meme")).toBeVisible(SOON);
-    await expect(madePublic(page, "meme")).toHaveText(/make it public to share/i);
+    await expect(madePublic(page, "overhype")).toBeVisible(SOON);
+    await expect(madePublic(page, "overhype")).toHaveText(/make it public to share/i);
     await page.waitForTimeout(1_500);
     await expect(shareWindow(page)).toHaveCount(0);
   });
@@ -411,25 +411,25 @@ test("a fact card and the whole fact page never say meme", async ({ browser }) =
   await page.goto("/");
   await expect(id(page, "fact-card-overhype").first()).toBeVisible(SOON);
   await obligation("PI-13", async () => {
-    await saysNoMeme(page, "the list of facts");
+    await saysNoOverhype(page, "the list of facts");
     const mine = page.getByRole("button", { name: /^mine/i });
     const wholePage = async (when: string) => {
       await page.goto(`/facts/${fact}`);
       await expect(id(page, "fact-overhype-me")).toBeVisible(SOON);
       await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
       await expect(mine).toBeVisible(SOON);
-      await saysNoMeme(page, `the fact page ${when}`);
+      await saysNoOverhype(page, `the fact page ${when}`);
       await mine.click();
       await page.waitForTimeout(500);
-      await saysNoMeme(page, `the fact page ${when}, on Mine`);
+      await saysNoOverhype(page, `the fact page ${when}, on Mine`);
     };
     await wholePage("with nothing made yet");
     await page.goto(photoPage(fact));
     await upload(page);
     await saveIt(page);
     await wholePage("with one made");
-    await expect(id(page, "fact-private-meme-hint")).toBeVisible();
-    await expect(id(page, "fact-meme-grid")).toBeVisible();
+    await expect(id(page, "fact-private-overhype-hint")).toBeVisible();
+    await expect(id(page, "fact-overhype-grid")).toBeVisible();
   });
 });
 
@@ -461,7 +461,7 @@ test("nothing to draw, no Hy or a refusal of AI drawing still leaves the member'
       expect(res.status(), `${address}`).toBe(403);
       expect(await res.json()).toMatchObject({ code: "EMAIL_VERIFICATION_REQUIRED" });
     };
-    await heldAt(/^\/api\/memes$/, () => save(unverified.page).click());
+    await heldAt(/^\/api\/overhypes$/, () => save(unverified.page).click());
     await heldAt(/^\/api\/storage\/upload-/, () => upload(unverified.page, "second.jpg"));
     expect(finishedOf(unverified.email)).toHaveLength(0);
     await unverified.page.goto(photoPage());
@@ -499,7 +499,7 @@ test("every way into the builder still arrives with what it carried", async ({ b
     await page.goto(`/facts/${OTHER_FACT}`);
     await page.getByRole("button", { name: /^mine/i }).click();
     await page.locator("main").getByRole("button", { name: /of this$/i }).click();
-    await expect(page).toHaveURL(new RegExp(`/facts/${OTHER_FACT}/(meme|ai-image)`), SOON);
+    await expect(page).toHaveURL(new RegExp(`/facts/${OTHER_FACT}/(overhype|ai-image)`), SOON);
     // Signing in on the way: back to the builder, as addressed.
     const newcomer = await arrivesSignedOut(browser, "signsin", `${drawPage()}?gag=${gags[1]}`, { hypium: 1 });
     await expect(id(newcomer.page, "ai-picture-gag").nth(1)).toHaveAttribute("aria-current", "true", SOON);
@@ -521,7 +521,7 @@ test("the orange button stays in view on the fact, Overhype and AI Image pages, 
       await page.goto(`/facts/${FACT}`);
       await staysOnScreen(page, id(page, "fact-overhype-me"), `the fact page on a ${screen}`);
       await page.goto(finished);
-      await staysOnScreen(page, id(page, "meme-share"), `the Overhype page on a ${screen}`);
+      await staysOnScreen(page, id(page, "overhype-share"), `the Overhype page on a ${screen}`);
       await page.goto(`/i/${image.slug}`);
       await staysOnScreen(page, turnInto(page), `the AI Image page on a ${screen}`);
     }
@@ -579,7 +579,7 @@ test("an AI Image an Overhype was made from leaves the maker's public page, its 
   const finished = await saveIt(page);
   await obligation("PI-10", async () => {
     const otherOnly = { count: 1, reactions: 5, listed: [other.slug], searched: [other.slug] };
-    const madePrivate = () => id(page, "meme-visibility-private").click();
+    const madePrivate = () => id(page, "overhype-visibility-private").click();
     expect(await found(), "once an Overhype was made from one").toEqual(otherOnly);
     await visitor.page.goto(`/@${handle}`);
     await expect(visitor.page.locator(`a[href="${finished}"]`).first()).toBeVisible(SOON);
@@ -594,12 +594,12 @@ test("an AI Image an Overhype was made from leaves the maker's public page, its 
     expect(await found(), "with that Overhype private").toEqual(otherOnly);
     const row = finishedOf(email)[0]!.id;
     await page.reload();
-    await id(page, "meme-delete").click();
+    await id(page, "overhype-delete").click();
     await page.getByRole("dialog").or(page.getByRole("alertdialog")).getByRole("button", { name: /delete/i }).click();
     await expect.poll(() => finishedOf(email).length, SOON).toBe(0);
     expect(await found(), "with that Overhype deleted").toEqual(otherOnly);
     // A deleted Overhype's row is erased once it can no longer be restored, and its recipe goes with it.
-    expect(sql("WITH erased AS (DELETE FROM memes WHERE id = :id RETURNING id) SELECT count(*) FROM erased;", { id: row })).toBe("1");
+    expect(sql("WITH erased AS (DELETE FROM overhypes WHERE id = :id RETURNING id) SELECT count(*) FROM erased;", { id: row })).toBe("1");
     expect(await found(), "with that Overhype erased").toEqual(otherOnly);
     await inLibrary(page, `/i/${image.slug}`);
     // Used for the first time by an Overhype that is private from the start.
@@ -624,21 +624,21 @@ test("the Overhype and AI Image pages, their share windows and their help never 
   // Its share window opens once by itself; a reload before that would open it over the page read below.
   await expect(shareWindow(page)).toBeVisible(SOON);
   await obligation("PI-14", async () => {
-    for (const [address, noun, kind] of [[finished, "Overhype", "meme"], [`/i/${image.slug}`, "AI Image", "ai-image"]] as const) {
+    for (const [address, noun, kind] of [[finished, "Overhype", "overhype"], [`/i/${image.slug}`, "AI Image", "ai-image"]] as const) {
       await page.goto(address);
       await expect(id(page, `${kind}-image`)).toBeVisible(SOON);
       await expect(id(page, `${kind}-owner`)).toBeVisible();
-      await saysNoMeme(page, `the ${noun} page`);
+      await saysNoOverhype(page, `the ${noun} page`);
       for (const tip of await id(page, "help-tip").all()) {
         await tip.click();
         await expect(id(page, "help-tip-content").getByRole("button").first()).toBeVisible();
-        await saysNoMeme(page, `the ${noun} page's help`);
+        await saysNoOverhype(page, `the ${noun} page's help`);
         await page.keyboard.press("Escape");
         await expect(id(page, "help-tip-content")).toHaveCount(0);
       }
       await id(page, `${kind}-share`).click();
       await expect(shareWindow(page).getByRole("heading", { name: new RegExp(`^share this ${noun}$`, "i") })).toBeVisible(SOON);
-      await saysNoMeme(page, `the ${noun}'s share window`);
+      await saysNoOverhype(page, `the ${noun}'s share window`);
     }
   });
 });
@@ -653,7 +653,7 @@ test("a visitor and a signed-out reader are offered Make your own, then Share, a
   const stranger = await onAPhone(browser, "reader");
   const visitor = await newBrowser(browser);
   await obligation("MNC-10", async () => {
-    for (const [address, kind] of [[finished, "meme"], [`/i/${image.slug}`, "ai-image"]] as const) {
+    for (const [address, kind] of [[finished, "overhype"], [`/i/${image.slug}`, "ai-image"]] as const) {
       for (const { page } of [stranger, visitor]) {
         await page.goto(address);
         const make = page.locator("main").getByRole("link", { name: /make your own/i });
@@ -663,7 +663,7 @@ test("a visitor and a signed-out reader are offered Make your own, then Share, a
         await expect(turnInto(page).or(id(page, `${kind}-owner`))).toHaveCount(0);
         await expect(id(page, `${kind}-sign-up`)).toHaveCount(page === visitor.page ? 1 : 0);
         await make.click();
-        await expect(page).toHaveURL(page === visitor.page ? /\/signup/ : /\/facts\/\d+\/(ai-image|meme)/, SOON);
+        await expect(page).toHaveURL(page === visitor.page ? /\/signup/ : /\/facts\/\d+\/(ai-image|overhype)/, SOON);
       }
     }
     sql("UPDATE user_ai_images SET is_public = false WHERE permalink_slug = :'slug';", { slug: image.slug });

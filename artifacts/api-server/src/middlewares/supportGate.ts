@@ -29,7 +29,7 @@ export const SUPPORT_ALLOW_LIST: readonly RouteKey[] = [
   "GET /entitlements/version",
   // Their Library, pictures, credits and activity.
   "GET /users/me/ai-images",
-  "GET /users/me/memes",
+  "GET /users/me/overhypes",
   "GET /users/me/uploads",
   "GET /users/me/liked",
   "GET /users/me/submissions",
@@ -42,7 +42,7 @@ export const SUPPORT_ALLOW_LIST: readonly RouteKey[] = [
   // The member's own AI pictures (their AI Images and reference backgrounds),
   // fetched by the Library with the credential; an ownership-checked read
   // (PR #1671 round 2).
-  "GET /memes/ai-user/image",
+  "GET /overhypes/ai-user/image",
   "GET /me/credits",
   "GET /activity-feed",
   // Their membership and billing, as they see it.
@@ -59,10 +59,10 @@ export const SUPPORT_ALLOW_LIST: readonly RouteKey[] = [
   "GET /facts/opening-tab",
   "GET /facts/:factId",
   "GET /facts/:factId/comments",
-  "GET /facts/:factId/memes",
+  "GET /facts/:factId/overhypes",
   "GET /facts/:factId/related",
   "GET /look-styles",
-  "GET /memes/:slug",
+  "GET /overhypes/:slug",
   "GET /ai-images/:slug",
   "GET /creators/:handle",
   "GET /creators/:handle/:kind",

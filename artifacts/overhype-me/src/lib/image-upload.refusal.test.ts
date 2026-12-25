@@ -30,15 +30,15 @@ describe("uploadUserImage's refusals", () => {
     [{ error: "photo_confirmation_required", message: "server words" }, "Confirm this photo before using it."],
   ])("words a coded refusal from the table, never the code or the server's text: %o", async (body, words) => {
     refuse(403, body);
-    expect(await wordsFor({ kind: "meme", purpose: "friend", preprocess: "none" })).toBe(words);
+    expect(await wordsFor({ kind: "overhype", purpose: "friend", preprocess: "none" })).toBe(words);
   });
 
   it("uses a refusal's member-facing text, never its error, and a plain line when it carries nothing", async () => {
     refuse(413, { error: "File too large. Maximum upload size is 15MB.", memberMessage: "File too large. Maximum upload size is 15MB." });
-    expect(await wordsFor({ kind: "meme", preprocess: "none" })).toBe("File too large. Maximum upload size is 15MB.");
+    expect(await wordsFor({ kind: "overhype", preprocess: "none" })).toBe("File too large. Maximum upload size is 15MB.");
     refuse(422, { error: "Upload failed for a developer reason" });
-    expect(await wordsFor({ kind: "meme", preprocess: "none" })).toBe(PHOTO_UPLOAD_FAILED);
+    expect(await wordsFor({ kind: "overhype", preprocess: "none" })).toBe(PHOTO_UPLOAD_FAILED);
     refuse(500, {});
-    expect(await wordsFor({ kind: "meme", preprocess: "none" })).not.toMatch(/500|Upload failed/);
+    expect(await wordsFor({ kind: "overhype", preprocess: "none" })).not.toMatch(/500|Upload failed/);
   });
 });

@@ -41,14 +41,14 @@ const COUNTER_NOTICE_FAILED = {
 
 interface Context {
   reference: string;
-  kind: "meme" | "ai_image" | "photo" | "fact" | "comment";
+  kind: "overhype" | "ai_image" | "photo" | "fact" | "comment";
   removedOn: string | null;
   what: string | null;
   work: string | null;
   open: boolean;
 }
 
-const NOUN = { meme: "meme", ai_image: "AI Image", photo: "photo", fact: "fact", comment: "comment" } as const;
+const NOUN = { overhype: "Overhype", ai_image: "AI Image", photo: "photo", fact: "fact", comment: "comment" } as const;
 
 /** The counter-notice's statements, in the published Copyright Policy's words (docs/legal/copyright.md). */
 export const COUNTER_MISTAKE = "Under penalty of perjury, I have a good-faith belief that the material was removed as a result of mistake or misidentification.";

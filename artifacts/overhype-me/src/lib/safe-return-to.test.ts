@@ -12,7 +12,7 @@ describe("getSafeReturnTo", () => {
   });
 
   it("preserves query and hash on an otherwise safe path", () => {
-    expect(getSafeReturnTo("/facts/123?tab=memes")).toBe("/facts/123?tab=memes");
+    expect(getSafeReturnTo("/facts/123?tab=overhypes")).toBe("/facts/123?tab=overhypes");
     expect(getSafeReturnTo("/facts/123#comments")).toBe("/facts/123#comments");
     expect(getSafeReturnTo("/f?a=1#b")).toBe("/f?a=1#b");
   });
@@ -105,8 +105,8 @@ describe("getSafeReturnTo", () => {
 // Q6 (Issue #1132): every sign-in returns to the page you were on.
 describe("loginHrefFrom", () => {
   it("carries the page, query included, as Login's `from`", () => {
-    expect(loginHrefFrom("/m/abc123")).toBe("/login?from=%2Fm%2Fabc123");
-    expect(loginHrefFrom("/facts/9?tab=memes")).toBe("/login?from=%2Ffacts%2F9%3Ftab%3Dmemes");
+    expect(loginHrefFrom("/o/abc123")).toBe("/login?from=%2Fo%2Fabc123");
+    expect(loginHrefFrom("/facts/9?tab=overhypes")).toBe("/login?from=%2Ffacts%2F9%3Ftab%3Doverhypes");
     expect(loginHrefFrom("/account/deletion")).toBe("/login?from=%2Faccount%2Fdeletion");
   });
 
@@ -123,7 +123,7 @@ describe("loginHrefFrom", () => {
 // Issue #1541 (Q7: 1): the same page opened on Create account.
 describe("signupHrefFrom", () => {
   it("sanitizes exactly as the sign-in link does, on /signup", () => {
-    expect(signupHrefFrom("/facts/7/meme")).toBe("/signup?from=%2Ffacts%2F7%2Fmeme");
+    expect(signupHrefFrom("/facts/7/overhype")).toBe("/signup?from=%2Ffacts%2F7%2Foverhype");
     expect(signupHrefFrom("/")).toBe("/signup");
     for (const p of ["/login", "/signup?from=%2Fx", "/onboard", "//evil.com", "https://evil.com/x"]) {
       expect(signupHrefFrom(p)).toBe("/signup");
@@ -132,18 +132,18 @@ describe("signupHrefFrom", () => {
 });
 
 describe("accountHrefFrom — the side for a caller that doesn't know (Issue #1541)", () => {
-  const at = "/m/abc";
+  const at = "/o/abc";
   it("opens Create account when the visit began on something shared, even on a device that signed in before", () => {
-    expect(accountHrefFrom(at, { sharedArrival: true, signedInBefore: true })).toBe("/signup?from=%2Fm%2Fabc");
-    expect(accountHrefFrom(at, { sharedArrival: true, signedInBefore: false })).toBe("/signup?from=%2Fm%2Fabc");
+    expect(accountHrefFrom(at, { sharedArrival: true, signedInBefore: true })).toBe("/signup?from=%2Fo%2Fabc");
+    expect(accountHrefFrom(at, { sharedArrival: true, signedInBefore: false })).toBe("/signup?from=%2Fo%2Fabc");
   });
   it("otherwise opens Sign in on a device that signed in before, and Create account on one that never did", () => {
-    expect(accountHrefFrom(at, { sharedArrival: false, signedInBefore: true })).toBe("/login?from=%2Fm%2Fabc");
-    expect(accountHrefFrom(at, { sharedArrival: false, signedInBefore: false })).toBe("/signup?from=%2Fm%2Fabc");
+    expect(accountHrefFrom(at, { sharedArrival: false, signedInBefore: true })).toBe("/login?from=%2Fo%2Fabc");
+    expect(accountHrefFrom(at, { sharedArrival: false, signedInBefore: false })).toBe("/signup?from=%2Fo%2Fabc");
   });
   it("leaves the explicit links alone: device history never moves them", () => {
-    expect(loginHrefFrom(at)).toBe("/login?from=%2Fm%2Fabc");
-    expect(signupHrefFrom(at)).toBe("/signup?from=%2Fm%2Fabc");
+    expect(loginHrefFrom(at)).toBe("/login?from=%2Fo%2Fabc");
+    expect(signupHrefFrom(at)).toBe("/signup?from=%2Fo%2Fabc");
   });
 });
 

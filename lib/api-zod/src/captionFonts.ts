@@ -1,7 +1,7 @@
 /**
  * The caption fonts (names-and-fonts plan, David 2026-11-03): one list the
  * picker, the browser preview, request validation and the server renderer all
- * read, so a meme saved in a face is drawn in exactly the face its preview
+ * read, so an Overhype saved in a face is drawn in exactly the face its preview
  * showed. Each face is shipped twice from the same file: in the server's
  * `assets/fonts/` (registered with the canvas) and in the web app's
  * `public/fonts/caption/` (loaded with `@font-face`), both under the
@@ -14,12 +14,12 @@
  * Every face draws every letter the name rule admits, in both cases; the rule's
  * letters are derived from these files (`artifacts/api-server/scripts/derive-name-letters.ts`).
  *
- * @purpose The shared list of caption fonts — id, label, internal family, file and fixed weight — read by the meme builder's pickers and preview, the render request schema and the server renderer.
- * @subsystem meme-studio
+ * @purpose The shared list of caption fonts — id, label, internal family, file and fixed weight — read by the Overhype builder's pickers and preview, the render request schema and the server renderer.
+ * @subsystem Overhype-studio
  */
 
 export interface CaptionFont {
-  /** Stable id carried in `textOptions.fontFamily` for new memes. */
+  /** Stable id carried in `textOptions.fontFamily` for new Overhypes. */
   readonly id: string;
   /** What the picker shows. */
   readonly label: string;
@@ -51,7 +51,7 @@ export type CaptionFontId = (typeof CAPTION_FONTS)[number]["id"];
 
 export const CAPTION_FONT_IDS = CAPTION_FONTS.map((f) => f.id) as [CaptionFontId, ...CaptionFontId[]];
 
-/** New memes start in Anton, the face every meme has used so far. */
+/** New Overhypes start in Anton, the face every Overhype has used so far. */
 export const DEFAULT_CAPTION_FONT_ID: CaptionFontId = "block";
 
 export function isCaptionFontId(value: unknown): value is CaptionFontId {

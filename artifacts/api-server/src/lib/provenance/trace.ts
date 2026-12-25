@@ -1,5 +1,5 @@
 /**
- * @purpose The trace behind the admin "Trace an image" screen (plan PLAN_IMAGE_TRACING.md, Product Intent): from an id, a link or a picture file to every matching provenance record, with its generation request, the record of the picture it was made from, and whether the meme, the stored picture and the account still exist — reading what it shows only from records — a live row is used only to find a record or to say a pre-tracing picture has none, never to fill a gap. It says which lookup matched, and what it tried when nothing did.
+ * @purpose The trace behind the admin "Trace an image" screen (plan PLAN_IMAGE_TRACING.md, Product Intent): from an id, a link or a picture file to every matching provenance record, with its generation request, the record of the picture it was made from, and whether the Overhype, the stored picture and the account still exist — reading what it shows only from records — a live row is used only to find a record or to say a pre-tracing picture has none, never to fill a gap. It says which lookup matched, and what it tried when nothing did.
  */
 import { createHash } from "node:crypto";
 import { asc, eq, inArray, sql } from "drizzle-orm";
@@ -7,7 +7,7 @@ import {
   db,
   imageProvenanceTable,
   imageGenerationRequestsTable,
-  memesTable,
+  overhypesTable,
   usersTable,
   imagePromptAttemptsTable,
   type ImageProvenance,
@@ -36,7 +36,7 @@ export interface TracedRecord {
    * picture was drawn by the engine its render was routed to.
    */
   engineFallback: { record: EngineFallbackRecord; refusedRequest: ImageGenerationRequest | null } | null;
-  stillExists: { account: boolean | null; meme: boolean | null };
+  stillExists: { account: boolean | null; overhype: boolean | null };
 }
 
 export interface TraceResult {
@@ -68,10 +68,10 @@ export interface UnfinishedAttempt {
   requests: ImageGenerationRequest[];
 }
 
-/** What a pasted string can be: a record id, a meme slug, or a stored object path. */
+/** What a pasted string can be: a record id, an Overhype slug, or a stored object path. */
 type ParsedTraceInput =
   | { kind: "id"; id: number }
-  | { kind: "meme"; slug: string }
+  | { kind: "overhype"; slug: string }
   | { kind: "object"; objectPath: string }
   | { kind: "provenanceImage"; id: number }
   | { kind: "attempt"; attemptId: number }
@@ -99,7 +99,7 @@ export function parseTraceInput(raw: string): ParsedTraceInput {
   let m: RegExpExecArray | null;
   // The links the admin and member screens actually show for a recorded
   // picture, each resolved to the picture it serves (Codex, PR #911).
-  if (path === "/api/memes/ai-user/image") {
+  if (path === "/api/overhypes/ai-user/image") {
     const storagePath = url.searchParams.get("storagePath") ?? "";
     return /^\/objects\/.+/.test(storagePath) ? { kind: "object", objectPath: storagePath } : { kind: "unrecognised" };
   }
@@ -107,8 +107,8 @@ export function parseTraceInput(raw: string): ParsedTraceInput {
   if ((m = /^\/api\/admin\/comparison\/panels\/(\d+)\/images\/([0-9a-f]{16})$/.exec(path))) return { kind: "comparisonImage", panelId: Number(m[1]), token: m[2]! };
   if ((m = /^\/api\/admin\/eval\/attempts\/(\d+)\/image$/.exec(path))) return { kind: "attempt", attemptId: Number(m[1]) };
   if ((m = /^\/api\/admin\/provenance\/images\/(\d{1,16})$/.exec(path))) return { kind: "provenanceImage", id: Number(m[1]) };
-  if ((m = new RegExp(`^(?:/api)?/(?:og/)?m/(${SLUG})/?$`).exec(path))) return { kind: "meme", slug: m[1]! };
-  if ((m = new RegExp(`^/api/memes/(${SLUG})/image$`).exec(path))) return { kind: "meme", slug: m[1]! };
+  if ((m = new RegExp(`^(?:/api)?/(?:og/)?o/(${SLUG})/?$`).exec(path))) return { kind: "overhype", slug: m[1]! };
+  if ((m = new RegExp(`^/api/overhypes/(${SLUG})/image$`).exec(path))) return { kind: "overhype", slug: m[1]! };
   if ((m = /^(?:\/api\/storage)?\/(?:public-)?objects\/(.+)$/.exec(path))) return { kind: "object", objectPath: `/objects/${m[1]}` };
   return { kind: "unrecognised" };
 }
@@ -118,7 +118,7 @@ export function preTracingNote(objectPath: string): string | null {
   if (/^\/objects\/ai-backgrounds\//.test(objectPath)) {
     return "Legacy path, settings not recorded: an AI background from the old FLUX backfill, made before image tracing.";
   }
-  if (/^\/objects\/(ai-bg-v2|comparison|uploads|memes)\//.test(objectPath)) {
+  if (/^\/objects\/(ai-bg-v2|comparison|uploads|overhypes)\//.test(objectPath)) {
     return "This picture was stored before image tracing began, so it has no provenance record.";
   }
   return null;
@@ -138,17 +138,17 @@ async function expand(records: ImageProvenance[]): Promise<TracedRecord[]> {
   ].filter((v): v is number => v != null))];
   const sourceIds = [...new Set(records.map((r) => r.sourceProvenanceId).filter((v): v is number => v != null))];
   const userIds = [...new Set(records.map((r) => r.actorUserId).filter((v): v is string => !!v))];
-  const slugs = [...new Set(records.map((r) => r.memeSlug).filter((v): v is string => !!v))];
-  const [requests, sources, users, memes] = await Promise.all([
+  const slugs = [...new Set(records.map((r) => r.overhypeSlug).filter((v): v is string => !!v))];
+  const [requests, sources, users, overhypes] = await Promise.all([
     requestIds.length ? db.select().from(imageGenerationRequestsTable).where(inArray(imageGenerationRequestsTable.id, requestIds)) : [],
     sourceIds.length ? db.select().from(imageProvenanceTable).where(inArray(imageProvenanceTable.id, sourceIds)) : [],
     userIds.length ? db.select({ id: usersTable.id }).from(usersTable).where(inArray(usersTable.id, userIds)) : [],
-    slugs.length ? db.select({ slug: memesTable.permalinkSlug }).from(memesTable).where(inArray(memesTable.permalinkSlug, slugs)) : [],
+    slugs.length ? db.select({ slug: overhypesTable.permalinkSlug }).from(overhypesTable).where(inArray(overhypesTable.permalinkSlug, slugs)) : [],
   ]);
   const reqById = new Map(requests.map((r) => [r.id, r]));
   const srcById = new Map(sources.map((r) => [r.id, r]));
   const liveUsers = new Set(users.map((u) => u.id));
-  const liveMemes = new Set(memes.map((m) => m.slug));
+  const liveOverhypes = new Set(overhypes.map((m) => m.slug));
   return records.map((record, i) => ({
     record,
     generationRequest: record.generationRequestId != null ? reqById.get(record.generationRequestId) ?? null : null,
@@ -159,7 +159,7 @@ async function expand(records: ImageProvenance[]): Promise<TracedRecord[]> {
     } : null,
     stillExists: {
       account: record.actorUserId ? liveUsers.has(record.actorUserId) : null,
-      meme: record.memeSlug ? liveMemes.has(record.memeSlug) : null,
+      overhype: record.overhypeSlug ? liveOverhypes.has(record.overhypeSlug) : null,
     },
   }));
 }
@@ -175,10 +175,10 @@ export async function traceIdOrLink(raw: string): Promise<TraceResult> {
     tried.push(`record id ${parsed.id}: ${rows.length ? "found" : "no record"}`);
     return { method: rows.length ? "id" : null, matches: await expand(rows), tried, note: null };
   }
-  if (parsed.kind === "meme") {
-    const rows = (await db.select().from(imageProvenanceTable).where(eq(imageProvenanceTable.memeSlug, parsed.slug))).sort(NEWEST_FIRST);
+  if (parsed.kind === "overhype") {
+    const rows = (await db.select().from(imageProvenanceTable).where(eq(imageProvenanceTable.overhypeSlug, parsed.slug))).sort(NEWEST_FIRST);
     tried.push(`meme link ${parsed.slug}: ${rows.length} record${rows.length === 1 ? "" : "s"}`);
-    const note = rows.length === 0 && (await db.select({ id: memesTable.id }).from(memesTable).where(eq(memesTable.permalinkSlug, parsed.slug)).limit(1)).length > 0
+    const note = rows.length === 0 && (await db.select({ id: overhypesTable.id }).from(overhypesTable).where(eq(overhypesTable.permalinkSlug, parsed.slug)).limit(1)).length > 0
       ? "This meme was made before image tracing began, so it has no provenance record."
       : null;
     return { method: rows.length ? "link" : null, matches: await expand(rows), tried, note };
@@ -270,7 +270,7 @@ export async function traceImageFile(file: Buffer): Promise<TraceResult> {
   }
 
   // The hash lookup and the watermark reading are independent; the reading is the slow one.
-  // A member's meme photo is stored with its embedded data cut out (#1744),
+  // A member's Overhype photo is stored with its embedded data cut out (#1744),
   // so the photo as they sent it is also looked up as it would be stored.
   const hashes = [...new Set([file, embeddedDataCutOut(file)].filter((b): b is Buffer => b !== null)
     .map((b) => createHash("sha256").update(b).digest("hex")))];
@@ -297,7 +297,7 @@ export async function traceImageFile(file: Buffer): Promise<TraceResult> {
   return { method, matches: await expand([...found.values()].sort(NEWEST_FIRST)), tried, note: null };
 }
 
-/** The file as a meme upload would store it, or null when it is not a JPEG that can be walked. */
+/** The file as an Overhype upload would store it, or null when it is not a JPEG that can be walked. */
 function embeddedDataCutOut(file: Buffer): Buffer | null {
   try {
     return stripJpegEmbeddedData(file);

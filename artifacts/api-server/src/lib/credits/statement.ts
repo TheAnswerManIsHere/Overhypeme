@@ -44,7 +44,7 @@ import {
   queryWords,
 } from "@workspace/api-zod";
 import type { Executor } from "../visualConceptOwner";
-import { aiImageOpenableByOwner } from "../memeVisibility";
+import { aiImageOpenableByOwner } from "../overhypeVisibility";
 import { MEMBER_PICTURE_IMAGE_TYPE } from "../memberPictures/settlement";
 import { resolveCreditMode, visibleInMode } from "./mode";
 import { creditLineFacts } from "./lineFacts";

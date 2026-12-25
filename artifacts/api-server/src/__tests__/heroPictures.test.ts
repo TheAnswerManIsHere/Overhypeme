@@ -116,7 +116,7 @@ async function wrappedConnections(): Promise<number> {
   return own;
 }
 
-const urlOf = (storagePath: string) => `/api/memes/ai-user/image?storagePath=${encodeURIComponent(storagePath)}`;
+const urlOf = (storagePath: string) => `/api/overhypes/ai-user/image?storagePath=${encodeURIComponent(storagePath)}`;
 const ME: Subject = { kind: "me", name: "Member", pronouns: "they/them" };
 const FRIEND: Subject = { kind: "someone", name: "Sam", pronouns: "he/him" };
 const PET: Subject = { kind: "pet", name: "Rex", pronouns: null };
