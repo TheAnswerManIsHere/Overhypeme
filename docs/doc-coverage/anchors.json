@@ -911,20 +911,30 @@
     {
       "doc": "help/making-overhypes.md",
       "section": "How do I use my own photo?",
-      "text": "My own photo",
+      "text": "Make an Overhype on your own photo, free",
       "kind": "name",
-      "screen": "/facts/:id/overhype",
-      "render": "artifacts/overhype-me/src/components/making/PictureSource.tsx",
+      "screen": "/facts/:id/ai-image",
+      "render": "artifacts/overhype-me/src/components/ai-picture/OwnPhotoWay.tsx",
       "channel": "text",
       "count": 1
     },
     {
       "doc": "help/making-overhypes.md",
       "section": "How do I use my own photo?",
-      "text": "AI Image",
+      "text": "Make your own",
       "kind": "name",
-      "screen": "/facts/:id/overhype",
-      "render": "artifacts/overhype-me/src/components/making/PictureSource.tsx",
+      "screen": "/o/:slug",
+      "render": "artifacts/overhype-me/src/components/loop/MakeYourOwnButton.tsx",
+      "channel": "text",
+      "count": 1
+    },
+    {
+      "doc": "help/making-overhypes.md",
+      "section": "How do I use my own photo?",
+      "text": "Continue your unfinished photo Overhype",
+      "kind": "name",
+      "screen": "/facts/:id/ai-image",
+      "render": "artifacts/overhype-me/src/components/ai-picture/OwnPhotoWay.tsx",
       "channel": "text",
       "count": 1
     },
@@ -1234,7 +1244,7 @@
     {
       "doc": "help/ai-images.md",
       "section": "How do I make an Overhype?",
-      "text": "Fact Visual Interpretations",
+      "text": "Fact Visualizations",
       "kind": "name",
       "screen": "/facts/:id/ai-image",
       "render": "artifacts/overhype-me/src/components/ai-picture/GagOptions.tsx",
@@ -1359,6 +1369,27 @@
       "kind": "name",
       "screen": "/facts/:id/ai-image",
       "render": "artifacts/overhype-me/src/components/ai-picture/AiPictureFlow.tsx",
+      "channel": "text",
+      "count": 1
+    },
+    {
+      "doc": "help/ai-images.md",
+      "section": "How do I make an Overhype?",
+      "text": "Make it",
+      "occurrence": 3,
+      "kind": "name",
+      "screen": "/facts/:id/ai-image",
+      "render": "artifacts/overhype-me/src/components/ai-picture/AiPictureFlow.tsx",
+      "channel": "text",
+      "count": 1
+    },
+    {
+      "doc": "help/ai-images.md",
+      "section": "How do I make an Overhype?",
+      "text": "Make an Overhype on your own photo, free",
+      "kind": "name",
+      "screen": "/facts/:id/ai-image",
+      "render": "artifacts/overhype-me/src/components/ai-picture/OwnPhotoWay.tsx",
       "channel": "text",
       "count": 1
     },

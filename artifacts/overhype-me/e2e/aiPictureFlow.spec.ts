@@ -36,10 +36,10 @@ test("fact page → Overhype me → Continue: the builder opens on the picture j
   await expect(page.getByRole("heading", { name: "Overhype Me" })).toBeVisible();
   await expect(page.getByText(/back to your (meme|overhype)/i)).toHaveCount(0);
 
-  // The photo's stored check: a pet. No person-or-pet question; one gag, so no interpretations to pick.
+  // The photo's stored check: a pet. No person-or-pet question; one gag, with no example yet, so its card shows its words, already picked.
   await expect(page.getByText("Pet detected! So cute - Now tell us their name so we can Overhype them.")).toBeVisible();
   await expect(page.getByText(/who's in the picture/i)).toHaveCount(0);
-  await expect(page.getByText("Fact Visual Interpretations")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Visualization 1" })).toHaveAttribute("aria-pressed", "true");
   await expect(page.getByTestId("ai-picture-fact")).toHaveText("Your pet out-lifted the forklift.");
   await page.getByTestId("ai-picture-pet-name").fill("Rex");
   await expect(page.getByTestId("ai-picture-image-name")).toHaveCount(0);
@@ -59,7 +59,7 @@ test("fact page → Overhype me → Continue: the builder opens on the picture j
   await expect(page.getByRole("button", { name: "Make my Overhype" })).toBeVisible();
   // The picture settled its shape and name, so the screen asks for neither: it is about the words.
   await expect(page.getByRole("heading", { name: "Adjust the text" })).toBeVisible();
-  for (const settled of ["overhype-layout", "picture-source-ai", "caption-who-me"]) await expect(page.getByTestId(settled)).toHaveCount(0);
+  for (const settled of ["overhype-layout", "caption-who-me"]) await expect(page.getByTestId(settled)).toHaveCount(0);
   await expect.poll(async () => (await keptOverhype(page, `${FACT_ID}@77`))["source"]).toMatchObject({ kind: "ai-picture", aiImageId: 77 });
   expect(await keptOverhype(page, `${FACT_ID}@77`)).toMatchObject({ aspectRatio: "square" });
   expect(await keptOverhype(page, FACT_ID), "nothing among the fact's photo work").toEqual({});
@@ -133,17 +133,15 @@ for (const [size, viewport] of [["a phone", { width: 390, height: 844 }], ["a co
   });
 }
 
-test("a fresh Overhype on your own photo starts on Horizontal, and choosing AI Image opens the drawing page", async ({ page }) => {
+test("a fresh Overhype on your own photo starts on Horizontal, with the photo first and nothing about AI", async ({ page }) => {
   await signedIn(page, "paid");
   await stubPublicFacts(page, { facts: [factDetail({ id: FACT_ID, text: FACT_TEXT, canDrawAiImage: true })] });
   await stubAiImages(page);
   await page.goto(`/facts/${FACT_ID}/overhype`);
-  await expect(page.getByTestId("picture-source-photo")).toHaveAttribute("aria-checked", "true");
+  await expect(page.getByRole("button", { name: "Upload new" })).toBeVisible();
   // A fresh Overhype starts on Horizontal (plan PLAN_LAYOUT_STEP.md, T-4).
   await expect(page.getByTestId("aspect-landscape")).toHaveAttribute("aria-checked", "true");
-  await page.getByTestId("picture-source-ai").click();
-  await expect(page).toHaveURL(new RegExp(`/facts/${FACT_ID}/ai-image$`));
-  await expect(page.getByTestId("picture-source-ai")).toHaveAttribute("aria-checked", "true");
+  await expect(page.getByRole("radio", { name: /AI Image/ })).toHaveCount(0);
 });
 
 test("a signed-out visitor's Overhype me goes straight to Create account (Issue #1731, version 3); every fact's page shows Overhype me, and a fact with nothing to draw offers your own photo instead (#1350)", async ({ page }) => {
@@ -191,7 +189,7 @@ test("a signed-out visitor sees the fact page's hero card with its picture, no s
   await expect(page.getByTestId("fact-overhype-me")).toBeVisible();
 });
 
-test("Fact Visual Interpretations show each example image whole, whatever its shape (#1351)", async ({ page }) => {
+test("Fact Visualizations show each example image whole, whatever its shape (#1351)", async ({ page }) => {
   await signedIn(page, "paid");
   await stubPublicFacts(page, { facts: [factDetail({ id: FACT_ID, text: FACT_TEXT, canDrawAiImage: true })] });
   await stubAiImages(page);
@@ -208,7 +206,7 @@ test("Fact Visual Interpretations show each example image whole, whatever its sh
   }));
 
   await page.goto(`/facts/${FACT_ID}/ai-image`);
-  await expect(page.getByText("Fact Visual Interpretations")).toBeVisible();
+  await expect(page.getByText("Fact Visualizations")).toBeVisible();
   const images = page.getByTestId("ai-picture-gag").locator("img");
   await expect(images).toHaveCount(2);
   for (const img of await images.all()) {

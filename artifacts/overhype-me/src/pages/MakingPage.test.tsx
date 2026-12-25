@@ -24,14 +24,14 @@ vi.mock("@/hooks/use-fact-address", () => ({
   useFactAddress: () => ({ sub, addressOk: true, factId: 42, fact: { id: 42, text: "{NAME} waits.", canDrawAiImage }, factLoading: false, factError: null, refetchFact: vi.fn() }),
 }));
 vi.mock("@/components/layout/Layout", () => ({ Layout: ({ children }: { children: React.ReactNode }) => <>{children}</> }));
-type Props = { picture?: object; onDraw: () => void; drawable: boolean; onPictureGone?: () => void; onSignedOut: () => void };
+type Props = { picture?: object; drawable: boolean; onPictureGone?: () => void; onSignedOut: () => void };
 const { wizard } = vi.hoisted(() => ({ wizard: { props: null as unknown, mounts: 0 } }));
 vi.mock("@/components/overhype-builder/wizard", async () => {
   const { useEffect } = await import("react");
   return { OverhypeBuilderWizard: (props: Props) => { wizard.props = props; useEffect(() => { wizard.mounts++; }, []); return <div data-testid="wizard" />; } };
 });
 vi.mock("@/components/ai-picture/AiPictureFlow", () => ({
-  AiPictureFlow: ({ onFinished, onMakeOverhype }: { onFinished: (slug: string) => void; onMakeOverhype: () => void }) => <><button onClick={() => onFinished("rex01")}>finish</button><button onClick={onMakeOverhype}>own photo</button></>,
+  AiPictureFlow: ({ onFinished, onMakeOverhype }: { onFinished: (slug: string) => void; onMakeOverhype: () => void }) => <><button onClick={() => onFinished("rex01")}>finish</button><button onClick={() => onMakeOverhype()}>own photo</button></>,
 }));
 
 const mine = { slug: "rex01", factId: 42, isOwner: true, aiImageId: 7, imageUrl: "/pic/7", aspectRatio: "portrait", drawnAs: { name: "Rex", pronouns: "he/him" }, isPublic: false, factOff: null };
@@ -116,19 +116,12 @@ describe("the caption step opened on an AI Image", () => {
   });
 });
 
-describe("the picture's two sources", () => {
-  it("choosing the other one replaces the page, so Back leaves the builder", async () => {
+describe("the drawing form and the photo builder", () => {
+  it("the own-photo way adds a page, so Back returns to the form", async () => {
     sub = "ai-image";
     const drawing = open("/facts/42/ai-image");
     fireEvent.click(await screen.findByText("own photo"));
-    expect(drawing.history).toEqual(["/facts/42/overhype"]);
-    cleanup();
-    sub = "overhype";
-    const photo = open("/facts/42/overhype");
-    await screen.findByTestId("wizard");
-    expect(props().drawable).toBe(true);
-    act(() => props().onDraw());
-    expect(photo.history).toEqual(["/facts/42/ai-image"]);
+    expect(drawing.history).toEqual(["/facts/42/ai-image", "/facts/42/overhype"]);
   });
 
   it("a member starts on their own photo when AI has nothing to draw", async () => {

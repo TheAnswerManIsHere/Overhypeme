@@ -5,19 +5,21 @@ An AI Image is a picture of a fact that AI draws from a photo, starring you, a f
 
 ## How do I make an Overhype?
 
-Open a fact and tap **Overhype me**. It starts on an AI Image, with an example of the fact; for a free one made from your own photo, see [Making Overhypes](https://overhype.me/help/making-overhypes). Choose who's in it and a photo, pick how the fact is pictured, then tap **Make it**. When your AI Image is drawn, it opens with the fact's words already on it. Change anything you like, then tap **Make my Overhype**. Your Overhype opens on its own page, ready to share. You need to be signed in with a verified email.
+Open a fact and tap **Overhype me**. Choose who's in it and a photo, pick how the fact is pictured, then tap **Make it**. When your AI Image is drawn, it opens with the fact's words already on it. Change anything you like, then tap **Make my Overhype**. Your Overhype opens on its own page, ready to share. You need to be signed in with a verified email.
 
 The steps, in order:
 
 - **Who are we Overhyping?**: **Me** or **Someone Else**, and a clear photo of their face, at least 512 pixels on its shorter side. **My photos** shows only photos we can use: one clear face or pet, at least that size. The rest stay in your library, and you can still put a fact's words on them yourself.
-- **Fact Visual Interpretations**: how the fact is pictured.
+- **Fact Visualizations**: how the fact is pictured. Every way we have for the fact is there to pick from.
 - **Stylize it**: a realistic photo look or a drawn style. The drawn styles come with Legendary. Your free AI Image, the one your free Hy pays for, can use any of them.
 - **Pick an outfit**: put your star in one of our costumes, for people or for pets. See [How do I wear an outfit?](#how-do-i-wear-an-outfit)
 - **Layout**: **Horizontal**, **Square** or **Vertical**. The AI draws your picture in that shape, your Overhype keeps it, and an example of each is shown.
 - **Watermark**: whether the AI Image carries the Overhype.me watermark.
-- **Make it**: check the cost and start. The button stays at the bottom of the screen and shows the cost. When it can't be pressed, the line above it says why.
+- **Make it**: check the cost and start. It says how long drawing usually takes, where we know, and that your AI Image is kept in your Library, private to you. The button stays at the bottom of the screen and shows the cost. When it can't be pressed, the line above it says why.
 
 If AI can't draw a fact yet, the builder says so and starts on your own photo instead.
+
+If you have no Hy, **Make it** also offers to **Make an Overhype on your own photo, free**. See [Making Overhypes](https://overhype.me/help/making-overhypes#how-do-i-use-my-own-photo).
 
 If you leave before you add the words, your AI Image waits in your Library. Open it and choose **Turn this into an Overhype** to finish: that costs no more Hy.
 
@@ -31,15 +33,15 @@ Outfits come with Legendary. The AI Image your free Hy pays for can wear any of 
 
 Yes. For a friend, choose **Someone Else**, give their name and pronouns, and add a photo of them. For your pet, stay on **Me** and choose a photo of your pet. When we spot a pet in the photo, we ask for its name and pronouns.
 
-A new photo you upload of a friend is used for that AI Image only. It isn't kept with your photos, and it's deleted soon after.
+A new photo you upload of a friend is used only for what you make of them there: the AI Image, or a free Overhype on the photo itself. It isn't kept with your photos, and it's deleted within about a day. What you made keeps its own picture.
 
 ## Why do I have to tick a permission box?
 
 When you Overhype someone else, you confirm they agreed to it. Read the words beside the box: they say what you're confirming for a person or for a pet's owner. **Make it** stays off until you tick it.
 
-## What are Fact Visual Interpretations?
+## What are Fact Visualizations?
 
-Each one is a different way of picturing the same fact, shown side by side. The pictures are marked EXAMPLE because they star someone else; yours will show the person or pet you chose. Tap the one you want and it's chosen.
+Each one is a different way of picturing the same fact, shown side by side. A fact with only one shows that one, already chosen. The pictures are marked EXAMPLE because they star someone else; yours will show the person or pet you chose. Tap the one you want and it's chosen.
 
 ## What does it cost?
 

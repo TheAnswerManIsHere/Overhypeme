@@ -48,8 +48,9 @@ models
 AI Images. One you already have is made into an Overhype from its own page, which your Library opens, for free, and that Overhype is labelled as made with AI.
 
 You build Overhypes in one of two places. From a fact, "Overhype me" opens
-the builder as a page of its own, whose first step asks where the picture comes from: an AI Image, for
-1 Hy, or your own photo, free. That first screen opens with "How it works", and on the drawing form the fact's text stays pinned at the top as it scrolls. After an AI Image, the caption step is only about the words: who it shows and its
+the builder as a page of its own, on the form for an AI Image, for 1 Hy. It starts with who the Overhype is about, with nothing to read or choose first,
+and the fact's text stays pinned at the top as it scrolls. A member with no Hy, or one AI cannot draw for, is offered an Overhype on a photo, free, at the end:
+it takes along the photo, the person and the layout they chose, a friend's new photo included. After an AI Image, the caption step is only about the words: who it shows and its
 shape came with the picture, so only the text is left to adjust. On your own photo, the same step also asks who it is
 about and for its shape. On a shared Overhype's page, the "Make your own" button
 opens that same builder on the Overhype's fact; a visitor who isn't signed in is sent to sign up

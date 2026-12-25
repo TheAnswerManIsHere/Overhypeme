@@ -188,15 +188,17 @@ export const save = (page: Page): Locator => page.getByRole("button", { name: /^
 export const draw = (page: Page): Locator => page.getByTestId("ai-picture-confirm");
 export const carryOn = (page: Page): Locator => page.getByTestId("ai-picture-continue");
 export const progress = (page: Page): Locator => page.getByTestId("ai-picture-drawing-progress");
-export const source = (page: Page, which: "ai" | "photo"): Locator =>
-  page.getByTestId("picture-source").getByRole("radio", { name: which === "ai" ? /AI Image/ : /own photo/i });
 
-/** Opens the builder as a person does: the fact's one button, then the picture they want. */
+/** Opens the builder: an AI Image by the fact's one button, a photo by its own address, which "Make your own" and unfinished work lead to. */
 export async function build(page: Page, which: "ai" | "photo", fact: number | string = FACT): Promise<void> {
+  if (which === "photo") {
+    await page.goto(`/facts/${fact}/overhype`);
+    await expect(save(page)).toBeVisible();
+    return;
+  }
   await page.goto(`/facts/${fact}`);
   await page.locator("main").getByRole("button", { name: /^overhype me$/i }).first().click();
-  await source(page, which).click();
-  await expect(source(page, which)).toBeChecked();
+  await expect(page.getByTestId("ai-picture-who")).toBeVisible();
 }
 /** Choose a photo nobody has uploaded before. */
 export async function upload(page: Page, name = "photo.jpg"): Promise<void> {
