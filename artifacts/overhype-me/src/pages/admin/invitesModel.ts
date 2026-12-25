@@ -101,6 +101,15 @@ export function admittedWords(inviteId: number | null | undefined): string {
   return inviteId != null ? `Admitted — invite #${inviteId}` : "Admitted";
 }
 
-/** A lost connection may have lost an admission's answer after it committed, so it never says nothing changed. */
+/**
+ * A lost connection may have lost the server's answer after it did the work,
+ * so none of these four says nothing changed (Issue #2292).
+ */
 export const ADMIT_CONNECTION_LOST =
   "The connection failed, so we don't know whether the account was admitted. Refresh the list below, or check the member's History in Admin → Users, before trying again.";
+export const SEND_CONNECTION_LOST =
+  "The connection failed, so we don't know whether the invites were sent. Refresh the list below before trying again.";
+export const RESEND_CONNECTION_LOST =
+  "The connection failed, so we don't know whether the invite was sent again. Refresh the list below before trying again: another resend stops the link in the last email working.";
+export const REVOKE_CONNECTION_LOST =
+  "The connection failed, so we don't know whether the invite was revoked. Refresh the list below before trying again.";
