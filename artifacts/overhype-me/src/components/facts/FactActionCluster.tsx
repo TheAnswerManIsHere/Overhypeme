@@ -93,9 +93,10 @@ export function FactActionCluster({ fact, onCommentClick, commentAriaExpanded, s
         </button>
       </div>
 
-      {/* The fact's one way in, as on the fact page; grayed out while read-only (#1109, #1360). */}
+      {/* The fact's one way in, as on the fact page; grayed out while read-only (#1109, #1360).
+          On a phone it has a line of its own: at the right end of a short row it sits under the page's help button. */}
       {showOverhype && (
-      <div className="flex flex-shrink-0 items-center gap-2" data-testid="fact-card-actions">
+      <div className="flex flex-shrink-0 items-center gap-2 max-md:basis-full" data-testid="fact-card-actions">
         <PausedWhenReadOnly className="flex-shrink-0">
         <button
           onClick={handleOverhype}
