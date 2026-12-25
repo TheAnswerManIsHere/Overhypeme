@@ -11,7 +11,6 @@ export * from "./promptContentDetectors";
 export * from "./promptBudget";
 export * from "./literalPromptString";
 export * from "./taxonomy";
-export * from "./visualPromptStrategies";
 export * from "./imagePromptGeneration";
 export * from "./referenceResearch";
 export * from "./renderPolicyEnums";
