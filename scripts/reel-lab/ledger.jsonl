@@ -135,3 +135,15 @@
 {"take":"g7-muse2-t2-oneface#1","state":"done","at":"2026-12-25T05:58:24.624Z","billedUsd":0.32}
 {"take":"g4-muse2-t2#1","state":"done","at":"2026-12-25T05:58:24.661Z","billedUsd":0.32}
 {"take":"g1-muse2-t2#1","state":"done","at":"2026-12-25T05:58:46.054Z","billedUsd":0.48}
+{"take":"g1-muse2-t3-arms#1","clip":"g1-muse2-t3-arms","state":"held","at":"2026-12-25T06:22:09.892Z","endpoint":"meta/muse-video-2/reference-to-video","promptHash":"07973dbc51f1","seed":"this engine takes no seed","rewriter":"this engine offers no setting","settings":{"aspect_ratio":"16:9","duration":12,"resolution":"720p"},"estimateUsd":0.48,"ceilingUsd":0.53}
+{"take":"g1-muse2-t3-jolt#1","clip":"g1-muse2-t3-jolt","state":"held","at":"2026-12-25T06:22:09.945Z","endpoint":"meta/muse-video-2/reference-to-video","promptHash":"1462e9f5b997","seed":"this engine takes no seed","rewriter":"this engine offers no setting","settings":{"aspect_ratio":"16:9","duration":12,"resolution":"720p"},"estimateUsd":0.48,"ceilingUsd":0.53}
+{"take":"g2-flux31-t2#1","clip":"g2-flux31-t2","state":"held","at":"2026-12-25T06:22:09.996Z","endpoint":"blackforestlabs/flux-3.1/reference-to-video","promptHash":"8606607b837c","seed":"this engine takes no seed","rewriter":"this engine offers no setting","settings":{"aspect_ratio":"9:16","duration":8,"resolution":"720p"},"estimateUsd":0.78,"ceilingUsd":0.86}
+{"take":"g5-flux31-t2#1","clip":"g5-flux31-t2","state":"held","at":"2026-12-25T06:22:10.056Z","endpoint":"blackforestlabs/flux-3.1/reference-to-video","promptHash":"b61df03898c9","seed":"this engine takes no seed","rewriter":"this engine offers no setting","settings":{"aspect_ratio":"16:9","duration":10,"resolution":"720p"},"estimateUsd":0.98,"ceilingUsd":1.08}
+{"take":"g1-muse2-t3-arms#1","state":"sent","at":"2026-12-25T06:22:49.587Z","requestId":"01a2abdd-b761-7b61-af6c-3747003207cb"}
+{"take":"g1-muse2-t3-jolt#1","state":"sent","at":"2026-12-25T06:22:49.631Z","requestId":"01a2abdd-b762-78f3-b6cf-0dae5d043795"}
+{"take":"g2-flux31-t2#1","state":"sent","at":"2026-12-25T06:22:49.679Z","requestId":"01a2abdd-b762-70f3-81cb-b4457898bf49"}
+{"take":"g5-flux31-t2#1","state":"sent","at":"2026-12-25T06:22:49.731Z","requestId":"01a2abdd-b762-7831-b5a5-6021990cc630"}
+{"take":"g1-muse2-t3-arms#1","state":"done","at":"2026-12-25T06:24:10.211Z","billedUsd":0.48}
+{"take":"g1-muse2-t3-jolt#1","state":"done","at":"2026-12-25T06:24:10.258Z","billedUsd":0.48}
+{"take":"g2-flux31-t2#1","state":"done","at":"2026-12-25T06:24:10.304Z","billedUsd":0.78,"note":"came back after David stopped the FLUX work; not shown"}
+{"take":"g5-flux31-t2#1","state":"done","at":"2026-12-25T06:24:40.484Z","billedUsd":0.975,"note":"came back after David stopped the FLUX work; the cancel was too late; not shown"}
