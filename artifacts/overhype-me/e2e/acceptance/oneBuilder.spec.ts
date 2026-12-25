@@ -327,6 +327,8 @@ test("the builder's button stays in view through every step, saying why while it
     await page.goto(`/o/${image.slug}`);
     await turnInto(page).click();
     await expect(save(page)).toBeEnabled(SOON);
+    // The words alone are nearly one screen here, so the smallest phone is where the button has to be held.
+    await page.setViewportSize({ width: 320, height: 568 });
     await staysOnScreen(page, save(page), "the caption step on an AI Image");
   });
 });

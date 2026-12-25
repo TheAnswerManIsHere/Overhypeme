@@ -57,25 +57,27 @@ test("fact page → Overhype me → Continue: the builder opens on the picture j
   await page.getByTestId("ai-picture-continue").click();
   await expect(page).toHaveURL(new RegExp(`/facts/${FACT_ID}/meme\\?picture=${SLUG}$`));
   await expect(page.getByRole("button", { name: "Make my Overhype" })).toBeVisible();
-  await expect(page.getByTestId("aspect-square")).toHaveAttribute("aria-checked", "true");
-  await expect(page.getByTestId("meme-layout").locator("img").first()).toHaveAttribute("src", /layout-examples\/meme-horizontal\.webp$/);
-  await expect(page.getByTestId("picture-source-ai")).toHaveAttribute("aria-checked", "true");
-  await expect.poll(async () => (await keptMeme(page, FACT_ID))["source"]).toMatchObject({ kind: "ai-picture", aiImageId: 77 });
-  expect(await keptMeme(page, FACT_ID)).toMatchObject({ aspectRatio: "square", captionWho: "someone", friendName: "Rex", friendPronouns: "he/him" });
+  // The picture settled its shape and name, so the screen asks for neither: it is about the words.
+  await expect(page.getByRole("heading", { name: "Adjust the text" })).toBeVisible();
+  for (const settled of ["meme-layout", "picture-source-ai", "caption-who-me"]) await expect(page.getByTestId(settled)).toHaveCount(0);
+  await expect.poll(async () => (await keptMeme(page, `${FACT_ID}@77`))["source"]).toMatchObject({ kind: "ai-picture", aiImageId: 77 });
+  expect(await keptMeme(page, `${FACT_ID}@77`)).toMatchObject({ aspectRatio: "square" });
+  expect(await keptMeme(page, FACT_ID), "nothing among the fact's photo work").toEqual({});
   await expect(page.getByTestId("ai-picture-open")).toHaveCount(0);
   expect(commands).toHaveLength(1);
   expect(commands[0]).toMatchObject({ subject: { kind: "pet", name: "Rex" }, aspectRatio: "square" });
   for (const gone of ["caption", "isPublic"]) expect(commands[0]![gone]).toBeUndefined();
 
-  // The address let the picture go once the draft held it; after a reload that draft restores Square.
+  // The address keeps the picture, so a reload is still about it.
   await page.reload();
-  await expect(page.getByTestId("aspect-square")).toHaveAttribute("aria-checked", "true");
+  await expect(page.getByRole("heading", { name: "Adjust the text" })).toBeVisible();
+  await expect(page).toHaveURL(new RegExp(`picture=${SLUG}$`));
 
   // Its own page is the other way in.
   await page.goto(`/o/${SLUG}`);
   await page.getByTestId("overhype-turn-into-overhype").click();
   await expect(page).toHaveURL(new RegExp(`/facts/${FACT_ID}/meme\\?picture=${SLUG}$`));
-  await expect(page.getByTestId("picture-source-ai")).toHaveAttribute("aria-checked", "true");
+  await expect(page.getByRole("heading", { name: "Adjust the text" })).toBeVisible();
 });
 
 // PROTOTYPE (#2281; plan PLAN_VIRTUAL_OUTFITS.md, Done when).
@@ -135,7 +137,7 @@ test("an AI Image you already have, picked on the drawing page, opens the captio
   await page.getByRole("button", { name: "Use this AI Image" }).click();
   await expect(page).toHaveURL(new RegExp(`/facts/${FACT_ID}/meme\\?picture=${SLUG}$`));
   await expect(page.getByRole("button", { name: "Make my Overhype" })).toBeVisible();
-  await expect.poll(async () => (await keptMeme(page, FACT_ID))["source"]).toMatchObject({ kind: "ai-picture", aiImageId: 77 });
+  await expect.poll(async () => (await keptMeme(page, `${FACT_ID}@77`))["source"]).toMatchObject({ kind: "ai-picture", aiImageId: 77 });
   expect(commands).toHaveLength(0);
 });
 
