@@ -311,22 +311,20 @@ commit 5058a4a8, in PR #2291.
 
 `makingPagesReal` is section L3's.
 
-#### Page changes, `walkPageChanges`: 22 tests, one repaired
+#### Page changes, `walkPageChanges`: 22 tests, none repaired yet
 
-**PI-3, a chosen hashtag.** Its test never saw a phone held sideways: it used a
-small computer window, so the page never asked to be turned upright. It uses a
-touch phone now, tapped, not clicked. 16 faults, all noticed.
+Two hashtag tests never see a phone held sideways, and miss other breaks:
 
-| Could not fail on | Repair |
-|---|---|
-| the card's own link lost while another on the page still worked; a finger's tap ignored | the link is the one in its card, tapped on the phones |
-| the chosen hashtags above the filter box or down in the list, without their name, or with it hidden, cut short or in the button's own colour; a × that ignores a finger | each is read off the screen and measured right under the filter box, with its panel open on a sideways phone |
-
-**PI-2, no list of hashtags, is not repaired.** Its test looks only for buttons
-that name a hashtag, and never sees a phone held sideways: a list made of links,
-plain words or a drop-down is missed. Four versions of a repair were refused,
-the fourth tried on David's word. What was left in it: choices written "#fire (2
-facts)". That version is commit 5058a4a8, in PR #2291.
+- **PI-2, no list of hashtags.** It looks only for buttons that name a hashtag: a
+  list made of links, plain words or a drop-down is missed. Four versions of a
+  repair were refused, the fourth tried on David's word. What was left in it:
+  choices written "#fire (2 facts)". That version is commit 5058a4a8, in PR #2291.
+- **PI-3, a chosen hashtag.** It misses a card's own hashtag not working while
+  another on the page does, a finger's tap ignored, and the chosen hashtag away
+  from the filter box or not to be read. Three versions of a repair were refused.
+  What was left in the third: on a sideways phone it opened the filter panel
+  before each clearing, where the old test cleared with it closed. That version
+  is commit 3ff0e89f, in PR #2314.
 
 The other 20 tests: 40 faults, all noticed, and every test noticed at least one.
 Most were put in two or three at a time.
