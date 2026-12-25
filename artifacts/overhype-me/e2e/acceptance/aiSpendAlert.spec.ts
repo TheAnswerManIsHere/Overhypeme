@@ -501,7 +501,7 @@ test("a member's 20 Max its a month are counted down in front of them, the 20th 
     await maxIt(page);
     await expect(page.getByTestId("overhype-max-it-done"), "the 20th").toBeVisible(SOON);
     await maxesLeft(page, email, 0);
-    await expect(page.getByTestId("overhype-max-it-unavailable")).toContainText("You've maxed 20 Overhypes this month.", SOON);
+    await expect(page.getByTestId("overhype-max-it-unavailable")).toContainText("You've maxed 20 AI Images this month.", SOON);
     await expect(page.getByTestId("overhype-max-it-open")).toHaveCount(0);
     const past = await page.request.post(`/api/overhypes/${page.url().split("/").pop()}/max`, { headers: { "X-CSRF-Token": await csrfToken(page) }, data: { requestId: crypto.randomUUID() } });
     expect(past.ok(), "a 21st is refused").toBe(false);

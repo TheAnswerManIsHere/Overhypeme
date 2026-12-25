@@ -75,9 +75,9 @@ interface Offer {
 export const UPGRADE_OFFERS: Readonly<Record<UpgradeModalContext, Offer>> = {
   "private-meme": { headline: "Go Legendary to keep your Overhypes private.", unlock: "private" },
   "private-overhype": { headline: "Go Legendary to make your AI Images private again.", unlock: "private" },
-  "redo-overhype": { headline: "Go Legendary to return an Overhype you're not happy with.", unlock: "redo" },
+  "redo-overhype": { headline: "Go Legendary to return an AI Image you're not happy with.", unlock: "redo" },
   // "Max it" (Phase 17 plan 3, M10): the lock's offer names it, and its perk line says the allowance.
-  "max-it-overhype": { headline: "Go Legendary to max your Overhypes.", unlock: "maxIt" },
+  "max-it-overhype": { headline: "Go Legendary to max your AI Images.", unlock: "maxIt" },
   // "Max it" from a meme (PLAN_PHASE17_MEME_MAXIT.md D9): the meme page's one offer.
   "max-it-meme": { headline: "Go Legendary to max your Overhypes.", unlock: "maxIt" },
   // A members-only look (Phase 17 plan 3, L5): the picker passes a headline naming the look (`lookOfferHeadline`).

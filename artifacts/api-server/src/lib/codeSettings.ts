@@ -65,12 +65,12 @@ export const CODE_SETTINGS = {
   shareCopy: {
     twitterTemplate: "{fact_text}",
     twitterHashtags: "overhype,legendsaremadeup",
-    emailSubjectTemplate: "A meme of {name} on overhype.me",
+    emailSubjectTemplate: "An Overhype of {name} on overhype.me",
     emailBodyTemplate:
       "{name} thought you'd appreciate this:\n\n\"{fact_text}\"\n\nSee it: {permalink}\n\n— Sent from overhype.me, where legends are made up.",
     webShareTitleTemplate: "{name} on overhype.me",
     webShareTextTemplate: "{fact_text}",
-    overhypeEmailSubjectTemplate: "An Overhype of {name} on overhype.me",
+    overhypeEmailSubjectTemplate: "An AI Image of {name} on overhype.me",
     overhypeWebShareTitleTemplate: "{name}, Overhyped, on overhype.me",
   },
   emailFromAddress: "legends@overhype.me",

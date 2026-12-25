@@ -364,7 +364,7 @@ test("email still goes by our invite, asks someone signed out for the CAPTCHA, a
     const to = `sharing-friend+${i.slug}@example.test`;
     const since = new Date();
     await choice.email(member.page).fill(to);
-    const send = shareWindow(member.page).getByRole("button", { name: "Send meme" });
+    const send = shareWindow(member.page).getByRole("button", { name: "Send Overhype" });
     await send.click();
     await waitForEmailLink({ to, linkPath: i.link, since, tokenless: true });
     expectItemLink(linkIn(capturedEmails(to).at(-1)!.text, i.link), i);

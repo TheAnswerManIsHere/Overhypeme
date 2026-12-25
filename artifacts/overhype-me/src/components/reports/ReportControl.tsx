@@ -15,10 +15,11 @@ import { loginHrefHere } from "@/lib/safe-return-to";
 import { reportDetailsLimit, reportPath, type ReportKind } from "@/lib/reportLink";
 import { LEGAL_CATEGORIES, REPORT_CATEGORIES, type ReportCategory } from "@/lib/reportCategories";
 import { failureCopy, failureOf } from "@/lib/failure-copy";
+import { ITEM_NOUN } from "@/lib/itemNoun";
 
 type Reportable = Exclude<ReportKind, "photo">;
 
-const NOUN: Record<Reportable, string> = { fact: "fact", meme: "meme", overhype: "Overhype", comment: "comment" };
+const NOUN: Record<Reportable, string> = { fact: "fact", ...ITEM_NOUN, comment: "comment" };
 
 type Props = ({ kind: "meme" | "overhype" | "fact"; targetKey: string } | { kind: "comment"; targetKey: string; factId: number }) & {
   /** `sm` for a comment's row; `md` beside an item. */

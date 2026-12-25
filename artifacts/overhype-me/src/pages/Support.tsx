@@ -40,7 +40,7 @@ export function messageFrom(search: string): string {
   try {
     const url = new URL(raw, window.location.origin);
     if (url.origin !== window.location.origin || !/^\/o\/[A-Za-z0-9_-]+$/.test(url.pathname)) return "";
-    return `About my Overhype: ${url.origin}${url.pathname}\n\nWhat's wrong with the picture: `;
+    return `About my AI Image: ${url.origin}${url.pathname}\n\nWhat's wrong with the picture: `;
   } catch {
     return "";
   }

@@ -4,8 +4,8 @@
  * PostHog, read from the wire, on a fresh browser that has not dismissed the
  * notice.
  *
- * Runs on the production-mode stack (`e2e:auth`, port 5174), whose web server
- * is built with a test GA4 ID and a test PostHog key (build.yml). Requests to
+ * Runs on the built site in front of the production-mode server (`e2e:csp-auth`,
+ * port 5176), built with a test GA4 ID and a test PostHog key (build.yml). Requests to
  * PostHog and to GA4's collection address are answered here and never reach
  * either vendor. Google's real script loads, so its hits are read from the
  * wire; the command queue the module feeds (`window.dataLayer`) is read too,

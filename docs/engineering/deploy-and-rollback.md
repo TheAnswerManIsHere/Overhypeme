@@ -46,18 +46,22 @@ The sequence:
    whose data step reads what the same release drops, in that migration or a
    later one, always carries one
    ([`migrations-and-backfills.md`, *How a database receives a change*](./migrations-and-backfills.md#how-a-database-receives-a-change)).
-4. **Publish** (David). On the Republish page, **Copy your development
+4. **Read the `Build` run on `main` for the exact commit the clean Repl holds.**
+   Every job in it is green, or it reused a merged pull request's full green run
+   of the same tree and names that run. A run still going is waited for. Without
+   a complete green one, no publish is recommended.
+5. **Publish** (David). On the Republish page, **Copy your development
    database to production database** is looked at and left unticked: it
    replaces production's data
    ([`replit-platform.md`, *What the Republish page holds*](../ai-context/replit-platform.md#what-the-republish-page-holds)).
-5. **At Replit's migration prompt, read what it drops before approving
+6. **At Replit's migration prompt, read what it drops before approving
    anything.** Whether to approve, which reading to choose, and the
    read-only production count owed before a drop of anything a pending
    migration reads are
    [`migrations-and-backfills.md`, *How a database receives a change*](./migrations-and-backfills.md#how-a-database-receives-a-change),
    the rule's only statement. Cancel stops the publish with production
    untouched; there is no "keep production as it is".
-6. **The new release boots**: it runs its pending migrations, then listens.
+7. **The new release boots**: it runs its pending migrations, then listens.
    Replit promotes it only after the startup check on `/api/healthz` answers
    (`artifacts/api-server/.replit-artifact/artifact.toml`,
    `[services.production.health.startup]`).

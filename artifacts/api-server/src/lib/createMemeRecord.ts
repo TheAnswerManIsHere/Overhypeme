@@ -37,6 +37,7 @@ import { MemeRenderError } from "./provenance/meme";
 import { actorForUser } from "./provenance/records";
 import { logger } from "./logger";
 import { creditHeatBestEffort } from "./heat";
+import { markUsedInOverhype } from "./memberPictures/usedInOverhype";
 import { recordMemeMadeFromFact } from "./activity";
 import { liveContent } from "./contentVisibility";
 import { effectiveTierExpr } from "./membershipState";
@@ -427,6 +428,8 @@ export async function createMemeRecord(
     // After the heat credit, which takes the heat lock before the fact's row: the same lock order.
     if (!(await factPublicForWrite(tx, factId))) throw new CreateMemeError(404, { error: "Fact not found" });
     const [row] = await tx.insert(memesTable).values(insertValues).returning();
+    // Its AI Image leaves its maker's public page and search, for good (plan PLAN_ONE_BUILDER.md, PI-10).
+    if (imageSource.type === "ai_picture") await markUsedInOverhype(tx, imageSource.aiImageId, userId);
     if (memeSource) admitted = await admitMeme(tx, row!.id, memeSource);
     // A meme of a source already maxed gets its larger file too (PLAN_PHASE17_MEME_MAXIT.md D5).
     await scheduleMemeRedraws(tx, { memeId: row!.id });

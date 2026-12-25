@@ -12,6 +12,7 @@ import { and, asc, eq, getTableName, gt, inArray, sql } from "drizzle-orm";
 import type { PgColumn } from "drizzle-orm/pg-core";
 
 import { aiImageIsOwnersOwn, lockOwnerContent, ownerStaying, purgeDue, type ContentTable } from "../lib/contentVisibility";
+import { reconcileUsedInOverhype } from "../lib/memberPictures/usedInOverhype";
 import { logger } from "../lib/logger";
 import { ObjectStorageService } from "../lib/objectStorage";
 import { aiImageObjectPaths, enlargedPathsSql } from "../lib/objectAccess";
@@ -134,6 +135,10 @@ async function purgeTable<K extends string | number>(
  * and a row already purged is not there to select.
  */
 export async function runContentPurger(scope: PurgeScope = {}, now = new Date()): Promise<ContentPurgeResult> {
+  // Before any Overhype's row goes: the only record, for a picture its save did not mark, that it was made into one.
+  // A failure stops the run: what a purge erases cannot be worked out again.
+  const marked = await reconcileUsedInOverhype();
+  if (marked > 0) logger.info({ marked }, "[content-purger] marked AI Images already made into an Overhype");
   const storage = new ObjectStorageService();
   const result: ContentPurgeResult = { photos: zero(), generated: zero(), memes: zero() };
   const photos = uploadImageMetadataTable;

@@ -684,7 +684,7 @@ jobs:
   # unit tests nor a production build exercise. Outside Replit there is no
   # platform path-router splitting /api from the SPA, so the Vite config's
   # env-gated E2E_API_PROXY_TARGET proxy plays that role here.
-  # The browser suites run as fifteen parallel shards, each on its own runner
+  # The browser suites run as parallel shards (the matrix below), each on its own runner
   # with its own stack and database (#730, David 2026-10-21: "bring the time
   # down as much as possible"). The suites are independent of one another, so
   # sharding changes wall-clock only, never what is tested. Shards are
@@ -718,10 +718,12 @@ jobs:
           # finishing in 7 to 10. Split on measured per-spec times, about
           # 7 minutes each: the suite lists are `e2e:screens:pages` and
           # `e2e:screens:member` in artifacts/overhype-me/package.json.
-          # It also runs the photo-upload spec, on an acceptance server of its
-          # own: this shard is the shortest of the screen shards.
+          # It also runs the UAT capture set and the photo-upload spec, on an
+          # acceptance server of their own: this shard is the shortest of the
+          # screen shards.
           - shard: screens-pages
             screenspages: true
+            capture: true
             photo: true
           - shard: screens-member
             screensmember: true
@@ -735,14 +737,11 @@ jobs:
           - shard: smoke
             smoke: true
             accounts: true
-          - shard: billing-auth-capture
-            billing: true
-            prodmode: true
-            prodstack: true
-            capture: true
           # The journeys under the published site's enforced web CSP (launch
           # Phase 15, increment 3f): the production build served by
-          # server/serve.mjs, not Vite, which sends no policy.
+          # server/serve.mjs, not Vite, which sends no policy. The account
+          # journeys, the Billing sync and some described screens run only here:
+          # a second run on Vite proved nothing more (docs/plans/PLAN_BROWSER_TEST_COST.md).
           - shard: enforced-csp
             enforcedcsp: true
           # The locked acceptance tests (the Shell, KITT #370). One after another
@@ -956,8 +955,8 @@ jobs:
               TURNSTILE_SECRET_KEY=1x0000000000000000000000000000000AA \
               E2E_FAKE_OAUTH_PORT=8199 \
               node --import tsx/esm src/testing/productionModeLauncher.ts > /tmp/api-server-prodmode.log 2>&1 &)
-            # Test analytics IDs (launch Phase 16, increment 3): analyticsOutbound.spec.ts
-            # reads what the app would send to GA4 and PostHog, and answers both itself.
+            # Test analytics IDs (launch Phase 16, increment 3), as on the enforced-CSP
+            # sites, where analyticsOutbound.spec.ts reads what the app would send.
             (cd artifacts/overhype-me && PORT=5174 BASE_PATH=/ API_PROXY_TARGET=http://localhost:8081 \
               VITE_GA_MEASUREMENT_ID=G-E2ETEST VITE_POSTHOG_KEY=phc_e2etest \
               pnpm exec vite > /tmp/vite-prodmode.log 2>&1 &)
@@ -1179,17 +1178,6 @@ jobs:
       - name: Run test-account suite
         if: matrix.accounts
         run: E2E_BASE_URL=http://localhost:5173 pnpm --filter @workspace/overhype-me run e2e:accounts
-
-      # The Billing sync flow against the fake Stripe driver (#566): the real
-      # sync library, the mirror, the catalog API and the Billing page, with no
-      # Stripe credential anywhere. Its own step so a red build names it.
-      - name: Run Billing sync suite
-        if: matrix.billing
-        run: E2E_BASE_URL=http://localhost:5173 pnpm --filter @workspace/overhype-me run e2e:billing
-
-      - name: Run production-mode account journey
-        if: matrix.prodmode
-        run: E2E_BASE_URL=http://localhost:5174 E2E_MAIL_SINK_DIR=/tmp/overhype-mail-sink pnpm --filter @workspace/overhype-me run e2e:auth
 
       # The UAT capture set (#631 increment 8, plan D5): the shots a UAT
       # `capture` step is read from, produced through the acceptance launcher's
