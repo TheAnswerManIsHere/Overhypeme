@@ -9,7 +9,7 @@
  * it, through `patch`, `star` and `detail`.
  */
 import { GAGS, gagById } from "./gags.mjs";
-import { PUSHUPS, TUNED } from "./tuned.mjs";
+import { PUSHUPS, TUNED, TURNED_UP } from "./tuned.mjs";
 import { engineById, priceOf } from "./engines.mjs";
 import { compile, readable, readingHash, vary } from "./compile.mjs";
 import { checkTiming, lintPrompt } from "./checks.mjs";
@@ -53,13 +53,18 @@ export const SECOND_PASS = [
   { gag: "g5", engine: "flux31", patch: TUNED.g5, tag: "t2", label: "FLUX 3.1, tuned" },
 ];
 
+/** David's direction after the bake-off: an action movie turned up to 11. */
+export const TURNED_UP_PASS = [
+  { gag: "g1", engine: "muse2", patch: TURNED_UP.g1, tag: "t4-action", label: "Action movie: music, shockwaves, moving camera" },
+];
+
 /** The prompt page for David: per gag, Muse's first clip and what replaced it. Muse only, since he closed the bake-off. */
 export const COMPARE = Object.keys(TUNED).flatMap((gag) => [
   { gag, engine: "muse2", label: "First prompt" },
-  ...[...MUSE_TUNING, ...SECOND_PASS].filter((item) => item.gag === gag && item.engine === "muse2" && item.tag !== "t2-oneface"),
+  ...[...MUSE_TUNING, ...SECOND_PASS, ...TURNED_UP_PASS].filter((item) => item.gag === gag && item.engine === "muse2" && item.tag !== "t2-oneface"),
 ]);
 
-export const PLANNED = [...ROUND_ONE, ...FLUX_LOOK, ...MUSE_TUNING, ...SECOND_PASS];
+export const PLANNED = [...ROUND_ONE, ...FLUX_LOOK, ...MUSE_TUNING, ...SECOND_PASS, ...TURNED_UP_PASS];
 
 /** One planned clip with everything known about it before it is paid for. */
 export function prepare(item, { readingsDir, narrationSeconds = null }) {
