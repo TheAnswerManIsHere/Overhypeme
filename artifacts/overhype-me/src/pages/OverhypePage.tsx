@@ -184,7 +184,7 @@ function OverhypeView({ overhype: o, signedIn }: { overhype: OverhypeView; signe
               // What its maker can do now (plan PLAN_OVERHYPE_GUIDANCE.md): every visit, no first-run state.
               whatNow: retained ? [
                 "Download it, or delete it, below.",
-                <>It's kept in <Link href="/library" className="underline">your Library</Link>.</>,
+                <>It's kept in <Link href="/library?tab=overhypes" className="underline">your Library</Link>.</>,
               ] : [
                 "Turn it into an Overhype by adding the words. That's free.",
                 <span data-testid="overhype-what-now-share">
@@ -193,7 +193,7 @@ function OverhypeView({ overhype: o, signedIn }: { overhype: OverhypeView; signe
                     : "It's private, so its link opens for you alone. Make it public to share it."}
                 </span>,
                 "Change who can see it, or delete it, below.",
-                <>It's kept in <Link href="/library" className="underline">your Library</Link>.</>,
+                <>It's kept in <Link href="/library?tab=overhypes" className="underline">your Library</Link>.</>,
               ],
               // The picture as it is served: an older one without the drawn mark is not re-marked; a maxed one downloads larger.
               onDownload: download,
