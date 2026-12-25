@@ -315,20 +315,20 @@ had just left asking for its comments and memes. It leaves for an empty page fir
 
 `makingPagesReal` is section L3's.
 
-#### Page changes, `walkPageChanges`: 22 tests, none repaired yet
+#### Page changes, `walkPageChanges`: 22 tests became 23
 
-Two hashtag tests never see a phone held sideways, and miss other breaks:
+Two hashtag tests missed breaks, and never saw a phone held sideways used by touch:
 
 - **PI-2, no list of hashtags.** It looks only for buttons that name a hashtag: a
   list made of links, plain words or a drop-down is missed. Four versions of a
   repair were refused, the fourth tried on David's word. What was left in it:
   choices written "#fire (2 facts)". That version is commit 5058a4a8, in PR #2291.
-- **PI-3, a chosen hashtag.** It misses a card's own hashtag not working while
-  another on the page does, a finger's tap ignored, and the chosen hashtag away
-  from the filter box or not to be read. Three versions of a repair were refused.
-  What was left in the third: on a sideways phone it opened the filter panel
-  before each clearing, where the old test cleared with it closed. That version
-  is commit 3ff0e89f, in PR #2314.
+- **PI-3, a chosen hashtag. Repaired by a test beside it** (David, 2026-12-24,
+  Q4: 1). The old test misses a card's own hashtag not working while another on
+  the page does, a finger's tap ignored, and the chosen hashtag away from the
+  filter box or not to be read. Three versions that changed it were refused. It
+  stays as it was, and a second test notices what it misses, by touch on a phone
+  and on that phone held sideways, and with a mouse on a computer.
 
 The other 20 tests: 40 faults, all noticed, and every test noticed at least one.
 Most were put in two or three at a time.
@@ -1416,7 +1416,10 @@ proof that members can sign in during maintenance and beside a stopped account.
 A resume that turned the read-only switch off in the database alone would show
 only after the server's 30-second copy expires, which no test waits for.
 
-**Not repaired, waiting on David's answers.** These tests are as they were.
+**Not repaired.** These tests are as they were. David, 2026-12-24: one more try at
+MNC-5 (Q3: 1), none at PI-6 (Q5: 2). The try was refused too: three tests beside the
+old ones, commit 444359b5, noticed a 21st Max it taken, a limit of 5 photos and an
+admin on the list, but would pass a daily photo limit that renews after a week.
 
 - **MNC-5** still passes with a Max it limit of 200, daily or never enforced (it
   looks for the digits "20"); a limit of 5 photos a day; the Legendary limit of
