@@ -7,7 +7,7 @@ import { joinWithAnd } from "@workspace/api-zod";
 import { giveWay } from "@/components/checkout/celebration/present";
 import { Button } from "@/components/ui/Button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
-import { isLeavingWithWork } from "@/lib/leavingWork";
+import { isLeavingWithWork, leaveIsOver } from "@/lib/leavingWork";
 import { holdRoute, routeHoldChanged } from "@/lib/routeHold";
 
 interface UnsavedChanges {
@@ -120,6 +120,7 @@ export function UnsavedChangesGuard({ children }: { children: ReactNode }) {
   // parameter stripped, a fragment) pass straight through.
   useEffect(() => {
     const page = window.location.pathname;
+    leaveIsOver();
     const originals = { pushState: history.pushState, replaceState: history.replaceState };
     // Others wrap these too (analytics wraps them after this does), so on
     // unmount the wrapper may not be on top to be taken off: it goes inert.

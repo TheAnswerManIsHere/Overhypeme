@@ -1,0 +1,9 @@
+{
+  "sections": {
+    "help/your-profile.md#How do I change my name, pronouns or email?": {
+      "sources": {
+        "artifacts/overhype-me/src/lib/unsavedChanges.tsx": "695387880da7c81ee21874182c7169859aaaf154cf95db9ff38b4d6c78fe5f4d"
+      }
+    }
+  }
+}

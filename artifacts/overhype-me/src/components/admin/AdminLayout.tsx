@@ -33,6 +33,7 @@ import {
   BookOpen,
   HelpCircle,
   ScanSearch,
+  Clapperboard,
 } from "lucide-react";
 import { BusyLabel } from "@/components/ui/BusyLabel";
 import { FocusedDialog } from "@/components/FocusedDialog";
@@ -47,7 +48,7 @@ interface AdminLayoutProps {
 /** `reports` is the Reports page's own count (`GET /admin/reports/count`), read beside the dashboard's. */
 type BadgeKey = "moderation" | "safety" | "reports" | "refundsDisputes" | "emailQueue" | "invites";
 
-interface NavItem { href: string; label: string; icon: typeof LayoutDashboard; exact?: boolean; badge: BadgeKey | false }
+interface NavItem { href: string; label: string; icon: typeof LayoutDashboard; exact?: boolean; badge: BadgeKey | false; /** A prototype only the dev site has: shown once the server says this is it. */ devSiteOnly?: true }
 
 /**
  * The menu, grouped as in the dashboard mock-up David approved (launch Phase
@@ -77,6 +78,7 @@ export const NAV_GROUPS: Array<{ heading: string | null; items: NavItem[] }> = [
     { href: "/admin/queue-health", label: "Queue Health", icon: HeartPulse, badge: false },
     { href: "/admin/email-queue", label: "Email Queue", icon: Mail, badge: "emailQueue" },
     { href: "/admin/trace", label: "Trace an image", icon: ScanSearch, badge: false },
+    { href: "/admin/reels", label: "Reels", icon: Clapperboard, badge: false, devSiteOnly: true },
   ] },
   { heading: "Reference", items: [
     { href: "/admin/eval", label: "Eval", icon: FlaskConical, badge: false },
@@ -141,6 +143,7 @@ export function AdminLayout({ children, title }: AdminLayoutProps) {
   const { isAuthenticated, isLoading, role, realRole } = useAuth();
   const signOut = useSignOut();
   const [menuCounts, setMenuCounts] = useState<Partial<Record<BadgeKey, number | null>>>({});
+  const [devSite, setDevSite] = useState(false);
   const [collapsed, setCollapsed] = useState(() => {
     try { return localStorage.getItem(COLLAPSED_KEY) === "true"; } catch { return false; }
   });
@@ -167,7 +170,11 @@ export function AdminLayout({ children, title }: AdminLayoutProps) {
     // read shows nothing.
     fetch("/api/admin/dashboard/menu", { credentials: "include" })
       .then((r) => (r.ok ? r.json() : null))
-      .then((d: Partial<Record<BadgeKey, number | null>> | null) => setMenuCounts((m) => ({ ...(d ?? {}), reports: m.reports })))
+      .then((d: (Partial<Record<BadgeKey, number | null>> & { devSite?: boolean }) | null) => {
+        const { devSite: dev, ...counts } = d ?? {};
+        setDevSite(dev === true);
+        setMenuCounts((m) => ({ ...counts, reports: m.reports }));
+      })
       .catch(() => {});
     fetch("/api/admin/reports/count", { credentials: "include" })
       .then((r) => (r.ok ? r.json() : null))
@@ -262,7 +269,7 @@ export function AdminLayout({ children, title }: AdminLayoutProps) {
               <div className="px-3 pt-3 pb-1 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground/70">{group.heading}</div>
             )}
             {group.heading && !forMobile && collapsed && <div className="mx-2 my-2 border-t border-border" />}
-        {group.items.map(({ href, label, icon: Icon, exact, badge }) => {
+        {group.items.filter((item) => !item.devSiteOnly || devSite).map(({ href, label, icon: Icon, exact, badge }) => {
           const active = isAdminNavItemActive(location, href, exact);
           const badgeCount = badge ? menuCounts[badge] ?? 0 : 0;
           const compact = !forMobile && collapsed;

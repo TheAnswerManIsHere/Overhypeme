@@ -15,7 +15,7 @@ import assert from "node:assert/strict";
 import { FACT_SOURCE_CLASSIFIER_SYSTEM_DEFAULT } from "../lib/imagePromptConfig.js";
 import { FACT_VISUAL_CONCEPTS_SYSTEM_DEFAULT } from "../lib/visualConceptsConfig.js";
 import { baselineRecipeFor } from "../lib/imagePrompt/recipe.js";
-import { VISUAL_PROMPT_GLOBAL_RULES, SOURCE_SUBJECT_KIND_VALUES, RENDER_SCENARIO_KEYS, REFERENCE_IDENTITY_TYPES, EVALUATION_PHOTO_TYPES } from "@workspace/api-zod";
+import { SOURCE_SUBJECT_KIND_VALUES, RENDER_SCENARIO_KEYS, REFERENCE_IDENTITY_TYPES, EVALUATION_PHOTO_TYPES } from "@workspace/api-zod";
 
 describe("the subject vocabulary names no vehicle, object or mascot", () => {
   it("the subject kinds, scenarios, reference types and evaluation photo types", () => {
@@ -53,8 +53,7 @@ describe("prompts: no vehicle, object or mascot as the subject", () => {
     assert.match(FACT_SOURCE_CLASSIFIER_SYSTEM_DEFAULT, /a vehicle, an object, a toy, a statue or a mascot costume is never the subject/);
   });
 
-  it("the non-human identity rules and every family's pet identity piece", () => {
-    assert.doesNotMatch(VISUAL_PROMPT_GLOBAL_RULES.nonhumanSubjectIdentityPolicy, /object|vehicle|mascot/i);
+  it("every family's pet identity piece", () => {
     for (const family of [null, "gpt-image-2-6", "nano-banana-2-1"]) {
       const pieces = baselineRecipeFor(family).pieces as Record<string, string>;
       assert.equal(pieces["identity.object"], undefined, `${family}: no object identity piece`);

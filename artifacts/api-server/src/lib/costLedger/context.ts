@@ -37,6 +37,8 @@ export const COST_KINDS = [
   // "Max it": the upscale and its output check (Phase 17 plan 3, M8). Unpaid, and not a member picture's
   // cost, so the cost per delivered picture is unchanged.
   "picture_enlargement",
+  // PROTOTYPE (#2235): an admin directing an Overhype Reel: drafts, read-backs and test renders.
+  "reel_builder",
   // Retired with the triage suggestion (Issue #1607); kept so past records
   // read under their recorded kind. No queue maps to it.
   "triage_suggestion",
@@ -164,6 +166,7 @@ export const QUEUE_COST_KIND: Record<string, CostKind | null> = {
   fact_reading: "reading",
   gag_fold: "gag_writing",
   gag_prefill: "gag_writing",
+  reel_take: "reel_builder",
 };
 
 /** Run a job's handler under the context its enqueuer stored, with its queue's kind where none was named. */

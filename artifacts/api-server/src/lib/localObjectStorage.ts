@@ -210,8 +210,9 @@ class LocalFile {
     }
   }
 
-  createReadStream(): fs.ReadStream {
-    return fs.createReadStream(this.dataPath);
+  /** `start` and `end` are inclusive byte places, as in GCS's own client. */
+  createReadStream(range: { start?: number; end?: number } = {}): fs.ReadStream {
+    return fs.createReadStream(this.dataPath, range);
   }
 
   async delete(options?: Preconditions & { ignoreNotFound?: boolean }): Promise<void> {
