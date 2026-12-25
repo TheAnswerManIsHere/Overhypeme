@@ -7,17 +7,19 @@ The builder puts a fact over a picture to make an Overhype you can share. Every 
 
 Open a fact, tap **Overhype me** and choose **My own photo**, which is free. The preview and the make button stay in view while the choices scroll between them, and when the button can't be pressed, the line above it says why. Pick or upload a photo, check the preview, and choose **Make my Overhype**. It opens on its own page, and if it's public, ready to share.
 
-To use an AI Image instead, choose **AI Image**. If you already have one of this fact, it's there to use again, for free. You need to be signed in to make an Overhype.
+To use an AI Image instead, choose **AI Image**. If you already have one of this fact, it's there to use again, for free, with whatever you had changed on it. You need to be signed in to make an Overhype.
 
 ## Whose name goes in the caption?
 
-Choose **Me** to use your own name and pronouns. Choose **Someone Else** and type their name to make the caption about a friend. If the fact's words change with their pronouns, you're asked for those too. The picture stays the one you chose.
+On your own photo, choose **Me** to use your own name and pronouns, or **Someone Else** and type their name to make the caption about a friend. If the fact's words change with their pronouns, you're asked for those too. The picture stays the one you chose.
+
+On an AI Image nothing is asked: the caption is about whoever the image was drawn as.
 
 ## How do I change how the text looks?
 
-Open **Adjust the text** to choose where the fact splits between the top and bottom captions, change the text size, and move each caption up or down. **Advanced options** changes the text color, outline, effect and capitals.
+**Adjust the text** sets where the fact splits between the top and bottom captions, the text size, and how high or low each caption sits. On an AI Image it is already open; on your own photo, tap it to open it. **Advanced options** changes the text color, outline, effect and capitals.
 
-**Layout** sets the Overhype's shape: **Horizontal**, **Square** or **Vertical**, with an example of each. Your picture fills the shape you choose. If any edges are cropped, drag the picture in the preview, or press the arrows under it, to choose what shows. The line under the preview is there only when there is something to move.
+On your own photo, **Layout** sets the Overhype's shape: **Horizontal**, **Square** or **Vertical**, with an example of each. Your picture fills the shape you choose. If any edges are cropped, drag the picture in the preview, or press the arrows under it, to choose what shows. An AI Image keeps the shape it was drawn in. The line under the preview is there only when there is something to move.
 
 ## What if I leave before I save it?
 

@@ -41,15 +41,14 @@ test("Continue opens the caption step on the picture just drawn, ready to save a
     await carryOn(page).click();
     await expect(save(page)).toBeEnabled(SOON);
     await expect(preview(page)).toBeVisible();
-    await expect(id(page, "caption-who-someone")).toHaveAttribute("aria-checked", "true");
-    await expect(id(page, "caption-someone-name")).toHaveValue("Sam");
-    await expect(id(page, "aspect-square")).toHaveAttribute("aria-checked", "true");
     await expect(id(page, "meme-visibility-public")).toHaveAttribute("aria-pressed", "true");
     await expect(id(page, "watermark-checkbox-input")).toBeChecked();
-    await id(page, "aspect-portrait").click();
-    await id(page, "caption-someone-name").fill("Samantha");
+    const split = page.getByRole("slider", { name: /split/i });
+    const before = await split.getAttribute("aria-valuenow");
+    await split.press("ArrowLeft");
+    await expect(split).not.toHaveAttribute("aria-valuenow", before!);
     await saveIt(page);
-    expect(finishedOf(email)).toMatchObject([{ aiImageId: image.id, shape: "portrait", text: "Time waits for no one. Unless that person is Samantha.", isPublic: true, watermark: "true" }]);
+    expect(finishedOf(email)).toMatchObject([{ aiImageId: image.id, shape: "square", text: "Time waits for no one. Unless that person is Sam.", isPublic: true, watermark: "true" }]);
   });
 });
 
@@ -187,7 +186,7 @@ test("the builder says Overhype and AI Image and never meme, and its help says w
     await carryOn(page).click();
     await expect(save(page)).toBeEnabled(SOON);
     await expect(page.getByRole("button", { name: /^make my overhype$/i })).toBeVisible();
-    for (const panel of [/adjust the text/i, /advanced options/i]) await page.getByRole("button", { name: panel }).click();
+    await page.getByRole("button", { name: /advanced options/i }).click();
     await saysNoMeme(page, "the caption step");
     await openEverything("the caption step");
     await page.goto(drawPage(OTHER_FACT));
@@ -328,6 +327,8 @@ test("the builder's button stays in view through every step, saying why while it
     await page.goto(`/o/${image.slug}`);
     await turnInto(page).click();
     await expect(save(page)).toBeEnabled(SOON);
+    // The words alone are nearly one screen here, so the smallest phone is where the button has to be held.
+    await page.setViewportSize({ width: 320, height: 568 });
     await staysOnScreen(page, save(page), "the caption step on an AI Image");
   });
 });

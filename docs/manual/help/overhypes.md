@@ -13,7 +13,7 @@ The steps, in order:
 - **Fact Visual Interpretations**: how the fact is pictured.
 - **Stylize it**: a realistic photo look or a drawn style. The drawn styles come with Legendary. Your free Overhype, the one your free Hy pays for, can use any of them.
 - **Pick an outfit**: put your star in one of our costumes, for people or for pets. See [How do I wear an outfit?](#how-do-i-wear-an-outfit)
-- **Layout**: **Horizontal**, **Square** or **Vertical**. The AI draws your picture in that shape, your Overhype starts in it too, and an example of each is shown.
+- **Layout**: **Horizontal**, **Square** or **Vertical**. The AI draws your picture in that shape, your Overhype keeps it, and an example of each is shown.
 - **Watermark**: whether the AI Image carries the Overhype.me watermark.
 - **Make it**: check the cost and start. The button stays at the bottom of the screen and shows the cost. When it can't be pressed, the line above it says why.
 
@@ -39,7 +39,7 @@ When you Overhype someone else, you confirm they agreed to it. Read the words be
 
 ## What are Fact Visual Interpretations?
 
-Each one is a different way of picturing the same fact, shown side by side. The pictures are marked EXAMPLE because they star someone else; yours will show the person or pet you chose. Tap one to see it larger and choose it.
+Each one is a different way of picturing the same fact, shown side by side. The pictures are marked EXAMPLE because they star someone else; yours will show the person or pet you chose. Tap the one you want and it's chosen.
 
 ## What does it cost?
 

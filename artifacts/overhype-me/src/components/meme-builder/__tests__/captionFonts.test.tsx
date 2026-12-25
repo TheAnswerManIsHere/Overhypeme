@@ -111,7 +111,7 @@ describe("caption fonts in the browser", () => {
     render(
       <MemeBuilderWizard factId="fact-fonts" factText="{NAME} counted to infinity."
         viewerContext={{ tier: "registered", userId: "u1", name: "Zoë", pronouns: "she/her" }}
-        onComplete={() => {}} onCancel={() => {}} onSignedOut={() => {}} onDraw={() => {}} drawable />,
+        onComplete={() => {}} onCancel={() => {}} onSignedOut={() => {}} onDraw={() => {}} onAiImage={() => {}} drawable />,
       { wrapper: ({ children }) => <QueryClientProvider client={new QueryClient()}>{children}</QueryClientProvider> },
     );
     await screen.findByTestId("advanced-options-trigger", {}, { timeout: 5000 });
