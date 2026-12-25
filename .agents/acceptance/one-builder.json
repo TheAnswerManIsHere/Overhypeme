@@ -87,7 +87,7 @@
     },
     "PI-8": {
       "increment": 3,
-      "state": "pending",
+      "state": "required",
       "tests": [
         {
           "file": "artifacts/overhype-me/e2e/acceptance/oneBuilder.spec.ts",

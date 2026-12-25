@@ -13,6 +13,8 @@ import { FactCardList } from "@/components/facts/hero/FactCardList";
 import { CommunityGalleryEmpty, communityEmptyState } from "@/components/facts/GalleryEmpty";
 import { FactComments } from "@/components/facts/FactComments";
 import { HeroFactCard } from "@/components/facts/hero/HeroFactCard";
+import { MainButtons } from "@/components/layout/MainButtons";
+import { PageMoreBelow } from "@/components/ui/MoreBelow";
 import { useHeroPictures } from "@/components/facts/hero/heroPictures";
 import { useAuth } from "@workspace/replit-auth-web";
 import { useFactAddress } from "@/hooks/use-fact-address";
@@ -281,8 +283,8 @@ function FactPage() {
         {/* PRIMARY CTA (plan PLAN_PHASE7_OVERHYPES.md §5, Q22: 1): "Overhype me",
             alone (Q5: 1, plan PLAN_ONE_BUILDER.md), on every fact whatever the
             state of its visual gags (#1350). */}
-        <div className="mb-4">
-            <PausedWhenReadOnly className="w-full">
+        <MainButtons place="foot">
+            <PausedWhenReadOnly className="flex-1">
             <Button
               variant="primary"
               size="lg"
@@ -294,9 +296,10 @@ function FactPage() {
               OVERHYPE ME
             </Button>
             </PausedWhenReadOnly>
-        </div>
+        </MainButtons>
+        <PageMoreBelow />
         {!authLoading && !isAuthenticated && (
-          <p className="-mt-4 mb-8 text-center text-sm text-muted-foreground" data-testid="fact-sign-up-line">{FREE_SIGN_UP_LINE}</p>
+          <p className="mb-8 text-center text-sm text-muted-foreground" data-testid="fact-sign-up-line">{FREE_SIGN_UP_LINE}</p>
         )}
 
 

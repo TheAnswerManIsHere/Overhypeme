@@ -756,6 +756,12 @@ jobs:
           - shard: acceptance
             acceptance: true
             prodstack: true
+          # The main buttons in view (Issue #2286): its locked tests open each
+          # page at up to seven screen sizes, too long to run after the rest of
+          # the acceptance shard's. The same production-mode stack.
+          - shard: acceptance-buttons
+            buttons: true
+            prodstack: true
           # Each split test by test over two runners: `spend` and `purchase` are
           # Playwright's own shard argument. Each half starts its own server and
           # database (`ownserver`: no dev stack), so the spending tests, which
@@ -1086,6 +1092,15 @@ jobs:
           E2E_BASE_URL=http://localhost:5174 E2E_MAIL_SINK_DIR=/tmp/overhype-mail-sink \
             E2E_JSON_REPORT_DIR="$RUNNER_TEMP/acceptance-results" \
             pnpm --filter @workspace/overhype-me run e2e:acceptance-auth
+
+      - name: Run the main buttons' acceptance tests
+        if: matrix.buttons
+        env:
+          E2E_DATABASE_URL: postgres://overhype:overhype@localhost:5432/overhype_e2e_auth
+        run: |
+          E2E_BASE_URL=http://localhost:5174 E2E_MAIL_SINK_DIR=/tmp/overhype-mail-sink \
+            E2E_JSON_REPORT_DIR="$RUNNER_TEMP/acceptance-results" \
+            pnpm --filter @workspace/overhype-me run e2e:acceptance-buttons
 
       # The AI spending specs (docs/plans/PLAN_AI_SPEND_ALERT.md): members spend
       # by using the product, so they need a server whose AI answers and prices

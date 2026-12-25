@@ -292,3 +292,62 @@ body:has([data-making-page]) [data-testid="auth-failed-banner"] {
     bottom: calc(var(--making-foot-h, 0px) + var(--floor-notices-h));
   }
 }
+
+/* What is fixed at the foot of the screen, on a page that keeps its main
+   buttons there (Issue #2286; docs/plans/PLAN_BUTTONS_IN_VIEW.md;
+   components/layout/MainButtons.tsx). From the foot up: the tab bar on a phone,
+   the buttons, the notices, then Help and Report a Bug. Each publishes its own
+   height, enlarged text and the phone's safe area included, and what is above
+   it stands on the sum. `beside` its picture on a larger screen the buttons
+   take nothing from the foot. */
+html {
+  --foot-h: calc(var(--bottom-nav-h, 0px) + var(--main-buttons-h, 0px));
+  --foot-notices-h: calc(var(--analytics-notice-h, 0px) + var(--auth-failed-h, 0px));
+}
+html:has([data-main-buttons]), html:has([data-item-page]) {
+  scroll-padding-top: 5rem;
+  scroll-padding-bottom: calc(var(--foot-h) + var(--foot-notices-h) + 12px);
+}
+@media (min-width: 768px) and (min-height: 501px) {
+  html:has([data-item-page]) {
+    --foot-h: 0px;
+  }
+}
+/* Two, or one across the whole width, each as wide as the other while their
+   words fit; with the phone's text at twice its size they stand one on the other. */
+[data-main-buttons] .main-buttons > *,
+[data-main-buttons] .main-buttons > .contents > * {
+  flex: 1 1 8rem;
+}
+@media not ((min-width: 768px) and (min-height: 501px)) {
+  [data-main-buttons] :is(button, a) {
+    height: auto;
+    min-height: 3rem;
+    padding: 0.25rem 0.5rem;
+    font-size: 0.8125rem;
+    line-height: 1.15;
+    letter-spacing: 0.04em;
+    white-space: normal;
+  }
+}
+body:has([data-main-buttons]) [data-testid="analytics-notice"] {
+  bottom: var(--foot-h);
+}
+body:has([data-main-buttons]) [data-testid="auth-failed-banner"] {
+  bottom: calc(var(--foot-h) + var(--analytics-notice-h, 0px) + 8px);
+}
+body:has([data-main-buttons]) [data-testid="member-help-control"] {
+  bottom: calc(var(--foot-h) + var(--foot-notices-h) + 16px);
+}
+body:has([data-main-buttons]) #sentry-feedback {
+  --actor-inset: auto auto calc(var(--foot-h) + var(--foot-notices-h)) 0;
+}
+body:has([data-main-buttons]) main ~ footer {
+  /* 3rem is its own padding from tablet width up. */
+  padding-bottom: calc(var(--foot-h) + 3rem);
+}
+@media (min-width: 640px) and (min-height: 501px) {
+  body:has([data-main-buttons]) [data-toasts] {
+    bottom: calc(var(--foot-h) + var(--foot-notices-h));
+  }
+}
