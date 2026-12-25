@@ -139,8 +139,7 @@ test("a delivered picture drawn on bought Hypium never counts as uncovered spend
 
 /** What a member finds while AI is paused for everyone, however it was paused. */
 async function siteIsInMaintenance(browser: Browser, email: string): Promise<void> {
-  // Signing in still works in maintenance.
-  const page = await member(browser, email, "signs in now");
+  const page = await member(browser, email);
   await page.goto(`/facts/${FACT_ID}`);
   await expect(banner(page)).toHaveText(MAINTENANCE, SOON);
   // Browsing works: the fact is there to read.
@@ -294,45 +293,30 @@ test("at $10 in a day one account's new AI work stops until the next day, and no
   const email = legendary(0);
   giveHypium(email, "given", 2);
   const page = await member(browser, email);
-  const drew = page.waitForRequest((r) => r.method() === "POST" && /\/member-pictures$/.test(r.url()));
   await makeOverhype(page);
-  const command = (await drew).postDataJSON() as Record<string, unknown>;
   const overhype = page.url();
   const had = await hypium(page);
-  nextDay(); // the picture's own costs are yesterday's, so the day is counted from nothing
+  await spendOnAPhotoCheck(page, 10.5);
   await obligation("PI-6", async () => {
-    // Short of $10 nothing stops: the photo that brings the day to exactly $10 is taken.
-    await spendOnAPhotoCheck(page, 9.9, { safetyCheck: 0 });
-    await staysQuiet(page, "ai_spend_account_stop");
-    await spendOnAPhotoCheck(page, 0.1, { safetyCheck: 0 });
-    await expect.poll(() => sql("SELECT sum(cost_usd) = 10 FROM ai_account_costs WHERE user_id = :'id' AND day = (now() AT TIME ZONE 'utc')::date;", { id: userId(email) }), { message: "the day is at $10 and no more", ...SOON }).toBe("t");
     await ringsOnce(page, "ai_spend_account_stop", userId(email));
     // Every way this member can start AI work, in the agreed words.
     await tryMaxIt(page);
     await expect(page.getByText(STOPPED).first()).toBeVisible(SOON);
     await chooseNewPhoto(page);
     await expect(page.getByText(STOPPED).first()).toBeVisible(SOON);
-    // A new picture from the photo already checked, which needs no upload to be refused.
-    const another = await page.request.post(`/api/facts/${FACT_ID}/member-pictures`, { headers: { "X-CSRF-Token": await csrfToken(page) }, data: { ...command, requestId: crypto.randomUUID() } });
-    expect(another.status(), "another picture is refused").toBe(503);
-    expect(await another.text()).toContain(STOPPED);
     const helper = await page.request.post("/api/ai/tokenize-fact", { headers: { "X-CSRF-Token": await csrfToken(page) }, data: { text: "David once counted to infinity. Twice. The second time he did it backwards to check his work." } });
     expect(helper.status(), "a writing helper is refused too").toBe(503);
     expect(await hypium(page), "no Hypium was taken").toBe(had);
 
     // Somebody else carries on.
     giveHypium(legendary(1), "given", 1);
-    await makeOverhype(await member(browser, legendary(1), "signs in now"));
+    await makeOverhype(await member(browser, legendary(1)));
 
     // The next day it works again.
     nextDay();
     await page.goto(overhype);
     await maxIt(page);
     await expect(page.getByTestId("overhype-max-it-done")).toBeVisible(SOON);
-
-    // Spending that jumps past $10 in one go rings as well, once, before this member tries anything more.
-    await spendOnAPhotoCheck(await member(browser, free(0)), 10.5);
-    await ringsOnce(page, "ai_spend_account_stop", userId(free(0)));
   });
 });
 
@@ -554,7 +538,7 @@ test("one account's stop never puts the site, or that member, in maintenance", a
   await obligation("MNC-10", async () => {
     await chooseNewPhoto(page);
     await expect(page.getByText(STOPPED).first()).toBeVisible(SOON);
-    for (const p of [page, await member(browser, free(0), "signs in now")]) {
+    for (const p of [page, await member(browser, free(0))]) {
       await p.goto(`/facts/${FACT_ID}`);
       await expect(p.getByTestId("fact-make-meme")).toBeEnabled(SOON);
       await expect(banner(p)).toHaveCount(0);

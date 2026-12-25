@@ -124,18 +124,11 @@ export function nextDay(): void {
 
 // ── People ───────────────────────────────────────────────────────────
 
-/** Each member's own signed-in browser, as their last real sign-in left it. */
-const signedIn = new Map<string, Awaited<ReturnType<BrowserContext["storageState"]>>>();
-
-/** A signed-in member in their own browser. `now` signs in through the form whatever came before, for a moment when signing in is itself part of the promise. */
-export async function member(browser: Browser, email: string, now?: "signs in now"): Promise<Page> {
-  const kept = now ? undefined : signedIn.get(email);
-  const page = await (await browser.newContext(kept ? { storageState: kept } : {})).newPage();
+/** A signed-in member in their own browser. */
+export async function member(browser: Browser, email: string): Promise<Page> {
+  const page = await (await browser.newContext()).newPage();
   page.setDefaultTimeout(SOON.timeout);
-  if (!kept) {
-    await signInThroughForm(page, email, TEST_ACCOUNT_PASSWORD);
-    signedIn.set(email, await page.context().storageState());
-  }
+  await signInThroughForm(page, email, TEST_ACCOUNT_PASSWORD);
   return page;
 }
 
@@ -237,8 +230,8 @@ export async function uploadPhoto(page: Page): Promise<Answer> {
 }
 
 /** Upload a photo and wait for its check, whose price is `usd`: the simplest way a member spends. */
-export async function spendOnAPhotoCheck(page: Page, usd: number, others: NonNullable<Controls["usd"]> = {}): Promise<void> {
-  setAi({ usd: { photoCheck: usd, ...others } });
+export async function spendOnAPhotoCheck(page: Page, usd: number): Promise<void> {
+  setAi({ usd: { photoCheck: usd } });
   const up = await uploadPhoto(page);
   expect(up.status, `the upload is taken: ${JSON.stringify(up.body)}`).toBe(200);
   const objectPath = String(up.body["objectPath"]);

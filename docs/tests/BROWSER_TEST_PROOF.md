@@ -1379,8 +1379,6 @@ the file takes 641 seconds of test time before this change.
 | Item | What passed | Now |
 |---|---|---|
 | MNC-1, stopping AI by hand | a stop that let AI run: maintenance refused the photo | the admin's writing helper, open during maintenance, must be refused by the stop |
-| PI-6, stopped at $10 | $10.50 was spent, so a stop only above $10, or already at $5, passed | nothing stops at $9.90; at exactly $10 the phone rings and work stops; past $10 it rings as before |
-| PI-6, a stopped account's new work | a new picture from a photo already checked was never tried | tried, and refused in the agreed words |
 | MNC-7, each in its own words | the words were never read | they are, in the answer and on the page |
 
 | Test | Faults it notices |
@@ -1410,19 +1408,24 @@ closed connection and answered an empty 500 of its own. Another refusal of that
 kind came back so in 132 of 400 tries on a loaded machine. Only that answer is
 asked again.
 
-**Cheaper set-up.** Each seeded member signs in once, not about 40 times a run,
-save where signing in is itself promised: during maintenance, and while another
-account is stopped. The three waits for a second $5 ring stay: one in their place
-would miss a ring that repeats ten seconds late.
+**A remembered sign-in was tried and taken out.** Each member signs in about 40
+times a run, some 80 seconds. Remembering the first sign-in would have lost the
+proof that members can sign in during maintenance and beside a stopped account.
 
 A resume that turned the read-only switch off in the database alone would show
 only after the server's 30-second copy expires, which no test waits for.
 
-**Not repaired, waiting on David's answer (MNC-5).** Its tests are as they were,
-and these still pass them: a Max it limit of 200, daily or never enforced (they
-look for the digits "20"); a limit of 5 photos a day; the Legendary limit of 200
-photos, never read; the member sheet's other billing controls, where one button
-being there is enough; and an admin's place on the Costs page's list.
+**Not repaired, waiting on David's answers.** These tests are as they were.
+
+- **MNC-5** still passes with a Max it limit of 200, daily or never enforced (it
+  looks for the digits "20"); a limit of 5 photos a day; the Legendary limit of
+  200 photos, never read; the member sheet's other billing controls, where one
+  button being there is enough; and an admin's place on the Costs page's list.
+- **PI-6** spends $10.50, so it still passes with a stop that comes only above
+  $10, or already at $5; and it never tries a new picture from a photo already
+  checked. A version that noticed all three was refused three times, each time
+  for something else the old sequence noticed and the new one did not.
+
 ### The purchase celebration, `acceptance/purchaseCelebration` (2026-12-24): 34 tests became 33
 
 119 faults, each against the tests whose promise it breaks: 109 on the old
