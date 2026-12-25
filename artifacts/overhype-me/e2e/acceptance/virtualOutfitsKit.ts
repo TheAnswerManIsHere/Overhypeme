@@ -58,11 +58,12 @@ export async function unfold(page: Page): Promise<void> {
   if (await row(page).count() && await row(page).getAttribute("aria-expanded") === "false") await row(page).click();
   await expect(choice(page, DEFAULT)).toBeVisible(SOON);
 }
-/** Open the step and choose an outfit the member may wear. */
+/** Open the step and choose an outfit the member may wear: the step folds away on it. */
 export async function wear(page: Page, label: string): Promise<void> {
   await unfold(page);
   await choice(page, label).click();
-  await expect(choice(page, label)).toBeChecked(SOON);
+  await expect(row(page)).toHaveAttribute("aria-expanded", "false", SOON);
+  await expect(row(page)).toContainText(label);
 }
 
 // ── People ───────────────────────────────────────────────────────────
