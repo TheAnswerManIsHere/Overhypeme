@@ -1315,11 +1315,13 @@ describe("an unfinished AI Image", () => {
     const pick = (name: string) => screen.findByRole("radio", { name }, S);
     const picked = async (name: string) => (await pick(name)).getAttribute("aria-checked");
     expect(screen.queryByRole("radio", { name: "Opera Gown" }), "it opens folded").toBeNull();
+    expect(screen.getByTestId("ai-picture-outfit-row").textContent).toContain("Show outfits");
     await unfold();
     expect(await picked("Whatever the scene calls for")).toBe("true");
     expect(screen.queryByRole("radio", { name: "Pet Admiral" })).toBeNull();
     expect(screen.getAllByTestId("ai-picture-outfit-group").map((g) => g.querySelector("h3")?.textContent), "only this kind's types").toEqual(["Stage Stars"]);
     fireEvent.click(await pick("Opera Gown"));
+    expect(screen.queryByTestId("ai-picture-outfit"), "a pick folds it away").toBeNull();
     leaveWithWork(() => undefined);
     cleanup();
 
