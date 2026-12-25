@@ -305,6 +305,9 @@ was removed, so read that as the machine, not a saving.
 PI-12 (each example picture whole) was also found unable to fail on a cropped or
 masked picture. Its repair is PR #2291.
 
+PI-3's one-scroll test could fail at random: it could still hear the fact page it
+had just left asking for its comments and memes. It leaves for an empty page first.
+
 `makingPagesReal` is section L3's.
 
 #### Page changes, `walkPageChanges`: 22 tests
@@ -312,6 +315,26 @@ masked picture. Its repair is PR #2291.
 Two hashtag tests never saw a phone held sideways, and miss other breaks. Their
 repair is PR #2291. The other 20 tests: 40 faults, all noticed, and every test
 noticed at least one.
+
+#### Fact list, `factListOneAtATime`: 52 tests, one check repaired
+
+44 faults, and every test noticed at least one. 40 were noticed at once. Three
+were harmless: another guard, or the page's own foot, does the same job, and with
+that gone too the break is noticed. One was missed:
+
+| Item | Could not fail on | Repair |
+|---|---|---|
+| PI-3, out of the last fact by touch, on all four lists | the list holding on to a swipe that begins on the last fact: on a phone the finger landed below that card, on the page itself | the finger begins on the last card |
+
+Not shown by touch at the top: a page pulled back to the first fact after a swipe
+out of it. There the swipe reaches the top of the page, where nothing is pulled
+back anyway. The wheel and arrow-key tests notice it.
+
+**Looks like a repeat, and kept.** Four lists on four kinds of screen repeat much
+of their set-up. Joined into 36 tests they noticed the same faults, but took only
+9% less time (470 seconds of test time against 516; 123 seconds against 135 on
+the clock), and in 10 of 16 comparisons a joined part began with different facts
+already recorded as seen in the browser. So they stay apart.
 
 ### Email sign-up, the list email and analytics (2026-12-24): 6 tests became 3
 
