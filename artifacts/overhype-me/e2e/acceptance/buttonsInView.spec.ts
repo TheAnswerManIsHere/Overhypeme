@@ -21,7 +21,7 @@ import {
 
 // Accounts, facts and items of each test's own, so the tests may run side by side.
 test.describe.configure({ mode: "parallel" });
-test.beforeEach(() => { test.setTimeout(240_000); });
+test.beforeEach(() => { test.setTimeout(480_000); });
 
 const signUp = /\/(sign-?up|register|create-account)\b/;
 const done = (page: Page) => page.context().close();

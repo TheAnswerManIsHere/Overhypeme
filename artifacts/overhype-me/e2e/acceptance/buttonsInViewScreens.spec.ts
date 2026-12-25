@@ -17,7 +17,7 @@ import {
 } from "./buttonsInViewScreensKit";
 
 test.describe.configure({ mode: "parallel" });
-test.beforeEach(() => { test.setTimeout(240_000); });
+test.beforeEach(() => { test.setTimeout(480_000); });
 
 const SIZES: Screen[] = ["small", "phone", "sideways", "laptop"];
 

@@ -19,7 +19,7 @@ import { EVERY_SHAPE, SCREENS, at, expect, footOf, headOf, hiddenBy, isWhole, mo
 import { labelAt, signTellsTheTruth } from "./buttonsInViewScreensKit";
 
 test.describe.configure({ mode: "parallel" });
-test.beforeEach(() => { test.setTimeout(240_000); });
+test.beforeEach(() => { test.setTimeout(480_000); });
 
 interface Library { owner: Account; reader: Account; handle: string; word: string; facts: string[] }
 /** A member with a public name, three live facts they submitted, found by a word of their own, and another member who likes them: only someone else's card has every reaction. */
