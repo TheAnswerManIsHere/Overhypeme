@@ -151,7 +151,7 @@ export function LivePreview({
         ref={canvasRef}
         className="block h-auto w-full"
         style={canvasStyle}
-        aria-label="Meme preview"
+        aria-label="Overhype preview"
         data-caption-font={captionFont.family}
         data-caption-font-status={fontStatus}
         data-made-with-ai={madeWithAi ? "true" : "false"}

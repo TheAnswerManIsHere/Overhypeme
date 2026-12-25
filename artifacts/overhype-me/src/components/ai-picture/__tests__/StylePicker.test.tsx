@@ -90,7 +90,7 @@ describe("Members-only looks (Phase 17 plan 3, L5; Q80: 3)", () => {
     expect(onLockedLook).toHaveBeenCalledWith(expect.objectContaining({ id: "anime", label: "Anime" }));
     expect(onChange).not.toHaveBeenCalled();
     expect(screen.getByTestId("ai-picture-style-sample")).toBeTruthy();
-    expect(screen.getByTestId("ai-picture-style-locked").textContent).toContain("Anime comes with Legendary. Your Overhype stays on No style.");
+    expect(screen.getByTestId("ai-picture-style-locked").textContent).toContain("Anime comes with Legendary. Your AI Image stays on No style.");
     fireEvent.click(screen.getByTestId("ai-picture-style-legendary"));
     expect(onLockedLook).toHaveBeenCalledTimes(2);
     // An open look is chosen as before, and the browse ends.
@@ -100,7 +100,7 @@ describe("Members-only looks (Phase 17 plan 3, L5; Q80: 3)", () => {
 
   it("while the next Overhype is free nothing is locked and the line says so; Legendary sees no locks and no line", () => {
     const { rerender } = render(<StylePicker {...props} looks={looks} value={null} locked={new Set()} freePictureOpensLooks />);
-    expect(screen.getByTestId("ai-picture-style-free-line").textContent).toBe("Your free Overhype can use any look. After that, looks come with Legendary.");
+    expect(screen.getByTestId("ai-picture-style-free-line").textContent).toBe("Your free AI Image can use any look. After that, looks come with Legendary.");
     expect([...screen.getByTestId("ai-picture-style").querySelectorAll("option")].some((o) => /Legendary/.test(o.textContent ?? ""))).toBe(false);
     rerender(<StylePicker {...props} looks={looks} value={null} locked={new Set()} freePictureOpensLooks={false} />);
     expect(screen.queryByTestId("ai-picture-style-free-line")).toBeNull();
@@ -108,6 +108,6 @@ describe("Members-only looks (Phase 17 plan 3, L5; Q80: 3)", () => {
 
   it("a selection that became locked says so, with the offer", () => {
     render(<StylePicker {...props} looks={looks} value="anime" locked={new Set(["anime"])} onLockedLook={vi.fn()} />);
-    expect(screen.getByTestId("ai-picture-style-locked").textContent).toContain("Anime comes with Legendary. Pick another look to make this Overhype.");
+    expect(screen.getByTestId("ai-picture-style-locked").textContent).toContain("Anime comes with Legendary. Pick another look to make this AI Image.");
   });
 });

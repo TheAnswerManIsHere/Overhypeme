@@ -6,6 +6,7 @@
  * keys the Overhype page, its own page, the builder's picker and My content
  * share, so an Overhype that finishes in one place is re-read in the others.
  */
+import { missingOf } from "@/components/MissingItem";
 import { makingPath } from "@/lib/makingAddress";
 import type { AspectRatio } from "@/components/meme-builder/types";
 import type { AiAccountRefusalCode } from "@workspace/api-zod";
@@ -112,9 +113,9 @@ export function isInFlight(p: Pick<MemberPictureState, "status">): boolean {
 
 export const STATUS_WORDS: Record<MemberPictureState["status"], string> = {
   queued: "Waiting to start drawing…",
-  drawing: "Drawing your Overhype…",
-  done: "Your Overhype is ready.",
-  failed: "This Overhype couldn't be made.",
+  drawing: "Drawing your AI Image…",
+  done: "Your AI Image is ready.",
+  failed: "This AI Image couldn't be made.",
 };
 
 export const pictureKeys = {
@@ -200,11 +201,11 @@ export function requestPhotoCheck(uploadKey: string): Promise<StoredSubjectCheck
     .then((b) => b.subjectCheck);
 }
 
-/** The words of an Overhype's public/private switch, on the Overhype page and its own page. */
+/** The words of an AI Image's public/private switch, on its own page. */
 export const OVERHYPE_VISIBILITY_COPY = {
-  groupLabel: "Who can see this Overhype",
+  groupLabel: "Who can see this AI Image",
   privateHelper: "Only you. The link won't open for anyone else.",
-  subject: "overhype",
+  subject: "ai-image",
 } satisfies VisibilityCopy;
 
 /** The Overhype page for a fact (`/facts/:id/overhype`), optionally starting on a gag, or on "Someone else" (`?who=someone`). */
@@ -377,6 +378,13 @@ export async function returnOverhypeForRedo(slug: string, requestId: string): Pr
   if (!r.ok) throw new PictureRequestError(failureOf(r.status, body));
   return { applied: body?.applied === true, balance: body?.balance ?? 0, nextAt: body?.nextAt ?? null };
 }
+
+/** The read of one picture's page, the same wherever it is asked for: a load that failed is tried once more, and an answer saying why it is missing is final. */
+export const overhypeQuery = (slug: string) => ({
+  queryKey: pictureKeys.overhype(slug),
+  queryFn: () => fetchOverhype(slug),
+  retry: (count: number, err: unknown) => count < 1 && missingOf(err).kind === "load_failed",
+});
 
 /** One Overhype's page; `private` when it is someone else's private one; null when there is none. */
 export async function fetchOverhype(slug: string): Promise<OverhypeView | "private" | null> {

@@ -192,8 +192,8 @@ export const MEMBER_HELP_PAGES: MemberHelpPageMeta[] = [
         "depth": 2
       },
       {
-        "id": "who-can-see-my-meme",
-        "title": "Who can see my meme?",
+        "id": "who-can-see-my-overhype",
+        "title": "Who can see my Overhype?",
         "depth": 2
       },
       {
@@ -249,8 +249,8 @@ export const MEMBER_HELP_PAGES: MemberHelpPageMeta[] = [
         "depth": 2
       },
       {
-        "id": "who-can-see-my-overhype",
-        "title": "Who can see my Overhype?",
+        "id": "who-can-see-my-ai-image",
+        "title": "Who can see my AI Image?",
         "depth": 2
       },
       {
