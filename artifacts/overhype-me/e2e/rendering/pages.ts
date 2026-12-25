@@ -228,8 +228,8 @@ const DESCRIBED: RenderPage[] = [
   {
     id: "meme-builder", title: "Meme builder",
     keys: [
-      { name: "preview", kind: "block", locate: (p) => p.locator('canvas[aria-label="Meme preview"]') },
-      { name: "Make my meme", kind: "control", locate: (p) => p.getByRole("button", { name: "Make my meme" }) },
+      { name: "preview", kind: "block", locate: (p) => p.locator('canvas[aria-label="Overhype preview"]') },
+      { name: "Make my Overhype", kind: "control", locate: (p) => p.getByRole("button", { name: "Make my Overhype" }) },
     ],
     exceptions: [IMAGE_CARD_MENU],
     states: ["ordinary", "long"],
@@ -244,7 +244,7 @@ const DESCRIBED: RenderPage[] = [
       },
       ready: async (page) => {
         await picturesLoaded(page, /\/api\/storage\/objects\//, "builder photo");
-        await expect(page.locator('canvas[aria-label="Meme preview"]')).toBeVisible();
+        await expect(page.locator('canvas[aria-label="Overhype preview"]')).toBeVisible();
       },
     },
   },

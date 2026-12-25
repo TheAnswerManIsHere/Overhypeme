@@ -10,7 +10,7 @@ export type CaptionWho = "me" | "someone";
 
 /**
  * Whether a builder opens on Someone Else: the caption it restores (a draft,
- * or an Overhype's hand-off) names someone other than the account. A caption
+ * or an AI Image) names someone other than the account. A caption
  * equal to the account's own, or none, opens on Me.
  */
 export function initialCaptionWho(
@@ -46,7 +46,7 @@ export function CaptionWhoControl({
   return (
     <section className="space-y-2" aria-labelledby="caption-who-label" data-testid="caption-who">
       <h2 id="caption-who-label" className="font-display text-xs font-bold uppercase tracking-widest text-muted-foreground">
-        Who's this meme about?
+        Who's this Overhype about?
       </h2>
       <div className="grid grid-cols-2 gap-2" role="radiogroup" onKeyDown={rovingKeys} aria-labelledby="caption-who-label">
         {(["me", "someone"] as const).map((w) => (
@@ -88,7 +88,7 @@ export function CaptionWhoControl({
           </div>
           <NameFieldHint hint={nameField.hint} id="caption-someone-hint" />
           {!friendName.trim() && (
-            <p className="text-xs text-muted-foreground" data-testid="caption-someone-needed">Give their name to make the meme.</p>
+            <p className="text-xs text-muted-foreground" data-testid="caption-someone-needed">Give their name to make the Overhype.</p>
           )}
         </div>
       )}

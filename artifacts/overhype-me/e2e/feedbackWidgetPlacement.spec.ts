@@ -125,8 +125,8 @@ test("on a phone, a making page has Report a Bug in its bar and nothing over its
   await notice.getByRole("button", { name: "Got it" }).click();
   await expect(notice).toHaveCount(0);
   await expect(actor, "the floating button is hidden while the builder is open").toBeHidden();
-  expect(await tappableAcross(page, page.getByRole("button", { name: "Make my meme" })), "nothing covers Make my meme").toBe(true);
-  await page.getByRole("button", { name: "Close meme builder" }).click();
+  expect(await tappableAcross(page, page.getByRole("button", { name: "Make my Overhype" })), "nothing covers Make my Overhype").toBe(true);
+  await page.getByRole("button", { name: "Close Overhype builder" }).click();
   await expect(inBar).toHaveCount(0);
   await expect(actor, "the floating button is back once the builder closes").toBeVisible();
 });

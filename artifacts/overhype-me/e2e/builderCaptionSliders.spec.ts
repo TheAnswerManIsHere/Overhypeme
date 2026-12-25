@@ -25,7 +25,7 @@ const FACT_TEXT = "When {NAME} does pushups, {SUBJ} doesn't push {REFL} up – {
  * merge into one.
  */
 async function inkBands(page: Page): Promise<{ bands: { from: number; to: number }[]; height: number }> {
-  return page.locator('canvas[aria-label="Meme preview"]').evaluate((el) => {
+  return page.locator('canvas[aria-label="Overhype preview"]').evaluate((el) => {
     const canvas = el as HTMLCanvasElement;
     const ctx = canvas.getContext("2d")!;
     const x0 = Math.floor(canvas.width * 0.2);
@@ -75,7 +75,7 @@ test.describe("Meme builder caption position sliders (Issue #1260)", () => {
     await seedIdentity(page, "David Franklin", "he/him");
     await stubPublicFacts(page, { facts: [factDetail({ id: 1260, text: FACT_TEXT })] });
     await page.goto("/facts/1260/meme");
-    await expect(page.locator('canvas[aria-label="Meme preview"]')).toHaveAttribute("data-caption-font-status", "ready");
+    await expect(page.locator('canvas[aria-label="Overhype preview"]')).toHaveAttribute("data-caption-font-status", "ready");
     await page.getByTestId("aspect-portrait").click();
     await page.getByTestId("adjust-text-trigger").click();
     const top = page.getByRole("slider", { name: "Top position" });

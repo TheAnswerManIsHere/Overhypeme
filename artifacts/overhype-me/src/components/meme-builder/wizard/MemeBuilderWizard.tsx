@@ -9,6 +9,7 @@ import { useEffect, useRef } from "react";
 import type { BuilderResult, ViewerContext } from "../types";
 import { Step2Image } from "./step2-image/Step2Image";
 import { useWizardState } from "./state/useWizardState";
+import type { OpeningPicture } from "./state/wizardStorage";
 import { OPEN_LAYERS } from "@/lib/dialogFocus";
 import { dialogOpen } from "@/lib/routeFocus";
 
@@ -19,6 +20,9 @@ export interface MemeBuilderWizardProps {
   viewerContext: ViewerContext;
   initialName?: string;
   initialPronouns?: string;
+  /** The AI Image to open on, and what to do once a draft holds it. */
+  picture?: OpeningPicture;
+  onPictureKept?: () => void;
   onComplete: (result: BuilderResult) => void;
   /** X and Escape: back to the fact. The work is kept. */
   onCancel: () => void;
@@ -41,12 +45,14 @@ function useEscape(leave: () => void): void {
   }, []);
 }
 
-export function MemeBuilderWizard({ factId, factText, viewerContext, initialName, initialPronouns, onComplete, onCancel, onSignedOut }: MemeBuilderWizardProps) {
+export function MemeBuilderWizard({ factId, factText, viewerContext, initialName, initialPronouns, picture, onPictureKept, onComplete, onCancel, onSignedOut }: MemeBuilderWizardProps) {
   const { state, dispatch, sending, afterLeaving, restored } = useWizardState({
     factId,
     userId: viewerContext.userId,
     initialName,
     initialPronouns,
+    picture,
+    onPictureKept,
   });
   useEscape(onCancel);
 

@@ -18,16 +18,16 @@ export const MEMBER_TIPS: Record<string, MemberTip> = {
     "title": "What is Hypium?"
   },
   "making-memes#what-is-the-watermark": {
-    "text": "The Include Overhype.me watermark box adds a small overhype.me mark to your meme. Legendary members can untick it; tap LEGENDARY beside the box to see what Legendary gives. A meme made from an Overhype always keeps its Made with AI mark.",
+    "text": "The Include Overhype.me watermark box adds a small overhype.me mark to your Overhype. Legendary members can untick it; tap LEGENDARY beside the box to see what Legendary gives. An Overhype made from an AI Image always keeps its Made with AI mark.",
     "page": "making-memes",
     "section": "what-is-the-watermark",
     "title": "What is the watermark?"
   },
-  "making-memes#who-can-see-my-meme": {
-    "text": "New memes are public, so anyone with the link can see them and they can appear in the fact's gallery. Private memes are only for you: they stay out of the gallery and their link won't open for anyone else. Making memes private is a Legendary feature.",
+  "making-memes#who-can-see-my-overhype": {
+    "text": "New Overhypes are public, so anyone with the link can see them and they can appear in the fact's gallery. Private Overhypes are only for you: they stay out of the gallery and their link won't open for anyone else. Making Overhypes private is a Legendary feature.",
     "page": "making-memes",
-    "section": "who-can-see-my-meme",
-    "title": "Who can see my meme?"
+    "section": "who-can-see-my-overhype",
+    "title": "Who can see my Overhype?"
   },
   "overhypes#can-i-return-an-overhype-im-not-happy-with": {
     "text": "If you're Legendary, yes: one redo each membership month. On your Overhype's page, or from its menu in My Overhypes, choose Return for 1 Hy. The 1 Hy goes back to your balance, and the Overhype stays in your Library with its links still working.",
@@ -41,11 +41,11 @@ export const MEMBER_TIPS: Record<string, MemberTip> = {
     "section": "what-is-max-it",
     "title": "What is \"Max it\"?"
   },
-  "overhypes#who-can-see-my-overhype": {
-    "text": "New Overhypes are public, so anyone with the link can see them and they can appear on your public page. Private Overhypes are only for you: their link won't open for anyone else. Making Overhypes private is a Legendary feature.",
+  "overhypes#who-can-see-my-ai-image": {
+    "text": "New AI Images are private: only you can see one, and its link won't open for anyone else. Making an Overhype from it doesn't change that, even when the Overhype is public.",
     "page": "overhypes",
-    "section": "who-can-see-my-overhype",
-    "title": "Who can see my Overhype?"
+    "section": "who-can-see-my-ai-image",
+    "title": "Who can see my AI Image?"
   },
   "overhypes#why-do-i-have-to-tick-a-permission-box": {
     "text": "When you Overhype someone else, you confirm they agreed to it. Read the words beside the box: they say what you're confirming for a person or for a pet's owner. Make it stays off until you tick it.",

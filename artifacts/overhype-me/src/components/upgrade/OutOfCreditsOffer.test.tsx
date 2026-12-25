@@ -13,7 +13,7 @@ describe("OutOfCreditsOffer", () => {
 
   it("a free member: named for the Overhype, with Buy credits and Go Legendary", () => {
     render(<Router><OutOfCreditsOffer /></Router>);
-    expect(screen.getByTestId("out-of-credits-offer").textContent).toMatch(/this Overhype/);
+    expect(screen.getByTestId("out-of-credits-offer").textContent).toMatch(/this AI Image/);
     expect(screen.getByTestId("ai-picture-buy-credits").getAttribute("href")).toBe("/pricing?from=%2F#credits");
     expect(screen.getByTestId("out-of-credits-legendary").getAttribute("href")).toBe("/pricing?from=%2F");
   });

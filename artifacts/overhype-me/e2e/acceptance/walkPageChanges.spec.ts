@@ -392,7 +392,7 @@ test("the meme builder shows every photo, small and refused ones included, and t
   await obligation("MNC-6", async () => {
     for (const name of ["refused", "small", "good"]) {
       await photo(page.getByRole("button"), name).first().click();
-      await page.getByRole("button", { name: "Make my meme" }).click();
+      await page.getByRole("button", { name: "Make my Overhype" }).click();
       await expect.poll(() => saved.at(-1)).toBe(pathOf(name));
     }
   });

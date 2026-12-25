@@ -284,7 +284,8 @@ test("the top row, the preview and the make button stay put while everything els
       const locked = [closePage(page), make(page), ...(meme ? [preview(page)] : [])];
       const at = async () => Promise.all(locked.map(async (l) => { const b = await boxOf(l); return [Math.round(b.x), Math.round(b.y)]; }));
       const before = await at();
-      const visibility = await boxOf(id(page, "meme-visibility-public"));
+      // Who can see it is asked once, in the caption step (PLAN_ONE_BUILDER.md, PI-3).
+      const visibility = meme ? await boxOf(id(page, "meme-visibility-public")) : null;
       const watermark = await boxOf(id(page, "watermark-checkbox-input"));
       // More below: a fade and an arrow over the button.
       await expect.poll(() => footCue(page, make(page)), `${name}: there is more below`).toEqual({ arrow: true, fade: true });
@@ -292,7 +293,7 @@ test("the top row, the preview and the make button stay put while everything els
       const moved = await pageY(page);
       expect(moved).toBeGreaterThan(50);
       expect(await at(), `${name}: the locked parts have not moved`).toEqual(before);
-      expect(Math.round((await boxOf(id(page, "meme-visibility-public"))).y), "Public or Private scrolls").toBeLessThan(Math.round(visibility.y));
+      if (visibility) expect(Math.round((await boxOf(id(page, "meme-visibility-public"))).y), "Public or Private scrolls").toBeLessThan(Math.round(visibility.y));
       expect(Math.round((await boxOf(id(page, "watermark-checkbox-input"))).y), "the watermark scrolls").toBeLessThan(Math.round(watermark.y));
 await expect.poll(() => footCue(page, make(page)), `${name}: nothing more at the end`).toEqual({ arrow: false, fade: false });
       // Every control, reached by Tab from the top, is between the locked parts, and has a name.
@@ -319,7 +320,7 @@ await expect.poll(() => footCue(page, make(page)), `${name}: nothing more at the
         if (f.top < roof - 1 || f.bottom > floor + 1) hidden.push(`${f.what} (${Math.round(f.top)} to ${Math.round(f.bottom)}, open space ${Math.round(roof)} to ${Math.round(floor)})`);
       }
       // Down the whole form, not a part of it.
-      for (const must of [meme ? "caption-who-me" : "ai-picture-who-me", "aspect-landscape", "meme-visibility-public", "watermark-checkbox-input"]) {
+      for (const must of [meme ? "caption-who-me" : "ai-picture-who-me", "aspect-landscape", ...(meme ? ["meme-visibility-public"] : []), "watermark-checkbox-input"]) {
         const there = [...visited].some((v) => v === must || (must === "aspect-landscape" && v.startsWith("aspect-")));
         expect(there, `${name}: Tab reaches ${must} (it went: ${[...visited].join(", ")})`).toBe(true);
       }
@@ -370,7 +371,7 @@ test("while Make my meme cannot be pressed one line beside it says why, and the 
     await reasonOf(page, /name/i);
     await id(page, "caption-someone-name").fill("Sam");
     await expect(makeMeme(page)).toBeEnabled();
-    await expect(page.getByText(/to make (your|the) meme/i)).toHaveCount(0);
+    await expect(page.getByText(/to make (your|the) (meme|overhype)/i)).toHaveCount(0);
   });
 });
 
@@ -768,7 +769,7 @@ test("both making pages work by keyboard alone, in reading order, and nothing mo
     await page.keyboard.press("Enter");
     await expect(page.getByRole("slider").first()).toBeVisible();
     await reach(id(page, "meme-visibility-public"), "Public or Private, after what is above it");
-    await reach(makeMeme(page), "Make my meme, after everything else");
+    await reach(makeMeme(page), "Make my Overhype, after everything else");
     await still("the meme builder");
     await page.keyboard.press("Enter");
     await expect.poll(() => stubs.memes.length, "Enter makes it").toBe(1);
@@ -777,7 +778,7 @@ test("both making pages work by keyboard alone, in reading order, and nothing mo
     await moreBelow(makeIt(page));
     await still("the Overhype page, with more below");
     await reach(page.getByRole("radiogroup", { name: "Layout" }), "the layouts");
-    await reach(id(page, "meme-visibility-public"), "Public or Private, after the layouts");
+    await reach(id(page, "watermark-upgrade"), "the watermark, after the layouts");
     await reach(makeIt(page), "Make it");
     await still("the Overhype page");
     await page.keyboard.press("Enter");

@@ -909,7 +909,7 @@
     {
       "doc": "help/making-memes.md",
       "section": "How do I make a meme?",
-      "text": "Make my meme",
+      "text": "Make my Overhype",
       "kind": "name",
       "screen": "/facts/:id/meme",
       "render": "artifacts/overhype-me/src/components/meme-builder/wizard/step2-image/Step2Image.tsx",
@@ -933,7 +933,7 @@
     {
       "doc": "help/making-memes.md",
       "section": "How do I make a meme?",
-      "text": "Overhypes",
+      "text": "AI Images",
       "kind": "name",
       "screen": "/facts/:id/meme",
       "render": "artifacts/overhype-me/src/components/meme-builder/wizard/step2-image/Step2Image.tsx",
@@ -1159,6 +1159,17 @@
     },
     {
       "doc": "help/overhypes.md",
+      "section": "_intro",
+      "text": "Overhype me",
+      "kind": "name",
+      "screen": "/facts/:id",
+      "render": "artifacts/overhype-me/src/pages/FactDetail.tsx",
+      "channel": "text",
+      "count": 1,
+      "testid": "fact-overhype-me"
+    },
+    {
+      "doc": "help/overhypes.md",
       "section": "How do I make an Overhype?",
       "text": "Overhype me",
       "kind": "name",
@@ -1167,6 +1178,30 @@
       "channel": "text",
       "count": 1,
       "testid": "fact-overhype-me"
+    },
+    {
+      "doc": "help/overhypes.md",
+      "section": "How do I make an Overhype?",
+      "text": "Make my Overhype",
+      "kind": "name",
+      "screen": "/facts/:id/meme",
+      "render": "artifacts/overhype-me/src/components/meme-builder/wizard/step2-image/Step2Image.tsx",
+      "channel": "prop",
+      "prop": {
+        "component": "MakeBar",
+        "name": "label"
+      },
+      "count": 1
+    },
+    {
+      "doc": "help/overhypes.md",
+      "section": "How do I make an Overhype?",
+      "text": "Turn this into a meme",
+      "kind": "name",
+      "screen": "/o/:slug",
+      "render": "artifacts/overhype-me/src/components/itemPage/ItemActionsPanel.tsx",
+      "channel": "text",
+      "count": 1
     },
     {
       "doc": "help/overhypes.md",
@@ -1271,7 +1306,7 @@
     {
       "doc": "help/overhypes.md",
       "section": "How do I make an Overhype?",
-      "text": "Sharing",
+      "text": "Watermark",
       "kind": "name",
       "screen": "/facts/:id/overhype",
       "render": "artifacts/overhype-me/src/components/ai-picture/AiPictureFlow.tsx",
@@ -1371,20 +1406,6 @@
       "channel": "text",
       "count": 1,
       "testid": "made-with-ai"
-    },
-    {
-      "doc": "help/overhypes.md",
-      "section": "What happens while it's drawing?",
-      "text": "My Overhypes",
-      "kind": "name",
-      "screen": "/library",
-      "render": "artifacts/overhype-me/src/pages/Library.tsx",
-      "channel": "prop",
-      "prop": {
-        "component": "TabButton",
-        "name": "label"
-      },
-      "count": 1
     },
     {
       "doc": "help/overhypes.md",

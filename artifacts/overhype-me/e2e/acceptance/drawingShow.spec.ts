@@ -469,7 +469,7 @@ test("a picture that loads late still appears, and one that never loads holds no
     await s.pass(3_000, 200);
     await expect(s.continueButton).toBeVisible();
     await s.continueButton.click();
-    await s.until(async () => page.url().includes("/o/"));
+    await s.until(async () => /\/meme(\?|$)/.test(page.url()));
   });
 });
 
@@ -704,8 +704,8 @@ test("the words around the show are today's", async ({ page }) => {
   const s = await Screen.prepare(page, [d]);
   await s.open();
   await obligation("MNC-2", async () => {
-    await expect(page.getByTestId("ai-picture-drawing-guide")).toContainText("We're drawing your Overhype now.");
-    await expect(page.getByTestId("ai-picture-drawing-guide")).toContainText("You can leave: it keeps drawing and will be waiting in Library → My Overhypes.");
+    await expect(page.getByTestId("ai-picture-drawing-guide")).toContainText("We're drawing your AI Image now.");
+    await expect(page.getByTestId("ai-picture-drawing-guide")).toContainText("You can leave: it keeps drawing and will be waiting in your Library.");
     await expect(page.getByTestId("ai-picture-typical")).toHaveText("Usually takes about a minute.");
     await expect(s.phrase).toBeVisible();
     expect(await s.bar()).toBeGreaterThan(20);
@@ -728,6 +728,8 @@ test("a wait past the usual says so", async ({ page }) => {
 test("Continue appears once the picture has opened, and moves on by itself after ten seconds", async ({ page }) => {
   const s = await Screen.prepare(page, [drawing()]);
   await s.open();
+  const went: string[] = [];
+  page.on("framenavigated", (f) => went.push(f.url()));
   await s.finish();
   await obligation("MNC-3", async () => {
     await s.pass(1_600, 200);
@@ -735,10 +737,15 @@ test("Continue appears once the picture has opened, and moves on by itself after
     await s.pass(1_200, 200);
     await expect(s.continueButton).toHaveText(/^Continue \((10|9)\)$/i);
     await s.pass(7_500, 500);
-    expect(page.url()).not.toContain("/o/");
+    expect(page.url()).toMatch(/\/overhype(\?|$)/);
     await expect(s.continueButton).toHaveText(/^Continue \([1-3]\)$/i);
     await s.pass(3_500, 500);
-    await expect.poll(() => page.url()).toContain("/o/rexlift01");
+    await expect.poll(() => went.some((u) => u.endsWith("/meme?picture=rexlift01")), "on to the caption step, with this picture").toBe(true);
+    // And it stays there: the address lets the picture go once the builder holds it, and nothing moves the member on again.
+    await s.until(() => page.getByRole("button", { name: "Make my Overhype" }).isVisible());
+    await s.pass(3_000, 500);
+    expect(new URL(page.url()).pathname, "the caption step, still").toMatch(/^\/facts\/\d+\/meme$/);
+    await expect(page.getByRole("button", { name: "Make my Overhype" })).toBeVisible();
   });
 });
 

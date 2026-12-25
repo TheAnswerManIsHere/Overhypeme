@@ -91,7 +91,7 @@ export function FriendPhotoUpload({ factId, photo, onUploaded, onUploadStart }: 
       >
         {busy ? <BusyLabel>Uploading…</BusyLabel> : photo ? "Use a different photo" : "Upload a photo of them"}
       </button>
-      <p className="text-xs text-muted-foreground">Used for this Overhype only. It's never kept with your photos, and it's deleted soon after.</p>
+      <p className="text-xs text-muted-foreground">Used for this AI Image only. It's never kept with your photos, and it's deleted soon after.</p>
       {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
       {error && <LimitOffer failure={failure} />}
       {!busy && <RefusedPhotoRetry photo={held.waiting} onRetry={(p) => void choose(p.file)} />}
