@@ -38,6 +38,7 @@
     "e2e:acceptance": "node e2e/run-job.mjs acceptance",
     "e2e:acceptance-drawing-show": "node e2e/run-job.mjs acceptance-drawing-show",
     "e2e:acceptance-auth": "node e2e/run-job.mjs acceptance-auth",
+    "e2e:acceptance-buttons": "node e2e/run-job.mjs acceptance-buttons",
     "e2e:acceptance-spend": "node e2e/run-job.mjs acceptance-spend",
     "e2e:acceptance-purchase": "node e2e/run-job.mjs acceptance-purchase",
     "e2e:acceptance-celebration": "node e2e/run-job.mjs acceptance-celebration",

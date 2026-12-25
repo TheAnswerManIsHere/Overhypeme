@@ -1,0 +1,49 @@
+{
+  "sections": {
+    "help/facts.md#What are the Community and Mine tabs?": {
+      "sources": {
+        "artifacts/overhype-me/src/pages/FactDetail.tsx": "fa5a7173de73cdd95c6c03d11533c8b1fc3175c5b30900a5d72b8191f1f5bda1"
+      }
+    },
+    "help/facts.md#What's the difference between Overhype me and Make a meme?": {
+      "sources": {
+        "artifacts/overhype-me/src/pages/FactDetail.tsx": "fa5a7173de73cdd95c6c03d11533c8b1fc3175c5b30900a5d72b8191f1f5bda1"
+      }
+    },
+    "help/facts.md#_intro": {
+      "sources": {
+        "artifacts/overhype-me/src/pages/FactDetail.tsx": "fa5a7173de73cdd95c6c03d11533c8b1fc3175c5b30900a5d72b8191f1f5bda1"
+      }
+    },
+    "help/finding-facts.md#What is the Activity feed?": {
+      "sources": {
+        "artifacts/overhype-me/src/components/layout/PrimaryNav.tsx#PrimaryNav": "8939c10ef49ddb4843cb06df42cab38504fd2f417aa5a6f8514bbd29841ca976"
+      }
+    },
+    "help/finding-facts.md#What's in my Library?": {
+      "sources": {
+        "artifacts/overhype-me/src/components/layout/PrimaryNav.tsx#PrimaryNav": "8939c10ef49ddb4843cb06df42cab38504fd2f417aa5a6f8514bbd29841ca976"
+      }
+    },
+    "help/making-memes.md#What can I do on a meme's page?": {
+      "sources": {
+        "artifacts/overhype-me/src/components/itemPage/ItemActionsPanel.tsx": "ddeea172c2a19842945f1bb50a6e470c311df22219865795a7c056ad04ee9e74"
+      }
+    },
+    "help/overhypes.md#What can I do on an Overhype's page?": {
+      "sources": {
+        "artifacts/overhype-me/src/components/itemPage/ItemActionsPanel.tsx": "ddeea172c2a19842945f1bb50a6e470c311df22219865795a7c056ad04ee9e74"
+      }
+    },
+    "manual/6-meme-and-video-studio.md#How it works > Building a background": {
+      "sources": {
+        "artifacts/overhype-me/src/pages/FactDetail.tsx": "fa5a7173de73cdd95c6c03d11533c8b1fc3175c5b30900a5d72b8191f1f5bda1"
+      }
+    },
+    "manual/README.md#This manual is also a shipped surface — editing it can fail CI": {
+      "sources": {
+        ".github/workflows/build.yml": "9d27d507c3772a1662a857edbb69ec808e37fef07e220f9f027b81ce1f5ef500"
+      }
+    }
+  }
+}

@@ -4,7 +4,7 @@
   "digests": [
     "362ccaa73558696c5a1728ca3f2e78c3db5dda4177b2b69dc203afa3467dac1a"
   ],
-  "builtThrough": 0,
+  "builtThrough": 1,
   "helpers": [
     "artifacts/overhype-me/e2e/acceptance/buttonsInViewKit.ts",
     "artifacts/overhype-me/e2e/acceptance/buttonsInViewScreensKit.ts",
@@ -14,7 +14,7 @@
   "items": {
     "PI-1": {
       "increment": 1,
-      "state": "pending",
+      "state": "required",
       "tests": [
         {
           "file": "artifacts/overhype-me/e2e/acceptance/buttonsInView.spec.ts",
@@ -28,7 +28,7 @@
     },
     "PI-2": {
       "increment": 1,
-      "state": "pending",
+      "state": "required",
       "tests": [
         {
           "file": "artifacts/overhype-me/e2e/acceptance/buttonsInView.spec.ts",
@@ -38,7 +38,7 @@
     },
     "PI-3": {
       "increment": 1,
-      "state": "pending",
+      "state": "required",
       "tests": [
         {
           "file": "artifacts/overhype-me/e2e/acceptance/buttonsInView.spec.ts",
@@ -48,7 +48,7 @@
     },
     "PI-4": {
       "increment": 1,
-      "state": "pending",
+      "state": "required",
       "tests": [
         {
           "file": "artifacts/overhype-me/e2e/acceptance/buttonsInView.spec.ts",
@@ -58,7 +58,7 @@
     },
     "PI-5": {
       "increment": 1,
-      "state": "pending",
+      "state": "required",
       "tests": [
         {
           "file": "artifacts/overhype-me/e2e/acceptance/buttonsInView.spec.ts",
@@ -68,7 +68,7 @@
     },
     "PI-6": {
       "increment": 1,
-      "state": "pending",
+      "state": "required",
       "tests": [
         {
           "file": "artifacts/overhype-me/e2e/acceptance/buttonsInView.spec.ts",
@@ -170,7 +170,7 @@
     },
     "MNC-3": {
       "increment": 1,
-      "state": "pending",
+      "state": "required",
       "tests": [
         {
           "file": "artifacts/overhype-me/e2e/acceptance/buttonsInView.spec.ts",
@@ -180,7 +180,7 @@
     },
     "MNC-4": {
       "increment": 1,
-      "state": "pending",
+      "state": "required",
       "tests": [
         {
           "file": "artifacts/overhype-me/e2e/acceptance/buttonsInView.spec.ts",

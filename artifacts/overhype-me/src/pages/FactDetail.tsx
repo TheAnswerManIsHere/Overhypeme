@@ -13,6 +13,8 @@ import { FactCardList } from "@/components/facts/hero/FactCardList";
 import { CommunityGalleryEmpty, communityEmptyState } from "@/components/facts/GalleryEmpty";
 import { FactComments } from "@/components/facts/FactComments";
 import { HeroFactCard } from "@/components/facts/hero/HeroFactCard";
+import { MainButtons } from "@/components/layout/MainButtons";
+import { PageMoreBelow } from "@/components/ui/MoreBelow";
 import { useHeroPictures } from "@/components/facts/hero/heroPictures";
 import { useAuth } from "@workspace/replit-auth-web";
 import { useFactAddress } from "@/hooks/use-fact-address";
@@ -282,8 +284,8 @@ function FactPage() {
             the big button, and "Make a meme" beside it, on every fact whatever
             the state of its visual gags (David, #1350, reversing the plan's
             "only when the fact can be Overhyped"). */}
-        <div className="mb-4 flex flex-col gap-2 sm:flex-row">
-            <PausedWhenReadOnly className="sm:flex-[2]">
+        <MainButtons place="foot">
+            <PausedWhenReadOnly className="flex-1 sm:flex-[2]">
             <Button
               variant="primary"
               size="lg"
@@ -295,7 +297,7 @@ function FactPage() {
               OVERHYPE ME
             </Button>
             </PausedWhenReadOnly>
-          <PausedWhenReadOnly className="sm:flex-1">
+          <PausedWhenReadOnly className="flex-1">
           <Button
             variant="secondary"
             size="lg"
@@ -306,9 +308,10 @@ function FactPage() {
             MAKE A MEME
           </Button>
           </PausedWhenReadOnly>
-        </div>
+        </MainButtons>
+        <PageMoreBelow />
         {!authLoading && !isAuthenticated && (
-          <p className="-mt-4 mb-8 text-center text-sm text-muted-foreground" data-testid="fact-sign-up-line">{FREE_SIGN_UP_LINE}</p>
+          <p className="mb-8 text-center text-sm text-muted-foreground" data-testid="fact-sign-up-line">{FREE_SIGN_UP_LINE}</p>
         )}
 
 

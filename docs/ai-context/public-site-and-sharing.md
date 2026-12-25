@@ -209,6 +209,31 @@ shows first and asks only when the visitor acts there, and Pricing never asks
 The page's `h1` is screen-reader only and names the open tab ("G.O.A.T
 facts"), so a tab switch's route focus lands on it.
 
+## The meme, Overhype and fact pages: main buttons always on screen
+
+[`PLAN_BUTTONS_IN_VIEW.md`](../plans/PLAN_BUTTONS_IN_VIEW.md), Issue #2286.
+
+- **`layout/MainButtons.tsx` is the one place the main buttons sit.** On a
+  phone they are fixed above the tab bar. On a larger screen `beside` keeps
+  them in their column next to the picture (sticky, under the header) and
+  `foot` along the foot of the window. They are the same elements in every
+  case, in their place in the document, so there is one of each and tab order
+  is the reading order. Which buttons they are is still `itemActions`' answer,
+  or `FactDetail`'s.
+- **What is fixed at the foot publishes its height** as a CSS variable
+  (`use-height-var.ts`): the tab bar, the main buttons, the first-visit notice
+  and the sign-in-failed notice. `index.css`, *What is fixed at the foot of the
+  screen*, adds them up as `--foot-h` and `--foot-notices-h`, and everything
+  above (notices, Help, Report a Bug, messages, scroll padding, the footer's
+  last line) stands on the sum. No height is written as a constant.
+- **`PageMoreBelow` is the page's own sign that there is more**, over all of
+  that, gone at the page's end; `Scroller` draws the same for an area that
+  scrolls inside a page. One page draws it once.
+- **The picture gives way.** The item pages' picture is sized by the window
+  less `--item-chrome`, which on a phone includes `--foot-h`. On a larger
+  screen, where a long fact would push the buttons out of view,
+  `useRoomForButtons.ts` limits the fact and it scrolls.
+
 ## Search
 
 **Global search is one read, `GET /search`** (`artifacts/api-server/src/routes/search.ts`,

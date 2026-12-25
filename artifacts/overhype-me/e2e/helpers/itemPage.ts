@@ -15,8 +15,11 @@ export async function expectPictureFillsItsSpace(page: Page, prefix: string, sha
     const column = img.parentElement!.parentElement!;
     const style = getComputedStyle(column);
     const columnWidth = column.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
-    const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
-    const chrome = parseFloat(getComputedStyle(frame).getPropertyValue("--item-chrome")) * rem;
+    // Resolved by the browser: on a phone it adds the pinned buttons' and the tab bar's measured heights.
+    const probe = frame.appendChild(document.createElement("div"));
+    probe.style.cssText = "position: absolute; height: var(--item-chrome)";
+    const chrome = probe.offsetHeight;
+    probe.remove();
     const box = img.getBoundingClientRect();
     const parent = img.parentElement!.getBoundingClientRect();
     return { w: box.width, h: box.height, columnWidth, available: window.innerHeight - chrome, clipped: parent.height < box.height - 0.5 || parent.width < box.width - 0.5 };
