@@ -62,8 +62,10 @@ test("a caption with too little clear space gets smaller, and no smaller than co
     await page.goBack();
     await ready(page);
     await press(page, CONTROLS.size, "ArrowRight", 8);
-    await press(page, CONTROLS.bottom, "End");
-    await press(page, CONTROLS.top, "End");
+    for (const name of [CONTROLS.bottom, CONTROLS.top]) {
+      // One already as low as it goes has nowhere to move, and takes no keys.
+      if (await slider(page, name).getAttribute("data-disabled") === null) await press(page, name, "End");
+    }
     expect(await valueOf(page, CONTROLS.size)).toBe(size + 8);
     expect((await inkOn(page, [bubble])).on[0], "a larger caption cannot come clear").toBeGreaterThan(0.001);
   });
@@ -105,20 +107,21 @@ test("a caption of a single block moves clear too", async ({ browser }) => {
 // ── PI-32: what gives way first ──────────────────────────────────────
 
 test("where something must be covered it is a bubble before the star's head, and another head before a bubble", async ({ browser }) => {
-  const cases: { label: string; keeps: Box; covers: Box }[] = [
+  const cases: { label: string; keeps: Box; covers: Box; star?: Box }[] = [
     { label: "starorbubble", keeps: band("star", 0.45, 0.94), covers: band("bubble", 0.01, 0.45) },
-    { label: "bubbleorhead", keeps: band("bubble", 0.45, 0.94), covers: band("head", 0.01, 0.45) },
+    // The star is known, and is nowhere the choice is between: with none known the largest head would be taken as theirs.
+    { label: "bubbleorhead", keeps: band("bubble", 0.45, 0.94), covers: band("head", 0.01, 0.45), star: { kind: "star", x: 0.4, y: 0.6, w: 0.2, h: 0.1 } },
   ];
-  const people = [];
-  for (const c of cases) people.push({ ...c, ...(await pictured(browser, c.label, TEXT, { boxes: [c.keeps, c.covers] })) });
-  await obligation("PI-32", async () => {
-    for (const { page, label, keeps, covers } of people) {
+  // One after the other: a finished picture's own screen moves on by itself if it is left waiting.
+  for (const { label, keeps, covers, star } of cases) {
+    const { page } = await pictured(browser, label, TEXT, { boxes: [keeps, covers, ...(star ? [star] : [])] });
+    await obligation("PI-32", async () => {
       await toCaption(page);
       const ink = await inkOn(page, [keeps, covers]);
       expectClear({ ...ink, on: [ink.on[0]!] }, label);
       expect(ink.on[1], `${label}: the other gives way`).toBeGreaterThan(0.001);
-    }
-  });
+    });
+  }
 });
 
 test("a small star beside a much larger head is the one kept clear", async ({ browser }) => {
@@ -154,8 +157,11 @@ for (const control of ["size", "top", "bottom"] as const) {
       near(chosen, opened, "the others stay where they were drawn", control);
       // Edits that would each have placed the caption afresh: another face, and another split and back.
       await page.getByRole("button", { name: /advanced options/i }).click();
-      await page.getByRole("radiogroup", { name: /style/i }).getByRole("radio").nth(1).click();
-      await expect(save(page)).toBeEnabled(SOON);
+      // There and back: in another face the same words can need more lines, and be held inside the picture while they do.
+      for (const face of [1, 0]) {
+        await page.getByRole("radiogroup", { name: /style/i }).getByRole("radio").nth(face).click();
+        await expect(save(page)).toBeEnabled(SOON);
+      }
       await press(page, SPLIT, "ArrowRight");
       await press(page, SPLIT, "ArrowLeft");
       near(await settings(page), chosen, "after other edits");
@@ -207,7 +213,7 @@ test("until anything is changed, a new split finds a clear place of its own", as
 
 test("a size under the control's usual start is shown, can be left, and can be come back to", async ({ browser }) => {
   // On a wide picture 60% of the usual 50 is 30, under the 32 the control starts at on a photo.
-  const star = band("star", 0.01, 0.775);
+  const star = band("star", 0.01, 0.785);
   const { page, email } = await pictured(browser, "undermin", "{NAME} naps. The world naps.", { boxes: [star] }, "landscape");
   await obligation("PI-33", async () => {
     await toCaption(page);
