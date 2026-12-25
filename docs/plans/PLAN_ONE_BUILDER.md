@@ -17,7 +17,7 @@ Workstream: #2295
    - Two choices only: an AI Image, or your own photo. The list of AI Images you already have is gone from this screen.
    - To use one you already have: Library, tap the AI Image, "Turn this into an Overhype". That works today and stays free.
 3. **The new words.**
-   - Pick your picture: AI draws you, a friend or your pet acting out this fact (1 Hy), or use your own photo (free). When your free AI Image is waiting, it says so instead of the price.
+   - Pick your picture: AI draws this fact for you (1 Hy), or use your own photo (free). When your free AI Image is waiting, it says so instead of the price.
    - Add the words: the fact goes on your picture, and you can adjust how it looks.
    - Share it: save your Overhype, and share it when it's public.
    - Under them, on the AI choice: "An AI Image usually takes about 45 seconds. It's kept in your Library, private to you." The time is the one measured for the look chosen, and is left out where there is none, as today.
@@ -26,7 +26,7 @@ Workstream: #2295
 6. **Answered on my recommendation.**
    - Does "My own photo" show "How it works" too? Yes, the same three lines in the same place, so the explanation does not vanish when you switch. Its fact text already stays in view, on the preview.
    - What about a fact AI can't draw yet? The list goes from there too, and "How it works" offers only your own photo. The Library is the one way back to an old AI Image.
-   - What if a fact is too long to stay readable above the form? Its beginning stays pinned and ends in an ellipsis (your 2026-12-25 answer). Every fact on the dev site today (the longest is 119 characters) shows whole.
+   - What if a fact is too long to stay readable above the form? Its beginning stays pinned and ends in an ellipsis (your 2026-12-25 answer). Ordinary facts stay whole.
 7. **How you'll check it.** Open "Overhype me" on a fact, scroll, and see whether the screen explains itself.
 8. **Costs and risks that are yours.** Someone who drew an AI Image and left can pay for a second one without being reminded of the first. The Library is where they find it.
 
@@ -153,6 +153,7 @@ Vocabulary in these items: an **Overhype** is the finished thing, a picture with
 
 - **A fact too long to pin whole shows its beginning and an ellipsis** (David, 2026-12-25: "just show the beginning of the fact with an ellipsis to show there's more. The reason it's pinned is so you don't forget which fact you're Overhyping"). It gets no control to open the rest. The site accepts 2,000 characters, which cannot be both whole and readable above half a phone screen; the longest of the 34 facts read on the dev site is 119.
 - **How the pinned fact fits the page.** It is a measured sticky part of `MakingShell`, directly under the top row, and its height joins the document's one scroll padding as the other locked parts' do. It is pinned only while the drawing form is showing: progress, the reveal and Continue keep their layout (MNC-5, MNC-11), and so does the photo builder, whose preview already holds the fact in view.
+- **The explanation names nobody who can be drawn** (Astra, second assessment): Someone Else is offered only where the server allows it, and "Who's in it?" below already says who can. It stays short enough that the example is still in view on opening (PI-5's locked check).
 - **Drawings under way are not the list.** The status rows of the member's other drawings, with their Show action, stay on the drawing form, after "How it works". Only the picker of finished AI Images goes.
 
 ## Source-of-Truth Analysis
