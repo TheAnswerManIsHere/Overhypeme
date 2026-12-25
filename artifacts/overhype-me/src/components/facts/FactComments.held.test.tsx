@@ -16,6 +16,7 @@ let onError: ((err: unknown) => void) | undefined;
 const deleteMutate = vi.fn();
 let listed: unknown[] = [];
 
+vi.mock("@/hooks/use-make", () => ({ useMake: () => ({ make: vi.fn(), asking: false }) }));
 vi.mock("@workspace/replit-auth-web", () => ({
   useAuth: () => ({
     isAuthenticated: true,

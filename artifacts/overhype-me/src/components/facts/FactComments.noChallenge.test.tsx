@@ -9,6 +9,7 @@ import type { FactSummary } from "@workspace/api-client-react";
 import { FactComments } from "./FactComments";
 
 const { mutate } = vi.hoisted(() => ({ mutate: vi.fn() }));
+vi.mock("@/hooks/use-make", () => ({ useMake: () => ({ make: vi.fn(), asking: false }) }));
 vi.mock("@workspace/replit-auth-web", () => ({
   useAuth: () => ({
     isAuthenticated: true,
