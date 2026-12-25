@@ -21,7 +21,10 @@ reviewer, `main` as the only branch, administrator bypass off.
 |---|---|
 | role `overhype-apply` | the approved release and infrastructure role |
 | roles `overhype-app-*` | the app's own task roles, the only ones that delete stored files |
-| buckets `overhype-disposable-*`, tag `overhype-disposable=true` | removable by `overhype-apply` after the access proof |
+| tag `overhype-data` = `production` or `disposable` | required when a database, backup vault or key is created; `production` can never be changed, and only `overhype-apply` removes what is `disposable` |
+| buckets `overhype-disposable-*` | the same, by name, because a bucket cannot be renamed |
 | buckets `overhype-tfstate-*` | Terraform's state |
+
+A database must copy its tags to its snapshots, or a snapshot carries no label.
 
 A change here takes effect only when David opens an updated link.

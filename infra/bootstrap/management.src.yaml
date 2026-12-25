@@ -54,7 +54,7 @@ Resources:
     Metadata:
       com.aws.cloudformation.Context:
         why: No credential Claude holds may delete production's data, stop its audit trail or widen its own access.
-        must: Deny even the approved apply role the data deletions, except on resources marked disposable.
+        must: Deny even the approved apply role the data deletions, except on resources labelled disposable when created.
     Properties:
       Name: overhype-production-rules
       Type: SERVICE_CONTROL_POLICY
@@ -80,17 +80,41 @@ Resources:
               - kms:DisableKey
               - kms:ScheduleKeyDeletion
             Resource: "*"
-            Condition: { StringNotEquals: { "aws:ResourceTag/overhype-disposable": "true" } }
+            Condition: { StringNotEquals: { "aws:ResourceTag/overhype-data": disposable } }
           - Sid: DisposablesOnlyByApply
             Effect: Deny
             Action: *data
             Resource: "*"
             Condition: &notApply
               ArnNotLike: { "aws:PrincipalArn": !Sub "arn:${AWS::Partition}:iam::*:role/overhype-apply" }
-          - Sid: BucketsAreNeverDeleted
+          - Sid: DataIsLabelledWhenCreated
             Effect: Deny
-            Action: [s3:DeleteBucket]
+            Action: [rds:CreateDBInstance, rds:CreateDBCluster, backup:CreateBackupVault, kms:CreateKey]
+            Resource: "*"
+            Condition: { StringNotEquals: { "aws:RequestTag/overhype-data": [production, disposable] } }
+          - Sid: ProductionLabelIsPermanent
+            Effect: Deny
+            Action:
+              - rds:AddTagsToResource
+              - rds:RemoveTagsFromResource
+              - backup:TagResource
+              - backup:UntagResource
+              - kms:TagResource
+              - kms:UntagResource
+            Resource: "*"
+            Condition:
+              StringEquals: { "aws:ResourceTag/overhype-data": production }
+              StringNotEquals: { "aws:RequestTag/overhype-data": production }
+              ForAnyValue:StringEquals: { "aws:TagKeys": [overhype-data] }
+          - Sid: BucketsAreNeverDeletedOrExpired
+            Effect: Deny
+            Action: [s3:DeleteBucket, s3:PutLifecycleConfiguration]
             NotResource: !Sub "arn:${AWS::Partition}:s3:::overhype-disposable-*"
+          - Sid: DisposableBucketsOnlyByApply
+            Effect: Deny
+            Action: [s3:DeleteBucket, s3:PutLifecycleConfiguration]
+            Resource: !Sub "arn:${AWS::Partition}:s3:::overhype-disposable-*"
+            Condition: *notApply
           - Sid: StoredFilesDeletedOnlyByTheApp
             Effect: Deny
             Action: [s3:DeleteObject, s3:DeleteObjectVersion]
@@ -99,6 +123,19 @@ Resources:
               - !Sub "arn:${AWS::Partition}:s3:::overhype-tfstate-*"
             Condition:
               ArnNotLike: { "aws:PrincipalArn": !Sub "arn:${AWS::Partition}:iam::*:role/overhype-app-*" }
+          - Sid: OtherFilesDeletedOnlyByApplyOrTheApp
+            Effect: Deny
+            Action: [s3:DeleteObject, s3:DeleteObjectVersion]
+            Resource: "*"
+            Condition:
+              ArnNotLike:
+                aws:PrincipalArn:
+                  - !Sub "arn:${AWS::Partition}:iam::*:role/overhype-apply"
+                  - !Sub "arn:${AWS::Partition}:iam::*:role/overhype-app-*"
+          - Sid: AccountStaysUnderTheseRules
+            Effect: Deny
+            Action: [organizations:LeaveOrganization, account:CloseAccount]
+            Resource: "*"
           - Sid: AuditTrailNeverStops
             Effect: Deny
             Action:
@@ -107,7 +144,7 @@ Resources:
               - cloudtrail:PutEventSelectors
               - cloudtrail:UpdateTrail
             Resource: "*"
-          - Sid: DataSettingsOnlyByApplyOrOwner
+          - Sid: DataSettingsOnlyByApply
             Effect: Deny
             Action:
               - rds:ModifyDBInstance
@@ -115,12 +152,15 @@ Resources:
               - rds:AddTagsToResource
               - rds:RemoveTagsFromResource
               - backup:TagResource
+              - backup:UntagResource
               - kms:PutKeyPolicy
               - kms:TagResource
-              - s3:PutBucketPolicy
-              - s3:DeleteBucketPolicy
-              - s3:PutBucketVersioning
-              - s3:PutLifecycleConfiguration
+              - kms:UntagResource
+            Resource: "*"
+            Condition: *notApply
+          - Sid: BucketSettingsOnlyByApplyOrOwner
+            Effect: Deny
+            Action: [s3:PutBucketPolicy, s3:DeleteBucketPolicy, s3:PutBucketVersioning]
             Resource: "*"
             Condition: &notApplyOrOwner
               ArnNotLike:
@@ -186,6 +226,7 @@ Resources:
                 Resource: !Sub "arn:${AWS::Partition}:iam::${Production}:role/OrganizationAccountAccessRole"
   ProductionAccess:
     Type: AWS::CloudFormation::StackSet
+    DependsOn: ProductionRules
     Properties:
       StackSetName: overhype-prod-bootstrap
       PermissionModel: SELF_MANAGED
