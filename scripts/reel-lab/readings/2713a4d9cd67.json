@@ -1,0 +1,30 @@
+{
+  "gag": "g5",
+  "account": "Two shots with one hard cut at 2.5 s, live action, real time, about 10 seconds. An American suburban driveway in morning light, a packed station wagon with its rear hatch open. Alex (the man from the photo, plain college sweatshirt without lettering) and Dad (grey-haired, slippers and bathrobe, empty hands, by the front step).\n\nShot 1, wide: Alex pushes the hatch shut with a thunk and walks up to Dad.\n\nShot 2, from 2.5 s: both from the waist up, faces visible, the camera easing slowly closer while Alex talks, then holding. Alex puts one hand on Dad's shoulder, holds his gaze a moment, and at 4.4 s says slowly and kindly, in a warm, serious, adult voice with a plain American accent: \"You're the man of the house now.\" Dad's mouth stays closed. From 7.5 s Dad swallows, his chin trembles once, then he straightens, lifts his chest and snaps a crisp salute with his bare right hand. Alex returns one solemn nod. It ends on that.\n\nSound: the hatch thunk, quiet suburban birdsong, and the single spoken line. No other words, no voice-over, no music, no text.\n\nUnclear: The header says \"Nobody says any other words\" rather than naming the line up front, but the only speech I picture is Alex's one line.",
+  "marks": [
+    {
+      "statement": "Alex shuts the back of the car",
+      "mark": "yes"
+    },
+    {
+      "statement": "Alex puts a hand on Dad's shoulder",
+      "mark": "yes"
+    },
+    {
+      "statement": "Alex says \"You're the man of the house now.\" word for word",
+      "mark": "yes"
+    },
+    {
+      "statement": "Nobody says anything else",
+      "mark": "yes"
+    },
+    {
+      "statement": "Dad stands up straight and salutes with an empty hand",
+      "mark": "yes"
+    },
+    {
+      "statement": "Alex nods back",
+      "mark": "yes"
+    }
+  ]
+}

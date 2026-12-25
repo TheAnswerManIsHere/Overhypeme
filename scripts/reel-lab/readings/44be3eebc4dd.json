@@ -1,0 +1,34 @@
+{
+  "gag": "g1",
+  "account": "One unbroken live-action shot, locked camera, no cuts, real time, about 12 seconds. A park lawn at midday, city skyline behind, trees, a wooden bench at the edge of the grass. Alex (the man from the photo, plain grey T-shirt, dark shorts) is seen in full side profile, filling the middle of a wide, ground-level frame. A jogger in a yellow top has one foot on the bench, tying a shoe. A small brown dog lies on the grass. A paper coffee cup sits on the bench.\n\n0-1.5 s: Alex holds the bottom of a pushup, arms bent, chest near the grass. The jogger ties the shoe.\n\n1.5-5 s: Alex straightens both arms hard. His head, back and legs do not move in the frame; instead the lawn, bench, trees and skyline all lurch down about three feet with a jolt, leaving air under his hands and toes and more sky above the city. The jogger, cup and dog stay floating where they were for a beat, then drop and land hard. Alex bends his arms and the whole landscape comes back up to his chest.\n\n5-8.5 s: He pushes again and the world drops again, his body still fixed. The jogger hangs in the air, wide-eyed, paddling arms and legs. Coffee floats up out of the cup as a round blob. Everything lands and the landscape rises back.\n\n8.5-12 s: The jogger hugs the bench before the third push. The world drops, the jogger rides down with the bench, legs flying up behind. The dog, now used to it, hops just before the drop and lands on all fours. The landscape rises one last time to meet Alex's hands, and the clip ends with him back at the bottom of the pushup. His lips move as if counting, silently.\n\nSound: a deep ground thud on each of the three drops, then the cup and shoes landing just after, with quiet park birdsong. Nobody speaks, no voice-over, no music, no text.\n\nUnclear: Alex's body stays at one height while his arms straighten and his hands leave the ground with a gap, so it could be drawn as straight arms ending just above the lowered lawn or as his hands staying planted while the ground falls further than his arms reach.\nUnclear: \"Alex bends both arms and the whole landscape rises back\" could look like Alex pulling the world up, or just bending his arms while the ground comes up on its own.\nUnclear: The bench drops with the landscape but the cup and the jogger's raised foot are left in mid-air; in the third drop the bench falls with the jogger hugging it, and it is not said whether the cup is still on it or floats again, or whether the hopping dog lands before or after the ground arrives.\nUnclear: It is not said when Alex's lips move as if counting (throughout, or only at the end).",
+  "marks": [
+    {
+      "statement": "Alex's body stays at the same height in the frame through all three pushes",
+      "mark": "yes"
+    },
+    {
+      "statement": "The ground, bench and skyline visibly drop when Alex's arms straighten",
+      "mark": "yes"
+    },
+    {
+      "statement": "The jogger, the cup and the dog hang in the air with a visible gap beneath them on the first push",
+      "mark": "yes"
+    },
+    {
+      "statement": "There are three separate pushes",
+      "mark": "yes"
+    },
+    {
+      "statement": "On the third push the jogger holds the bench and goes down with it",
+      "mark": "yes"
+    },
+    {
+      "statement": "The camera does not move and there is no cut",
+      "mark": "yes"
+    },
+    {
+      "statement": "Nobody speaks",
+      "mark": "yes"
+    }
+  ]
+}

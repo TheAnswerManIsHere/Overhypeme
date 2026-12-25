@@ -9,6 +9,7 @@
  * it, through `patch`, `star` and `detail`.
  */
 import { GAGS, gagById } from "./gags.mjs";
+import { TUNED } from "./tuned.mjs";
 import { engineById, priceOf } from "./engines.mjs";
 import { compile, readable, readingHash, vary } from "./compile.mjs";
 import { checkTiming, lintPrompt } from "./checks.mjs";
@@ -31,17 +32,38 @@ export const ROUND_ONE = [
   { gag: "g4", engine: "seedance26f" },
 ];
 
+/** David asked for one or two of round one's prompts, unchanged, on FLUX 3.1: the hardest physics, and the spoken line. */
+export const FLUX_LOOK = ["g1", "g5"].map((gag) => ({ gag, engine: "flux31", label: "FLUX 3.1, first prompt" }));
+
+/**
+ * Muse, tuned. The woman is small in her photo, so she also gets a close crop of
+ * her face; two gags are sent without it as well, to see whether the crop is
+ * what helps.
+ */
+export const MUSE_TUNING = [
+  ...Object.entries(TUNED).map(([gag, patch]) => ({ gag, engine: "muse2", patch, tag: "t2", label: "Muse, tuned", face: gagById(gag).brief.star === "woman" })),
+  ...["g2", "g7"].map((gag) => ({ gag, engine: "muse2", patch: TUNED[gag], tag: "t2-oneface", label: "Muse, tuned, no face close-up" })),
+];
+
+/** Side by side for David: each tuned gag's first Muse clip, then what came after it. */
+export const COMPARE = Object.keys(TUNED).flatMap((gag) => [
+  { gag, engine: "muse2", label: "Muse, first prompt" },
+  ...[...MUSE_TUNING, ...FLUX_LOOK].filter((item) => item.gag === gag),
+]);
+
+export const PLANNED = [...ROUND_ONE, ...FLUX_LOOK, ...MUSE_TUNING];
+
 /** One planned clip with everything known about it before it is paid for. */
 export function prepare(item, { readingsDir, narrationSeconds = null }) {
   const base = gagById(item.gag);
   const gag = item.patch ? vary(base, item.patch) : base;
   const engine = engineById(item.engine);
-  const request = compile(gag, engine, { star: item.star, detail: item.detail, seed: SEED });
+  const request = compile(gag, engine, { star: item.star, detail: item.detail, seed: SEED, face: item.face });
   const timing = checkTiming(gag, request.star, narrationSeconds);
   const hash = readingHash(request, engine);
   const reading = readingFor(readingsDir, hash);
   const lint = lintPrompt(gag, engine, request);
-  const variant = [item.star, item.detail, item.patch && Object.keys(item.patch).join("+")].filter(Boolean).join("-");
+  const variant = [item.star, item.detail, item.tag ?? (item.patch && Object.keys(item.patch).join("+"))].filter(Boolean).join("-");
   return {
     clip: `${gag.id}-${engine.id}${variant ? `-${variant}` : ""}`,
     gag, engine, request, timing, lint, reading,

@@ -1,0 +1,30 @@
+{
+  "gag": "g8a",
+  "account": "One continuous live-action shot, no cuts, real time, about 8 seconds. A tidy American bedroom in daylight, a made bed, a laundry basket. Alex (the woman from the two reference photos, pale blue shirt with rolled sleeves) stands at the foot of the bed facing the camera. A second person in a grey jumper sits on the bed beside a crumpled ball of white fitted sheet.\n\n0-2 s: medium wide view. Alex pulls a white fitted sheet from the basket and flings it high; it billows overhead like a parachute, elastic corners puckered.\n\n2-5.5 s: before it lands she grabs two corners and folds it at tremendous speed with sure, card-dealer hands, in ordinary footage, no trick slow motion. The puckered corners snap into one another, the cloth cracks and slaps flat, getting smaller and squarer each fold. The gusts blow the seated person's hair back. The camera sweeps in a smooth arc around her.\n\n5.5-8 s: she slaps a perfectly square, flat, crisp folded sheet onto the bed beside the crumpled one and lifts both hands away. The seated person, hair standing on end, looks at one bundle, then the other, mouth open. The camera settles with Alex, the person and the folded square all in frame.\n\nSound: a deep whoosh as the sheet billows, quick cotton whip-cracks, one flat slap as the square lands. Nobody speaks, no voice-over, no music, no text.\n\nUnclear: The second person is given no age, sex or look beyond the grey jumper.\nUnclear: There is already a crumpled fitted sheet on the bed and Alex takes another from the basket, so a viewer or generator might merge the two into one.",
+  "marks": [
+    {
+      "statement": "The sheet starts loose, with puckered elastic corners",
+      "mark": "yes"
+    },
+    {
+      "statement": "Alex is seen folding it, fast",
+      "mark": "yes"
+    },
+    {
+      "statement": "Hands and cloth stay whole and believable while folding",
+      "mark": "absent"
+    },
+    {
+      "statement": "The result is a flat, square, crisp folded sheet",
+      "mark": "yes"
+    },
+    {
+      "statement": "The crumpled sheet and the folded one are in the same frame at the end",
+      "mark": "yes"
+    },
+    {
+      "statement": "The second person looks from one to the other",
+      "mark": "yes"
+    }
+  ]
+}
