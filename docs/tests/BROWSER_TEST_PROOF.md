@@ -325,8 +325,6 @@ Two hashtag tests missed breaks, and never saw a phone held sideways used by tou
 - **PI-3, a chosen hashtag. Repaired by a test beside it** (David, 2026-12-24,
   Q4: 1). The old test misses a card's hashtag that is no longer a link while another
   on the page is, a finger's tap ignored, and the chosen hashtag away from the
-  Q4: 1). The old test misses a card's own hashtag not working while another on
-  the page does, a finger's tap ignored, and the chosen hashtag away from the
   filter box or not to be read. Three versions that changed it were refused. It
   stays as it was, and a second test notices what it misses, by touch on a phone
   and on that phone held sideways, and with a mouse on a computer.
@@ -1422,10 +1420,6 @@ Those passed with a Max it limit of 200, daily or never enforced (they look for
 the digits "20"); a limit of 5 photos a day; the Legendary limit of 200 photos,
 never read; and the member sheet's other billing controls broken, one button
 being there being enough.
-**Not repaired.** These tests are as they were. David, 2026-12-24: one more try at
-MNC-5 (Q3: 1), none at PI-6 (Q5: 2). The try was refused too: three tests beside the
-old ones, commit 444359b5, noticed a 21st Max it taken, a limit of 5 photos and an
-admin on the list, but would pass a daily photo limit that renews after a week.
 
 | Test | What it notices |
 |---|---|
