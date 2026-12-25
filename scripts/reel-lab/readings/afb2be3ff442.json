@@ -1,0 +1,38 @@
+{
+  "gag": "g1",
+  "account": "WHO AND WHAT: Alex (face, hair and build from the photo) in a plain grey T-shirt and dark shorts; a jogger in a yellow top with one foot up on a wooden bench, tying a shoe; a small brown dog lying on the grass; a paper coffee cup on the bench. An unbroken park lawn runs back to trees and a city skyline, midday, photorealistic, natural light, real time.\n\nCAMERA: One continuous locked-off wide side view from ground height. No cuts or camera movement, though the scenery jolts inside the frame. Alex is in full profile on the left, the bench on the right.\n\n0 to 1.5 s: Alex is at the bottom of a pushup, chest just above the grass, palms and toes flat. The jogger ties the shoe on the bench. The dog lies on the grass, the cup sits on the bench.\n\n1.5 to 5 s: Alex shoves hard and his arms straighten. With a deep boom the lawn, bench, trees and skyline jerk down about a foot together and spring straight back up, like a quake or a trampoline. His palms and toes stay on the grass. The jogger, dog and cup are left hanging about two feet in the air with daylight under each for a beat, then fall back onto the bench and grass with a bump. Alex lowers himself.\n\n5 to 8.5 s: He pushes again and the Earth jolts down with a second boom. The jogger hangs in the air, wide-eyed, arms and legs paddling; the coffee floats out of the cup as a round blob. They land with a bump and Alex lowers himself.\n\n8.5 to 12 s: The jogger wraps both arms round the bench. On the third push the Earth jolts down, the jogger's legs fly up behind while the arms hang on. The dog hops just before the jolt and lands neatly on four paws. Alex keeps going, calm, lips moving as if counting with no voice. It ends mid-workout.\n\nSOUND: A deep ground thud or boom on each of the three jolts, the cup and shoes landing just after, quiet birdsong. No speech, voice-over or music. No subtitles or on-screen text.\n\nUnclear: It never says what Alex's body does on screen when the ground drops a foot and springs back with his palms and toes \"flat on the grass\": he could stay level with arms stretching and then squashing, bob down and up with the ground, or simply do a normal pushup while only the background shakes.\nUnclear: \"The whole Earth jolts downward\" with a skyline and lawn moving in a locked-off frame could easily be drawn as ordinary camera shake, despite the camera being said not to move.\nUnclear: The ground jerks only one foot and springs back, yet everything loose ends up two feet in the air, so it could be drawn as being thrown upward rather than left behind.\nUnclear: The jogger has one foot on the bench and one on the grass, so \"hang two feet up\" and \"drop back onto the bench and the grass\" do not say what pose or spot they land in.\nUnclear: For the third jolt it is not said whether the ground springs back or what the cup does, although the sound line has the cup landing after each thud.",
+  "marks": [
+    {
+      "statement": "Alex's palms and toes stay on the grass through all three pushes",
+      "mark": "yes"
+    },
+    {
+      "statement": "The lawn stays one solid piece and is not separated from the trees and skyline behind it",
+      "mark": "yes"
+    },
+    {
+      "statement": "The ground jolts downward on each push",
+      "mark": "yes"
+    },
+    {
+      "statement": "The jogger, the cup and the dog hang in the air for a beat on the first push, then land",
+      "mark": "yes"
+    },
+    {
+      "statement": "There are three separate pushes",
+      "mark": "yes"
+    },
+    {
+      "statement": "On the third push the jogger holds on to the bench",
+      "mark": "yes"
+    },
+    {
+      "statement": "The camera does not move and there is no cut",
+      "mark": "yes"
+    },
+    {
+      "statement": "Nobody speaks",
+      "mark": "yes"
+    }
+  ]
+}
