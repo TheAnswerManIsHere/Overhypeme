@@ -4,7 +4,7 @@
  */
 import { failureCopy, failureOf } from "@/lib/failure-copy";
 
-const SAVE_FAILED = { fallback: "We couldn't save your meme. Try saving again." };
+const SAVE_FAILED = { fallback: "We couldn't save your Overhype. Try saving again." };
 
 export function saveErrorText(body: unknown, status: number): string {
   return failureCopy(failureOf(status, body), SAVE_FAILED);

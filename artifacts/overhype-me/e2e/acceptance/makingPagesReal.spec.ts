@@ -24,7 +24,7 @@ test.beforeAll(() => {
 const overhypePage = `/facts/${FACT}/overhype`;
 const memePage = `/facts/${FACT}/meme`;
 const id = (page: Page, testId: string) => page.getByTestId(testId);
-const makeMeme = (page: Page) => page.getByRole("button", { name: "Make my meme" });
+const makeMeme = (page: Page) => page.getByRole("button", { name: "Make my Overhype" });
 const back = async (page: Page, at: string) => { await expect.poll(() => new URL(page.url()).pathname, SOON).toBe(at); };
 
 /** Runs every part to its end whatever becomes of the others, and fails if any failed, saying which. */
@@ -90,12 +90,12 @@ test("after Pricing, bought or not, both pages are as they were left with the co
       await asLeft(friend);
     },
     "an Overhype, bought": async () => {
-      await pressLocked(id(friend, "meme-visibility-private"));
+      await id(friend, "watermark-upgrade").click();
       await takeOffer(friend);
       await buy(friend, "monthly");
       await back(friend, overhypePage);
       // Buying removed the offer; the control it was opened from is still the place.
-      await inTheOpen(id(friend, "meme-visibility-private"), "Private");
+      await inTheOpen(id(friend, "watermark-checkbox"), "the watermark, once bought");
       await asLeft(friend);
     },
     "a meme, not bought and then bought": async () => {
@@ -339,7 +339,7 @@ test("the saved meme has the caption, layout, crop and marks the preview showed"
   await choosePhoto(page, { name: "bands.jpg", mimeType: "image/jpeg", buffer: Buffer.from(bands, "base64") });
   await expect(makeMeme(page)).toBeEnabled(SOON);
   await id(page, "aspect-square").click();
-  const canvas = 'canvas[aria-label="Meme preview"]';
+  const canvas = 'canvas[aria-label="Overhype preview"]';
   const settled = async () => {
     let was = await seen(page, { canvas });
     await expect.poll(async () => { const now = await seen(page, { canvas }); const d = apart(was, now); was = now; return d; }, { intervals: [500], ...SOON }).toBeLessThan(0.01);

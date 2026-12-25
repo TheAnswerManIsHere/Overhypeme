@@ -10,7 +10,7 @@ import { followSeededInvite } from "../helpers/seedInvite";
 import { TEST_ACCOUNT_PASSWORD, currentUser } from "../helpers/testAccounts";
 import {
   FACT, SOON, address, backAt, backLink, buy, cardForm, choose, confirmPhoto, createAccountHere, deliver, emailedAddress, expire, footer, giveHypium, headerBalance, hypiumOf,
-  mayBuy, member, newBrowser, newPhoto, overhypesOf, pay, payAtTheBank, pressLocked, returnUrlOf, setUp, signInHere, signOut, takeOffer, account, type Person, type Purchase,
+  mayBuy, member, newBrowser, newPhoto, overhypesOf, pay, payAtTheBank, returnUrlOf, setUp, signInHere, signOut, takeOffer, account, type Person, type Purchase,
 } from "./purchaseKit";
 
 // Every test has members of its own, so they may run side by side.
@@ -19,12 +19,12 @@ test.describe.configure({ mode: "parallel" });
 test.afterEach(async ({ browser }) => { await Promise.all(browser.contexts().map((c) => c.close())); });
 
 const overhypePage = `/facts/${FACT}/overhype`;
-const lockedPrivate = (page: Page) => page.getByTestId("meme-visibility-private");
+const locked = (page: Page) => page.getByTestId("watermark-upgrade");
 
-/** Open the Legendary offer from the Overhype page's locked Private. */
-async function lockedPrivateOffer(page: Page): Promise<void> {
+/** Open the Legendary offer from the Overhype page's locked watermark. */
+async function lockedOffer(page: Page): Promise<void> {
   await page.goto(overhypePage);
-  await pressLocked(lockedPrivate(page));
+  await locked(page).click();
   await takeOffer(page);
 }
 
@@ -81,7 +81,7 @@ test("a payment a bank finishes in another tab ends on the page they left, and S
 
 test("a checkout that timed out, started again, still ends on the page they left", async ({ browser }) => {
   const person = await member(browser, "expired");
-  await lockedPrivateOffer(person.page);
+  await lockedOffer(person.page);
   await choose(person.page, "monthly");
   await cardForm(person.page);
   await expire(person.session);
@@ -98,12 +98,11 @@ test("a checkout that timed out, started again, still ends on the page they left
 test("on return the locked feature works without a reload, nothing is chosen, and nothing was made", async ({ browser }) => {
   const person = await member(browser, "ready");
   const { page } = person;
-  await lockedPrivateOffer(page);
+  await lockedOffer(page);
   await obligation("PI-2", async () => {
     await buy(page, "monthly");
     await backAt(page, overhypePage, "monthly");
-    await expect(page.getByTestId("meme-visibility-public")).toHaveAttribute("aria-pressed", "true");
-    await expect(lockedPrivate(page)).not.toHaveAttribute("aria-disabled", "true", SOON);
+    await expect(locked(page)).toHaveCount(0, SOON);
     // Every look is open, and none was picked.
     await expect(page.getByTestId("ai-picture-style")).toHaveValue("");
     await expect(page.getByTestId("ai-picture-style").locator("option", { hasText: "(Legendary)" })).toHaveCount(0, SOON);
@@ -111,8 +110,8 @@ test("on return the locked feature works without a reload, nothing is chosen, an
     await expect(page.getByTestId("watermark-checkbox-input")).toBeEnabled();
     await expect(page.getByTestId("watermark-checkbox-input")).toBeChecked();
     expect(overhypesOf(person.email), "no Overhype was started").toBe(0);
-    await lockedPrivate(page).click();
-    await expect(lockedPrivate(page)).toHaveAttribute("aria-pressed", "true");
+    await page.getByTestId("watermark-checkbox-input").uncheck();
+    await expect(page.getByTestId("watermark-checkbox-input")).not.toBeChecked();
   });
 });
 
@@ -345,7 +344,7 @@ test("signing in through a new Google account and choosing Not now on connecting
 
 test("Pricing opened on its own ends as before: a membership on Profile, a pack on Pricing, whatever was left unfinished earlier in the tab", async ({ browser }) => {
   const { page } = await member(browser, "alone");
-  await lockedPrivateOffer(page);
+  await lockedOffer(page);
   await choose(page, "pack");
   await cardForm(page);
   await obligation("MNC-1", async () => {

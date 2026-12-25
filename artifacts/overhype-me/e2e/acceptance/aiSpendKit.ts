@@ -264,12 +264,15 @@ export async function startDrawing(page: Page): Promise<void> {
   await page.getByTestId("ai-picture-confirm").click();
 }
 
-/** Draw an Overhype of a new photo and open its own page. */
+/** Draw an AI Image of a new photo, which goes on to the caption step (PLAN_ONE_BUILDER.md), and open its own page. */
 export async function makeOverhype(page: Page): Promise<void> {
   await chooseNewPhoto(page);
+  const drawn = page.waitForRequest(/\/api\/overhypes\/[^/?]+$/, { timeout: 60_000 });
   await startDrawing(page);
   await page.getByTestId("ai-picture-continue").click({ timeout: 25_000 });
-  await expect(page).toHaveURL(/\/o\/[^/]+$/, SOON);
+  await expect(page).toHaveURL(/\/facts\/\d+\/meme(\?|$)/, SOON);
+  // Within the app, as a tile opens it: a page load would drop the answers a test reads later.
+  await page.evaluate((to) => history.pushState(null, "", to), `/o/${new URL((await drawn).url()).pathname.split("/").at(-1)}`);
   await expect(page.getByTestId("overhype-image")).toBeVisible();
 }
 

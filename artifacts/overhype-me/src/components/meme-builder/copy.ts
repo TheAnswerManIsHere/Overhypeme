@@ -11,19 +11,19 @@ import { AI_PAUSED_LINE, UPLOAD_LIMIT_REACHED } from "@/lib/failure-copy";
 export const HEADER_COPY: Record<HeaderCopyKey, { eyebrow: string; title: string; subtitle: string }> = {
   "make-this-your-own": {
     eyebrow: "Remix",
-    title: "Make this meme your own",
+    title: "Make this Overhype your own",
     subtitle: "Same fact, your name, your photo. Customize and share.",
   },
   "build-your-meme": {
     eyebrow: "Build",
-    title: "Build your meme",
+    title: "Build your Overhype",
     subtitle: "Where legends are made up.",
   },
 };
 
 export const ACTION_COPY = {
   download: "Download",
-  save: "Save meme",
+  save: "Save Overhype",
   share: "Share",
 } as const;
 
@@ -39,12 +39,12 @@ export const ACTION_COPY = {
  * refuse it, not silently publish it.
  */
 export const VISIBILITY_COPY = {
-  groupLabel: "Who can see this meme",
+  groupLabel: "Who can see this Overhype",
   public: "Public",
   private: "Private",
   privateHelper: "Only you. It stays out of the gallery and the link won't open for anyone else.",
   lockBadge: "LEGENDARY",
-  subject: "meme",
+  subject: "overhype",
 } as const;
 
 /**
@@ -54,7 +54,7 @@ export const VISIBILITY_COPY = {
 export type VisibilityCopy = {
   groupLabel: string;
   privateHelper: string;
-  subject: "meme" | "overhype";
+  subject: "overhype" | "ai-image";
 };
 
 export const UPLOAD_ERROR_COPY = {

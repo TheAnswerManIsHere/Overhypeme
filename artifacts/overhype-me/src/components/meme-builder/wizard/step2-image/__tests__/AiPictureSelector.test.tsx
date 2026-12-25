@@ -29,16 +29,15 @@ function renderSelector(pictures: unknown[], images: unknown[] = [{ id: 41, stor
 describe("the builder's Overhypes tab", () => {
   it("offers finished Overhypes by tap, never applying one on its own", async () => {
     const { onPicture } = renderSelector([]);
-    const pick = await screen.findByRole("button", { name: "Use this Overhype" });
+    const pick = await screen.findByRole("button", { name: "Use this AI Image" });
     expect(onPicture).not.toHaveBeenCalled();
     fireEvent.click(pick);
     expect(onPicture).toHaveBeenCalledWith({ aiImageId: 41, imageUrl: "/api/memes/ai-user/image?storagePath=a.png" });
   });
 
-  it("says once, above the thumbnails, that all Overhypes are made with AI, with no pill over each (Issue #1424)", async () => {
+  it("puts no Made with AI pill over a thumbnail, which would cover it (Issue #1424)", async () => {
     renderSelector([], [{ id: 41, storagePath: "a.png" }, { id: 42, storagePath: "b.png" }]);
-    await screen.findAllByRole("button", { name: "Use this Overhype" });
-    expect(screen.getAllByText("All Overhypes are made with AI.")).toHaveLength(1);
+    await screen.findAllByRole("button", { name: "Use this AI Image" });
     expect(screen.queryByTestId("made-with-ai")).toBeNull();
   });
 
@@ -47,7 +46,7 @@ describe("the builder's Overhypes tab", () => {
       { attemptId: 1, factId: 3, status: "drawing" },
       { attemptId: 2, factId: 9, status: "queued" },
     ]);
-    await waitFor(() => expect(screen.getByTestId("ai-picture-drawing").textContent).toContain("Drawing your Overhype"));
+    await waitFor(() => expect(screen.getByTestId("ai-picture-drawing").textContent).toContain("Drawing your AI Image"));
     expect(screen.getAllByRole("status")).toHaveLength(1);
     expect(screen.getByText("Follow it").getAttribute("href")).toBe("/facts/3/overhype?attempt=1"); // its own progress (Phase 17, increment 4)
   });

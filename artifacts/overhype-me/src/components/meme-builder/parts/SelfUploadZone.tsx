@@ -115,7 +115,7 @@ export function SelfUploadZone({ photoFor, onUploaded, onUploadStart, allowRepla
       {status === "uploading" && (
         <div className="space-y-2">
           <p className="font-display text-lg uppercase"><BusyLabel>Uploading…</BusyLabel></p>
-          <p className="text-sm text-muted-foreground">Sending your photo, then checking it meets our photo rules before it goes on your meme.</p>
+          <p className="text-sm text-muted-foreground">Sending your photo, then checking it meets our photo rules before it goes on your Overhype.</p>
         </div>
       )}
 
@@ -136,7 +136,7 @@ export function SelfUploadZone({ photoFor, onUploaded, onUploadStart, allowRepla
           <img src={image.previewBlobUrl} alt="" className="max-h-48 rounded-md border border-border" />
           <p className="font-mono text-[10px] uppercase tracking-widest text-muted-foreground">
             {image.width} × {image.height}
-            {image.isLowRes ? " · a small photo, so your meme may look soft" : ""}
+            {image.isLowRes ? " · a small photo, so your Overhype may look soft" : ""}
           </p>
           {showReplace && (
             <PausedWhenReadOnly>
