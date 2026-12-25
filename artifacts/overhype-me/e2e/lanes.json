@@ -119,7 +119,7 @@
     },
     "acceptance/cancelEmailChange.spec.ts": {
       "lane": "parallel",
-      "reason": "Each test signs up its own new account with a unique address from its worker's part of the invite pool, and finds its mail by its own addresses.",
+      "reason": "Each test prepares its own member with a unique address in the stack's database, one signs up with an invite from its worker's part of the pool, and each finds its mail by its own addresses.",
       "jobs": [
         "acceptance-auth"
       ]

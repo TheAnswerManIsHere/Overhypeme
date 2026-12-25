@@ -17,6 +17,7 @@ vi.mock("@/hooks/use-toast", () => ({ toast }));
 
 import { giveWay, present, type Verified } from "./present";
 import { handOver, PurchaseCelebration } from "./PurchaseCelebration";
+import { isCelebrating } from "./showing";
 
 const bought: Verified = { attemptId: "a1", userId: "u1", sessionId: "cs_1", purchase: { legendary: false, hy: 10, period: null, words: "10 Hy added." } };
 let who: string | null, there: boolean;
@@ -61,6 +62,7 @@ it("its code is late: the short message after a second, retired, and it does not
   await vi.advanceTimersByTimeAsync(1_000);
   expect(say).toHaveBeenCalledExactlyOnceWith(false);
   expect([played(), retired(), earned.spendPurchase.mock.calls.length]).toEqual([0, ["a1"], 0]);
+  expect(isCelebrating(), "and whatever waits for a celebration to go no longer waits").toBe(false);
 });
 
 for (const [why, change] of [["another account", () => { who = "u2"; }], ["signed out", () => { who = null; }], ["moved on", () => { there = false; }]] as const) {

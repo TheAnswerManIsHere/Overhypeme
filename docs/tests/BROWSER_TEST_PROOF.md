@@ -992,18 +992,30 @@ the file took 1,723 and 2,191 seconds of test time in two runs.
 | PI-4 and every test that listens for music | the recording never played: the forge's own low roar passed for it | the limit is above any roar and well below the music |
 | PI-7: the member's own picture | a picture zoomed in two and a half times; a square one in a wide frame. Four colours look the same from any distance | the picture has an edge, needed along every side once it is ready; before that, the picture may not be there even without its edge |
 
-**One test can still fail by chance.** The lightning is compared with music that
-brightens by itself. Fourteen healthy runs read 1.58 to 3.43 times it, against a
-limit of 1.5, and one full run failed at 1.42. A fixed limit in its place was
-refused, because it would pass a much weaker crackle. The test is as it was, and
-a comparison with an untouched run is being made.
+**One test failed by chance.** The lightning was compared with the music of the
+moment before it, and that music brightens by itself. Fourteen healthy runs read
+1.58 to 3.43 times it, against a limit of 1.5, and one full run failed at 1.42.
+The star is now opened twice on the same picture, once untouched and once with a
+finger on it, and heard at the same musical moments. The finger must make it 1.6
+times as bright as the untouched run, and 1.5 times as bright as the moments
+before and after it in its own run, as before. Once let go, it may be at most 1.2
+times the untouched run.
+
+| What was tried | Finger down, against untouched | Let go, against untouched | Result |
+|---|---|---|---|
+| Nothing broken | 2.1 to 2.4 times, in 20 measured runs | 0.98 to 1.01, in 8 | 12 of 12 pass |
+| Crackle removed | 1.0 | 1.0 | 3 of 3 fail |
+| Crackle at half strength | 1.4 | 1.0 | 3 of 3 fail |
+| Crackle that goes on after letting go | 2.2 | 2.5 | 3 of 3 fail |
+| Half a crackle left after letting go | 2.2 | 1.4 | 3 of 3 fail |
+| Crackle all the time | 1.0 | 1.0 | 3 of 3 fail |
 
 | Tests | Faults they notice |
 |---|---|
 | The five animations; any five in a row | always the same one; reshuffled each round; two alike; an old name; one that stops |
 | Each answers a drag, a tap, a tilt, muted or not (5) | each dead; dead while muted; one animation alone dead |
 | Its own music and tap sounds (5) | no music; no tap sound; one animation's taps silent |
-| Lightning; silence once ready; late music; leaving (2) | crackle always or never; music or taps going on; late music starting; playing on in three ways |
+| Lightning; silence once ready; late music; leaving (2) | crackle always, never, at half strength, or left over; music or taps going on; late music starting; playing on in three ways |
 | Mute; starting muted | mute ignored, or forgotten; the audio claimed while muted; unmuting starts it again |
 | The one button (3); a refusal; nothing held back | no button; sound or tilt alone started; always there; wrong words; asked again after a refusal |
 | Opens into the picture (3 shapes); late or never; after a switch | never opens; cropped, by shape; a late picture lost; Continue waiting for it; another picture shown |
@@ -1061,6 +1073,170 @@ No limit changed.
 welcome screen not being the page's main part. It does not notice the Facts page
 behind the welcome screen failing or losing its main part: a visitor with no
 name does not reach it, and `a11yGuard` opens it.
+
+### The purchase celebration, `acceptance/purchaseCelebration` (2026-12-24): 34 tests became 33
+
+119 faults, each against the tests whose promise it breaks: 109 on the old
+tests, and on the new ones every fault the old missed, with those of the tests
+that changed. Eleven turned out to change nothing a buyer meets, and were aimed
+again. One after the other on a quiet machine the 34 took 734 seconds of test
+time and the 33 take 716: about the same, because what was missing was proof, not
+speed.
+
+**What could not fail, and can now:**
+
+- **"No celebration" passed with one playing.** The kit's `none` waited, then
+  asked for none with thirty seconds of patience, and a pack's celebration ends
+  by itself after five and a half. So a celebration that came back on a reload
+  or at an old checkout, for a payment not settled, for a membership already
+  over, for a purchase this browser did not make, or in front of another account
+  was not noticed. It looks once
+  now, while one that came is still up.
+- **"Nothing is said to the other account"** had the same patience, and that
+  message goes by itself after eight seconds. It looks once.
+- **Profile's own confirmation of a membership** was looked for as the word
+  "Legendary", which Profile shows anyway. It is looked for in its own words. The
+  pack's was read without being seen, so a hidden one passed.
+- **After Pricing opened on its own**, neither celebration's words were read. The
+  buyer's name and what they bought are.
+- **"Tap for sound" while it is already heard** passed as soon as the line
+  changed for the invitation. It is read once.
+- **The page beneath not moving** was tried by turning the wheel down at the
+  foot of the page, where nothing can move. It is turned both ways.
+
+**What nothing noticed, and one does now:**
+
+- The sound the Buy press starts, which is all an iPhone lets a celebration
+  play (`armSound`). The sound test runs in a browser with that rule, where only
+  a real press counts: sound prepared by the payment instead is noticed.
+- *Sound on* staying silent after *Sound off*.
+- The buyer's name, or their surname alone, gone from the still's large lettering.
+- One Back too many after Close: the celebration's own step left behind.
+- Whatever waits for a celebration, left waiting when its code never came
+  (`present.test.tsx`).
+
+**Kept, with what each alone notices:**
+
+| Test | Faults |
+|---|---|
+| A pack from an Overhype about somebody else | the friend's name; not the whole screen |
+| Several packs, and each Legendary | the amount fixed at ten; a month said for a year; 20 for 240; said as arrived |
+| Pricing opened on its own | no celebration; ending elsewhere; either page's own confirmation missing |
+| Five packs in a row | both kinds sharing a count; a turn lost to one that never showed |
+| Five Legendary in a row, two accounts | the count kept for the browser, not the account; the fifth never dealt |
+| Untouched | a pack too long |
+| Touched early, near the end, and at the invitation | no three seconds more; a tap at the invitation lost while sound is on |
+| Heard from the start | a late or silent opening; the Buy press starting nothing; mute, and sound again, doing nothing |
+| Held by the phone | no line asking; a tap that starts nothing |
+| The mute is the drawing screen's | not read; not kept; muted and still taking the phone's sound |
+| Close, Escape, Back | each one dead; Escape or Back heard by the page beneath |
+| Reduced motion; no WebGL | each its own way to the still; the still silent at the finale, or missing the name or the amount |
+| A slow device | no lighter steps; straight to the still; never the still; timed by frames |
+| A screen reader | told twice on leaving early; focus on nothing |
+| The five are alive | a touch, and a lean, ignored by each of the five |
+| Legendary's finale by a tap | nothing alone; see below |
+| Asking about motion | a pack asking; Legendary never asking, or not saying so; the story running on behind the question |
+| The return in full | the page beneath moved; played again on the reload |
+| Once | played again at an old checkout; one Back too many |
+| A late checkout answer | the purchase remembered again |
+| Two tabs | both playing |
+| Another browser, or one that keeps nothing | played without a memory of the purchase; nothing said |
+| Not paid | celebrated before it is confirmed, unsettled or expired |
+| A membership already over | celebrated for being Legendary another way |
+| No code | nothing said; something left over the page |
+| Profile's guard | the question asked behind the celebration |
+| Another account | shown, or told, to them |
+| The photo crop | opened over the celebration; its framing lost |
+| The money | the notice that Hypium is on its way missing |
+| A picture being drawn | not silent; its mute not read again; moved on beneath it; the countdown cut short |
+
+**Joined:** the test of Pricing's own confirmations made the same two purchases,
+from the same page, in the same order as "Pricing opened on its own". It is
+those last lines of that test now.
+
+**Looked at and kept.** Legendary's finale by a tap is proved twice, once by
+frames and muted, once by the clock with sound on. Taking the second away let a
+tap that is ignored only while sound is on pass, so both stay.
+
+**Noticed by nothing, before or after:**
+
+- A touch of the celebration in the first second after the return, while W17 is
+  still holding the control in place, letting go of it early. The control is
+  already on screen by then.
+- After Pricing opened on its own, the short message shown as well as the
+  page's own confirmation.
+
+No limit is longer than it was. Two are shorter: "none is up" and "the line is
+gone".
+
+### Email links, `verifyLinkSignsIn`, `cancelEmailChange`, `newestEmailChangeLink` (2026-12-24): 31 tests stay as 29
+
+Three locked files. 68 faults, each run against its file's old tests and its new
+ones: the new notice all 68, the old 65. The 31 took 524 seconds of test time
+on one machine; the 29 take 433.
+
+**Most of the time was signing people up.** Every email-change test registered a
+member, followed a link and finished set-up before it began. Eight of the nine
+sign in as a member prepared in the database now, as the other two files' already
+did, and one still signs up through the real form. This stack allows ten sign-ups
+an hour; the file used nine and uses one.
+
+**Two promises no test here held, and a check that could pass too early:**
+
+- *Five changes an hour* was shown only as five and then a refusal, so any
+  period passed. Still refused at 55 minutes and allowed at 60.
+- *Send the link again* was shown only to send a link. A dead one fails now.
+- The sign-in test said a signed-out Profile shows no address, and could say so
+  before the page had loaded.
+
+| Kept, and what it alone notices | Faults |
+|---|---|
+| The emailed link signs in anywhere, and the password still works | no session made; the password wiped |
+| Google and Apple stay connected | disconnected by the link; wiped by a first Google sign-in |
+| Check your email, and the window left open | the old button back; not saying to click, or to close; never changing; moving by itself; Continue here dead, or forgetting the page |
+| A spent link signs nobody in | any used link, or the other link sent, signing in; no Sign in offered; not carrying on |
+| A link for another account | the old account kept; its address not shown |
+| Links that must do nothing | an expired one accepted; a suspended account verified |
+| A password reset | the old password, the other browser, or Apple still working |
+| An unverified account cannot act | its changes accepted |
+| Set-up returns to the page signed up from | the page cleared, not kept for Google, or not used, first time or on reopening |
+| Cancel change | proof or "are you sure?" asked; the wrong words; the change left waiting, made, or claimed after it happened; any link left working; mail sent; a request used or given back |
+| Asking for a change | no proof asked; any password accepted; either address not told; a link that changes nothing |
+| Only the newest request's links work | earlier links live, all or some, for the same address or another; Resend ending the first |
+| 24 hours | 23, 48, or for ever |
+
+Joined, from the same start by the same steps, with every check kept: the link
+signs in, and the password stays; Google still signs in, and set-up returns to
+the page a Google sign-up came from. Three more joins were tried and put back,
+because the test left standing began from a slightly different state.
+
+Set-up's human check answers by itself in these files, so they no longer wait on
+Cloudflare's frame, which froze a sign-in test once (Issue #2238).
+`walkNoCaptcha` proves that set-up asks for it.
+
+Three tests put back unchanged were not all run again with every fault: their old
+runs noticed those faults, and only the sending of a second link and signing out
+were tried again.
+
+Overlapping, and kept: the sixth request refused, and a cancellation that neither
+uses nor restores one, notice the same changes to the number five; signing in
+with an email and password is also every other test's first step.
+
+### No CAPTCHA for members, `acceptance/walkNoCaptcha` (2026-12-24): 10 tests stay 10
+
+25 faults, all noticed. The 10 take 38 seconds of test time, and nothing changed.
+
+| Test | What it alone notices |
+|---|---|
+| A free member comments | the server asking a free member for the check |
+| A Legendary member comments | nothing alone; kept, because the item names both |
+| Comment limits | an account not set up allowed to comment; 4 or 6 allowed in ten minutes; 29 or 31 in a day |
+| Contact support; a legal report | the box shown to a member, on each |
+| A visitor on both forms | the box missing, on each |
+| An unfinished account on both forms | the server letting any signed-in account past |
+| A visitor sharing by email | the box missing; the server not asking |
+| Finishing sign-up | the box missing; the server not asking |
+| Pricing | skipping it sold as a perk |
 
 ### Found along the way, not yet settled
 
