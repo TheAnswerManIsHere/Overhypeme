@@ -13,6 +13,8 @@ import {
 
 // Every test has members of its own, so they may run side by side.
 test.describe.configure({ mode: "parallel" });
+// Each person's browser goes with its test. Left open, its pages keep asking and drawing beside every test after it.
+test.afterEach(async ({ browser }) => { await Promise.all(browser.contexts().map((c) => c.close())); });
 
 test.beforeAll(() => {
   offerSomeoneElse();
@@ -69,20 +71,17 @@ async function leaveByWatermark(page: Page): Promise<void> {
 
 // ── An Overhype ──────────────────────────────────────────────────────
 
-for (const bought of [true, false]) {
-  test(`an Overhype of a friend is as it was left when the member ${bought ? "goes Legendary" : "looks at Pricing and goes back"}`, async ({ browser }) => {
-    const { page } = await member(browser, "friend", { hypium: 1 });
-    await page.goto(overhypePage);
-    await anOverhypeOfAFriend(page);
-    await leaveByWatermark(page);
-    await obligation("PI-6", async () => {
-      if (bought) await buy(page, "monthly");
-      else await goBack(page);
-      await back(page, overhypePage);
-      await expectThatOverhype(page);
-    });
+test("an Overhype of a friend is as it was left when the member looks at Pricing and goes back", async ({ browser }) => {
+  const { page } = await member(browser, "friend", { hypium: 1 });
+  await page.goto(overhypePage);
+  await anOverhypeOfAFriend(page);
+  await leaveByWatermark(page);
+  await obligation("PI-6", async () => {
+    await goBack(page);
+    await back(page, overhypePage);
+    await expectThatOverhype(page);
   });
-}
+});
 
 test("a Legendary member's own Overhype keeps the photo, look, layout, Private and no watermark through buying Hypium", async ({ browser }) => {
   const person = await member(browser, "own", { legendary: true });
@@ -208,9 +207,13 @@ test("the permission tick is still ticked, and the Overhype can be made without 
   await page.goto(overhypePage);
   await anOverhypeOfAFriend(page);
   await leaveByWatermark(page);
-  await obligation("PI-7", async () => {
-    await buy(page, "monthly");
+  await buy(page, "monthly");
+  // An ordinary purchase, with no request waiting: the rest of it is as it was left too.
+  await obligation("PI-6", async () => {
     await back(page, overhypePage);
+    await expectThatOverhype(page);
+  });
+  await obligation("PI-7", async () => {
     await expect(tick(page)).toBeChecked(SOON);
     await id(page, "ai-picture-confirm").click(SOON);
     await expect(id(page, "ai-picture-drawing-progress")).toBeVisible(SOON);
@@ -226,7 +229,7 @@ test("a tick never carries to another person, another photo, or the next Overhyp
   await goBack(page);
   await obligation("MNC-4", async () => {
     await back(page, overhypePage);
-    if ((await id(page, "ai-picture-someone-name").count()) === 0) await anOverhypeOfAFriend(page);
+    await expect(tick(page), "there is a tick to lose").toBeChecked(SOON);
     await id(page, "ai-picture-someone-name").fill("Somebody else");
     await expect(tick(page)).not.toBeChecked(SOON);
     await tick(page).check();
@@ -259,12 +262,14 @@ for (const change of ["the wording is a new version", "the photo is now known to
     await page.goBack();
     await obligation("MNC-4", async () => {
       await back(page, overhypePage);
-      await expect(id(page, "ai-picture-who-me").or(id(page, "ai-picture-who-someone")).first()).toBeVisible(SOON);
-      // Long enough for a restored form, its options and its photo's check to settle.
-      await page.waitForTimeout(3_000);
-      if (await tick(page).count()) await expect(tick(page)).not.toBeChecked();
+      // The rest came back, and the box with it, which shows once its wording and the photo's check are read.
+      await expect(id(page, "ai-picture-someone-name")).toHaveValue("Sam", SOON);
+      await expect(tick(page)).toBeVisible(SOON);
+      await page.waitForTimeout(1_000);
+      expect(await tick(page).isChecked()).toBe(false);
       // The box still works for what it now says.
-      if (await tick(page).count()) { await tick(page).check(); await expect(tick(page)).toBeChecked(); }
+      await tick(page).check();
+      await expect(tick(page)).toBeChecked();
     });
   });
 }
@@ -392,16 +397,11 @@ test("an Overhype whose answer was lost is made and charged once, after leaving,
   await page.goBack();
   await obligation("MNC-3", async () => {
     await back(page, overhypePage);
-    const again = page.getByRole("button", { name: "Try again", exact: true });
-    await page.waitForTimeout(3_000);
-    // Whatever the button now reads: a form that came back without its request would spend a second Hypium here.
-    const make = id(page, "ai-picture-confirm");
-    if (await make.count() && await make.isEnabled()) {
-      const restored = await id(page, "ai-picture-someone-name").count() && await id(page, "ai-picture-someone-name").inputValue() === "Sam";
-      if (restored) await expect(again).toBeVisible();
-      await make.click();
-    }
-    await page.waitForTimeout(3_000);
+    await expect(id(page, "ai-picture-someone-name")).toHaveValue("Sam", SOON);
+    // It came back with its request: without it, this press would spend a second Hypium.
+    const answered = page.waitForResponse((r) => /\/member-pictures$/.test(r.url()) && r.request().method() === "POST", SOON);
+    await page.getByRole("button", { name: "Try again", exact: true }).click(SOON);
+    expect((await answered).ok()).toBe(true);
     expect(overhypesOf(person.email), "one Overhype").toBe(1);
     expect(hypiumOf(person.email), "one Hypium").toBe(2);
   });
@@ -418,8 +418,11 @@ test("returning to an unfinished meme or Overhype makes nothing by itself", asyn
     await expect(page.getByRole("button", { name: "Make my meme" })).toBeEnabled(SOON);
     await page.goto(overhypePage);
     await expect(id(page, "ai-picture-confirm")).toBeEnabled(SOON);
+    await id(page, "aspect-square").click(); // A choice, so there is something unfinished to return to.
     await page.reload();
+    await expect(id(page, "aspect-square")).toHaveAttribute("aria-checked", "true", SOON);
     await expect(id(page, "ai-picture-confirm")).toBeEnabled(SOON);
+    await page.waitForTimeout(1_000); // One made by itself would have been sent by now.
     expect([memesOf(person.email), overhypesOf(person.email), hypiumOf(person.email)]).toEqual([0, 0, 1]);
   });
 });

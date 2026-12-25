@@ -57,8 +57,9 @@ Two senses, told apart by context:
    video with the fact's caption on it, about the member or a friend. It comes
    in two types, an [Overhype Photo](#overhype-photo) and an
    [Overhype Reel](#overhype-reel). It is what the site called a meme until
-   then, and it is still stored in the `memes` table with its page at
-   `/m/:slug`; [Meme](#meme) is now the internal name only. Copy a person reads
+   then. **Until Issue #2297's rename lands it is still stored in the `memes`
+   table with its page at `/m/:slug`**; the rename moves its page to
+   `/o/:slug`, and [Meme](#meme) is the name being retired. Copy a person reads
    says "Overhype" and never "meme"
    ([decision](./decisions.md#2026-12-24--the-word-meme-leaves-the-site-the-finished-thing-is-an-overhype-the-bare-ai-picture-is-an-ai-image-issues-2295-2297)).
    The bare AI picture it may be built on is an [AI Image](#ai-image).
@@ -67,15 +68,19 @@ Two senses, told apart by context:
    person. Enrichment scores it; a weak fit is a signal for a moderator, not an
    automatic rejection. Unrelated to sense 1, and unchanged by the renaming.
 
-**An older sense survives in internal names.** From 2026-11-28 to 2026-12-24
+**An older sense survives until the rename.** From 2026-11-28 to 2026-12-24
 "an Overhype" meant the bare AI picture, now an [AI Image](#ai-image). Code,
 routes and stored values written in that time still say `overhype` for it (the
 `/o/:slug` address, `routes/overhypes.ts`, the `overhype` item kind), and plans
-and decisions dated in that window use the word that way. Those names stay;
-only copy a person reads changes. Docs and manual chapters not yet updated
-by Issues #2295 and #2297 also use it that way: where one says "memes and
-Overhypes", read "Overhypes and AI Images". "Overhype me", the button, and Overhype.me,
-the product, are neither sense.
+and decisions dated in that window use the word that way. **Those names do not
+stay** (David, 2026-12-24, reversing his first answer): Issue #2297 renames
+them after Issue #2295's builder work has merged, the AI Image's first so that
+"overhype" is free for the finished thing
+([decision](./decisions.md#2026-12-24--the-rename-reaches-the-addresses-and-the-systems-own-names-issue-2297)).
+Until then, read a name by what it points at, not by its word; docs and manual
+chapters not yet updated also use the old sense: where one says "memes and
+Overhypes", read "Overhypes and AI Images". "Overhype me", the button, and
+Overhype.me, the product, are neither sense.
 
 → [product-brief](./product-brief.md), [taxonomy-and-enrichment](./taxonomy-and-enrichment.md)
 
@@ -84,11 +89,12 @@ the product, are neither sense.
 The bare AI picture of a fact, with no caption on it: drawn from one of the
 fact's gags with a photo of the member, their pet or a friend, for 1 Hy. It is
 an ingredient, not the finished product; captioned, it becomes an
-[Overhype](#overhype). It has its own page at `/o/:slug`, and is stored as a
+[Overhype](#overhype). It is stored as a
 `user_ai_images` row of `image_type = 'member_picture'`, with the generation
-attempt as its record of how it was made. Called an Overhype from 2026-11-28
-to 2026-12-24, so internal names still say `overhype` for it (see
-[Overhype](#overhype)). The name reverses the 2026-11-28 rule that
+attempt as its record of how it was made. Its page is at `/o/:slug` until
+Issue #2297's rename moves it to an address of its own. Called an Overhype from 2026-11-28
+to 2026-12-24, so internal names still say `overhype` for it until that rename
+(see [Overhype](#overhype)). The name reverses the 2026-11-28 rule that
 member-facing copy never says "AI picture"
 ([decision](./decisions.md#2026-12-24--the-word-meme-leaves-the-site-the-finished-thing-is-an-overhype-the-bare-ai-picture-is-an-ai-image-issues-2295-2297)).
 In the Library these are "My AI Images".
@@ -873,9 +879,11 @@ field of the engine's code definition. The read-only `/admin/ai` page shows them
 
 ### Meme
 
-**The internal name for an [Overhype](#overhype)**, since 2026-12-24: the
-`memes` table, the `/m/:slug` address, the `/api/memes` routes, and every
-identifier built on them keep the word. Copy a person reads never says "meme";
+**The retired name for an [Overhype](#overhype)**, since 2026-12-24. The
+`memes` table, the `/m/:slug` address, the `/api/memes` routes and the
+identifiers built on them still carry the word until Issue #2297 renames them
+(the page to `/o/:slug`; the other new names are proposed in the
+[decision](./decisions.md#2026-12-24--the-rename-reaches-the-addresses-and-the-systems-own-names-issue-2297), not yet approved). Copy a person reads never says "meme";
 it says "Overhype" (an [Overhype Photo](#overhype-photo) or an
 [Overhype Reel](#overhype-reel) where the type matters). The rendered
 artifact itself: a fact rendered to an image. Every tier makes them from their own

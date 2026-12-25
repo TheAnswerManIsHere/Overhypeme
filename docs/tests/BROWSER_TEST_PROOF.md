@@ -347,6 +347,90 @@ is the law. It uses a seeded member now, where it signed one up: 9 seconds, was 
 Not held in a browser any more: ticking Fact of the Day at sign-up
 (`Onboard.test.tsx` and the server's onboarding tests).
 
+### Coming back from an upgrade, L3 (2026-12-24): 56 locked tests became 54
+
+`acceptance/upgradeReturnRoute`, `upgradeReturnMaking`, `upgradeReturnForms` and
+`makingPagesReal`. 104 faults. On one machine with four workers, one run
+of the 56 took 1,369 seconds of test time; two of the 54 took 1,239 and 1,345. The
+same tests vary by about a tenth from run to run there, so no saving is
+shown for certain. Every plan item keeps at least one test. `purchaseKit.ts` is unchanged.
+
+**Removed, because every step is another test's too.** Every fault
+either noticed, a kept test notices:
+
+| Removed | Its faults are noticed by |
+|---|---|
+| A membership bought from an offer on the Overhype page (PI-1) | "a checkout that timed out" (PI-1), the same offer, purchase and page; "on return the locked feature works" (PI-2), which also reads what the page says |
+| A friend's Overhype after going Legendary (PI-6) | "the permission tick" (PI-7), the same Overhype and purchase, which checks the whole restored Overhype now; before, losing its gag, pronouns or shape on an ordinary purchase was noticed only by the test removed |
+
+**Repaired, because a fault got past them:**
+
+| Test | Fault it missed | Now |
+|---|---|---|
+| Hypium that had already arrived (PI-3) | the page says "on its way" for a moment | listens for the words from the start; before, it waited for them to go |
+| Pricing opened on its own (MNC-1) | a way back left over from an earlier journey | looks once Pricing's prices are there; before, it looked at an empty page |
+| Nothing is made by itself (MNC-3) | a restored Overhype making itself | leaves a choice on the Overhype page; before, there was nothing unfinished to restore |
+| An answer that was lost (MNC-3) | it comes back as a new request | presses Try again and needs it accepted; before, it pressed only if there was something to press |
+| A tick never carries, and its two "not carried back" twins (MNC-4) | the Overhype not coming back at all | needs the Overhype and its box back first; before, with no box it checked nothing |
+| A comment on a card far down (PI-10) | its fact not put first when the list no longer has it | comes back twice, to a list without the fact and to one with it last; before, the shuffle chose, and the fault was noticed in 1 run of 4 |
+| Two tabs' refused photos (making pages MNC-8) | a photo following to another fact | waits after opening the upload, where the photo would appear; before, it waited first |
+
+Each repaired test passed unbroken and failed with its fault in.
+
+**Tried and taken back:** moving the page's clock on in "Hypium that takes more
+than a minute" (PI-3), which cut 107 seconds to between 12 and 26. The page then
+asked twice before the delivery, where a real minute makes it ask about 20 times,
+so a page that gave up after ten tries passed. The test waits its real minute, as
+it did.
+
+**Each test closes the browsers it opens.** None did, so every earlier test's pages
+stayed open in the worker. When one failed, its report held nine pictures, all of
+other tests' pages and none of its own. Closing them is not shown to be faster (two
+runs each way: 1,239 and 1,345 seconds closed, 1,423 and 1,380 open). One of the
+two open runs failed: a sign-out took over 15 seconds. Why is not known.
+
+**What each of the others alone notices**, among the faults tried:
+
+| Test | Fault |
+|---|---|
+| Help answer and Profile's section; a bank's other tab; an expired checkout | the section dropped; the page not remembered; a fresh start losing it |
+| The locked feature on return | something chosen for them; the account not read again |
+| Hypium arriving late | asked for too rarely |
+| New account; forgotten password; Google's Not now; the two ways back | each one's own hand-over removed |
+| Prices and one payment | anyone may buy; a reload, or a second ask, opening a second checkout |
+| Own Overhype; pet; two tabs | look, privacy, watermark; the pet's name and pronouns; the newest work opened instead of the tab's own |
+| The two meme tests | a friend not yet named; the watermark |
+| Another account; a link's gag or person | work not kept apart, or left after signing out; the link ignored |
+| Counter-notice; fact; storage refused; report signed out | another notice inheriting it; the old preview; not asked; the two messages, and private words kept past the tab |
+| Refused photos: Library, profile, set-up | not offered; framing lost; the step or the destination lost |
+| Mine; secrets; a stranger | the tab forgotten; a token kept or put in an address, a typed password lost unasked; writing or photos shown to, or left for, someone else |
+| One press; the saved meme | a second request, a form offered while one is followed, a repeated meme made twice; the mark, crop, name or shape differing |
+
+**Noticed by nothing, before or after:**
+
+- The saved prices and locks from before the purchase not being cleared. The page
+  reads them again anyway, so at most a lock shows for a moment.
+- "Make another" keeping the tick. It is offered only after a failed drawing;
+  `AiPictureFlow.test.tsx` holds it, and fails with it in.
+- One of the two guards against a double press. The other still sends one request;
+  with both removed it is noticed.
+
+**Looks like a repeat, and kept.** "On both making pages the control is on
+screen" (PI-9) and "after Pricing, both pages are as they were left" (making
+pages MNC-1) notice the same faults. They prove items of two features, and each
+is its item's only test.
+
+**Not tried:** a Hypium pack bought signed out, a support message and a report
+have no fault that they alone notice. A pack is its own choice at the checkout,
+and each form keeps its own words. A wrong price shown was not tried, nor any
+server fault but three: anyone may buy, a new checkout at every ask, and no guard
+on a repeated meme.
+
+Given up: nothing.
+
+To run these again and again on one server: the counter-notice page allows 12 looks
+an hour from one address, so the two tests that open it fail after about three full
+runs. CI starts a server for each run.
 ### The locked welcome screen, `acceptance/welcomeScreen` (2026-12-24): 36 tests stay 36, and three that could not fail now can
 
 89 faults, 82 noticed by these tests and 4 more by unit tests beside the code.
