@@ -662,8 +662,8 @@ describe("GagsPanel", () => {
 
     it("D6: an old render is deleted after a confirmation naming the picture and date; an official one offers no delete", async () => {
       const confirm = vi.spyOn(window, "confirm").mockReturnValue(true);
-      const calls = stubFetch(view([changed()]), {
-        history: () => ({ gagId: 1, entries: [entry(1, { roles: ["live"] }), entry(3)], nextBefore: null }),
+      const calls: Call[] = stubFetch(view([changed()]), {
+        history: () => ({ gagId: 1, entries: [entry(1, { roles: ["live"] }), ...(calls.some((c) => c.url.endsWith("/3/delete")) ? [] : [entry(3)])], nextBefore: null }),
         deleteAnswer: { status: 200, body: { deleted: true, fileStillBeingRemoved: true } },
       });
       render(<GagsPanel factId={5} reviewId={77} rendersEnabled subjectNames={[]} />);
@@ -677,6 +677,7 @@ describe("GagsPanel", () => {
       await waitFor(() => expect(calls.some((c) => c.url.endsWith("/gags/1/renders/3/delete"))).toBe(true));
       expect(calls.find((c) => c.url.endsWith("/delete"))!.body).toEqual({ reviewId: 77 });
       expect((await within(history).findByTestId("gag-history-notice")).textContent).toBe("Deleted; its picture file is still being removed.");
+      await waitFor(() => expect(within(history).getAllByTestId("gag-history-entry"), "it leaves the list").toHaveLength(1));
       confirm.mockRestore();
     });
 
