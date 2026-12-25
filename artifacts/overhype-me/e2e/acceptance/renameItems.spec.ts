@@ -216,6 +216,7 @@ async function handToChildSafety(david: Page, report: string): Promise<string> {
 }
 
 test("a report, a restriction and a child-safety case stay with their own item, though an AI Image and an Overhype share a number", async ({ browser }) => {
+  test.setTimeout(420_000); // seven reports, seven decisions and the visits between them: 3.1 to 3.8 minutes on CI when it passes
   const maker = await member(browser, "reports", { hypium: 2, legendary: true });
   const [one, two] = [await member(browser, "reporter"), await member(browser, "reporter2")];
   const pair = await twins(maker);
@@ -255,7 +256,9 @@ test("a report, a restriction and a child-safety case stay with their own item, 
     const lifts = david.getByTestId("report-card").getByRole("button", { name: "Lift this" });
     for (let left = await lifts.count(); left > 0; left -= 1) {
       await lifts.first().click();
-      await david.getByTestId(/^lift-\d+-confirm$/).click();
+      const confirm = david.getByTestId(/^lift-\d+-confirm$/);
+      await confirm.click();
+      await expect(confirm).toHaveCount(0); // while it runs it reads "Working…", so the count below drops before it is done
       await expect(lifts).toHaveCount(left - 1);
     }
     expect((await open()).aiImage).toBe(false);

@@ -2,7 +2,8 @@
   "feature": "one-builder",
   "plan": "docs/plans/PLAN_ONE_BUILDER.md",
   "digests": [
-    "f6a2d6a79b78581f8df7047db59acd7710ae1d8d63c3fe85320ecacb737b88b2"
+    "f6a2d6a79b78581f8df7047db59acd7710ae1d8d63c3fe85320ecacb737b88b2",
+    "7fc0119b739aa0331cdb9d953eb29f4bf296d9b28e56df7144dd4d8f9ab4409f"
   ],
   "builtThrough": 3,
   "helpers": [
@@ -155,6 +156,86 @@
         }
       ]
     },
+    "PI-15": {
+      "increment": 4,
+      "state": "pending",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/oneBuilderCaption.spec.ts",
+          "title": "on your own photo the picker comes straight after the choice of source, above who it is about and the layout"
+        }
+      ]
+    },
+    "PI-16": {
+      "increment": 4,
+      "state": "pending",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/oneBuilderCaption.spec.ts",
+          "title": "pressing an interpretation selects it at once, and that is the one drawn"
+        },
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/oneBuilderCaption.spec.ts",
+          "title": "an interpretation with no example picture shows its description on its card"
+        }
+      ]
+    },
+    "PI-17": {
+      "increment": 4,
+      "state": "pending",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/oneBuilderCaption.spec.ts",
+          "title": "after an AI Image the caption step asks for no picture, person or layout, and saves the shape and name it was drawn with"
+        },
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/oneBuilderCaption.spec.ts",
+          "title": "an AI Image keeps the name and pronouns it was drawn with when the member's profile changes, after a reload too"
+        },
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/oneBuilderCaption.spec.ts",
+          "title": "an AI Image that recorded no name becomes an Overhype of the member without asking"
+        }
+      ]
+    },
+    "PI-18": {
+      "increment": 4,
+      "state": "pending",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/oneBuilderCaption.spec.ts",
+          "title": "the caption step on an AI Image has its text controls open and Advanced options closed"
+        }
+      ]
+    },
+    "PI-19": {
+      "increment": 4,
+      "state": "pending",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/oneBuilderCaption.spec.ts",
+          "title": "My own photo opens on a photo, and choosing the AI Image again opens its caption as it was left"
+        },
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/oneBuilderCaption.spec.ts",
+          "title": "a fact with nothing to draw opens on a photo with an AI Image's caption unfinished, and still offers that image"
+        },
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/oneBuilderCaption.spec.ts",
+          "title": "Make your own on somebody's photo Overhype opens on a photo with an AI Image's caption unfinished"
+        }
+      ]
+    },
+    "PI-20": {
+      "increment": 4,
+      "state": "pending",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/oneBuilderCaption.spec.ts",
+          "title": "a pet's or friend's name takes no character a caption cannot carry, and says so"
+        }
+      ]
+    },
     "MNC-1": {
       "increment": 1,
       "state": "required",
@@ -276,6 +357,30 @@
         {
           "file": "artifacts/overhype-me/e2e/acceptance/oneBuilder.spec.ts",
           "title": "a private Overhype lands on its page offering to make it public, with no share window"
+        }
+      ]
+    },
+    "MNC-13": {
+      "increment": 4,
+      "state": "required",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/oneBuilderCaption.spec.ts",
+          "title": "an AI Image's caption comes back as it was left, after a reload and after Pricing"
+        },
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/oneBuilderCaption.spec.ts",
+          "title": "an AI Image's audience and watermark come back as a Legendary member left them"
+        }
+      ]
+    },
+    "MNC-14": {
+      "increment": 4,
+      "state": "required",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/oneBuilderCaption.spec.ts",
+          "title": "your own photo still asks who it is about and for the layout, and saves both"
         }
       ]
     }
