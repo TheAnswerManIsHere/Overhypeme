@@ -1013,6 +1013,179 @@ record left behind when its picture goes. Taking away the check that keeps the
 filing worker off a member's case is not noticed alone either, because manual
 handling stops the same case.
 
+### Locked: the drawing show, `acceptance/drawingShow` (2026-12-24): 58 tests, all kept
+
+78 faults, one at a time, each against the tests that could notice it. In CI
+the file took 1,723 and 2,191 seconds of test time in two runs.
+
+**Three promises could not fail, or not everywhere, and can now:**
+
+| Item | What passed | Now |
+|---|---|---|
+| PI-3, PI-6: the tilt to the side | sideways tilt switched off: three of the five animations' tests, and both that start tilt by the button. The pretend phone tipped back a little as it rolled, and the shows answered that | the phone rolls and nothing else |
+| PI-4 and every test that listens for music | the recording never played: the forge's own low roar passed for it | the limit is above any roar and well below the music |
+| PI-7: the member's own picture | a picture zoomed in two and a half times; a square one in a wide frame. Four colours look the same from any distance | the picture has an edge, needed along every side |
+
+**One test failed by chance.** The lightning was compared with music that
+brightens by itself. Fourteen healthy runs read 1.58 to 3.43 times it, against a
+limit of 1.5, and one full run failed at 1.42. The crackle's own brightness is
+read now: 16 of 16 pass with it, 16 of 16 fail without it.
+
+| Tests | Faults they notice |
+|---|---|
+| The five animations; any five in a row | always the same one; reshuffled each round; two alike; an old name; one that stops |
+| Each answers a drag, a tap, a tilt, muted or not (5) | each dead; dead while muted; one animation alone dead |
+| Its own music and tap sounds (5) | no music; no tap sound; one animation's taps silent |
+| Lightning; silence once ready; late music; leaving (2) | crackle always or never; music or taps going on; late music starting; playing on in three ways |
+| Mute; starting muted | mute ignored, or forgotten; the audio claimed while muted; unmuting starts it again |
+| The one button (3); a refusal; nothing held back | no button; sound or tilt alone started; always there; wrong words; asked again after a refusal |
+| Opens into the picture (3 shapes); late or never; after a switch | never opens; cropped, by shape; a late picture lost; Continue waiting for it; another picture shown |
+| A pet | a person always; a person for a friend's pet |
+| Slow phones; no WebGL; reduced motion | never lighter; too soon; straight to the still image; the still image without its picture; the setting ignored |
+| Five recordings; no sound system (5); failed or late music | two alike; each kind of animation breaking without sound; a frozen show; music from its start |
+| Vibration; surprises (5); never nearer (5) | none; no press or shake; a score; one that stays, or hides the phrase; play counted as progress |
+| The server's word; the words around it; Continue; returning; phrases | finished by the clock; the bar filled; each line missing; Continue early, or never moving on; the wait restarted; other phrases |
+
+"A phone that holds nothing back shows no button" noticed nothing that its
+neighbours missed. It stays: it is the only one to meet that state.
+
+**Not tried:** a shorter set-up. Every opening draws one second before anything
+is read, 42% of the time of the one test measured. Every limit here was set
+after that second, so shortening it means proving all 58 again.
+
+### iPhone photos, `acceptance/heicFraming` (2026-12-24): 15 tests became 13
+
+33 faults, each against all 15 tests. One after the other on a quiet
+machine, the 15 took 130 seconds of test time and the 13 take 118.
+
+Every fault that broke something was noticed. One did not: a photo kept under a
+HEIC's name while its content stayed a JPEG opens as before. Keeping the real
+HEIC instead is noticed.
+
+| Kept | What it alone notices, or why it stays |
+|---|---|
+| An iPhone's HEIC, the first choice, framed and saved | nothing alone. It is what most iPhone owners do, and no other test has that state |
+| A HEIC Windows gives no type | the type not read from the name |
+| A framed HEIC today's limit refused | its framing lost; the HEIC kept instead of the JPEG made from it |
+| One HEIC: its wait and its cost | the wait not leaving on Cancel; a late answer opening the window; the choice declined and sent anyway |
+| A HEIC the browser can open, whose square then fails to save | converted when it need not be; the failure silent, sent anyway, or sent to be converted |
+| Sign-up: framed and saved | not framed there; set-up not going on; the photo not made theirs |
+| Sign-up: skipped during the wait | Skip dead while a photo is there |
+| Sign-up: skipped with nothing picked | nothing alone. It is the ordinary state of MNC-4 and takes four seconds |
+| It cannot be made ready | no Try again, or one that does nothing |
+| The sixth of the day | the limit's own words missing |
+| The check refuses a framed photo | the reason or the way on missing; the current picture lost |
+| JPEG, PNG, WebP and GIF | a GIF framed on Profile, a PNG sent unframed, a GIF sent unframed in sign-up |
+| The meme builder and the Overhype page | a HEIC refused there; a friend's photo listed |
+
+Two repeated another test, step for step. The faults each noticed were put in
+again, and the test named here notices them:
+
+| Removed | Where it is proved now | The same state? |
+|---|---|---|
+| Profile: the wait, cancelled | the start of "one HEIC", with every assertion it had | Yes: the first choice on a fresh Profile, its answer held. One upload is left that day, where the old test had all of them; neither the wait nor Cancel reads the upload count (`heicForFraming` counts on its own limit) |
+| A photo the browser can open is framed at once | the start of "a HEIC the browser can open", before the save that fails | Yes: a fresh Profile, nothing sent, nothing asked |
+
+No limit changed.
+
+### The purchase celebration, `acceptance/purchaseCelebration` (2026-12-24): 34 tests became 33
+
+119 faults, each against the tests whose promise it breaks: 109 on the old
+tests, and on the new ones every fault the old missed, with those of the tests
+that changed. Eleven turned out to change nothing a buyer meets, and were aimed
+again. One after the other on a quiet machine the 34 took 734 seconds of test
+time and the 33 take 716: about the same, because what was missing was proof, not
+speed.
+
+**What could not fail, and can now:**
+
+- **"No celebration" passed with one playing.** The kit's `none` waited, then
+  asked for none with thirty seconds of patience, and a pack's celebration ends
+  by itself after five and a half. So a celebration that came back on a reload
+  or at an old checkout, for a payment not settled, for a membership already
+  over, for a purchase this browser did not make, or in front of another account
+  was not noticed. It looks once
+  now, while one that came is still up.
+- **"Nothing is said to the other account"** had the same patience, and that
+  message goes by itself after eight seconds. It looks once.
+- **Profile's own confirmation of a membership** was looked for as the word
+  "Legendary", which Profile shows anyway. It is looked for in its own words.
+- **"Tap for sound" while it is already heard** passed as soon as the line
+  changed for the invitation. It is read once.
+- **The page beneath not moving** was tried by turning the wheel down at the
+  foot of the page, where nothing can move. It is turned both ways.
+
+**What nothing noticed, and one does now:**
+
+- The sound the Buy press starts, which is all an iPhone lets a celebration
+  play (`armSound`). The sound test runs in a browser with that rule.
+- *Sound on* staying silent after *Sound off*.
+- The buyer's name gone from the still's large lettering.
+- One Back too many after Close: the celebration's own step left behind.
+- Whatever waits for a celebration, left waiting when its code never came
+  (`present.test.tsx`).
+
+**Kept, with what each alone notices:**
+
+| Test | Faults |
+|---|---|
+| A pack from an Overhype about somebody else | the friend's name; not the whole screen |
+| Several packs, and each Legendary | the amount fixed at ten; a month said for a year; 20 for 240; said as arrived |
+| Pricing opened on its own | no celebration; ending elsewhere; either page's own confirmation missing |
+| Five packs in a row | both kinds sharing a count; a turn lost to one that never showed |
+| Five Legendary in a row, two accounts | the count kept for the browser, not the account; the fifth never dealt |
+| Untouched | a pack too long |
+| Touched early, near the end, and at the invitation | no three seconds more; a tap at the invitation lost while sound is on |
+| Heard from the start | a late or silent opening; the Buy press starting nothing; mute, and sound again, doing nothing |
+| Held by the phone | no line asking; a tap that starts nothing |
+| The mute is the drawing screen's | not read; not kept; muted and still taking the phone's sound |
+| Close, Escape, Back | each one dead; Escape or Back heard by the page beneath |
+| Reduced motion; no WebGL | each its own way to the still; the still silent at the finale, or missing the name or the amount |
+| A slow device | no lighter steps; straight to the still; never the still; timed by frames |
+| A screen reader | told twice on leaving early; focus on nothing |
+| The five are alive | a touch, and a lean, ignored by each of the five |
+| Legendary's finale by a tap | nothing alone; see below |
+| Asking about motion | a pack asking; Legendary never asking, or not saying so; the story running on behind the question |
+| The return in full | the page beneath moved; played again on the reload |
+| Once | played again at an old checkout; one Back too many |
+| A late checkout answer | the purchase remembered again |
+| Two tabs | both playing |
+| Another browser, or one that keeps nothing | played without a memory of the purchase; nothing said |
+| Not paid | celebrated before it is confirmed, unsettled or expired |
+| A membership already over | celebrated for being Legendary another way |
+| No code | nothing said; something left over the page |
+| Profile's guard | the question asked behind the celebration |
+| Another account | shown, or told, to them |
+| The photo crop | opened over the celebration; its framing lost |
+| The money | the notice that Hypium is on its way missing |
+| A picture being drawn | not silent; its mute not read again; moved on beneath it; the countdown cut short |
+
+**Joined:** the test of Pricing's own confirmations made the same two purchases,
+from the same page, in the same order as "Pricing opened on its own". It is
+those last lines of that test now.
+
+**Looked at and kept.** Legendary's finale by a tap is proved twice, once by
+frames and muted, once by the clock with sound on. Taking the second away let a
+tap that is ignored only while sound is on pass, so both stay.
+
+**Noticed by nothing, before or after:**
+
+- A touch of the celebration in the first second after the return, while W17 is
+  still holding the control in place, letting go of it early. The control is
+  already on screen by then.
+- After Pricing opened on its own, the short message shown as well as the
+  page's own confirmation.
+
+No limit is longer than it was. Two are shorter: "none is up" and "the line is
+gone".
+
+### The canary, `acceptance/canary` (2026-12-24): unchanged
+
+5 faults. It notices the app not starting, the welcome screen failing, and the
+welcome screen not being the page's main part. It does not notice the Facts page
+behind the welcome screen failing or losing its main part: a visitor with no
+name does not reach it, and `a11yGuard` opens it.
+
 ### Found along the way, not yet settled
 
 - `layoutStep.spec.ts`, 320 px with a public meme, stays green with the
