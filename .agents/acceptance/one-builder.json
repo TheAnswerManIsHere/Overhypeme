@@ -4,7 +4,8 @@
   "digests": [
     "f6a2d6a79b78581f8df7047db59acd7710ae1d8d63c3fe85320ecacb737b88b2",
     "7fc0119b739aa0331cdb9d953eb29f4bf296d9b28e56df7144dd4d8f9ab4409f",
-    "1e1a4a5f62810369fa68f66ce83af63318bb9ece2f3d429bb93aeca9f1c3a591"
+    "1e1a4a5f62810369fa68f66ce83af63318bb9ece2f3d429bb93aeca9f1c3a591",
+    "514705ff3a6dd918b7f559b067bc465369f7aa8d7cc162d9246e3d86dc061530"
   ],
   "builtThrough": 5,
   "helpers": [
@@ -298,6 +299,86 @@
         {
           "file": "artifacts/overhype-me/e2e/acceptance/oneBuilderFirst.spec.ts",
           "title": "a fact with nothing to draw lists no AI Image the member already has of it"
+        }
+      ]
+    },
+    "PI-25": {
+      "increment": 6,
+      "state": "pending",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/oneBuilderWho.spec.ts",
+          "title": "the form starts with who the Overhype is about, with no explanation, source or example before it"
+        }
+      ]
+    },
+    "PI-26": {
+      "increment": 6,
+      "state": "pending",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/oneBuilderWho.spec.ts",
+          "title": "Fact Visualizations lets a member pick between two, and shows a fact's only one with nothing to pick"
+        }
+      ]
+    },
+    "PI-27": {
+      "increment": 6,
+      "state": "pending",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/oneBuilderWho.spec.ts",
+          "title": "the own photo is offered only to a member with no Hy, at the end and after the offer to buy"
+        },
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/oneBuilderWho.spec.ts",
+          "title": "the last Hy spent elsewhere, or AI drawing refused, brings the own photo when Make it is pressed"
+        },
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/oneBuilderWho.spec.ts",
+          "title": "a member whom AI drawing refuses, or whose choices do not load, is offered the own photo beside the message"
+        }
+      ]
+    },
+    "PI-28": {
+      "increment": 6,
+      "state": "pending",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/oneBuilderWho.spec.ts",
+          "title": "the free way takes the photo, the friend and the layout with it, and spends nothing"
+        },
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/oneBuilderWho.spec.ts",
+          "title": "the free way takes the choices with it in a browser that keeps nothing"
+        },
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/oneBuilderWho.spec.ts",
+          "title": "a friend's photo uploaded for an AI Image is not taken along, and no other is picked in its place"
+        },
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/oneBuilderWho.spec.ts",
+          "title": "an unfinished Overhype on the member's own photo is offered to continue, before and after getting Hypium, and is as it was left"
+        }
+      ]
+    },
+    "PI-29": {
+      "increment": 6,
+      "state": "pending",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/oneBuilderWho.spec.ts",
+          "title": "Make it says what the AI Image costs this member, that it is kept private in the Library, and how long one takes only when measured"
+        }
+      ]
+    },
+    "PI-30": {
+      "increment": 6,
+      "state": "pending",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/oneBuilderWho.spec.ts",
+          "title": "the photo builder starts with the photo, with no explanation or source, and says why where AI has nothing to draw"
         }
       ]
     },
