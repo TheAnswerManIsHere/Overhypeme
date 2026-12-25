@@ -182,7 +182,8 @@ export const MOVED_SETTINGS: Readonly<Record<string, string>> = {
   share_copy_twitter_hashtags: CODE_SETTINGS.shareCopy.twitterHashtags,
   share_copy_web_share_title_template: CODE_SETTINGS.shareCopy.webShareTitleTemplate,
   share_copy_web_share_text_template: CODE_SETTINGS.shareCopy.webShareTextTemplate,
-  share_copy_email_subject_template: CODE_SETTINGS.shareCopy.emailSubjectTemplate,
+  // The live subject says "An Overhype" since Issue #2295; the literal is what migration 0222 moved.
+  share_copy_email_subject_template: "A meme of {name} on overhype.me",
   share_copy_email_body_template: CODE_SETTINGS.shareCopy.emailBodyTemplate,
   email_from_address: CODE_SETTINGS.emailFromAddress,
   email_reply_to: CODE_SETTINGS.emailReplyTo,
