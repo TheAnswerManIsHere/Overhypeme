@@ -3,7 +3,8 @@
   "plan": "docs/plans/PLAN_ONE_BUILDER.md",
   "digests": [
     "f6a2d6a79b78581f8df7047db59acd7710ae1d8d63c3fe85320ecacb737b88b2",
-    "7fc0119b739aa0331cdb9d953eb29f4bf296d9b28e56df7144dd4d8f9ab4409f"
+    "7fc0119b739aa0331cdb9d953eb29f4bf296d9b28e56df7144dd4d8f9ab4409f",
+    "1e1a4a5f62810369fa68f66ce83af63318bb9ece2f3d429bb93aeca9f1c3a591"
   ],
   "builtThrough": 4,
   "helpers": [
@@ -236,6 +237,70 @@
         }
       ]
     },
+    "PI-21": {
+      "increment": 5,
+      "state": "pending",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/oneBuilderFirst.spec.ts",
+          "title": "the fact stays whole and in view at the top of the drawing form as it scrolls"
+        },
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/oneBuilderFirst.spec.ts",
+          "title": "a fact too long to pin whole shows its beginning and an ellipsis, and leaves the form its room"
+        },
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/oneBuilderFirst.spec.ts",
+          "title": "no control reached by Tab is under the pinned fact, a name made longer on the way included"
+        }
+      ]
+    },
+    "PI-22": {
+      "increment": 5,
+      "state": "pending",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/oneBuilderFirst.spec.ts",
+          "title": "How it works comes first, above the choice of picture, with either choice selected"
+        }
+      ]
+    },
+    "PI-23": {
+      "increment": 5,
+      "state": "pending",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/oneBuilderFirst.spec.ts",
+          "title": "How it works gives the steps in order and both prices, and where an AI Image is kept"
+        },
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/oneBuilderFirst.spec.ts",
+          "title": "a member whose next AI Image is free is told so on both choices, one opened directly included"
+        },
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/oneBuilderFirst.spec.ts",
+          "title": "without the options the photo choice claims nothing free of AI, and still makes an Overhype"
+        },
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/oneBuilderFirst.spec.ts",
+          "title": "where AI has nothing to draw, How it works offers the member's own photo alone"
+        }
+      ]
+    },
+    "PI-24": {
+      "increment": 5,
+      "state": "pending",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/oneBuilderFirst.spec.ts",
+          "title": "the first screen lists no AI Image the member already has, whichever choice is selected"
+        },
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/oneBuilderFirst.spec.ts",
+          "title": "a fact with nothing to draw lists no AI Image the member already has of it"
+        }
+      ]
+    },
     "MNC-1": {
       "increment": 1,
       "state": "required",
@@ -381,6 +446,16 @@
         {
           "file": "artifacts/overhype-me/e2e/acceptance/oneBuilderCaption.spec.ts",
           "title": "your own photo still asks who it is about and for the layout, and saves both"
+        }
+      ]
+    },
+    "MNC-15": {
+      "increment": 5,
+      "state": "required",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/oneBuilderFirst.spec.ts",
+          "title": "from the Library an AI Image becomes an Overhype for no Hy, its fact having nothing left to draw"
         }
       ]
     }
