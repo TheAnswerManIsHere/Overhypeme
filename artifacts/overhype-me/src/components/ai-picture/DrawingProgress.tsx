@@ -37,6 +37,8 @@ const STAGES: Array<{ key: "queued" | "drawing" | "done"; label: string }> = [
   { key: "drawing", label: "Drawing" },
   { key: "done", label: "Ready" },
 ];
+/** On a short screen the frame gives way, so the finished picture is seen above Continue (docs/plans/PLAN_BUTTONS_IN_VIEW.md, PI-8): what is around it takes about 20rem. */
+const frameWidth = ({ ratio, max }: { ratio: string; max: string }) => `max(9rem, min(${max}, calc((100svh - 20rem) * ${ratio})))`;
 const FRAME: Record<MemberPictureState["aspectRatio"] & string, { ratio: string; max: string }> = {
   landscape: { ratio: "16 / 9", max: "100%" },
   square: { ratio: "1 / 1", max: "22rem" },
@@ -133,7 +135,7 @@ export function DrawingProgress({ picture, readFailed, onContinue, foot }: Props
       {pacing && (
         <p className="text-sm text-muted-foreground" data-testid="ai-picture-typical">Usually takes {typicalWords(pacing.medianMs)}.</p>
       )}
-      <LiveShow name={animation} figure={figure} still={reduced} frame={{ aspectRatio: frame.ratio, maxWidth: frame.max }}
+      <LiveShow name={animation} figure={figure} still={reduced} frame={{ aspectRatio: frame.ratio, maxWidth: frameWidth(frame) }}
         done={done} imageUrl={done ? picture.imageUrl : null} moment={at} />
       <p className={`text-center font-display text-2xl ${done ? "text-primary" : ""}`} data-testid="ai-picture-phrase">{phrase}</p>
       <div className="h-2 w-full overflow-hidden rounded-full bg-white/10" aria-hidden>
