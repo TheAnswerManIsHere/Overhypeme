@@ -181,21 +181,36 @@ export async function resolveDefaultReferenceUrl(
 ): Promise<{ url: string; version: string }> {
   const meta = referenceAssetMeta(identityType);
   const cacheKey = `${identityType}@${meta.version}${opts.maxEdgePx ? `@${opts.maxEdgePx}` : ""}`;
+  const url = await cachedUpload(cacheKey, async () => {
+    await statRealAsset(meta);
+    const buf = await fs.readFile(meta.filePath);
+    if (!opts.maxEdgePx) return uploadToFal(buf, meta.contentType);
+    return uploadReferenceBytes(buf, opts.maxEdgePx);
+  });
+  return { url, version: meta.version };
+}
+
+/**
+ * A fal-fetchable URL for a picture bundled with the app that is not of anyone (an outfit's design, #2281), cached and
+ * renewed like the references. `assetPath` is under `src/assets`, found from here because the built server keeps its
+ * assets where this file's own path to them leads (`build.mjs`).
+ */
+export function resolveBundledPictureUrl(cacheKey: string, assetPath: string, maxEdgePx: number): Promise<string> {
+  return cachedUpload(cacheKey, async () => uploadReferenceBytes(await fs.readFile(path.join(ASSETS_DIR, assetPath)), maxEdgePx));
+}
+
+/** One upload per key until it is due for renewal; a failed one is forgotten, so a later request tries again. */
+async function cachedUpload(cacheKey: string, upload: () => Promise<string>): Promise<string> {
   const cached = urlCache.get(cacheKey);
   let pending = cached && now() - cached.uploadedAt < REFERENCE_URL_RENEW_AFTER_MS ? cached.url : undefined;
   if (!pending) {
-    pending = (async () => {
-      await statRealAsset(meta);
-      const buf = await fs.readFile(meta.filePath);
-      if (!opts.maxEdgePx) return uploadToFal(buf, meta.contentType);
-      return uploadReferenceBytes(buf, opts.maxEdgePx);
-    })().catch((err) => {
+    pending = upload().catch((err) => {
       if (urlCache.get(cacheKey)?.url === pending) urlCache.delete(cacheKey); // allow retry on a later request
       throw err;
     });
     urlCache.set(cacheKey, { url: pending, uploadedAt: now() });
   }
-  return { url: await pending, version: meta.version };
+  return pending;
 }
 
 export interface ReferenceAssetHealth {
