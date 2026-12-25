@@ -76,9 +76,8 @@ and no session spends tokens on leak prevention. Actual secrets and private
 customer data are still never public. Then the check comes back on (David,
 2026-10-12; [`decisions.md`](docs/ai-context/decisions.md)). `AGENTS.md`
 carries the same rule for every other agent. Separately, for competitive
-reasons, the code is proprietary (`LICENSE`), and the repository goes private
-once there is real revenue, not before Seed (David, 2026-12-22, Q4: 1; readiness
-row 13 of [`launch-definition.md`](docs/ai-context/launch-definition.md)).
+reasons, the code is proprietary (`LICENSE`); the repository itself stays public
+permanently (David, 2026-12-25; [`decisions.md`](docs/ai-context/decisions.md)).
 
 Likewise until the seed, a legal page change ships as an editorial version
 that no account re-accepts, and nobody asks David whether accounts should
@@ -119,7 +118,7 @@ advances that harvest's window. Its block goes in the maintenance report (#1933)
   to `main` (the last two since 2026-10-21), and the `main` ruleset also
   requires the `Review gate` status (since 2026-11-11; `claude-core.md`,
   *Shared judgement on a review round*). `E2E Smoke` is one job standing
-  for seventeen parallel browser-suite shards (#730; `enforced-csp` since Phase 15, increment 3f; the described screens as two since 2026-12-13; `facts-phone` alone since CI Phase 2a, #1971; `acceptance`, the locked acceptance tests the review gate reads, since the Shell, KITT #370, and the drawing show's, spending and purchase tests as seven more since 2026-12-23, #2176 and #1971, the purchase celebration's as two, #2186, and the main buttons' as one, #2286). The advisory `Rendering` checks are their own workflow and run once a night on `main`. A push to `main` reuses the merged PR's results, rather than running the heavy suites again, only when that PR's full green run tested exactly the tree now on `main` (`TESTING.md`). A failed required job on `main` opens the `main is red` issue (the `Main health` job; `TESTING.md`), which is read before any merge. The workflow runs
+  for eighteen parallel browser-suite shards (#730; `enforced-csp` since Phase 15, increment 3f; the described screens as two since 2026-12-13; `facts-phone` alone since CI Phase 2a, #1971; `acceptance`, the locked acceptance tests the review gate reads, since the Shell, KITT #370, and the drawing show's, spending and purchase tests as seven more since 2026-12-23, #2176 and #1971, the purchase celebration's as two, #2186, the main buttons' as one, #2286, and the move to AWS's as one, #2386). The advisory `Rendering` checks are their own workflow and run once a night on `main`. A push to `main` reuses the merged PR's results, rather than running the heavy suites again, only when that PR's full green run tested exactly the tree now on `main` (`TESTING.md`). A failed required job on `main` opens the `main is red` issue (the `Main health` job; `TESTING.md`), which is read before any merge. The workflow runs
   on `pull_request: [opened, synchronize, reopened]` with
   `cancel-in-progress`; editing a PR's title or body restarts none of it (since
   Issue #1971): an edit re-runs only the `PR body (UAT format)` check, whose

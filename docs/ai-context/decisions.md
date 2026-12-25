@@ -249,6 +249,7 @@
 - **Revisit if:** counting how many visitors see and skip the screen (next, not built) says it costs more visitors than it wins.
 
 ### 2026-12-22 · The repository stays public until there is real revenue; going private is no longer required for Seed (Issue #2131, Q4: 1)
+- **Superseded in part (2026-12-25):** the repository stays public permanently, whatever the revenue ([the 2026-12-25 entry](#2026-12-25--hosting-moves-to-aws-before-seed-one-way-replit-is-retired-issue-2386-q1-1-q3-2-q4-1-q6-1)). The trigger below no longer fires; the measurements and the `LICENSE` stand.
 - **Decision:** David: *"stay public until real revenue, and fix the dev site now"*. The repository stays public on GitHub's free plan, and readiness row 13's switch to private no longer holds back Seed or any later stage. The all-rights-reserved `LICENSE` stays. Real revenue is read as the trigger already set for counsel's review: the first calendar month in which Stripe shows $1,000 or more of net revenue ([No law firm before launch](#2026-12-03--no-law-firm-before-launch-counsel-waits-for-real-revenue-a-friends-photo-is-on-at-launch)); that reading is Claude's recommendation, David's to change.
 - **Why:** private CI is billed and public CI is free. After the CI speed-ups, five measured days (2026-12-17 to 2026-12-22) came to about 77,300 billable minutes a month, forecast at **$660 to $800 a month** once private, after GitHub Pro's $18 allowance: $446 at today's speed, more because a private runner has 2 CPUs where a public one has 4 (Issue #1971, the 2026-12-22 estimate). That range assumes the CPU-heavy jobs alone take 1.6 to 2 times as long. It is an assumption, not a measurement: the one suite timed locally (the web app's) took about 2.8 times as long on 2 CPUs, partly because its default settings run fewer workers, and the browser jobs are unmeasured, so the bill could be higher. Private on the free plan is not workable: its $12 monthly allowance is less than one working day of CI, and rulesets do not apply there, so `main` would lose its required checks.
 - **Accepted cost:** anyone can go on reading the code, the product strategy, the prices and the moderation design, and could copy them. The 2026-12-16 entry's reason for going private still stands; it now waits for revenue to pay for it.
@@ -1727,7 +1728,7 @@
   model, which David expects. Moderation's effort then moves with it.
 
 ### 2026-10-12 · Pre-launch, security details are not gated; no tokens are spent on leak prevention
-- **Superseded in part (2026-12-16):** the repository goes private for competitive reasons (the 2026-12-16 entry), before Seed as first decided and once there is real revenue since 2026-12-22; the disclosure check's own trigger is unchanged.
+- **Superseded in part (2026-12-16):** the repository goes private for competitive reasons (the 2026-12-16 entry), before Seed as first decided then once there is real revenue (2026-12-22), and not at all since 2026-12-25; the disclosure check's own trigger is unchanged.
 - **Decision:** Until the trigger below, the canonical disclosure check
   (`workstream-tracking.md`, *What must never happen*) and the private path
   built on it (KITT #204, #205, and the follow-up #206) are **not

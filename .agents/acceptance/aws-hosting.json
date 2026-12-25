@@ -1,0 +1,123 @@
+{
+  "feature": "aws-hosting",
+  "plan": "docs/plans/PLAN_AWS_HOSTING.md",
+  "digests": [
+    "837c120b4285f143e02ff9b8c4f113b832627dc8eec27f6d5091a66928907f51"
+  ],
+  "builtThrough": 0,
+  "helpers": [
+    "artifacts/overhype-me/e2e/acceptance/awsHostingKit.ts"
+  ],
+  "items": {
+    "PI-1": {
+      "increment": 4,
+      "state": "pending",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/awsHostingController.spec.ts",
+          "title": "a label makes a working test site, its removal leaves nothing, and a merge goes to staging"
+        }
+      ]
+    },
+    "PI-2": {
+      "increment": 1,
+      "state": "pending",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/awsHosting.spec.ts",
+          "title": "a release's schema change is made by migrate, and api will not serve before it"
+        }
+      ]
+    },
+    "PI-3": {
+      "increment": 6,
+      "state": "pending",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/awsHostingRecord.spec.ts",
+          "title": "every setting the app reads is declared, and nothing is left of Replit's names"
+        }
+      ]
+    },
+    "PI-4": {
+      "increment": 4,
+      "state": "pending",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/awsHostingRecord.spec.ts",
+          "title": "the Manual's architecture page lists every kind of thing the infrastructure declares, and no other"
+        }
+      ]
+    },
+    "MNC-1": {
+      "increment": 1,
+      "state": "pending",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/awsHosting.spec.ts",
+          "title": "a visitor opens a fact, signs in and makes an Overhype on the built image"
+        }
+      ]
+    },
+    "MNC-2": {
+      "increment": 2,
+      "state": "pending",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/awsHostingStorage.spec.ts",
+          "title": "a picture keeps its address when the storage behind it changes"
+        }
+      ]
+    },
+    "MNC-3": {
+      "increment": 5,
+      "state": "pending",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/awsHostingController.spec.ts",
+          "title": "production is released only on what its reviewer approved"
+        }
+      ]
+    },
+    "MNC-4": {
+      "increment": 1,
+      "state": "required",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/awsHosting.spec.ts",
+          "title": "the required checks and the review gate are still defined"
+        }
+      ]
+    },
+    "MNC-5": {
+      "increment": 1,
+      "state": "pending",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/awsHosting.spec.ts",
+          "title": "one image is every role, told apart by its settings and its start argument alone"
+        }
+      ]
+    },
+    "MNC-6": {
+      "increment": 2,
+      "state": "pending",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/awsHostingStorage.spec.ts",
+          "title": "a member adds a picture, shows it to everyone and deletes it, on an S3 server that is not AWS"
+        }
+      ]
+    },
+    "MNC-7": {
+      "increment": 2,
+      "state": "pending",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/awsHostingStorage.spec.ts",
+          "title": "a picture deleted for good is still restorable from the backup bucket"
+        }
+      ]
+    }
+  }
+}
