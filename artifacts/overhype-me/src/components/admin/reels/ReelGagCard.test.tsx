@@ -236,9 +236,11 @@ describe("saving", () => {
     Object.assign(gags[0]!, { version: 5, direction: at("the other window") });
     type("reel-place", "mine");
     await card().findByTestId("reel-clash", {}, LONG);
-    expect([gags[0]!.direction.setup.place, value("reel-place")]).toEqual(["the other window", "mine"]);
+    type("reel-place", "mine, and more of it");
+    await act(async () => { await new Promise((r) => setTimeout(r, 1000)); });
+    expect([gags[0]!.direction.setup.place, value("reel-place")], "typing on does not settle it").toEqual(["the other window", "mine, and more of it"]);
     fireEvent.click(within(card().getByTestId("reel-clash")).getByText("Keep mine"));
-    await waitFor(() => expect(gags[0]!.direction.setup.place).toBe("mine"));
+    await waitFor(() => expect(gags[0]!.direction.setup.place).toBe("mine, and more of it"));
     Object.assign(gags[0]!, { version: 9, direction: at("the other window") });
     type("reel-place", "mine again");
     fireEvent.click(within(await card().findByTestId("reel-clash", {}, LONG)).getByText("Use the other window's"));
@@ -257,6 +259,16 @@ describe("saving", () => {
     expect(value("reel-place")).toBe("kept in this browser");
     await waitFor(() => expect(gags[0]).toMatchObject({ star: "female", direction: { setup: { place: "kept in this browser" } } }), LONG);
     expect(localStorage.length).toBe(0);
+  });
+
+  it("words an earlier closing could not save are offered back, and closing again without an answer keeps them", async () => {
+    localStorage.setItem("reel-gag:1", JSON.stringify({ star: "male", direction: at("never saved") }));
+    for (const _ of [1, 2]) {
+      const { unmount } = await open();
+      expect(card().getByTestId("reel-leftover")).toBeTruthy();
+      expect(value("reel-place")).toBe("");
+      unmount();
+    }
   });
 
   it("the same words in the database's own order are not a difference", async () => {

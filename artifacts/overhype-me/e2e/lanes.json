@@ -634,6 +634,14 @@
       "jobs": [
         "capture"
       ]
+    },
+    "factGagWorkspace.spec.ts": {
+      "lane": "parallel",
+      "reason": "Reads and writes nothing on the server: every answer, sign-in included, comes from a pretend server in the browser.",
+      "jobs": [
+        "surfaces"
+      ],
+      "browserBecause": "Layout: whether the field being typed in, the result and the main button are on screen together at each size, that nothing runs off the side, and the browser's own Back and reload."
     }
   }
 }
