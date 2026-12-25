@@ -21,17 +21,23 @@ export function onCantSave(show: (leave: () => void) => void): () => void {
 }
 
 let leaving = false;
+let over: ReturnType<typeof setTimeout> | undefined;
+const stayed = () => { clearTimeout(over); leaving = false; };
 /** On the way to Pricing with everything that can be kept, kept: Profile's own question then asks only about what cannot. */
 export function isLeavingWithWork(): boolean {
   return leaving;
 }
+
+/** A page with typing to guard has opened: the leave before it is over, however lately it began, and a Back from here is asked about (Issue #2313). */
+export const leaveIsOver = stayed;
 
 /** Save everything open, then go; or ask first, if some of it could not be kept. */
 export function leaveWithWork(go: () => void): void {
   const depart = () => {
     leaving = true;
     // A full page load leaves after this returns; a page that stayed after all asks as usual again.
-    setTimeout(() => { leaving = false; }, 1_000);
+    clearTimeout(over);
+    over = setTimeout(stayed, 1_000);
     go();
   };
   const decide = (kept: boolean[]) => { if (kept.every(Boolean) || !ask) depart(); else ask(depart); };
