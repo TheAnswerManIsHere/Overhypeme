@@ -50,9 +50,10 @@ export const imagePromptAttemptsTable = pgTable("image_prompt_attempts", {
    */
   memberCaption: jsonb("member_caption").$type<{ name: string; pronouns: string | null; chosen?: true }>(),
   /**
-   * The visibility a member's picture request chose, frozen here and applied
-   * to its Overhype at delivery (migration 0178, plan PLAN_PHASE7_OVERHYPES.md
-   * §2). NULL when it chose none: delivered private.
+   * The visibility a member's picture is delivered with, frozen at admission
+   * (migration 0178, plan PLAN_PHASE7_OVERHYPES.md §2). False for every one
+   * admitted since 2026-12-24 (plan PLAN_ONE_BUILDER.md, Q6: 1); before then,
+   * what the request chose, and NULL when it chose none: delivered private.
    */
   memberIsPublic: boolean("member_is_public"),
   /**

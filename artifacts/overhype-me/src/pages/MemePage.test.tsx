@@ -452,3 +452,36 @@ describe("MemePage — why a meme's address stopped working (Phase 17, increment
     expect(screen.queryByTestId("missing-retry")).toBeNull();
   });
 });
+
+// "Overhype me" ends at sharing (docs/plans/PLAN_ONE_BUILDER.md, PI-2): the page a save lands on opens its share window
+// once, on its own read, and never for a private one, another viewer, or a visit that did not come from a save.
+describe("MemePage — straight from a save", () => {
+  const arrive = (body: object, state: unknown = { justSaved: true }) => {
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ ...meme, ...body }))));
+    window.history.replaceState(state, "", "/");
+    renderAt("/m/abc");
+  };
+  beforeEach(() => { user = { id: "creator-9" }; });
+  afterEach(() => { vi.unstubAllGlobals(); user = { id: "viewer-1" }; window.history.replaceState(null, "", "/"); });
+
+  it("opens the share window for its maker, once: closed, reloaded or returned to, it stays shut", async () => {
+    arrive({});
+    expect((await screen.findByTestId("share")).dataset).toMatchObject({ slug: "abc" });
+    expect(window.history.state).toBeNull();
+    cleanup();
+    renderAt("/m/abc");
+    await screen.findByTestId("meme-share");
+    expect(screen.queryByTestId("share")).toBeNull();
+  });
+
+  it.each([
+    ["a private one", { isPublic: false }, { justSaved: true }],
+    ["someone else's", { createdById: "other-1" }, { justSaved: true }],
+    ["an ordinary visit", {}, null],
+  ])("stays shut for %s", async (_what, body, state) => {
+    arrive(body, state);
+    await screen.findByTestId("meme-image");
+    await new Promise((r) => setTimeout(r, 30));
+    expect(screen.queryByTestId("share")).toBeNull();
+  });
+});

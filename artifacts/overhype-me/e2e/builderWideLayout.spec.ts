@@ -21,7 +21,7 @@ const SHAPES = { landscape: 1280 / 720, square: 1, portrait: 720 / 1280 } as con
 const RATIOS = ["landscape", "square", "portrait"] as const;
 const FACT_TEXT = "{NAME} out-ran the weekend.";
 
-const canvasOf = (page: Page) => page.locator('canvas[aria-label="Meme preview"]');
+const canvasOf = (page: Page) => page.locator('canvas[aria-label="Overhype preview"]');
 const arrangement = (page: Page, layout: "wide" | "stacked") => expect(page.locator(`[data-layout="${layout}"]`)).toBeVisible();
 const pageWidth = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth);
 
@@ -30,7 +30,7 @@ async function openBuilder(page: Page, factId: number, viewport: { width: number
   await seedIdentity(page);
   await stubPublicFacts(page, { facts: [factDetail({ id: factId, text: FACT_TEXT })] });
   await page.goto(`/facts/${factId}/meme`);
-  await expect(page.getByRole("button", { name: "Make my meme" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Make my Overhype" })).toBeVisible();
 }
 
 async function choose(page: Page, shape: (typeof RATIOS)[number]): Promise<void> {
@@ -81,7 +81,7 @@ test.describe("Meme builder on wide screens (Issue #850)", () => {
 
   // Issue #850, amendment 2 (Astra C8): the same reach on a small phone on its
   // side, where David's T1b found no controls in view.
-  test("side by side, the wheel moves the controls past the preview while Make my meme stays in view, and the last control clears it", async ({ page }) => {
+  test("side by side, the wheel moves the controls past the preview while Make my Overhype stays in view, and the last control clears it", async ({ page }) => {
     await openBuilder(page, 851, { width: 1180, height: 820 });
     await page.getByTestId("meme-visibility-private").click();
     await page.getByTestId("adjust-text-trigger").click();
@@ -90,7 +90,7 @@ test.describe("Meme builder on wide screens (Issue #850)", () => {
       await page.setViewportSize(viewport);
       await arrangement(page, "wide");
       await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
-      const make = page.getByRole("button", { name: "Make my meme" });
+      const make = page.getByRole("button", { name: "Make my Overhype" });
       const [preview, controls] = [await boxOf(canvasOf(page)), await boxOf(page.getByTestId("builder-controls-column"))];
       // Before the end is reached the button is in view because it is held there, not because the page has ended.
       await expect(make, "in view with the controls at their top").toBeInViewport({ ratio: 1 });
@@ -177,7 +177,7 @@ test.describe("Meme builder on wide screens (Issue #850)", () => {
     const before = await held();
     expect(before, "nothing of the builder's on another page").toEqual(["auto", "auto", false]);
     await page.getByTestId("fact-make-meme").click();
-    await expect(page.getByRole("button", { name: "Make my meme" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Make my Overhype" })).toBeVisible();
     // Every part of the hold, so none can be on the fact's page already and pass unnoticed.
     const inside = await held();
     for (const [i, what] of ["the top padding", "the bottom padding", "the measured heights"].entries()) expect(inside[i], what).not.toEqual(before[i]);

@@ -1,4 +1,4 @@
-import { Suspense, useEffect, useRef, type ReactNode } from "react";
+import { Suspense, useEffect, type ReactNode } from "react";
 import { reportShareOpen } from "@/lib/shareMarker";
 import { AuthFailedBanner } from "@/components/auth/AuthFailedBanner";
 import { ReadOnlyNotice } from "@/components/ReadOnlyNotice";
@@ -23,7 +23,6 @@ import { useSignedOutElsewhere } from "@/hooks/use-sign-out";
 import { endPassing, noteSignInOver, settleGuestWriting } from "@/lib/writing";
 import { AnalyticsNoticeHost } from "@/components/welcome/AnalyticsNoticeHost";
 import { PendingActionRunner, ShareLinkResolver, useIdentityGate } from "@/hooks/use-identity-gate";
-import { claimPictureHandoffs, clearPictureHandoffs } from "@/components/meme-builder/wizard/state/wizardStorage";
 import { FactExpansionProvider } from "@/contexts/fact-expansion-context";
 import { useAuth, AuthProvider } from "@workspace/replit-auth-web";
 import { currentDestination, setupRedirectFor, termsDeferredThisVisit } from "@/lib/setup-redirect";
@@ -109,16 +108,15 @@ function AdminModerationRedirect() {
 }
 
 /**
- * Keeps PersonNameProvider in sync with the authenticated user's server profile.
- * - On login  (unauthenticated → authenticated): clears meme-builder drafts; the account's name and pronouns reach the browser through AccountIdentityMirror.
- * - On logout (authenticated → unauthenticated): clears meme-builder drafts; the identity is kept, since this transition also follows a mere session expiry.
+ * What follows the visitor's sign-in from page to page: writing kept for it, Sentry's and the analytics' idea of who is here, and
+ * the ways that led to it. The account's name and pronouns come through AccountIdentityMirror alone, and unfinished work waits
+ * under its own account (#723, #725).
  */
 function AuthProfileSync() {
   // A page loaded from a shared link counts one open (launch Phase 13, increment 1).
   useEffect(() => { reportShareOpen(); }, []);
 
   const { isAuthenticated, isLoading, status, user } = useAuth();
-  const prevAuthRef = useRef<boolean | null>(null);
   useSignedOutElsewhere();
   const [location] = useLocation();
   useEffect(() => { endPassing(location); }, [location]);
@@ -138,40 +136,6 @@ function AuthProfileSync() {
     // or session expiry (launch Phase 16, increment 3).
     if (isAuthenticated && user?.id) identify(user.id);
     else resetIdentity();
-  }, [isAuthenticated, isLoading, user?.id]);
-
-  useEffect(() => {
-    if (isLoading) return;
-
-    const prev = prevAuthRef.current;
-    prevAuthRef.current = isAuthenticated;
-
-    // Transition: logged in → logged out. This also fires when a session
-    // simply expires, which is not a sign-out, so the visitor's identity is
-    // kept; the sign-out operation (useSignOut) is what clears it (#723).
-    if (prev === true && !isAuthenticated) {
-      // Drop an Overhype on its way to the meme builder. Unfinished work is kept
-      // under its account, and waits for it to sign in again.
-      clearPictureHandoffs();
-      return;
-    }
-
-    // Transition: unauthenticated → authenticated (or first load as
-    // authenticated, or another account now signed in). Claiming is safe to
-    // repeat: it keeps the hand-off only for the account that owns it.
-    if (isAuthenticated) {
-      // Same reasoning as logout, for a prior guest or another member. A page
-      // load by the member who owns it keeps it: a reload is not a sign-in
-      // (Phase 7 amendment; Codex, PR #1340).
-      claimPictureHandoffs(user?.id);
-      // The account's name and pronouns reach the browser through
-      // AccountIdentityMirror alone (identity-flow Phase 2), from the account
-      // the auth provider published — never from a separate fetch here, which
-      // could land after sign-out (#725).
-      return undefined;
-    }
-    return undefined;
-  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isAuthenticated, isLoading, user?.id]);
 
   return null;

@@ -896,37 +896,28 @@ describe("Overhypes Phase 2: the command's visibility (plan PLAN_PHASE7_OVERHYPE
     return (await delivered(attemptId))[0]!;
   }
 
-  it("a chosen visibility is frozen on the attempt and applied at delivery; omitted is private", async () => {
-    const userId = await newMember(2);
+  it("a new AI Image arrives private whatever its request asked for (plan PLAN_ONE_BUILDER.md, Q6: 1)", async () => {
+    const userId = await newMember(3);
     const { factId } = await liveFact();
-    const pub = await requestMemberPicture(await command(userId, factId, { isPublic: true }));
-    assert.equal((await attempt(pub.attemptId)).memberIsPublic, true);
-    assert.equal((await deliver(pub.attemptId)).isPublic, true);
-    const plain = await requestMemberPicture(await command(userId, factId));
-    assert.equal((await attempt(plain.attemptId)).memberIsPublic, null);
-    assert.equal((await deliver(plain.attemptId)).isPublic, false, "an omitted choice stays private");
+    for (const asked of [{ isPublic: true }, { isPublic: false }, {}]) {
+      const made = await requestMemberPicture(await command(userId, factId, asked));
+      assert.equal((await attempt(made.attemptId)).memberIsPublic, false, JSON.stringify(asked));
+      assert.equal((await deliver(made.attemptId)).isPublic, false, JSON.stringify(asked));
+    }
   });
 
-  it("an unchanged retry with a visibility spends no second credit; a changed visibility under the same id is refused", async () => {
+  it("one admitted public before the change still arrives public, and its lost answer retried after it is the same picture, not charged again", async () => {
     const userId = await newMember(2);
     const { factId } = await liveFact();
     const cmd = await command(userId, factId, { isPublic: true });
     const first = await requestMemberPicture(cmd);
+    await db.update(imagePromptAttemptsTable).set({ memberIsPublic: true }).where(eq(imagePromptAttemptsTable.id, first.attemptId));
     const again = await requestMemberPicture({ ...cmd });
     assert.equal(again.created, false);
     assert.equal(again.attemptId, first.attemptId);
     assert.equal(await creditBalance(userId), 1);
-    await assert.rejects(requestMemberPicture({ ...cmd, isPublic: false, mayBePrivate: true }), (e: unknown) => e instanceof MemberPictureError && e.code === "request_reused");
-  });
-
-  it("a private request needs the private-visibility entitlement, and is refused before anything is spent", async () => {
-    const userId = await newMember(1);
-    const { factId } = await liveFact();
-    await assert.rejects(requestMemberPicture(await command(userId, factId, { isPublic: false })),
-      (e: unknown) => e instanceof MemberPictureError && e.code === "private_not_allowed" && e.status === 403);
-    assert.equal(await creditBalance(userId), 1);
-    const ok = await requestMemberPicture(await command(userId, factId, { isPublic: false, mayBePrivate: true }));
-    assert.equal((await attempt(ok.attemptId)).memberIsPublic, false);
+    assert.equal((await deliver(first.attemptId)).isPublic, true);
+    await assert.rejects(requestMemberPicture({ ...cmd, isPublic: false }), (e: unknown) => e instanceof MemberPictureError && e.code === "request_reused");
   });
 
   it("a Me request draws the account's name and stored pronouns; no separate image name is taken (plan PLAN_OVERHYPE_WHO.md, C1)", async () => {
@@ -940,7 +931,7 @@ describe("Overhypes Phase 2: the command's visibility (plan PLAN_PHASE7_OVERHYPE
     assert.deepEqual(row.memberSubject, { kind: "me", name: "Jordan Tester", pronouns: "she/her" }, "who was drawn, in full");
   });
 
-  it("the route takes the visibility, the state carries the Overhype's slug once delivered, its gag and who it draws", async () => {
+  it("the route takes an older page's visibility and leaves it private, the state carries the Overhype's slug once delivered, its gag and who it draws", async () => {
     const userId = await newMember(1);
     const named = await namedFact();
     const app = buildTestApp({ kind: "authenticated", userId }, memberPicturesRouter);
@@ -956,13 +947,7 @@ describe("Overhypes Phase 2: the command's visibility (plan PLAN_PHASE7_OVERHYPE
     const state = await request(app).get(`/api/member-pictures/${res.body.picture.attemptId}`);
     assert.equal(state.body.picture.status, "done");
     assert.equal(state.body.picture.slug, pic.permalinkSlug);
-    assert.equal(pic.isPublic, true);
-
-    const refused = await request(app).post(`/api/facts/${named}/member-pictures`).send({
-      requestId: `req-${randomUUID()}`, uploadKey, subject: { kind: "me" }, isPublic: false,
-    });
-    assert.equal(refused.status, 403, "the route resolves the entitlement: an ordinary member cannot ask for private");
-    assert.equal(refused.body.error, "private_not_allowed");
+    assert.equal(pic.isPublic, false);
   });
 });
 

@@ -37,7 +37,7 @@ describe("who sees what (D9)", () => {
     expect(screen.getByTestId("meme-max-it").textContent).not.toMatch(/Go Legendary|only your own/);
     expect(screen.queryByRole("dialog")).toBeNull();
     fireEvent.click(screen.getByTestId("meme-max-it-locked"));
-    expect(screen.getByRole("dialog").textContent).toContain("Go Legendary to max your memes.");
+    expect(screen.getByRole("dialog").textContent).toContain("Go Legendary to max your Overhypes.");
     expect(screen.queryByTestId("meme-max-it-allowance")).toBeNull();
   });
 

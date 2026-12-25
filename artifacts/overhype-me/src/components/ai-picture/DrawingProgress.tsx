@@ -29,7 +29,7 @@ import { LiveShow } from "./LiveShow";
 const REVEAL_MS = 2_400;
 /**
  * Continue counts down from this many seconds, then moves on by itself (David,
- * Issue #1394): the member sees the finished picture here before its page opens.
+ * Issue #1394): the member sees the finished picture here before the caption step opens on it.
  */
 const CONTINUE_SECONDS = 10;
 const STAGES: Array<{ key: "queued" | "drawing" | "done"; label: string }> = [
@@ -123,10 +123,10 @@ export function DrawingProgress({ picture, readFailed, onContinue, foot }: Props
       {/* What is happening and what comes next, from the first frame (plan PLAN_OVERHYPE_GUIDANCE.md). */}
       {!done && (
         <div className="space-y-1" data-testid="ai-picture-drawing-guide">
-          <p className="text-sm font-medium">We're drawing your Overhype now.</p>
+          <p className="text-sm font-medium">We're drawing your AI Image now.</p>
           <p className="text-sm text-muted-foreground">
-            When it's done you'll see it here, then it opens on its own page. You can leave: it keeps drawing and will be waiting in{" "}
-            <Link href="/library" className="underline" data-testid="ai-picture-drawing-library">Library → My Overhypes</Link>.
+            When it's done you'll see it here, then you add the words. You can leave: it keeps drawing and will be waiting in{" "}
+            <Link href="/library" className="underline" data-testid="ai-picture-drawing-library">your Library</Link>.
           </p>
         </div>
       )}

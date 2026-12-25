@@ -5,7 +5,7 @@
  * Who can see what is the server's (`GET /api/overhypes/:slug`, the meme
  * visibility rule): this page shows what it is given.
  */
-import { makingPath } from "@/lib/makingAddress";
+import { captionPath } from "@/lib/makingAddress";
 import { MissingItem, missingOf } from "@/components/MissingItem";
 import { pickVoiceLine, RETAINED_LINE } from "@/lib/voiceLines";
 import { useNoIndex } from "@/lib/useNoIndex";
@@ -37,10 +37,9 @@ import { itemActions, makeYourOwnKind, type ItemViewer } from "@/components/item
 import { useDownloadPicture } from "@/hooks/use-download-picture";
 import { formatShortDate } from "@/lib/formatDate";
 import { useAuth } from "@workspace/replit-auth-web";
-import { writePictureHandoff } from "@/components/meme-builder/wizard/state/wizardStorage";
 import {
   deleteOverhype,
-  fetchOverhype,
+  overhypeQuery,
   OVERHYPE_VISIBILITY_COPY,
   pictureKeys,
   setOverhypeVisibility,
@@ -52,9 +51,8 @@ export default function OverhypePage() {
   const [, params] = useRoute("/o/:slug");
   const slug = params?.slug ?? "";
   const { user } = useAuth();
-  // A load that failed is retried once; an answer saying why it is missing is final (Phase 17, increment 2).
   const query = useQuery({
-    queryKey: pictureKeys.overhype(slug), queryFn: () => fetchOverhype(slug), enabled: !!slug, retry: (count, err) => count < 1 && missingOf(err).kind === "load_failed",
+    ...overhypeQuery(slug), enabled: !!slug,
     // While "Max it" is working, the page reads it again until it is done or has failed (async-ui-status.md).
     refetchInterval: (q) => {
       const run = (q.state.data as { maxIt?: { run?: string } } | null | "private" | undefined);
@@ -133,17 +131,7 @@ function OverhypeView({ overhype: o, signedIn }: { overhype: OverhypeView; signe
 
   // A fresh builder for this fact, with this Overhype as its background, in
   // its shape, and the name and pronouns it was drawn with as the caption's.
-  const turnIntoMeme = () => {
-    if (!o.aiImageId) return;
-    writePictureHandoff({
-      factId: String(o.factId),
-      aiImageId: o.aiImageId,
-      imageUrl: o.imageUrl,
-      aspectRatio: o.aspectRatio,
-      caption: o.drawnAs ? { name: o.drawnAs.name, pronouns: o.drawnAs.pronouns } : null,
-    });
-    setLocation(makingPath("meme", o.factId));
-  };
+  const turnIntoMeme = () => setLocation(captionPath(o.factId, o.slug));
 
   // The one decision both item pages render (plan PLAN_ITEM_PAGES.md).
   const viewer: ItemViewer = o.isOwner ? "maker" : signedIn ? "signed-in" : "signed-out";

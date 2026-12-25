@@ -11,7 +11,7 @@ describe("help addresses renamed with the currency (Phase 17 plan 2, increment 1
   });
 
   it("an address that did not move is returned as it is", () => {
-    expect(currentHelpAddress("overhypes", "who-can-see-my-overhype")).toEqual({ page: "overhypes", section: "who-can-see-my-overhype" });
+    expect(currentHelpAddress("overhypes", "what-is-max-it")).toEqual({ page: "overhypes", section: "what-is-max-it" });
     expect(currentHelpAddress("signing-in", "")).toEqual({ page: "signing-in", section: "" });
   });
 

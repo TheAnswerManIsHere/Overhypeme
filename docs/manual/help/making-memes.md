@@ -5,9 +5,9 @@ The meme builder puts a fact over a picture to make a meme you can share. Every 
 
 ## How do I make a meme?
 
-Open a fact and tap **Make a meme**. The preview and the make button stay in view while the choices scroll between them, and when the button can't be pressed, the line above it says why. Pick a picture, check the preview, and choose **Make my meme**. Your meme opens on its own page, ready to share.
+Open a fact and tap **Make a meme**. The preview and the make button stay in view while the choices scroll between them, and when the button can't be pressed, the line above it says why. Pick a picture, check the preview, and choose **Make my Overhype**. It opens on its own page, and if it's public, ready to share.
 
-For the picture, the **Photos** tab uses one of your photos or uploads a new one. The **Overhypes** tab uses an Overhype you made of this fact. You need to be signed in to use your own photo.
+For the picture, the **Photos** tab uses one of your photos or uploads a new one. The **AI Images** tab uses an AI Image you made of this fact. You need to be signed in to use your own photo.
 
 ## Whose name goes in the caption?
 
@@ -23,15 +23,15 @@ Open **Adjust the text** to choose where the fact splits between the top and bot
 
 The X at the top takes you back to the fact. Your choices are kept for a day, in this browser. Come back to the same fact and your meme is as you left it. Signing out removes it.
 
-## Who can see my meme?
+## Who can see my Overhype?
 
-New memes are public, so anyone with the link can see them and they can appear in the fact's gallery. Private memes are only for you: they stay out of the gallery and their link won't open for anyone else. Making memes private is a Legendary feature.
+New Overhypes are public, so anyone with the link can see them and they can appear in the fact's gallery. Private Overhypes are only for you: they stay out of the gallery and their link won't open for anyone else. Making Overhypes private is a Legendary feature.
 
-You can change who can see a meme later from its page. If you make a meme private, someone who already loaded it may still see their copy for a little while.
+You can change who can see an Overhype later from its page. If you make one private, someone who already loaded it may still see their copy for a little while.
 
 ## What is the watermark?
 
-The **Include Overhype.me watermark** box adds a small overhype.me mark to your meme. Legendary members can untick it; tap **LEGENDARY** beside the box to see what Legendary gives. A meme made from an Overhype always keeps its **Made with AI** mark.
+The **Include Overhype.me watermark** box adds a small overhype.me mark to your Overhype. Legendary members can untick it; tap **LEGENDARY** beside the box to see what Legendary gives. An Overhype made from an AI Image always keeps its **Made with AI** mark.
 
 ## What can I do on a meme's page?
 
