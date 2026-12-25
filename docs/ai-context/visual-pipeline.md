@@ -1408,8 +1408,7 @@ previews don't cache (the retired AI-background generator's scene-prompt cache,
 - `lib/api-zod/src/imagePromptGeneration.ts`, `visualStrategyOverride.ts`
   (override schema + the path-aware `collectRenderedTextEntries` /
   `setRenderedTextAtPath` / `normalizeRoleEntity` authoring helpers),
-  `visualConcepts.ts`, `visualPromptStrategies.ts` (11 authored strategies),
-  `renderPolicyEnums.ts`.
+  `visualConcepts.ts`, `renderPolicyEnums.ts`.
 - Authoring: `artifacts/api-server/src/routes/ai.ts` (`/ai/tokenize-enrichment`),
   `useFactEnrichmentEditing.ts` (`tokenizeAndSaveVisualOverride`),
   `useDraftForm.ts` (`saveValue`), `EnrichmentEditor.tsx`

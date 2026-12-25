@@ -489,7 +489,6 @@
       "lib/api-zod/src/generated/api.ts",
       "lib/api-zod/src/imagePromptGeneration.ts",
       "lib/api-zod/src/referenceResearch.ts",
-      "lib/api-zod/src/visualPromptStrategies.ts",
       "lib/db/src/schema/hashtags.ts",
       "lib/db/src/schema/index.ts",
       "lib/db/src/schema/reviews.ts",
