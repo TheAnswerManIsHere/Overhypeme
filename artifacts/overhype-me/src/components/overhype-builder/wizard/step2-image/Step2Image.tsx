@@ -160,6 +160,9 @@ export function Step2Image({
   const [selfUploadImage, setSelfUploadImage] = useState<MyImageSource | null>(
     state.source?.kind === "self-upload" ? state.source.image : null,
   );
+  // The photo chosen now, for an answer about the one a save sent.
+  const chosenPath = useRef<string | undefined>(undefined);
+  chosenPath.current = selfUploadImage?.objectPath;
   // The picker's own first pick, until the member chooses one.
   const [photoIsDefault, setPhotoIsDefault] = useState(state.sourceIsDefault ?? false);
   // The background they chose has gone: nothing is picked for them until they choose.
@@ -270,6 +273,7 @@ export function Step2Image({
     setSaving(true);
     setSaveError(null);
     setSaveFailure(null);
+    const sentPath = selfUploadImage?.objectPath;
     const made = onSending();
     try {
       const payload = buildSaveOverhypePayload({
@@ -322,9 +326,11 @@ export function Step2Image({
       });
     } catch (err) {
       setSaving(false);
-      // Refused for the photo itself: it is asked for again, with everything else kept.
-      if (!picture && PHOTO_UNUSABLE.has(readFailure(err).code ?? "")) { setChosenGone(true); setSelfUploadImage(null); }
-      setSaveError(saveFailureText(err));
+      // Refused for the photo itself: it is asked for again, with everything else kept, unless they have already chosen another.
+      const photoRefused = !picture && PHOTO_UNUSABLE.has(readFailure(err).code ?? "");
+      const replaced = photoRefused && !!chosenPath.current && chosenPath.current !== sentPath;
+      if (photoRefused && !replaced) { setChosenGone(true); setSelfUploadImage(null); }
+      setSaveError(replaced ? "Your Overhype wasn't made: the photo you had before can't be used. Make it again with the one you've chosen since." : saveFailureText(err));
       setSaveFailure(err);
     }
   };
