@@ -12,11 +12,12 @@
  * The StripeSync driver is a stub — these tests never touch the real Stripe API.
  */
 
-import { describe, it, beforeEach, afterEach, mock } from "node:test";
+import { describe, it, before, beforeEach, afterEach, mock } from "node:test";
 import assert from "node:assert/strict";
 
 import { db } from "@workspace/db";
 import { sql } from "drizzle-orm";
+import { runMigrations } from "stripe-replit-sync";
 
 import {
   runScopedSync,
@@ -104,81 +105,32 @@ async function clearStatusRows() {
 }
 
 /**
- * Best-effort cleanup of test-owned rows from every per-resource data table
- * AND the account row itself. Used by readSyncStatus tests so each test
- * starts with a known empty state for `_account_id = TEST_ACCOUNT`.
- *
- * Tables are cleared in an order that respects FK references to
- * stripe.accounts (FKs from data tables → accounts.id). Each statement is
- * independently try/catch so a missing table doesn't abort the whole reset.
+ * Install the sync library's tables. The test database starts without them,
+ * and a test that carried on without them would check nothing.
  */
+async function installStripeTables(): Promise<void> {
+  await runMigrations({ databaseUrl: process.env.DATABASE_URL! });
+}
+
+/** Clear every row TEST_ACCOUNT owns, children before stripe.accounts. */
 async function clearStripeDataRows() {
-  const tables = [
-    "payment_methods",
-    "charges",
-    "invoices",
-    "subscriptions",
-    "customers",
-    "plans",
-    "prices",
-    "products",
-  ] as const;
-  for (const t of tables) {
-    try {
-      await db.execute(sql.raw(`DELETE FROM stripe.${t} WHERE _account_id = '${TEST_ACCOUNT}'`));
-    } catch {
-      // table may not exist in some test envs
-    }
+  for (const t of ["payment_methods", "charges", "invoices", "subscriptions", "customers", "plans", "prices", "products"]) {
+    await db.execute(sql.raw(`DELETE FROM stripe.${t} WHERE _account_id = '${TEST_ACCOUNT}'`));
   }
-  try {
-    await db.execute(sql`DELETE FROM stripe.accounts WHERE id = ${TEST_ACCOUNT}`);
-  } catch {
-    // schema may not exist in some test envs
+  await db.execute(sql`DELETE FROM stripe.accounts WHERE id = ${TEST_ACCOUNT}`);
+}
+
+/** Insert N rows into stripe.<table> for TEST_ACCOUNT, each with its own id. */
+async function seedRows(table: string, count: number, idPrefix: string): Promise<void> {
+  for (let i = 0; i < count; i++) {
+    const raw = JSON.stringify({ id: `${idPrefix}_${i}` });
+    await db.execute(sql.raw(`INSERT INTO stripe.${table} (_raw_data, _account_id) VALUES ('${raw}'::jsonb, '${TEST_ACCOUNT}')`));
   }
 }
 
-/**
- * Insert N rows into stripe.<table> for TEST_ACCOUNT. Each row gets a
- * synthetic `_raw_data` jsonb whose `id` is unique within the table. Returns
- * `false` if the schema isn't installed so the caller can `return` to skip
- * row-level assertions in environments without Stripe migrations.
- */
-async function seedRows(table: string, count: number, idPrefix: string): Promise<boolean> {
-  if (count <= 0) return true;
-  try {
-    for (let i = 0; i < count; i++) {
-      const raw = JSON.stringify({ id: `${idPrefix}_${i}` });
-      await db.execute(
-        sql.raw(
-          `INSERT INTO stripe.${table} (_raw_data, _account_id) VALUES ('${raw}'::jsonb, '${TEST_ACCOUNT}')`,
-        ),
-      );
-    }
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-/**
- * Ensure the FK target row for TEST_ACCOUNT exists in stripe.accounts.
- * Returns false on schema-missing so callers can skip data-row assertions.
- *
- * Note: the accounts table has `id` as a GENERATED column derived from
- * `_raw_data->>'id'`, so the insert sets `_raw_data` only.
- */
-async function ensureTestAccountRow(): Promise<boolean> {
-  try {
-    const raw = JSON.stringify({ id: TEST_ACCOUNT });
-    await db.execute(
-      sql.raw(
-        `INSERT INTO stripe.accounts (_raw_data) VALUES ('${raw}'::jsonb) ON CONFLICT (id) DO NOTHING`,
-      ),
-    );
-    return true;
-  } catch {
-    return false;
-  }
+/** The account row the others refer to. `id` is generated from `_raw_data`. */
+async function insertAccountRow(id: string): Promise<void> {
+  await db.execute(sql.raw(`INSERT INTO stripe.accounts (_raw_data) VALUES ('${JSON.stringify({ id })}'::jsonb) ON CONFLICT (id) DO NOTHING`));
 }
 
 describe("stripeSyncRunner — in-process lock", () => {
@@ -291,6 +243,7 @@ describe("stripeSyncRunner — in-process lock", () => {
 });
 
 describe("stripeSyncRunner — readSyncStatus", () => {
+  before(installStripeTables);
   beforeEach(async () => {
     _resetSyncRunnerForTests();
     await clearStatusRows();
@@ -312,15 +265,7 @@ describe("stripeSyncRunner — readSyncStatus", () => {
       assert.equal(r.status, "idle");
       assert.equal(r.lastSyncedAt, null);
       assert.equal(r.errorMessage, null);
-      // syncedCount is now derived from the per-resource data tables. With
-      // no rows for this account it's a real `0` (schema present, empty
-      // table) — or `null` if the stripe schema isn't installed at all
-      // (count query fails and readSyncedCounts returns nulls). Either
-      // outcome renders identically in the UI (`syncedCount ?? 0`).
-      assert.ok(
-        r.syncedCount === null || r.syncedCount === 0,
-        `expected syncedCount to be 0 or null for empty/idle ${r.resource}, got ${r.syncedCount}`,
-      );
+      assert.equal(r.syncedCount, 0, r.resource);
     }
   });
 
@@ -336,10 +281,7 @@ describe("stripeSyncRunner — readSyncStatus", () => {
   it("surfaces stored row state (running / complete / error) and per-resource counts derived from the data tables", async () => {
     // Ensure account row exists (FK constraint from _sync_status.account_id
     // and from each data table's _account_id → accounts.id).
-    if (!(await ensureTestAccountRow())) {
-      // schema not present — skip the row-shape assertion
-      return;
-    }
+    await insertAccountRow(TEST_ACCOUNT);
 
     // Mix of states across the new + old resources to prove we surface all of them.
     await db.execute(sql`
@@ -362,16 +304,14 @@ describe("stripeSyncRunner — readSyncStatus", () => {
     // Seed real rows in each per-resource table so the count derivation has
     // something to count. Counts intentionally vary per resource so we'd
     // catch a copy-paste bug that returned the same value for every column.
-    const seeded =
-      (await seedRows("products",        3, "prod"))    &&
-      (await seedRows("prices",          5, "price"))   &&
-      (await seedRows("plans",           1, "plan"))    &&
-      (await seedRows("customers",       4, "cust"))    &&
-      (await seedRows("subscriptions",   2, "sub"))     &&
-      (await seedRows("invoices",        6, "inv"))     &&
-      (await seedRows("charges",         7, "ch"))      &&
-      (await seedRows("payment_methods", 8, "pm"));
-    if (!seeded) return;
+    await seedRows("products",        3, "prod");
+    await seedRows("prices",          5, "price");
+    await seedRows("plans",           1, "plan");
+    await seedRows("customers",       4, "cust");
+    await seedRows("subscriptions",   2, "sub");
+    await seedRows("invoices",        6, "inv");
+    await seedRows("charges",         7, "ch");
+    await seedRows("payment_methods", 8, "pm");
 
     const status = await readSyncStatus(TEST_ACCOUNT);
 
@@ -405,7 +345,7 @@ describe("stripeSyncRunner — readSyncStatus", () => {
     // clear a 'running' row an interrupted run left behind. Every other running
     // row keeps its effect — including resources the panel does not list,
     // which the library tracks while start-up work is still going.
-    if (!(await ensureTestAccountRow())) return;
+    await insertAccountRow(TEST_ACCOUNT);
     const setRunning = async (resource: string) => db.execute(sql`
       INSERT INTO stripe._sync_status (resource, status, last_synced_at, error_message, account_id)
       VALUES (${resource}, 'running', now(), NULL, ${TEST_ACCOUNT})
@@ -430,10 +370,9 @@ describe("stripeSyncRunner — readSyncStatus", () => {
     // that was wiped on every process restart, leaving "0 synced" next to a
     // recent timestamp. Counts are now derived from row counts in the
     // stripe.* tables, so they must survive resetting the runner state.
-    if (!(await ensureTestAccountRow())) return;
+    await insertAccountRow(TEST_ACCOUNT);
 
-    const seeded = await seedRows("products", 4, "prod_persist");
-    if (!seeded) return;
+    await seedRows("products", 4, "prod_persist");
 
     // Pretend a sync just completed and recorded its status row.
     await db.execute(sql`
@@ -467,22 +406,13 @@ describe("stripeSyncRunner — cleanStaleAccountData", () => {
   const CURRENT = "acct_current_test";
   const STALE   = "acct_stale_test";
 
-  async function ensureAccount(id: string) {
-    try {
-      await db.execute(sql.raw(
-        `INSERT INTO stripe.accounts (_raw_data) VALUES ('${JSON.stringify({ id })}'::jsonb) ON CONFLICT (id) DO NOTHING`,
-      ));
-      return true;
-    } catch { return false; }
-  }
+  before(installStripeTables);
 
-  async function countRows(table: string, accountId: string): Promise<number | null> {
-    try {
-      const r = await db.execute(sql.raw(
-        `SELECT count(*)::int AS n FROM stripe.${table} WHERE _account_id = '${accountId}'`,
-      ));
-      return (r.rows[0] as { n: number }).n;
-    } catch { return null; }
+  async function countRows(table: string, accountId: string): Promise<number> {
+    const r = await db.execute(sql.raw(
+      `SELECT count(*)::int AS n FROM stripe.${table} WHERE _account_id = '${accountId}'`,
+    ));
+    return (r.rows[0] as { n: number }).n;
   }
 
   async function insertRow(table: string, accountId: string, idSuffix: string) {
@@ -495,30 +425,26 @@ describe("stripeSyncRunner — cleanStaleAccountData", () => {
   beforeEach(async () => {
     _resetSyncRunnerForTests();
     for (const acct of [CURRENT, STALE]) {
-      try {
-        for (const t of ["prices", "plans", "products"]) {
-          await db.execute(sql.raw(`DELETE FROM stripe.${t} WHERE _account_id = '${acct}'`));
-        }
-        await db.execute(sql.raw(`DELETE FROM stripe.accounts WHERE id = '${acct}'`));
-      } catch { /* schema may not exist */ }
+      for (const t of ["prices", "plans", "products"]) {
+        await db.execute(sql.raw(`DELETE FROM stripe.${t} WHERE _account_id = '${acct}'`));
+      }
+      await db.execute(sql.raw(`DELETE FROM stripe.accounts WHERE id = '${acct}'`));
     }
   });
 
   afterEach(async () => {
     _resetSyncRunnerForTests();
     for (const acct of [CURRENT, STALE]) {
-      try {
-        for (const t of ["prices", "plans", "products"]) {
-          await db.execute(sql.raw(`DELETE FROM stripe.${t} WHERE _account_id = '${acct}'`));
-        }
-        await db.execute(sql.raw(`DELETE FROM stripe.accounts WHERE id = '${acct}'`));
-      } catch { /* schema may not exist */ }
+      for (const t of ["prices", "plans", "products"]) {
+        await db.execute(sql.raw(`DELETE FROM stripe.${t} WHERE _account_id = '${acct}'`));
+      }
+      await db.execute(sql.raw(`DELETE FROM stripe.accounts WHERE id = '${acct}'`));
     }
   });
 
   it("removes prices and products from a stale account while keeping the current account rows", async () => {
-    if (!(await ensureAccount(CURRENT))) return;
-    if (!(await ensureAccount(STALE))) return;
+    await insertAccountRow(CURRENT);
+    await insertAccountRow(STALE);
 
     // Seed: 2 current products, 1 stale product, 3 stale prices
     await insertRow("products", CURRENT, "c1");
@@ -539,7 +465,7 @@ describe("stripeSyncRunner — cleanStaleAccountData", () => {
   });
 
   it("returns zero counts and is idempotent when all data belongs to the current account", async () => {
-    if (!(await ensureAccount(CURRENT))) return;
+    await insertAccountRow(CURRENT);
 
     await insertRow("products", CURRENT, "c1");
     await insertRow("prices",   CURRENT, "c1");
@@ -554,8 +480,8 @@ describe("stripeSyncRunner — cleanStaleAccountData", () => {
   });
 
   it("scoped sync triggers cleanup: stale rows are gone after runScopedSync completes", async () => {
-    if (!(await ensureAccount(CURRENT))) return;
-    if (!(await ensureAccount(STALE))) return;
+    await insertAccountRow(CURRENT);
+    await insertAccountRow(STALE);
 
     await insertRow("products", STALE, "old1");
     await insertRow("prices",   STALE, "old1");

@@ -24,6 +24,7 @@ import {
   purgeChildSafetyEvidence,
   recordFiling,
   recoverChildSafetyCases,
+  recoverMissingCaseRows,
   safetySummary,
   setHold,
   SafetyCaseError,
@@ -31,6 +32,8 @@ import {
 import { transferEvidence, EvidenceTransferError } from "../lib/moderation/evidenceTransfer.js";
 import { runDailyMaintenance, MAINTENANCE_JOB_NAMES } from "../lib/maintenance.js";
 import { acceptCurrentLegal } from "./helpers/legalAcceptance.js";
+import { joinBySeedInvite } from "./helpers/seedInvite.js";
+import { waitForLockWaiters } from "./helpers/lockWaiters.js";
 
 const PREFIX = "t-p14safety-";
 const ACTOR = { userId: `${PREFIX}actor`, label: "safety-test-admin@test.local" };
@@ -100,8 +103,15 @@ describe("recovery from the preserved case", () => {
   it("creates a missing report row exactly once, however often recovery runs", async () => {
     const uploader = await account();
     const { quarantineId, path } = await preservedCase(uploader);
-    await recoverChildSafetyCases();
-    await Promise.all([recoverChildSafetyCases(), recoverChildSafetyCases()]);
+    // A recovery that never commits, held until two more are waiting on its row, so those two truly overlap.
+    let both!: Promise<unknown>;
+    await assert.rejects(db.transaction(async (tx) => {
+      assert.equal(await recoverMissingCaseRows(tx, quarantineId), 1);
+      both = Promise.all([recoverChildSafetyCases(), recoverChildSafetyCases()]);
+      await waitForLockWaiters(2);
+      throw new Error("rolled back");
+    }), /rolled back/);
+    await both;
     await recoverChildSafetyCases();
     const rows = await reportFor(quarantineId);
     assert.equal(rows.length, 1);
@@ -268,6 +278,7 @@ describe("holds", () => {
 describe("the Safety routes", () => {
   it("refuse a member who is not an admin", async () => {
     const member = await account();
+    await joinBySeedInvite(member); // Invited, so the refusal below is the admin check's and not the invite gate's.
     const sid = await bearer(member);
     const res = await request(createApp()).get("/api/admin/safety").set("authorization", `Bearer ${sid}`);
     assert.equal(res.status, 403);

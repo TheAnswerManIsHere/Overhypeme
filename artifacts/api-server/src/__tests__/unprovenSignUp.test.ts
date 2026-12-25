@@ -526,6 +526,8 @@ describe("Issue #1714 (PR #1722 round 4): a sign-up in flight across a reset kee
       },
     );
     const sid = sidOf(res);
+    // A sign-up that died waiting on the reset proves nothing about its session.
+    assert.ok(res.status < 500, res.text);
     // Either the reset could not see the account yet, or it ended everything the sign-up made.
     if (cleared) assert.ok(!sid || (await whoIs(sid)) === null, `the sign-up's session survived the reset (status ${res.status})`);
     else assert.equal(res.status, 201, res.text);
