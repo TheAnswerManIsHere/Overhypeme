@@ -14,3 +14,8 @@ one, run `node scripts/check-uat-format.mjs --body-file <body>`.
 Related: since Issue #1971 any edit to a PR re-runs only this guard
 (`.github/workflows/pr-body.yml`), not the full `Build`. Still open the PR
 with its full body, which gives Codex's automatic pass its oracle.
+
+**Run it before the pull request opens, not after.** `Build` reads the body
+saved in the event that started it, so neither an edit nor a re-run clears its
+red: only a push does. Where the pull request changes a locked acceptance test,
+that push also ends both assessors' agreement, which names one head (PR #2387).
