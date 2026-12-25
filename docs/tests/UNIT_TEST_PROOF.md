@@ -373,7 +373,7 @@ and what deleting an account does to it.
 - "Two at once" was tried by removing one protection each. Where a second
   protection stands behind it, that one was not removed too.
 
-## The small suites, and the server's last third, A3 (in progress) (2026-12-24)
+## The small suites, and the server's last third, A3 (2026-12-24)
 
 Evidence for Issue #1971. Each test was run with the code it protects broken on
 purpose. A unit test is cheap, so it stays if it notices any break that matters.
@@ -409,7 +409,9 @@ Seen to notice only by hand:
 
 ### The server's last third
 
-In progress: counts are given when the section is finished.
+2,463 tests in 156 files became 2,383 in 156: one file went and one came. Every
+one was seen to fail with the code it protects broken, by the screen or by hand;
+none is left *not tried*.
 
 Each test was first screened automatically: small changes to the code it
 reaches, one at a time, each run on a database of its own, until the test
@@ -426,6 +428,17 @@ change SQL, lists or text a test reads, so it names many sound tests.
 | A review rejected while it is being accepted | waited a tenth of a second and hoped | waits until the acceptance is at the lock |
 | What the server logs for a request | it tested a copy of the log code, so the real server could have written tokens in an address unfiltered | it reads the lines `createApp()` writes. A request's body turned out never to be logged at all, and that is held too |
 | A share with nothing said about what was shared | refused earlier, for another reason | each refusal is told apart by what it says is missing |
+| The Stripe sync panel's stored states and counts, and the clean-up of another account's catalogue (six tests) | stopped early and passed wherever the sync library's tables were not installed, as in a new test database | the file installs them; each clean-up and count fault is noticed |
+| A reaction made while its comment is deleted | the two did not overlap, and a deadlock's text sits where the check did not look | both are held at the comment, and each must finish |
+| Two decisions on one report at once | overlapped only by luck | the row is held until both wait for it |
+| The same picture asked for twice at once (two tests); removing and choosing a profile photo at once; a report arriving while its picture is destroyed; an upload racing a report's decision | overlapped by luck or after a short sleep | each waits until the other is at the lock |
+| A review cannot go live from triage | it was refused for having no staging fact | it must be refused for its step |
+| Another report's open claim keeps an item from disposal | the disposal tried, and failed at a later guard | it must not try |
+| An urgent report is alerted again at 24 and 40 hours, once each | being alerted on every run | a second run alerts nothing |
+| A Google popup's destination carrying markup | the sign-in was a new account's, so the destination never reached the page | an existing account's, and the destination must be on the page |
+| A sign-up whose account a reset clears midway | the server failing with an error passed as "not signed in" | an error fails it |
+| A name of only spaces is stored as none | the account had no name to begin with, and the answer was not read | it has one, and the save must succeed |
+| The classifier's prompt carries the grenade example | the example could go: another line of the prompt mentions the grenade | the example's own line is read, with the class it points at |
 
 #### One file's hooks reached another's tests
 
@@ -445,6 +458,7 @@ the server's, and `hooksInsideDescribe.test.ts` fails on any that does not.
 | Two runs of the rate-limit cleanup whose totals add up | silent with either lock fault; the test that holds rows locked notices |
 | The unguarded Stripe library falling back to a stored secret, and three more of what it does without our changes | ran none of our code; with ours taken out, the tests beside them fail |
 | "Task rows do not change any lane's verdict" | compared a fixed list of names; the pruning test notices the filter removed |
+| Eleven checks that old admin and review routes answer 404 | moved to `retiredRoutes.test.ts` (19 addresses), which tells a missing route from a route's own 404 |
 | Checks that something removed on purpose is still gone: the triage suggestion (four), the Withdraw route, a classifier sentence and retired modifiers | only a decision to bring it back could fail them |
 | Three "the email is not empty", two restated constants, one hash compared with itself, one budget sum | a neighbour notices every fault they did |
 
@@ -458,5 +472,13 @@ the server's, and `hooksInsideDescribe.test.ts` fails on any that does not.
   triggers), the append-only ledger, the oldest credit first, the webhook secret
   and its endpoint's six answers, two clicks on one sign-up link. With the admin
   check letting everyone in, all 68 routes in `routes.admin.auth.test.ts` fail.
+- **Reports and child safety** (`reports.phase9`, 27 faults): the one view to
+  assess, a copy landing after the report closed or after child safety took the
+  item, a held item's text and picture, the three-year clearing.
+- **A member's picture and its credit** (`phase7.memberPictures`, 26 faults): one
+  spend per request, every way a failed picture's credit comes back, who may use
+  it, and when a friend's photo is deleted.
+- **Classification and gags** (`routes.adminFactsEnrichment`, 32 faults): every
+  outcome of a run and its history row, and every refusal of a gag.
 - **Guards that read the source:** timers, `req.ip`, unawaited streams, control
   characters, the shared pool, the boot order, the fake Stripe driver's imports.
