@@ -1,10 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import type { AspectRatio, OverhypeTextOptions, MyImageSource, ViewerContext } from "../../types";
 import {
   UnifiedUpgradeModal,
   type UpgradeModalContext,
 } from "../../../upgrade/UnifiedUpgradeModal";
 import { VisibilityToggle } from "../../parts/VisibilityToggle";
+import { pictureOptionsQuery } from "@/components/ai-picture/pictureApi";
+import { HowItWorks } from "@/components/making/HowItWorks";
 import { PictureSource } from "@/components/making/PictureSource";
 import { MakeBar, MakingShell, useShownWhenSaid } from "@/components/making/MakingShell";
 import type { OverhypeDraft, OverhypeSource, OpeningPicture } from "../state/wizardStorage";
@@ -12,7 +15,6 @@ import type { WizardAction, WizardRuntimeState } from "../state/useWizardState";
 import { LockedPreview } from "./LockedPreview";
 import { AspectRatioToggle, layoutExamples } from "./AspectRatioToggle";
 import { SelfUploadSourcePanel } from "./SelfUploadSourcePanel";
-import { AiPictureSelector } from "./AiPictureSelector";
 import { AdjustTextSheet } from "./AdjustTextSheet";
 import { CaptionWhoControl, initialCaptionWho, type CaptionWho } from "./CaptionWhoControl";
 import { filterNameInput, normalizePersonalName } from "@workspace/api-zod";
@@ -48,8 +50,6 @@ interface Props {
   picture?: OpeningPicture;
   /** That picture is no longer there. */
   onPictureGone?: () => void;
-  /** Another AI Image they already have of this fact. */
-  onAiImage: (slug: string) => void;
   state: WizardRuntimeState;
   dispatch: (action: WizardAction) => void;
   /** The state was brought back from a draft, so its background may have gone since. */
@@ -94,7 +94,6 @@ export function Step2Image({
   viewerContext,
   picture,
   onPictureGone,
-  onAiImage,
   state,
   dispatch,
   restored = false,
@@ -111,6 +110,9 @@ export function Step2Image({
   // has resolved, so "unregistered" here means signed out now, including a
   // session that ended while the builder was open.
   const signedIn = viewerContext.tier !== "unregistered";
+  // The AI choice's price beside this one, as the server gives it; nothing here waits for it.
+  const aiOptions = useQuery({ ...pictureOptionsQuery(factId), enabled: signedIn && drawable && !picture });
+  const firstIsFree = aiOptions.data?.nextIsFree === true;
   // Told, not derived — the same answer createOverhypeRecord will apply.
   const canSetPrivate = viewerContext.entitlements?.["overhype_private_visibility"]?.allowed === true;
   const canRemoveWatermark = viewerContext.entitlements?.["remove_watermark"]?.allowed === true;
@@ -360,9 +362,8 @@ export function Step2Image({
     <>
       {!picture && (
         <>
-          {/* With nothing to draw, the AI choice is off, and the AI Images they already have of this fact are offered here. */}
-          <PictureSource value="photo" onChange={onDraw} drawable={drawable} />
-          {signedIn && !drawable && <AiPictureSelector factId={factId} onPicture={onAiImage} />}
+          <HowItWorks drawable={drawable} firstIsFree={firstIsFree} />
+          <PictureSource value="photo" onChange={onDraw} drawable={drawable} firstIsFree={firstIsFree} />
 
           <SelfUploadSourcePanel
             factId={factId}

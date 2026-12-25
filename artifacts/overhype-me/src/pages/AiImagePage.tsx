@@ -121,7 +121,7 @@ function AiImageView({ aiImage: o, signedIn }: { aiImage: AiImageView; signedIn:
       await deleteAiImage(o.aiImageId);
       // Every list this delete changes, the Library's included, before landing on Recently deleted.
       await Promise.all([
-        pictureKeys.finished(String(o.factId)), ["my-member-pictures"], ["my-recently-deleted"],
+        ["my-member-pictures"], ["my-recently-deleted"],
       ].map((queryKey) => queryClient.invalidateQueries({ queryKey })));
       toast({ title: "AI Image deleted", description: "You can restore it from Recently deleted in your Library." });
       setLocation("/library?tab=deleted");

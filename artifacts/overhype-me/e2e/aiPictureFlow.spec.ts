@@ -132,18 +132,6 @@ for (const [size, viewport] of [["a phone", { width: 390, height: 844 }], ["a co
   });
 }
 
-test("an AI Image you already have, picked on the drawing page, opens the caption step on that picture and draws nothing", async ({ page }) => {
-  await signedIn(page, "paid");
-  await stubPublicFacts(page, { facts: [factDetail({ id: FACT_ID, text: FACT_TEXT, canDrawAiImage: true })] });
-  const { commands } = await stubAiImages(page, { finished: true });
-  await page.goto(`/facts/${FACT_ID}/ai-image`);
-  await page.getByRole("button", { name: "Use this AI Image" }).click();
-  await expect(page).toHaveURL(new RegExp(`/facts/${FACT_ID}/overhype\\?picture=${SLUG}$`));
-  await expect(page.getByRole("button", { name: "Make my Overhype" })).toBeVisible();
-  await expect.poll(async () => (await keptOverhype(page, `${FACT_ID}@77`))["source"]).toMatchObject({ kind: "ai-picture", aiImageId: 77 });
-  expect(commands).toHaveLength(0);
-});
-
 test("a fresh Overhype on your own photo starts on Horizontal, and choosing AI Image opens the drawing page", async ({ page }) => {
   await signedIn(page, "paid");
   await stubPublicFacts(page, { facts: [factDetail({ id: FACT_ID, text: FACT_TEXT, canDrawAiImage: true })] });
@@ -237,7 +225,7 @@ test("Fact Visual Interpretations show each example image whole, whatever its sh
 test("Someone Else from a stored photo (plan PLAN_OVERHYPE_WHO_2.md): the profile photo is left out, nothing is picked, the chosen photo is drawn; the Overhype on it previews in the browser from the unmarked picture, with no server preview (Issue #1399)", async ({ page }) => {
   await signedIn(page, "paid");
   await stubPublicFacts(page, { facts: [factDetail({ id: FACT_ID, text: FACT_TEXT, canDrawAiImage: true })] });
-  const { commands, finish } = await stubAiImages(page, { finished: true });
+  const { commands, finish } = await stubAiImages(page);
   await page.route(/\/api\/users\/me\/uploads(\?.*)?$/, (r) => json(r, {
     uploads: [{ ...upload("/objects/uploads/profile.jpg"), isProfile: true }, upload("/objects/uploads/mary.jpg")], nextCursor: null,
   }));
