@@ -239,7 +239,7 @@ export default function MemePage() {
                 </span>,
                 ...(kind === "meme-on-photo" ? ["Overhype it to see this fact drawn by AI."] : []),
                 "Change who can see it, or delete it, below.",
-                <>It's kept in <Link href="/library?tab=memes" className="underline">Library → My Memes</Link>.</>,
+                <>It's kept in <Link href="/library?tab=memes" className="underline">your Library</Link>.</>,
               ],
               onDownload: () => askBefore(download),
               isPublic: meme.isPublic,

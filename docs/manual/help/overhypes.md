@@ -64,6 +64,8 @@ New AI Images are private: only you can see one, and its link won't open for any
 
 You can make an AI Image public from its page or from your Library. Making it private again is a Legendary feature. AI Images made before December 2026 may already be public; each one's page shows who can see it.
 
+Once you've made a public AI Image into an Overhype, the picture no longer shows on your public page or in search. Its own link still works, and it stays in your Library.
+
 Who can see your finished Overhype is a separate choice, made when you add the words: see [Making memes](https://overhype.me/help/making-memes).
 
 ## What can I do on an AI Image's page?

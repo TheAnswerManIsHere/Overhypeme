@@ -620,6 +620,8 @@ test("the Overhype and AI Image pages, their share windows and their help never 
   await page.goto(`/o/${image.slug}`);
   await turnInto(page).click();
   const finished = await saveIt(page);
+  // Its share window opens once by itself; a reload before that would open it over the page read below.
+  await expect(shareWindow(page)).toBeVisible(SOON);
   await obligation("PI-14", async () => {
     for (const [address, noun, kind] of [[finished, "Overhype", "meme"], [`/o/${image.slug}`, "AI Image", "overhype"]] as const) {
       await page.goto(address);

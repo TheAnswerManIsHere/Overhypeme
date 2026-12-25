@@ -18,12 +18,13 @@
 - **Decision:** David, in session chat; plan [`PLAN_ONE_BUILDER.md`](../plans/PLAN_ONE_BUILDER.md), approved 2026-12-24.
   - **A finished drawing opens the caption step** with that picture and every default ready, still adjustable (Q2: 2). It no longer opens its own page.
   - **One orange button, "Overhype me"**, starts every path (Q5: 1). The builder's first step asks whether to make an AI Image, which costs a Hypium, or to use the photo as it is, which is free.
-  - **A bare AI Image stays out of the Library's finished things** until an Overhype is made from it (Q3: 1).
+  - **A bare AI Image leaves its maker's public page once an Overhype is made from it** (Q3: 1), and with it the counts and reactions shown there and search. It stays out for good, that Overhype made private or deleted included; its own link still opens and it stays in the Library. The save marks the picture (`user_ai_images.used_in_overhype_at`), because a purged Overhype can no longer say what it was made from.
+  - **An AI Image's page leads its maker to "Turn this into an Overhype"**, with Share, or "Make it public to share", the quiet step under it.
   - **A new AI Image starts private to its maker, free members included** (Q6: 1). Saving a public Overhype does not publish the AI Image under it. The maker can publish it from its page or the Library; making it private again takes Legendary, as before.
 - **Why:** David: *"We should treat the OHP as an ingredient, not a final result."* and *"The image of someone doing a fact without the text is going to be useless 99% of the time. Therefore the only real CTA is building a meme."* The picture is asked about once, where the finished thing's own visibility is chosen.
 - **On Claude's recommendation:** the drawing is handed to the caption step in the page's address (`/facts/<id>/meme?picture=<slug>`), not in the browser's storage, so a reload, a second tab or a purchase in between cannot lose it.
 - **Supersedes,** in the 2026-11-28 entry *Overhypes: an AI picture is made from the fact page*: "public by default" for a new AI Image, "Make a meme" beside "Overhype me", and "Turn this into a meme" as the way on.
-- **Built in three increments:** the finished drawing and its visibility; the one button and first step; the pages, the share window and the Library rule. Until the last lands, the old entrances are still there.
+- **Built in three increments:** the finished drawing and its visibility; the one button and first step; the pages, the share window and the Library rule.
 - **Reference:** `artifacts/overhype-me/src/pages/MakingPage.tsx`; `artifacts/api-server/src/lib/memberPictures/command.ts`.
 - **Revisit if:** members publish bare AI Images often enough that they are wanted for their own sake.
 

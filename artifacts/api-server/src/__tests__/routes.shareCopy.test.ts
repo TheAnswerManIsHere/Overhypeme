@@ -262,7 +262,7 @@ describe("GET /api/share-copy/:memeId/email", () => {
     assert.match(res.body.intentUrl, /^mailto:\?/);
     // mailto: bodies must use %20, not + — Outlook renders the + literally.
     assert.doesNotMatch(res.body.intentUrl, /\+/);
-    assert.match(res.body.intentUrl, /subject=A%20meme%20of%20David/);
+    assert.match(res.body.intentUrl, /subject=An%20Overhype%20of%20David/);
   });
 });
 

@@ -278,7 +278,7 @@ export const MEMBER_HELP_SEARCH_INDEX: MemberHelpSearchEntry[] = [
     "doc": "overhypes",
     "section": "who-can-see-my-ai-image",
     "sectionTitle": "Who can see my AI Image?",
-    "text": "Who can see my AI Image? New AI Images are private: only you can see one, and its link won't open for anyone else. Making an Overhype from it doesn't change that, even when the Overhype is public. You can make an AI Image public from its page or from your Library. Making it private again is a Legendary feature. AI Images made before December 2026 may already be public; each one's page shows who can see it. Who can see your finished Overhype is a separate choice, made when you add the words: see Making memes ."
+    "text": "Who can see my AI Image? New AI Images are private: only you can see one, and its link won't open for anyone else. Making an Overhype from it doesn't change that, even when the Overhype is public. You can make an AI Image public from its page or from your Library. Making it private again is a Legendary feature. AI Images made before December 2026 may already be public; each one's page shows who can see it. Once you've made a public AI Image into an Overhype, the picture no longer shows on your public page or in search. Its own link still works, and it stays in your Library. Who can see your finished Overhype is a separate choice, made when you add the words: see Making memes ."
   },
   {
     "doc": "overhypes",
@@ -380,7 +380,7 @@ export const MEMBER_HELP_SEARCH_INDEX: MemberHelpSearchEntry[] = [
     "doc": "your-profile",
     "section": "what-is-my-handle-and-public-page",
     "sectionTitle": "What is my handle and public page?",
-    "text": "What is my handle and public page? Your handle is the address of your public page, which shows your name, pronouns and the memes, Overhypes and facts you've made public. Anyone can see it. Nothing private ever appears there. Change it on the Your handle card. How often you can change it is limited, and the card shows when you can next change it. Links to your old handle still lead to your page for a while."
+    "text": "What is my handle and public page? Your handle is the address of your public page, which shows your name, pronouns and the memes, Overhypes and facts you've made public. Anyone can see it. Nothing private ever appears there, and once you've turned an AI Image into an Overhype, the Overhype appears in its place. Change it on the Your handle card. How often you can change it is limited, and the card shows when you can next change it. Links to your old handle still lead to your page for a while."
   },
   {
     "doc": "your-profile",

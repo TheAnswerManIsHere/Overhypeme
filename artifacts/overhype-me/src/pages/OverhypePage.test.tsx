@@ -187,7 +187,7 @@ describe("an Overhype's own page", () => {
     renderAt("/o/rex01", () => ok(owned));
     const whatNow = await screen.findByTestId("overhype-what-now");
     expect(whatNow.textContent).toContain("Turn it into an Overhype");
-    expect(whatNow.textContent).toContain("Library → My Overhypes");
+    expect(whatNow.textContent).toContain("kept in your Library");
     expect(screen.getByTestId("overhype-what-now-share").textContent).toContain("anyone with the link");
     cleanup();
 
