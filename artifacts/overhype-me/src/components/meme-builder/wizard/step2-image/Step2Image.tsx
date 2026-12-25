@@ -237,8 +237,14 @@ export function Step2Image({
   const captionFontStatus = useCaptionFont(captionFontId).status;
   const captionFontReady = captionFontStatus === "ready";
 
-  // Choosing a photo makes it the background again.
+  // Choosing a photo makes it the background again. One still uploading when they went back to their AI Image is
+  // their photo once it arrives, but the AI Image, chosen since, stays the background, on this page and in the draft.
   const handleSelfUploadImageSelect = (next: MyImageSource) => {
+    if (pickerTab === "overhypes" && aiPicture) {
+      setSelfUploadImage(next);
+      setPhotoIsDefault(false);
+      return;
+    }
     if (!mounted.current) { onLate({ source: { kind: "self-upload", image: next }, sourceIsDefault: false, sourceGone: false }); return; }
     setAiPicture(null);
     setSelfUploadImage(next);
