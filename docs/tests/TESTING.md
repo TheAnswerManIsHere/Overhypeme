@@ -972,7 +972,6 @@ step respectively) and are described in the CI section above.
 | Guard refuses; `DATABASE_URL` is `heliumdb` | Expected — that's the prod/dev DB | Point `DATABASE_URL` at `heliumdb_test` (Replit) or `overhype_test` (CI/sandbox) |
 | `node --test` can't read a `.ts` file | Invalid command — plain Node has no `tsx/esm` loader | Use `run-test.sh` (targeted) or `pnpm … test` (full suite); not a test failure |
 | Sandbox has no Postgres | Expected in Codex (DB-less by default); in Claude it means the SessionStart hook failed | Defer DB verification to GitHub CI; report as environment, not product, failure. For a Codex task that genuinely needs the suite, set `CODEX_SETUP_DB=1` on the environment and re-run — it cannot be fixed mid-task, since Codex has no network then |
-| `phase3.productionAdopt` fails at `npx tsx` under a direct `run-test.sh` | `node_modules/.bin` is not on `PATH` | Add it to `PATH`, or run through `pnpm` |
 | A concurrency test is intermittently red in a shared-process shard | It asserts one exact interleaving of async work | Assert the invariant the interleavings share instead |
 | A gate-test "allowed route" probe changes state the next probe relied on | Each probe acts for real | Give each exception its own account |
 | A test photo intermittently 500s | It has no ACL, so the read takes `userCanReadObject`'s legacy fallback, whose background ACL heal races the read | Give fixture uploads the owner ACL a real upload has |
