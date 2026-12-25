@@ -120,10 +120,7 @@ test("Pricing opened on its own celebrates over Pricing for a pack and over Prof
     await expect(celebration(page)).toContainText("10 Hy added");
     await names(page);
     await leaveBy(page).click();
-    await obligation("MNC-5", async () => {
-      await expect(id(page, "credit-pack-confirmed")).toBeVisible(SOON);
-      await expect(id(page, "credit-pack-confirmed")).toContainText("10 Hy added");
-    });
+    await obligation("MNC-5", () => expect(id(page, "credit-pack-confirmed").filter({ hasText: "10 Hy added", visible: true }), "on screen, with what was added").toHaveCount(1, SOON));
     await page.goto("/pricing");
     await choose(page, "monthly");
     await payUntouched(page);

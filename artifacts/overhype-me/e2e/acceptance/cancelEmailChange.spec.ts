@@ -25,6 +25,8 @@ const MAIL_WAIT = { timeout: 45_000, intervals: [1_000] };
 /** Shorter than the test's own limit, so an unbuilt control fails inside its obligation step. */
 const SOON = { timeout: 10_000 };
 
+const HOUR = 60 * 60 * 1_000;
+
 // Independent members, so the tests may run side by side.
 test.describe.configure({ mode: "parallel" });
 
@@ -272,14 +274,25 @@ test("a sixth change request within the hour is refused", async ({ page }) => {
   };
 
   await obligation("MNC-3", async () => {
-    for (let i = 1; i <= 5; i++) await requestChange(page, address(`request${i}`));
+    const answer = () => page.waitForResponse((r) => r.request().method() === "PATCH" && new URL(r.url()).pathname === "/api/users/me");
+    const asked = Date.now();
+    await requestChange(page, address("request1"));
+    const taken = Date.now();
+    for (let i = 2; i <= 5; i++) await requestChange(page, address(`request${i}`));
+    const sixth = answer();
+    const pressed = Date.now();
     await submitChange(page, address("sixth"));
+    const refusal = await sixth;
     await expect(page.getByText(/too many email change requests/i)).toBeVisible();
-    // An hour, no less and no more: still refused close to its end, and allowed once it is over.
+    // An hour from the first of them, by the server's own word: it says how many seconds are left, rounded up.
+    const left = Number((await refusal.allHeaders())["retry-after"]) * 1_000;
+    expect(Date.now() + left, "the hour is not shorter").toBeGreaterThanOrEqual(asked + HOUR);
+    expect(pressed + left, "nor longer").toBeLessThanOrEqual(taken + HOUR + 1_000);
+    // And it does as it says: still refused close to the end, and allowed once it is over.
     minutesPass(55);
-    const answered = page.waitForResponse((r) => r.request().method() === "PATCH" && new URL(r.url()).pathname === "/api/users/me");
+    const early = answer();
     await submitChange(page, address("early"));
-    expect((await answered).status(), "55 minutes on").toBe(429);
+    expect((await early).status(), "55 minutes on").toBe(429);
     minutesPass(5);
     await requestChange(page, address("later"));
   });
