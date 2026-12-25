@@ -123,9 +123,9 @@ const DECISION = {
   },
   someoneElse: {
     uphold: "Uphold: remove, and turn off Someone Else",
-    upholdText: "It stays hidden, with the AI Image and every meme made from it. Also: Someone Else is turned off for the member who made it until you restore it on their profile; every AI Image and meme they made from the same photo is hidden; that photo can't be used for Someone Else by anyone; and our copies of it at the image engine are deleted. Nothing is deleted from our site. Its owner is told; a reporter who left an address is told the outcome.",
+    upholdText: "It stays hidden, with the AI Image and every Overhype made from it. Also: Someone Else is turned off for the member who made it until you restore it on their profile; every AI Image and Overhype they made from the same photo is hidden; that photo can't be used for Someone Else by anyone; and our copies of it at the image engine are deleted. Nothing is deleted from our site. Its owner is told; a reporter who left an address is told the outcome.",
     dismiss: "Dismiss",
-    dismissText: "The AI Image and its memes come back unless something else keeps them hidden. Nothing else changes.",
+    dismissText: "The AI Image and its Overhypes come back unless something else keeps them hidden. Nothing else changes.",
   },
   copyright: {
     uphold: "Accept notice: remove and strike",

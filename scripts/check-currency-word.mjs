@@ -29,6 +29,19 @@
  * ordinary English sense of praise: each is named in ALLOWLIST against the
  * exact words on that line. An entry excuses those words, never the line, so
  * the currency beside them is still read.
+ *
+ * THE SAME READER HOLDS A SECOND WORD (docs/plans/PLAN_OVERHYPE_RENAME.md, "The
+ * word check"): the finished, captioned thing is an Overhype and the bare AI
+ * picture an AI Image, so text a person reads never says "meme". It is read more
+ * closely, because no code uses it as a key any more (check-old-names.mjs holds
+ * the names): a value in a map of nouns, a possessive ("a meme's page"),
+ * hyphenated prose ("meme-facing") and a plural built round a substitution
+ * (`meme${n === 1 ? "" : "s"}`) all count. Only a name on its own, joined to
+ * something and with no space in the text (`meme-builder`, `/m/meme.jpg`), is
+ * left to that check. It also reads the Manual's index, the privacy retention
+ * rows, the pages served as plain HTML, and the Features screen's labels in the
+ * migrations after the one that reworded them. Words sent to an AI model are
+ * instructions, not text a person reads: MODEL_TEXT names each.
  */
 
 import { readFileSync, readdirSync } from "node:fs";
@@ -68,15 +81,60 @@ export const ALLOWLIST = [
   },
 ];
 
-const WORD = /\bcredits?\b/gi;
-/** A cheap test that a text could hold the word at all, before any parse or rewrite. */
-const MENTION = /credit/i;
+/** Text sent to an AI model, which nobody reads and whose words change what it does. `words` narrows it where a file holds both. */
+export const MODEL_TEXT = [
+  { file: "artifacts/api-server/src/lib/factEnrichmentConfig.ts" },
+  { file: "artifacts/api-server/src/lib/imagePromptConfig.ts" },
+  { file: "artifacts/api-server/src/lib/readingConfig.ts" },
+  { file: "artifacts/api-server/src/lib/referenceResearchConfig.ts" },
+  { file: "artifacts/api-server/src/lib/visualConceptsConfig.ts" },
+  { file: "artifacts/api-server/src/lib/sourceImageAnalysis/tier3AiVisionFallback.ts", words: /for meme protagonist routing/ },
+  { file: "artifacts/api-server/src/routes/ai.ts", words: /for whoever the meme is about/ },
+  { file: "lib/api-zod/src/imagePromptGeneration.ts", words: /full meme captions/ },
+];
+
+/** Old names and words that record where or what something was, not what it is called now. */
+const RECORDS = [
+  { file: "artifacts/api-server/src/lib/settingsRegistry.ts", words: /A meme of \{name\} on overhype\.me/ }, // what an old migration moved
+  { file: "artifacts/api-server/src/lib/storageKeys.ts", words: /^memes$/ }, // the prefix files stored before the rename are still under
+];
+/** Reads a database in the names of before the rename. */
+const OLD_DATABASE_TOOL = "artifacts/api-server/src/lib/retirementLosses.ts";
+
+/** A word text a person reads must not say, how closely it is read, and what to say instead. */
+export const CURRENCY = {
+  word: /\bcredits?\b/gi,
+  /** A cheap test that a text could hold the word at all, before any parse or rewrite. */
+  mention: /credit/i,
+  bareKey: /^credits?$/,
+  allow: ALLOWLIST,
+  extraRoots: [],
+  say: "say Hypium (Hy after a number)",
+};
+export const FINISHED_THING = {
+  word: /\bmemes?\b/gi,
+  mention: /meme/i,
+  /** No code uses the bare word as a key, so a bare literal is text. */
+  bareKey: null,
+  allow: [...MODEL_TEXT.filter((m) => m.words), ...RECORDS],
+  skip: new Set([...MODEL_TEXT.filter((m) => !m.words).map((m) => m.file), OLD_DATABASE_TOOL]),
+  extraRoots: ["lib/db/src/privacyRetention.ts", "lib/db/src/retentionSchedule.ts"],
+  say: 'say Overhype for the finished thing, or AI Image for the bare picture',
+};
+/** The last migration that may hold the Features screen's old labels: it reworded them. */
+const LABELS_REWORDED = 255;
+
 const JOINED = /[-_/.'${}]/;
 const LOG_CALLEE = /^(?:logger|log|console|req\.log|res\.log|this\.log|baseLogger)(?:\.\w+)*$/;
 
-function hits(text) {
+/** The word by itself, with the punctuation a sentence may put round it: a noun in a map, a branch, a heading. */
+const ALONE = /^["'(·]*memes?(?:['’]s)?[.,:;!?)"'…]*$/i;
+
+function hits(text, vocab) {
   const out = [];
-  for (const m of text.matchAll(WORD)) {
+  for (const m of text.matchAll(vocab.word)) {
+    // Read closely: only a text that is one name, joined to something, is a name.
+    if (!vocab.bareKey) { if (/\s/.test(text.trim()) || ALONE.test(text.trim())) out.push(m[0]); continue; }
     const before = text[m.index - 1] ?? "";
     const after = text[m.index + m[0].length] ?? "";
     const next = text[m.index + m[0].length + 1] ?? "";
@@ -87,11 +145,9 @@ function hits(text) {
   return out;
 }
 
-const ALLOWED_WORDS = ALLOWLIST.map((a) => ({ file: a.file, re: new RegExp(a.words.source, "g") }));
-
-function allowed(rel, text) {
+function allowed(rel, text, vocab) {
   let rest = text;
-  for (const a of ALLOWED_WORDS) if (a.file === rel) rest = rest.replace(a.re, "");
+  for (const a of vocab.allow) if (a.file === rel) rest = rest.replace(new RegExp(a.words.source, "g"), "");
   return rest;
 }
 
@@ -148,20 +204,24 @@ const TEXT_KINDS = new Set([
 ]);
 
 /** Violations in one TypeScript source: `{ line, word, text }`. */
-export function scanSource(rel, raw) {
+export function scanSource(rel, raw, vocab = CURRENCY) {
   const kind = rel.endsWith(".tsx") ? ts.ScriptKind.TSX : rel.endsWith(".ts") ? ts.ScriptKind.TS : ts.ScriptKind.JS;
   const sf = ts.createSourceFile(rel, raw, ts.ScriptTarget.Latest, true, kind);
   const out = [];
   const visit = (node) => {
-    if (TEXT_KINDS.has(node.kind) && MENTION.test(node.getText(sf))) {
+    if (TEXT_KINDS.has(node.kind) && vocab.mention.test(node.getText(sf))) {
       const text = node.kind === ts.SyntaxKind.JsxText ? node.getText() : node.text;
       // A template's text meets its substitutions at `${` and `}`: a word against one is joined, as in a key.
       const open = node.kind === ts.SyntaxKind.TemplateMiddle || node.kind === ts.SyntaxKind.TemplateTail ? "}" : "";
       const close = node.kind === ts.SyntaxKind.TemplateHead || node.kind === ts.SyntaxKind.TemplateMiddle ? "${" : "";
-      const words = hits(allowed(rel, `${open}${text}${close}`));
+      // Read closely, a template's part is prose when the template has a space anywhere.
+      const template = open ? node.parent.parent : node.parent;
+      const read = vocab.bareKey ? `${open}${text}${close}`
+        : (open || close) && [template.head, ...template.templateSpans.map((t) => t.literal)].some((t) => /\s/.test(t.text)) ? ` ${text} .` : text;
+      const words = hits(allowed(rel, read, vocab), vocab);
       // A template part with no space in it is a key or an address being built (`credits:${kind}:${id}`), not words.
-      const templateKey = (open || close) && !/\s/.test(text);
-      const exactKey = (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) && /^credits?$/.test(node.text) && isKeyPosition(node);
+      const templateKey = vocab.bareKey && (open || close) && !/\s/.test(text);
+      const exactKey = vocab.bareKey && (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) && vocab.bareKey.test(node.text) && isKeyPosition(node);
       if (words.length && !exactKey && !templateKey && !isModuleSpecifier(node) && !inLogCall(node) && !inSqlTag(node)) {
         const line = sf.getLineAndCharacterOfPosition(node.getStart(sf)).line + 1;
         out.push({ line, word: words[0], text: text.trim().slice(0, 120) });
@@ -174,7 +234,7 @@ export function scanSource(rel, raw) {
 }
 
 /** Violations in one Markdown source: every prose line outside front matter and code. */
-export function scanProse(rel, raw) {
+export function scanProse(rel, raw, vocab = CURRENCY) {
   const out = [];
   const lines = raw.split("\n");
   let i = 0;
@@ -184,12 +244,28 @@ export function scanProse(rel, raw) {
     const line = lines[i];
     if (/^\s*```/.test(line)) { fenced = !fenced; continue; }
     // A line that is only an HTML comment (a page's support category, a guard marker) is not read by anyone.
-    if (fenced || !MENTION.test(line) || /^\s*<!--[^]*-->\s*$/.test(line)) continue;
-    const prose = allowed(rel, line.replace(/`[^`]*`/g, "").replace(/\]\([^)]*\)/g, "]"));
-    const words = hits(prose);
+    if (fenced || !vocab.mention.test(line) || /^\s*<!--[^]*-->\s*$/.test(line)) continue;
+    const prose = allowed(rel, line.replace(/`[^`]*`/g, "").replace(/\]\([^)]*\)/g, "]"), vocab);
+    const words = hits(prose, vocab);
     if (words.length) out.push({ line: i + 1, word: words[0], text: line.trim().slice(0, 120) });
   }
   return out;
+}
+
+/** Violations in a page served as plain HTML: its words, scripts included (they write some), without its comments. */
+export function scanHtml(rel, raw, vocab) {
+  const text = raw.replace(/<!--[^]*?-->/g, (c) => c.replace(/[^\n]/g, ""));
+  return text.split("\n").flatMap((line, i) => {
+    const [word] = vocab.mention.test(line) ? hits(line.replace(/[<>]/g, " $& "), vocab) : [];
+    return word ? [{ line: i + 1, word, text: line.trim().slice(0, 120) }] : [];
+  });
+}
+
+/** Violations in a migration that writes the Features screen's labels: the words in its string literals, its comments left out. */
+export function scanLabels(rel, raw, vocab) {
+  if (!/feature_flags/.test(raw)) return [];
+  return raw.split("\n").flatMap((line, i) => [...line.replace(/--.*$/, "").matchAll(/'((?:[^']|'')*)'/g)]
+    .flatMap((m) => hits(m[1], vocab).slice(0, 1).map((word) => ({ line: i + 1, word, text: m[1].slice(0, 120) }))));
 }
 
 function walk(dir, out = []) {
@@ -200,33 +276,49 @@ function walk(dir, out = []) {
   return out;
 }
 
-export function scanTree(root = REPO_ROOT) {
+export function scanTree(root = REPO_ROOT, vocab = CURRENCY) {
   const violations = [];
   const rel = (p) => relative(root, p).split(sep).join("/");
-  for (const r of CODE_ROOTS) {
-    for (const p of walk(join(root, r))) {
+  const closely = !vocab.bareKey;
+  for (const r of [...CODE_ROOTS, ...vocab.extraRoots]) {
+    for (const p of r.endsWith(".ts") ? [join(root, r)] : walk(join(root, r))) {
       const f = rel(p);
-      if (!/\.(ts|tsx)$/.test(f) || f.endsWith(".d.ts") || isTestFile(f) || isExcluded(f)) continue;
+      if (vocab.skip?.has(f) || !/\.(ts|tsx)$/.test(f) || f.endsWith(".d.ts") || isTestFile(f) || isExcluded(f)) continue;
       const raw = readFileSync(p, "utf8");
       // Most files never mention the word: skip the parse for them.
-      if (!MENTION.test(raw)) continue;
-      for (const v of scanSource(f, raw)) violations.push({ file: f, ...v });
+      if (!vocab.mention.test(raw)) continue;
+      for (const v of scanSource(f, raw, vocab)) violations.push({ file: f, ...v });
     }
   }
   const prose = [
     ...PROSE_ROOTS.flatMap((r) => walk(join(root, r))),
     ...readdirSync(join(root, "docs/manual")).map((n) => join(root, "docs/manual", n)),
-  ].filter((p) => p.endsWith(".md") && (PROSE_ROOTS.some((r) => rel(p).startsWith(`${r}/`)) || PROSE_FILES_RE.test(rel(p))));
-  for (const p of prose) for (const v of scanProse(rel(p), readFileSync(p, "utf8"))) violations.push({ file: rel(p), ...v });
+  ].filter((p) => p.endsWith(".md") && (PROSE_ROOTS.some((r) => rel(p).startsWith(`${r}/`)) || PROSE_FILES_RE.test(rel(p)) || (closely && rel(p) === "docs/manual/README.md")));
+  for (const p of prose) for (const v of scanProse(rel(p), readFileSync(p, "utf8"), vocab)) violations.push({ file: rel(p), ...v });
+  if (closely) {
+    for (const n of readdirSync(join(root, "artifacts/overhype-me/public")).filter((n) => n.endsWith(".html"))) {
+      const p = join(root, "artifacts/overhype-me/public", n);
+      for (const v of scanHtml(rel(p), readFileSync(p, "utf8"), vocab)) violations.push({ file: rel(p), ...v });
+    }
+    for (const n of readdirSync(join(root, "lib/db/migrations")).filter((n) => /^\d{4}_.*\.sql$/.test(n) && Number(n.slice(0, 4)) > LABELS_REWORDED)) {
+      const p = join(root, "lib/db/migrations", n);
+      for (const v of scanLabels(rel(p), readFileSync(p, "utf8"), vocab)) violations.push({ file: rel(p), ...v });
+    }
+  }
   return violations;
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
-  const violations = scanTree();
-  if (violations.length) {
-    for (const v of violations) console.error(`${v.file}:${v.line}: "${v.word}" in text a person reads — say Hypium (Hy after a number): ${v.text}`);
-    console.error(`\ncheck-currency-word: ${violations.length} place(s) still call the currency "credit". See scripts/check-currency-word.mjs for what counts and the allowlist.`);
+  let wrong = 0;
+  for (const vocab of [CURRENCY, FINISHED_THING]) {
+    for (const v of scanTree(REPO_ROOT, vocab)) {
+      wrong += 1;
+      console.error(`${v.file}:${v.line}: "${v.word}" in text a person reads — ${vocab.say}: ${v.text}`);
+    }
+  }
+  if (wrong) {
+    console.error(`\ncheck-currency-word: ${wrong} place(s) say "credit" for the currency or "meme" for an Overhype. See scripts/check-currency-word.mjs for what counts and what is allowed.`);
     process.exit(1);
   }
-  console.log("check-currency-word: no text a person reads calls the currency \"credit\".");
+  console.log("check-currency-word: no text a person reads calls the currency \"credit\" or an Overhype a \"meme\".");
 }

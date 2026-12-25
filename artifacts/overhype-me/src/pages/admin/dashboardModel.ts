@@ -311,7 +311,7 @@ export function numberTiles(d: NumbersData): NumberTile[] {
   return [
     { ...pairTile("newMembers", "New members", d.newMembers), href: "/admin/users" },
     { ...pairTile("factsSubmitted", "Facts submitted", d.factsSubmitted), href: "/admin/moderation" },
-    pairTile("overhypesMade", "Memes made", d.overhypesMade),
+    pairTile("overhypesMade", "Overhypes made", d.overhypesMade),
     pairTile("shares", "Shared with a friend", d.shares),
     opens,
     pairTile("ai-images", "AI Images made", d.aiImages),

@@ -87,7 +87,7 @@ const ADMIN_PAGES: [path: string, words: RegExp][] = [
   ["/admin/refunds-disputes", /Membership grace sweep/],
   ["/admin/email-queue", /Auto-purge: \d+d/],
   ["/admin/eval", /Draw the same facts with several engines/],
-  ["/admin/trace", /Paste a record id, a meme link or an image link/],
+  ["/admin/trace", /Paste a record id, an Overhype link or an image link/],
   // Help carries the console's largest generated text, in chunks loaded as they are asked for.
   ["/admin/help", /the overhype\.me manual/i],
   ["/admin/help/11-admin-console", /admin console/i],

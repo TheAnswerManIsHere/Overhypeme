@@ -217,9 +217,9 @@ export function ContentTab({ member, onMember, onDirty, onDeleted }: TabProps & 
         </TabRead>
       </Section>
 
-      <Section title="Memes" testId="member-content-overhypes">
-        <TabRead state={content} loading="Loading their memes">
-          {(c) => <ItemList memberId={member.id} list="overhypes" kind="overhype" first={c.overhypes} empty="No memes." />}
+      <Section title="Overhypes" testId="member-content-overhypes">
+        <TabRead state={content} loading="Loading their Overhypes">
+          {(c) => <ItemList memberId={member.id} list="overhypes" kind="overhype" first={c.overhypes} empty="No Overhypes." />}
         </TabRead>
       </Section>
 

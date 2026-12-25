@@ -190,7 +190,7 @@ export const HISTORY_WORDS: Record<AdminAction, { title: string; detail?: (d: De
     },
   },
   import: { title: "Imported" },
-  content_takedown: { title: "A member's meme or photo taken down" },
+  content_takedown: { title: "A member's Overhype or photo taken down" },
   stripe_event_replayed: {
     title: "Missed Stripe event replayed",
     // The event and what came of it, in words (Issue #1275; launch Phase 10, increment 4).

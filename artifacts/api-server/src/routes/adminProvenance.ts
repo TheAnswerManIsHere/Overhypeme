@@ -107,7 +107,7 @@ router.post("/admin/content/takedown", requireAdmin, bounded({ body: z.strictObj
   const { kind, key, reason } = parsed.data;
   const result = await takeDownContent({ kind, key }, (req as AuthenticatedRequest).user.id, reason);
   if (result.status === "not_found") {
-    res.status(404).json({ error: kind === "overhype" ? "No live or restorable meme with that link"
+    res.status(404).json({ error: kind === "overhype" ? "No live or restorable Overhype with that link"
       : kind === "ai_image" ? "No live or restorable AI Image with that link" : "No live or restorable photo at that path" });
     return;
   }

@@ -33,7 +33,7 @@ It also gives the perks the pricing page lists:
 - No ads
 <!-- /derived -->
 
-Your own photo as your picture is free for everyone, [*A member's picture*](../ai-context/accounts-and-auth.md#a-members-picture); Legendary's AI identity memes went with PuLID in launch
+Your own photo as your picture is free for everyone, [*A member's picture*](../ai-context/accounts-and-auth.md#a-members-picture); Legendary's earlier AI pictures of a member went with PuLID in launch
 Phase 4, ledger [`docs/retired/README.md`](../retired/README.md).
 Legendary is bought as a monthly or annual subscription, and an admin can comp
 it to someone directly. Legendary for Life is no longer sold; a lifetime

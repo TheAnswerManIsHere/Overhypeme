@@ -72,7 +72,8 @@ Two senses, told apart by context:
 "an Overhype" meant the bare AI picture, now an [AI Image](#ai-image). Issue
 #2297's rename moved the system's own names in two steps, the AI Image's first
 (migration 0253), then the finished thing's (migration 0254);
-`scripts/check-old-names.mjs` fails a new name that says "meme"
+`scripts/check-old-names.mjs` fails a new name that says "meme", and
+`scripts/check-currency-word.mjs` text a person reads that does
 ([decision](./decisions.md#2026-12-24--the-rename-reaches-the-addresses-and-the-systems-own-names-issue-2297)).
 Plans, decisions, applied migrations and docs not yet updated use the word as it
 was on their date: where one says "memes and Overhypes", read "Overhypes and AI

@@ -63,7 +63,7 @@ describe("a report's known copies", () => {
     expect(rows[2]!.textContent).toMatch(/child safety governs it/);
     expect(within(rows[2]!).queryByRole("button", { name: /Lift this copy/ })).toBeNull();
     expect(within(rows[2]!).queryByRole("link", { name: /Overhype/ })).toBeNull();
-    expect(within(rows[3]!).getByRole("link", { name: "Meme" }).getAttribute("href")).toBe("/o/overhypeslug10");
+    expect(within(rows[3]!).getByRole("link", { name: "Overhype" }).getAttribute("href")).toBe("/o/overhypeslug10");
 
     fireEvent.click(screen.getByTestId("lift-copy-8-open"));
     fireEvent.click(screen.getByTestId("lift-copy-8-confirm"));

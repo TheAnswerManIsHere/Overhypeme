@@ -204,14 +204,14 @@ describe("AdminTrace", () => {
     expect(url).toBe("/api/admin/provenance/trace-image");
     expect(init.method).toBe("POST");
     expect(init.body).toBe(file);
-    expect(screen.getByText("Saved meme")).toBeTruthy();
+    expect(screen.getByText("Saved Overhype")).toBeTruthy();
     expect(screen.getByText("Alex pushes the limit.")).toBeTruthy();
     expect(screen.getByText(/carries record 1234567890123/)).toBeTruthy();
     expect(screen.getByText(/after cutting away bars/)).toBeTruthy();
   });
 });
 
-describe("AdminTrace — take down a member's meme or photo (#875 R9)", () => {
+describe("AdminTrace — take down a member's Overhype or photo (#875 R9)", () => {
   const overhypeTrace = {
     ...TRACED,
     matches: [{ ...TRACED.matches[0]!, record: record({ kind: "overhype_bake", overhypeSlug: "abc123", generationRequestId: null }), generationRequest: null, stillExists: { account: true, overhype: true } }],
@@ -237,13 +237,13 @@ describe("AdminTrace — take down a member's meme or photo (#875 R9)", () => {
     expect(JSON.parse(sent.body!)).toEqual({ kind: "overhype", key: "abc123", reason: "harassment report" });
   });
 
-  it("offers no takedown for a meme already gone, or for a picture that is not a member's", async () => {
+  it("offers no takedown for an Overhype already gone, or for a picture that is not a member's", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => ({ ok: true, json: async () => ({
       ...overhypeTrace, matches: [{ ...overhypeTrace.matches[0]!, stillExists: { account: true, overhype: false } }],
     }) }) as unknown as Response));
     render(<AdminTrace />);
     trace("abc123");
-    await screen.findByText(/meme since deleted/);
+    await screen.findByText(/Overhype since deleted/);
     expect(screen.queryByTestId("takedown")).toBeNull();
     cleanup();
     vi.stubGlobal("fetch", vi.fn(async () => ({ ok: true, json: async () => TRACED }) as unknown as Response));
