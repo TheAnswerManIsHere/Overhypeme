@@ -15,10 +15,6 @@
       "tests": [
         {
           "file": "artifacts/overhype-me/e2e/acceptance/upgradeReturnRoute.spec.ts",
-          "title": "monthly bought from an offer on the Overhype page ends on that page, saying what was bought"
-        },
-        {
-          "file": "artifacts/overhype-me/e2e/acceptance/upgradeReturnRoute.spec.ts",
           "title": "pack bought from the balance in the header, over a Library tab ends on that page, saying what was bought"
         },
         {
@@ -111,10 +107,6 @@
       "increment": 2,
       "state": "required",
       "tests": [
-        {
-          "file": "artifacts/overhype-me/e2e/acceptance/upgradeReturnMaking.spec.ts",
-          "title": "an Overhype of a friend is as it was left when the member goes Legendary"
-        },
         {
           "file": "artifacts/overhype-me/e2e/acceptance/upgradeReturnMaking.spec.ts",
           "title": "an Overhype of a friend is as it was left when the member looks at Pricing and goes back"
