@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { GAGS, gagById, narration } from "../reel-lab/gags.mjs";
-import { TUNED } from "../reel-lab/tuned.mjs";
+import { TUNED, TURNED_UP } from "../reel-lab/tuned.mjs";
 import { ENGINES, engineById, priceOf } from "../reel-lab/engines.mjs";
 import { compile, readable, vary } from "../reel-lab/compile.mjs";
 import { blocks, checkTiming, lintPrompt, placeNarration } from "../reel-lab/checks.mjs";
@@ -138,6 +138,18 @@ test("a camera move in the brief reaches the prompt in place of the locked camer
   assert.match(moving, /creeps slowly closer/);
   assert.doesNotMatch(moving, /locked off/);
   assert.match(compile(gagById("g7"), engineById("muse2")).input.prompt, /locked off/);
+});
+
+test("a score and an exaggerated body reach the prompt, and without them it stays silent and true to the photo", () => {
+  const engine = engineById("muse2");
+  const plain = compile(gagById("g1"), engine).input.prompt;
+  assert.match(plain, /No music\./);
+  assert.match(plain, /face, hair and build/);
+  const loud = compile(vary(gagById("g1"), TURNED_UP.g1), engine).input.prompt;
+  assert.doesNotMatch(loud, /No music/);
+  assert.match(loud, /Music: a driving/);
+  assert.match(loud, /Take his face and hair from that photo/);
+  assert.match(loud, /enormously muscular/);
 });
 
 test("the reader's copy never says which engine it is for", () => {

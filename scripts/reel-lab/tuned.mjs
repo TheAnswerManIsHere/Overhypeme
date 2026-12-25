@@ -193,3 +193,40 @@ export const PUSHUPS = {
     ],
   },
 };
+
+/**
+ * Pushups as David directed it on 2026-12-24: "clips from incredible action
+ * movies turned up to 11". An exaggerated body, the push shown by shockwaves in
+ * the ground, a camera that never sits still, loud effects and a score. Every
+ * earlier brief had forbidden music and locked the camera, which was my reading
+ * of the first notes and not his wish.
+ */
+export const TURNED_UP = {
+  g1: {
+    setting: "a city park at golden hour, low sun flaring through the trees, a skyline behind, a wooden bench on the lawn",
+    physique: "enormously muscular, with huge shoulders and arms that strain the T-shirt, built like an action-movie hero",
+    cast: ["a woman jogger in a yellow top sitting on the bench with a paper cup of coffee", "a small brown dog dozing on the grass by the bench"],
+    camera: { framing: "Low angle at grass level, close in front of STAR, the bench and the skyline behind", move: "The camera never sits still: it starts low at grass level in front of STAR, pushes in fast on the first push, shakes hard with every impact, and sweeps round to the bench for the ending." },
+    beats: [
+      { role: "setup", at: [0, 2], see: "STAR is at the bottom of a pushup, palms flat on the grass, muscles coiled, eyes locked on the ground. Behind, the jogger sips coffee on the bench and the dog dozes." },
+      { role: "proof", at: [2, 6], see: "STAR drives both palms into the ground and the Earth itself is punched downward. A shockwave ring rips outward through the lawn from under {their} hands, the turf ripples like water, cracks spiderweb across the grass, dirt and blades of grass blast into the air, the trees whip and the skyline lurches. The bench bucks, and the jogger, the coffee and the dog are thrown two feet into the air and crash back down. STAR's palms and toes never leave the ground." },
+      { role: "build", at: [6, 9], see: "STAR lowers and drives down again, harder. A bigger shockwave tears across the park and a shallow crater opens under {their} hands. The jogger throws both arms round the bench and clings to it for dear life, legs flying out behind; the coffee erupts out of the cup; the dog scrabbles on the shaking ground." },
+      { role: "reaction", at: [9, 12], see: "The camera sweeps round to the bench. The jogger, hair blown wild, is wrapped round the bench with arms and legs, staring at STAR. The dog stands braced with all four paws wide and barks once. Behind them STAR calmly goes down for another one, and the ground booms again." },
+    ],
+    sounds: ["a huge sub-bass boom on every push", "earth cracking and splitting", "dirt and debris pattering down", "distant car alarms going off", "one dog bark"],
+    music: "a driving, intense orchestral action-movie score, pounding drums and brass, building through the whole clip and hitting hard on every push",
+    counts: [],
+    classes: ["repetition", "animal", "liquid"],
+    check: [
+      "STAR is far more muscular than an ordinary person",
+      "A shockwave spreads through the ground from STAR's hands on each push",
+      "The ground cracks and dirt flies",
+      "The jogger, the coffee and the dog are thrown into the air on the first push",
+      "The jogger clings to the bench",
+      "The dog reacts",
+      "The camera moves through the clip and ends on the bench",
+      "There is loud action-movie music",
+      "Nobody speaks",
+    ],
+  },
+};
