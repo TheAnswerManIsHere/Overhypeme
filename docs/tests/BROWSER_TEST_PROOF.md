@@ -1334,6 +1334,58 @@ Noticed by nothing, before or after: the `sm` layouts judged by width alone on a
 short screen; and a clicking wheel not recognised by its first event, which
 changes nothing a reader meets, since the next check recognises it.
 
+### Locked: AI spend, `acceptance/aiSpendAlert` (2026-12-24): 21 tests, all kept
+
+70 faults, one at a time, each against the tests that could notice it. In CI
+the file takes 641 seconds of test time before this change.
+
+**Promises that could not fail, and can now:**
+
+| Item | What passed | Now |
+|---|---|---|
+| MNC-1, stopping AI by hand | a stop that let AI run: maintenance refused the photo | the admin's writing helper, open during maintenance, must be refused by the stop |
+| PI-6, a stopped account's new work | a new picture from a photo already checked was never tried | tried, and refused in the agreed words |
+| MNC-7, each in its own words | the words were never read | they are, in the answer and on the page |
+
+| Test | Faults it notices |
+|---|---|
+| $25 warning | a figure far higher; ringing at every check; pausing at $25 |
+| $100 pause | never pausing; no ring; pausing at $25; the Costs page's figure ignored |
+| Failed picture; delivered picture | returned spending not counted, or twice; every bought picture counted |
+| Maintenance while paused | none; none for the $100 pause; none for a stop by hand |
+| Stop and resume | trips again at once; never trips again; AI runs on |
+| Read-only switch | a resume that turns it off |
+| Cost and records | two Hypium; costs not recorded; kept 11 months, or for good |
+| $5 ring | not at exactly $5; not with an override; one incident for all; a person named |
+| $10 stop | absent; for everyone; for good; no ring; ringing again |
+| Costs page list | accounts under $5; "stopped" wrong; the link without its member |
+| Member sheet | the figure ignored; 0 as the usual; blank as 0 |
+| Spending unreadable | refuses the member |
+| Refused picture | no stop; the Hypium not returned |
+| Safety check cannot run | lets the upload through |
+| Limits; admin; own words; resent commands; no maintenance | each limit; an admin stopped or listed; codes or words swapped; either replay lost; one stop closing the site |
+
+"Old spending refuses nothing" (PI-1) was given no fault of its own: the block
+it guards against has been removed from the code. **Not tried.**
+
+**The failure of #2289 was the test's proxy.** The server refuses a suspended
+account before reading its photo. Vite's proxy was still sending it, met the
+closed connection and answered an empty 500 of its own. Another refusal of that
+kind came back so in 132 of 400 tries on a loaded machine. Only that answer is
+asked again.
+
+**Cheaper set-up.** Each seeded member signs in once, not about 40 times a run,
+and one wait for a second $5 ring replaces three in a row.
+
+A resume that turned the read-only switch off in the database alone would show
+only after the server's 30-second copy expires, which no test waits for.
+
+**Not repaired, waiting on David's answer (MNC-5).** Its tests are as they were,
+and these still pass them: a Max it limit of 200, daily or never enforced (they
+look for the digits "20"); a limit of 5 photos a day; the Legendary limit of 200
+photos, never read; the member sheet's other billing controls, where one button
+being there is enough; and an admin's place on the Costs page's list.
+
 ### Found along the way, not yet settled
 
 Nothing is left here.

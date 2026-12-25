@@ -192,6 +192,12 @@ test("stopping and resuming AI by hand controls it, and a resumed day pauses onl
   await obligation("MNC-1", async () => {
     await stopAi(david);
     expect((await uploadPhoto(page)).status, "a photo needing a safety check is refused while stopped").toBe(503);
+    // Maintenance refuses that photo too. The admin's writing helper stays open in it, so only the stop itself can refuse this.
+    const helper = await david.request.post("/api/ai/tokenize-enrichment", {
+      headers: { "X-CSRF-Token": await csrfToken(david) },
+      data: { entries: [{ path: "coreSceneOverride", kind: "prose", value: "David lifts his truck with one hand." }], subjectContext: { names: ["David"] } },
+    });
+    expect({ status: helper.status(), body: await helper.json() }, "the stop itself refuses AI work").toMatchObject({ status: 503, body: { code: "AI_PAUSED" } });
     await resumeAi(david);
     await spendOnAPhotoCheck(page, 0.002);
 
@@ -271,11 +277,14 @@ test("each account that reaches $5 in a day rings once, on its own, whatever its
     // Exactly $5: the check, and the upload's own safety check at no cost.
     setAi({ usd: { photoCheck: 5, safetyCheck: 0 } });
     expect((await uploadPhoto(page)).status).toBe(200);
-    await ringsOnce(page, "ai_spend_account_warning", userId(b));
+    const rang = (email: string) => expect.poll(() => alerts("ai_spend_account_warning", userId(email)).length, { message: `an alert for ${email}`, ...SOON }).toBeGreaterThan(0);
+    await rang(b);
     await spendOnAPhotoCheck(await member(browser, a), 0.2);
+    await rang(a);
     await spendOnAPhotoCheck(await member(browser, lower), 5.5);
-    await ringsOnce(page, "ai_spend_account_warning", userId(a));
+    // One watch, after all three have rung, for a second ring by any of them.
     await ringsOnce(page, "ai_spend_account_warning", userId(lower));
+    for (const email of [a, b]) expect(alerts("ai_spend_account_warning", userId(email)), `${email} rings once`).toHaveLength(1);
     // Three separate incidents, so one never hides another, and none names a person.
     const rung = alerts("ai_spend_account_warning");
     expect(new Set(rung.map((x) => x.fingerprint.join("|"))).size).toBe(3);
@@ -287,7 +296,9 @@ test("at $10 in a day one account's new AI work stops until the next day, and no
   const email = legendary(0);
   giveHypium(email, "given", 2);
   const page = await member(browser, email);
+  const drew = page.waitForRequest((r) => r.method() === "POST" && /\/member-pictures$/.test(r.url()));
   await makeOverhype(page);
+  const command = (await drew).postDataJSON() as Record<string, unknown>;
   const overhype = page.url();
   const had = await hypium(page);
   await spendOnAPhotoCheck(page, 10.5);
@@ -298,6 +309,10 @@ test("at $10 in a day one account's new AI work stops until the next day, and no
     await expect(page.getByText(STOPPED).first()).toBeVisible(SOON);
     await chooseNewPhoto(page);
     await expect(page.getByText(STOPPED).first()).toBeVisible(SOON);
+    // A new picture from the photo already checked, which needs no upload to be refused.
+    const another = await page.request.post(`/api/facts/${FACT_ID}/member-pictures`, { headers: { "X-CSRF-Token": await csrfToken(page) }, data: { ...command, requestId: crypto.randomUUID() } });
+    expect(another.status(), "another picture is refused").toBe(503);
+    expect(await another.text()).toContain(STOPPED);
     const helper = await page.request.post("/api/ai/tokenize-fact", { headers: { "X-CSRF-Token": await csrfToken(page) }, data: { text: "David once counted to infinity. Twice. The second time he did it backwards to check his work." } });
     expect(helper.status(), "a writing helper is refused too").toBe(503);
     expect(await hypium(page), "no Hypium was taken").toBe(had);
@@ -481,10 +496,17 @@ test("a suspended account and an uninvited one are still refused, each in its ow
   const id = userId(uninvited);
   await obligation("MNC-7", async () => {
     sql("UPDATE users SET suspended_at = now() WHERE email = :'email';", { email: suspended });
-    expect((await uploadPhoto(a)).body["code"]).toBe("ACCOUNT_SUSPENDED");
+    expect(await uploadPhoto(a)).toMatchObject({ status: 403, body: { code: "ACCOUNT_SUSPENDED", error: "This account is suspended." } });
+    // And as each of them meets it, on the page where a photo is chosen.
+    await a.goto(`/facts/${FACT_ID}/overhype`);
+    await expect(a.getByRole("heading", { name: "This account is suspended" })).toBeVisible(SOON);
+    await expect(a.getByRole("button", { name: "Upload new" })).toHaveCount(0);
     sql(`UPDATE seed_invites SET joined_user_id = NULL WHERE id::text = ANY (string_to_array(:'kept', ','));`, { kept });
     try {
-      expect((await uploadPhoto(b)).body["code"]).toBe("INVITE_REQUIRED");
+      expect(await uploadPhoto(b)).toMatchObject({ status: 403, body: { code: "INVITE_REQUIRED", error: expect.stringContaining("invite-only") } });
+      await chooseNewPhoto(b);
+      await expect(b.getByText("Overhype.me is invite-only for now")).toBeVisible(SOON);
+      await expect(b.getByRole("heading", { name: "This account is suspended" })).toHaveCount(0);
     } finally {
       sql(`UPDATE seed_invites SET joined_user_id = :'id' WHERE id::text = ANY (string_to_array(:'kept', ','));`, { kept, id });
     }
