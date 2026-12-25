@@ -292,7 +292,7 @@ time. The welcome-screen test was run alone against its one fault.
 #### Making pages, `makingPages`: 23 tests, two checks repaired
 
 77 faults. The old tests missed eight. Those of MNC-10 are noticed now, those of
-PI-12 wait for the pull request below, and one was harmless (another guard still held Escape; with every guard out, it is noticed).
+PI-12 are not, and one was harmless (another guard still held Escape; with every guard out, it is noticed).
 Most faults were put in together, each aimed at a different test, and told apart
 by the check that failed. 411 seconds of test time before, 347 after: no set-up
 was removed, so read that as the machine, not a saving.
@@ -302,16 +302,32 @@ was removed, so read that as the machine, not a saving.
 | MNC-10, reading order | the make button or Public/Private before the rest: Tab went round the page and found it anyway | going round the page again is a failure |
 | MNC-10, less motion | the arrow over the button bouncing: the page was only looked at from its foot, where the arrow is gone | looked at from the top as well, with the arrow there, and with no screenshot first, which would end a movement that ends by itself |
 
-PI-12 (each example picture whole) was also found unable to fail on a cropped or
-masked picture. Its repair is PR #2291.
+**PI-12 is not repaired.** Its test cannot fail on an example picture that is
+squashed, cropped or masked, on an EXAMPLE band nobody can see, on the words
+under the pictures, or on a larger view that is no larger. Four versions of a
+repair were refused, the fourth tried on David's word. What was left in it: it
+could make a hidden band visible again before looking for it. That version is
+commit 5058a4a8, in PR #2291.
 
 `makingPagesReal` is section L3's.
 
-#### Page changes, `walkPageChanges`: 22 tests
+#### Page changes, `walkPageChanges`: 22 tests, none repaired yet
 
-Two hashtag tests never saw a phone held sideways, and miss other breaks. Their
-repair is PR #2291. The other 20 tests: 40 faults, all noticed, and every test
-noticed at least one.
+Two hashtag tests never see a phone held sideways, and miss other breaks:
+
+- **PI-2, no list of hashtags.** It looks only for buttons that name a hashtag: a
+  list made of links, plain words or a drop-down is missed. Four versions of a
+  repair were refused, the fourth tried on David's word. What was left in it:
+  choices written "#fire (2 facts)". That version is commit 5058a4a8, in PR #2291.
+- **PI-3, a chosen hashtag.** It misses a card's own hashtag not working while
+  another on the page does, a finger's tap ignored, and the chosen hashtag away
+  from the filter box or not to be read. Three versions of a repair were refused.
+  What was left in the third: on a sideways phone it opened the filter panel
+  before each clearing, where the old test cleared with it closed. That version
+  is commit 3ff0e89f, in PR #2314.
+
+The other 20 tests: 40 faults, all noticed, and every test noticed at least one.
+Most were put in two or three at a time.
 
 ### Email sign-up, the list email and analytics (2026-12-24): 6 tests became 3
 
@@ -922,6 +938,130 @@ site serves it.
   because every other check in that lane rests on reports arriving: with none
   recorded, the lane's own check still passed.
 
+### Locked: child safety and old pictures (2026-12-24): 15 and 4 tests, all kept
+
+51 faults, one at a time, each against the tests that could notice it. Every
+plan item keeps its tests. In CI the two files take 201 and 34 seconds of test
+time.
+
+**One promise could not fail, in two ways.** MNC-4 says the one view to assess is spent
+once. With the server allowing a second view, the test passed: it looked only
+at the button. It now asks the server again too, as a page opened earlier
+would, and must be refused. Nor did anything read the audit of that one view. It
+must now hold exactly one entry, by an admin.
+
+| Test | Faults it notices |
+|---|---|
+| A maxed Overhype; a meme with a larger version | either version dropped. Each alone notices its own kind losing the larger one |
+| The Safety screen names versions in words | the names swapped; the larger one missing; a storage address sent |
+| Each file handed over on its own | sent without naming a file; one address for two files; always the first file; a refusal recorded as delivered |
+| Deleted only when every file is | marked deleted too soon; a hold ignored; never deleted |
+| A missing report row recovered | no recovery; recovered for automatic filing; the failure stopping the hand-off |
+| A version unreadable just now | treated as gone; a file left behind |
+| A version gone for good | stopping the hand-off; not named |
+| A later report joins the case | a second case; nothing added; "after filing" unsaid |
+| A later report, on a case from before | nothing added; a second copy kept |
+| Never maxed, plain meme, photo | a file kept twice; the unmarked original kept; a file number demanded |
+| A case from before the change | its file unreadable; a hold ignored; never deleted |
+| Two reports at once | the item's lock removed |
+| Evidence cannot be opened; viewed once | a storage address serving it; one version shown; a second view (new) |
+| Filed by hand only | not put in manual handling; allowed back to automatic; a known match not filed |
+| Old pictures: My Photos | the old section shown again |
+| Old pictures: gone for good | either kind left; the files left; kept because the member has some meme |
+| Old pictures: kept for a meme | taken anyway; taken because the meme is deleted |
+| Old pictures: photos and Overhypes stay | either taken with them |
+
+**Cheaper set-up.** Every report about a minor signed in a new member first,
+about 18 times a run. One reporter signs in once now. These reports are counted
+by address, and each still comes from an address of its own.
+
+Noticed by nothing, and not visible to a member: the retired styling's upload
+record left behind when its picture goes. Taking away the check that keeps the
+filing worker off a member's case is not noticed alone either, because manual
+handling stops the same case.
+
+### Locked: the drawing show, `acceptance/drawingShow` (2026-12-24): 58 tests, all kept
+
+78 faults, one at a time, each against the tests that could notice it. In CI
+the file took 1,723 and 2,191 seconds of test time in two runs.
+
+**Three promises could not fail, or not everywhere, and can now:**
+
+| Item | What passed | Now |
+|---|---|---|
+| PI-3, PI-6: the tilt to the side | sideways tilt switched off: three of the five animations' tests, and both that start tilt by the button. The pretend phone tipped back a little as it rolled, and the shows answered that | the phone rolls and nothing else |
+| PI-4 and every test that listens for music | the recording never played: the forge's own low roar passed for it | the limit is above any roar and well below the music |
+| PI-7: the member's own picture | a picture zoomed in two and a half times; a square one in a wide frame. Four colours look the same from any distance | the picture has an edge, needed along every side once it is ready; before that, the picture may not be there even without its edge |
+
+**One test can still fail by chance.** The lightning is compared with music that
+brightens by itself. Fourteen healthy runs read 1.58 to 3.43 times it, against a
+limit of 1.5, and one full run failed at 1.42. A fixed limit in its place was
+refused, because it would pass a much weaker crackle. The test is as it was, and
+a comparison with an untouched run is being made.
+
+| Tests | Faults they notice |
+|---|---|
+| The five animations; any five in a row | always the same one; reshuffled each round; two alike; an old name; one that stops |
+| Each answers a drag, a tap, a tilt, muted or not (5) | each dead; dead while muted; one animation alone dead |
+| Its own music and tap sounds (5) | no music; no tap sound; one animation's taps silent |
+| Lightning; silence once ready; late music; leaving (2) | crackle always or never; music or taps going on; late music starting; playing on in three ways |
+| Mute; starting muted | mute ignored, or forgotten; the audio claimed while muted; unmuting starts it again |
+| The one button (3); a refusal; nothing held back | no button; sound or tilt alone started; always there; wrong words; asked again after a refusal |
+| Opens into the picture (3 shapes); late or never; after a switch | never opens; cropped, by shape; a late picture lost; Continue waiting for it; another picture shown |
+| A pet | a person always; a person for a friend's pet |
+| Slow phones; no WebGL; reduced motion | never lighter; too soon; straight to the still image; the still image without its picture; the setting ignored |
+| Five recordings; no sound system (5); failed or late music | two alike; each kind of animation breaking without sound; a frozen show; music from its start |
+| Vibration; surprises (5); never nearer (5) | none; no press or shake; a score; one that stays, or hides the phrase; play counted as progress |
+| The server's word; the words around it; Continue; returning; phrases | finished by the clock; the bar filled; each line missing; Continue early, or never moving on; the wait restarted; other phrases |
+
+"A phone that holds nothing back shows no button" noticed nothing that its
+neighbours missed. It stays: it is the only one to meet that state.
+
+**Not tried:** a shorter set-up. Every opening draws one second before anything
+is read, 42% of the time of the one test measured. Every limit here was set
+after that second, so shortening it means proving all 58 again.
+
+### iPhone photos, `acceptance/heicFraming` (2026-12-24): 15 tests became 13
+
+33 faults, each against all 15 tests. One after the other on a quiet
+machine, the 15 took 130 seconds of test time and the 13 take 118.
+
+Every fault that broke something was noticed. One did not: a photo kept under a
+HEIC's name while its content stayed a JPEG opens as before. Keeping the real
+HEIC instead is noticed.
+
+| Kept | What it alone notices, or why it stays |
+|---|---|
+| An iPhone's HEIC, the first choice, framed and saved | nothing alone. It is what most iPhone owners do, and no other test has that state |
+| A HEIC Windows gives no type | the type not read from the name |
+| A framed HEIC today's limit refused | its framing lost; the HEIC kept instead of the JPEG made from it |
+| One HEIC: its wait and its cost | the wait not leaving on Cancel; a late answer opening the window; the choice declined and sent anyway |
+| A HEIC the browser can open, whose square then fails to save | converted when it need not be; the failure silent, sent anyway, or sent to be converted |
+| Sign-up: framed and saved | not framed there; set-up not going on; the photo not made theirs |
+| Sign-up: skipped during the wait | Skip dead while a photo is there |
+| Sign-up: skipped with nothing picked | nothing alone. It is the ordinary state of MNC-4 and takes four seconds |
+| It cannot be made ready | no Try again, or one that does nothing |
+| The sixth of the day | the limit's own words missing |
+| The check refuses a framed photo | the reason or the way on missing; the current picture lost |
+| JPEG, PNG, WebP and GIF | a GIF framed on Profile, a PNG sent unframed, a GIF sent unframed in sign-up |
+| The meme builder and the Overhype page | a HEIC refused there; a friend's photo listed |
+
+Two repeated another test, step for step. The faults each noticed were put in
+again, and the test named here notices them:
+
+| Removed | Where it is proved now | The same state? |
+|---|---|---|
+| Profile: the wait, cancelled | the start of "one HEIC", with every assertion it had | Yes: the first choice on a fresh Profile, its answer held. One upload is left that day, where the old test had all of them; neither the wait nor Cancel reads the upload count (`heicForFraming` counts on its own limit) |
+| A photo the browser can open is framed at once | the start of "a HEIC the browser can open", before the save that fails | Yes: a fresh Profile, nothing sent, nothing asked |
+
+No limit changed.
+
+### The canary, `acceptance/canary` (2026-12-24): unchanged
+
+5 faults. It notices the app not starting, the welcome screen failing, and the
+welcome screen not being the page's main part. It does not notice the Facts page
+behind the welcome screen failing or losing its main part: a visitor with no
+name does not reach it, and `a11yGuard` opens it.
 ### Moderation, `moderationKeyboard`, `moderationReading`, `moderationHumorNote`, `moderationTestRenders`, `bubbleSpeakers` (2026-12-24): 27 tests became 1
 
 88 faults across the page and its parts. 135 seconds of test time became 3.
