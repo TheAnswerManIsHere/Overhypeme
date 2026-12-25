@@ -2,15 +2,15 @@
  * @purpose The page both making pages are drawn on, the meme builder and the Overhype page (docs/plans/PLAN_MAKING_PAGES.md, PI-3 to PI-8): an ordinary page outside the site's `Layout`, whose one scroll is the document's own. Locked in view are the top row (the Hypium balance, Help, Report a Bug and X), the meme's preview, and the make button with its one line; everything else scrolls between them. The locked parts are sticky, so each takes real room in the page, and their measured heights are the document's scroll padding (index.css, "The making pages"), so whatever is scrolled or tabbed to lands clear of them. Over the button a fade and an arrow show while there is more below.
  * @subsystem studio
  */
-import { useEffect, useId, useRef, useState, type ReactNode } from "react";
-import { ChevronDown, HelpCircle, X } from "lucide-react";
+import { useEffect, useId, useRef, type ReactNode } from "react";
+import { HelpCircle, X } from "lucide-react";
 import { useLocation } from "wouter";
 import { PausedWhenReadOnly } from "@/components/PausedWhenReadOnly";
 import { ReportBugButton } from "@/components/feedback/ReportBugButton";
 import { useMemberHelp } from "@/components/help/MemberHelpContext";
 import { memberHelpPageFor } from "@/components/help/memberHelpMap";
 import { CreditsChip } from "@/components/layout/CreditsChip";
-import { edgesOf } from "@/components/ui/Scroller";
+import { MoreBelow } from "@/components/ui/MoreBelow";
 import { useHeightVar } from "@/hooks/use-height-var";
 import { cn } from "@/lib/utils";
 
@@ -87,36 +87,12 @@ export function MakingShell({ title, closeLabel, onClose, signedIn, testId, clos
 
       {foot && (
         <div ref={button} className={cn("sticky bottom-0 z-20 bg-[#111] px-4 pb-[max(env(safe-area-inset-bottom),12px)] pt-2", column)} data-testid="making-foot">
-          <MoreBelow />
+          {/* Above a notice too, where one sits over the button. */}
+          <MoreBelow className="absolute inset-x-0 bottom-[calc(100%+var(--floor-notices-h,0px))] from-[#111]" />
           <div className={cn("mx-auto", preview ? "max-w-md" : "max-w-2xl")}>{foot}</div>
         </div>
       )}
     </main>
-  );
-}
-
-/** The page's own version of the scrolling areas' cue (`Scroller`), over the locked button. */
-function MoreBelow() {
-  const [more, setMore] = useState(false);
-  useEffect(() => {
-    const measure = () => setMore(edgesOf(document.documentElement, "y").bottom);
-    measure();
-    window.addEventListener("scroll", measure, { passive: true });
-    window.addEventListener("resize", measure);
-    const sizes = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(measure);
-    sizes?.observe(document.body);
-    return () => { window.removeEventListener("scroll", measure); window.removeEventListener("resize", measure); sizes?.disconnect(); };
-  }, []);
-  if (!more) return null;
-  return (
-    <span
-      aria-hidden="true"
-      data-scroll-cue="bottom"
-      // Above a notice too, where one sits over the button.
-      className="pointer-events-none absolute inset-x-0 bottom-[calc(100%+var(--floor-notices-h,0px))] flex h-12 items-end justify-center bg-gradient-to-t from-[#111] to-transparent"
-    >
-      <ChevronDown className="h-6 w-6 drop-shadow-[0_0_3px_#111]" strokeWidth={2.5} />
-    </span>
   );
 }
 
