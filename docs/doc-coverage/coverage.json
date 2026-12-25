@@ -2044,19 +2044,19 @@
     "manual/5-visual-pipeline.md#_intro": {
       "none": "Orientation and cross-references; no behaviour claim beyond the pointer to retired features."
     },
-    "manual/6-meme-and-video-studio.md#Boundaries & known limitations": {
+    "manual/6-overhype-studio.md#Boundaries & known limitations": {
       "covers": [
         "artifacts/api-server/src/lib/createOverhypeRecord.ts#createOverhypeRecord",
         "artifacts/overhype-me/src/components/overhype-builder/wizard/step2-image/Step2Image.tsx"
       ]
     },
-    "manual/6-meme-and-video-studio.md#Going deeper": {
+    "manual/6-overhype-studio.md#Going deeper": {
       "none": "Links to other documents only."
     },
-    "manual/6-meme-and-video-studio.md#How it works": {
+    "manual/6-overhype-studio.md#How it works": {
       "none": "Heading only; the text sits under the three ### parts."
     },
-    "manual/6-meme-and-video-studio.md#How it works > Building a background": {
+    "manual/6-overhype-studio.md#How it works > Building a background": {
       "covers": [
         "artifacts/overhype-me/src/lib/image-types.ts",
         "artifacts/overhype-me/src/lib/image-upload.ts#preProcessImageFile",
@@ -2070,7 +2070,7 @@
         "artifacts/overhype-me/src/pages/FactDetail.tsx"
       ]
     },
-    "manual/6-meme-and-video-studio.md#How it works > What actually gets saved": {
+    "manual/6-overhype-studio.md#How it works > What actually gets saved": {
       "covers": [
         "artifacts/api-server/src/lib/createOverhypeRecord.ts#createOverhypeRecord",
         "artifacts/api-server/src/lib/createOverhypeRecord.ts#resolveOverhypeDecisions",
@@ -2080,7 +2080,7 @@
         "artifacts/api-server/src/routes/overhypes.ts#GET /overhypes/:slug/image"
       ]
     },
-    "manual/6-meme-and-video-studio.md#How it works > Where your media lives": {
+    "manual/6-overhype-studio.md#How it works > Where your media lives": {
       "covers": [
         "artifacts/api-server/src/routes/storage.ts#POST /storage/upload-overhype",
         "artifacts/api-server/src/lib/storageKeys.ts#overhypeKey",
@@ -2088,21 +2088,21 @@
         "artifacts/api-server/src/lib/overhypeBake.ts#storeOverhypeFile"
       ]
     },
-    "manual/6-meme-and-video-studio.md#What it does": {
+    "manual/6-overhype-studio.md#What it does": {
       "covers": [
         "artifacts/overhype-me/src/components/overhype-builder/wizard/OverhypeBuilderWizard.tsx#OverhypeBuilderWizard",
         "artifacts/api-server/src/lib/createOverhypeRecord.ts#createOverhypeRecord",
         "artifacts/api-server/src/lib/overhypeBake.ts#renderOverhypeRecipe"
       ]
     },
-    "manual/6-meme-and-video-studio.md#Why it works this way": {
+    "manual/6-overhype-studio.md#Why it works this way": {
       "covers": [
         "artifacts/api-server/src/lib/createOverhypeRecord.ts#createOverhypeRecord",
         "artifacts/api-server/src/lib/overhypeBake.ts#renderOverhypeRecipe",
         "artifacts/api-server/src/routes/overhypes.ts#GET /overhypes/:slug/image"
       ]
     },
-    "manual/6-meme-and-video-studio.md#_intro": {
+    "manual/6-overhype-studio.md#_intro": {
       "none": "Orientation and cross-references."
     },
     "manual/7-public-site-and-sharing.md#Boundaries & known limitations": {
@@ -2161,7 +2161,7 @@
         "artifacts/overhype-me/src/pages/Home.tsx#PickedTags"
       ]
     },
-    "manual/7-public-site-and-sharing.md#How it works > Sharing a meme makes a rich preview everywhere else": {
+    "manual/7-public-site-and-sharing.md#How it works > Sharing an Overhype makes a rich preview everywhere else": {
       "covers": [
         "artifacts/api-server/src/routes/og.ts#GET /og/o/:slug",
         "artifacts/api-server/src/routes/og.ts#GET /og/i/:slug",

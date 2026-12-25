@@ -6,14 +6,14 @@
 >
 > Deep spec: [`public-site-and-sharing.md`](../ai-context/public-site-and-sharing.md).
 > Related: [`2-content-lifecycle.md`](./2-content-lifecycle.md)
-> (where [hashtags](../ai-context/glossary.md#hashtags) come from), [`6-meme-and-video-studio.md`](./6-meme-and-video-studio.md)
-> (where a shareable [meme](../ai-context/glossary.md#meme) comes from).
+> (where [hashtags](../ai-context/glossary.md#hashtags) come from), [`6-overhype-studio.md`](./6-overhype-studio.md)
+> (where a shareable [Overhype](../ai-context/glossary.md#overhype) comes from).
 
 ## What it does
 
 Once a fact exists, these are the surfaces that let anyone actually find
 it, read it personalized to them, rank it against others, and pass it
-along. Browsing, searching, and sharing a *fact*, a meme or an AI Image all
+along. Browsing, searching, and sharing a *fact*, an Overhype or an AI Image all
 work without an account (only a signed-in share is recorded). Saving
 anything to your own library requires being signed in.
 
@@ -40,9 +40,9 @@ tab ends in a "Load more" button rather than scrolling on forever.
 
 Typing into search looks for those words in facts and their hashtags — a
 straightforward text match, not a smarter relevance search — and also finds
-creators, hashtags, memes and AI Images, with the results grouped by type.
+creators, hashtags, Overhypes and AI Images, with the results grouped by type.
 Facts where every word you typed starts a word come first, then the
-better-rated ones; memes and AI Images come back newest-first. A search of
+better-rated ones; Overhypes and AI Images come back newest-first. A search of
 only hashtags (with a `#`) takes you to the Facts page filtered by those
 tags instead, and that filter is how hashtag browsing actually happens day
 to day: a hashtag pill on a [fact card](../ai-context/glossary.md#fact-card) filters the Facts page by
@@ -60,44 +60,44 @@ fact leaderboard.
 ### Your library, and your public creator page
 
 Every member has a public creator page at their handle (`/@handle`): their
-name, how long they've been a member, and what they've made public — memes,
+name, how long they've been a member, and what they've made public — Overhypes,
 AI Images and approved facts — newest first. Nothing private is listed
 there. The fuller view of one person's activity exists only for your own
 account, as your private library: the facts you've submitted or liked,
-the memes and images you've made, and your search history, visible only
+the Overhypes and images you've made, and your search history, visible only
 to you, when you're signed in. Your account settings (name, sign-in
 method, membership) live on a separate page from that library.
 
-### Sharing a meme makes a rich preview everywhere else
+### Sharing an Overhype makes a rich preview everywhere else
 
-When you share a *public* meme's link — dropping it into a text, a social
+When you share a *public* Overhype's link — dropping it into a text, a social
 post, a chat app — the app on the other end shows a real preview: the
-meme's own image (a copy of it at the size previews use), a title, a
+Overhype's own image (a copy of it at the size previews use), a title, a
 description, not just a bare link. A private
-meme's link doesn't get that treatment for anyone who can't already see
-it — the preview machinery respects the same privacy rule the meme itself
+Overhype's link doesn't get that treatment for anyone who can't already see
+it — the preview machinery respects the same privacy rule the Overhype itself
 does, rather than leaking a look at something private through the
 preview. AI Images, facts and creator pages get a rich preview too (a fact
 link that names a friend shows the fact written for them); a link to a
 search or to the home page itself doesn't produce one.
 
 What Share offers depends on what you're holding. A phone or tablet
-starts with its own list of apps: send the link, or, for a meme or an
-Overhype, share the picture itself. A computer starts with copying the
+starts with its own list of apps: send the link, or, for an Overhype or an
+AI Image, share the picture itself. A computer starts with copying the
 link, then a button for each platform, and offers the picture as a
 download, to anyone looking at it. Both can send an invite by email,
 which links the friend to what you shared on
-Overhype.me's own address (see Boundaries below). A private meme or
-Overhype can't be shared at all until you
-make it public. Sharing a meme is deliberately different
-from sharing a fact: a meme is a finished, already-rendered thing you're
+Overhype.me's own address (see Boundaries below). A private Overhype or
+AI Image can't be shared at all until you
+make it public. Sharing an Overhype is deliberately different
+from sharing a fact: an Overhype is a finished, already-rendered thing you're
 passing along as-is, while sharing a *fact* rewrites the link so the
 person who opens it sees it personalized with the name you typed for
 them.
 
 ### Counting the friends who open a share
 
-Every link Overhype.me hands out for sharing — a fact, a meme, an
+Every link Overhype.me hands out for sharing — a fact, an Overhype, an
 [AI Image](../ai-context/glossary.md#ai-image), an emailed invite, copied or sent through a
 platform's share button — carries one small marker that says only "this
 link was shared". When a page loads with that marker, it tells the server
@@ -113,7 +113,7 @@ never counts, because previews don't run the page's script.
 
 ### Merch
 
-There is none. Ordering a meme on a shirt or mug through Zazzle was deleted
+There is none. Ordering an Overhype on a shirt or mug through Zazzle was deleted
 in launch Phase 4 (ledger: [`docs/retired/README.md`](../retired/README.md)).
 
 ## Why it works this way
@@ -128,7 +128,7 @@ in launch Phase 4 (ledger: [`docs/retired/README.md`](../retired/README.md)).
   every list. That is the settled design
   (`docs/plans/PLAN_SEARCH_AND_FILTER.md`), which leaves typo-tolerant
   matching and a search index for later, when the catalogue grows.
-- **A meme is treated as a finished object when you share it, and a fact
+- **An Overhype is treated as a finished object when you share it, and a fact
   is treated as something to hand to a specific person.** Those are
   genuinely different sharing intents — "look at this exact thing" versus
   "this one's about you now" — so they get separate share flows instead of
@@ -152,18 +152,18 @@ in launch Phase 4 (ledger: [`docs/retired/README.md`](../retired/README.md)).
   before launch (the record is in [`docs/retired/`](../retired/README.md)).
 - **"Send by email" sends a link on Overhype.me's own address.** Until
   2026-11-21 every email invite failed because of placeholder settings
-  (#374). Now the email always points at the home page, a fact, a meme or an
+  (#374). Now the email always points at the home page, a fact, an Overhype or an
   AI Image, on the site's own address, whatever page address the sender's
   browser was on; a link to the home page or a fact is personalised with the
   friend's name.
 - **A creator page lists only what its member has made public** — public
-  memes, Overhypes and approved facts. An AI picture that has been made into
+  Overhypes, AI Images and approved facts. An AI picture that has been made into
   a finished Overhype leaves this page, its counts and search for good, since
   the finished one stands for it; its own link still opens. Everything else,
   private items included, is visible only to its maker, in their own library.
-- **[Rich link previews](../ai-context/glossary.md#rich-preview) exist only for memes, AI Images, facts and creator pages.**
+- **[Rich link previews](../ai-context/glossary.md#rich-preview) exist only for Overhypes, AI Images, facts and creator pages.**
   Sharing a search result or the home page itself doesn't produce a preview
-  image/description the way sharing a meme does.
+  image/description the way sharing an Overhype does.
 - **"Friend links opened" is approximate, and has no history before it began.** One
   friend opening a link in two browsers counts twice; a shared link opened
   with the marker stripped off (pasted by hand without it) counts never; and
@@ -171,11 +171,11 @@ in launch Phase 4 (ledger: [`docs/retired/README.md`](../retired/README.md)).
   public counting endpoint is rate-limited per address, so abuse can only
   inflate one internal number (the limit is in
   `artifacts/api-server/src/routes/share.ts`).
-- **A private meme's own page says it is private; nothing else does.**
+- **A private Overhype's own page says it is private; nothing else does.**
   Someone who can't see it gets "This Overhype Is Private" on its page (with a
   Sign in button if they're signed out, in case it's theirs). Its image,
   rich preview, share copy and [heart](../ai-context/glossary.md#heart)
-  answer as if the meme didn't exist; hearting was closed on 2026-11-21
+  answer as if the Overhype didn't exist; hearting was closed on 2026-11-21
   (#375).
 
 ## Going deeper
@@ -184,13 +184,13 @@ in launch Phase 4 (ledger: [`docs/retired/README.md`](../retired/README.md)).
   — the exact routes, ranking logic, the OG-card pipeline, and the
   specific share/tracking endpoints.
 - Related: [`2-content-lifecycle.md`](./2-content-lifecycle.md)
-  (where a fact's hashtags come from), [`6-meme-and-video-studio.md`](./6-meme-and-video-studio.md)
-  (how a shareable meme gets made in the first place).
+  (where a fact's hashtags come from), [`6-overhype-studio.md`](./6-overhype-studio.md)
+  (how a shareable Overhype gets made in the first place).
 - Rationale: the public-site and sharing entries in
   [`decisions.md`](../ai-context/decisions.md).
 
 **Next:** chapter 8 — [`8-community-and-engagement.md`](./8-community-and-engagement.md),
-ratings, comments, comment hearts, meme hearts, and the
+ratings, comments, comment hearts, Overhype hearts, and the
 [activity feed](../ai-context/glossary.md#activity-feed).
 
 *Verified against `d7a6847` (2026-08-09) · claim inventory in PR #373. The

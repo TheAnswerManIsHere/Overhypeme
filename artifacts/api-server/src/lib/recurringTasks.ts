@@ -143,7 +143,7 @@ export const RECURRING_TASKS = [
   },
   {
     id: "overhype_enlargement_pass",
-    label: "Larger memes (a redraw that will not finish ends; every maxed source's memes get their larger file)",
+    label: "Larger Overhypes (a redraw that will not finish ends; every maxed source's Overhypes get their larger file)",
     site: "index.ts",
     cadenceMs: () => MINUTE,
     firstRunMs: MINUTE,
@@ -463,7 +463,7 @@ export const TIMER_SITES: readonly TimerSite[] = [
     calls: 2,
     kind: "not-recurring",
     note:
-      "The meme-bake backfill (once per boot) and the fatal-exit safety timer. Every recurring task scheduled here runs on lib/taskScheduler.ts.",
+      "The Overhype-bake backfill (once per boot) and the fatal-exit safety timer. Every recurring task scheduled here runs on lib/taskScheduler.ts.",
   },
   {
     file: "lib/taskScheduler.ts",

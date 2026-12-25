@@ -11,10 +11,10 @@
 ## What it does
 
 Overhype.me needs to know who you are any time an action is tied to a
-person rather than just a page — submitting a fact, saving a meme, rating
+person rather than just a page — submitting a fact, saving an Overhype, rating
 or commenting, and paying for a membership all require being signed in.
-Nothing else does: browsing, personalizing what you see, and sharing a
-meme all work without an account.
+Nothing else does: browsing, personalizing what you see, and sharing an
+Overhype all work without an account.
 
 Since launch Phase 5, an account is a **verified, consenting, age-known
 identity that can leave cleanly**: it has confirmed its email, told us its
@@ -59,7 +59,7 @@ which works for an account that has no password yet.
 Every link to the login page carries the page you were on, so signing in
 takes you back there (David, 2026-11-21): the Sign In button in the top bar,
 the prompts to comment, rate or heart, the pricing page, the activity feed,
-the shared-meme page and "sign in to keep" an account scheduled for
+the shared-Overhype page and "sign in to keep" an account scheduled for
 deletion. A new Google or Apple account carries it through set-up too, and
 so does a new account made with an email and password: the page is saved
 with the account when you sign up, so the confirmation link brings you back
@@ -189,7 +189,7 @@ later one is checked again. In the admin Email Queue, a held-back email reads
 *"Skipped — recipient suspended"*.
 
 Suspension blocks the **person**, not the catalogue: the account's facts,
-memes and comments stay live, and its membership billing is left alone. An
+Overhypes and comments stay live, and its membership billing is left alone. An
 admin can lift it at any time, and the account carries on as before; a
 reset link requested before the suspension still works afterwards, if it
 hasn't expired. An admin
@@ -203,7 +203,7 @@ account…"). Because it should be hard to do by accident, it asks for your
 password first — or, for an account that only signs in with Google or
 Apple, a sign-in made just now. Then:
 
-- **You're signed out everywhere at once, and your memes, photos and
+- **You're signed out everywhere at once, and your Overhypes, photos and
   AI Images are hidden at once** — though someone who already loaded
   one may still see it for a short while. Your facts and comments stay
   readable meanwhile (what happens to them at the end is below). Cancelling
@@ -214,7 +214,7 @@ Apple, a sign-in made just now. Then:
   one screen with a **"Keep my account"** button; pressing it brings your
   account and content back. Anything you deleted by hand before then stays
   deleted.
-- **When the cooling-off ends, the account is deleted.** Your photos, memes
+- **When the cooling-off ends, the account is deleted.** Your photos, Overhypes
   and AI Images are removed from Overhype.me (kept for a short while
   in a backup, as every deleted photo is). Your account goes too. What you gave
   the community stays, without your name: **facts persist forever**,
@@ -241,7 +241,7 @@ though not who it was tied to.
 ### Deleting things from your Library
 
 Separately from deleting your whole account: anything you delete from your **Library**
-— an upload, an AI Image, a meme — moves to **Recently
+— an upload, an AI Image, an Overhype — moves to **Recently
 deleted** for a month or so and comes back with one click. After that it is
 removed. While it waits there, only you can see it on the site, though
 someone who already loaded it may still see their copy for a short while.
@@ -320,7 +320,7 @@ How each limit is set is in
 - **Leaving cleanly respects the community and the person.** What someone
   gave others — a fact, a comment, a vote — stays when they leave, without
   their name, as on Reddit and Stack Overflow. Their own things — photos,
-  memes, AI Images — go. An admin removing an abusive account is the
+  Overhypes, AI Images — go. An admin removing an abusive account is the
   exception, so it takes the contributions too (David, 2026-11-02).
 - **A deletion is hard to do by accident and easy to undo for a while.**
   Asking for the password (or a fresh sign-in) stops a borrowed device or a
@@ -336,7 +336,7 @@ How each limit is set is in
 
 ## Boundaries & known limitations
 
-- **Adult content isn't on.** The data model can mark facts, memes and
+- **Adult content isn't on.** The data model can mark facts, Overhypes and
   images as adult, and record an adult verification, but nothing uses
   either yet. The old opt-in for NSFW images is withdrawn, so a photo the
   classifier flags is refused for everyone.

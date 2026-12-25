@@ -1274,7 +1274,7 @@
     {
       "doc": "help/ai-images.md",
       "section": "How do I wear an outfit?",
-      "text": "Done",
+      "text": "Show outfits",
       "kind": "name",
       "screen": "/facts/:id/overhype",
       "render": "artifacts/overhype-me/src/components/ai-picture/outfits/OutfitPicker.tsx",
@@ -3011,7 +3011,7 @@
     {
       "doc": "manual/11-admin-console.md",
       "section": "Boundaries & known limitations",
-      "text": "There's no dedicated screen for browsing or managing every meme the way there is for facts.",
+      "text": "There's no dedicated screen for browsing or managing every Overhype the way there is for facts.",
       "kind": "not-a-name",
       "reason": "emphasis"
     },
@@ -4149,30 +4149,30 @@
       "reason": "emphasis"
     },
     {
-      "doc": "manual/6-meme-and-video-studio.md",
+      "doc": "manual/6-overhype-studio.md",
       "section": "How it works",
       "text": "recipe",
       "kind": "not-a-name",
       "reason": "term"
     },
     {
-      "doc": "manual/6-meme-and-video-studio.md",
+      "doc": "manual/6-overhype-studio.md",
       "section": "Why it works this way",
-      "text": "Storing the finished picture at save keeps a meme as it was made.",
+      "text": "Storing the finished picture at save keeps an Overhype as it was made.",
       "kind": "not-a-name",
       "reason": "emphasis"
     },
     {
-      "doc": "manual/6-meme-and-video-studio.md",
+      "doc": "manual/6-overhype-studio.md",
       "section": "Why it works this way",
-      "text": "Making a meme is free for everyone signed in.",
+      "text": "Making an Overhype is free for everyone signed in.",
       "kind": "not-a-name",
       "reason": "emphasis"
     },
     {
-      "doc": "manual/6-meme-and-video-studio.md",
+      "doc": "manual/6-overhype-studio.md",
       "section": "Boundaries & known limitations",
-      "text": "Uploading your own photo to build a meme isn't paywalled, on purpose.",
+      "text": "Uploading your own photo to build an Overhype isn't paywalled, on purpose.",
       "kind": "not-a-name",
       "reason": "emphasis"
     },
@@ -4200,7 +4200,7 @@
     {
       "doc": "manual/7-public-site-and-sharing.md",
       "section": "Why it works this way",
-      "text": "A meme is treated as a finished object when you share it, and a fact is treated as something to hand to a specific person.",
+      "text": "An Overhype is treated as a finished object when you share it, and a fact is treated as something to hand to a specific person.",
       "kind": "not-a-name",
       "reason": "emphasis"
     },
@@ -4242,7 +4242,7 @@
     {
       "doc": "manual/7-public-site-and-sharing.md",
       "section": "Boundaries & known limitations",
-      "text": "Rich link previews exist only for memes, AI Images, facts and creator pages.",
+      "text": "Rich link previews exist only for Overhypes, AI Images, facts and creator pages.",
       "kind": "not-a-name",
       "reason": "emphasis"
     },
@@ -4256,7 +4256,7 @@
     {
       "doc": "manual/7-public-site-and-sharing.md",
       "section": "Boundaries & known limitations",
-      "text": "A private meme's own page says it is private; nothing else does.",
+      "text": "A private Overhype's own page says it is private; nothing else does.",
       "kind": "not-a-name",
       "reason": "emphasis"
     },
@@ -4301,7 +4301,7 @@
     {
       "doc": "manual/8-community-and-engagement.md",
       "section": "Why it works this way",
-      "text": "Hearting a meme and hearting a comment share one mechanism because they're the same underlying act",
+      "text": "Hearting an Overhype and hearting a comment share one mechanism because they're the same underlying act",
       "kind": "not-a-name",
       "reason": "emphasis"
     },
@@ -4430,7 +4430,7 @@
     {
       "doc": "manual/9-accounts-and-auth.md",
       "section": "How it works",
-      "text": "You're signed out everywhere at once, and your memes, photos and AI Images are hidden at once",
+      "text": "You're signed out everywhere at once, and your Overhypes, photos and AI Images are hidden at once",
       "kind": "not-a-name",
       "reason": "emphasis"
     },

@@ -1,7 +1,7 @@
 # Chapter 8 · Community and Engagement
 
 > How people react to what's on Overhype.me — [rating](../ai-context/glossary.md#rating) a fact, [hearting](../ai-context/glossary.md#heart) a
-> [meme](../ai-context/glossary.md#meme) or a comment, leaving a comment of your own — and how you find out
+> [Overhype](../ai-context/glossary.md#overhype) or a comment, leaving a comment of your own — and how you find out
 > what happened to the things you submitted.
 >
 > Deep spec: [`community-and-engagement.md`](../ai-context/community-and-engagement.md).
@@ -13,7 +13,7 @@
 ## What it does
 
 Once a fact exists, this is how people respond to it: reacting to it
-(which is how a fact is rated), leaving a comment, and reacting to a meme,
+(which is how a fact is rated), leaving a comment, and reacting to an Overhype,
 an AI Image or a comment someone else made. It's also where you find out what happened to your own submitted
 facts and comments — approved or rejected — through a
 personal [activity feed](../ai-context/glossary.md#activity-feed).
@@ -46,7 +46,7 @@ own, for everyone; that can't be undone.
 ### Hearting something
 
 A heart is one of those same reactions. The one reaction row — the five
-counted reactions and 👎 — sits under facts, memes, AI Images and comments
+counted reactions and 👎 — sits under facts, Overhypes, AI Images and comments
 alike, just pointed at different things, and one mechanism handles them
 all. Tap a reaction to turn it on, tap it again to turn it off.
 
@@ -55,10 +55,10 @@ all. Tap a reaction to turn it on, tap it again to turn it off.
 Signed-in users have a personal activity feed of the outcomes of what
 they sent and of what happened to them or their content (launch Phase 17,
 plan 1, increment 6): a fact or comment approved or rejected, a report
-received and then decided, reactions on their fact, meme or AI Image
+received and then decided, reactions on their fact, Overhype or AI Image
 (grouped per item per day, counting people, never naming them), a comment
-on their fact, a public meme made from their fact, their public fact,
-meme or AI Image hidden while a report is reviewed, removed, or back on the
+on their fact, a public Overhype made from their fact, their public fact,
+Overhype or AI Image hidden while a report is reviewed, removed, or back on the
 site, and an AI Image's fact taken off the site and put back. Nobody is
 told anything about a picture or fact while it is caught up in a
 child-safety matter, including the owners of AI Images made from such a
@@ -82,7 +82,7 @@ next-page/previous-page navigation.
   — but it's still text anyone can write and everyone can read, so a new
   member's comments get a person's eyes on them before they're public, and
   a trusted member's are screened first.
-- **Hearting a meme and hearting a comment share one mechanism because
+- **Hearting an Overhype and hearting a comment share one mechanism because
   they're the same underlying act** — approving of something with a
   single tap — aimed at two different kinds of content. Building that
   once and reusing it means an improvement to how hearting works applies

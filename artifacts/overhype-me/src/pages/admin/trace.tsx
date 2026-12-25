@@ -131,10 +131,10 @@ const KIND_LABEL: Record<string, string> = {
   comparison_cell: "Engine comparison picture",
   workbench: "Engine workbench test",
   upload: "Member upload",
-  overhype_bake: "Saved meme",
-  overhype_live: "Meme (rendered live)",
-  preview: "Meme preview",
-  download: "Meme download",
+  overhype_bake: "Saved Overhype",
+  overhype_live: "Overhype (rendered live)",
+  preview: "Overhype preview",
+  download: "Overhype download",
 };
 
 const PRODUCER_LABEL: Record<string, string> = {
@@ -270,9 +270,9 @@ function RecordCard({ t }: { t: TracedRecord }) {
           {r.engineId && <Row label="Engine"><span className="font-mono">{r.engineId}</span></Row>}
           {r.factId != null && <Row label="Fact"><Link href={`/facts/${r.factId}`} className="underline">fact {r.factId}</Link></Row>}
           {r.overhypeSlug && (
-            <Row label="Meme">
+            <Row label="Overhype">
               <Link href={`/o/${r.overhypeSlug}`} className="underline font-mono">{r.overhypeSlug}</Link>
-              {t.stillExists.overhype === false && <span className="text-amber-600 dark:text-amber-400 font-semibold"> · meme since deleted</span>}
+              {t.stillExists.overhype === false && <span className="text-amber-600 dark:text-amber-400 font-semibold"> · Overhype since deleted</span>}
             </Row>
           )}
           {r.attemptId != null && <Row label="Render attempt">{r.attemptId}</Row>}
@@ -431,7 +431,7 @@ export default function AdminTrace() {
     <AdminLayout title="Trace an image">
       <div className="max-w-5xl space-y-4">
         <p className="text-sm text-muted-foreground">
-          Paste a record id, a meme link or an image link — or give the picture itself — to see how it was made.
+          Paste a record id, an Overhype link or an image link — or give the picture itself — to see how it was made.
         </p>
         <form onSubmit={onSubmit} onPaste={onPaste} className="flex gap-2">
           <div className="flex-1">

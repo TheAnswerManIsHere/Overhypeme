@@ -104,7 +104,7 @@ has to guess whether [background work](../ai-context/glossary.md#background-work
 
 An admin can deactivate a live fact ([Active](../ai-context/glossary.md#active) → not) at any time from its
 sheet on the [Facts](../ai-context/glossary.md#facts-editor) screen — that always works, immediately, and keeps
-members' memes, pictures and comments. **Reactivate** puts it back on the
+members' Overhypes, pictures and comments. **Reactivate** puts it back on the
 site, but only if its published gags still meet the same go-live rule
 publication checks: every offered gag has its approved male example. If they
 don't, it is refused with what is missing. A fact is never sent back through
@@ -143,7 +143,7 @@ asking a completely different question: **is this content illegal?**
 ### What it does
 
 Images entering the product — a photo someone uploads to put their face
-in a meme, and imagery the AI generates — are checked by automated
+in an Overhype, and imagery the AI generates — are checked by automated
 safety controls before they can become anything a user saves or shares.
 
 **Those controls are not all the same thing, and the difference is worth
@@ -166,7 +166,7 @@ Refused content is, where it happens, **[quarantined](../ai-context/glossary.md#
 than "hidden": preserved as evidence in storage the ordinary serve routes
 have no path to — no admin viewer, no share link. That is not the same as a
 proven absolute access-control guarantee against every code path; see the
-glossary entry. The upload itself simply fails; no meme is ever created from
+glossary entry. The upload itself simply fails; no Overhype is ever created from
 it.
 
 **Preservation isn't currently universal, though.** Some refusal paths

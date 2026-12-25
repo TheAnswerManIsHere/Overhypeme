@@ -18,7 +18,7 @@ export interface SomeoneElseAbuseView {
   lastRestored: null | { at: string; by: string | null; reason: string | null };
 }
 
-const KIND: Record<string, string> = { ai_image: "an AI Image", overhype: "a meme" };
+const KIND: Record<string, string> = { ai_image: "an AI Image", overhype: "an Overhype" };
 
 async function readView(memberId: string, signal?: AbortSignal): Promise<SomeoneElseAbuseView> {
   const r = await fetch(`/api/admin/users/${encodeURIComponent(memberId)}/someone-else`, { credentials: "include", signal });

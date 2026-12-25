@@ -321,7 +321,7 @@ function ReadOnlyPanel({ state, onChanged, reread }: { state: ReadOnlyState | un
     <div className="space-y-2 text-sm" data-testid="read-only-panel">
       <div className="flex flex-wrap items-center gap-3">
         <span className={on ? "font-semibold text-destructive" : "font-semibold text-green-700"} data-testid="read-only-state">
-          {on ? "On: new accounts, submissions, memes, comments and purchases are paused" : "Off: the site is open for changes"}
+          {on ? "On: new accounts, submissions, Overhypes, comments and purchases are paused" : "Off: the site is open for changes"}
         </span>
         <Button size="sm" variant={on ? "primary" : "danger"} disabled={saving} onClick={() => void save(!on)} data-testid="read-only-toggle">
           {saving ? <Loader2 className="mr-1 h-3 w-3 animate-spin" /> : null}

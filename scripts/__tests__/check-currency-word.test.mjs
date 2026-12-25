@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
-import { scanSource, scanProse, scanTree, isExcluded, ALLOWLIST } from "../check-currency-word.mjs";
+import { scanSource, scanProse, scanHtml, scanLabels, scanTree, isExcluded, ALLOWLIST, CURRENCY, FINISHED_THING, MODEL_TEXT } from "../check-currency-word.mjs";
 
 const MEMBER = "artifacts/overhype-me/src/pages/Example.tsx";
 const SERVER = "artifacts/api-server/src/lib/example.ts";
@@ -64,4 +64,54 @@ test("generated output and test fixtures are outside it", () => {
 
 test("the repository passes", () => {
   assert.deepEqual(scanTree(), []);
+});
+
+// ── The second word: the finished thing is an Overhype ──────────────────
+
+const meme = (src, file = MEMBER) => [...new Set(scanSource(file, src, FINISHED_THING).map((v) => v.line))];
+
+test("\"meme\" is refused in every shape a person reads", () => {
+  for (const src of [
+    'const a = "Make a meme";',
+    "const x = <h1>My Memes</h1>;",
+    'const x = <Tip label="Your memes" />;',
+    "const a = `${n} meme${n === 1 ? \"\" : \"s\"}`;", // a plural built round a substitution
+    'const w = n === 1 ? "meme" : "memes";',
+    'const NOUN = { overhype: "meme", ai_image: "AI Image" };', // a map of nouns
+    'const KIND = { overhype: "Meme" };',
+    "const a = \"This meme's page\";",
+    "const x = <b>Meme's</b>;",
+    'const a = "The only meme-facing screen";', // hyphenated prose
+    "const a = `The ${kind} meme-maker`;",
+    'res.status(404).json({ error: "No live or restorable meme with that link" });',
+  ]) assert.deepEqual(meme(src), [1], src);
+});
+
+test("a name, a comment, a log, a module path and a person's own words are outside it", () => {
+  for (const src of [
+    'const t = <div data-testid="meme-builder" />;', "const a = `/m/meme-${slug}.jpg`;", "const a = `memes/${slug}.jpg`;",
+    "// a meme\nconst x = 1;", 'import x from "../memes";', 'logger.info("meme baked");', "const f = <p>{fact.text}</p>;",
+  ]) assert.deepEqual(meme(src), [], src);
+});
+
+test("a model instruction is outside it, and where a file holds both, only its own words are", () => {
+  const vision = "artifacts/api-server/src/lib/sourceImageAnalysis/tier3AiVisionFallback.ts";
+  assert.deepEqual(meme('const a = "Classify the main visual subject of this image for meme protagonist routing.";', vision), []);
+  assert.deepEqual(meme('const a = "Your meme failed";', vision), [1]);
+  assert.ok(MODEL_TEXT.filter((m) => !m.words).every((m) => FINISHED_THING.skip.has(m.file)));
+});
+
+test("help, the Manual's index, plain HTML pages and the Features labels are read for it, code and comments left out", () => {
+  const prose = (raw) => scanProse("docs/manual/README.md", raw, FINISHED_THING).map((v) => v.line);
+  assert.deepEqual(prose("# Making memes\n\nA meme's page\n\nThe `memes` table\n\n[link](./6-meme-studio.md)"), [1, 3]);
+  const html = (raw) => scanHtml("x.html", raw, FINISHED_THING).map((v) => v.line);
+  assert.deepEqual(html("<!-- a meme\n meme -->\n<li>your pictures and memes</li>\n<li>memes</li>"), [3, 4]);
+  const labels = (raw) => scanLabels("0300_x.sql", raw, FINISHED_THING).map((v) => v.line);
+  assert.deepEqual(labels("-- a meme\nINSERT INTO feature_flags VALUES ('k', 'Private memes', 'It''s a meme');"), [2, 2]);
+  assert.deepEqual(labels("SELECT 'a meme';"), []);
+});
+
+test("the repository says Overhype", () => {
+  assert.deepEqual(scanTree(undefined, FINISHED_THING), []);
+  assert.notEqual(CURRENCY.word, FINISHED_THING.word);
 });
