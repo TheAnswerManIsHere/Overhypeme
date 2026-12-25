@@ -686,6 +686,37 @@ describe("OverhypeBuilderWizard", () => {
       expect(onComplete).not.toHaveBeenCalled();
     });
 
+    it("a save refused for its photo leaves alone the photo chosen since, which the next save uses", async () => {
+      uploads = [{ objectPath: "/objects/uploads/555.jpg", width: 1200, height: 800, isLowRes: false, fileSizeBytes: 1000, createdAt: "2026-01-01T00:00:00Z", transform: null, sourceObjectPath: null, factId: null, transformParamsHash: null, isProfile: false }];
+      const plain = fetch;
+      const sent: string[] = [];
+      let refuse = () => {};
+      vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
+        if (!url.endsWith("/api/overhypes") || init?.method !== "POST") return plain(url, init);
+        sent.push(String(init.body));
+        if (sent.length > 1) return plain(url, init);
+        await new Promise<void>((done) => { refuse = done; });
+        return new Response(JSON.stringify({ error: "friend_photo_closed", code: "friend_photo_closed" }), { status: 410 });
+      }));
+      window.history.replaceState(takingAlong("user-1", "fact-42", { source: { kind: "self-upload", image: { kind: "fresh", objectPath: "/objects/uploads/friend.jpg" } }, photoTab: "library", aspectRatio: "square", captionWho: "someone", friendName: "Sam", friendPronouns: "she/her" }), "", "/");
+      const { onComplete } = renderWizard({ viewerContext: VIEWER });
+      const make = () => screen.getByRole("button", { name: "Make my Overhype" }) as HTMLButtonElement;
+      await waitFor(() => expect(make().disabled).toBe(false), S2);
+      fireEvent.click(make());
+      await waitFor(() => expect(sent).toHaveLength(1), S2);
+      fireEvent.click(await waitFor(() => document.querySelector('img[src*="555.jpg"]')!.closest("button")!, S2));
+      await waitFor(() => expect(storedDraft().source).toMatchObject({ image: { objectPath: "/objects/uploads/555.jpg" } }), S2);
+      await act(async () => refuse());
+      await screen.findByText(/the photo you had before can't be used/, undefined, S2);
+      expect(storedDraft()).toMatchObject({ source: { image: { objectPath: "/objects/uploads/555.jpg" } }, friendName: "Sam" });
+      expect(storedDraft().sourceGone).toBeFalsy();
+      await waitFor(() => expect(make().disabled).toBe(false), S2);
+      fireEvent.click(make());
+      await waitFor(() => expect(onComplete).toHaveBeenCalledTimes(1), S2);
+      expect(sent[1]).toContain("555.jpg");
+      expect(sent[1]).not.toContain("friend.jpg");
+    });
+
     it("a made Overhype does not come back, and another unfinished on the same fact does", async () => {
       const other = keepDraft({ source: PHOTO, aspectRatio: "portrait" });
       window.sessionStorage.clear();
