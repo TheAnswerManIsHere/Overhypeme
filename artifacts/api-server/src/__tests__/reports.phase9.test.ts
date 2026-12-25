@@ -23,6 +23,7 @@ import factsRouter from "../routes/facts.js";
 import memesRouter from "../routes/memes.js";
 import reactionsRouter from "../routes/reactions.js";
 import { buildTestApp } from "./helpers/buildTestApp.js";
+import { waitForLockWaiters } from "./helpers/lockWaiters.js";
 import { photoBackgrounds, solidJpeg } from "./helpers/photoBackground.js";
 import { ObjectStorageService } from "../lib/objectStorage.js";
 import { postComment, deleteComment } from "../lib/comments/lifecycle.js";
@@ -201,10 +202,11 @@ describe("intake", () => {
     await runReportsUpkeep(at(23));
     assert.equal((await db.select().from(contentReportsTable).where(eq(contentReportsTable.id, r!.id)))[0]!.realertsSent, 0);
     await runReportsUpkeep(at(25));
-    await runReportsUpkeep(at(26));
+    assert.equal((await runReportsUpkeep(at(26))).realerted, 0, "not alerted again");
     assert.equal((await db.select().from(contentReportsTable).where(eq(contentReportsTable.id, r!.id)))[0]!.realertsSent, 1);
     await runReportsUpkeep(at(41));
     assert.equal((await db.select().from(contentReportsTable).where(eq(contentReportsTable.id, r!.id)))[0]!.realertsSent, 2);
+    assert.equal((await runReportsUpkeep(at(42))).realerted, 0, "nor after the second");
   });
 });
 
@@ -274,10 +276,22 @@ describe("comments and restrictions", () => {
     const hearter = await user();
     const commentId = await visibleComment(author);
     const { toggleReaction } = await import("../lib/reactions.js");
-    const results = await Promise.allSettled([toggleReaction(hearter, "comment", commentId, "love", true), deleteComment(commentId, { admin: true })]);
-    for (const r of results) {
-      if (r.status === "rejected") assert.doesNotMatch(String(r.reason), /deadlock/i, "no deadlock");
-    }
+    // A reaction row the deletion must also take: writing it before holding the comment is what could deadlock.
+    await toggleReaction(hearter, "comment", commentId, "laugh", true);
+    let racing!: Array<Promise<unknown>>;
+    await db.transaction(async (tx) => {
+      await tx.select({ id: commentsTable.id }).from(commentsTable).where(eq(commentsTable.id, commentId)).for("update");
+      const deletion = deleteComment(commentId, { admin: true });
+      racing = [deletion];
+      void deletion.catch(() => {});
+      await waitForLockWaiters(1);
+      const reaction = toggleReaction(hearter, "comment", commentId, "love", true);
+      racing.push(reaction);
+      void reaction.catch(() => {});
+      await waitForLockWaiters(2);
+    });
+    // A deadlock rejects one of them; its text sits in the driver error's cause.
+    assert.deepEqual((await Promise.allSettled(racing)).map((r) => (r.status === "rejected" ? String(r.reason?.cause ?? r.reason) : "done")), ["done", "done"]);
   });
 });
 
@@ -458,7 +472,15 @@ describe("round 1 corrections (Codex, PR #1517)", () => {
     const app = buildTestApp({ kind: "authenticated", userId: reporter }, express.Router().use(reportsRouter));
     await request(app).post("/api/reports").send({ kind: "meme", key: m.slug, category: "harassment" });
     const [r] = await db.select().from(contentReportsTable).where(and(eq(contentReportsTable.targetKind, "meme"), eq(contentReportsTable.targetKey, String(m.id))));
-    const results = await Promise.allSettled([upholdReport(r!.id, admin, "a"), dismissReport(r!.id, admin, "b")]);
+    // Both are held at the report's row, so both are under way before either decides.
+    let racing!: Array<Promise<unknown>>;
+    await db.transaction(async (tx) => {
+      await tx.select({ id: contentReportsTable.id }).from(contentReportsTable).where(eq(contentReportsTable.id, r!.id)).for("update");
+      racing = [upholdReport(r!.id, admin, "a"), dismissReport(r!.id, admin, "b")];
+      for (const p of racing) void p.catch(() => {});
+      await waitForLockWaiters(2);
+    });
+    const results = await Promise.allSettled(racing);
     assert.equal(results.filter((x) => x.status === "fulfilled").length, 1, "exactly one decision lands");
     const [after] = await db.select().from(contentReportsTable).where(eq(contentReportsTable.id, r!.id));
     assert.equal(await isRestricted("meme", m.id), after!.resolution === "upheld", "the item's state matches the recorded outcome");

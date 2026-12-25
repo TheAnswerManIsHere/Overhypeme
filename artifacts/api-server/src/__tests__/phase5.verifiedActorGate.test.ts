@@ -252,9 +252,10 @@ describe("an account that has not agreed to the current Terms can still stop pay
 
 describe("anonymous requests are untouched", () => {
   it("an unsafe route reaches its handler with no gate code", async () => {
-    const res = await request(createApp()).post("/api/auth/logout").send({});
-    assert.notEqual(res.body?.code, "EMAIL_VERIFICATION_REQUIRED");
-    assert.notEqual(res.body?.code, "ONBOARDING_REQUIRED");
+    // Not one of the gate's exceptions, so only being signed out lets it through to the handler's own 401.
+    const res = await request(createApp()).post("/api/memes").send({});
+    assert.equal(res.status, 401, JSON.stringify(res.body));
+    assert.ok(!Object.values(REFUSAL_CODE).includes(res.body?.code), JSON.stringify(res.body));
   });
 });
 

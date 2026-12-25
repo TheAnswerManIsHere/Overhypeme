@@ -76,6 +76,10 @@ describe("the settings cache", () => {
     assert.equal(await getConfigString(KEY, "x"), "21", "the older load was not stored");
   });
 
+  it("a setting with no row reads as the caller's default", async () => {
+    assert.equal(await getConfigString("no_such_setting", "the default"), "the default");
+  });
+
   it("a failed load is not cached: the next read queries again", async () => {
     bustConfigCache();
     const original = pool.query.bind(pool);

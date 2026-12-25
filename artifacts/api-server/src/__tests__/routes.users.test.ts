@@ -307,11 +307,13 @@ describe("PATCH /users/me — success", () => {
 
   it("treats whitespace-only firstName/lastName as null", async () => {
     const userId = await createTestUser();
+    await db.update(usersTable).set({ firstName: "Ada", lastName: "Lovelace" }).where(eq(usersTable.id, userId));
     const sid = await bearerForUser(userId);
-    await request(makeApp())
+    const res = await request(makeApp())
       .patch("/users/me")
       .set("authorization", `Bearer ${sid}`)
       .send({ firstName: "   ", lastName: "   " });
+    assert.equal(res.status, 200, JSON.stringify(res.body));
     const [row] = await db.select().from(usersTable).where(eq(usersTable.id, userId));
     assert.equal(row.firstName, null);
     assert.equal(row.lastName, null);

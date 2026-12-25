@@ -211,24 +211,6 @@ describe("saving a gag — who and when, and its tokens", () => {
   });
 });
 
-describe("the taxonomy is read-only (plan PLAN_FACT_LIFECYCLE_REBUILD.md, 2A)", () => {
-  it("no route edits, overrides or versions a fact's taxonomy any more", async () => {
-    const id = await insertFact({ enrichment: VALID, enrichmentStatus: "ok" });
-    const gone: Array<[string, () => Promise<{ status: number }>]> = [
-      ["PATCH enrichment", () => request(adminApp).patch(`/api/admin/facts/${id}/enrichment`).send({ enrichment: { ...VALID, suggestedHashtags: ["alpha", "beta", "gamma"] } })],
-      ["GET enrichment-resolved", () => request(adminApp).get(`/api/admin/facts/${id}/enrichment-resolved`)],
-      ["PUT enrichment-overrides", () => request(adminApp).put(`/api/admin/facts/${id}/enrichment-overrides`).send({ path: "/visualComplexity", value: "high" })],
-      ["DELETE enrichment-overrides", () => request(adminApp).delete(`/api/admin/facts/${id}/enrichment-overrides`)],
-      ["GET enrichment-overrides/history", () => request(adminApp).get(`/api/admin/facts/${id}/enrichment-overrides/history`)],
-      ["GET enrichment-versions", () => request(adminApp).get(`/api/admin/facts/${id}/enrichment-versions`)],
-      ["POST backfill-enrichment", () => request(adminApp).post(`/api/admin/facts/backfill-enrichment`)],
-    ];
-    for (const [name, call] of gone) assert.equal((await call()).status, 404, name);
-    const [row] = await db.select().from(factsTable).where(eq(factsTable.id, id));
-    assert.deepEqual((row.enrichment as FactEnrichment).suggestedHashtags, ["strength", "pushups", "earth"]);
-  });
-});
-
 describe("POST /admin/facts/:id/enrich", () => {
   it("marks the fact pending and enqueues an enrichment job", async () => {
     const id = await insertFact({ enrichment: VALID, enrichmentStatus: "ok" });

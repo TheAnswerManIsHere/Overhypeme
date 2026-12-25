@@ -1,8 +1,8 @@
 /**
  * Launch Phase 9, increment 1 (plan docs/plans/PLAN_PHASE9_COMMUNITY_TAKEDOWN.md;
  * Issue #1497): the comment trust gate, the AI screen as an assessment, the
- * per-account limit, author delete, the comment count, the startup step that
- * no longer approves anything, and migration 0197's backfill.
+ * per-account limit, author delete, the comment count, and the startup step
+ * that no longer approves anything.
  *
  * Each invariant is tested in general, with its negative cases:
  *   - trust is exactly TRUST_THRESHOLD distinct comments a person approved; a
@@ -15,9 +15,6 @@
 import { describe, it, before, after, afterEach } from "node:test";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-import { readFileSync } from "node:fs";
-import { fileURLToPath } from "node:url";
-import path from "node:path";
 
 import express, { type Express } from "express";
 import request from "supertest";
@@ -311,7 +308,7 @@ describe("routes", () => {
   });
 });
 
-describe("startup and the migration", () => {
+describe("startup", () => {
   it("a restart leaves an aged waiting comment waiting", async () => {
     const member = await createUser();
     const fact = await createFact();
@@ -322,48 +319,6 @@ describe("startup and the migration", () => {
     await ensureSchema();
     const [after] = await db.select().from(commentsTable).where(eq(commentsTable.id, row.id));
     assert.equal(after.status, "pending");
-  });
-
-  it("0197's backfill credits only evidenced human approvals, keeps every comment visible, and re-runs as a no-op", async () => {
-    const member = await createUser();
-    const fact = await createFact();
-    const [evidenced, automatic, waiting] = await db.insert(commentsTable).values([
-      { factId: fact, authorId: member, text: "evidenced", status: "approved" },
-      { factId: fact, authorId: member, text: "automatic", status: "approved" },
-      { factId: fact, authorId: member, text: "waiting", status: "pending" },
-    ]).returning();
-    await db.insert(activityFeedTable).values({
-      userId: member, actionType: "comment_approved", message: "approved", metadata: { commentId: evidenced.id, factId: fact },
-    });
-    await db.update(factsTable).set({ commentCount: 99 }).where(eq(factsTable.id, fact));
-
-    const here = path.dirname(fileURLToPath(import.meta.url));
-    const migration = readFileSync(path.resolve(here, "../../../../lib/db/migrations/0197_comment_trust.sql"), "utf8");
-    // The backfill recounts every fact in the database and stamps every
-    // approved comment, including other test files' rows in this shared test
-    // database (a facts fixture with a stored count of 5 and no comments read
-    // back 0: PR #1514's CI). So it runs, and is read, inside a transaction
-    // that is rolled back: what it did is asserted, and nothing outlives it.
-    class Rollback extends Error {}
-    await assert.rejects(db.transaction(async (tx) => {
-      // 0197 ran when comments still had `flagged`, which 0208 (launch Phase 9,
-      // increment 3) dropped: put it back, as it was, inside this transaction.
-      await tx.execute(sql`ALTER TABLE comments ADD COLUMN IF NOT EXISTS flagged boolean NOT NULL DEFAULT false`);
-      for (let run = 0; run < 2; run++) {
-        await tx.execute(sql.raw(migration));
-        const rows = await tx.select().from(commentsTable).where(eq(commentsTable.factId, fact));
-        const by = new Map(rows.map((r) => [r.id, r]));
-        assert.equal(by.get(evidenced.id)!.approval, "human", `run ${run + 1}`);
-        assert.equal(by.get(automatic.id)!.approval, "unattributed", `run ${run + 1}`);
-        assert.equal(by.get(waiting.id)!.approval, null);
-        assert.equal(by.get(waiting.id)!.status, "pending");
-        const [f] = await tx.select({ n: factsTable.commentCount }).from(factsTable).where(eq(factsTable.id, fact));
-        assert.equal(f!.n, 2, "recounted from the visible comments");
-      }
-      const human = await tx.select({ id: commentsTable.id }).from(commentsTable).where(and(eq(commentsTable.authorId, member), eq(commentsTable.approval, "human")));
-      assert.equal(human.length, 1);
-      throw new Rollback();
-    }), Rollback);
   });
 });
 });

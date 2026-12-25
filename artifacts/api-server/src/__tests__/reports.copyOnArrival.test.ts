@@ -31,6 +31,7 @@ import { admitMeme, enterCopyBoundary, recordPendingHashes } from "../lib/report
 import { logger } from "../lib/logger.js";
 import { buildTestApp } from "./helpers/buildTestApp.js";
 import { photoBackgrounds } from "./helpers/photoBackground.js";
+import { waitForLockWaiters } from "./helpers/lockWaiters.js";
 
 const PREFIX = "t-p9copy-";
 const ALLOW_ALL: MemeAuthorizationDecisions = { meme_private_visibility: true, meme_rate_limit_high: true, remove_watermark: false };
@@ -283,8 +284,7 @@ describe("copy matching on arrival (Issue #1635)", () => {
       await isLocked;
       const racing = upload(u1, bytes);
       const deciding = upholdReport(r.id, admin, "confirmed");
-      await new Promise((res) => setTimeout(res, 300));
-      release();
+      await waitForLockWaiters(2).finally(release);
       await holder;
       const [racedPath] = await Promise.all([racing, deciding]);
       assert.equal(await isRestricted("photo", racedPath), true, "found by uphold, or hidden on arrival after it");

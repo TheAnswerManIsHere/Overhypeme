@@ -386,20 +386,28 @@ describe("a caller that arrives while the first verification is still running (#
   }
 
   /**
-   * Resolves once `n` stored-mode reads have come back and their callers have
-   * gone as far as they can. The read is a caller's last wait on anything
-   * outside the process before it joins the attempt, so each is then parked in
-   * the join. A fixed delay instead released the attempt ahead of a slow
-   * caller, which then made an attempt of its own (#2243).
+   * Holds every stored-mode read until `n` have begun; `returned` resolves once
+   * they have come back and their callers have gone as far as they can. The
+   * read is a caller's last wait on anything outside the process before it
+   * joins the attempt, so each is then parked in the join. A fixed delay
+   * instead released the attempt ahead of a slow caller, which then made an
+   * attempt of its own (#2243). Held, because a client's read that came back
+   * first would serve the sync boundary too, and its own never came.
    */
-  function modeReads(): { returned: (n: number) => Promise<void> } {
-    let done = 0;
-    restores.push(__setStrictModeReaderForTests(async () => { done++; return false; }));
+  function modeReads(n: number): { returned: () => Promise<void> } {
+    let begun = 0;
+    let open!: () => void;
+    const gate = new Promise<void>((r) => { open = r; });
+    restores.push(__setStrictModeReaderForTests(async () => {
+      if (++begun === n) open();
+      await gate;
+      return false;
+    }));
     return {
-      returned: async (n) => {
+      returned: async () => {
         const deadline = performance.now() + 10_000;
-        while (done < n) {
-          assert.ok(performance.now() < deadline, `${done} of ${n} callers read the stored mode`);
+        while (begun < n) {
+          if (performance.now() >= deadline) { open(); assert.fail(`${begun} of ${n} callers read the stored mode`); }
           await new Promise((r) => setTimeout(r, 1));
         }
         await new Promise((r) => setImmediate(r));
@@ -416,13 +424,13 @@ describe("a caller that arrives while the first verification is still running (#
     process.env.STRIPE_PUBLISHABLE_KEY_TEST = "pk_test_x";
     process.env.STRIPE_ACCOUNT_ID_TEST = "acct_expected";
     const stripe = gatedRetriever(() => "acct_expected");
-    const reads = modeReads();
+    const reads = modeReads(1);
 
     const first = verifyStripeAccount({ liveMode: false, secretKey: "sk_test_correct" });
     await stripe.started;
     const second = getVerifiedStripeClient();
     // Let the second caller reach the boundary while the first is still out at Stripe.
-    await reads.returned(1);
+    await reads.returned();
     stripe.release();
 
     await first;
@@ -447,17 +455,17 @@ describe("a caller that arrives while the first verification is still running (#
       return "acct_expected";
     });
 
-    const modes = modeReads();
+    const modes = modeReads(6);
     __expireModeRecheckForTests(); // the sync boundary reads the mode too, whatever ran before
 
     const first = verifyStripeAccount({ liveMode: false, secretKey: "sk_test_correct" });
     await stripe.started;
     const readsBefore = __strictModeReadsForTests();
     const settle = (p: Promise<unknown>) => p.then(() => null, (err: unknown) => err);
-    // The syncs first: they share one read, and take the clients' path as far as it.
+    // The syncs share one read.
     const syncs = Array.from({ length: 5 }, () => settle(getStripeSync()));
     const clients = Array.from({ length: 5 }, () => settle(getVerifiedStripeClient()));
-    await modes.returned(6); // every caller is parked in the join
+    await modes.returned(); // every caller is parked in the join
 
     const realNow = Date.now;
     Date.now = () => realNow() + VERIFY_THROTTLE_MS + 1_000; // the attempt outlasts the window...
