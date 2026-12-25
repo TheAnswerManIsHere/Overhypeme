@@ -2117,7 +2117,7 @@
         "artifacts/api-server/src/lib/shareOpens.ts",
         "artifacts/api-server/src/routes/share.ts#POST /share/opened",
         "artifacts/overhype-me/src/pages/OverhypePage.tsx#OverhypePage",
-        "artifacts/api-server/src/routes/og.ts#GET /og/m/:slug",
+        "artifacts/api-server/src/routes/og.ts#GET /og/o/:slug",
         "artifacts/api-server/src/routes/reactions.ts#PUT /reactions/:target/:targetId",
         "artifacts/overhype-me/src/pages/CreatorPage.tsx",
         "artifacts/api-server/src/routes/og.ts#factCardImage"
@@ -2165,7 +2165,7 @@
     },
     "manual/7-public-site-and-sharing.md#How it works > Sharing a meme makes a rich preview everywhere else": {
       "covers": [
-        "artifacts/api-server/src/routes/og.ts#GET /og/m/:slug",
+        "artifacts/api-server/src/routes/og.ts#GET /og/o/:slug",
         "artifacts/api-server/src/routes/og.ts#GET /og/i/:slug",
         "artifacts/api-server/src/routes/og.ts#GET /og/facts/:factId",
         "artifacts/api-server/src/routes/og.ts#GET /og/creators/:handle",
