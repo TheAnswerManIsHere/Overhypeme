@@ -3,6 +3,7 @@ import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { useState } from "react";
 import { Route, Router, Switch } from "wouter";
 import { LEAVE_GO, LEAVE_STAY, UnsavedChangesGuard, useReportUnsaved, useUnsavedChanges } from "./unsavedChanges";
+import { leaveWithWork } from "./leavingWork";
 import { routedPathname, useRoutedLocation, useRoutedSearch } from "./routeHold";
 
 function Unit({ initiallyDirty = false, onLeave }: { initiallyDirty?: boolean; onLeave?: () => void }) {
@@ -182,5 +183,42 @@ describe("UnsavedChangesGuard with the router held", () => {
     unmount();
     window.history.replaceState(null, "", "/library");
     expect(routedPathname()).toBe("/library");
+  });
+});
+
+describe("typing that is kept on the way to Pricing", () => {
+  function Kept() {
+    useReportUnsaved("your name", true, true);
+    return null;
+  }
+  const profile = () => renderAt("/profile", <Kept />);
+  const leaveFor = (path: string) => act(() => { window.history.pushState(null, "", path); });
+
+  it("goes to Pricing unasked; back on the page a moment later, leaving asks again (Issue #2313)", () => {
+    const { unmount } = profile();
+    act(() => { leaveWithWork(() => window.history.pushState(null, "", "/pricing")); });
+    expect(window.location.pathname).toBe("/pricing");
+    expect(screen.queryByText(LEAVE_STAY)).toBeNull();
+    unmount();
+    profile(); // a purchase that finished at once
+    leaveFor("/library");
+    expect(window.location.pathname).toBe("/profile");
+    expect(screen.getByText(LEAVE_STAY)).toBeTruthy();
+  });
+
+  it("a second leave for Pricing, straight after the first, is unasked too, for as long as a leave lasts", () => {
+    vi.useFakeTimers();
+    try {
+      const { unmount } = profile();
+      act(() => { leaveWithWork(() => window.history.pushState(null, "", "/pricing")); });
+      unmount();
+      act(() => { vi.advanceTimersByTime(900); });
+      profile();
+      // This one's page takes its time: the first leave's own end must not cut it short.
+      act(() => { leaveWithWork(() => {}); });
+      act(() => { vi.advanceTimersByTime(200); });
+      leaveFor("/pricing");
+      expect(window.location.pathname).toBe("/pricing");
+    } finally { vi.useRealTimers(); }
   });
 });
