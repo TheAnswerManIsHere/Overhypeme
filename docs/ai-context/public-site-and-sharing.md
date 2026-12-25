@@ -251,7 +251,7 @@ facts"), so a tab switch's route focus lands on it.
   never changes the answer. A drawing's Continue goes to the making page's
   locked foot, and the drawing's frame gives way on a short screen.
 - **The notices are read in one place**, `noticesHeight()` in
-  `lib/pageBars.ts`: count both, never the first-visit one alone.
+  `artifacts/overhype-me/src/lib/pageBars.ts`: count both, never the first-visit one alone.
 
 ## Search
 
