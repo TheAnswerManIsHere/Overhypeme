@@ -22,6 +22,7 @@ import type { EmailJobPayload } from "../lib/email.js";
 import { newToken } from "../lib/emailChoices.js";
 import { acceptCurrentLegal } from "./helpers/legalAcceptance.js";
 import { joinBySeedInvite } from "./helpers/seedInvite.js";
+import { waitForLockWaiters } from "./helpers/lockWaiters.js";
 import { buildTestApp } from "./helpers/buildTestApp.js";
 
 process.env.RESEND_API_KEY = process.env.RESEND_API_KEY ?? "re_test_dummy";
@@ -148,7 +149,14 @@ describe("Admit: an account registered before the invite gate (issue #1828)", ()
 
   it("two admissions of one account at once make one", async () => {
     const m = await account();
-    const outcomes = (await Promise.all([admitExistingAccount(admin, m.email), admitExistingAccount(admin, m.email)])).map((r) => r.outcome).sort();
+    // Hold the account's row until both are waiting for it, so they truly overlap.
+    const both = await db.transaction(async (tx) => {
+      await tx.select({ id: usersTable.id }).from(usersTable).where(eq(usersTable.id, m.id)).for("update");
+      const admissions = Promise.all([admitExistingAccount(admin, m.email), admitExistingAccount(admin, m.email)]);
+      await waitForLockWaiters(2);
+      return { admissions };
+    });
+    const outcomes = (await both.admissions).map((r) => r.outcome).sort();
     assert.deepEqual(outcomes, ["admitted", "already_in"]);
     assert.equal((await invitesOf(m.id)).length, 1);
     assert.equal((await admissionsOf(m.id)).length, 1);

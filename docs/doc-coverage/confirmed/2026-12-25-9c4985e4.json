@@ -1,0 +1,9 @@
+{
+  "sections": {
+    "manual/7-public-site-and-sharing.md#How it works > Merch": {
+      "sources": {
+        "artifacts/api-server/src/__tests__/retiredRoutes.test.ts": "34a581bf81d69f708a6a20a94997bfe264cd1d6bc5adf2f822a8bd70b4b8afe5"
+      }
+    }
+  }
+}

@@ -99,7 +99,7 @@ describe("classifier system prompt encodes the redundant-mechanism rule", () => 
   });
 
   it("carries the grenade canonical example pointing at superhuman_physical_feat", () => {
-    assert.match(FACT_ENRICHMENT_SYSTEM_DEFAULT, /threw a grenade and killed 50 people/i);
-    assert.match(FACT_ENRICHMENT_SYSTEM_DEFAULT, /normal_function_rendered_unnecessary/);
+    // The example's own line: another rule of the prompt also mentions the grenade.
+    assert.match(FACT_ENRICHMENT_SYSTEM_DEFAULT, /^Canonical example: .*threw a grenade.* → primaryArchetype superhuman_physical_feat,.*normal_function_rendered_unnecessary/m);
   });
 });

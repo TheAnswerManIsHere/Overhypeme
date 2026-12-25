@@ -78,13 +78,8 @@ async function account(userId: string) {
   return r!;
 }
 
-const migrationRepair = (() => {
-  const sqlText = readFileSync(
-    path.join(path.dirname(fileURLToPath(import.meta.url)), "../../../../lib/db/migrations/0216_signup_consent_per_list.sql"),
-    "utf8",
-  );
-  return sqlText.slice(sqlText.indexOf("WITH filled AS"), sqlText.indexOf("-- End of the historical repair."));
-})();
+/** Every member at once, as the admin email numbers run it. */
+const repair = () => repairSignupRecords();
 
 async function cleanup(): Promise<void> {
   await db.delete(usersTable).where(like(usersTable.id, `${P}%`));
@@ -213,14 +208,16 @@ describe("the set-up screen's lists", () => {
 });
 
 describe("the historical repair", () => {
-  it("the migration's statement files each legacy answer per list, leaves the rest alone, and matches the application's", async () => {
+  it("files each legacy answer per list and leaves the rest alone", async () => {
     const filled = await legacyMember("ticked");
     // A complaint made the choice rows first, so the previous release wrote no sign-up history.
     const missing = await legacyMember("declined", "none");
     await db.insert(emailListChoicesTable).values(TOPICS.map((topic) => ({ userId: missing.id, topic, subscribed: false, source: "complaint" })));
     const unrecorded = await legacyMember(null);
+    const agreed = [await legacyMember("ticked", "none"), await legacyMember("default_checked", "none")];
 
-    await db.execute(sql.raw(migrationRepair));
+    await repair();
+    for (const m of agreed) assert.deepEqual((await signupRecords(m.id)).map((r) => r.subscribed), [true, true], "a box left ticked is a yes");
     assert.deepEqual((await signupRecords(filled.id)).map((r) => [r.method, r.subscribed]), [["ticked", true], ["ticked", true]]);
     assert.deepEqual(await signupRecords(missing.id), TOPICS.map((topic) => ({ topic, subscribed: false, method: "declined", wording: "marketing-2026-11-01" })));
     assert.deepEqual((await signupRecords(unrecorded.id)).map((r) => r.method), [null, null], "an unrecorded answer is never made a decline");
@@ -228,13 +225,13 @@ describe("the historical repair", () => {
     assert.ok(choices.every((c) => c.source === "complaint" && !c.subscribed), "current choices are never touched");
 
     const before = await db.select({ n: sql<number>`count(*)::int` }).from(emailListChoiceHistoryTable).where(like(emailListChoiceHistoryTable.userId, `${P}%`));
-    await db.execute(sql.raw(migrationRepair));
-    for (const m of [filled, missing, unrecorded]) assert.deepEqual(await repairSignupRecords(db, m.id), { filled: 0, inserted: 0 }, "the application's copy finds nothing left");
+    await repair();
+    for (const m of [filled, missing, unrecorded]) assert.deepEqual(await repairSignupRecords(db, m.id), { filled: 0, inserted: 0 }, "nothing is left to file");
     const afterRun = await db.select({ n: sql<number>`count(*)::int` }).from(emailListChoiceHistoryTable).where(like(emailListChoiceHistoryTable.userId, `${P}%`));
     assert.equal(afterRun[0]!.n, before[0]!.n, "a re-run writes nothing");
   });
 
-  it("the application's copy does what the migration's does", async () => {
+  it("says how many answers it completed and how many it wrote", async () => {
     const m = await legacyMember("default_checked", "none");
     assert.deepEqual(await repairSignupRecords(db, m.id), { filled: 0, inserted: 2 });
     const n = await legacyMember("ticked");

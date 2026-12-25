@@ -35,9 +35,13 @@ import { whileOwned } from "../lib/jobFence.js";
 const QUEUE_PREFIX = "test_job_leases_";
 const newQueue = (): string => `${QUEUE_PREFIX}${randomUUID().slice(0, 8)}`;
 
+/** Every deferred a test made: released after it, so a failed test ends instead of holding the whole shard. */
+const held = new Set<() => void>();
+
 function makeDeferred<T = void>(): { promise: Promise<T>; resolve: (v: T) => void } {
   let resolve!: (v: T) => void;
   const promise = new Promise<T>((r) => { resolve = r; });
+  held.add(() => resolve(undefined as T));
   return { promise, resolve };
 }
 
@@ -88,6 +92,8 @@ async function bumpSentinel(id: number): Promise<void> {
 
 describe("async job leases", () => {
   afterEach(async () => {
+    for (const release of held) release();
+    held.clear();
     __resetHandlersForTest();
     await db.delete(asyncJobsTable).where(like(asyncJobsTable.queue, `${QUEUE_PREFIX}%`));
   });
