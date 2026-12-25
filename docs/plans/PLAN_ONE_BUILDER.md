@@ -6,8 +6,25 @@ Workstream: #2295
 
 ## Summary for David
 
-*Increments 1 to 5 are built. Increment 6 (Issue #2384) was added on 2026-12-25; its summary comes first, and the earlier summaries follow it unchanged. Where they differ, the newest is what stands.*
+*Increments 1 to 6 are built. Increment 7 (Issue #2377) was added on 2026-12-25; its summary comes first, and the earlier summaries follow it unchanged. Where they differ, the newest is what stands.*
 
+### Increment 7
+
+1. **Problem.** The caption opens over the member's face and over the speech bubble that tells the joke.
+2. **What you get.**
+   - When an AI Image finishes drawing, an AI looks at it once and notes where the heads and speech bubbles are: positions only, never who anyone is.
+   - The caption opens in the clearest space, at its usual size where that fits, and smaller only to come clear (never under 60% of its usual size). Your face comes first, then the bubble, then anyone else's face.
+   - The sliders work as they do now. Once you change the size or a position, your settings stay; only the rules that keep words inside the picture and apart still apply.
+3. **How well it works.** Tried on 8 real pictures with 3 captions each and judged by eye: your face and every bubble came clear all 24 times. An ordinary fact kept its usual size, or close to it, on 7 of the 8. Very long facts shrank to between 60% and 80%. It can still miss a head or pick the wrong person as you; the sliders are the way to fix that. It does not look for signs, sashes or other parts of a joke.
+4. **What it leaves out.** Your own photos are not looked at. AI Images already drawn open as they do today.
+5. **Costs.** The looks tried cost $0.0002 to $0.0009 each. It adds at most 10 seconds to a drawing, mostly while the picture is being saved anyway. If the look fails, the picture still arrives and its caption opens where it does today.
+6. **Answered by David (2026-12-25).** Q8: 1. When a long caption would cover a face or a bubble, it may start as small as 60% of its usual size, so more pictures come clear; very long captions can be noticeably smaller on a phone, and the size slider is in view.
+7. **Why this one needs your approval.** It adds two columns to the database, finished AI Images go to one more company (OpenAI). *(Approved by David, 2026-12-25: "Approved".)*
+8. **How you'll check it.** Draw an AI Image with a speech bubble, open the caption on your phone, and judge whether the words are readable and the joke is easier to see.
+9. **Answered on my recommendation.**
+   - Who looks? OpenAI's small model, which the site already uses for small checks. It means a finished AI Image also goes to OpenAI, so the privacy page says so.
+   - Can a picture ever be looked at twice? No. If the site is interrupted after asking and before saving, that picture opens its caption where it does today.
+   - What if a very long fact cannot avoid everything? It covers other people first, then the bubble, and the member's face last.
 ### Increment 6
 
 1. **Problem.** The first screen opens with an explanation nobody reads and a choice between a paid AI Image and a free old-style photo, when the AI Image is the product.
@@ -139,6 +156,10 @@ Vocabulary in these items: an **Overhype** is the finished thing, a picture with
 - PI-28 [increment 6]: taking that offer opens the photo builder with what was chosen on the form: a photo from the member's own photos, who it is about with their name and pronouns (a pet's included), and the layout, also in a browser that keeps nothing. It costs nothing and draws nothing. A friend's photo uploaded on the form comes along too, with no second upload and no second confirmation: it is shown as the chosen photo and an Overhype is saved on it. It is still never listed among the member's photos, and is deleted when it would have been. Where it can no longer be used, the builder asks for a photo without picking one in its place. The browser's Back returns to the form as it was left, where the browser keeps unfinished work. Where the member already has an unfinished photo Overhype of that fact, "Make it" also offers to continue it, whatever their balance, with every choice as it was left. Where they qualify for the free offer and have chosen a different photo or different details, they can start with those choices without replacing the unfinished one. Where the two would open the same work, one action is enough.
 - PI-29 [increment 6]: at "Make it" the form says what this AI Image costs this member, the free first one included, that it is kept in the Library, private to them, and how long one usually takes where that is measured. Nothing is said of a free one until that is known.
 - PI-30 [increment 6]: the photo builder shows no "How it works" and no choice of source, and starts with the photo picker. On a fact with nothing to draw it says why there is no AI Image.
+- PI-31 [increment 7]: on an AI Image whose heads and bubbles are known, the caption step opens with the caption clear of the star's head and of every speech or thought bubble, as recorded, wherever some placement at 60% of its usual size or above allows it. The usual size is the one today's drawing would use for this caption, style and shape. It is kept where it fits, and otherwise the largest size that comes clear is used. The Overhype saved without touching anything is the one shown, however soon the button is pressed.
+- PI-32 [increment 7]: where not everything can be avoided, the star's head is kept clear before a bubble, and a bubble before anybody else's head.
+- PI-33 [increment 7]: until the member changes the caption's size or a position, it is placed afresh when its words, split or style change. The first such change keeps all three settings, the member's included, and from then on the automatic placement never replaces them, through a reload and into the saved Overhype. Today's rules still fit the words inside the picture, clear of "Made with AI" and of each other, and the controls show what is drawn and can reach it.
+- PI-34 [increment 7]: a newly drawn AI Image is sent for a look at most once, before it is delivered, a recovered drawing included, and only positions are kept: a box and one of three kinds (the star's head, another head, a bubble) for each. Only its maker's own read returns them.
 
 ## Must Not Change
 
@@ -157,6 +178,8 @@ Vocabulary in these items: an **Overhype** is the finished thing, a picture with
 - MNC-13 [increment 4]: leaving the caption step on an AI Image, for Pricing or by a reload, and coming back restores that picture with every change made to its text, its audience and its watermark.
 - MNC-14 [increment 4]: the builder on the member's own photo still asks who it is about and for the layout, and saves what was chosen.
 - MNC-15 [increment 5]: from the Library, a member opens an AI Image they already have and turns it into an Overhype for no Hy, one whose fact has nothing left to draw included.
+- MNC-16 [increment 7]: an AI Image arrives, costs and is refunded exactly as before when the look fails, is slow, is paused or finds nothing, and its caption then opens where it does today. So does the caption on an AI Image drawn before this increment, and on the member's own photo, which is never looked at.
+- MNC-17 [increment 7]: an unfinished caption kept before this increment opens with whatever the member had set, a size alone or positions alone included.
 
 ## Settled Decisions
 
@@ -170,7 +193,7 @@ Vocabulary in these items: an **Overhype** is the finished thing, a picture with
 - **"Has been made into an Overhype" is a durable fact on the AI Image's row, not a lookup of surviving memes.** `contentPurger` removes a deleted meme's row, so a rule that reads `memes.image_source` alone would bring the picture back into public view (PI-10's last sentence). The fact is written in the same transaction that saves an Overhype whose source is that AI Image, and backfilled once from existing `memes.image_source` rows, deleted-but-unpurged ones included.
 - **Public discovery and open-by-link stay two questions.** PI-10 changes only the listing rule the creator page, its counts and search share; `itemAccess` (who may open `/o/:slug`) is untouched (MNC-6).
 - **Affected-surface inventory.** Class: every member-facing entry into either making address. Oracle, run at this revision: `git grep -n -E 'makingHref\(|makingPath\(|use-make|make\("(meme|overhype)"' -- artifacts/overhype-me/src ':!*.test.*'`; its hit list is the set PI-6, PI-7 and MNC-9 are drawn from, and increment 2's PR re-runs it and accounts for each hit. Class: every listing that shows other people an AI Image. Oracle: `git grep -n -E "overhypeListable|publiclyListable" -- artifacts/api-server/src ':!*.test.*'`; at this revision `overhypeListable()` (`lib/creators.ts`) serves the creator page's tiles, counts and reactions and global search, and `publiclyListable()` also serves Fact of the Day's picture and the activity feed. Increment 3's PR accounts for each hit.
-- **Now / next / never.** Now: PI-1 to PI-30. Next: an AI Image's caption starting clear of faces and speech bubbles (increment 7, Issue #2377); pinning on the remaining screens, tile shapes and a "made from" inset. Never: nothing named.
+- **Now / next / never.** Now: PI-1 to PI-34. Next: pinning on the remaining screens, tile shapes and a "made from" inset. Never: nothing named.
 - **Ceremony tier.** Production-phase product feature: full loop, acceptance lock, UAT. Increment 1 and increment 3 touch who can see an item and add a column, so each takes the migration review and is written at the Opus tier.
 
 - **Increment 4 replaces part of PI-1 and PI-5** (David, 2026-12-25, Issue #2353: "Don't ask to pick the picture at this point... Don't ask who were Overhyping... Don't ask for the layout again... This screen should only be for adjusting the text"). It also replaces the larger view of an interpretation that `PLAN_MAKING_PAGES.md` PI-12 agreed: "Just tap to select and that's it." The example's EXAMPLE band and the side-by-side cards of that item stand.
@@ -187,11 +210,19 @@ Vocabulary in these items: an **Overhype** is the finished thing, a picture with
 - **A friend's new photo may back an Overhype (David, 2026-12-25), and stays a friend's photo.** `userOwnsUpload` still refuses it, so nothing else changes for it: it is not listed, enlarged, made a profile photo or drawn as the member. The one new door is saving an Overhype (`createOverhypeRecord`): the saver's own friend photo, live, unrestricted and still open, is admitted by `admitFriendPhoto`, the conditional stamp an AI Image already uses, which also holds its cleanup while the save reads it. The Overhype is baked into its own file before its row exists, so deleting the photo afterwards changes nothing on it. The permission the member already gave when uploading it is recorded against that photo and reads "for this one Overhype", so it is not asked again. An Overhype made from a friend's photo is kept out of search engines, as one made from an AI Image of someone else is.
 - **Drawings under way are not the list.** The status rows of the member's other drawings, with their Show action, stay on the drawing form, after "How it works". Only the picker of finished AI Images goes.
 
+- **Q7: 1, Q8: 1** (David, 2026-12-25, Issue #2377: "By default, the text covers David's face and the speech bubble. Can we have the AI automatically detect where those are and adjust the text to not cover them by default?"): AI Images only, looked at once when the drawing finishes, positions only; his photos are not scanned. The 2026-12-09 decision that ruled out face detection was about the cut-out on example pictures and stands for it.
+- **One look by the utility model, not a detection service** (measured 2026-12-25, Issue #2377). On 11 example pictures the small model the site already uses found every large head, four cats included, and all 7 bubbles, inventing none, for $0.0002 to $0.0009. `sam-3` finds them as well but costs $0.005 a question, needs two, and cannot say whose head is the star's. Its boxes are up to about 6% of the picture out, so the placement keeps a margin round each; whether 2% is enough is judged again on the fresh drawings before merge.
+- **The star is told by the scene, never by likeness.** Shown the picture alone, a dearer model picked the wrong person in 2 of 8. Given the interpretation's own description with the star called THE STAR, both models were right on the 3 tried. The look is therefore sent the picture and that description, and never a name, a reference photo or a question about who anyone is. The description is the reviewed one of the content the drawing froze when it was admitted, never of whatever the interpretation says by the time it finishes; with none, the frozen scene itself, its name tokens replaced the same way. Where there is neither, or the answer marks no star, the largest head is taken as the star's, which can be the wrong person (on 418 the dad's head is the larger).
+- **The rule was tried before it was planned.** On 8 pictures, with captions of 13, 17 and 38 words, the star's head and every bubble came clear in 24 of 24, judged by eye on the drawn results, not on the boxes alone. The 13- and 17-word captions kept 91% or more of their size on 7 pictures and 73% at the least on the eighth; the 38-word one kept 60% to 80%. Searching took 20 to 135 ms in Node.
+- **Placement is a starting value, not a new way to draw.** The saved recipe carries plain numbers for the size and both positions, as one a member adjusted does. The drawing routine and every stored Overhype are untouched, and the server needs no positions to draw.
+
 ## Source-of-Truth Analysis
 
 - **Whether to offer the free photo (increment 6)** is the same answer that shows the offer to buy: the picture options' `credits` and `nextIsFree` and the purchase still arriving, already one value in the form (`canAfford`, `arriving`). No second balance check is written.
 - **What the free way carries (increment 6)** is read from the form's own state when the button is pressed, and given to the photo builder once as its opening choices. It travels with that one navigation (its history entry), marked with the account and fact, and is removed from it as the builder opens, so it needs none of the browser's storage and a reload opens the work as it was left; a direct visit, another account or fact, or a caption opened on an AI Image never receives it.
 - **Whether there is unfinished photo work (increment 6)** is `makingDrafts`' own answer for the kind `overhype`, narrowed to photo work the way the photo builder already narrows it (PI-19). A new start from the form is a draft of its own, so finishing one leaves the other.
+- **Where the heads and bubbles are (increment 7)**: the AI Image's own row, written once in the delivery transaction and never worked out in the browser. Null means nobody looked or the look failed; an empty list means nothing was found. Both open the caption as today.
+- **Where the caption opens (increment 7)**: one function in the shared drawing module, beside `captionLayout` and measured with it. The preview, the sliders and the save all take its answer, so they cannot disagree. The draft keeps only what the member set, so an untouched caption is placed afresh on each visit.
 
 - **The AI price on both choices (increment 5)** is the picture options' own answer (`nextIsFree`, `routes/memberPictures.ts`), read by the explanation and the choice alike, never worked out from a balance or a membership. The photo choice can be opened directly, so it reads the answer itself; a read that is slow or fails never holds up choosing or saving a photo.
 
@@ -256,9 +287,38 @@ The draft store's rules on account, tab ownership, expiry and late uploads hold 
 
 **The server change is that one door and its search exclusion.** No migration and no new stored value.
 
+### Increment 7
+
+**The look.** In the member-picture branch of the drawing job alone (never inside the shared output check, which Max it also uses), after that check passes and alongside storing the picture, the worker asks the utility model once for the boxes, as structured output, with no retry. First it claims the look: a mark on the drawing's own row, written under the job's fence before anything is sent. A recovered run that finds the mark sends nothing and delivers with null; one interrupted before the mark still looks. An answer lost to an interruption is not asked for again. Failing to claim leaves the picture deliverable; losing the job's ownership still stops the worker.
+
+The whole optional step, from reading the description to the answer, has one limit of 10 seconds, less where the job's execution limit or the picture's own settlement deadline is nearer, and none at all where too little time is left to deliver; a late answer changes nothing. The answer is validated: coordinates inside the picture, a box with some area, at most one star, a bounded number of boxes; anything else is a failed look. Each failure is logged and delivers the picture with null.
+
+A spending stop met by this call is this call's alone. Today a refusal marks every enclosing observer (`notePauseMet`), and the queue then puts the finished job back to wait; the look gets a narrow boundary that consumes its own refusal, with the spending decision, the account and the cost record unchanged. A stop met by the mandatory output check still withholds the picture and refunds it, as today. The cost is recorded by the shared AI seam as part of the member picture, unpaid, against the maker's account, as the output check's is. An answered look, an unusable answer included, is also one row of the member's picture-cost history, as the photo check and the output check each are (`PLAN_PHASE7_IMAGE_OFFERING.md`); a refusal before sending records nothing, and a failed record never fails the picture. The member still pays exactly 1 Hy.
+
+**The placement.** Given the caption, its style, the canvas and the boxes, it considers sizes from the usual one down to the floor (60% of it, rounded up, never under the renderer's own 14 px), and for each size every whole-number position of each movable block, together with today's own placement. All keep today's rules: inside the edges, clear of "Made with AI", apart, the top block above the bottom one. A split that leaves one half empty has one block that moves like any other; only the old centred captions, which the builder never makes, stay as they are. It compares the ink of each line, the rectangles the drawing already works out for the watermark, not the block's full width.
+
+It prefers, in order: less of the star's head covered, less of the bubbles, less of the other heads, the larger size, then nearness to today's positions. Covered means the share of a box, its 2% margin included, under the ink. A head smaller than 0.6% of the picture, such as one in a distant crowd, is ignored unless it is the star's.
+
+**One set of measurements.** The boxes are carried to the canvas by the same cover arithmetic the drawing uses, from the original picture's real width and height and the framing in use, not from its shape alone. The preview, the controls and the save all wait for one resolved layout, which needs the caption face and those dimensions. Pressing the button early waits for it too and never saves plain defaults in its place; a picture that fails to load is told apart from one still loading and offers a retry, so the button never waits for ever. Nothing arriving late replaces a setting the member made.
+
+**Settling.** The first change to the size or either position writes all three as drawn. A kept draft holding any one of the three counts as the member's own.
+
+**The size control.** An automatic size can fall under the slider's 32 px start (the usual size on a landscape picture is 50 px). On an AI Image the control reaches the smallest size automatic placement allows for this caption, or a smaller one the member had kept. That lower end is worked out from the usual size and that 60%, stored nowhere, and does not rise when the words are enlarged, so the opening size can always be returned to. The upper end stays the largest size that fits, and the number and thumb show the size drawn (Issue #1380's Q20). A photo's control is unchanged.
+
 ## Data Model and Migration Impact
 
-Increment 6 has none.
+Increment 6 has none. Increment 7 adds two nullable columns: on `user_ai_images`, the boxes as JSON, fractions of the picture, each with its kind; on `image_prompt_attempts`, when the look was claimed. No backfill.
+
+| Row state | After the migration |
+|---|---|
+| AI Image drawn before it | null: caption opens as today |
+| Drawn after, look succeeded | the boxes, or an empty list |
+| Drawn after, look failed, slow or paused, or its answer lost to an interruption | null, never asked again |
+| A drawing in progress during the release | looked at if the new worker finishes it; null otherwise |
+| Not a `member_picture` | null, never read |
+| Migration run twice, or an older writer during the release overlap | no change; null |
+
+Rollback is the reading code reverted; the column can stay. The boxes go when the row goes (deletion, purge, account deletion). Observability: a log line per look with its outcome, count and time, and its cost in the ledger.
 
 Increment 4 changes no stored data on the server. The draft kept in the browser keeps its shape; one on an AI Image is kept under that picture.
 
@@ -290,6 +350,7 @@ A null left on a used picture is a failure of PI-10, not a harmless state. Rollb
 - The listing predicate is server-side; a hidden AI Image is absent from the creator and search responses, not filtered in the browser.
 - The used-as-source write checks that the AI Image belongs to the member saving, as the save route checks today.
 - No new route. No change to `itemAccess`.
+- Increment 7: the boxes say where a head is and never whose; no template, embedding or name is made, asked for or kept. They are returned by the maker's own read alone. The picture is sent to OpenAI only after it passes the output check, and `docs/legal/privacy.md` names that use in OpenAI's row and says positions are kept with the picture (an editorial version, as `CLAUDE.md` rules until the seed).
 
 ## Testing Plan
 
@@ -337,7 +398,22 @@ Increment 6, with negatives:
 - The photo builder starts with the picker, on an ordinary fact and on one with nothing to draw, which also says why.
 - From a form that had enough Hy: the last one spent in another tab, then Make it, shows the offer; an account's AI stop shows the own-photo way, and a photo already stored is saved as an Overhype through it.
 
-**The acceptance PR runs against today's product.** New behaviour enters as `pending`, with its failure inside the obligation step; a protection already true today (most MNC items) enters as `required`; each item has one starting state, shared by all its mapped tests. Where a protection already passes and new behaviour still fails, they are separate numbered items (as MNC-11 beside PI-8, and MNC-12 beside PI-2), or the existing locked coverage is kept for the protection and the new obligation tested separately. Each item's results are checked against its proposed state on the admission head and on every intermediate increment. Before admission the IDs `parsePlan` reads from this plan are checked against PI-1 to PI-30 and MNC-1 to MNC-15.
+Increment 7, with negatives. The looks are scripted as the acceptance server already scripts members' other AI calls (`controls.json`), told apart by the answer shape's name, `picture_layout`, and counted; so the tests draw a real AI Image and never plant boxes in a table.
+
+- PI-31: today's place collides and another at full size clears everything; clearing needs a smaller size, and the largest that clears is used; both read from the pixels of the preview and of the saved file. The same with an original of another ratio than the canvas, a box at the cropped edge and the picture slow to load, saved at once and untouched. A one-block caption moves too.
+- PI-32: a caption that must cover the star or a bubble covers the bubble; one that must cover a bubble or another head covers the head; a small star beside a larger other head is the one kept clear.
+- PI-33: the first change made through each of the three controls, then the split and the face changed, reloaded and saved: the settings stay, once with an edit that still fits and once with one today's rules must fit. Before any change, a new split finds a clear place. A landscape caption under 32 px shows its size, can be enlarged, brought back to it and saved.
+- PI-34: exactly one look is sent for a drawing, and none on a Library return, a reload or a save; its maker's read returns the boxes and a stranger's read of the same picture, made public, does not.
+- MNC-16: an empty answer, nonsense, one slower than the limit and a spending stop each deliver the picture, charge once and open the caption as today; an old AI Image and a photo open as today, and a photo sends no look (its existing checks are not counted).
+- MNC-17: drafts holding a size alone, positions alone and all three open and save as they were.
+- Through the real queue and spending seam (integration): a stop met at the look leaves the job finished, not waiting; a stop at the output check still withholds and refunds; a store that fails after the answer, and a lost worker, end in one look, one delivery and one charge; a worker lost before the claim still looks; a recovered picture close to its settlement deadline is delivered without a look, not refunded.
+- Property test over random boxes and captions, against an independent brute-force comparison of the whole order of preference; today's three rules hold for every placement.
+- The time to place a caption while the split slider moves is measured in a phone-sized browser before merge.
+- A test that already passes today is mapped to a `required` item, never left as part of a pending one's expected failure.
+
+A paid check on 6 fresh drawings before the merge, about $0.50 with the drawings and stopped at $2: a comic look, an anime look, a pet and a crowded scene among them. The boxes and the captioned results are both judged by eye, and every head or bubble missed, misnamed or still covered is recorded; if they contradict the margin or the order of preference, those change before merge. UAT asks David two things: whether the words are readable, and whether where they open helps the joke.
+
+**The acceptance PR runs against today's product.** New behaviour enters as `pending`, with its failure inside the obligation step; a protection already true today (most MNC items) enters as `required`; each item has one starting state, shared by all its mapped tests. Where a protection already passes and new behaviour still fails, they are separate numbered items (as MNC-11 beside PI-8, and MNC-12 beside PI-2), or the existing locked coverage is kept for the protection and the new obligation tested separately. Each item's results are checked against its proposed state on the admission head and on every intermediate increment. Before admission the IDs `parsePlan` reads from this plan are checked against PI-1 to PI-34 and MNC-1 to MNC-17.
 
 **Existing locked tests are amended in the increment that replaces what they assert, never earlier**, so required coverage passes on every intermediate head; each amendment is the exact change both assessors agree to. The acceptance PR carries the inventory: every locked item, spec and helper that names either fact button, a making address, the drawing step's Private control, Continue's destination, "Make my meme" or "Send meme", found by search and checked against the manifests in `.agents/acceptance/`. Known at this revision: `makingPages.spec.ts`, `makingPagesReal.spec.ts` and `makingPagesKit.ts`; `drawingShow.spec.ts`; `walkPageChanges.spec.ts`; `upgradeReturnMaking.spec.ts` and `upgradeReturnRoute.spec.ts`; `aiSpendKit.ts` and `aiSpendAlert.spec.ts`; `welcomeScreen.spec.ts`; `sharing.spec.ts` (whose manifest has an increment still pending, to be coordinated). The inventory sorts each into **superseded** (the four requirements named in the Summary, item 7) or **preserved with a changed journey or wording** (spending and maintenance checks, the return from a purchase to a real offer with the work unchanged, signed-out entry and its sign-up explanation, a private item never shared, the Mine shortcut).
 
@@ -358,10 +434,14 @@ UAT, judgement only: whether the picture-source step reads as one obvious choice
 8. **Increment 5**: those items. It amends PI-19's two tests in `oneBuilderCaption.spec.ts` that reach an AI Image through the form's list, to reach that particular image from the Library, keeping every other check. The help pages that mention the list change with it.
 9. **Increment 6's acceptance PR**: this revision, PI-25 to PI-30 pending.
 10. **Increment 6**: those items. It amends the locked tests that assert what it replaces: PI-5's, PI-6's and PI-7's checks of the source choice in `oneBuilder.spec.ts`; PI-15's and PI-19's in `oneBuilderCaption.spec.ts` (the "Make your own" journey keeps its destination); PI-22's, PI-23's and PI-24's in `oneBuilderFirst.spec.ts`, where PI-22 and PI-23 are mapped to the tests of the items that replace them; the source helper in `oneBuilderKit.ts` and `renameKit.ts`; and any other locked spec found naming the old words. Outside the lock, `AiPictureFlow.test.tsx` and `e2e/aiPictureFlow.spec.ts` change with it and keep their measured-time and whole-example checks. Every protection those tests hold beside the source choice stays. `PictureSource` and `HowItWorks` are deleted, and the help pages, the Manual and `decisions.md` change with it.
+11. **Increment 7's acceptance PR**: this revision, the scripted look in the acceptance server, PI-31 to PI-34 pending, MNC-16 and MNC-17 required.
+12. **Increment 7**: the migration, the look, the placement, the caption step, the privacy page, the help and Manual pages that say where a caption starts, `decisions.md` and the glossary's word for the star if it lacks one. It amends the locked `ai-spend-alert` MNC-6 test in `aiSpendAlert.spec.ts`, which counts exactly three cost-history rows for a drawing: the three stay, and the look's row is shown separately beside the unchanged balance and retention checks.
 
 ## Risks and Mitigations
 
 - **The free way is found by fewer people (increment 6).** Intended by David's direction. The address, "Make your own" on a photo Overhype, and the offer to a member with no Hy remain.
+- **The boxes are wrong (increment 7).** The caption then covers something, as it always does today, and the sliders are in view. Nothing is lost or charged.
+- **A moved caption covers another part of the joke (increment 7)**, such as a sash or a sign. Only heads and bubbles are looked for; UAT judges whether that is enough.
 - **A second AI Image bought because the first was forgotten (increment 5).** Accepted as the consequence of David's direction, and named in the Summary.
 - **A mistyped friend's name costs a redraw (increment 4).** Accepted as the consequence of David's direction, and named in the Summary.
 
@@ -372,7 +452,7 @@ UAT, judgement only: whether the picture-source step reads as one obvious choice
 
 ## Questions for David
 
-Increments 4, 5 and 6 have none. Q6 below was answered on 2026-12-24 (Q6: 1) and is kept as the record of the choice.
+Increments 4, 5 and 6 have none. Increment 7 had Q8, answered on 2026-12-25 (Q8: 1): PI-31's floor is 60% of the usual size. Q6 below was answered on 2026-12-24 (Q6: 1) and is kept as the record of the choice.
 
 - **Q6: When someone has drawn an AI Image but not yet saved an Overhype, who can see the picture?** Options and recommendation as in the Summary. Supporting detail: today the form's choice is applied at settlement, and a public delivery can at once appear in search, on the creator page and in the fact submitter's activity; a later "private" on the Overhype cannot undo that. Under option 2, PI-11 is dropped, and PI-3 becomes "asked once, before the picture is chosen, and carried into the caption step as its adjustable default", on the photo path as on the drawing path.
 
