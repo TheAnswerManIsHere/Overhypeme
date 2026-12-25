@@ -139,7 +139,7 @@ test("no control reached by Tab is under the pinned fact, a name made longer on 
       visited.push(f.what);
       if (f.top < f.roof - 1) hidden.push(`${f.what} (top ${Math.round(f.top)}, the fact ends at ${Math.round(f.roof)})`);
     }
-    expect(visited, "Tab went down the form").toContain("watermark-checkbox-input");
+    expect(visited, "Tab went down the form").toContain("watermark-upgrade");
     expect(hidden).toEqual([]);
   });
 });
