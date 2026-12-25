@@ -15,7 +15,7 @@ import type { ImageRequestSettings } from "./imageRequestBuilder";
  */
 export function imageEngineParams(
   requestSettings: ImageRequestSettings,
-  args: { generationMode: GenerationMode; promptText: string; aspectRatio: unknown; referenceImageUrl?: string | null },
+  args: { generationMode: GenerationMode; promptText: string; aspectRatio: unknown; referenceImageUrl?: string | null; /** An outfit's picture (#2281), sent after the photo. */ outfitImageUrl?: string | null },
 ): Record<string, unknown> {
   const params: Record<string, unknown> = {
     imagePrompt: args.promptText,
@@ -23,7 +23,7 @@ export function imageEngineParams(
     numImages: 1,
     ...requestSettings.sizeParams,
   };
-  if (args.generationMode === "i2i" && args.referenceImageUrl) params["referenceImageUrl"] = args.referenceImageUrl;
+  if (args.generationMode === "i2i" && args.referenceImageUrl) params["referenceImageUrl"] = args.outfitImageUrl ? [args.referenceImageUrl, args.outfitImageUrl] : args.referenceImageUrl;
   return params;
 }
 
