@@ -254,6 +254,13 @@
         "acceptance-purchase"
       ]
     },
+    "acceptance/virtualOutfits.spec.ts": {
+      "lane": "parallel",
+      "reason": "Every test makes its own members, facts and photos on the purchase acceptance server, as the other purchase specs do.",
+      "jobs": [
+        "acceptance-purchase"
+      ]
+    },
     "acceptance/verifyLinkSignsIn.spec.ts": {
       "lane": "parallel",
       "reason": "Each test prepares or creates its own accounts with unique addresses, signs up with an invite only from its worker's part of the pool, and finds its mail by its own addresses.",
