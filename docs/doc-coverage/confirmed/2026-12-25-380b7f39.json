@@ -22,14 +22,14 @@
       "text": "0e6558d1f22904fca24ab870253631c7ed9fcfbfb6588edd61c731f7207b8148"
     },
     "help/overhypes.md#How do I wear an outfit?": {
-      "text": "202f48b28bbc959e787ef35ddb016c556dfce22e48d0dfa5793fe645cbd907bf",
       "sources": {
         "artifacts/api-server/src/lib/featureAccess.ts#ENTITLEMENT_GRID": "65ccc3ab7e72ce28664cbc009eb05ce84f94427e7716123a0960e4a865e6b5a7",
         "artifacts/api-server/src/lib/memberPictures/membersOnly.ts": "ab08d330c2ece62f12bbaf89efa279f1dfe50cc01920d485d55ded86de171876",
         "artifacts/api-server/src/lib/memberPictures/outfits.ts": "f1e56bc12535a8ae12123f084e4cc5968c2f5f60c0e71737cf24a2722b08f5ec",
         "artifacts/overhype-me/src/components/ai-picture/AiPictureFlow.tsx": "bb1189b60ca546700420afd336bef39c46f093174574450b6fc3f0c3eef5e29c",
         "artifacts/overhype-me/src/components/ai-picture/outfits/OutfitPicker.tsx": "bbadde18eeae32c19e0208e49c09d84559174ef15e7b0710224189f3ba8c6693"
-      }
+      },
+      "text": "202f48b28bbc959e787ef35ddb016c556dfce22e48d0dfa5793fe645cbd907bf"
     },
     "help/overhypes.md#What are Fact Visual Interpretations?": {
       "sources": {
@@ -63,9 +63,19 @@
         "artifacts/overhype-me/src/components/pricing/legendaryPerks.ts": "b419cd4dc8a3232da5e8223c5aac3e75320a57639546c0505cf71ae238d9ae3d"
       }
     },
+    "manual/11-admin-console.md#How it works > Getting in and finding your way around": {
+      "sources": {
+        "artifacts/overhype-me/src/components/admin/AdminLayout.tsx": "d5d5940beb9462f0aa005c96d84bb514d69f7721691fd03561a40efe98195cf8"
+      }
+    },
     "manual/11-admin-console.md#How it works > Tuning how the product behaves": {
       "sources": {
         "artifacts/api-server/src/lib/featureAccess.ts": "49b7151627417455c7f734718b11f7851cd62f88a9c29e026459c725cc7f3edd"
+      }
+    },
+    "manual/11-admin-console.md#What it does": {
+      "sources": {
+        "artifacts/overhype-me/src/components/admin/AdminLayout.tsx": "d5d5940beb9462f0aa005c96d84bb514d69f7721691fd03561a40efe98195cf8"
       }
     },
     "manual/11-admin-console.md#Why it works this way": {
