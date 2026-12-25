@@ -14,7 +14,7 @@ import fs from "node:fs";
 import path from "node:path";
 import type { Browser, Locator, Page } from "@playwright/test";
 import { expect } from "./fixture";
-import { member, sql, type Person } from "./purchaseKit";
+import { FACT, member, sql, type Person } from "./purchaseKit";
 import { PHONE, SOON, carryOn, drawn, preview, save, type AiImage, type Drawing } from "./oneBuilderKit";
 
 /** A head or bubble, as fractions of the picture from its top left corner. */
@@ -41,11 +41,11 @@ export function factWith(text: string, look: Look): { fact: string; mark: string
   const content = JSON.stringify({ version: 1, coreSceneOverride: scene, cast: [], castExtraction: { sourceKey: castKey(scene), promptVersion: "acceptance", extractedAt: new Date().toISOString() } });
   const fact = sql(`
     BEGIN;
-    INSERT INTO facts (text, canonical_text, is_active, approved_at, approval_source)
-    VALUES (:'text', 'one builder place ' || gen_random_uuid(), true, now(), 'legacy') RETURNING id \\gset
+    INSERT INTO facts (text, canonical_text, is_active, approved_at, approval_source, enrichment, enrichment_status)
+    SELECT :'text', 'one builder place ' || gen_random_uuid(), true, now(), 'legacy', enrichment, enrichment_status FROM facts WHERE id = :from RETURNING id \\gset
     INSERT INTO fact_gags (fact_id, slot, approved_content, approved_at, approved_before_example_sets) VALUES (:id, 1, :'content'::jsonb, now(), true);
     COMMIT;
-    SELECT :id;`, { text, content });
+    SELECT :id;`, { text, content, from: String(FACT) });
   return { fact, mark };
 }
 /** How many looks were sent for this fact's pictures. */
