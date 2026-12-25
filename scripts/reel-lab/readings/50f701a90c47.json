@@ -1,0 +1,42 @@
+{
+  "gag": "g1",
+  "account": "One continuous take, no cuts, live action, photorealistic, action-movie lighting, real time. Setting: a city park at golden hour, low sun flaring through trees, a skyline behind, a wooden bench on the lawn.\n\nPeople and animals: Alex, with face and hair from the reference photo, in a plain grey T-shirt and dark shorts, enormously muscular with huge shoulders and arms straining the shirt, built like an action-movie hero. A woman jogger in a yellow top sitting on the bench with a paper cup of coffee. A small brown dog dozing on the grass by the bench.\n\nCamera: starts low at grass level close in front of Alex, pushes in fast on the first push, shakes hard with every impact, never sits still, and sweeps round to the bench for the ending.\n\n0-2s: Alex is at the bottom of a pushup, palms flat on the grass, muscles coiled, eyes on the ground. Behind him the jogger sips coffee and the dog dozes.\n2-6s: He drives both palms into the ground and the earth is punched down. A shockwave ring rips out from under his hands, turf ripples like water, cracks spiderweb over the grass, dirt and grass blades blast up, trees whip, the skyline lurches. The bench bucks; jogger, coffee and dog are thrown about two feet in the air and crash down. His palms and toes never leave the ground.\n6-9s: He lowers and drives down again, harder. A bigger shockwave tears across the park and a shallow crater opens under his hands. The jogger throws both arms round the bench and clings for dear life, legs flying out behind; coffee erupts from the cup; the dog scrabbles on the shaking ground.\n9-12s: Camera sweeps to the bench. The jogger, hair blown wild, is wrapped round it with arms and legs, staring at Alex. The dog stands braced, paws wide, and barks once. Behind them Alex calmly goes down for another pushup and the ground booms again. It ends there.\n\nSound: huge sub-bass boom on every push, earth cracking and splitting, dirt and debris pattering down, distant car alarms, one dog bark. Music: driving, intense orchestral action score with pounding drums and brass, building through the clip and hitting hard on each push. Nobody speaks, no voice-over, no subtitles or on-screen text.\n\nUnclear: the camera is told to push in fast on the first push and stay low in front of Alex with the bench behind, but it is not said how far the sweep to the bench travels or whether Alex stays large or ends small in the background.\nUnclear: the jogger is thrown two feet up and crashes down, and it is not said whether she lands back on the bench, so how she is still holding the cup and then clinging to the bench for the next push is left open (the cup also erupts while both her arms are round the bench, so who holds it is unknown).\nUnclear: the bench and jogger are thrown by the shockwave, but it is not said how close the bench is to Alex or whether the crater and cracks reach it.",
+  "marks": [
+    {
+      "statement": "Alex is far more muscular than an ordinary person",
+      "mark": "yes"
+    },
+    {
+      "statement": "A shockwave spreads through the ground from Alex's hands on each push",
+      "mark": "yes"
+    },
+    {
+      "statement": "The ground cracks and dirt flies",
+      "mark": "yes"
+    },
+    {
+      "statement": "The jogger, the coffee and the dog are thrown into the air on the first push",
+      "mark": "yes"
+    },
+    {
+      "statement": "The jogger clings to the bench",
+      "mark": "yes"
+    },
+    {
+      "statement": "The dog reacts",
+      "mark": "yes"
+    },
+    {
+      "statement": "The camera moves through the clip and ends on the bench",
+      "mark": "yes"
+    },
+    {
+      "statement": "There is loud action-movie music",
+      "mark": "yes"
+    },
+    {
+      "statement": "Nobody speaks",
+      "mark": "yes"
+    }
+  ]
+}
