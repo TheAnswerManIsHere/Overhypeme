@@ -40,7 +40,7 @@ purchase made before that still counts.
 
 Pictures are paid for in **[Hypium](../ai-context/glossary.md#hypium)**, the
 site's currency: "Hypium" on its own, "Hy" after a number, 1 Hy for one
-Overhype. It comes free once, in Hypium packs, or with every Legendary payment,
+AI Image. It comes free once, in Hypium packs, or with every Legendary payment,
 and it never expires. Members and admins only ever read that name; the code and
 the data keep an older internal name (`credit_ledger`, `/me/credits`), and a build
 check stops the old word coming back into anything a person reads.

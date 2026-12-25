@@ -36,7 +36,7 @@ Each one is a different way of picturing the same fact, shown side by side. The 
 
 ## What does it cost?
 
-Making an Overhype uses Hypium, 1 Hy for each one. The **Make it** step shows the cost and how many Hy you'll have left. If you don't have enough, the step offers **Buy Hypium**, and **Go Legendary** if you're not a member yet.
+Drawing an AI Image uses Hypium, 1 Hy for each one. Putting a fact's words on it, or on your own photo, is free. The **Make it** step shows the cost and how many Hy you'll have left. If you don't have enough, the step offers **Buy Hypium**, and **Go Legendary** if you're not a member yet.
 
 <!-- derived: legendary-hypium -->
 Legendary adds Hypium: 20 Hy every month on Monthly, or 240 Hy up front on Annual. <!-- tuning-ok -->
@@ -44,7 +44,7 @@ Legendary adds Hypium: 20 Hy every month on Monthly, or 240 Hy up front on Annua
 
 Prices are on the [pricing page](https://overhype.me/pricing).
 
-Every Overhype carries a small **Made with AI** mark, which can't be removed. Leaving off the overhype.me watermark is a Legendary feature.
+Every AI Image, and every Overhype made from one, carries a small **Made with AI** mark, which can't be removed. Leaving off the overhype.me watermark is a Legendary feature.
 
 ## What if I leave before I make it?
 

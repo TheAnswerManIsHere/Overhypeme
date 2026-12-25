@@ -152,7 +152,7 @@ export const MEMBER_HELP_SEARCH_INDEX: MemberHelpSearchEntry[] = [
     "doc": "facts",
     "section": "whats-the-difference-between-overhype-me-and-make-a-meme",
     "sectionTitle": "What's the difference between Overhype me and Make a meme?",
-    "text": "What's the difference between Overhype me and Make a meme? Overhype me draws a picture of you, a friend or your pet acting out the fact, and uses Hypium. Make a meme puts the fact as a caption over your own photo or an Overhype you already made. See Overhypes and Making memes for each step."
+    "text": "What's the difference between Overhype me and Make a meme? Overhype me draws a picture of you, a friend or your pet acting out the fact, and uses Hypium. Make a meme puts the fact as a caption over your own photo or an AI Image you already made. See Overhypes and Making memes for each step."
   },
   {
     "doc": "facts",
@@ -260,7 +260,7 @@ export const MEMBER_HELP_SEARCH_INDEX: MemberHelpSearchEntry[] = [
     "doc": "overhypes",
     "section": "what-does-it-cost",
     "sectionTitle": "What does it cost?",
-    "text": "What does it cost? Making an Overhype uses Hypium, 1 Hy for each one. The Make it step shows the cost and how many Hy you'll have left. If you don't have enough, the step offers Buy Hypium , and Go Legendary if you're not a member yet. Legendary adds Hypium: 20 Hy every month on Monthly, or 240 Hy up front on Annual. Prices are on the pricing page . Every Overhype carries a small Made with AI mark, which can't be removed. Leaving off the overhype.me watermark is a Legendary feature."
+    "text": "What does it cost? Drawing an AI Image uses Hypium, 1 Hy for each one. Putting a fact's words on it, or on your own photo, is free. The Make it step shows the cost and how many Hy you'll have left. If you don't have enough, the step offers Buy Hypium , and Go Legendary if you're not a member yet. Legendary adds Hypium: 20 Hy every month on Monthly, or 240 Hy up front on Annual. Prices are on the pricing page . Every AI Image, and every Overhype made from one, carries a small Made with AI mark, which can't be removed. Leaving off the overhype.me watermark is a Legendary feature."
   },
   {
     "doc": "overhypes",
