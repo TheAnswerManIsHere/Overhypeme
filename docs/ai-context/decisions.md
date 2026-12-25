@@ -13,6 +13,14 @@
 
 ---
 
+### 2026-12-25 · A caption opens clear of faces and speech bubbles on an AI Image (Issues #2295, #2377)
+
+- **Decision:** each new AI Image is looked at once by OpenAI's utility model as it finishes, and only the positions of its heads and bubbles are kept. Its caption opens clear of the star's head first, then the bubbles, then anyone else, as small as 60% of its usual size if that is what it takes (Q8: 1). It is a starting place: once the member sets a size or a position, theirs stays. A member's own photo is never looked at (Q7: 1), and an AI Image from before this is not looked at later.
+- **Why:** David: *"By default, the text covers David's face and the speech bubble. Can we have the AI automatically detect where those are and adjust the text to not cover them by default?"*
+- **On Claude's recommendation:** the star is told by what the scene says they are doing, never by likeness; a look that fails never holds up or refunds a picture; and it is never repeated, even when its answer was lost.
+- **Reference:** [`PLAN_ONE_BUILDER.md`](../plans/PLAN_ONE_BUILDER.md), increment 7; `lib/memberPictures/look.ts`; `clearCaptionPlacement`.
+- **Revisit if:** members often move a caption that opened clear, or the smaller words read badly on a phone.
+
 ### 2026-12-25 · The builder starts with who, and the free photo is offered only at the end (Issues #2295, #2384)
 
 - **Decision:** "Overhype me" always means an AI Image. The form has no **How it works** and no choice of picture source: after the pinned fact it starts with **Who are we Overhyping?**. An Overhype on a photo, free, is offered only at **Make it**, only to a member with no Hy or one AI cannot draw for, below and quieter than the offer to buy, and it takes their choices along. An unfinished one is offered to continue whatever the balance.

@@ -246,12 +246,15 @@ test("an Overhype still costs one Hypium, and a member's costs are recorded and 
   const page = await member(browser, email);
   const before = await hypium(page);
   const id = userId(email);
-  const costs = () => Number(sql("SELECT count(*) FROM user_generation_costs WHERE user_id = :'id';", { id }));
+  // The look at where its heads and bubbles are (PLAN_ONE_BUILDER.md, increment 7) is a row of its own, counted apart.
+  const looks = () => Number(sql("SELECT count(*) FROM user_generation_costs WHERE user_id = :'id' AND job_reference_id LIKE 'look:%';", { id }));
+  const costs = () => Number(sql("SELECT count(*) FROM user_generation_costs WHERE user_id = :'id';", { id })) - looks();
   const had = costs();
   await obligation("MNC-6", async () => {
     await makeAiImage(page);
     expect(await hypium(page)).toBe(before - 1);
     await expect.poll(costs, { message: "the check, the drawing and its safety check are recorded", ...SOON }).toBe(had + 3);
+    await expect.poll(looks, { message: "and so is the one look at the finished picture", ...SOON }).toBe(1);
     await maxIt(page);
     await expect(page.getByTestId("ai-image-max-it-done")).toBeVisible(SOON);
     expect(await hypium(page), "Max it costs no Hypium").toBe(before - 1);

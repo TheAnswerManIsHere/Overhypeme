@@ -21,7 +21,7 @@ On an AI Image nothing is asked: the caption is about whoever the image was draw
 
 ## How do I change how the text looks?
 
-**Adjust the text** sets where the fact splits between the top and bottom captions, the text size, and how high or low each caption sits. On an AI Image it is already open; on your own photo, tap it to open it. **Advanced options** changes the text color, outline, effect and capitals.
+**Adjust the text** sets where the fact splits between the top and bottom captions, the text size, and how high or low each caption sits. On an AI Image it is already open, and the caption starts clear of faces and speech bubbles where it can, a little smaller if that helps. Once you change the size or a position yourself, it stays as you set it. On your own photo it starts closed; tap it to open it. **Advanced options** changes the text color, outline, effect and capitals.
 
 On your own photo, **Layout** sets the Overhype's shape: **Horizontal**, **Square** or **Vertical**, with an example of each. Your picture fills the shape you choose. If any edges are cropped, drag the picture in the preview, or press the arrows under it, to choose what shows. An AI Image keeps the shape it was drawn in. The line under the preview is there only when there is something to move.
 
