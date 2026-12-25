@@ -138,16 +138,15 @@ database's state, never by a flag:
 | ledger present | its pending migrations only, in journal order, each in its own transaction |
 | tables but no ledger | **refused**, with the reason; the server does not start |
 
-**The one exception, once** (plan amendment 2, 2026-10-30): production's
-first database on Replit arrives with dev's structure and no ledger, because
-every publish copies dev's structure in, with no skip. The runner still
-refuses it, on that boot and every other. `artifacts/api-server/scripts/production-adopt.ts` is the only thing that lets it start: it proves the
-structure equal to what the code builds and the database free of rows, then
-installs the migrations' rows, ledger and sequence positions in one
-transaction, first creating the ledger's table with the runner's own
-statements when the copy left it out (amendment 3)
-(`docs/engineering/production-reset.md`, *The sequence*). It is
-not a route for any other database, and it copies nothing from dev.
+**A new production database on Replit arrives refused.** Every publish copies
+dev's structure in, with no skip, so production's first database holds dev's
+tables and no ledger, and the runner refuses it on every boot. That was met once,
+on 2026-10-30, by a one-time tool that proved the structure equal to the code's
+build and then installed the migrations' rows, ledger and sequence positions. The
+tool, and the one that prepared the reset before it, were retired on 2026-12-24
+(David, Q6: 1). Should production's database ever be replaced again, both and
+their runbook are in the history at commit 15b6d68d (*production-adopt*,
+*production-reset*). No database is made to start by hand in their place.
 
 - **A new migration must be right on both paths.** On a fresh database it
   runs on top of the baseline: every earlier migration's structure and seed
@@ -287,7 +286,7 @@ new one changes no database's shape. Existing databases never read it.
   (`run-test.sh --setup`) so tests see the updated shape (see the api-context
   memory + `docs/tests/TESTING.md`).
 - **Write a CHECK in the form PostgreSQL prints after a dump and restore.**
-  `phase3.productionAdopt.test.ts` compares a restored copy of the schema
+  `phase18.structureCheck.test.ts` compares a restored copy of the schema
   against a fresh build, so a constraint that deparses differently on the two
   paths reads as two constraints. A varchar `IN (...)` CHECK is not a fixed
   point: written as `IN ('a','b')` it is stored as

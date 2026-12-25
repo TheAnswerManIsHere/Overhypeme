@@ -13,6 +13,14 @@
 
 ---
 
+### 2026-12-24 · The tools that reset and adopted production's database are retired (Issue #1971)
+
+- **Decision:** `production-reset.ts`, `production-adopt.ts`, their libraries, runbook and 28 tests are deleted. The check run after every publish stays, with the comparison they shared.
+- **Why:** David, answering Q6 of the test proof: *"Q6 1."* They did their one job on 2026-10-30, and their tests took about 77 seconds of every full run. What still protects something is kept: `phase18.structureCheck.test.ts` compares a build with its own dump and restore, which is how a CHECK written in a form PostgreSQL prints differently is noticed.
+- **Kept:** the case record and final capture in the backup bucket, under `cases/`, and `RESET_PRODUCTION_DATABASE_URL`, which the structure check reads production through.
+- **Reference:** [`migrations-and-backfills.md`](../engineering/migrations-and-backfills.md), *How a database receives a change*; the code at `15b6d68d`.
+- **Revisit if:** production's database is to be replaced again: a new one arrives refused, and the tools come back from history first.
+
 ### 2026-12-24 · A page's main buttons are always on screen (Issue #2286)
 
 - **Decision:** on a meme's, an Overhype's and a fact's page the main buttons are on screen when the page opens and stay there however far it is scrolled, on every device: side by side above the tab bar on a phone, beside the picture on a computer's or a tablet's meme and Overhype pages, along the foot of the window on its fact page. The picture gives way to them, whole. A fade and an arrow show while there is more of the page below, and nothing floating (Help, Report a Bug, a notice) covers a button.

@@ -59,7 +59,7 @@ drift, and it is fixed in a migration, never by the rebuild.
 obligations a replacement would discard. This replacement discards none: every
 payment-class row is carried and checked unchanged. So live Stripe is not
 read, and the inventory's `BLOCKS: live-mode Stripe inventory incomplete` is
-expected here. It is not expected on production's reset (increment 8).
+expected here.
 
 ## Running it (on the Repl, through the connector)
 
