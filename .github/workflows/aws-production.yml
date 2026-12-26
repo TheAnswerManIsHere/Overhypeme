@@ -59,9 +59,7 @@ jobs:
         run: ./refusals.sh apply
       - name: Remove
         if: inputs.task == 'remove'
-        run: |
-          terraform apply -input=false -auto-approve -var removing=true
-          terraform destroy -input=false -auto-approve -var removing=true
+        run: ./remove.sh
   ask:
     name: Ask the operator
     if: ${{ !contains(fromJSON('["apply", "refusals", "remove"]'), inputs.task) }}
