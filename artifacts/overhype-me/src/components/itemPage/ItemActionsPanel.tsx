@@ -50,9 +50,11 @@ interface Props {
   maker?: MakerControls;
   /** The plain notice shown in place of the primary when the item is its maker's alone (`retained`). */
   retainedNotice?: ReactNode;
+  /** Shown with the main buttons, under them. */
+  underButtons?: ReactNode;
 }
 
-export function ItemActionsPanel({ prefix, actions, makeHref, onShare, onMakePublic, onTurnIntoOverhype, overhypeItHref, busy, maker, retainedNotice }: Props) {
+export function ItemActionsPanel({ prefix, actions, makeHref, onShare, onMakePublic, onTurnIntoOverhype, overhypeItHref, busy, maker, retainedNotice, underButtons }: Props) {
   const share = (primary: boolean) => (
     <Button variant={primary ? "primary" : "outline"} size="lg" className="w-full gap-2" onClick={onShare} data-testid={`${prefix}-share`}>
       <Share2 className="h-4 w-4" /> Share
@@ -115,7 +117,7 @@ export function ItemActionsPanel({ prefix, actions, makeHref, onShare, onMakePub
   return (
     // Beside the picture its parts belong to the column itself, whose whole height the buttons may travel.
     <div className="flex flex-col gap-3 md:contents">
-      {actions.primary === "retained" ? primary : <MainButtons place="beside">{primary}{next}</MainButtons>}
+      {actions.primary === "retained" ? primary : <MainButtons place="beside">{primary}{next}{underButtons}</MainButtons>}
       {actions.signUpLine && <p className="text-center text-sm leading-snug text-muted-foreground md:hidden">{FREE_SIGN_UP_LINE}</p>}
       {actions.makerExtras && maker && <MakerExtras prefix={prefix} busy={busy} visibilitySwitch={actions.visibilitySwitch} {...maker} />}
     </div>

@@ -3,6 +3,7 @@ import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { Scroller } from "@/components/ui/Scroller";
 import { rovingKeys, rovingTabIndex } from "@/lib/rovingFocus";
 import type { OutfitOption } from "../pictureApi";
+import { FreeThisTime, LegendaryMark } from "../LegendaryMark";
 import { LegendaryNotice } from "../LegendaryNotice";
 import { StepHeading } from "../StepHeading";
 
@@ -18,7 +19,8 @@ import { StepHeading } from "../StepHeading";
  * Without Legendary the two are apart (David, 2026-12-25): "Whatever the scene
  * calls for" is a choice of its own, always on show, and the button under it,
  * "Legendary outfits", is what unfolds the outfits. An outfit they have on
- * shows on that button.
+ * shows on that button. While their free AI Image may wear one, the button is
+ * "Outfits" and says "Free this time" (Issue #2429).
  *
  * Outfits come with Legendary, or with a member's free AI Image. Whether they
  * are locked is the server's answer, never derived from the tier. While they
@@ -88,12 +90,7 @@ function OutfitRow({ title, outfits, value, tabStop, locked, onPick }: { title: 
           <Choice key={o.id} picked={value === o.id} tabStop={tabStop === o.id} spot={outfitSpot(o.id)} onPick={() => onPick(o)} className="relative flex w-28 shrink-0 flex-col sm:w-auto">
             <img src={o.imagePath} alt="" loading="lazy" className="block aspect-[3/4] w-full object-cover" />
             <span className="flex w-full flex-1 items-center justify-center px-1 py-2 text-center text-xs font-medium leading-tight">{o.label}</span>
-            {locked && (
-              <>
-                <span className="sr-only">, comes with Legendary</span>
-                <Crown aria-hidden className="absolute right-1 top-1 h-5 w-5 rounded-full bg-black/75 p-1 text-[#ff6b35]" />
-              </>
-            )}
+            {locked && <LegendaryMark />}
           </Choice>
         ))}
       </Scroller>
@@ -154,15 +151,18 @@ export function OutfitPicker({ step, who, outfits, kind, value, onChange, locked
           >
             {chosen
               ? <img src={chosen.imagePath} alt="" className="h-14 w-[42px] shrink-0 rounded object-cover" />
-              : apart
+              : locked
                 ? <Crown aria-hidden className="mx-2 h-5 w-5 shrink-0 text-[#ff6b35]" />
                 : <Shirt aria-hidden className="mx-2 h-5 w-5 shrink-0 text-muted-foreground" />}
             <span className="min-w-0 flex-1">
-              <span className="block font-medium">{chosen ? chosen.label : <span>{apart ? "Legendary outfits" : DEFAULT_OUTFIT_LABEL}</span>}</span>
+              <span className="block font-medium">
+                {chosen ? chosen.label : <span>{locked ? "Legendary outfits" : apart ? "Outfits" : DEFAULT_OUTFIT_LABEL}</span>}
+                {freePictureOpensOutfits && <> <FreeThisTime className="ml-1 align-middle" /></>}
+              </span>
               {apart && (
                 <span className="flex items-center gap-1 text-xs text-muted-foreground">
-                  {chosen && <Crown aria-hidden className="h-3.5 w-3.5 shrink-0 text-[#ff6b35]" />}
-                  {chosen ? (locked ? "Comes with Legendary" : "Legendary outfit") : `${fitting.length} to look through`}
+                  {chosen && locked && <Crown aria-hidden className="h-3.5 w-3.5 shrink-0 text-[#ff6b35]" />}
+                  {chosen ? (locked ? "Comes with Legendary" : "Your pick") : `${fitting.length} to look through`}
                 </span>
               )}
             </span>

@@ -4,7 +4,7 @@
   "digests": [
     "793ec729d0efa6558dfad8c26ed01fb11eb9a9ef146b7e62bf12893b05ab1d13"
   ],
-  "builtThrough": 0,
+  "builtThrough": 1,
   "helpers": [
     "artifacts/overhype-me/e2e/acceptance/buttonsInViewKit.ts",
     "artifacts/overhype-me/e2e/acceptance/freeTasteKit.ts",
@@ -17,7 +17,7 @@
   "items": {
     "PI-1": {
       "increment": 1,
-      "state": "pending",
+      "state": "required",
       "tests": [
         {
           "file": "artifacts/overhype-me/e2e/acceptance/freeTaste.spec.ts",
@@ -27,7 +27,7 @@
     },
     "PI-2": {
       "increment": 1,
-      "state": "pending",
+      "state": "required",
       "tests": [
         {
           "file": "artifacts/overhype-me/e2e/acceptance/freeTaste.spec.ts",
@@ -41,7 +41,7 @@
     },
     "PI-3": {
       "increment": 1,
-      "state": "pending",
+      "state": "required",
       "tests": [
         {
           "file": "artifacts/overhype-me/e2e/acceptance/freeTaste.spec.ts",
@@ -51,7 +51,7 @@
     },
     "PI-4": {
       "increment": 1,
-      "state": "pending",
+      "state": "required",
       "tests": [
         {
           "file": "artifacts/overhype-me/e2e/acceptance/freeTaste.spec.ts",
@@ -65,7 +65,7 @@
     },
     "PI-5": {
       "increment": 1,
-      "state": "pending",
+      "state": "required",
       "tests": [
         {
           "file": "artifacts/overhype-me/e2e/acceptance/freeTaste.spec.ts",
@@ -75,7 +75,7 @@
     },
     "PI-6": {
       "increment": 1,
-      "state": "pending",
+      "state": "required",
       "tests": [
         {
           "file": "artifacts/overhype-me/e2e/acceptance/freeTaste.spec.ts",
@@ -95,7 +95,7 @@
     },
     "MNC-2": {
       "increment": 1,
-      "state": "pending",
+      "state": "required",
       "tests": [
         {
           "file": "artifacts/overhype-me/e2e/acceptance/freeTaste.spec.ts",

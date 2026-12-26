@@ -5,6 +5,7 @@ import { overhypeMadeWithAi } from "../lib/madeWithAi";
 import { can, requireFeature } from "../lib/featureAccess";
 import { settleItemStatus, statusAnswer, withItemStatus } from "../lib/itemStatus";
 import { isPermalinkSlugShape } from "../lib/permalinkSlug";
+import { freeTasteOf } from "../lib/memberPictures/freeTaste";
 import { overhypeEmbedsSomeone, setNoIndex } from "../lib/memberPictures/searchExclusion";
 import { rowRestricted, factPublic } from "../lib/reports/restrictions";
 import { Router, type IRouter, type Request, type Response } from "express";
@@ -311,11 +312,13 @@ router.get("/overhypes/:slug", async (req: Request, res: Response) => {
 
   const viewerId = (req as AuthenticatedRequest).isAuthenticated?.() ? (req as AuthenticatedRequest).user.id : undefined;
   const maxed = overhype.largerPath != null;
-  const [viewerReactions, maxIt] = await Promise.all([
+  const [viewerReactions, maxIt, freeTaste] = await Promise.all([
     getViewerReactions(viewerId, "overhype", [overhype.id]),
     // "Max it" (PLAN_PHASE17_MEME_MAXIT.md D8): everyone learns whether the larger file is published; its
     // owner, from the one rule the press enforces, where both steps stand and whether a press would start.
     overhypeMaxItView(req, overhype, maxed),
+    // What a maker without Legendary has not tried yet, on an Overhype their free Hy made (Issue #2429); absent for anyone else.
+    ownsItem(overhype.createdById, viewerId) ? freeTasteOf(viewerId!, overhype.imageSource, principalFromRequest(req)) : undefined,
   ]);
   const viewerSet = viewerReactions.get(overhype.id);
 
@@ -346,6 +349,7 @@ router.get("/overhypes/:slug", async (req: Request, res: Response) => {
     maxed,
     fullImageUrl: `/api/overhypes/${overhype.permalinkSlug}/full`,
     maxIt,
+    ...(freeTaste ? { freeTaste } : {}),
   });
 });
 

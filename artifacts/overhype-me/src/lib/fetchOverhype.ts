@@ -11,6 +11,12 @@ interface StoredImageSource {
   type?: "upload" | "identity" | "ai_picture";
 }
 
+/** Looks and outfits a maker without Legendary has not used, on an Overhype their free Hy made (Issue #2429). */
+export interface FreeTaste {
+  looks: Array<{ id: string; label: string; previewImagePath: string | null }>;
+  outfits: Array<{ id: string; label: string; imagePath: string }>;
+}
+
 export interface OverhypeData {
   /** Embeds a Someone Else Overhype: not for search engines (plan PLAN_FRIEND_PHOTO_PROTECTIONS.md, intent 7). */
   noIndex?: boolean;
@@ -46,6 +52,8 @@ export interface OverhypeData {
   fullImageUrl?: string;
   /** Max it on this Overhype, as the server's one rule reads it for this viewer (D8). */
   maxIt?: OverhypeMaxIt;
+  /** Its maker's alone, and only while it has something to offer them. */
+  freeTaste?: FreeTaste;
 }
 
 export type OverhypeResult =
