@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { verdicts, decide, isCurrent, ISSUES } from "../main-health.mjs";
+import { verdicts, decide, isCurrent, failuresIn, ISSUES } from "../main-health.mjs";
 
 const needs = (r) => ({
   build: { result: r.build ?? "success" },
@@ -47,10 +47,13 @@ test("only a green run that is still current closes the issue", () => {
   assert.equal(decide({ state: "unknown" }, 12, true), "none");
 });
 
-test("a complete run closes its issue though main has moved, unless a newer one failed", () => {
+test("a complete run closes its issue though main has moved, unless the issue reports a newer failure", () => {
   // Run 51885000520 passed every suite on 2026-12-26, two merges behind by the
   // time it ended, and left the issue open.
-  assert.equal(isCurrent("suites", { isTip: false, runNumber: 20, failedRuns: [18, 19] }), true);
-  assert.equal(isCurrent("suites", { isTip: true, runNumber: 20, failedRuns: [21] }), false);
-  assert.equal(isCurrent("build", { isTip: false, runNumber: 20, failedRuns: [] }), false);
+  const at = (id) => `Failed at 5af41f1 (a title): E2E Smoke.\nRun: https://github.com/o/r/actions/runs/${id}`;
+  const failed = failuresIn(`${at(18)}\n\nThis holds the next release.\nPassed in https://github.com/o/r/actions/runs/99\n${at(19)}\nMerged since: x`);
+  assert.deepEqual(failed, [18, 19]);
+  assert.equal(isCurrent("suites", { isTip: false, runId: 20, failed }), true);
+  assert.equal(isCurrent("suites", { isTip: true, runId: 20, failed: failuresIn(`${at(18)}\n${at(21)}\n${at(19)}`) }), false);
+  assert.equal(isCurrent("build", { isTip: false, runId: 20, failed: [] }), false);
 });

@@ -68,24 +68,34 @@ export function decide({ state }, openIssue, current) {
  * Whether a green run may close its issue. Runs finish out of order, so an
  * older one must not close what a newer one opened. For `Build` that is the
  * newest commit. A complete run takes 25 minutes and `main` moves in most of
- * them, so for the suites it is that no newer complete run has failed.
+ * them, so for the suites it is that the issue reports no newer run's failure.
  */
-export function isCurrent(kind, { isTip, runNumber, failedRuns }) {
-  return kind === "build" ? isTip : failedRuns.every((n) => n < runNumber);
+export function isCurrent(kind, { isTip, runId, failed }) {
+  return kind === "build" ? isTip : failed.every((id) => id < runId);
+}
+
+/**
+ * The ids of the runs an issue's text reports as failed. GitHub's ids only
+ * grow, so a higher one is a later run. The issue is asked, not the list of
+ * failed runs: a run reports here before GitHub calls it finished.
+ */
+export function failuresIn(text) {
+  return [...text.matchAll(/^Failed at [^\n]*\nRun: \S*\/actions\/runs\/(\d+)/gm)].map((m) => Number(m[1]));
 }
 
 function gh(args, input) {
   return execFileSync("gh", ["api", ...args], { encoding: "utf8", input, stdio: ["pipe", "pipe", "inherit"] });
 }
 
-function report(kind, v, { REPO, OWNER, SHA, RUN_URL, RUN_NUMBER, COMMIT_TITLE = "", EVENT = "" }) {
+function report(kind, v, { REPO, OWNER, SHA, RUN_URL, RUN_ID, COMMIT_TITLE = "", EVENT = "" }) {
   const { label, title, notify, says } = ISSUES[kind];
   const open = JSON.parse(gh([`repos/${REPO}/issues?state=open&labels=${label}&per_page=1`]));
   const openIssue = open[0]?.number ?? null;
   const isTip = gh([`repos/${REPO}/commits/main`, "--jq", ".sha"]).trim() === SHA;
-  const completeRuns = (status) => FULL_RUNS.flatMap((e) => JSON.parse(gh([`repos/${REPO}/actions/workflows/build.yml/runs?branch=main&event=${e}&status=${status}&per_page=1`])).workflow_runs);
-  const failedRuns = kind === "suites" && v.state === "green" ? completeRuns("failure").map((r) => r.run_number) : [];
-  const action = decide(v, openIssue, isCurrent(kind, { isTip, runNumber: Number(RUN_NUMBER), failedRuns }));
+  const reported = openIssue && kind === "suites" && v.state === "green"
+    ? `${open[0].body}\n${gh([`repos/${REPO}/issues/${openIssue}/comments?per_page=100`, "--paginate", "--jq", ".[].body"])}`
+    : "";
+  const action = decide(v, openIssue, isCurrent(kind, { isTip, runId: Number(RUN_ID), failed: failuresIn(reported) }));
   const short = SHA.slice(0, 7);
   const commit = COMMIT_TITLE.split("\n")[0];
   console.log(`${kind} at ${short}: ${v.state}${v.failed.length ? ` (${v.failed.join(", ")})` : ""}; action: ${action}`);
@@ -95,7 +105,8 @@ function report(kind, v, { REPO, OWNER, SHA, RUN_URL, RUN_NUMBER, COMMIT_TITLE =
   // the last complete run that passed.
   let since = "";
   if (kind === "suites" && v.state === "red" && FULL_RUNS.includes(EVENT)) {
-    const last = completeRuns("success").sort((a, b) => b.run_number - a.run_number)[0];
+    const runs = FULL_RUNS.flatMap((e) => JSON.parse(gh([`repos/${REPO}/actions/workflows/build.yml/runs?branch=main&event=${e}&status=success&per_page=1`])).workflow_runs);
+    const last = runs.sort((a, b) => b.run_number - a.run_number)[0];
     if (last && last.head_sha !== SHA) since = `\nMerged since the last complete run that passed: https://github.com/${REPO}/compare/${last.head_sha.slice(0, 10)}...${SHA.slice(0, 10)}`;
   }
   const at = `${short}${commit ? ` (${commit})` : ""}`;
