@@ -666,7 +666,7 @@ jobs:
     runs-on: ubuntu-24.04
     # Three times the slowest shard's usual time: a locked test for something
     # not built yet waits out its limit, so a shard can run long and still pass.
-    timeout-minutes: 30
+    timeout-minutes: 45
 
     strategy:
       # One shard failing does not cancel the others, so a red run names
@@ -1111,11 +1111,13 @@ jobs:
           timeout 90 bash -c 'until curl -sf http://localhost:5181/ > /dev/null; do sleep 2; done' \
             || { echo "::error::its Vite never became healthy"; tail -50 /tmp/vite-purchase.log; exit 1; }
 
+      # Two at a time: with four, the runner fell behind and different tests ran
+      # out of time in three of the first four complete runs (Issue #1971).
       - name: Run the purchase acceptance tests
         if: matrix.purchase
         run: |
           E2E_BASE_URL=http://localhost:5181 E2E_PURCHASE_CONTROL_DIR=/tmp/purchase-controls E2E_MAIL_SINK_DIR=/tmp/purchase-controls/mail \
-            E2E_JSON_REPORT_DIR="$RUNNER_TEMP/acceptance-results" \
+            E2E_WORKERS=2 E2E_JSON_REPORT_DIR="$RUNNER_TEMP/acceptance-results" \
             pnpm --filter @workspace/overhype-me run e2e:acceptance-purchase --shard=${{ matrix.purchase }}
 
       - name: Run the purchase celebration's acceptance tests
