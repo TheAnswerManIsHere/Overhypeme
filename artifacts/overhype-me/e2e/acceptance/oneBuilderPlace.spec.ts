@@ -11,7 +11,7 @@
  */
 import type { Page } from "@playwright/test";
 import { expect, obligation, test } from "./fixture";
-import { goBack, hypiumOf, member, signInHere, takeOffer } from "./purchaseKit";
+import { goBack, hypiumOf, member, signInHere, sql, takeOffer } from "./purchaseKit";
 import { DRAWN, PHONE, SOON, carryOn, finishedOf, id, imagesOf, photoPage, preview, readyToDraw, draw, save, saveIt, turnInto, upload } from "./oneBuilderKit";
 import { CONTROLS, USUAL, expectClear, factWith, inkOn, looksAt, pictured, press, ready, savedInk, savedSettings, settings, slider, toCaption, valueOf, type Box, type Control } from "./oneBuilderPlaceKit";
 
@@ -58,16 +58,17 @@ test("a caption with too little clear space gets smaller, and no smaller than co
     expect(size, "and at least 60% of it").toBeGreaterThanOrEqual(Math.ceil(USUAL.portrait * 0.6));
     await saveIt(page);
     expectClear(await savedInk(page, [star, bubble]), "the saved Overhype");
-    // A few sizes larger, with both blocks as low as they go, the words are back over the bubble: the small margin kept round a box is worth no more than that.
+    // The largest size that comes clear: two sizes up, with both blocks as low as they go, the words are within a sliver of the bubble or over it.
     await page.goBack();
     await ready(page);
-    await press(page, CONTROLS.size, "ArrowRight", 8);
+    await press(page, CONTROLS.size, "ArrowRight", 2);
     for (const name of [CONTROLS.bottom, CONTROLS.top]) {
       // One already as low as it goes has nowhere to move, and takes no keys.
       if (await slider(page, name).getAttribute("data-disabled") === null) await press(page, name, "End");
     }
-    expect(await valueOf(page, CONTROLS.size)).toBe(size + 8);
-    expect((await inkOn(page, [bubble])).on[0], "a larger caption cannot come clear").toBeGreaterThan(0.001);
+    expect(await valueOf(page, CONTROLS.size)).toBe(size + 2);
+    const nearly: Box = { ...bubble, h: bubble.h + 0.035 };
+    expect((await inkOn(page, [nearly])).on[0], "a larger caption has no clear place").toBeGreaterThan(0.001);
   });
 });
 
@@ -176,18 +177,21 @@ for (const control of ["size", "top", "bottom"] as const) {
 }
 
 test("a size the words no longer fit is fitted while it must be, and comes back when they fit again", async ({ browser }) => {
-  const { page } = await pictured(browser, "fitted", "{NAME} naps. The whole world naps, and the moon and every star in the sky above it naps too.", { boxes: [STAR] });
+  const { page } = await pictured(browser, "fitted", "{NAME} naps. The whole world naps, and the moon and every star in the sky above it naps too, and so do all the ships at sea, and the owls that watch them, and the clocks that count for them.", { boxes: [STAR] });
   await obligation("PI-33", async () => {
     await toCaption(page);
     expectClear(await inkOn(page, [STAR]), "as it opened");
     await press(page, CONTROLS.size, "End");
     const chosen = await valueOf(page, CONTROLS.size);
     const split = await valueOf(page, SPLIT);
-    // Uneven halves wrap to more lines, so the size drawn drops to what fits inside the picture.
-    await press(page, SPLIT, "Home");
-    const all = await inkOn(page);
-    expect(all.rows[0], "inside the top edge").toBeGreaterThan(0);
-    for (let i = 1; i < split; i += 1) await press(page, SPLIT, "ArrowRight");
+    // Halves this uneven wrap to more lines, so the size drawn drops to what fits inside the picture.
+    await press(page, SPLIT, "End");
+    const last = await valueOf(page, SPLIT);
+    expect(await valueOf(page, CONTROLS.size), "this split cannot be drawn at the size they chose").toBeLessThan(chosen - 1);
+    const { rows } = await inkOn(page);
+    expect(rows[0], "inside the top edge").toBeGreaterThan(0.01);
+    expect(rows.at(-1), "and above the marks at the foot").toBeLessThan(0.94);
+    await press(page, SPLIT, "ArrowLeft", last - split);
     expect(await valueOf(page, SPLIT)).toBe(split);
     expect(Math.abs((await valueOf(page, CONTROLS.size)) - chosen), "the size they chose is back").toBeLessThanOrEqual(1);
   });
@@ -232,6 +236,17 @@ test("a size under the control's usual start is shown, can be left, and can be c
 
 // ── PI-34: one look, positions only, for the maker ───────────────────
 
+/** The `boxes` an answer about an AI Image carries, wherever in it; null when it carries none. */
+function boxesIn(said: unknown): Box[] | null {
+  if (!said || typeof said !== "object") return null;
+  for (const [key, value] of Object.entries(said)) {
+    if (key === "boxes" && value) return value as Box[];
+    const inside = boxesIn(value);
+    if (inside) return inside;
+  }
+  return null;
+}
+
 test("a new AI Image is looked at once, and only its maker is told where things are", async ({ browser }) => {
   // Values nothing else on the picture has, so finding them in an answer means the positions are in it.
   const boxes: Box[] = [{ kind: "star", x: 0.1234, y: 0.0731, w: 0.3, h: 0.2 }, { kind: "head", x: 0.6173, y: 0.0917, w: 0.1, h: 0.1 }, { kind: "bubble", x: 0.5419, y: 0.3313, w: 0.2, h: 0.1 }];
@@ -245,9 +260,14 @@ test("a new AI Image is looked at once, and only its maker is told where things 
     await ready(page);
     await page.goto("/library");
     await openCaption(page, image.slug);
-    const mine = await read(page);
-    for (const b of boxes) for (const n of [b.x, b.y]) expect(mine.said, "the maker's read has it").toContain(String(n));
-    for (const kind of ["star", "head", "bubble"]) expect(mine.said).toContain(`"${kind}"`);
+    const kept = boxesIn(JSON.parse((await read(page)).said));
+    expect(kept, "the maker's read has every one").toHaveLength(boxes.length);
+    for (const b of boxes) {
+      const k = kept!.find((o) => o.kind === b.kind)!;
+      expect(k, `the ${b.kind}`).toBeTruthy();
+      for (const side of ["x", "y", "w", "h"] as const) expect(k[side], `the ${b.kind}'s ${side}`).toBeCloseTo(b[side], 3);
+      expect(Object.keys(k).sort(), "a place and a kind, and nothing else").toEqual(["h", "kind", "w", "x", "y"]);
+    }
     await saveIt(page);
     expect(looksAt(mark), "and never again").toBe(1);
     // Public, so a stranger may read it, and is told nothing of where anything is.
@@ -258,6 +278,7 @@ test("a new AI Image is looked at once, and only its maker is told where things 
     expect(theirs.status).toBe(200);
     for (const b of boxes) for (const n of [b.x, b.y]) expect(theirs.said, "a stranger's does not").not.toContain(String(n));
     expect(theirs.said).not.toContain('"bubble"');
+    expect(boxesIn(JSON.parse(theirs.said))).toBeNull();
   });
 });
 
@@ -290,6 +311,21 @@ for (const [what, look] of [
     });
   });
 }
+
+test("an AI Image drawn before this is never looked at, and its caption opens as today", async ({ browser }) => {
+  const { page, email, image, mark } = await pictured(browser, "oldpicture", TEXT, { boxes: [band("star", 0.06, 0.32)] });
+  // The same picture as it was kept before this: every column there was then, and no more.
+  const then = "id, user_id, fact_id, gender, storage_path, marked_path, image_type, audience, attempt_id, gag_id, look_style_id, permalink_slug, is_public, created_at";
+  expect(sql(`WITH was AS (DELETE FROM user_ai_images WHERE id = :image RETURNING *) INSERT INTO user_ai_images (${then}) SELECT ${then} FROM was RETURNING id;`, { image: image.id })).toBe(image.id);
+  const before = looksAt(mark);
+  await obligation("MNC-16", async () => {
+    await openCaption(page, image.slug);
+    await opensAsToday(page, "an older picture");
+    await saveIt(page);
+    expect(finishedOf(email)).toMatchObject([{ aiImageId: image.id, shape: "portrait" }]);
+    expect(looksAt(mark), "no look of its own").toBe(before);
+  });
+});
 
 test("a member's own photo is never looked at, and its caption opens as today", async ({ browser }) => {
   const { page, email } = await member(browser, "photolook");

@@ -13,7 +13,8 @@
     "artifacts/overhype-me/e2e/acceptance/aiSpendKit.ts",
     "artifacts/overhype-me/e2e/acceptance/oneBuilderKit.ts",
     "artifacts/overhype-me/e2e/acceptance/oneBuilderPlaceKit.ts",
-    "artifacts/overhype-me/e2e/acceptance/purchaseKit.ts"
+    "artifacts/overhype-me/e2e/acceptance/purchaseKit.ts",
+    "artifacts/overhype-me/e2e/acceptance/walkRemovalsKit.ts"
   ],
   "items": {
     "PI-1": {
@@ -629,6 +630,10 @@
         {
           "file": "artifacts/overhype-me/e2e/acceptance/oneBuilderPlace.spec.ts",
           "title": "a look that takes too long still delivers the AI Image for 1 Hy, and its caption opens as today"
+        },
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/oneBuilderPlace.spec.ts",
+          "title": "an AI Image drawn before this is never looked at, and its caption opens as today"
         },
         {
           "file": "artifacts/overhype-me/e2e/acceptance/oneBuilderPlace.spec.ts",
