@@ -7,6 +7,9 @@ The AWS resources David creates once, as owner of the management account
   the budget alerts, and the StackSet that places `prod.yaml` there.
 - `prod.yaml`: in the production account, GitHub's identity provider, the
   `overhype-apply` role and the Terraform state bucket.
+- `nonprod.yaml`: the same three for the testing account, except that its role,
+  `overhype-nonprod`, answers this repository's workflows without an approval.
+  Claude deploys this one; the link does not.
 - `build.py`: prints the one template the link opens
   (`python3 infra/bootstrap/build.py`; needs PyYAML).
 

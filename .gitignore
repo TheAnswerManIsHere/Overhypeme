@@ -126,3 +126,8 @@ artifacts/api-server/assets/
 # spelling of it. Verified to match both shapes (`git status --ignored`); a
 # pre-nonce claim can still be sitting in a working tree from an earlier loop.
 .agents/receipts/loop-round-check-*.claim
+
+# Terraform's downloaded plugins and any local state (state holds secrets)
+.terraform/
+*.tfstate
+*.tfstate.*

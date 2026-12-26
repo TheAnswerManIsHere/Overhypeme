@@ -16,7 +16,8 @@ RUN --mount=type=bind,source=.git,target=/app/.git \
  && NODE_ENV=production PORT=26169 BASE_PATH=/ pnpm --filter @workspace/overhype-me run build
 
 FROM node:24-bookworm-slim
-ENV NODE_ENV=production
+# Amazon's database certificates, so a connection to its databases is verified.
+ENV NODE_ENV=production NODE_EXTRA_CA_CERTS=/app/infra/certs/rds-us-east-2.pem
 WORKDIR /app
 COPY --from=build --chown=node:node /app /app
 USER node
