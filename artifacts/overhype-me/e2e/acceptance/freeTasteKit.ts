@@ -35,7 +35,7 @@ export function everyLookHasASample(): void {
     const { db, lookStylesTable } = await import("@workspace/db");
     const { and, eq, isNull } = await import("drizzle-orm");
     for (const [i, look] of process.env.LOOKS.split(",").entries()) {
-      const bytes = await sharp({ create: { width: 768, height: 1376, channels: 3, background: { r: 40 * i + 30, g: 200 - 30 * i, b: 90 } } }).png().toBuffer();
+      const bytes = await sharp({ create: { width: 768, height: 1376, channels: 3, background: { r: (40 * i + 30) % 256, g: (200 + 226 * i) % 256, b: 90 } } }).png().toBuffer();
       const done = await finishAndStore({
         bytes, kind: "workbench", actor: SYSTEM_ACTOR, stamp: true, store: new ObjectStorageService(),
         subPathFor: (ext) => "look-samples/" + look + "-" + randomUUID() + "." + ext, aclPolicy: { owner: "system", visibility: "public" },
