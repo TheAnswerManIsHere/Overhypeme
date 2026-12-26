@@ -1,0 +1,11 @@
+{
+  "sections": {
+    "manual/README.md#This manual is also a shipped surface — editing it can fail CI": {
+      "text": "ac645542f93ddc9db22482e73942fbec2da07f4bdab8550f6d902b2e4c186184",
+      "sources": {
+        ".github/workflows/build.yml": "4f9b2c5090e16010fbad6ab44225f72047cd4bfd128e117e745cb63e437b532a",
+        "scripts/classify-ci-paths.mjs": "c55b6e7f06bed146c94c9c0c750c4754c594a60a3da0597a95d2763f8b39f60f"
+      }
+    }
+  }
+}

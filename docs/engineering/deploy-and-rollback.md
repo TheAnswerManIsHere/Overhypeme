@@ -48,12 +48,14 @@ The sequence:
    ([`migrations-and-backfills.md`, *How a database receives a change*](./migrations-and-backfills.md#how-a-database-receives-a-change)).
 4. **Run every suite once, on the exact commit the clean Repl holds.** Pull
    requests do not run them, so this is where a release is tested. Start
-   `Build` and `Acceptance` on `main` by hand (`workflow_dispatch`; a session
-   does it, about 20 minutes), or read the nightly runs when they tested that
-   commit. Every job in both is green, and no issue labelled `main-red` or
-   `acceptance-lock: default branch` is open. A failure is fixed and the run
+   `Build`, `Acceptance` and `Rendering` on `main` by hand (`workflow_dispatch`,
+   `Acceptance` with its defaults; a session does it, about 20 minutes), or read
+   the nightly runs when they tested that commit. Every job in all three is
+   green, the `Review gate` run that follows `Build` (*Reconcile main with the
+   lock*) has finished green, and no issue labelled `main-red`, `release-red` or
+   `acceptance-lock: default branch` is open. A failure is fixed and the runs
    repeated on the new commit; a job that fails by chance is re-run, never
-   waved through. Without a complete green one, no publish is recommended.
+   waved through. Without all of it green, no publish is recommended.
 5. **Publish** (David). On the Republish page, **Copy your development
    database to production database** is looked at and left unticked: it
    replaces production's data

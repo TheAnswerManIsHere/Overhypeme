@@ -117,9 +117,9 @@ advances that harvest's window. Its block goes in the maintenance report (#1933)
 - **CI runs the bare minimum before a merge** (David, 2026-12-25): `Build`, and
   `Test` when `lib/db/` changes. Every suite, the locked acceptance tests
   included, runs on `main` nightly and on request, and **a release needs them
-  all green on its exact commit** (`deploy-and-rollback.md`, step 4). A `main is
-  red` issue holds a merge only when `Build` is what failed; otherwise it holds
-  the next release. What runs when is `TESTING.md`, *CI gate*. The ruleset on
+  all green on its exact commit** (`deploy-and-rollback.md`, step 4). An open `main
+  is red` issue (`Build` failed) is fixed before anything merges; an open
+  `release-red` one holds the next release and no merge. What runs when is `TESTING.md`, *CI gate*. The ruleset on
   `main` requires `Build`, `Test`, `Frontend Test`, `E2E Smoke` (skipped, they
   report success) and `Review gate`. The workflow runs on `pull_request:
   [opened, synchronize, reopened]` with `cancel-in-progress`; editing a PR's

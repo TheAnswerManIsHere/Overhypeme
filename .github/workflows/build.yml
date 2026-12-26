@@ -586,6 +586,9 @@ jobs:
 
       # `pretest` builds the database from the baseline (migrate) + codegen; run-tests-sharded.sh
       # then clones an isolated database per shard (auto-selected min(nproc,4)).
+      - name: Run @workspace/redact test suite
+        run: pnpm --filter @workspace/redact test
+
       - name: Run api-server test suite
         run: pnpm --filter @workspace/api-server test
 
@@ -1244,9 +1247,8 @@ jobs:
           separate-directories: true
           retention-days: 30
 
-  # A broken `main` is loud (Issue #1857): scripts/main-health.mjs. It opens,
-  # comments on or closes the one `main is red` issue. It fixes and blocks
-  # nothing.
+  # A broken `main` is loud (Issue #1857): scripts/main-health.mjs keeps one
+  # issue for a failed Build and one for a failed complete run.
   main-health:
     name: Main health
     needs: [changes, build, test, frontend-test, e2e-smoke]
@@ -1264,7 +1266,7 @@ jobs:
           sparse-checkout: scripts/main-health.mjs
           sparse-checkout-cone-mode: false
 
-      - name: Open, update or close the main-is-red issue
+      - name: Open, update or close the two issues
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           NEEDS: ${{ toJSON(needs) }}

@@ -99,3 +99,14 @@ test("only a change to the database's own code runs its tests before a merge", (
 test("an empty list means the lookup failed, and runs them", () => {
   assert.equal(needsDatabaseTests([]), true);
 });
+
+test("only an explicit answer skips a suite, and Test also asks about the database", () => {
+  // A classifier that fails, or says nothing, must run everything: a skipped
+  // required job reports success.
+  const workflow = readFileSync(join(ROOT, ".github/workflows/build.yml"), "utf8");
+  const cond = (job) => workflow.split(`\n  ${job}:\n`)[1].match(/^ {4}if: (.*)$/m)[1];
+  const heavy = "!cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.run-heavy != 'false'";
+  assert.equal(cond("test"), `\${{ ${heavy} || needs.changes.outputs.run-db != 'false') }}`);
+  for (const job of ["frontend-test", "e2e-shard"]) assert.equal(cond(job), `\${{ ${heavy}) }}`, job);
+  assert.match(workflow, /\[ "\$RUN_HEAVY" = "false" \] && \[ "\$SHARDS" = "skipped" \]/);
+});

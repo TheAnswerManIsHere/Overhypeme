@@ -899,14 +899,14 @@ skipped and reports success:
   artifact, and a table in the run's summary. WebKit here is an engine check
   on Linux, not Safari on a real iPhone or Mac.
 
-- **`Main health`** — on every run on `main` (Issue #1857). When a required job
-  failed it opens the one issue titled `main is red` (label `main-red`;
-  assigned to the repository's owner, which notifies him, only when `Build`
-  failed), or comments on it when it is open; a complete run's failure links everything
-  merged since the last complete run that passed. Only a complete green run on
-  the newest commit closes it (`scripts/main-health.mjs`). **A failed `Build`
-  is fixed before anything else merges. Any other failure holds the next
-  release, and no merge.**
+- **`Main health`** — on every run on `main` (Issue #1857;
+  `scripts/main-health.mjs`). It keeps two issues. **`main is red`** (label
+  `main-red`): `Build` failed, which stops every session, so it is assigned to
+  the repository's owner, which notifies him, and is fixed before anything else
+  merges. **`The next release waits`** (label `release-red`): a suite failed in
+  a complete run; it is assigned to nobody, links everything merged since the
+  last complete run that passed, and holds the next release and no merge. Each
+  closes when what it reports passes on the newest commit.
 
 
 For frontend, package/workspace-script, Vite/build-config, or build-time
@@ -972,8 +972,8 @@ valid command passed).
 
 ## Not yet in the CI gate (fast-follow)
 
-- **`lib/redact`** — not covered by any CI job. Run it by hand
-  (`pnpm --filter @workspace/redact test`) when touching that package.
+- **`lib/redact`** — runs in the `Test` job. By hand:
+  `pnpm --filter @workspace/redact test`.
 
 Frontend vitest and the `lib/db` migration tests used to be listed here; both
 are now gated (the `Frontend Test` job and the `Test` job's `@workspace/db`
