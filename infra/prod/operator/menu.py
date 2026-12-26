@@ -43,7 +43,9 @@ def rollback():
 
 
 def query(database, sql):
-    endpoint = boto3.client("rds").describe_db_instances(DBInstanceIdentifier=database)["DBInstances"][0]["Endpoint"]
+    endpoint = boto3.client("rds").describe_db_instances(DBInstanceIdentifier=database)["DBInstances"][0].get("Endpoint")
+    if not endpoint:
+        raise Refused("The database is not ready yet. Ask again in a few minutes.")
     reply = boto3.client("lambda").invoke(
         FunctionName=os.environ["QUERY"], Payload=json.dumps({"host": endpoint["Address"], "sql": sql})
     )
