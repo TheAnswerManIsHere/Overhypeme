@@ -38,16 +38,18 @@ The **moderation screen shows four steps**, not one per stage:
 | --- | --- | --- |
 | Triage | the wording (editable here only), the duplicate verdict, the submitter | `triage` |
 | Analysis | the draft humor note and the research it was written from; reachable at every preparing stage | `reading` (opens at `reading`, `gags` and `test_renders`) |
-| **Gags and renders** | the gag ideas, then each gag's editor, render window and drawn versions | `gags` ("Writing gags") and `test_renders` ("Testing renders") |
+| **Gags** | the gags screen: a list of the fact's gags, and the chosen one's words beside its picture | `gags` and `test_renders` |
 | **Approved Renders** | each gag's approved examples with their face cut-outs, the final hashtags, Approve for Production | a view at `test_renders`, not a stage |
 
 The stored stages and their transitions are unchanged by the step merge; the
-screen maps both `gags` and `test_renders` to the one workbench step
+screen maps both `gags` and `test_renders` to the one Gags step
 (`stageToWizardStep`, `artifacts/overhype-me/src/components/admin/moderationQueueState.ts`).
 
 **Reject, with a required reason, is on every step until a fact goes live**
 (`canReject`: status `pending` and a non-terminal stage; decisions.md
-2026-11-17). Past triage it asks for confirmation. Rejecting a submission that
+2026-11-17). "Reject…" on the bar opens its reason, its own note and what it
+will do; nothing is sent before the yes. That note is never sent on an approval,
+which has a note of its own. Rejecting a submission that
 was never approved purges its staging fact with its renders and their files
 (`artifacts/api-server/src/lib/rejectedSubmissionPurge.ts`); the review row and
 its reason stay. Reasons: `duplicate | spam | offensive | lame | visual`.
@@ -117,23 +119,40 @@ re-run was rejected: it would discard approved gags and renders.
 `moderationWorkflow.guards.test.ts` pins each guard's allowed stages, so
 widening one changes that test in the same PR.
 
-## Gags and renders — the workbench
+## The review fills the screen
 
-One screen for the `gags` and `test_renders` stages (launch Phase 13,
-increment 2; David, 2026-12-03). Top to bottom:
+A review and an approved fact open in one full-screen frame
+(`components/admin/workspace/FullScreen.tsx`; plan
+`docs/plans/PLAN_FACT_GAG_WORKSPACE.md`, prototype phase, #2235): the fact's
+wording on the top line, the steps or tabs, the work, and one bar of actions.
+It is as tall as what a phone's keyboard leaves. The address names what is open
+(`/admin/moderation?review=<id>&gag=<key>`, `/admin/facts?focus=<id>&tab=gags&gag=<key>`,
+where a key is `p<gag id>` for a picture gag and `v<gag id>` for a video gag),
+so a refresh, a link and the Back button agree with the screen.
 
-1. **Gag ideas** (`VisualConceptCandidates`): "Writing gag ideas…" while
-   pending, failed with its retry, or the cards when ready. Each card offers
-   its uses on the gags below: instead of the default gag, as another gag, or
-   in place of gag N. Ideas apply only through that explicit action.
-2. **One card per gag** (one to three gags, plan `docs/plans/PLAN_THREE_GAGS.md`):
-   the scene editor with its speech bubbles, the gag's one-line descriptions,
-   and **one render window with a subject choice — male, female or pet, male
-   by default**. Switching the choice shows that kind's latest render of the
-   current content, or "Not drawn yet"; it never draws.
-   - **"Save change" draws nothing.** **"Save and draw"** saves the edit, then asks
+## Gags — the gags screen
+
+One screen for the `gags` and `test_renders` stages and for the fact sheet's
+Gags tab: `components/admin/gags/GagsPanel.tsx`, laid out by
+`components/admin/workspace/GagFrame.tsx` (three columns on a computer, two on
+a tablet held sideways, the result pinned over the words on a phone). Every
+gag's card stays mounted and one is shown, so switching gags, steps or tabs
+keeps unsaved words and answers still on their way.
+
+1. **The list**: picture gags (one to three, plan `docs/plans/PLAN_THREE_GAGS.md`),
+   each with its first words and state, then video gags where the site has them
+   (the dev site only; `routes/adminReels.ts` answers 404 on the published one).
+2. **The words**: the gag ideas (`VisualConceptCandidates`), open on an empty
+   gag and folded once it has words; the scene with its speech bubbles; the
+   one-line description. Ideas apply only through an explicit action on a card.
+3. **The result**: a tile each for male, female and pet, male by default, and
+   one picture. Choosing a tile never draws. The line under the picture says
+   which it is — being worked on, live, or waiting to go live — and whether the
+   words have changed since.
+   - **"Save" draws nothing.** **"Save and draw"** saves the edit, then asks
      for a render of the chosen kind; the render draws exactly the saved
-     content. With nothing unsaved the button reads "Draw" or "Draw again".
+     content. With nothing unsaved the button reads "Draw male" or "Draw male
+     again".
    - **The first "Save and draw" on a review at `gags`** passes today's gate
      (`POST /admin/reviews/:id/approve-visual-concept`: a saved non-empty
      scene, else `CONCEPT_MISSING`; gag ideas exactly `ok`, else
@@ -143,21 +162,22 @@ increment 2; David, 2026-12-03). Top to bottom:
      "approve the gags" button. The server's guard stays: a render asked for
      while the review is at `gags` is refused `GAGS_STEP`
      (`assertCanRunGagRenders`, `artifacts/api-server/src/lib/gags/gagStore.ts`).
-   - While the ideas are pending, or a fill from them is running, "Save and
-     draw" is disabled with its reason.
-   - **"Approve this render"** makes the render that kind's example in the
-     draft (`approveGagRender`). It publishes nothing.
-   - **Drawn versions:** each render stores the gag as it drew it
-     (`image_prompt_attempts`, read through the render history), so a
-     version is a scene that was drawn. The strip shows each drawn content
-     once, newest first, with its male render; picking two shows their scenes
-     side by side with the differences marked; **"Use this version"** puts an
-     earlier scene back in the editor as an unsaved change, which a save
-     keeps without drawing.
-   - The gag's **render history** sits below, as it did on Test Renders.
-3. **Render progress** keeps its words (queued, drawing, saving, retrying,
+   - While the ideas are pending, or a fill from them is running, drawing is
+     held with its reason.
+   - **"Approve this picture"** makes the working render on screen that kind's
+     example in the draft (`approveGagRender`). It publishes nothing, and it is
+     offered on no other picture.
+   - **Versions:** every render, read through the render history, newest first.
+     Any two compare with the changed words marked; **"Use these words"** puts
+     a render's scene back in the editor as an unsaved change, which a save
+     keeps without drawing. The full record of every render sits below.
+4. **Render progress** keeps its words (queued, drawing, saving, retrying,
    failed, refused) and the 2-second poll; an engine refusal is final and
    says so.
+
+**The keys act on the gag and the picture on screen** (`s`, `d`, `e`;
+`components/admin/moderation/keyboard.tsx`), whatever was last clicked. A gag
+that is not showing, and a video gag, have nothing for them to press.
 
 **Automatic pre-fill never reaches render review** (decisions.md 2026-11-21):
 the fill from the first ideas runs only at `gags`, and the stage moves at the
@@ -166,10 +186,10 @@ first draw, so once rendering has begun refreshed ideas arrive only as cards.
 ## Approved Renders
 
 A view of what has been approved, reached from the workbench at
-`test_renders` ("Continue to Approved Renders"). Each gag shows its approved
+`test_renders` ("Approved Renders" on the bar). Each gag shows its approved
 **hero render** (its male example) and any approved female and pet examples —
 the draft's picks when the gag has a draft change, else the published ones —
-or "No approved render yet — approve one on Gags and renders". It holds the
+or "No approved render yet — approve one on Gags". It holds the
 **Final hashtags** editor and **Approve for Production**. A place per gag is
 kept for **styled examples**, which a later increment draws and approves.
 
@@ -181,7 +201,8 @@ per render attempt in `example_face_masks` (migration 0226; routes
 `/admin/example-face-masks/:attemptId`). The label's text is fixed, never
 the visitor's name, and its colour is one per placement (white by default,
 black, orange or any `#rrggbb`); the arrow stays orange (Issue #1780). The
-same tool sits on the admin fact page's Renders tab (PR #1806). The drawing
+same tool sits under the approved male picture on the gags screen, in a review
+and on the fact sheet alike. The drawing
 is shared by the site and the server (`@workspace/api-zod/faceCutout`, used
 by the Fact of the Day picture, [`email.md`](./email.md)). On the site, a
 cut-out that cannot be drawn falls back to the plain picture and is reported
@@ -294,7 +315,7 @@ on long prep or render work: poll until terminal.
 - `artifacts/overhype-me/src/pages/admin/moderation.tsx` — the review modal
   and the queue.
 - `artifacts/overhype-me/src/components/admin/gags/` — the workbench
-  (`GagsPanel.tsx`), drawn versions (`GagVersions.tsx`), Approved Renders
+  (`GagsPanel.tsx`), drawn versions (`VersionStrip.tsx`), Approved Renders
   (`ApprovedRenders.tsx`).
 - `artifacts/overhype-me/src/components/admin/moderation/BatchViews.tsx` —
   the queue's batch views.

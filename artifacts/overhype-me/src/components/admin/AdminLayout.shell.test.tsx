@@ -77,13 +77,6 @@ describe("the admin menu", () => {
     expect(lit.map((a) => a.textContent)).toEqual(["Facts"]);
   });
 
-  it("lists a prototype's page only once the server says this is the dev site", async () => {
-    vi.stubGlobal("fetch", vi.fn(async (url: string) => new Response(JSON.stringify(String(url).endsWith("/dashboard/menu") ? { devSite: true } : { count: 0 }), { status: 200 })));
-    open();
-    expect(labels(sidebar())).not.toContain("Reels");
-    await waitFor(() => expect(labels(sidebar())).toContain("Reels"));
-  });
-
   it("shows each count beside its own entry", async () => {
     open();
     const count = (label: string) => entries(sidebar()).find((a) => a.querySelector("span.flex-1")?.textContent === label)!.querySelector("span.rounded-full")?.textContent;

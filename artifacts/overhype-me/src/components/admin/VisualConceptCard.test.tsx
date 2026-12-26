@@ -157,7 +157,7 @@ describe("VisualConceptCard", () => {
     const marker = screen.getByTitle("Required");
     expect(marker.textContent).toBe("*");
     expect(marker.className).toContain("text-red-500");
-    expect(marker.parentElement?.textContent).toContain("Visual concept — describe the picture");
+    expect(marker.parentElement?.textContent).toContain("The scene");
   });
 
   it("typing {NOPE} after existing text in the visual-concept-textarea, with no save, shows the Invalid token warning", () => {

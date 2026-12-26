@@ -9,7 +9,7 @@
  */
 import { and, desc, eq, inArray } from "drizzle-orm";
 import { db } from "@workspace/db";
-import { reelTakesTable, type ReelTake } from "@workspace/db/schema";
+import { reelGagsTable, reelTakesTable, type ReelTake } from "@workspace/db/schema";
 import {
   REEL_ENDPOINT, REEL_PROMPT_MAX, REEL_RESOLUTION, compileReel, reelImages, reelPriceUsd,
   type ReelDirection, type ReelImage, type ReelOutfit, type ReelStar, type ReelTakeView,
@@ -31,8 +31,8 @@ const PHOTO_MAX_EDGE_PX = 1024;
 const storage = new ObjectStorageService();
 
 export const takeView = (t: ReelTake): ReelTakeView => ({
-  id: t.id, factId: t.factId, star: t.star as ReelStar, direction: t.direction as ReelDirection, prompt: t.prompt, seconds: t.seconds,
-  priceUsd: reelPriceUsd(t.seconds), status: t.status, error: t.error, hasVideo: t.videoPath != null, score: t.score, notes: t.notes, createdAt: t.createdAt.toISOString(),
+  id: t.id, gagId: t.gagId, star: t.star as ReelStar, direction: t.direction as ReelDirection, prompt: t.prompt, seconds: t.seconds,
+  priceUsd: reelPriceUsd(t.seconds), status: t.status, error: t.error, hasVideo: t.videoPath != null, createdAt: t.createdAt.toISOString(),
 });
 
 /** Why a direction cannot be rendered, in words for the page. */
@@ -47,8 +47,12 @@ export function outfitOf(d: ReelDirection, star: ReelStar): ReelOutfit | null {
   return { id: outfit.id, fits: outfit.fits, lettering: outfit.lettering === true };
 }
 
-export async function listTakes(factId: number): Promise<ReelTakeView[]> {
-  const rows = await db.select().from(reelTakesTable).where(eq(reelTakesTable.factId, factId)).orderBy(desc(reelTakesTable.id)).limit(100);
+/** A video gag's newest takes, and its chosen one however old it is. */
+export async function listTakes(gagId: number): Promise<ReelTakeView[]> {
+  const ofGag = eq(reelTakesTable.gagId, gagId);
+  const rows = await db.select().from(reelTakesTable).where(ofGag).orderBy(desc(reelTakesTable.id)).limit(100);
+  const [gag] = await db.select({ chosen: reelGagsTable.chosenTakeId }).from(reelGagsTable).where(eq(reelGagsTable.id, gagId)).limit(1);
+  if (gag?.chosen != null && !rows.some((r) => r.id === gag.chosen)) rows.push(...await db.select().from(reelTakesTable).where(and(ofGag, eq(reelTakesTable.id, gag.chosen))));
   return rows.map(takeView);
 }
 
@@ -61,7 +65,7 @@ const enqueue = (id: number, tx?: Parameters<typeof enqueueJob>[1]) =>
   enqueueJob({ queue: REEL_TAKE_QUEUE, payload: { takeId: id }, dedupeKey: `reel_take:${id}` }, tx);
 
 /** Save a take and queue its render, in one step. A key already used answers with the take it made. */
-export async function createTake(input: { factId: number; star: ReelStar; direction: ReelDirection; clientKey: string }): Promise<ReelTakeView> {
+export async function createTake(input: { factId: number; gagId: number; star: ReelStar; direction: ReelDirection; clientKey: string }): Promise<ReelTakeView> {
   const { prompt } = compileReel(input.direction, input.star, outfitOf(input.direction, input.star));
   if (prompt.length > REEL_PROMPT_MAX) throw new ReelRefused("The prompt is too long for the engine. Shorten some of the parts.");
   return withCostContext({ kind: "reel_builder" }, () => db.transaction(async (tx) => {
@@ -78,11 +82,6 @@ export async function collectAgain(id: number): Promise<ReelTakeView | null> {
   if (!take) return null;
   if (take.status === "rendering" || take.status === "saved") await enqueue(id);
   return takeView(take);
-}
-
-export async function judgeTake(id: number, patch: { score?: number | null; notes?: string }): Promise<ReelTakeView | null> {
-  const [row] = await db.update(reelTakesTable).set({ ...patch, updatedAt: new Date() }).where(eq(reelTakesTable.id, id)).returning();
-  return row ? takeView(row) : null;
 }
 
 // ─── The render ─────────────────────────────────────────────────────────────

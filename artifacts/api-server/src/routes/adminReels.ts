@@ -1,35 +1,38 @@
 /**
- * @purpose PROTOTYPE (Issue #2235; plan PLAN_REEL_PROMPT_BUILDER.md): the admin routes of the Reels page, where David directs an Overhype Reel in parts and renders it. The dev site only: on a published deployment every one of these answers 404.
+ * @purpose PROTOTYPE (Issue #2235; plans PLAN_REEL_PROMPT_BUILDER.md and PLAN_FACT_GAG_WORKSPACE.md): the admin routes of a fact's video gags, which David directs in parts and renders in the fact's gags screen. The dev site only: on a published deployment every one of these answers 404.
  * @subsystem visual-pipeline
  *
- *   GET   /admin/reels/options          the outfits, and that the page exists here
- *   GET   /admin/reels/facts            any fact, active or not, by number or words
+ *   GET   /admin/reels/options          the outfits, and that video gags exist here
+ *   GET   /admin/reels/place            where a fact is worked on, for the old Reels page's address
+ *   GET   /admin/reels/gags             a fact's video gags
+ *   POST  /admin/reels/gags             add an empty one, up to three
+ *   PUT   /admin/reels/gags/:id         save its words; 409 when newer ones are there
+ *   PATCH /admin/reels/gags/:id         choose its clip, remove it or bring it back
  *   POST  /admin/reels/asks             draft, suggest or read back: one paid request per key
  *   GET   /admin/reels/asks/:key        where that request stands
- *   GET   /admin/reels/takes            a fact's takes, newest first
+ *   GET   /admin/reels/takes            a video gag's takes, newest first
  *   POST  /admin/reels/takes            render: one paid clip per key
- *   PATCH /admin/reels/takes/:id        score and notes
  *   POST  /admin/reels/takes/:id/collect  look again for a clip already paid for
  *   GET   /admin/reels/takes/:id/video  the clip, with ranges so it can be skipped through
  */
 import { Router, type IRouter, type NextFunction, type Request, type Response } from "express";
 import { z } from "zod";
-import { and, desc, eq, ilike } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import { db } from "@workspace/db";
 import { factsTable } from "@workspace/db/schema";
 import {
   REEL_PROMPT_MAX, compileReel, reelDirectionSchema, reelPartSchema, reelShapeSchema, reelStarSchema,
-  type ReelDirection, type ReelFactView, type ReelOutfitOption, type ReelPart, type ReelStar,
+  type ReelDirection, type ReelOutfitOption, type ReelPart, type ReelStar,
 } from "@workspace/api-zod/reelDirection";
 import { requireAdmin } from "./admin";
-import { bounded, idParams, int, intId, posInt, qSearch, text } from "../lib/adminInputBounds";
+import { bounded, idParams, int, intId, posInt } from "../lib/adminInputBounds";
 import { isPublishedDeployment } from "../lib/env";
-import { renderCanonical } from "../lib/renderCanonical";
 import { offeredOutfit, offeredOutfits } from "../lib/memberPictures/outfits";
 import { ObjectStorageService } from "../lib/objectStorage";
 import { startAsk, readAsk } from "../lib/reels/asks";
 import { draftReel, readReelPrompt, suggestReelPart } from "../lib/reels/direct";
-import { ReelRefused, collectAgain, createTake, judgeTake, listTakes, outfitOf, readTake } from "../lib/reels/takes";
+import { ReelRefused, collectAgain, createTake, listTakes, outfitOf, readTake } from "../lib/reels/takes";
+import { addGag, chooseTake, listGags, readGag, saveGag, setRemoved, whereIsFact } from "../lib/reels/gags";
 import { logger } from "../lib/logger";
 
 const router: IRouter = Router();
@@ -43,30 +46,58 @@ function devSiteOnly(_req: Request, res: Response, next: NextFunction): void {
 
 const key = z.string().min(8).max(64).regex(/^[A-Za-z0-9-]+$/);
 const NO_FACT = "That fact is gone.";
+const NO_GAG = "That video gag is gone.";
 
 router.get("/admin/reels/options", requireAdmin, bounded(), devSiteOnly, (_req: Request, res: Response) => {
   const outfits: ReelOutfitOption[] = offeredOutfits().map((o) => ({ ...o, lettering: offeredOutfit(o.id)?.lettering === true }));
   res.json({ outfits });
 });
 
-const factView = (f: { id: number; text: string; isActive: boolean }): ReelFactView => ({ id: f.id, text: renderCanonical(f.text), template: f.text, isActive: f.isActive });
-const factColumns = { id: factsTable.id, text: factsTable.text, isActive: factsTable.isActive };
-
-async function readFact(id: number): Promise<ReelFactView | null> {
-  const [f] = await db.select(factColumns).from(factsTable).where(eq(factsTable.id, id)).limit(1);
-  return f ? factView(f) : null;
+async function readFact(id: number): Promise<{ template: string } | null> {
+  const [f] = await db.select({ template: factsTable.text }).from(factsTable).where(eq(factsTable.id, id)).limit(1);
+  return f ?? null;
 }
 
-router.get("/admin/reels/facts", requireAdmin, bounded({ query: z.strictObject({ q: qSearch.optional() }) }), devSiteOnly, async (req: Request, res: Response) => {
-  const q = String(req.query["q"] ?? "").trim();
-  if (/^#?\d{1,9}$/.test(q)) {
-    const fact = await readFact(Number(q.replace("#", "")));
-    res.json({ facts: fact ? [fact] : [] });
-    return;
-  }
-  const terms = q.split(/\s+/).filter(Boolean).slice(0, 8).map((t) => ilike(factsTable.text, `%${t.replace(/[\\%_]/g, "\\$&")}%`));
-  const rows = await db.select(factColumns).from(factsTable).where(terms.length ? and(...terms) : undefined).orderBy(desc(factsTable.id)).limit(20);
-  res.json({ facts: rows.map(factView) });
+const ofFact = bounded({ query: z.strictObject({ factId: intId }) });
+
+router.get("/admin/reels/place", requireAdmin, ofFact, devSiteOnly, async (req: Request, res: Response) => {
+  const path = await whereIsFact(Number(req.query["factId"]));
+  if (!path) { res.status(404).json({ error: NO_FACT }); return; }
+  res.json({ path });
+});
+
+router.get("/admin/reels/gags", requireAdmin, ofFact, devSiteOnly, async (req: Request, res: Response) => {
+  res.setHeader("Cache-Control", "no-store");
+  res.json({ gags: await listGags(Number(req.query["factId"])) });
+});
+
+const addBody = z.strictObject({ factId: posInt });
+router.post("/admin/reels/gags", requireAdmin, bounded({ body: addBody }), devSiteOnly, async (req: Request, res: Response) => {
+  try {
+    const gag = await addGag(addBody.parse(req.body).factId);
+    if (!gag) { res.status(404).json({ error: NO_FACT }); return; }
+    res.status(201).json({ gag });
+  } catch (err) { refused(err, res); }
+});
+
+const saveBody = z.strictObject({ version: int(1, 2_147_483_646), star: reelStarSchema, direction: reelDirectionSchema });
+router.put("/admin/reels/gags/:id", requireAdmin, bounded({ params: idParams, body: saveBody }), devSiteOnly, async (req: Request, res: Response) => {
+  const b = saveBody.parse(req.body);
+  const saved = await saveGag(Number(req.params["id"]), b.version, b.star, b.direction);
+  if (!saved) { res.status(404).json({ error: NO_GAG }); return; }
+  if (saved.conflict) { res.status(409).json({ error: "This video gag was changed in another window.", gag: saved.gag }); return; }
+  res.json({ gag: saved.gag });
+});
+
+const patchBody = z.union([z.strictObject({ removed: z.boolean() }), z.strictObject({ chosenTakeId: posInt.nullable() })]);
+router.patch("/admin/reels/gags/:id", requireAdmin, bounded({ params: idParams, body: patchBody }), devSiteOnly, async (req: Request, res: Response) => {
+  const id = Number(req.params["id"]);
+  const b = patchBody.parse(req.body);
+  try {
+    const gag = "removed" in b ? await setRemoved(id, b.removed) : await chooseTake(id, b.chosenTakeId);
+    if (!gag) { res.status(404).json({ error: NO_GAG }); return; }
+    res.json({ gag });
+  } catch (err) { refused(err, res); }
 });
 
 const askBody = z.strictObject({
@@ -114,27 +145,21 @@ router.get("/admin/reels/asks/:key", requireAdmin, bounded({ params: z.strictObj
   res.json(view);
 });
 
-router.get("/admin/reels/takes", requireAdmin, bounded({ query: z.strictObject({ factId: intId }) }), devSiteOnly, async (req: Request, res: Response) => {
+router.get("/admin/reels/takes", requireAdmin, bounded({ query: z.strictObject({ gagId: intId }) }), devSiteOnly, async (req: Request, res: Response) => {
   res.setHeader("Cache-Control", "no-store");
-  res.json({ takes: await listTakes(Number(req.query["factId"])) });
+  res.json({ takes: await listTakes(Number(req.query["gagId"])) });
 });
 
-const takeBody = z.strictObject({ key, factId: posInt, star: reelStarSchema, direction: reelDirectionSchema });
+const takeBody = z.strictObject({ key, gagId: posInt, star: reelStarSchema, direction: reelDirectionSchema });
 
 router.post("/admin/reels/takes", requireAdmin, bounded({ body: takeBody }), devSiteOnly, async (req: Request, res: Response) => {
   const b = takeBody.parse(req.body);
-  if (!(await readFact(b.factId))) { res.status(404).json({ error: NO_FACT }); return; }
+  const found = await readGag(b.gagId);
+  if (!found || found.gag.removed) { res.status(404).json({ error: NO_GAG }); return; }
+  if (!(await readFact(found.factId))) { res.status(404).json({ error: NO_FACT }); return; }
   try {
-    res.status(202).json({ take: await createTake({ factId: b.factId, star: b.star, direction: b.direction, clientKey: b.key }) });
+    res.status(202).json({ take: await createTake({ factId: found.factId, gagId: b.gagId, star: b.star, direction: b.direction, clientKey: b.key }) });
   } catch (err) { refused(err, res); }
-});
-
-const judgeBody = z.strictObject({ score: int(1, 5).nullable().optional(), notes: text(4000).optional() });
-
-router.patch("/admin/reels/takes/:id", requireAdmin, bounded({ params: idParams, body: judgeBody }), devSiteOnly, async (req: Request, res: Response) => {
-  const take = await judgeTake(Number(req.params["id"]), judgeBody.parse(req.body));
-  if (!take) { res.status(404).json({ error: "That take is gone." }); return; }
-  res.json({ take });
 });
 
 router.post("/admin/reels/takes/:id/collect", requireAdmin, bounded({ params: idParams }), devSiteOnly, async (req: Request, res: Response) => {

@@ -59,7 +59,7 @@ export function roleWords(role: RenderRole, factLive: boolean): string {
   return "Working render";
 }
 
-function statusWords(e: RenderHistoryEntry): string {
+export function historyStatusWords(e: RenderHistoryEntry): string {
   switch (e.status) {
     case "done": return e.imageUrl ? "Drawn" : "Drawn; the picture is not available";
     case "failed": return `Failed: ${e.error ?? "the render did not finish"}`;
@@ -171,7 +171,7 @@ function HistoryEntry({ entry: e, factLive, canDelete, onDelete }: { entry: Rend
         <span className="font-semibold text-foreground">{pictureOf(e)}</span>
         <span className="text-muted-foreground">{when(e.createdAt)}</span>
         <span className="text-muted-foreground">· {e.drawnBy.name ?? "No admin on record"}</span>
-        <span className={e.status === "failed" || e.status === "blocked" ? "text-destructive" : "text-foreground"} data-testid="gag-history-status">· {statusWords(e)}</span>
+        <span className={e.status === "failed" || e.status === "blocked" ? "text-destructive" : "text-foreground"} data-testid="gag-history-status">· {historyStatusWords(e)}</span>
         <span className="text-muted-foreground" data-testid="gag-history-cost">· {costWords(e.cost)}</span>
         {e.roles.map((r) => (
           <span key={r} data-testid="gag-history-role" data-role={r}
@@ -202,7 +202,7 @@ function EntryRecord({ entry: e, canDelete, onDelete }: { entry: RenderHistoryEn
         <dt className="text-muted-foreground">Drawn</dt>
         <dd className="text-foreground">{when(e.createdAt)} by {e.drawnBy.name ?? "no admin on record"} · render #{e.attemptId}</dd>
         <dt className="text-muted-foreground">Outcome</dt>
-        <dd className="text-foreground">{e.status === "queued" || e.status === "rendering" ? <BusyLabel>{statusWords(e)}</BusyLabel> : statusWords(e)}</dd>
+        <dd className="text-foreground">{e.status === "queued" || e.status === "rendering" ? <BusyLabel>{historyStatusWords(e)}</BusyLabel> : historyStatusWords(e)}</dd>
         <dt className="text-muted-foreground">Approval</dt>
         <dd className="text-foreground" data-testid="gag-history-approval">{approvalWords(e.approval)}</dd>
         <dt className="text-muted-foreground">Cost</dt>

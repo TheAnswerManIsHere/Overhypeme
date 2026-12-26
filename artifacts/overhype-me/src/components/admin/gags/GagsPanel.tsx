@@ -1,24 +1,18 @@
 /**
- * @purpose The admin Gags panel: every gag of one fact, each with its state in words, its male, female and pet examples, its editor and its actions; on the Test Renders step, only each gag's three render windows. Used by the moderation review (Gags and Test Renders steps) and, read-only, by the Facts editor.
+ * @purpose PROTOTYPE (Issue #2235; plan PLAN_FACT_GAG_WORKSPACE.md): the gags screen, the same one in Moderation and in Facts: a fact's picture gags and video gags in one list, and the chosen one's words beside its result.
  * @subsystem visual-pipeline
  *
- * Plans docs/plans/PLAN_THREE_GAGS.md, PLAN_GAG_EXAMPLES.md and
- * PLAN_FACT_LIFECYCLE_REBUILD.md (1F). Every change here is to the fact's
- * draft set, and nothing reaches users until the whole draft is published
- * (for a submission, by "Approve for production"), which needs every gag to
- * have an approved male, female and pet render. The Test Renders step shows
- * each gag as its three render windows and nothing else from the gag setup
- * (plan item 11): every render is drawn when the admin asks for it, and none
- * starts by itself (Issue #1282, plan PLAN_RENDERS_MANUAL.md). The Facts editor
- * shows a live fact's gags read-only.
- *
- * The two views each earn their place (plan PLAN_RENDER_HISTORY.md, Issue
- * #1304): the Gags view shows only each picture's official renders, labelled
- * (D2); the Renders view shows each picture's official renders locked beside
- * its working render, and each gag's render history below (D3).
+ * Every change to a picture gag is to the fact's draft set, and nothing
+ * reaches users until the whole draft is published (for a submission, by
+ * "Approve for production"), which needs every gag to have an approved male
+ * render (plans PLAN_THREE_GAGS.md, PLAN_GAG_EXAMPLES.md and
+ * PLAN_FACT_LIFECYCLE_REBUILD.md). Every picture is drawn when the admin asks
+ * for it, and none starts by itself (Issue #1282). Video gags are the dev
+ * site's only, and nothing here offers one anywhere else.
  */
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { AlertTriangle, CheckCircle2, Loader2, Lock, Plus, Play, RefreshCw, Save, Trash2, Users } from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
+import { AlertTriangle, CheckCircle2, ChevronDown, ChevronRight, Loader2, Play, Save, Trash2, Undo2, Users } from "lucide-react";
 import {
   EMPTY_VISUAL_STRATEGY_OVERRIDE,
   GAG_EXAMPLE_KINDS,
@@ -30,11 +24,8 @@ import {
   type FactGagsView,
   type GagExample,
   type GagExampleKind,
-  type GagPictureRoles,
-  type GagExampleOutOfDate,
   type GagView,
   type PerKind,
-  type RenderScenarioCard,
   type VisualPromptStrategyOverride,
   type FactCharacter,
 } from "@workspace/api-zod";
@@ -44,9 +35,16 @@ import { BubbleEditor } from "@/components/admin/BubbleEditor";
 import { castIsCurrent, draftingWords, gagApi, prepareGag, readCast, tokenizeGag, type GagResult } from "./gagApi";
 import { gagName, type GagDescriptionView } from "@workspace/api-zod";
 import { GagHistory, IN_FLIGHT, RemovedGagsHistory, roleWords } from "./RenderHistory";
-import { GagVersions } from "./GagVersions";
 import { Kbd } from "@/components/admin/moderation/keyboard";
 import { FaceMaskDisclosure } from "@/components/facts/example-mask/FaceMaskEditor";
+import { HighlightedFactText } from "@/components/facts/HighlightedFactText";
+import { AutoTextarea } from "../workspace/AutoTextarea";
+import { BarButton, GagFrame, GagList, GagWorkspace, Stage, type GagItem } from "../workspace/GagFrame";
+import { Lightbox } from "../workspace/FullScreen";
+import { VersionStrip } from "../workspace/Versions";
+import { KindTiles, Picture, PictureNote, firstRole, gagRendersKey, officialOf, onScreen, renderVersions, useRenders, type Showing } from "./PictureResult";
+import { ReelGagCard } from "../reels/ReelGagCard";
+import { useReelGags } from "../reels/useReelGags";
 
 const POLL_MS = 2000;
 
@@ -66,15 +64,8 @@ export function exampleWords(set: PerKind<GagExample | null>, verb = "approved")
 
 export interface GagsPanelProps {
   factId: number;
-  /** The review the panel sits in; null on the Facts editor. */
+  /** The review the screen sits in; null in Facts. */
   reviewId: number | null;
-  /**
-   * The Test Renders step (plan PLAN_FACT_LIFECYCLE_REBUILD.md, item 11): each
-   * gag as its male, female and pet render windows, with "Approve this
-   * render", and nothing else from the gag setup — no editor, no adding or
-   * removing a gag (that is the Gags step's, through "Back to gags").
-   */
-  rendersEnabled: boolean;
   /** Names the tokenizer should recognise as the subject. */
   subjectNames: string[];
   /** The fact's effective character list — the speaker choices in every bubble editor here. */
@@ -84,16 +75,16 @@ export interface GagsPanelProps {
   /** Called with every view the panel loads. */
   onView?: (view: FactGagsView) => void;
   /**
-   * Called when the panel starts or stops holding work that is not saved: an
-   * edited gag, a save still in flight, or a new gag with text typed in, with
-   * the gags it concerns named ("Gag 2", "the new gag"). An approval that acts
-   * on the saved gags waits on it (Codex, PR #956 round 2), and its warning
-   * names the gag (plan PLAN_GAG_EXAMPLES.md).
+   * Called when the panel starts or stops holding picture-gag work that is not
+   * saved: an edited gag, a save still in flight, or a new gag with text typed
+   * in, with the gags it concerns named ("Gag 2", "the new gag"). An approval
+   * that acts on the saved gags waits on it (Codex, PR #956 round 2), and its
+   * warning names the gag (plan PLAN_GAG_EXAMPLES.md). A video gag saves itself.
    */
   onUnsavedChange?: (gags: string[]) => void;
   disabled?: boolean;
   /**
-   * The Gags step (plan PLAN_FACT_LIFECYCLE_REBUILD.md, item 9): with no gag
+   * In Moderation (plan PLAN_FACT_LIFECYCLE_REBUILD.md, item 9): with no gag
    * yet, Gag 1 is shown at once, empty, and the first gag idea fills it
    * when it lands (lib/gags/prefill.ts) unless the moderator saved one first.
    * Text typed into it before then stays, as an edit over the filled gag.
@@ -104,13 +95,16 @@ export interface GagsPanelProps {
    * the panel reloads meanwhile and once more when they finish.
    */
   awaitingIdeas?: boolean;
-  /**
-   * The moderation workbench, "Gags and renders" (launch Phase 13, increment
-   * 2): each gag's editor with one render window and a subject choice (male,
-   * female or pet, male by default) and "Save and draw", its drawn versions,
-   * and its render history. Every render is still an explicit request.
-   */
+  /** What a review holds a draw to; nothing outside one. */
   workbench?: WorkbenchOptions;
+  /** The AI's gag ideas: open on an empty gag, folded once it has words. */
+  ideas?: ReactNode;
+  /** The fact's own next step, at the end of the bar, and what the fact asks or says, over it. */
+  next?: ReactNode;
+  notices?: ReactNode;
+  /** The gag to show ("p12", "v3", "new"), and where a choice is told. */
+  chosen?: string | null;
+  onChosen?: (key: string) => void;
 }
 
 export interface WorkbenchOptions {
@@ -123,6 +117,8 @@ export interface WorkbenchOptions {
   /** Why no draw can start now (ideas still being written, a fill running), or null. */
   drawBlockedReason: string | null;
 }
+
+const NO_GATE: WorkbenchOptions = { beforeDraw: async () => null, drawBlockedReason: null };
 
 function sameContent(a: unknown, b: unknown): boolean {
   return JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
@@ -138,11 +134,33 @@ export function GagsPanel(props: GagsPanelProps) {
 
 const NO_CHARACTERS: readonly FactCharacter[] = [];
 
-function GagsPanelBody({ factId, reviewId, rendersEnabled, subjectNames, reloadKey = 0, onView, onUnsavedChange, disabled = false, startWithGag1 = false, awaitingIdeas = false, workbench }: GagsPanelProps) {
+const firstWords = (text: string | undefined): string => (text ?? "").trim().split(/\s+/).slice(0, 10).join(" ");
+
+function pictureItem(g: GagView, unsaved: boolean): GagItem {
+  const picks = pickSet(g);
+  const approved = GAG_EXAMPLE_KINDS.filter((k) => picks[k]);
+  const male = g.roles.male.working?.status;
+  const d = g.descriptions?.draft ?? g.descriptions?.published;
+  const [state, tone]: [string, GagItem["tone"]] =
+    unsaved ? ["Not saved yet", "bad"]
+      : g.draftRemoved ? ["Removed, not published", "plain"]
+        : GAG_EXAMPLE_KINDS.some((k) => IN_FLIGHT.has(g.roles[k].working?.status ?? "")) ? ["Drawing…", "busy"]
+          : !picks.male ? (male === "failed" || male === "blocked" ? ["Not drawn: see why", "bad"] : [male === "done" ? "Male to approve" : "Male not drawn", "plain"])
+            : d && !d.reviewed ? ["Description to approve", "plain"]
+              : [approved.length === GAG_EXAMPLE_KINDS.length ? "✓ All approved" : `✓ ${joinWithAnd(approved.map((k) => KIND_LABEL[k]))} approved`, "good"];
+  return { key: `p${g.id}`, title: `Gag ${g.ordinal}`, words: <HighlightedFactText template={firstWords((g.pendingContent ?? g.approvedContent)?.coreSceneOverride)} name="Alex" />, state, tone };
+}
+
+function GagsPanelBody({ factId, reviewId, subjectNames, reloadKey = 0, onView, onUnsavedChange, disabled = false, startWithGag1 = false, awaitingIdeas = false, workbench = NO_GATE, ideas, next, notices, chosen = null, onChosen }: GagsPanelProps) {
   const [view, setView] = useState<FactGagsView | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   // A new gag's draft kept from before a reload opens the new-gag card again.
   const [adding, setAdding] = useState(() => hasStoredNewGagDraft(factId));
+  const [picked, setPicked] = useState<string | null>(() => chosen ?? (hasStoredNewGagDraft(factId) ? "new" : null));
+  const choose = (key: string) => { setPicked(key); onChosen?.(key); };
+  const reels = useReelGags(factId);
+  // The ideas keep their state while they move to whichever gag is on screen.
+  const [ideasHost] = useState(() => document.createElement("div"));
   const onViewRef = useRef(onView);
   onViewRef.current = onView;
 
@@ -223,51 +241,54 @@ function GagsPanelBody({ factId, reviewId, rendersEnabled, subjectNames, reloadK
   }
 
   const readOnly = disabled;
-  const canAdd = !readOnly && !rendersEnabled && view.gags.length < view.maxGags;
-  // On the Gags step, Gag 1 is always there: empty until the first idea fills it.
+  // In a review, Gag 1 is always there: empty until the first idea fills it.
   const showGag1 = startWithGag1 && view.gags.length === 0 && !readOnly;
+  const adding_ = adding || showGag1;
+  const pictures: GagItem[] = [
+    ...view.gags.map((g) => pictureItem(g, unsavedKeys.has(`gag-${g.id}`))),
+    ...(adding_ ? [{ key: "new", title: showGag1 ? "Gag 1" : "New gag", words: "", state: unsavedKeys.has("new") ? "Not saved yet" : "Empty", tone: "plain" as const }] : []),
+  ];
+  const videos = reels.items;
+  const keys = [...pictures, ...videos].map((i) => i.key);
+  const onShow = picked === "removed" || (picked && keys.includes(picked)) ? picked : keys[0] ?? "none";
+  const slot = ideas ? <IdeasSlot host={ideasHost} /> : null;
 
   return (
-    <div className="space-y-3" data-testid="gags-panel">
-      <div className="flex items-center justify-between gap-2 flex-wrap">
-        <p className="text-sm font-bold text-foreground uppercase tracking-wide">Visual gags</p>
-      </div>
+    <GagWorkspace data-testid="gags-panel" data-gag-on-screen={onShow} notices={notices}>
+      {ideas && createPortal(ideas, ideasHost)}
+      <GagList
+        chosen={onShow} onChoose={choose}
+        groups={[
+          {
+            name: "Pictures", items: pictures,
+            add: !readOnly && !adding_ && view.gags.length < view.maxGags
+              ? { label: "Add a picture gag", testId: "gag-add", onAdd: () => { setAdding(true); choose("new"); } } : undefined,
+            note: (
+              <>
+                {filling && <p className="flex items-center gap-1.5 px-1 text-xs text-blue-600 dark:text-blue-400" data-testid="gags-filling"><Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin" /> Filling from the gag ideas…</p>}
+                {!filling && view.fillFailed && <p className="w-44 px-1 text-xs text-destructive xl:w-full" data-testid="gags-fill-failed">Couldn&apos;t fill from the gag ideas. Use an idea, or write the gag yourself.</p>}
+                {pictures.length === 0 && <p className="px-1 text-xs text-muted-foreground" data-testid="gags-empty">None yet.</p>}
+              </>
+            ),
+          },
+          ...(reels.here ? [{
+            name: "Videos", items: videos,
+            add: reels.canAdd ? { label: "Add a video gag", testId: "reel-gag-add", busy: reels.adding, onAdd: () => void reels.add().then((id) => { if (id) choose(`v${id}`); }) } : undefined,
+            note: reels.error ? <p className="w-44 px-1 text-xs text-destructive xl:w-full" role="alert">{reels.error}</p> : videos.length === 0 ? <p className="px-1 text-xs text-muted-foreground">None yet.</p> : null,
+          }] : []),
+        ]}
+        foot={
+          <button type="button" onClick={() => choose("removed")} aria-current={onShow === "removed" ? "true" : undefined} data-testid="removed-gags-open"
+            className={`min-h-11 shrink-0 rounded-md px-2 text-left text-xs hover:bg-muted xl:mt-auto ${onShow === "removed" ? "text-foreground" : "text-muted-foreground"}`}>
+            Removed gags
+          </button>
+        }
+      />
 
-      {filling && (
-        <p className="text-xs text-blue-600 dark:text-blue-400 flex items-center gap-1.5" data-testid="gags-filling">
-          <Loader2 className="w-3.5 h-3.5 animate-spin" /> Filling from the gag ideas…
-        </p>
-      )}
-      {!filling && view.fillFailed && (
-        <p className="text-xs text-destructive flex items-center gap-1.5" data-testid="gags-fill-failed">
-          <AlertTriangle className="w-3.5 h-3.5 shrink-0" /> Couldn't fill from the gag ideas. Use an idea below, or write the gag yourself.
-        </p>
-      )}
-
-      {view.gags.length === 0 && !adding && !showGag1 && (
-        <p className="text-xs text-muted-foreground" data-testid="gags-empty">No visual gags yet.</p>
-      )}
-
-      {rendersEnabled && view.gags.map((g) => (
-        <GagRendersCard
-          key={g.id}
-          factId={factId}
-          reviewId={reviewId}
-          gag={g}
-          readOnly={readOnly}
-          factLive={view.isActive}
-          onView={accept}
-          onReload={() => void load()}
-        />
-      ))}
-
-      {rendersEnabled && (
-        <RemovedGagsHistory factId={factId} reviewId={reviewId} readOnly={readOnly} factLive={view.isActive} />
-      )}
-
-      {!rendersEnabled && view.gags.map((g) => (
+      {view.gags.map((g) => (
         <GagCard
           key={g.id}
+          active={onShow === `p${g.id}`}
           factId={factId}
           reviewId={reviewId}
           gag={g}
@@ -278,37 +299,83 @@ function GagsPanelBody({ factId, reviewId, rendersEnabled, subjectNames, reloadK
           reportUnsaved={reportUnsaved}
           workbench={workbench}
           onReload={() => void load()}
+          ideas={slot}
+          next={next}
         />
       ))}
 
-      {workbench && (
-        <RemovedGagsHistory factId={factId} reviewId={reviewId} readOnly={readOnly} factLive={view.isActive} />
-      )}
-
-      {!rendersEnabled && (adding || showGag1) && (
+      {adding_ && (
         <NewGagCard
+          active={onShow === "new"}
           factId={factId}
           reviewId={reviewId}
           subjectNames={subjectNames}
           title={showGag1 ? "Gag 1" : "New gag"}
           cancellable={!showGag1}
           onCancel={() => { reportUnsaved("new", false); setAdding(false); }}
-          onView={(v) => { reportUnsaved("new", false); accept(v); setAdding(false); }}
+          onView={(v) => {
+            const had = new Set(view.gags.map((g) => g.id));
+            reportUnsaved("new", false); accept(v); setAdding(false);
+            const made = v.gags.find((g) => !had.has(g.id));
+            if (made) choose(`p${made.id}`);
+          }}
           reportUnsaved={reportUnsaved}
+          ideas={slot}
+          next={next}
         />
       )}
 
-      {canAdd && !adding && !showGag1 && (
-        <button
-          type="button"
-          onClick={() => setAdding(true)}
-          data-testid="gag-add"
-          className="inline-flex items-center gap-1.5 px-3 py-1.5 text-sm font-medium border border-dashed border-primary/50 text-primary rounded-sm hover:bg-primary/10"
-        >
-          <Plus className="w-4 h-4" /> Add a visual gag
-        </button>
+      {reels.gags.map((g, i) => (
+        <ReelGagCard
+          key={g.id} active={onShow === `v${g.id}`} factId={factId} gag={g} number={i + 1} outfits={reels.outfits} readOnly={readOnly} next={next}
+          takeOver={i === 0} onGag={reels.accept} onItem={reels.report} onRemove={() => void reels.setRemoved(g.id, true)}
+        />
+      ))}
+
+      {(onShow === "removed" || onShow === "none") && (
+        <GagFrame
+          active data-testid="gag-other"
+          words={onShow === "none" ? <><p className="text-sm text-muted-foreground">This fact has no gags. Add one from the list, or start from an idea.</p>{slot}</> : (
+            <>
+              <h2 className="font-display text-lg uppercase tracking-wide">Removed gags</h2>
+              <RemovedGagsHistory factId={factId} reviewId={reviewId} readOnly={readOnly} factLive={view.isActive} />
+              {reels.removed.map((g) => (
+                <div key={g.id} className="flex flex-wrap items-center gap-3 rounded-md border border-dashed border-border p-3" data-testid="reel-gag-removed">
+                  <p className="min-w-0 flex-1 truncate text-sm text-foreground">Video · {firstWords(g.direction.beats[1]?.happens) || "empty"} <span className="text-muted-foreground">({g.takes} {g.takes === 1 ? "take" : "takes"})</span></p>
+                  <BarButton disabled={!reels.canAdd} title={reels.canAdd ? undefined : "This fact already has three video gags"} onClick={() => void reels.setRemoved(g.id, false).then(() => choose(`v${g.id}`))}>Bring it back</BarButton>
+                </div>
+              ))}
+            </>
+          )}
+          stage={null}
+          bar={null}
+          next={next}
+        />
       )}
-    </div>
+    </GagWorkspace>
+  );
+}
+
+/** Where the ideas sit while this gag is on screen. */
+function IdeasSlot({ host }: { host: HTMLElement }) {
+  const at = useCallback((el: HTMLDivElement | null) => { el?.appendChild(host); }, [host]);
+  return <div ref={at} />;
+}
+
+/** The ideas over a gag's words: open while it has none, and folded once it does. */
+function IdeasFold({ children, hasWords }: { children: ReactNode; hasWords: boolean }) {
+  const [open, setOpen] = useState<boolean | null>(null);
+  const shown = open ?? !hasWords;
+  // Words arriving fold it, whatever he last did.
+  useEffect(() => { if (hasWords) setOpen(null); }, [hasWords]);
+  if (!children) return null;
+  return (
+    <section data-testid="gag-ideas-fold">
+      <button type="button" onClick={() => setOpen(!shown)} aria-expanded={shown} className="inline-flex min-h-9 items-center gap-1 text-sm font-semibold text-primary">
+        {shown ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />} The AI&apos;s gag ideas
+      </button>
+      <div hidden={!shown}>{children}</div>
+    </section>
   );
 }
 
@@ -333,7 +400,7 @@ function GagEditor({
   cast: CastReading;
 }) {
   return (
-    <div className="space-y-3">
+    <div className="space-y-4">
       <VisualConceptCard value={value} disabled={disabled} tokenizeError={fieldErrors["coreSceneOverride"]} onChange={onChange} />
       <CastChips value={value} cast={cast} disabled={disabled} />
       <BubbleEditor
@@ -506,11 +573,6 @@ function useGagSave(factId: number, subjectNames: string[]) {
   return { busy, error, fieldErrors, run, act, setError };
 }
 
-/** The draft's picks for a gag: its draft change's, else its published version's. */
-function examplePicks(g: GagView): PerKind<GagExample | null> {
-  return pickSet(g);
-}
-
 function stateWords(g: GagView): string {
   if (g.state === "new") return "Not offered to users yet: goes live with the fact, once every gag has its male render approved (female and pet are optional)";
   if (g.draftRemoved) return "Removed in the unpublished changes; still offered to users until they are published";
@@ -558,6 +620,7 @@ function useStoredDraft(key: string, base: string, draft: VisualPromptStrategyOv
 }
 
 function GagCard({
+  active,
   factId,
   reviewId,
   gag,
@@ -568,7 +631,10 @@ function GagCard({
   reportUnsaved,
   workbench,
   onReload,
+  ideas,
+  next,
 }: {
+  active: boolean;
   factId: number;
   reviewId: number | null;
   gag: GagView;
@@ -577,8 +643,10 @@ function GagCard({
   factLive: boolean;
   onView: (v: FactGagsView) => void;
   reportUnsaved: (key: string, unsaved: boolean) => void;
-  workbench?: WorkbenchOptions;
-  onReload?: () => void;
+  workbench: WorkbenchOptions;
+  onReload: () => void;
+  ideas: ReactNode;
+  next: ReactNode;
 }) {
   const working = gag.pendingContent ?? gag.approvedContent ?? EMPTY_VISUAL_STRATEGY_OVERRIDE;
   const workingKey = JSON.stringify(working);
@@ -633,21 +701,36 @@ function GagCard({
   };
 
   const locked = readOnly || s.busy;
-  const picks = examplePicks(gag);
+  const picks = pickSet(gag);
 
-  // The workbench: one render window, its subject chosen here (male by
-  // default). Switching the choice never draws.
-  const [kind, setKind] = useState<GagExampleKind>("male");
-  const approve = async (card: RenderScenarioCard) => {
-    if (card.latestAttemptId == null) return;
-    done(await s.act(() => gagApi.approve(factId, gag.id, card.latestAttemptId!, reviewId)));
+  // One picture on screen. Choosing another star, or an earlier render, never draws or approves.
+  const [showing, setShowing] = useState<Showing>(() => ({ kind: "male", role: firstRole(gag.roles.male) }));
+  // The star shown moves to its working render when one starts or lands, so a draw is seen without a tap.
+  const kind = "old" in showing ? showing.old.kind ?? "male" : showing.kind;
+  const workingId = gag.roles[kind].working?.latestAttemptId ?? null;
+  const seenWorking = useRef<Record<string, number | null>>({ [kind]: workingId });
+  useEffect(() => {
+    const before = seenWorking.current[kind];
+    seenWorking.current[kind] = workingId;
+    if (before !== undefined && before !== workingId && workingId != null) setShowing((x) => ("old" in x ? x : { kind, role: "working" }));
+  }, [kind, workingId]);
+  const screen = onScreen(gag, showing, picks[kind]?.attemptId ?? null);
+  const [open, setOpen] = useState(false);
+  const status = gag.roles[kind].working?.status ?? "missing";
+  const inFlight = IN_FLIGHT.has(status);
+  const drawing = GAG_EXAMPLE_KINDS.some((k) => IN_FLIGHT.has(gag.roles[k].working?.status ?? ""));
+  const renders = useRenders(factId, gag.id, gagRendersKey(gag));
+
+  const approve = async () => {
+    if (!screen.approvable) return;
+    done(await s.act(() => gagApi.approve(factId, gag.id, screen.attemptId!, reviewId)));
   };
   // "Save and draw": the edit is saved first, so the render draws exactly the
-  // saved content; on the Gags step the review then passes today's gate to
-  // Test Renders; then the chosen kind is drawn. A refusal at any point stops
-  // there and draws nothing.
-  const saveAndDraw = async () => {
-    if (!workbench || workbench.drawBlockedReason) return;
+  // saved content; in a review it then passes today's gate to Test Renders;
+  // then the chosen kinds are drawn. A refusal at any point stops there and
+  // draws nothing.
+  const saveAndDraw = async (kinds: GagExampleKind[]) => {
+    if (workbench.drawBlockedReason) return;
     if (dirty) {
       const r = await s.run(draft, working, (c) => gagApi.save(factId, gag.id, c, reviewId), setDraft);
       if (!r?.ok) return;
@@ -655,151 +738,135 @@ function GagCard({
     }
     const refused = await workbench.beforeDraw();
     if (refused) { s.setError(refused); return; }
-    done(await s.act(() => gagApi.runRenders(factId, gag.id, reviewId, [kind])));
+    if (kinds.includes(kind)) setShowing({ kind, role: "working" });
+    done(await s.act(() => gagApi.runRenders(factId, gag.id, reviewId, kinds)));
+  };
+  // A picture needs drawing with no render of the gag as it is: none at all,
+  // or only one drawn from an earlier version (Issue #1277).
+  const restMissing = REST_KINDS.filter((k) => {
+    const w = gag.roles[k].working;
+    return w == null || w.status === "missing" || w.stale;
+  });
+  const hasScene = !!draft.coreSceneOverride?.trim();
+  const canDraw = !locked && hasScene && !workbench.drawBlockedReason;
+  const star = KIND_LABEL[kind].toLowerCase();
+  const showVersion = (id: number) => {
+    const at = GAG_EXAMPLE_KINDS.find((k) => gag.roles[k].working?.latestAttemptId === id);
+    const old = renders.entries.find((e) => e.attemptId === id);
+    if (at) setShowing({ kind: at, role: "working" });
+    else if (old) setShowing({ old });
   };
 
   return (
-    <div className="rounded-sm border-2 border-border bg-card p-4 space-y-3" data-testid="gag-card" data-gag-slot={gag.slot} data-shortcut-scope="gag" data-shortcut-owns="s d e">
-      <div className="flex items-start justify-between gap-2 flex-wrap">
-        <div className="space-y-1">
-          <p className="text-sm font-bold text-foreground flex items-center gap-2 flex-wrap">
-            Gag {gag.ordinal}
-            {gag.isDefault && (
-              <span className="text-[10px] font-bold uppercase tracking-wide px-1.5 py-0.5 rounded-sm bg-primary/15 text-primary" data-testid="gag-default">Default</span>
+    <GagFrame
+      active={active} next={next} data-testid="gag-card" data-gag-slot={gag.slot} data-shortcut-scope="gag" data-shortcut-owns="s d e"
+      words={
+        <>
+          <div className="flex items-start justify-between gap-2">
+            <div className="space-y-1">
+              <h2 className="flex flex-wrap items-center gap-2 text-sm font-bold text-foreground">
+                Gag {gag.ordinal}
+                {gag.isDefault && (
+                  <span className="text-[10px] font-bold uppercase tracking-wide px-1.5 py-0.5 rounded-sm bg-primary/15 text-primary" data-testid="gag-default">Default</span>
+                )}
+                <span
+                  className={`text-[10px] font-bold uppercase tracking-wide px-1.5 py-0.5 rounded-sm ${gag.availableToUsers ? "bg-green-600/15 text-green-700 dark:text-green-400" : "bg-muted text-muted-foreground"}`}
+                  data-testid="gag-availability"
+                >
+                  {gag.availableToUsers ? "Offered to users" : "Hidden from users"}
+                </span>
+              </h2>
+              <p className="text-xs text-muted-foreground" data-testid="gag-state">{stateWords(gag)}</p>
+              <p className="text-xs text-muted-foreground" data-testid="gag-example-words">{`${exampleWords(picks)}.`}</p>
+              {gag.grandfathered && (
+                <p className="text-xs text-muted-foreground" data-testid="gag-grandfathered">
+                  Approved before gags had male, female and pet examples. It stays offered to users; approving its three examples completes it.
+                </p>
+              )}
+            </div>
+            {!readOnly && (
+              <button type="button" onClick={() => void remove()} disabled={locked} data-testid="gag-remove" aria-label={`Remove Gag ${gag.ordinal}`} title="Remove this gag"
+                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-sm text-muted-foreground hover:bg-destructive/10 hover:text-destructive disabled:opacity-40">
+                <Trash2 className="h-4 w-4" />
+              </button>
             )}
-            <span
-              className={`text-[10px] font-bold uppercase tracking-wide px-1.5 py-0.5 rounded-sm ${gag.availableToUsers ? "bg-green-600/15 text-green-700 dark:text-green-400" : "bg-muted text-muted-foreground"}`}
-              data-testid="gag-availability"
-            >
-              {gag.availableToUsers ? "Offered to users" : "Hidden from users"}
-            </span>
-          </p>
-          <p className="text-xs text-muted-foreground" data-testid="gag-state">{stateWords(gag)}</p>
-        </div>
-      </div>
-
-      {gag.grandfathered && (
-        <p className="text-xs text-muted-foreground" data-testid="gag-grandfathered">
-          Approved before gags had male, female and pet examples. It stays offered to users; approving its three examples completes it.
-        </p>
-      )}
-      <p className="text-xs text-foreground" data-testid="gag-example-words">
-        {`${exampleWords(picks)}.`}
-      </p>
-
-      <OfficialExamples gag={gag} factLive={factLive} />
-
-      <GagEditor value={draft} onChange={setDraft} disabled={locked} fieldErrors={s.fieldErrors} cast={castReading} />
-
-      <GagDescriptions factId={factId} reviewId={reviewId} gag={gag} readOnly={readOnly} onView={onView} onUnsaved={reportDescUnsaved} />
-
-      {workbench && (
-        <WorkbenchRender
-          gag={gag}
-          kind={kind}
-          onKind={setKind}
-          factLive={factLive}
-          readOnly={readOnly}
-          locked={locked}
-          dirty={dirty}
-          hasScene={!!draft.coreSceneOverride?.trim()}
-          blockedReason={workbench.drawBlockedReason}
-          onApprove={(c) => void approve(c)}
-          onSaveAndDraw={() => void saveAndDraw()}
-        />
-      )}
-
-      {workbench && (
-        <GagVersions factId={factId} gagId={gag.id} refreshKey={gagRendersKey(gag)} disabled={locked} onUse={(c) => setDraft(c)} />
-      )}
-
-      {s.error && (
-        <p className="text-xs text-destructive flex items-start gap-1.5 break-words" data-testid="gag-error"><AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-0.5" /><span className="min-w-0">{s.error}</span></p>
-      )}
-
-      {!readOnly && (
-        <div className="flex flex-wrap gap-2">
-          <button type="button" onClick={() => void save()} disabled={locked || !dirty || !draft.coreSceneOverride?.trim()} data-testid="gag-save" data-shortcut="s"
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-sm font-medium border border-primary/50 text-primary rounded-sm hover:bg-primary/10 disabled:opacity-40">
-            {s.busy ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Save className="w-3.5 h-3.5" />} Save change <Kbd k="s" />
-          </button>
-          {dirty && (
-            <button type="button" onClick={() => setDraft(working)} disabled={locked} data-testid="gag-undo"
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-sm border border-border rounded-sm hover:bg-muted text-foreground disabled:opacity-40">
-              Undo edits
-            </button>
+          </div>
+          {active && ideas && <IdeasFold hasWords={hasScene}>{ideas}</IdeasFold>}
+          <GagEditor value={draft} onChange={setDraft} disabled={locked} fieldErrors={s.fieldErrors} cast={castReading} />
+          <GagDescriptions factId={factId} reviewId={reviewId} gag={gag} readOnly={readOnly} onView={onView} onUnsaved={reportDescUnsaved} />
+        </>
+      }
+      stage={
+        <>
+          <KindTiles gag={gag} picks={picks} kind={kind} onKind={(k) => setShowing({ kind: k, role: firstRole(gag.roles[k]) })} />
+          <Stage bare={!screen.imageUrl && !inFlight}>
+            <div className="contents" data-testid="gag-render" data-kind={kind} data-showing={"old" in showing ? "old" : showing.role}>
+              <Picture gag={gag} showing={showing} screen={screen} factLive={factLive} onOpen={() => setOpen(true)} />
+            </div>
+          </Stage>
+          {open && screen.imageUrl && <Lightbox label={`Gag ${gag.ordinal}, full screen`} onClose={() => setOpen(false)}><img src={screen.imageUrl} alt="" className="max-h-full max-w-full object-contain" /></Lightbox>}
+        </>
+      }
+      note={<PictureNote gag={gag} showing={showing} screen={screen} factLive={factLive} dirty={dirty} onShow={setShowing} />}
+      details={
+        <>
+          {!readOnly && restMissing.length > 0 && (
+            <BarButton onClick={() => void saveAndDraw([...restMissing])} disabled={!canDraw || drawing} data-testid="gag-render-rest">
+              <Play className="h-4 w-4" /> {dirty ? "Save and draw" : "Draw"} the {joinWithAnd(restMissing)} (optional)
+            </BarButton>
           )}
-          <button type="button" onClick={() => void remove()} disabled={locked} data-testid="gag-remove"
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-sm border border-destructive/50 text-destructive rounded-sm hover:bg-destructive/10 disabled:opacity-40">
-            <Trash2 className="w-3.5 h-3.5" /> Remove gag
-          </button>
-        </div>
+          {"old" in showing && showing.old.gag && !readOnly && (
+            <BarButton onClick={() => setDraft(showing.old.gag!)} disabled={locked} data-testid="gag-version-use"><Undo2 className="h-4 w-4" /> Use these words</BarButton>
+          )}
+          {renders.error && <p className="text-xs text-destructive" role="alert" data-testid="gag-versions-error">Couldn&apos;t load the versions: {renders.error}</p>}
+          {!renders.loaded && !renders.error && <p className="flex items-center gap-1 text-xs text-muted-foreground"><Loader2 className="h-3 w-3 animate-spin" /> Loading versions…</p>}
+          {renders.loaded && (
+            <VersionStrip
+              versions={renderVersions(renders.entries)} shown={screen.attemptId} onShow={showVersion} empty="No renders of this gag yet."
+              older={renders.more && (
+                <button type="button" onClick={() => void renders.loadOlder()} disabled={renders.loadingOlder} data-testid="gag-versions-older" className="h-16 shrink-0 rounded-md border border-border px-3 text-xs text-primary hover:bg-muted disabled:opacity-50">
+                  {renders.loadingOlder ? <span className="inline-flex items-center gap-1"><Loader2 className="h-3 w-3 animate-spin" /> Loading older…</span> : "Older"}
+                </button>
+              )}
+            />
+          )}
+          {/* Where the public's face cut-out goes on each male example (Issue #1733), beside the approved picture; a save re-reads whether the fact may go live. */}
+          {kind === "male" && officialOf(gag.roles.male).map(({ role, example }) => example.imageUrl && (
+            <FaceMaskDisclosure key={role} role={role} title={`Face cut-out: male, ${roleWords(role, factLive).toLowerCase()}`} attemptId={example.attemptId} imageUrl={example.imageUrl} onSaved={onReload} />
+          ))}
+          <GagHistory factId={factId} gagId={gag.id} reviewId={reviewId} readOnly={readOnly} factLive={factLive} title="Full record of every render"
+            refreshKey={gagRendersKey(gag)} onDeleted={() => { onReload(); renders.dropped(); if ("old" in showing) setShowing({ kind, role: firstRole(gag.roles[kind]) }); }} />
+        </>
+      }
+      message={(s.error || (workbench.drawBlockedReason && !readOnly)) && (
+        <>
+          {s.error && (
+            <p className="text-sm text-destructive flex items-start gap-1.5 break-words" role="alert" data-testid="gag-error"><AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" /><span className="min-w-0">{s.error}</span></p>
+          )}
+          {workbench.drawBlockedReason && !readOnly && (
+            <p className="text-xs text-amber-700 dark:text-amber-400 flex items-center gap-1" data-testid="gag-draw-blocked"><AlertTriangle className="w-3 h-3 shrink-0" /> {workbench.drawBlockedReason}</p>
+          )}
+        </>
       )}
-
-      {workbench && (
-        <GagHistory factId={factId} gagId={gag.id} reviewId={reviewId} readOnly={readOnly} factLive={factLive}
-          refreshKey={gagRendersKey(gag)} onDeleted={() => onReload?.()} />
+      bar={!readOnly && (
+        <>
+          <BarButton onClick={() => void save()} disabled={locked || !dirty || !hasScene} data-testid="gag-save" data-shortcut="s" className={dirty ? "" : "max-sm:hidden"}>
+            {s.busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />} {dirty ? "Save" : "Saved"} <Kbd k="s" />
+          </BarButton>
+          {dirty && (
+            <BarButton onClick={() => setDraft(working)} disabled={locked} data-testid="gag-undo" title="Undo edits"><Undo2 className="h-4 w-4" /> <span className="max-sm:sr-only">Undo edits</span></BarButton>
+          )}
+          <BarButton strong={!screen.approvable || dirty} onClick={() => void saveAndDraw([kind])} disabled={!canDraw || inFlight} data-testid="gag-save-and-draw" data-shortcut="d" title={workbench.drawBlockedReason ?? undefined}>
+            {inFlight ? <Loader2 className="h-4 w-4 animate-spin" /> : <Play className="h-4 w-4" />} {dirty ? "Save and draw" : "Draw"} {star}{!dirty && status !== "missing" ? " again" : ""} <Kbd k="d" />
+          </BarButton>
+          {screen.approvable && (
+            <BarButton onClick={() => void approve()} disabled={locked} data-testid="gag-approve-render" data-shortcut="e" className="border-green-600 bg-green-600 text-white hover:bg-green-700">
+              <CheckCircle2 className="h-4 w-4" /> Approve<span className="max-sm:hidden"> this picture</span> <Kbd k="e" />
+            </BarButton>
+          )}
+        </>
       )}
-    </div>
-  );
-}
-
-/**
- * The workbench's one render window (launch Phase 13, increment 2; David,
- * 2026-12-03): a subject choice, male by default, and that kind's working
- * render with its official ones, through the same picture column the Test
- * Renders view used. Switching shows that kind's latest render of the current
- * content, or "Not drawn yet"; it never draws. "Save and draw" is the request.
- */
-function WorkbenchRender({ gag, kind, onKind, factLive, readOnly, locked, dirty, hasScene, blockedReason, onApprove, onSaveAndDraw }: {
-  gag: GagView;
-  kind: GagExampleKind;
-  onKind: (k: GagExampleKind) => void;
-  factLive: boolean;
-  readOnly: boolean;
-  locked: boolean;
-  dirty: boolean;
-  hasScene: boolean;
-  blockedReason: string | null;
-  onApprove: (card: RenderScenarioCard) => void;
-  onSaveAndDraw: () => void;
-}) {
-  const picks = examplePicks(gag);
-  const status = gag.roles[kind].working?.status ?? "missing";
-  const inFlight = IN_FLIGHT.has(status);
-  const drawn = status !== "missing";
-  const label = dirty ? "Save and draw" : drawn ? "Draw again" : "Draw";
-  return (
-    <div className="rounded-sm border border-border bg-background p-2 space-y-2" data-testid="gag-workbench-render">
-      <div className="flex items-center justify-between gap-2 flex-wrap">
-        <label className="text-xs font-semibold text-foreground flex items-center gap-2">
-          Test render of
-          <select value={kind} onChange={(e) => onKind(e.target.value as GagExampleKind)} data-testid="gag-render-kind"
-            className="text-xs border border-border rounded-sm bg-background px-1.5 py-1">
-            {GAG_EXAMPLE_KINDS.map((k) => <option key={k} value={k}>{KIND_LABEL[k]}</option>)}
-          </select>
-        </label>
-        {!readOnly && (
-          <button type="button" onClick={onSaveAndDraw} disabled={locked || inFlight || !hasScene || !!blockedReason} data-testid="gag-save-and-draw" data-shortcut="d"
-            title={blockedReason ?? undefined}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-sm font-medium border border-primary/50 text-primary rounded-sm hover:bg-primary/10 disabled:opacity-40">
-            {inFlight ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Play className="w-3.5 h-3.5" />} {label} <Kbd k="d" />
-          </button>
-        )}
-      </div>
-      {blockedReason && !readOnly && (
-        <p className="text-[11px] text-amber-700 dark:text-amber-400 flex items-center gap-1" data-testid="gag-draw-blocked"><AlertTriangle className="w-3 h-3 shrink-0" /> {blockedReason}</p>
-      )}
-      <PictureColumn
-        kind={kind}
-        roles={gag.roles[kind]}
-        pickId={picks[kind]?.attemptId ?? null}
-        factLive={factLive}
-        canAct={!locked}
-        readOnly={readOnly}
-        onApprove={onApprove}
-      />
-    </div>
+    />
   );
 }
 
@@ -834,8 +901,8 @@ export function GagDescriptions({ factId, reviewId, gag, readOnly, onView, onUns
   return (
     // A field of the gag, beside its scene and bubbles; there is no separate
     // descriptions page (David, 2026-11-27, UAT of PR #1334).
-    <div className="bg-background border-2 border-border rounded-sm p-4 space-y-2" data-testid="gag-descriptions">
-      <p className="text-xs font-bold text-muted-foreground uppercase tracking-wide">Description</p>
+    <div className="space-y-2" data-testid="gag-descriptions">
+      <p className="text-sm font-semibold text-foreground">Description</p>
       <p className="text-xs text-muted-foreground mt-1">
         One line shown to members beside this gag&apos;s examples, written with their name. Use {"{NAME}"} for the person in the picture.
       </p>
@@ -914,11 +981,11 @@ export function DescriptionRow({ factId, reviewId, gagId, version, label, note, 
   return (
     <div className="space-y-1.5" data-testid="gag-description-row">
       {label && <p className="text-xs font-medium text-foreground">{label}</p>}
-      <input
-        type="text"
+      <AutoTextarea
+        rows={1}
         value={text}
         maxLength={160}
-        onChange={(e) => setText(e.target.value)}
+        onChange={(e) => setText(e.target.value.replace(/\n+/g, " "))}
         disabled={readOnly || busy}
         placeholder="{NAME} throws the grenade in a straight line, blasting soldiers to the side."
         aria-label={label ? `${label} description` : "Description"}
@@ -955,304 +1022,6 @@ export function DescriptionRow({ factId, reviewId, gagId, version, label, note, 
   );
 }
 
-/**
- * Each picture's official renders on the Gags view (plan PLAN_RENDER_HISTORY.md
- * D2): its live example and, when different, the pick approved for the next
- * publish, each under its label; a picture with neither says so. Nothing else
- * of a gag's renders shows here: drafts, working renders and history are the
- * Renders view's.
- */
-function OfficialExamples({ gag, factLive }: { gag: GagView; factLive: boolean }) {
-  return (
-    <div className="space-y-2">
-    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2" data-testid="gag-approved-examples">
-      {GAG_EXAMPLE_KINDS.map((k) => {
-        const r = gag.roles[k];
-        const official = officialOf(r);
-        return (
-          <div key={k} className="space-y-1" data-testid="gag-official" data-kind={k}>
-            <p className="text-xs font-semibold text-foreground">{KIND_LABEL[k]}</p>
-            {official.length === 0 ? (
-              <p className="text-[11px] text-muted-foreground" data-testid="gag-no-official">No approved example yet.</p>
-            ) : official.map(({ role, example }) => (
-              <figure key={role} className="space-y-1">
-                {example.imageUrl ? (
-                  <a href={example.imageUrl} target="_blank" rel="noopener noreferrer" title="Open full size">
-                    <img src={example.imageUrl} alt={`Gag ${gag.ordinal} ${k}: ${roleWords(role, factLive).toLowerCase()}`} className="w-28 rounded-sm border border-border" data-testid="gag-example" data-kind={k} data-role={role} />
-                  </a>
-                ) : <p className="text-[11px] text-muted-foreground">The picture is not available.</p>}
-                <figcaption className="text-[11px] text-muted-foreground" data-testid="gag-example-label">{roleWords(role, factLive)}</figcaption>
-                {role === "live" && example.outOfDate && (
-                  <p className="text-[11px] text-amber-700 dark:text-amber-400" data-testid="gag-example-out-of-date" data-kind={k}>{outOfDateWords(example.outOfDate)}</p>
-                )}
-              </figure>
-            ))}
-          </div>
-        );
-      })}
-    </div>
-    </div>
-  );
-}
-
-/**
- * Why a live example is out of date, in words (Issue #1368). The server reads
- * the reasons from the "Example stale" badge's own check, so the line shows
- * exactly where the badge's reason does; with a current replacement already
- * approved (Q55: 1) it says when the replacement takes over instead.
- */
-function outOfDateWords(o: GagExampleOutOfDate): string {
-  const provenance = o.olderEngine && o.olderPrompt
-    ? `Drawn by an older engine (${o.olderEngine}) from an older prompt format.`
-    : o.olderEngine
-      ? `Drawn by an older engine (${o.olderEngine}).`
-      : o.olderPrompt ? "Drawn from an older prompt format." : null;
-  // A gag rewritten since it was drawn (Issue #1281), with or without an older engine or prompt.
-  const gag = o.olderGag ? "Drawn from an earlier version of this gag." : null;
-  const next = o.replacementApproved ? "Its approved replacement goes live at Publish changes." : "Draw it again on Renders to replace it.";
-  return [provenance, gag, next].filter(Boolean).join(" ");
-}
-
-/**
- * A live example's out-of-date line on the Renders view (Issue #1374): the
- * Gags view's own field and words, so the two views and the "Example stale"
- * badge cannot disagree. Separate from the working render's "Drawn from an
- * earlier version of this gag" note, which is a different check.
- */
-function RenderOutOfDate({ example, kind }: { example: GagExample; kind: GagExampleKind }) {
-  if (!example.outOfDate) return null;
-  return <p className="text-[11px] text-amber-700 dark:text-amber-400" data-testid="gag-render-out-of-date" data-kind={kind}>{outOfDateWords(example.outOfDate)}</p>;
-}
-
-/** A picture's official renders (D1): the live example, then the draft's pick when it differs. */
-function officialOf(r: GagPictureRoles): Array<{ role: "live" | "approved_next"; example: GagExample }> {
-  const out: Array<{ role: "live" | "approved_next"; example: GagExample }> = [];
-  if (r.live) out.push({ role: "live", example: r.live });
-  if (r.approvedNext) out.push({ role: "approved_next", example: r.approvedNext });
-  return out;
-}
-
-/**
- * What changes when a gag's renders change (a draw starting or settling, an
- * approval): an open history reloads on it. Queued and drawing read as one,
- * so a draw reloads it twice, not three times.
- */
-function gagRendersKey(g: GagView): string {
-  return GAG_EXAMPLE_KINDS.map((k) => {
-    const r = g.roles[k];
-    const status = r.working ? (IN_FLIGHT.has(r.working.status) ? "drawing" : r.working.status) : "-";
-    return `${r.working?.latestAttemptId ?? "-"}:${status}:${r.live?.attemptId ?? "-"}:${r.approvedNext?.attemptId ?? "-"}`;
-  }).join("|");
-}
-
-/**
- * A gag on the Renders view (the Test Renders step and the fact sheet's
- * Renders tab; plan PLAN_FACT_LIFECYCLE_REBUILD.md item 11 and
- * PLAN_RENDER_HISTORY.md D3): per picture, its official renders, locked, beside
- * its working render with Approve and Draw; below, the gag's history. Every
- * render is drawn when asked (Issue #1282), and every draw asked for here makes
- * a new render (D1): "Draw again" keeps the previous one in history.
- */
-function GagRendersCard({
-  factId,
-  reviewId,
-  gag,
-  readOnly,
-  factLive,
-  onView,
-  onReload,
-}: {
-  factId: number;
-  reviewId: number | null;
-  gag: GagView;
-  readOnly: boolean;
-  factLive: boolean;
-  onView: (v: FactGagsView) => void;
-  onReload: () => void;
-}) {
-  const s = useGagAction();
-  const done = (r: GagResult | null) => { if (r?.ok) onView(r.view); };
-  const runRenders = async (kinds: GagExampleKind[]) => done(await s.act(() => gagApi.runRenders(factId, gag.id, reviewId, kinds)));
-  const approve = async (card: RenderScenarioCard) => {
-    if (card.latestAttemptId == null) return;
-    done(await s.act(() => gagApi.approve(factId, gag.id, card.latestAttemptId!, reviewId)));
-  };
-  const locked = readOnly || s.busy;
-  const drawing = GAG_EXAMPLE_KINDS.some((k) => IN_FLIGHT.has(gag.roles[k].working?.status ?? ""));
-  const picks = examplePicks(gag);
-  // A picture needs drawing with no render of the gag as it is: none at all,
-  // or only one drawn from an earlier version (Issue #1277).
-  const needsDrawing = (k: GagExampleKind) => {
-    const w = gag.roles[k].working;
-    return w == null || w.status === "missing" || w.stale;
-  };
-  const restMissing = REST_KINDS.filter(needsDrawing);
-
-  return (
-    <div className="rounded-sm border-2 border-border bg-card p-4 space-y-2" data-testid="gag-card" data-gag-slot={gag.slot} data-shortcut-scope="gag" data-shortcut-owns="s d e">
-      <div className="flex items-center justify-between gap-2 flex-wrap" data-testid="gag-renders">
-        <p className="text-sm font-bold text-foreground">Gag {gag.ordinal}</p>
-        {!readOnly && restMissing.length > 0 && (
-          <button type="button" onClick={() => void runRenders(restMissing)} disabled={locked || drawing} data-testid="gag-render-rest"
-            className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium border border-border rounded-sm hover:bg-muted text-foreground disabled:opacity-40">
-            <Play className="w-3 h-3" /> Render {joinWithAnd(restMissing)} (optional)
-          </button>
-        )}
-      </div>
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-        {GAG_EXAMPLE_KINDS.map((k) => (
-          <PictureColumn
-            key={k}
-            kind={k}
-            roles={gag.roles[k]}
-            pickId={picks[k]?.attemptId ?? null}
-            factLive={factLive}
-            canAct={!locked}
-            readOnly={readOnly}
-            onApprove={(c) => void approve(c)}
-            onDraw={() => void runRenders([k])}
-          />
-        ))}
-      </div>
-      {/* Where the public's face cut-out goes on each male example (Issue #1733), on Renders beside the pictures (David, 2026-12-10); a save re-reads whether the fact may go live. */}
-      {officialOf(gag.roles.male).map(({ role, example }) => example.imageUrl && (
-        <FaceMaskDisclosure key={role} role={role} title={`Face cut-out — male, ${roleWords(role, factLive).toLowerCase()}`} attemptId={example.attemptId} imageUrl={example.imageUrl} onSaved={onReload} />
-      ))}
-      {s.error && (
-        <p className="text-xs text-destructive flex items-start gap-1.5 break-words" data-testid="gag-error"><AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-0.5" /><span className="min-w-0">{s.error}</span></p>
-      )}
-      <GagHistory factId={factId} gagId={gag.id} reviewId={reviewId} readOnly={readOnly} factLive={factLive}
-        refreshKey={gagRendersKey(gag)} onDeleted={onReload} />
-    </div>
-  );
-}
-
-/**
- * A tile's state in words, when it has no image to show. An in-flight render
- * reads its progress (plan PLAN_JOB_RESUME.md §D): "Drawing…" only while the
- * image service reports the picture in progress.
- */
-function statusWords(status: string, message: string | null, progress?: string | null, engineRefused = false): string {
-  // The engine's content refusal is final: it is never retried, so the tile
-  // says so with the engine's reason (plan PLAN_GAG_DIRECT_RENDER.md, B).
-  if (status === "failed" && engineRefused) {
-    return `The engine refused this picture: ${message ?? "no reason was given"}. Change the scene, then draw it again.`;
-  }
-  switch (progress) {
-    case "queued": return "Queued…";
-    case "drawing": return "Drawing…";
-    case "resuming": return "Picking back up…";
-    case "saving": return "Saving…";
-    case "retrying": return "Retrying shortly…";
-  }
-  switch (status) {
-    case "missing": return "Not drawn yet.";
-    case "queued": return "Queued…";
-    case "rendering": return "Drawing…";
-    case "failed": return `Failed: ${message ?? "the render did not finish"}. Draw it again.`;
-    case "blocked": return `Blocked: ${message ?? "the render was refused"}.`;
-    case "done": return "Drawn, but the image is not available.";
-    default: return message ?? status;
-  }
-}
-
-/**
- * One picture on the Renders view (D3): its official renders, locked, then its
- * working render. A render holding several roles is shown once, under its
- * working render, with each role named (D1).
- */
-function PictureColumn({ kind, roles, pickId, factLive, canAct, readOnly, onApprove, onDraw }: {
-  kind: GagExampleKind;
-  roles: GagPictureRoles;
-  /** The draft's pick for this picture: approving the working render makes it this. */
-  pickId: number | null;
-  factLive: boolean;
-  canAct: boolean;
-  readOnly: boolean;
-  onApprove: (card: RenderScenarioCard) => void;
-  /** Its own draw button; the workbench draws through "Save and draw" instead and passes none. */
-  onDraw?: () => void;
-}) {
-  const card = roles.working;
-  const workingId = card?.latestAttemptId ?? null;
-  const official = officialOf(roles);
-  const workingOfficial = official.filter((o) => o.example.attemptId === workingId);
-  const liveHere = workingOfficial.find((o) => o.role === "live")?.example ?? null;
-  const separate = official.filter((o) => o.example.attemptId !== workingId);
-  const status = card?.status ?? "missing";
-  const inFlight = IN_FLIGHT.has(status);
-  const picked = pickId != null && pickId === workingId;
-  const approvable = !!card && status === "done" && workingId != null && !!card.imageUrl && !picked;
-  // The official roles the working render holds, named once; a pick with no role of its own reads "Approved".
-  const officialLabel = workingOfficial.map((o) => roleWords(o.role, factLive)).join(" · ") || (picked ? "Approved" : "");
-  return (
-    <div className="rounded-sm border border-border bg-background p-2 space-y-2" data-testid="gag-render" data-kind={kind} data-shortcut-scope="render" data-shortcut-owns="e">
-      <p className="text-xs font-semibold text-foreground">{KIND_LABEL[kind]}</p>
-      {separate.map(({ role, example }) => (
-        <div key={role} className="rounded-sm border border-green-600/30 bg-green-600/5 p-1.5 space-y-1" data-testid="gag-render-official" data-role={role}>
-          <p className="text-[10px] font-bold uppercase tracking-wide text-green-700 dark:text-green-400 flex items-center gap-1">
-            <Lock className="w-3 h-3" /> {roleWords(role, factLive)}
-          </p>
-          {example.imageUrl ? (
-            <a href={example.imageUrl} target="_blank" rel="noopener noreferrer" title="Open full size">
-              <img src={example.imageUrl} alt={`${KIND_LABEL[kind]}: ${roleWords(role, factLive).toLowerCase()}`} className="w-full rounded-sm border border-border" />
-            </a>
-          ) : <p className="text-[11px] text-muted-foreground">The picture is not available.</p>}
-          {role === "live" && <p className="text-[10px] text-muted-foreground" data-testid="gag-render-members-see">Members see this until you publish</p>}
-          {role === "live" && <RenderOutOfDate example={example} kind={kind} />}
-          <p className="text-[10px] text-muted-foreground">Locked. Approving a newer render replaces it.</p>
-        </div>
-      ))}
-      <div className="space-y-1.5" data-testid="gag-render-working">
-        <p className="text-[10px] font-bold uppercase tracking-wide text-muted-foreground flex items-center justify-between gap-1 flex-wrap">
-          Working render
-          {officialLabel && (
-            <span className="px-1.5 py-0.5 rounded-sm bg-green-600/15 text-green-700 dark:text-green-400" data-testid={picked ? "gag-render-picked" : "gag-render-official-role"}>
-              {officialLabel}
-            </span>
-          )}
-        </p>
-        {card?.imageUrl ? (
-          <>
-            <a href={card.imageUrl} target="_blank" rel="noopener noreferrer" title="Open full size" data-testid="gag-render-open">
-              <img src={card.imageUrl} alt={`${KIND_LABEL[kind]} working render`} className="w-full rounded-sm border border-border" />
-            </a>
-            {/* The working render is itself the live example: the Gags view's out-of-date line, under it (#1374). */}
-            {liveHere && <RenderOutOfDate example={liveHere} kind={kind} />}
-            {card.stale && (
-              <p className="text-[11px] text-amber-700 dark:text-amber-400" data-testid="gag-render-stale">
-                Drawn from an earlier version of this gag. Draw it again to see the gag as it is now.
-              </p>
-            )}
-            {card.engineFallback && (
-              <p className="text-[11px] text-amber-700 dark:text-amber-400" data-testid="gag-render-fallback">
-                GPT Image refused this picture; Nano Banana drew it.
-              </p>
-            )}
-          </>
-        ) : (
-          <p className={`text-[11px] flex items-center gap-1 ${status === "failed" ? "text-destructive" : "text-muted-foreground"}`} data-testid="gag-render-status" data-refused={card?.engineRefused ? "true" : undefined}>
-            {inFlight && <Loader2 className="w-3 h-3 animate-spin" />}
-            {statusWords(status, card?.message ?? null, card?.progress ?? null, card?.engineRefused ?? false)}
-          </p>
-        )}
-        {approvable && (
-          <button type="button" onClick={() => onApprove(card!)} disabled={!canAct} data-testid="gag-approve-render" data-shortcut="e"
-            className="w-full inline-flex items-center justify-center gap-1 px-2 py-1 text-xs font-bold border border-green-600/50 text-green-700 dark:text-green-400 rounded-sm hover:bg-green-600/10 disabled:opacity-40">
-            <CheckCircle2 className="w-3.5 h-3.5" /> Approve this render <Kbd k="e" />
-          </button>
-        )}
-        {!readOnly && !inFlight && onDraw && (
-          <button type="button" onClick={onDraw} disabled={!canAct} data-testid="gag-redraw-render"
-            className="w-full inline-flex items-center justify-center gap-1 px-2 py-1 text-[11px] border border-border rounded-sm hover:bg-muted text-foreground disabled:opacity-40">
-            {card != null && status !== "missing" ? <><RefreshCw className="w-3 h-3" /> Draw again</> : <><Play className="w-3 h-3" /> Draw this render</>}
-          </button>
-        )}
-      </div>
-    </div>
-  );
-}
-
 /** A new gag's draft has no server version to be typed against. */
 const NEW_BASE = "new";
 
@@ -1277,6 +1046,7 @@ function moveNewDraftOnto(factId: number, gag: GagView): void {
 }
 
 function NewGagCard({
+  active,
   factId,
   reviewId,
   subjectNames,
@@ -1285,7 +1055,12 @@ function NewGagCard({
   onCancel,
   onView,
   reportUnsaved,
+  ideas,
+  next,
 }: {
+  active: boolean;
+  ideas: ReactNode;
+  next: ReactNode;
   factId: number;
   reviewId: number | null;
   subjectNames: string[];
@@ -1311,20 +1086,25 @@ function NewGagCard({
   useEffect(() => { reportUnsaved("new", typed || s.busy); }, [reportUnsaved, typed, s.busy]);
   useEffect(() => () => reportUnsaved("new", false), [reportUnsaved]);
   return (
-    <div className="rounded-sm border-2 border-dashed border-primary/40 bg-card p-4 space-y-3" data-testid="gag-new">
-      <p className="text-sm font-bold text-foreground">{title}</p>
-      <GagEditor value={draft} onChange={setDraft} disabled={s.busy} fieldErrors={s.fieldErrors} cast={castReading} />
-      {s.error && <p className="text-xs text-destructive flex items-start gap-1.5 break-words" data-testid="gag-error"><AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-0.5" /><span className="min-w-0">{s.error}</span></p>}
-      <div className="flex gap-2">
-        <button type="button" onClick={() => void save()} disabled={s.busy || !hasScene} data-testid="gag-new-save"
-          className="inline-flex items-center gap-1.5 px-3 py-1.5 text-sm font-medium border border-primary/50 text-primary rounded-sm hover:bg-primary/10 disabled:opacity-40">
-          {s.busy ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Save className="w-3.5 h-3.5" />} Save gag
-        </button>
-        {cancellable && (
-          <button type="button" onClick={() => { clearStoredDraft(storeKey); onCancel(); }} disabled={s.busy}
-            className="px-3 py-1.5 text-sm border border-border rounded-sm hover:bg-muted text-foreground disabled:opacity-40">Cancel</button>
-        )}
-      </div>
-    </div>
+    <GagFrame
+      active={active} next={next} data-testid="gag-new" data-shortcut-scope="gag" data-shortcut-owns="s d e"
+      words={
+        <>
+          <h2 className="text-sm font-bold text-foreground">{title}</h2>
+          {active && ideas && <IdeasFold hasWords={hasScene}>{ideas}</IdeasFold>}
+          <GagEditor value={draft} onChange={setDraft} disabled={s.busy} fieldErrors={s.fieldErrors} cast={castReading} />
+        </>
+      }
+      stage={<Stage bare><span className="p-3">Write the scene and save it. Then you can draw it.</span></Stage>}
+      message={s.error && <p className="text-sm text-destructive flex items-start gap-1.5 break-words" role="alert" data-testid="gag-error"><AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" /><span className="min-w-0">{s.error}</span></p>}
+      bar={
+        <>
+          <BarButton strong onClick={() => void save()} disabled={s.busy || !hasScene} data-testid="gag-new-save">
+            {s.busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />} Save gag
+          </BarButton>
+          {cancellable && <BarButton onClick={() => { clearStoredDraft(storeKey); onCancel(); }} disabled={s.busy}>Cancel</BarButton>}
+        </>
+      }
+    />
   );
 }

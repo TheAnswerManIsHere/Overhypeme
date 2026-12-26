@@ -1,5 +1,5 @@
 /**
- * @purpose The fact sheet: one approved fact in a modal (full screen on a phone), its data in tabs that reuse the moderation steps' own components.
+ * @purpose The fact sheet: one approved fact, full screen, its data in tabs that reuse the moderation steps' own components.
  * @subsystem moderation
  *
  * Plan docs/plans/PLAN_FACT_LIFECYCLE_REBUILD.md, items 19–20 and design 3A;
@@ -12,23 +12,24 @@
  *                         written from (the Reading step's `ReadingResearch`),
  *                         and the stored taxonomy with its history and Re-run
  *                         (`FactTaxonomyPanel`).
- *   Gags                — the Gags step's `GagsPanel`, editing the fact's draft
- *                         (its working copy, which members never see).
- *   Renders             — the Test Renders step's `GagsPanel`, drawing and
- *                         approving the draft's pictures.
+ *   Gags                — the gags screen Moderation has (`GagsPanel`): the
+ *                         fact's draft (its working copy, which members never
+ *                         see), drawn and approved in the same place, and its
+ *                         video gags (plan PLAN_FACT_GAG_WORKSPACE.md).
  *   History             — every admin action on the fact, newest first (3C).
  *
  * Increment 3.2 (plan 3B): the footer carries Publish changes and Discard
  * changes whenever the draft differs from the published set, and Deactivate
- * or Reactivate. Leaving the sheet or a tab with an unsaved Humor Note or gag
- * asks first, and the hashtags' save state lives here, so it survives a tab
+ * or Reactivate. Leaving the sheet with an unsaved Humor Note or gag, or the
+ * Analysis tab with an unsaved note, asks first; the Gags tab stays alive behind
+ * the others, so leaving it loses nothing. And the hashtags' save state lives here, so it survives a tab
  * switch (both owed from 3.1).
  */
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { AlertTriangle, CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, Eye, EyeOff, Loader2, Save, Send, Trash2, Undo2, X } from "lucide-react";
+import { AlertTriangle, CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, Eye, EyeOff, Loader2, Save, Send, Trash2, Undo2 } from "lucide-react";
 import { GAG_EXAMPLE_KINDS, HUMOR_NOTE_MAX_CHARS, KIND_LABEL, gagName, joinWithAnd, type FactGagsView } from "@workspace/api-zod";
 import { Button } from "@/components/ui/Button";
-import { FocusedDialog } from "@/components/FocusedDialog";
+import { FullScreen, Page } from "@/components/admin/workspace/FullScreen";
 import { ReadingResearch } from "@/components/admin/ReadingStep";
 import { FactTaxonomyPanel } from "@/components/admin/FactTaxonomyPanel";
 import { FinalHashtagsEditor } from "@/components/admin/FinalHashtagsEditor";
@@ -48,24 +49,16 @@ import {
 } from "./factSheetView";
 import { describeHistory, historyFields, type FactHistoryEntry } from "./historyWords";
 import { rovingKeys, rovingTabIndex } from "@/lib/rovingFocus";
-import { Scroller } from "@/components/ui/Scroller";
 
 export const FACT_SHEET_TABS = [
   { id: "overview", label: "Overview" },
   { id: "reading", label: "Analysis and taxonomy" },
   { id: "gags", label: "Gags" },
-  { id: "renders", label: "Renders" },
   { id: "history", label: "History" },
 ] as const;
 export type FactSheetTab = (typeof FACT_SHEET_TABS)[number]["id"];
 
 const SUBJECT_NAMES = [...DEFAULT_SUBJECT_EXAMPLE_NAMES];
-
-/** What the Gags and Renders tabs say about the draft (both are the moderation steps' `GagsPanel`). */
-const GAG_TAB_NOTES = {
-  gags: "Changes here go into a draft. Members keep seeing the published gags until you publish the changes.",
-  renders: "Draw and approve each gag's male, female and pet pictures. Approvals are part of the draft until you publish the changes.",
-} as const;
 
 /** The draft differs from the published set, as a gags view reads it. */
 export function viewHasDraftChanges(view: FactGagsView): boolean {
@@ -518,10 +511,21 @@ export function FactSheet({
   factId,
   onClose,
   onChanged,
-  initialTab = "overview",
+  tab = "overview",
+  onTab,
+  gag = null,
+  onGag,
+  leaveRef,
   step,
 }: {
   factId: number;
+  /** The tab and gag the address names, and where a change of either goes. */
+  tab?: FactSheetTab;
+  onTab: (tab: FactSheetTab) => void;
+  gag?: string | null;
+  onGag?: (key: string) => void;
+  /** Set while there is unsaved work: asks before running `leave` (the browser's Back button goes through it). */
+  leaveRef?: { current: ((leave: () => void) => void) | null };
   /**
    * Next and previous through the list's filtered set (plan 3D): where this
    * fact sits in it, and the move to its neighbour, given the tab to open it
@@ -531,22 +535,31 @@ export function FactSheet({
   onClose: () => void;
   /** The fact changed in a way the list shows (live or not, unpublished changes): the list should reload. Called once per change, never on a plain close. */
   onChanged: () => void;
-  initialTab?: FactSheetTab;
 }) {
   const [fact, setFact] = useState<FactSheetView | null>(null);
   const [error, setError] = useState("");
-  const [tab, setTab] = useState<FactSheetTab>(initialTab);
+  const [gagsReload, setGagsReload] = useState(0);
+  // Opened once, the Gags tab stays: its unfinished words and answers on their way survive a look at another tab.
+  const [gagsOpened, setGagsOpened] = useState(tab === "gags");
+  const gagsShown = useRef(false);
+  useEffect(() => {
+    if (tab !== "gags") return;
+    // Coming back reads the gags again: they may have moved on meanwhile.
+    if (gagsShown.current) setGagsReload((k) => k + 1);
+    gagsShown.current = true;
+    setGagsOpened(true);
+  }, [tab]);
   const [confirming, setConfirming] = useState<Confirming>(null);
   const [acting, setActing] = useState<FactLifecycleAction | null>(null);
   const [actionError, setActionError] = useState("");
   const [actionDone, setActionDone] = useState("");
-  // The Gags and Renders tabs' latest view of the draft, and its reload key.
+  // The Gags tab's latest view of the draft.
   const [gagView, setGagView] = useState<FactGagsView | null>(null);
-  const [gagsReload, setGagsReload] = useState(0);
   // Bumped by every action, so an open History tab shows it.
   const [historyKey, setHistoryKey] = useState(0);
   // Unsaved work a tab switch or closing would lose, and the leave it holds.
   const [unsavedNote, setUnsavedNote] = useState(false);
+  const [unsavedIdeaNote, setUnsavedIdeaNote] = useState(false);
   const [unsavedGags, setUnsavedGags] = useState<string[]>([]);
   const [pendingLeave, setPendingLeave] = useState<(() => void) | null>(null);
 
@@ -570,21 +583,23 @@ export function FactSheet({
   const hashtags = useHashtagSaver(factId, fact?.hashtags, onHashtags);
 
   const unsavedWhat = [
-    ...(unsavedNote ? ["the Humor Note"] : []),
+    ...(unsavedNote || unsavedIdeaNote ? ["the Humor Note"] : []),
     ...unsavedGags,
   ];
   const hasUnsaved = unsavedWhat.length > 0;
-  // Leaving a tab or the sheet with unsaved work asks first.
+  // Leaving the sheet with unsaved work asks first.
   const guard = useCallback((leave: () => void) => {
     if (hasUnsaved) setPendingLeave(() => leave);
     else leave();
   }, [hasUnsaved]);
 
   const close = useCallback(() => guard(onClose), [guard, onClose]);
+  if (leaveRef) leaveRef.current = hasUnsaved ? guard : null;
+  useEffect(() => () => { if (leaveRef) leaveRef.current = null; }, [leaveRef]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key !== "Escape") return;
+      if (e.key !== "Escape" || e.defaultPrevented) return; // a picture or a comparison open over the sheet took it
       if (pendingLeave) setPendingLeave(null); // Escape on the question keeps editing
       else close();
     };
@@ -594,6 +609,7 @@ export function FactSheet({
 
   const onUnsavedGags = useCallback((names: string[]) => setUnsavedGags(names), []);
   const onNoteDirty = useCallback((dirty: boolean) => setUnsavedNote(dirty), []);
+  const onIdeaNoteDirty = useCallback((dirty: boolean) => setUnsavedIdeaNote(dirty), []);
   // Gag ideas (plan PLAN_FACT_SHEET_GAG_IDEAS.md): a used idea reloads the
   // gags panel with the server's view, and the panel waits while one saves.
   const [ideaSaving, setIdeaSaving] = useState(false);
@@ -684,116 +700,166 @@ export function FactSheet({
   const busy = acting != null || ideaSaving;
   const attached = fact ? attachedWords(fact) : null;
 
-  return (
-    <div
-      data-modal-overlay
-      className="fixed inset-0 z-50 bg-black/60 flex items-stretch sm:items-start justify-center sm:p-4 sm:pt-[5vh]"
-      onClick={close}
+  const lifecycle = fact && (fact.isActive ? (
+    <Button
+      size="sm"
+      variant="outline"
+      onClick={() => { setActionDone(""); setConfirming("deactivate"); }}
+      disabled={busy}
+      className="text-destructive border-destructive/30 hover:bg-destructive/10 hover:border-destructive/60"
+      data-testid="deactivate-fact-button"
     >
-      {/* Escape is the sheet's own: it asks before losing unsaved work. */}
-      <FocusedDialog
-        aria-label={`Fact #${factId}`}
-        data-testid="fact-sheet"
-        className="bg-card sm:border-2 border-border sm:rounded-sm w-full h-full sm:h-auto sm:max-w-4xl sm:max-h-[90vh] shadow-2xl flex flex-col"
-        onClick={(e) => e.stopPropagation()}
+      <EyeOff className="w-4 h-4" /> Deactivate fact
+    </Button>
+  ) : (
+    <div className="flex flex-wrap items-center gap-2">
+      <Button size="sm" variant="outline" onClick={() => void act("reactivate")} isLoading={acting === "reactivate"} disabled={busy} data-testid="reactivate-fact-button">
+        <Eye className="w-4 h-4" /> Reactivate
+      </Button>
+      <Button
+        size="sm"
+        variant="outline"
+        onClick={() => { setActionDone(""); setConfirming("delete"); }}
+        disabled={busy || attached != null}
+        className="text-destructive border-destructive/30 hover:bg-destructive/10 hover:border-destructive/60"
+        data-testid="delete-fact-button"
       >
-        <header className="border-b border-border px-4 sm:px-6 pt-4 pb-3 shrink-0 space-y-2">
-          <div className="flex items-start justify-between gap-3">
-            <div className="flex items-center gap-2 flex-wrap min-w-0">
-              <h2 className="font-display font-bold uppercase tracking-wide text-foreground">Fact <span className="font-mono">#{factId}</span></h2>
-              {fact && (
-                <span
-                  data-testid="sheet-status"
-                  className={`inline-flex items-center gap-1.5 px-2 py-0.5 text-xs font-bold rounded-sm border ${fact.isActive ? "bg-green-500/10 text-green-600 border-green-500/30" : "bg-red-500/10 text-red-500 border-red-500/30"}`}
-                >
-                  <span className={`w-1.5 h-1.5 rounded-full ${fact.isActive ? "bg-green-500" : "bg-red-500"}`} />
-                  {fact.isActive ? "Live" : "Deactivated"}
-                </span>
-              )}
-              {fact && unpublished && (
-                <span data-testid="sheet-unpublished" className="px-2 py-0.5 text-xs font-bold rounded-sm border border-primary/50 bg-primary/10 text-primary">
-                  Unpublished changes
-                </span>
-              )}
-              {reasons.map((r) => (
-                <span key={r} className="px-2 py-0.5 text-xs font-semibold rounded-sm border border-amber-500/40 bg-amber-500/10 text-amber-600">{ATTENTION_WORDS[r].label}</span>
-              ))}
-            </div>
-            <div className="flex items-center shrink-0 -mr-2 -mt-2">
-              {step && (
-                <div className="flex items-center" data-testid="sheet-step">
-                  <button
-                    type="button"
-                    onClick={() => guard(() => step.onStep(-1, tab))}
-                    disabled={step.index <= 0}
-                    className="flex items-center justify-center w-11 h-11 text-muted-foreground hover:text-foreground disabled:opacity-30 rounded-sm"
-                    aria-label="Previous fact"
-                    data-testid="sheet-step-prev"
-                  >
-                    <ChevronLeft className="w-5 h-5" />
-                  </button>
-                  <span className="font-mono text-xs text-muted-foreground whitespace-nowrap" data-testid="sheet-step-position">{step.index + 1} of {step.total}</span>
-                  <button
-                    type="button"
-                    onClick={() => guard(() => step.onStep(1, tab))}
-                    disabled={step.index >= step.total - 1}
-                    className="flex items-center justify-center w-11 h-11 text-muted-foreground hover:text-foreground disabled:opacity-30 rounded-sm"
-                    aria-label="Next fact"
-                    data-testid="sheet-step-next"
-                  >
-                    <ChevronRight className="w-5 h-5" />
-                  </button>
-                </div>
-              )}
-              <button onClick={close} className="flex items-center justify-center w-11 h-11 text-muted-foreground hover:text-foreground rounded-sm" aria-label="Close the fact sheet">
-                <X className="w-5 h-5" />
-              </button>
-            </div>
+        <Trash2 className="w-4 h-4" /> Delete permanently
+      </Button>
+      {attached && (
+        <span className="text-xs text-muted-foreground" data-testid="sheet-delete-held">Members have {attached} on it, so it can&apos;t be deleted.</span>
+      )}
+    </div>
+  ));
+  const publishing = fact && unpublished && (
+    <div className="flex flex-wrap items-center gap-2" data-testid="sheet-publish-bar">
+      <span className="max-w-64 text-xs text-muted-foreground" data-testid={publishBlocked ? "sheet-publish-blocked" : undefined}>{publishBlocked ?? "Members still see the published gags."}</span>
+      <Button size="sm" variant="outline" onClick={() => { setActionDone(""); setConfirming("discard"); }} disabled={busy} data-testid="discard-changes-button">
+        <Undo2 className="w-4 h-4" /> Discard changes
+      </Button>
+      <Button size="sm" onClick={() => void act("publish")} isLoading={acting === "publish"} disabled={busy || publishBlocked != null} data-testid="publish-changes-button">
+        <Send className="w-4 h-4" /> Publish changes
+      </Button>
+    </div>
+  );
+  const notices = (pendingLeave || actionError || actionDone || confirming) && (
+    <>
+      {pendingLeave && (
+        <div className="space-y-2" role="alertdialog" aria-label="Unsaved changes" data-testid="sheet-leave-confirm">
+          <p className="text-sm text-foreground">
+            <AlertTriangle className="w-4 h-4 inline -mt-0.5 mr-1 text-amber-600" />
+            {joinWithAnd(unsavedWhat).replace(/^./, (c) => c.toUpperCase())} {unsavedWhat.length > 1 ? "have" : "has"} changes that aren&apos;t saved. Leave without saving them?
+          </p>
+          <div className="flex gap-2">
+            <Button size="sm" variant="outline" onClick={() => setPendingLeave(null)} data-testid="sheet-leave-cancel">Keep editing</Button>
+            <Button
+              size="sm"
+              variant="outline"
+              className="text-destructive border-destructive/30 hover:bg-destructive/10"
+              onClick={() => { const leave = pendingLeave; setPendingLeave(null); setUnsavedNote(false); leave(); }}
+              data-testid="sheet-leave-confirm-button"
+            >
+              Leave without saving
+            </Button>
           </div>
-          {/* Capped at a quarter of the screen and scrolled in its own box, so a
-              long fact (up to 2,000 characters) never pushes the tabs or the
-              footer off a phone (PR #1217 round 1). */}
-          {fact && <Scroller axis="y" as="p" frame="max-h-[25dvh]" className="text-sm text-foreground whitespace-pre-wrap" data-testid="sheet-wording">{fact.text}</Scroller>}
-          <div role="tablist" onKeyDown={rovingKeys} aria-label="Fact sheet" className="flex flex-wrap gap-x-1 -mb-3">
-            {FACT_SHEET_TABS.map((t) => (
-              <button
-                key={t.id}
-                type="button"
-                role="tab"
-                aria-selected={tab === t.id}
-                tabIndex={rovingTabIndex(tab === t.id)}
-                data-testid={`sheet-tab-${t.id}`}
-                onClick={() => { if (t.id !== tab) guard(() => setTab(t.id)); }}
-                className={`px-3 py-2 text-xs font-bold uppercase tracking-wide whitespace-nowrap border-b-2 transition-colors ${tab === t.id ? "border-primary text-primary" : "border-transparent text-muted-foreground hover:text-foreground"}`}
-              >
-                {t.label}
-              </button>
-            ))}
-          </div>
-        </header>
+        </div>
+      )}
+      {actionError && <p className="text-sm text-destructive flex items-start gap-1.5" role="alert" data-testid="sheet-action-error"><AlertTriangle className="w-4 h-4 mt-0.5 shrink-0" /> {actionError}</p>}
+      {actionDone && !actionError && <p className="text-sm text-green-600 dark:text-green-400 flex items-center gap-1.5" data-testid="sheet-action-done"><CheckCircle2 className="w-4 h-4" /> {actionDone}</p>}
+      {confirming === "delete" ? (
+        <DeletePanel factId={factId} busy={busy} acting={acting === "delete"} onConfirm={() => void act("delete")} onCancel={() => setConfirming(null)} />
+      ) : confirming ? (
+        <ConfirmPanel
+          {...CONFIRM[confirming]}
+          busy={busy}
+          acting={acting === confirming}
+          onConfirm={() => void act(confirming)}
+          onCancel={() => setConfirming(null)}
+        />
+      ) : null}
+    </>
+  );
 
-        {pendingLeave && (
-          <div className="border-b border-amber-500/40 bg-amber-500/10 px-4 sm:px-6 py-3 shrink-0 space-y-2" role="alertdialog" aria-label="Unsaved changes" data-testid="sheet-leave-confirm">
-            <p className="text-sm text-foreground">
-              <AlertTriangle className="w-4 h-4 inline -mt-0.5 mr-1 text-amber-600" />
-              {joinWithAnd(unsavedWhat).replace(/^./, (c) => c.toUpperCase())} {unsavedWhat.length > 1 ? "have" : "has"} changes that aren't saved. Leave without saving them?
-            </p>
-            <div className="flex gap-2">
-              <Button size="sm" variant="outline" onClick={() => setPendingLeave(null)} data-testid="sheet-leave-cancel">Keep editing</Button>
-              <Button
-                size="sm"
-                variant="outline"
-                className="text-destructive border-destructive/30 hover:bg-destructive/10"
-                onClick={() => { const leave = pendingLeave; setPendingLeave(null); setUnsavedNote(false); setUnsavedGags([]); leave(); }}
-                data-testid="sheet-leave-confirm-button"
-              >
-                Leave without saving
-              </Button>
-            </div>
-          </div>
-        )}
+  const onGags = !!fact && !error && tab === "gags";
 
-        <Scroller axis="y" frame="min-h-0 flex-1" className="px-4 sm:px-6 py-4" role="tabpanel" data-testid={`sheet-panel-${tab}`}>
+  return (
+    <FullScreen
+      label={`Fact #${factId}`} data-testid="fact-sheet" initialFocus="panel" closeLabel="Close the fact sheet" onClose={close}
+      wording={fact?.text} wordingTestId="sheet-wording"
+      title={
+        <>
+          <h2 className="font-display font-bold uppercase tracking-wide text-foreground">Fact <span className="font-mono">#{factId}</span></h2>
+          {fact && (
+            <span
+              data-testid="sheet-status"
+              className={`inline-flex items-center gap-1.5 px-2 py-0.5 text-xs font-bold rounded-sm border ${fact.isActive ? "bg-green-500/10 text-green-600 border-green-500/30" : "bg-red-500/10 text-red-500 border-red-500/30"}`}
+            >
+              <span className={`w-1.5 h-1.5 rounded-full ${fact.isActive ? "bg-green-500" : "bg-red-500"}`} />
+              {fact.isActive ? "Live" : "Deactivated"}
+            </span>
+          )}
+          {fact && unpublished && (
+            <span data-testid="sheet-unpublished" className="px-2 py-0.5 text-xs font-bold rounded-sm border border-primary/50 bg-primary/10 text-primary">
+              Unpublished changes
+            </span>
+          )}
+          {reasons.map((r) => (
+            <span key={r} className="px-2 py-0.5 text-xs font-semibold rounded-sm border border-amber-500/40 bg-amber-500/10 text-amber-600">{ATTENTION_WORDS[r].label}</span>
+          ))}
+        </>
+      }
+      controls={step && (
+        <div className="flex items-center" data-testid="sheet-step">
+          <button
+            type="button"
+            onClick={() => guard(() => step.onStep(-1, tab))}
+            disabled={step.index <= 0}
+            className="flex items-center justify-center w-11 h-11 text-muted-foreground hover:text-foreground disabled:opacity-30 rounded-sm"
+            aria-label="Previous fact"
+            data-testid="sheet-step-prev"
+          >
+            <ChevronLeft className="w-5 h-5" />
+          </button>
+          <span className="font-mono text-xs text-muted-foreground whitespace-nowrap" data-testid="sheet-step-position">{step.index + 1} of {step.total}</span>
+          <button
+            type="button"
+            onClick={() => guard(() => step.onStep(1, tab))}
+            disabled={step.index >= step.total - 1}
+            className="flex items-center justify-center w-11 h-11 text-muted-foreground hover:text-foreground disabled:opacity-30 rounded-sm"
+            aria-label="Next fact"
+            data-testid="sheet-step-next"
+          >
+            <ChevronRight className="w-5 h-5" />
+          </button>
+        </div>
+      )}
+      tabs={
+        <div role="tablist" onKeyDown={rovingKeys} aria-label="Fact sheet" className="flex flex-wrap gap-x-1">
+          {FACT_SHEET_TABS.map((t) => (
+            <button
+              key={t.id}
+              type="button"
+              role="tab"
+              aria-selected={tab === t.id}
+              tabIndex={rovingTabIndex(tab === t.id)}
+              data-testid={`sheet-tab-${t.id}`}
+              onClick={() => {
+                if (t.id === tab) return;
+                // Only the Analysis tab's note goes with its tab; the Gags tab stays alive.
+                if (unsavedNote) setPendingLeave(() => () => onTab(t.id)); else onTab(t.id);
+              }}
+              className={`px-2 py-2 text-[11px] font-bold uppercase tracking-wide whitespace-nowrap sm:px-3 sm:text-xs border-b-2 transition-colors ${tab === t.id ? "border-primary text-primary" : "border-transparent text-muted-foreground hover:text-foreground"}`}
+            >
+              {t.id === "reading" ? <>Analysis<span className="max-sm:sr-only"> and taxonomy</span></> : t.label}
+            </button>
+          ))}
+        </div>
+      }
+      notices={onGags ? undefined : notices}
+      bar={fact && tab !== "gags" && <div className="flex flex-wrap items-center justify-between gap-2" data-testid="sheet-footer">{lifecycle}{publishing}</div>}
+    >
+      {!onGags ? (
+        <Page role="tabpanel" data-testid={`sheet-panel-${tab}`}>
           {error ? (
             <p className="text-sm text-destructive flex items-center gap-2" role="alert"><AlertTriangle className="w-4 h-4" /> {error}</p>
           ) : !fact ? (
@@ -802,107 +868,42 @@ export function FactSheet({
             <OverviewTab fact={fact} hashtags={hashtags} />
           ) : tab === "reading" ? (
             <ReadingTab key={fact.id} fact={fact} onSaved={load} onDirtyChange={onNoteDirty} />
-          ) : tab === "history" ? (
-            <HistoryTab key={`${fact.id}-${fact.updatedAt}-${historyKey}`} factId={fact.id} />
           ) : (
-            <div className="space-y-3">
-              <p className="text-xs text-muted-foreground" data-testid={`sheet-${tab}-note`}>{GAG_TAB_NOTES[tab]}</p>
-              {tab === "gags" && (
-                <FactSheetGagIdeas
-                  key={fact.id}
-                  factId={fact.id}
-                  gagsView={gagView}
-                  unsavedGags={unsavedGags}
-                  disabled={busy}
-                  onApplied={onIdeaApplied}
-                  onNoteSaved={load}
-                  onNoteDirtyChange={onNoteDirty}
-                  onSavingChange={setIdeaSaving}
-                />
-              )}
-              <GagsPanel
-                key={tab}
-                factId={fact.id}
-                reviewId={null}
-                rendersEnabled={tab === "renders"}
-                subjectNames={SUBJECT_NAMES}
-                reloadKey={gagsReload}
-                onView={setGagView}
-                onUnsavedChange={onUnsavedGags}
-                disabled={busy}
-              />
-            </div>
+            <HistoryTab key={`${fact.id}-${fact.updatedAt}-${historyKey}`} factId={fact.id} />
           )}
-        </Scroller>
-
-        {fact && (
-          <footer className="border-t border-border px-4 sm:px-6 py-3 shrink-0 space-y-2" data-testid="sheet-footer">
-            {actionError && <p className="text-sm text-destructive flex items-start gap-1.5" role="alert" data-testid="sheet-action-error"><AlertTriangle className="w-4 h-4 mt-0.5 shrink-0" /> {actionError}</p>}
-            {actionDone && !actionError && <p className="text-sm text-green-600 dark:text-green-400 flex items-center gap-1.5" data-testid="sheet-action-done"><CheckCircle2 className="w-4 h-4" /> {actionDone}</p>}
-
-            {confirming === "delete" ? (
-              <DeletePanel factId={factId} busy={busy} acting={acting === "delete"} onConfirm={() => void act("delete")} onCancel={() => setConfirming(null)} />
-            ) : confirming ? (
-              <ConfirmPanel
-                {...CONFIRM[confirming]}
-                busy={busy}
-                acting={acting === confirming}
-                onConfirm={() => void act(confirming)}
-                onCancel={() => setConfirming(null)}
+        </Page>
+      ) : null}
+      {fact && gagsOpened && (
+        <div hidden={!onGags} role="tabpanel" data-testid="sheet-panel-gags" className={onGags ? "flex min-h-0 flex-1 flex-col" : "hidden"}>
+          <GagsPanel
+            factId={fact.id}
+            reviewId={null}
+            subjectNames={SUBJECT_NAMES}
+            reloadKey={gagsReload}
+            onView={setGagView}
+            onUnsavedChange={onUnsavedGags}
+            disabled={busy}
+            chosen={gag}
+            onChosen={onGag}
+            next={onGags && publishing}
+            notices={onGags && notices}
+            ideas={
+              <FactSheetGagIdeas
+                key={fact.id}
+                factId={fact.id}
+                gagsView={gagView}
+                unsavedGags={unsavedGags}
+                disabled={busy}
+                onApplied={onIdeaApplied}
+                onNoteSaved={load}
+                onNoteDirtyChange={onIdeaNoteDirty}
+                onSavingChange={setIdeaSaving}
               />
-            ) : (
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                {fact.isActive ? (
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    onClick={() => { setActionDone(""); setConfirming("deactivate"); }}
-                    disabled={busy}
-                    className="text-destructive border-destructive/30 hover:bg-destructive/10 hover:border-destructive/60"
-                    data-testid="deactivate-fact-button"
-                  >
-                    <EyeOff className="w-4 h-4" /> Deactivate fact
-                  </Button>
-                ) : (
-                  <div className="flex flex-wrap items-center gap-2">
-                    <Button size="sm" variant="outline" onClick={() => void act("reactivate")} isLoading={acting === "reactivate"} disabled={busy} data-testid="reactivate-fact-button">
-                      <Eye className="w-4 h-4" /> Reactivate
-                    </Button>
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      onClick={() => { setActionDone(""); setConfirming("delete"); }}
-                      disabled={busy || attached != null}
-                      className="text-destructive border-destructive/30 hover:bg-destructive/10 hover:border-destructive/60"
-                      data-testid="delete-fact-button"
-                    >
-                      <Trash2 className="w-4 h-4" /> Delete permanently
-                    </Button>
-                    {attached && (
-                      <span className="text-xs text-muted-foreground" data-testid="sheet-delete-held">Members have {attached} on it, so it can't be deleted.</span>
-                    )}
-                  </div>
-                )}
-                {unpublished && (
-                  <div className="flex flex-wrap items-center gap-2" data-testid="sheet-publish-bar">
-                    <span className="text-xs text-muted-foreground">Members still see the published gags.</span>
-                    <Button size="sm" variant="outline" onClick={() => { setActionDone(""); setConfirming("discard"); }} disabled={busy} data-testid="discard-changes-button">
-                      <Undo2 className="w-4 h-4" /> Discard changes
-                    </Button>
-                    <Button size="sm" onClick={() => void act("publish")} isLoading={acting === "publish"} disabled={busy || publishBlocked != null} data-testid="publish-changes-button">
-                      <Send className="w-4 h-4" /> Publish changes
-                    </Button>
-                  </div>
-                )}
-              </div>
-            )}
-            {unpublished && publishBlocked && !confirming && (
-              <p className="text-xs text-muted-foreground text-right" data-testid="sheet-publish-blocked">{publishBlocked}</p>
-            )}
-          </footer>
-        )}
-      </FocusedDialog>
-    </div>
+            }
+          />
+        </div>
+      )}
+    </FullScreen>
   );
 }
 

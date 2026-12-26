@@ -331,7 +331,7 @@ export function reelChanges(now: ReelPartText[], before: ReelPartText[]): Array<
 export type ReelTakeStatus = "saved" | "sending" | "rendering" | "done" | "failed" | "unresolved";
 export interface ReelTakeView {
   id: number;
-  factId: number;
+  gagId: number;
   star: ReelStar;
   direction: ReelDirection;
   prompt: string;
@@ -340,11 +340,20 @@ export interface ReelTakeView {
   status: ReelTakeStatus;
   error: string | null;
   hasVideo: boolean;
-  score: number | null;
-  notes: string;
   createdAt: string;
 }
-export interface ReelFactView { id: number; text: string; template: string; isActive: boolean }
+export const REEL_GAGS_MAX = 3;
+export interface ReelGagView {
+  id: number;
+  star: ReelStar;
+  direction: ReelDirection;
+  /** Goes up with every saved change; a save names the one it started from. */
+  version: number;
+  chosenTakeId: number | null;
+  removed: boolean;
+  takes: number;
+  latest: ReelTakeStatus | null;
+}
 export interface ReelOutfitOption extends ReelOutfit { label: string; group: string; imagePath: string }
 export interface ReelReading { pictures: string; unclear: string[] }
 export type ReelAskKind = "draft" | "suggest" | "read";
