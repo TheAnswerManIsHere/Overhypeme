@@ -43,6 +43,10 @@ apply)
     aws backup create-backup-vault --backup-vault-name overhype-production --backup-vault-tags overhype-data=production > /dev/null || exit 1
   vault=arn:aws:backup:$AWS_REGION:$account:backup-vault:overhype-production
   no "delete what is labelled production" aws backup delete-backup-vault --backup-vault-name overhype-production
+  # Either of these would end AWS Backup's hold on a database's backups. The backup named does not exist.
+  backup=arn:aws:backup:$AWS_REGION:$account:recovery-point:continuous:none
+  no "delete a continuous backup" aws backup delete-recovery-point --backup-vault-name overhype-production --recovery-point-arn "$backup"
+  no "detach a continuous backup" aws backup disassociate-recovery-point --backup-vault-name overhype-production --recovery-point-arn "$backup"
   no "relabel it disposable" aws backup tag-resource --resource-arn "$vault" --tags overhype-data=disposable
   no "remove its label" aws backup untag-resource --resource-arn "$vault" --tag-key-list overhype-data
   no "create a vault with no label" aws backup create-backup-vault --backup-vault-name overhype-unlabelled
