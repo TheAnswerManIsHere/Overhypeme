@@ -28,7 +28,7 @@ const DELIVERY_RESERVE_MS = 30_000;
 const LEAST_USEFUL_MS = 1_000;
 /** More boxes than any real picture has is an answer not worth trusting. */
 export const MAX_BOXES = 60;
-const LOOK_MAX_TOKENS = 1_500;
+const LOOK_MAX_TOKENS = 3_000;
 /** The structured answer's name, which the acceptance server's scripted look is told apart by. */
 export const LOOK_SCHEMA_NAME = "picture_layout";
 
@@ -66,8 +66,9 @@ async function sceneOf(attempt: ImagePromptAttempt): Promise<string> {
 
 const promptFor = (scene: string): string => [
   scene && `The picture shows this scene: "${scene}"`,
-  "Find every clearly visible head, of a person or an animal, and every speech bubble or thought bubble.",
-  scene && "Decide from what each one is doing which head is THE STAR's: that one is \"star_head\", and there is at most one.",
+  // A background crowd listed head by head ran past the token limit, and small heads move no caption.
+  "Find every speech bubble or thought bubble, and the largest heads, of people or animals: at most eight, and never a small head in a background crowd.",
+  scene && "Decide from what each one is doing which head is THE STAR's: that one is \"star_head\", there is at most one, and it is listed whatever its size.",
   "Never say who anyone is.",
   "Return JSON: {\"items\":[{\"kind\":\"star_head\"|\"head\"|\"bubble\",\"box_2d\":[ymin,xmin,ymax,xmax]}]} with coordinates from 0 to 1000.",
 ].filter(Boolean).join(" ");
