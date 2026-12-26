@@ -37,7 +37,7 @@ export const FREE_LOOKS_LINE = "Your free AI Image can use any look. After that,
 /** The catalogue's no-style row, resolved by the server as the default (`resolveRenderStyle`). */
 const NO_STYLE_ID = "none";
 const NO_STYLE_LABEL = "No style (photoreal)";
-/** Fact 34658's approved example (its AI Image, attempt 449), small: the same scene as the looks' samples, drawn with no style. */
+/** Fact 34658's approved example (its AI Image, attempt 449), small: the same scene as the looks' samples, drawn with no style. The file is stamped with its own tracing record's id, whose source is the example's. */
 const PHOTOREAL_PICTURE = "/images/looks/photoreal.webp";
 
 interface Props {

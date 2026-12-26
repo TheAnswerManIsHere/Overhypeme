@@ -237,7 +237,9 @@ beside the eval run rather than inside it (plan
   (`look_styles.preview_image_path`), and a small picture of it on the look
   itself, made when it is asked for (`artifacts/api-server/src/lib/lookSampleTile.ts`, Issue #2429):
   recorded as a `screen_copy` of the sample, and never the sample itself when
-  that fails. It is made by running an evaluation with
+  that fails. "No style (photoreal)" has no sample: its small picture ships with
+  the site (`artifacts/overhype-me/public/images/looks/photoreal.webp`), stamped with its own
+  `screen_copy` record, which exists on the dev site only. A look's sample is made by running an evaluation with
   the Nano Banana family over the looks and the man, woman and pet scenarios,
   then pressing "Use as the <look> sample" under a picture on the judging
   page (`POST /admin/comparison/panels/:id/look-sample`, `artifacts/api-server/src/lib/lookSamples.ts`).
