@@ -8,8 +8,9 @@
 // - `The next release waits`: a suite failed in a complete run. It holds the
 //   next release and nothing else, and is assigned to nobody.
 //
-// Each closes when what it reports passes on the newest commit. This reports;
-// it fixes and blocks nothing.
+// The first closes when `Build` passes on the newest commit; the second when a
+// complete run passes, unless a newer one has failed. This reports; it fixes
+// and blocks nothing.
 import { execFileSync } from "node:child_process";
 import { pathToFileURL } from "node:url";
 
@@ -27,7 +28,7 @@ export const ISSUES = {
     label: "release-red",
     title: "The next release waits: a complete run failed",
     notify: false,
-    says: "This holds the next release and no merge. It closes when a complete run passes on the newest commit on `main`.",
+    says: "This holds the next release and no merge. It closes when a later complete run on `main` passes. A release still needs one green on its own commit.",
   },
 };
 
@@ -54,27 +55,48 @@ export function verdicts(needs) {
 }
 
 /**
- * What to do. `openIssue` is the open issue's number or null; `isTip` is
- * whether this run's commit is still the newest on `main`. A green run of an
- * older commit closes nothing: runs finish out of order, and a newer commit's
- * red run may have opened the issue.
+ * What to do. `openIssue` is the open issue's number or null; `current` is
+ * whether this run is still the latest word (`isCurrent`).
  */
-export function decide({ state }, openIssue, isTip) {
+export function decide({ state }, openIssue, current) {
   if (state === "red") return openIssue ? "comment" : "open";
-  if (state === "green" && openIssue && isTip) return "close";
+  if (state === "green" && openIssue && current) return "close";
   return "none";
+}
+
+/**
+ * Whether a green run may close its issue. Runs finish out of order, so an
+ * older one must not close what a newer one opened. For `Build` that is the
+ * newest commit. A complete run takes 25 minutes and `main` moves in most of
+ * them, so for the suites it is that the issue reports no newer run's failure. A
+ * re-run keeps its id, so its pass answers its own earlier failure.
+ */
+export function isCurrent(kind, { isTip, runId, failed }) {
+  return kind === "build" ? isTip : failed.every((id) => id <= runId);
+}
+
+/**
+ * The ids of the runs an issue's text reports as failed. GitHub's ids only
+ * grow, so a higher one is a later run. The issue is asked, not the list of
+ * failed runs: a run reports here before GitHub calls it finished.
+ */
+export function failuresIn(text) {
+  return [...text.matchAll(/^Failed at [^\n]*\nRun: \S*\/actions\/runs\/(\d+)/gm)].map((m) => Number(m[1]));
 }
 
 function gh(args, input) {
   return execFileSync("gh", ["api", ...args], { encoding: "utf8", input, stdio: ["pipe", "pipe", "inherit"] });
 }
 
-function report(kind, v, { REPO, OWNER, SHA, RUN_URL, COMMIT_TITLE = "", EVENT = "" }) {
+function report(kind, v, { REPO, OWNER, SHA, RUN_URL, RUN_ID, COMMIT_TITLE = "", EVENT = "" }) {
   const { label, title, notify, says } = ISSUES[kind];
   const open = JSON.parse(gh([`repos/${REPO}/issues?state=open&labels=${label}&per_page=1`]));
   const openIssue = open[0]?.number ?? null;
   const isTip = gh([`repos/${REPO}/commits/main`, "--jq", ".sha"]).trim() === SHA;
-  const action = decide(v, openIssue, isTip);
+  const reported = openIssue && kind === "suites" && v.state === "green"
+    ? `${open[0].body}\n${gh([`repos/${REPO}/issues/${openIssue}/comments?per_page=100`, "--paginate", "--jq", ".[].body"])}`
+    : "";
+  const action = decide(v, openIssue, isCurrent(kind, { isTip, runId: Number(RUN_ID), failed: failuresIn(reported) }));
   const short = SHA.slice(0, 7);
   const commit = COMMIT_TITLE.split("\n")[0];
   console.log(`${kind} at ${short}: ${v.state}${v.failed.length ? ` (${v.failed.join(", ")})` : ""}; action: ${action}`);

@@ -905,8 +905,9 @@ skipped and reports success:
   the repository's owner, which notifies him, and is fixed before anything else
   merges. **`The next release waits`** (label `release-red`): a suite failed in
   a complete run; it is assigned to nobody, links everything merged since the
-  last complete run that passed, and holds the next release and no merge. Each
-  closes when what it reports passes on the newest commit.
+  last complete run that passed, and holds the next release and no merge. The
+  first closes when `Build` passes on the newest commit, the second when a later
+  complete run passes.
 
 
 For frontend, package/workspace-script, Vite/build-config, or build-time

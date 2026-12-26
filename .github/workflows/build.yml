@@ -1251,6 +1251,10 @@ jobs:
   # issue for a failed Build and one for a failed complete run.
   main-health:
     name: Main health
+    # Its runs share two issues, so they take turns, and none is dropped.
+    concurrency:
+      group: main-health
+      queue: max
     needs: [changes, build, test, frontend-test, e2e-smoke]
     if: ${{ !cancelled() && github.event_name != 'pull_request' && github.ref == 'refs/heads/main' }}
     runs-on: ubuntu-latest
@@ -1275,5 +1279,6 @@ jobs:
           SHA: ${{ github.sha }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
           COMMIT_TITLE: ${{ github.event.head_commit.message }}
+          RUN_ID: ${{ github.run_id }}
           EVENT: ${{ github.event_name }}
         run: node scripts/main-health.mjs
