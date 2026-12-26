@@ -31,6 +31,10 @@ export const READ_BY_SUITES = [
   "docs/doc-coverage/coverage.json",
   "docs/ai-context/dev-site.md",
   "docs/plans/gag-prompt-LOCKED.md",
+  // What the locked tests of PLAN_SDLC.md hold the build to.
+  "docs/plans/PLAN_SDLC.md",
+  "docs/ai-context/launch-definition.md",
+  "docs/ai-context/overlay-declarations.md",
 ];
 
 /**

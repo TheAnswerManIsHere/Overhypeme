@@ -1,0 +1,9 @@
+{
+  "sections": {
+    "manual/README.md#This manual is also a shipped surface — editing it can fail CI": {
+      "sources": {
+        "scripts/classify-ci-paths.mjs": "b0f7e261b02c5c802ffcffb9b032deedd6f765b40bcd87a3525ad34cfe720a51"
+      }
+    }
+  }
+}
