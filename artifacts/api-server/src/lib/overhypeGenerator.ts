@@ -402,6 +402,7 @@ export async function generateOverhypeBuffer(
     caption: drawnCaption(factText, options, caption),
     style: options ?? {},
     captionFont: (size) => captionCanvasFont(options, size),
+    captionUnitsPerEm: isCaptionFontId(options?.fontFamily) ? captionFontById(options.fontFamily).unitsPerEm : undefined,
     watermarkFont: (size) => `${WATERMARK_FONT.weight} ${size}px ${captionFontStack(WATERMARK_FONT)}`,
     deviceScale: scale,
     watermark: marks.watermark !== false,

@@ -118,6 +118,8 @@ export interface DrawOverhypeInput<Img extends { width: number; height: number }
   style: OverhypeCaptionStyle;
   /** The canvas `font` for the caption face at a size. */
   captionFont: (fontSize: number) => string;
+  /** The caption face's `unitsPerEm`. Left out only for a stored recipe whose font is not in the catalogue. */
+  captionUnitsPerEm?: number;
   /** The canvas `font` for the watermark at a size. */
   watermarkFont: (fontSize: number) => string;
   /**
@@ -289,6 +291,33 @@ export interface CaptionLayout {
   largestFit: number;
   lineHeight: number;
   blocks: CaptionBlockLayout[];
+}
+
+/**
+ * How wide a caption's words are at any size, the same on every machine.
+ *
+ * Some browsers round each letter's width to whole pixels at the size drawn,
+ * so words a fraction of a pixel too wide for a line fitted on it in one
+ * place and not in another, and an Overhype could be saved with different
+ * line breaks from its preview. At the size a face's letters are drawn on,
+ * every width already is a whole number, so words are measured there and
+ * scaled. A face that is not in the catalogue is measured at the size drawn.
+ */
+export function captionWidths(
+  ctx: Pick<OverhypeCanvasContext, "font" | "measureText">,
+  fontAt: (fontSize: number) => string,
+  unitsPerEm: number | undefined,
+): (text: string, fontSize: number) => number {
+  if (!unitsPerEm) return (text, size) => { ctx.font = fontAt(size); return ctx.measureText(text).width; };
+  const units = new Map<string, number>();
+  return (text, size) => {
+    let wide = units.get(text);
+    if (wide === undefined) {
+      ctx.font = fontAt(unitsPerEm);
+      units.set(text, (wide = Math.round(ctx.measureText(text).width)));
+    }
+    return (wide * size) / unitsPerEm;
+  };
 }
 
 /**
@@ -588,17 +617,9 @@ export function drawOverhype<Img extends { width: number; height: number }>(
   const effect = style.textEffect ?? "outline";
 
   ctx.save();
-  let fontAt = NaN;
-  const measure = (text: string, size: number) => {
-    if (size !== fontAt) {
-      ctx.font = input.captionFont(size);
-      fontAt = size;
-    }
-    return ctx.measureText(text).width;
-  };
+  const measure = captionWidths(ctx, input.captionFont, input.captionUnitsPerEm);
   const aiMark = input.madeWithAi ? madeWithAiGeometry(dims, (size) => {
     ctx.font = input.watermarkFont(size);
-    fontAt = NaN;
     return ctx.measureText(MADE_WITH_AI_TEXT).width;
   }) : null;
   const layout = captionLayout(measure, {

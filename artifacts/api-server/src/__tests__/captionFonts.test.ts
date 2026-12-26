@@ -16,7 +16,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { GlobalFonts, createCanvas } from "@napi-rs/canvas";
-import { CAPTION_FONTS, CAPTION_FONT_IDS } from "@workspace/api-zod";
+import { CAPTION_FONTS, CAPTION_FONT_IDS, captionFontById, captionLayout, captionWidths, overhypeCaption } from "@workspace/api-zod";
 
 import { captionCanvasFont, fontFileCandidates, generateOverhypeBuffer, withCaptionFontUnregisteredForTest, type TextOptions } from "../lib/overhypeGenerator.js";
 import { StoredTextOptionsSchema, TextOptionsSchema } from "../lib/validators/overhypeBuilder.js";
@@ -58,6 +58,33 @@ describe("caption fonts", () => {
       const hash = sha(await render({ topText: "Zoë Nguyễn counted", bottomText: "to infinity twice", fontFamily: font.id }));
       assert.ok(!seen.has(hash), `${font.id} draws differently from ${seen.get(hash)}`);
       seen.set(hash, font.id);
+    }
+  });
+
+  it("words are as wide wherever they are measured, so the preview and the saved file break lines alike", () => {
+    // 662.6 px of a line that holds 662.4: a browser that rounds each letter to whole pixels made it 662.
+    const caption = overhypeCaption("", { topText: "{NAME} naps.", bottomText: "The whole world naps too." }, "Casey Tester", "they/them");
+    const ctx = createCanvas(10, 10).getContext("2d");
+    const wholePixels = {
+      get font() { return ctx.font; }, set font(f: string) { ctx.font = f; },
+      measureText: (text: string) => ({ width: [...text].reduce((sum, letter) => sum + Math.round(ctx.measureText(letter).width), 0) }),
+    };
+    const at = (size: number) => captionCanvasFont({ fontFamily: "block" }, size);
+    const { unitsPerEm } = captionFontById("block");
+    const lines = (on: Parameters<typeof captionWidths>[0]) =>
+      captionLayout(captionWidths(on, at, unitsPerEm), { aspectRatio: "portrait", caption, style: {} }).blocks.map((b) => b.lines.length);
+    ctx.font = at(89);
+    assert.ok(Math.abs(ctx.measureText("CASEY TESTER NAPS.").width - 662.6) < 0.1, "the words are the ones that failed");
+    assert.deepEqual(lines(ctx as never), [2, 2], "as the server breaks them");
+    assert.deepEqual(lines(wholePixels as never), [2, 2], "and as a browser that rounds widths does");
+  });
+
+  it("each face's unitsPerEm is its file's own", () => {
+    for (const font of CAPTION_FONTS) {
+      const file = fs.readFileSync(path.join(serverFonts, font.file));
+      const tables = Array.from({ length: file.readUInt16BE(4) }, (_, i) => 12 + 16 * i);
+      const head = tables.find((t) => file.toString("latin1", t, t + 4) === "head")!;
+      assert.equal(font.unitsPerEm, file.readUInt16BE(file.readUInt32BE(head + 8) + 18), font.file);
     }
   });
 

@@ -17,6 +17,7 @@ import {
   captionFontStack,
   captionFontSize,
   captionLayout,
+  captionWidths,
   clearCaptionPlacement,
   madeWithAiGeometry,
   overhypeCaption,
@@ -58,9 +59,8 @@ interface Args {
 
 /** What both hooks below measure and lay out: the same caption the preview draws (LivePreview). */
 function captionInput(ctx: CanvasRenderingContext2D, { factText, name, pronouns, textOptions, aspectRatio, madeWithAi }: Args) {
-  const font = builderCaptionFont(textOptions);
   return {
-    measure: (text: string, size: number) => { ctx.font = font(size); return ctx.measureText(text).width; },
+    measure: captionWidths(ctx, builderCaptionFont(textOptions), captionFontById(captionFontOf(textOptions)).unitsPerEm),
     input: {
       aspectRatio,
       caption: overhypeCaption(factText, textOptions, name || "___", pronouns || "they/them"),

@@ -130,6 +130,7 @@ export function LivePreview({
           : { mode: "single", text: [] },
         style: textOptions,
         captionFont: builderCaptionFont(textOptions),
+        captionUnitsPerEm: captionFont.unitsPerEm,
         watermarkFont: (size) => `${watermarkFont.weight} ${size}px ${captionFontStack(watermarkFont)}`,
         watermark: watermarkReady && includeWatermark,
         madeWithAi: madeWithAi && markFaceSettled,
