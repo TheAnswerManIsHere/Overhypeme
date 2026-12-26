@@ -6,7 +6,7 @@
 import { type Page } from "@playwright/test";
 import { boxOf } from "../helpers/box";
 import { expect, obligation, test } from "./fixture";
-import { NO_STYLE, lookIs, lookStep, looksOn } from "./looksKit";
+import { NO_STYLE, firstLook, lookIs, looksOn } from "./looksKit";
 import { COMPUTER, DRAWN, SOON, draw, drawPage, id, imagesOf, onScreen, upload } from "./oneBuilderKit";
 import { backAt, buy, cardForm, choose, hypiumOf, offerSomeoneElse, aiImagesOf, payAtTheBank, returnUrlOf, sql, takeOffer } from "./purchaseKit";
 import {
@@ -481,8 +481,8 @@ test("an outfit changes no price, no look's lock and no redo", async ({ browser 
     await opened(page, image!.slug);
 
     await standard.goto(drawPage());
-    await expect.poll(async () => (await looksOn(standard)).some((l) => l.legendary), SOON).toBe(true);
-    expect((await looksOn(standard)).filter((l) => !l.legendary), "only the photo look is open").toHaveLength(1);
+    await expect.poll(async () => (await looksOn(standard)).some((l) => l.shownLegendary), SOON).toBe(true);
+    expect((await looksOn(standard)).filter((l) => !l.shownLegendary), "only the photo look is open").toHaveLength(1);
     await expect(id(standard, "watermark-upgrade")).toBeVisible();
     await standard.goto("/pricing");
     for (const perk of [/every look/i, /no overhype\.me watermark/i, /private overhypes/i, /one redo/i, /max it/i, /no ads/i]) {
@@ -532,7 +532,7 @@ test("the step sits between the look and the layout, and an unfinished picture k
   await obligation("MNC-4", async () => {
     await withAPhoto(page);
     await wear(page, TACO);
-    const tops = await Promise.all([lookStep(page), step(page), id(page, "aspect-square")].map(async (l) => (await boxOf(l)).y));
+    const tops = await Promise.all([firstLook(page), step(page), id(page, "aspect-square")].map(async (l) => (await boxOf(l)).y));
     expect(tops, "look, outfit, layout").toEqual([...tops].sort((a, b) => a - b));
     await comeBack(page);
     await expect(draw(page)).toBeEnabled(SOON);
