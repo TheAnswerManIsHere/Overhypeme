@@ -16,6 +16,8 @@ const COMPLETE = ["schedule", "workflow_dispatch"];
 export const HOLDS = [ISSUES.build.label, ISSUES.suites.label, MAIN_LABEL];
 /** The job of review-gate.yml that judges a finished `Build` on `main` against the lock. */
 export const RECONCILES = "Reconcile main with the lock";
+/** Who GitHub says started a run that a workflow's own token started. */
+const BOT = "github-actions[bot]";
 /** A matrix GitHub works out while it runs, and what a complete run makes of it. One not listed here cannot be judged. */
 const WORKED_OUT = { "fromJSON(needs.plan.outputs.variants)": ["fresh", "fixture"] };
 
@@ -99,7 +101,13 @@ export async function judge({ gh, repo, sha, root }) {
     return locks.get(key);
   }
 
-  /** The review gate's own judgement of this `Build` opens or closes the issue read below, so it has to have finished. */
+  /**
+   * The review gate's own judgement of a `Build` opens or closes the issue read
+   * below, so it has to have finished. GitHub starts none after a run that a
+   * workflow's own token started, as this one's does (tried 2026-12-26, run
+   * 52020564056): that `Build` stands on the judgement above, which is the same
+   * one, and an issue still open holds the release whoever opened it.
+   */
   async function reconciled(finished) {
     const since = encodeURIComponent(`>=${new Date(finished).toISOString().slice(0, 19)}Z`);
     const after = (await pages(gh, `repos/${repo}/actions/workflows/review-gate.yml/runs?event=workflow_run&created=${since}`, "workflow_runs"))
@@ -130,7 +138,7 @@ export async function judge({ gh, repo, sha, root }) {
       if (!wrong.length && file === "build.yml") {
         wrong.push(...await locked(run));
         const finished = Math.max(...jobs.map((j) => at(j.completed_at))) || at(run.updated_at);
-        if (!wrong.length && !await reconciled(finished)) waiting.push(`the review gate has not finished reconciling ${run.name} on ${short(sha)} with the lock`);
+        if (!wrong.length && run.actor?.login !== BOT && !await reconciled(finished)) waiting.push(`the review gate has not finished reconciling ${run.name} on ${short(sha)} with the lock`);
       }
       problems.push(...wrong);
       if (!wrong.length) evidence.push({ name: run.name, url: run.html_url, attempts: run.run_attempt ?? 1 });

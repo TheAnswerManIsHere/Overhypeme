@@ -107,7 +107,10 @@ never a release with less evidence.
   started again. The locked tests are judged again from the run's own reports,
   because the review gate's job is green even when it finds them broken.
   Nothing open may carry `main-red`, `release-red` or
-  `acceptance-lock: default branch`.
+  `acceptance-lock: default branch`. While one is open nothing is started: once
+  the fault is fixed a session starts `Build` on `main` itself, because only a
+  run it started is followed by the review gate's job that closes the last of
+  the three.
 - ***Eligible*** adds what staging and production say: staging ran the image and
   the Worker built from this commit and passed its checks, production has a
   value for every setting, and the version now serving works after each
