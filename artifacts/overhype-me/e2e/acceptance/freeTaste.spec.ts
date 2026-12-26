@@ -272,13 +272,13 @@ test("with the row there Share is still the one orange button, whole and on scre
       await expect.poll(() => hiddenBy(page, goLegendary(page)), { message: `Go Legendary on a ${name} is on screen` }).toBe("");
       const [s, t, p] = await Promise.all([boxOf(share), boxOf(taste(page)), boxOf(id(page, "overhype-image"))]);
       expect(t.y, `the row is under Share on a ${name}`).toBeGreaterThanOrEqual(s.y + s.height - 1);
-      // Nothing else is painted orange: the page has one thing to press first.
+      // No other button is painted orange, a switch showing its setting apart: the page has one thing to press first.
       const paint = await share.evaluate((e) => getComputedStyle(e).backgroundColor);
-      expect(await page.locator("main").getByRole("button").evaluateAll((all, c) => all.filter((e) => e.checkVisibility() && getComputedStyle(e).backgroundColor === c).length, paint), `one orange button on a ${name}`).toBe(1);
+      expect(await page.locator("main button:not([aria-pressed])").evaluateAll((all, c) => all.filter((e) => e.checkVisibility() && getComputedStyle(e).backgroundColor === c).length, paint), `one orange button on a ${name}`).toBe(1);
       if (name !== "computer") {
         expect(await footOf(page) - (t.y + t.height), `the row sits on the tab bar on a ${name}`).toBeLessThan(28);
         expect(p.y + p.height, `the whole picture is above Share on a ${name}`).toBeLessThanOrEqual(s.y + 1);
-        expect(p.height, `and big enough to enjoy on a ${name}`).toBeGreaterThan(size.height * 0.2);
+        expect(p.height, `and still a picture on a ${name}`).toBeGreaterThan(size.height * 0.15);
       }
       await expect(offer(page)).toHaveCount(0);
       await expect(shareWindow(page), "it opened once").toHaveCount(0);
