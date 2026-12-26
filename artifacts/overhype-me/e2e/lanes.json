@@ -142,6 +142,38 @@
       ],
       "browserBecause": "a member adds, shows, hides and deletes pictures kept on a real S3 server, from the pages themselves"
     },
+    "acceptance/sdlcRegister.spec.ts": {
+      "lane": "serial",
+      "reason": "changes copies of the repository of its own and starts no stack, in the hosting job beside the plan it extends",
+      "jobs": [
+        "acceptance-hosting"
+      ],
+      "browserBecause": "opens the recovery copy from a disk with no network; the rest reads files, and is here because the acceptance lock takes its evidence from this job"
+    },
+    "acceptance/sdlcGoingBack.spec.ts": {
+      "lane": "serial",
+      "reason": "starts several containers of its own, so one test at a time has the runner's processors",
+      "jobs": [
+        "acceptance-hosting"
+      ],
+      "browserBecause": "runs releases of the app's own image against each other and opens no page: it is here because the acceptance lock takes its evidence from this job"
+    },
+    "acceptance/sdlcReturn.spec.ts": {
+      "lane": "serial",
+      "reason": "starts several containers of its own, so one test at a time has the runner's processors",
+      "jobs": [
+        "acceptance-hosting"
+      ],
+      "browserBecause": "what is withheld after a recovery is judged by what a visitor, an owner and an admin each meet on the site"
+    },
+    "acceptance/sdlcRelease.spec.ts": {
+      "lane": "serial",
+      "reason": "changes copies of the repository of its own and starts no stack, in the hosting job beside the plan it extends",
+      "jobs": [
+        "acceptance-hosting"
+      ],
+      "browserBecause": "runs the release workflow here against a stand-in for GitHub and opens no page: it is here because the acceptance lock takes its evidence from this job"
+    },
     "acceptance/canary.spec.ts": {
       "lane": "parallel",
       "reason": "Opens the home page as a visitor and writes nothing; locked acceptance specs join it in this job.",
@@ -189,6 +221,14 @@
       "reason": "Each test signs in as its worker's own paid account and reads typed stubs for every picture; it writes nothing. Its tests are independent and run across workers.",
       "jobs": [
         "acceptance-drawing-show"
+      ]
+    },
+    "acceptance/freeTaste.spec.ts": {
+      "lane": "parallel",
+      "reason": "Every test makes its own members, photos and pictures on the purchase acceptance server, as the other purchase specs do; the one shared thing it writes, a sample for each look without one, is the same for every test.",
+      "browserBecause": "Where the row sits under Share, whether the whole picture still shows, and which look is marked, chosen or reached by the arrow keys show only in a browser with the real server and checkout behind it.",
+      "jobs": [
+        "acceptance-purchase"
       ]
     },
     "acceptance/heicFraming.spec.ts": {

@@ -120,6 +120,7 @@
     "vite": "catalog:",
     "vitest": "^4.1.12",
     "wouter": "^3.3.5",
+    "yaml": "^2.9.1",
     "zod": "catalog:"
   },
   "dependencies": {
