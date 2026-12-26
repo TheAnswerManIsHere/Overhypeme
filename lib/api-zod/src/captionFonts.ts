@@ -31,20 +31,22 @@ export interface CaptionFont {
   readonly file: string;
   /** The one weight it is drawn at, in the browser and on the server. */
   readonly weight: number;
+  /** The size the file's letters are drawn on: at this size every width is a whole number (`captionWidths`). */
+  readonly unitsPerEm: number;
 }
 
 export const CAPTION_FONTS = [
-  { id: "block", label: "Block", typeface: "Anton", family: "OH Block", file: "Anton-Regular.ttf", weight: 400 },
-  { id: "sans", label: "Clean sans", typeface: "Montserrat", family: "OH Sans", file: "OHSans-ExtraBold.ttf", weight: 800 },
-  { id: "serif", label: "Elegant serif", typeface: "Playfair Display", family: "OH Serif", file: "OHSerif-Bold.ttf", weight: 700 },
-  { id: "slab", label: "Slab poster", typeface: "Alfa Slab One", family: "OH Slab", file: "AlfaSlabOne-Regular.ttf", weight: 400 },
-  { id: "comic", label: "Comic shout", typeface: "Bangers", family: "OH Comic", file: "Bangers-Regular.ttf", weight: 400 },
-  { id: "stencil", label: "Stencil", typeface: "Black Ops One", family: "OH Stencil", file: "BlackOpsOne-Regular.ttf", weight: 400 },
-  { id: "rounded", label: "Rounded", typeface: "Baloo 2", family: "OH Rounded", file: "OHRounded-Bold.ttf", weight: 700 },
-  { id: "hand", label: "Handwritten", typeface: "Patrick Hand", family: "OH Hand", file: "PatrickHand-Regular.ttf", weight: 400 },
-  { id: "sketch", label: "Sketched capitals", typeface: "Amatic SC", family: "OH Sketch", file: "AmaticSC-Bold.ttf", weight: 700 },
-  { id: "script", label: "Script", typeface: "Lobster", family: "OH Script", file: "Lobster-Regular.ttf", weight: 400 },
-  { id: "terminal", label: "Retro terminal", typeface: "VT323", family: "OH Terminal", file: "VT323-Regular.ttf", weight: 400 },
+  { id: "block", label: "Block", typeface: "Anton", family: "OH Block", file: "Anton-Regular.ttf", weight: 400, unitsPerEm: 2048 },
+  { id: "sans", label: "Clean sans", typeface: "Montserrat", family: "OH Sans", file: "OHSans-ExtraBold.ttf", weight: 800, unitsPerEm: 1000 },
+  { id: "serif", label: "Elegant serif", typeface: "Playfair Display", family: "OH Serif", file: "OHSerif-Bold.ttf", weight: 700, unitsPerEm: 1000 },
+  { id: "slab", label: "Slab poster", typeface: "Alfa Slab One", family: "OH Slab", file: "AlfaSlabOne-Regular.ttf", weight: 400, unitsPerEm: 1000 },
+  { id: "comic", label: "Comic shout", typeface: "Bangers", family: "OH Comic", file: "Bangers-Regular.ttf", weight: 400, unitsPerEm: 1000 },
+  { id: "stencil", label: "Stencil", typeface: "Black Ops One", family: "OH Stencil", file: "BlackOpsOne-Regular.ttf", weight: 400, unitsPerEm: 2048 },
+  { id: "rounded", label: "Rounded", typeface: "Baloo 2", family: "OH Rounded", file: "OHRounded-Bold.ttf", weight: 700, unitsPerEm: 1000 },
+  { id: "hand", label: "Handwritten", typeface: "Patrick Hand", family: "OH Hand", file: "PatrickHand-Regular.ttf", weight: 400, unitsPerEm: 1000 },
+  { id: "sketch", label: "Sketched capitals", typeface: "Amatic SC", family: "OH Sketch", file: "AmaticSC-Bold.ttf", weight: 700, unitsPerEm: 1000 },
+  { id: "script", label: "Script", typeface: "Lobster", family: "OH Script", file: "Lobster-Regular.ttf", weight: 400, unitsPerEm: 1000 },
+  { id: "terminal", label: "Retro terminal", typeface: "VT323", family: "OH Terminal", file: "VT323-Regular.ttf", weight: 400, unitsPerEm: 1000 },
 ] as const satisfies readonly CaptionFont[];
 
 export type CaptionFontId = (typeof CAPTION_FONTS)[number]["id"];
