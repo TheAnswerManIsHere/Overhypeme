@@ -34,27 +34,30 @@ async function isDropdown(page: Page): Promise<boolean> {
 interface Look {
   words: string;
   chosen: boolean;
-  /** Marked as coming with Legendary where a member can see it: the word itself, or the mark drawn beside a word that is only spoken. */
+  /** Marked as coming with Legendary where a member can see it: the mark itself, or the word. No other icon counts. */
   shownLegendary: boolean;
-  /** Said to come with Legendary anywhere, seen or only spoken. */
-  saidLegendary: boolean;
+  /** Any sign of it at all: the mark, or the word, seen or only spoken. */
+  anyLegendary: boolean;
 }
 /** Every look on offer, in order. */
 export async function looksOn(page: Page): Promise<Look[]> {
   if (await isDropdown(page)) {
     return dropdown(page).locator("option").evaluateAll((all) => all.map((o) => {
       const words = (o.textContent ?? "").replace(/\s+/g, " ").trim();
-      return { words, chosen: (o as HTMLOptionElement).selected, shownLegendary: /legendary/i.test(words), saidLegendary: /legendary/i.test(words) };
+      return { words, chosen: (o as HTMLOptionElement).selected, shownLegendary: /legendary/i.test(words), anyLegendary: /legendary/i.test(words) };
     }));
   }
   return lookStep(page).getByRole("radio").evaluateAll((all) => all.map((r) => {
     const words = (r.textContent ?? "").replace(/\s+/g, " ").trim();
-    const saidLegendary = /legendary/i.test(`${words} ${r.getAttribute("aria-label") ?? ""}`);
+    const mark = r.querySelector('[data-testid="legendary-mark"]');
     // Words kept for a screen reader alone are a pixel across, so they are not seen.
     const seen = (e: Element) => { const b = e.getBoundingClientRect(); return b.width >= 8 && b.height >= 8 && e.checkVisibility({ opacityProperty: true, visibilityProperty: true }); };
     const theWord = [r, ...r.querySelectorAll("*")].some((e) => [...e.childNodes].some((n) => n.nodeType === Node.TEXT_NODE && /legendary/i.test(n.textContent ?? "")) && seen(e));
-    const theMark = [...r.querySelectorAll("svg")].some(seen);
-    return { words, chosen: r.getAttribute("aria-checked") === "true", shownLegendary: saidLegendary && (theWord || theMark), saidLegendary };
+    return {
+      words, chosen: r.getAttribute("aria-checked") === "true",
+      shownLegendary: theWord || (!!mark && seen(mark)),
+      anyLegendary: !!mark || /legendary/i.test(`${words} ${r.getAttribute("aria-label") ?? ""}`),
+    };
   }));
 }
 /** This look is the one chosen, and the only one. */
@@ -67,10 +70,10 @@ export async function pickLook(page: Page, label: string): Promise<void> {
     await dropdown(page).selectOption(value!);
   } else await look(page, label).click();
 }
-/** How many looks come with Legendary for this member, now and settled: exactly these are marked where it is seen, and no other is said to. */
+/** How many looks come with Legendary for this member, now and settled: exactly these are marked where it is seen, and no other has any sign of it. */
 export async function looksLocked(page: Page, n: number): Promise<void> {
   await expect.poll(async () => {
     const all = await looksOn(page);
-    return { shown: all.filter((l) => l.shownLegendary).length, said: all.filter((l) => l.saidLegendary).length };
-  }, { message: `${n} looks are marked as Legendary`, ...SOON }).toEqual({ shown: n, said: n });
+    return { shown: all.filter((l) => l.shownLegendary).length, any: all.filter((l) => l.anyLegendary).length };
+  }, { message: `${n} looks are marked as Legendary`, ...SOON }).toEqual({ shown: n, any: n });
 }
