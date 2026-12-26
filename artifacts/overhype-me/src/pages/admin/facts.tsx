@@ -14,12 +14,13 @@
  * ordered hottest first; the sheet steps through it in that order.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useLocation, useSearch } from "wouter";
 import { Search } from "lucide-react";
 import { AdminLayout } from "@/components/admin/AdminLayout";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { GagFoldPanel } from "@/components/admin/GagFoldPanel";
-import { FactSheet } from "@/components/admin/factSheet/FactSheet";
+import { FACT_SHEET_TABS, FactSheet } from "@/components/admin/factSheet/FactSheet";
 import { ATTENTION_WORDS, knownReasons } from "@/components/admin/factSheet/factSheetView";
 import type { FactSheetTab } from "@/components/admin/factSheet/FactSheet";
 import { AttentionStrip } from "@/components/admin/factsList/AttentionStrip";
@@ -132,11 +133,20 @@ function FactListRow({ fact, onOpen, selected, onSelect }: { fact: FactRow; onOp
   );
 }
 
-/** The fact a link opens: ?focus=<id>. */
-function focusFromUrl(): number | null {
-  const id = Number(new URLSearchParams(window.location.search).get("focus"));
-  return Number.isInteger(id) && id > 0 ? id : null;
+/** What the address opens: ?focus=<fact id>, its tab and its gag. */
+function openedBy(search: string): { factId: number | null; tab: FactSheetTab; gag: string | null } {
+  const q = new URLSearchParams(search);
+  const id = Number(q.get("focus"));
+  const tab = q.get("tab");
+  return {
+    factId: Number.isInteger(id) && id > 0 ? id : null,
+    tab: FACT_SHEET_TABS.find((t) => t.id === tab)?.id ?? "overview",
+    gag: q.get("gag"),
+  };
 }
+const FACTS = "/admin/facts";
+const sheetAddress = (factId: number, tab: FactSheetTab, gag: string | null = null) =>
+  `${FACTS}?${new URLSearchParams({ focus: String(factId), ...(tab !== "overview" ? { tab } : {}), ...(gag && tab === "gags" ? { gag } : {}) })}`;
 
 export default function AdminFacts() {
   const [facts, setFacts] = useState<FactRow[]>([]);
@@ -152,8 +162,27 @@ export default function AdminFacts() {
   const [sort, setSort] = useState<FactSort>("newest");
   const [attention, setAttention] = useState<AttentionReason | null>(null);
   const [counts, setCounts] = useState<Partial<Record<AttentionReason, number>> | null>(null);
-  const [openFactId, setOpenFactId] = useState<number | null>(focusFromUrl);
-  const [openTab, setOpenTab] = useState<FactSheetTab>("overview");
+  // The address says which fact is open, so a refresh, a link and the Back button all agree with the screen.
+  const [, navigate] = useLocation();
+  const address = openedBy(useSearch());
+  const [opened, setOpened] = useState(address);
+  const askLeave = useRef<((leave: () => void) => void) | null>(null);
+  /** This screen is moving on, and has already asked where it had to. */
+  const leaving = useRef(false);
+  useEffect(() => {
+    if (address.factId === opened.factId) { if (address.tab !== opened.tab || address.gag !== opened.gag) setOpened(address); return; }
+    if (opened.factId != null && askLeave.current && !leaving.current) {
+      // Back was pressed over unsaved work: the address returns to the fact, and the sheet asks.
+      const to = address.factId == null ? FACTS : sheetAddress(address.factId, address.tab, address.gag);
+      navigate(sheetAddress(opened.factId, opened.tab, opened.gag));
+      askLeave.current(() => { leaving.current = true; navigate(to, { replace: true }); });
+      return;
+    }
+    leaving.current = false;
+    setOpened(address);
+  }, [address.factId, address.tab, address.gag]); // eslint-disable-line react-hooks/exhaustive-deps
+  const { factId: openFactId, tab: openTab } = opened;
+  const goTo = useCallback((to: string, how?: { replace: true }) => { leaving.current = true; navigate(to, how); }, [navigate]);
   // The filtered set the open sheet steps through, in the list's order (plan 3D).
   const [stepIds, setStepIds] = useState<number[] | null>(null);
   const [selected, setSelected] = useState<ReadonlySet<number>>(() => new Set());
@@ -217,18 +246,17 @@ export default function AdminFacts() {
   currentFilter.current = filterParams;
 
   const reload = useCallback(() => setRefreshNonce((n) => n + 1), []);
-  const closeSheet = useCallback(() => { setOpenFactId(null); setStepIds(null); setOpenTab("overview"); }, []);
+  const closeSheet = useCallback(() => { setStepIds(null); goTo(FACTS, { replace: true }); }, [goTo]);
 
   /** Open a fact from the list, with the filtered set to step through. */
   const openFromList = useCallback((factId: number) => {
-    setOpenTab("overview");
-    setOpenFactId(factId);
+    goTo(sheetAddress(factId, "overview"));
     setStepIds(null);
     const askedUnder = filterParams;
     filterIds()
       .then(({ ids }) => { if (currentFilter.current === askedUnder) setStepIds(ids.includes(factId) ? ids : null); })
       .catch(() => { if (currentFilter.current === askedUnder) setStepIds(null); });
-  }, [filterIds, filterParams]);
+  }, [filterIds, filterParams, goTo]);
 
   const stepIndex = openFactId != null && stepIds ? stepIds.indexOf(openFactId) : -1;
   const step = stepIds && stepIndex >= 0 ? {
@@ -237,8 +265,7 @@ export default function AdminFacts() {
     onStep: (direction: -1 | 1, tab: FactSheetTab) => {
       const next = stepIds[stepIndex + direction];
       if (next == null) return;
-      setOpenTab(tab);
-      setOpenFactId(next);
+      goTo(sheetAddress(next, tab), { replace: true });
     },
   } : undefined;
 
@@ -287,7 +314,13 @@ export default function AdminFacts() {
 
   return (
     <AdminLayout title="Facts Management">
-      {openFactId != null && <FactSheet key={openFactId} factId={openFactId} initialTab={openTab} step={step} onClose={closeSheet} onChanged={reload} />}
+      {openFactId != null && (
+        <FactSheet
+          key={openFactId} factId={openFactId} step={step} onClose={closeSheet} onChanged={reload} leaveRef={askLeave}
+          tab={openTab} onTab={(tab) => navigate(sheetAddress(openFactId, tab, opened.gag), { replace: true })}
+          gag={opened.gag} onGag={(gag) => navigate(sheetAddress(openFactId, "gags", gag), { replace: true })}
+        />
+      )}
 
       <div className="mb-4 flex gap-2 border-b border-border">
         {(["facts", "utilities"] as const).map((t) => (

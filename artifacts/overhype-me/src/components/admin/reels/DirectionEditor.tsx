@@ -1,4 +1,5 @@
 /** PROTOTYPE (Issue #2235; plan PLAN_REEL_PROMPT_BUILDER.md): the parts of an Overhype Reel's direction, each edited in words and each open to a new suggestion of its own. */
+import { useId } from "react";
 import { Plus, Trash2 } from "lucide-react";
 import { Scroller } from "@/components/ui/Scroller";
 import {
@@ -22,7 +23,7 @@ function OutfitPart({ d, set, star, outfits, s }: { d: ReelDirection; set: Set; 
   const picked = fitting.find((o) => o.id === d.outfit.id);
   const pick = (id: string | null) => set((x) => ({ ...x, outfit: { ...x.outfit, id } }));
   return (
-    <Section title="Outfit" line="Pick one of our outfits, or describe one in your own words." testId="reel-outfit">
+    <Section title="Outfit" line="Pick one of our outfits, or describe one in your own words." testId="reel-outfit" part="Outfit">
       {picked ? (
         <div className="flex items-center gap-3">
           <img src={picked.imagePath} alt="" className="h-20 w-16 rounded-md object-cover" />
@@ -40,7 +41,7 @@ function OutfitPart({ d, set, star, outfits, s }: { d: ReelDirection; set: Set; 
         <div className="mt-3 space-y-3">
           {[...new Set(fitting.map((o) => o.group))].map((group) => (
             <div key={group} className="space-y-1">
-              <h3 className="text-xs font-semibold text-muted-foreground">{group}</h3>
+              <h4 className="text-xs font-semibold text-muted-foreground">{group}</h4>
               <Scroller axis="x" className="flex gap-2 pb-1">
                 {fitting.filter((o) => o.group === group).map((o) => (
                   <button
@@ -88,16 +89,19 @@ function Characters({ list, onChange, beat }: { list: ReelCharacter[]; onChange:
   );
 }
 
+/** The parts, as the jump links name them. */
+export const DIRECTION_PARTS = ["Setup", "Outfit", "Turned up", "Beat 1", "Beat 2", "Beat 3", "Sound", "Length"] as const;
+
 const seconds = (n: number) => `${n} ${n === 1 ? "second" : "seconds"}`;
 
 export function DirectionEditor({ d, set, star, outfits, s }: { d: ReelDirection; set: Set; star: ReelStar; outfits: ReelOutfitOption[]; s: Suggesting }) {
   const spans = reelBeatSpans(d);
+  const secondsId = useId();
   const setupField = (k: keyof ReelDirection["setup"]) => (v: string) => set((x) => ({ ...x, setup: { ...x.setup, [k]: v } }));
   const beat = (i: number, patch: Partial<ReelBeat>) => set((x) => ({ ...x, beats: x.beats.map((b, k) => (k === i ? { ...b, ...patch } : b)) }));
   return (
-    <div className="space-y-4">
-      <Section title="Setup" line="Where and when, in broad strokes." testId="reel-setup">
-        <div className="flex justify-end"><SuggestButton part="setup" what="the setup" s={s} /></div>
+    <div className="space-y-5">
+      <Section title="Setup" line="Where and when, in broad strokes." testId="reel-setup" part="Setup" action={<SuggestButton part="setup" what="the setup" s={s} />}>
         <Field label="Place" value={d.setup.place} max={400} rows={2} onChange={setupField("place")} testId="reel-place" />
         <div className="grid gap-3 sm:grid-cols-2">
           <Field label="Time of day" value={d.setup.time} max={160} onChange={setupField("time")} />
@@ -109,8 +113,7 @@ export function DirectionEditor({ d, set, star, outfits, s }: { d: ReelDirection
 
       <OutfitPart d={d} set={set} star={star} outfits={outfits} s={s} />
 
-      <Section title="Turned up" line="What is bigger than life: the star's build, shockwaves, cracking ground." testId="reel-turned-up">
-        <div className="flex justify-end"><SuggestButton part="turnedUp" what="what is turned up" s={s} /></div>
+      <Section title="Turned up" line="What is bigger than life: the star's build, shockwaves, cracking ground." testId="reel-turned-up" part="Turned up" action={<SuggestButton part="turnedUp" what="what is turned up" s={s} />}>
         <Field label="What is bigger than life" hideLabel value={d.turnedUp} max={800} rows={3} onChange={(turnedUp) => set((x) => ({ ...x, turnedUp }))} testId="reel-turned-up-words" />
       </Section>
 
@@ -119,7 +122,7 @@ export function DirectionEditor({ d, set, star, outfits, s }: { d: ReelDirection
         const part = (k: string) => `beat${i + 1}.${k}` as ReelPart;
         const long = spans[i]!.to - spans[i]!.from;
         return (
-          <Section key={i} title={`${i + 1}. ${name}`} line={BEAT_LINES[i]} testId={`reel-beat-${i + 1}`}>
+          <Section key={i} title={`${i + 1}. ${name}`} line={BEAT_LINES[i]} testId={`reel-beat-${i + 1}`} part={`Beat ${i + 1}`}>
             <PartHeading part={part("happens")} what={`what happens in ${name.toLowerCase()}`} s={s}>What happens</PartHeading>
             <Field label={`${name}: what happens`} hideLabel value={b.happens} max={1200} rows={4} onChange={(happens) => beat(i, { happens })} testId={`reel-happens-${i + 1}`} />
             <PartHeading part={part("characters")} what={`who does what in ${name.toLowerCase()}`} s={s}>Who does what</PartHeading>
@@ -140,17 +143,17 @@ export function DirectionEditor({ d, set, star, outfits, s }: { d: ReelDirection
         );
       })}
 
-      <Section title="Sound" testId="reel-sound">
+      <Section title="Sound" testId="reel-sound" part="Sound">
         <PartHeading part="effects" what="the sound effects" s={s}>Sound effects</PartHeading>
         <Field label="Sound effects" hideLabel value={d.sound.effects} max={800} rows={3} onChange={(effects) => set((x) => ({ ...x, sound: { ...x.sound, effects } }))} />
         <PartHeading part="music" what="the music" s={s}>Music</PartHeading>
         <Field label="Music" hideLabel value={d.sound.music} max={500} rows={2} onChange={(music) => set((x) => ({ ...x, sound: { ...x.sound, music } }))} />
       </Section>
 
-      <Section title="Length and shape" line="The whole length. Each beat's pace decides its share." testId="reel-length">
-        <PartHeading part="timing" what="the length and pace" s={s}><label htmlFor="reel-seconds">{seconds(d.seconds)}</label></PartHeading>
+      <Section title="Length and shape" line="The whole length. Each beat's pace decides its share." testId="reel-length" part="Length">
+        <PartHeading part="timing" what="the length and pace" s={s}><label htmlFor={secondsId}>{seconds(d.seconds)}</label></PartHeading>
         <input
-          id="reel-seconds" type="range" min={REEL_SECONDS_MIN} max={REEL_SECONDS_MAX} step={1} value={d.seconds} data-testid="reel-seconds"
+          id={secondsId} type="range" min={REEL_SECONDS_MIN} max={REEL_SECONDS_MAX} step={1} value={d.seconds} data-testid="reel-seconds"
           aria-valuetext={seconds(d.seconds)} className="w-full accent-primary" onChange={(e) => set((x) => ({ ...x, seconds: Number(e.target.value) }))}
         />
         <Choices label="Shape" value={d.shape} options={[{ value: "wide", label: "Wide" }, { value: "tall", label: "Tall" }]} onChange={(shape) => set((x) => ({ ...x, shape }))} />

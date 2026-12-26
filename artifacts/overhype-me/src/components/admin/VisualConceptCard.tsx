@@ -11,6 +11,7 @@
  */
 import { useRef, useState } from "react";
 import { AlertTriangle } from "lucide-react";
+import { AutoTextarea } from "./workspace/AutoTextarea";
 import {
   firstOverrideTokenError,
   EMPTY_VISUAL_STRATEGY_OVERRIDE,
@@ -65,42 +66,43 @@ export function VisualConceptCard({
   };
 
   return (
-    <div className="bg-background border-2 border-border rounded-sm p-4 space-y-2" data-testid="visual-concept-card">
-      <div>
-        <p className="text-xs font-bold text-muted-foreground uppercase tracking-wide">
-          Visual concept — describe the picture <span className="text-red-500" title="Required">*</span>
-        </p>
-        <p className="text-xs text-muted-foreground mt-1">
-          Describe the picture: subject, action, setting, objects, composition. This wins over the AI's
-          scene. Don't write engine instructions ("preserve identity", "use the reference photo",
-          "no logos") — the compiler owns those and will flag them; describe only the visible scene.
-          <strong className="text-foreground"> Required</strong> — a gag can't be saved without it.
-        </p>
-      </div>
+    <div className="space-y-2" data-testid="visual-concept-card">
+      <p className="text-sm font-semibold text-foreground">
+        The scene <span className="text-red-500" title="Required">*</span>
+      </p>
+      <details className="text-xs text-muted-foreground">
+        <summary className="cursor-pointer text-primary">How to write it, and name tokens</summary>
+        <div className="mt-2 space-y-2">
+          <p>
+            Describe the picture: subject, action, setting, objects, composition. This wins over the AI's
+            scene. Don't write engine instructions ("preserve identity", "use the reference photo",
+            "no logos"): the compiler owns those and will flag them. Describe only the visible scene.
+          </p>
+          <div className="flex flex-wrap items-center gap-1">
+            {OVERRIDE_TOKEN_CHIPS.map((token) => (
+              <button
+                key={token}
+                type="button"
+                data-testid="visual-concept-token-chip"
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => handleChip(token)}
+                className="inline-flex items-baseline gap-1 px-1.5 py-0.5 text-[11px] rounded-sm border border-border bg-background hover:bg-muted text-foreground"
+                disabled={disabled}
+              >
+                <span className="font-mono">{token}</span>
+                <span className="text-muted-foreground">{VISUAL_CONCEPT_TOKEN_EXAMPLES[token]}</span>
+              </button>
+            ))}
+          </div>
+          {chipNote && <p className="text-[11px]">{chipNote}</p>}
+        </div>
+      </details>
 
-      <div className="flex flex-wrap items-center gap-1">
-        <span className="text-[10px] uppercase tracking-wide text-muted-foreground mr-1">Insert token:</span>
-        {OVERRIDE_TOKEN_CHIPS.map((token) => (
-          <button
-            key={token}
-            type="button"
-            data-testid="visual-concept-token-chip"
-            onMouseDown={(e) => e.preventDefault()}
-            onClick={() => handleChip(token)}
-            className="inline-flex items-baseline gap-1 px-1.5 py-0.5 text-[11px] rounded-sm border border-border bg-background hover:bg-muted text-foreground"
-            disabled={disabled}
-          >
-            <span className="font-mono">{token}</span>
-            <span className="text-muted-foreground">{VISUAL_CONCEPT_TOKEN_EXAMPLES[token]}</span>
-          </button>
-        ))}
-      </div>
-      {chipNote && <p className="text-[11px] text-muted-foreground">{chipNote}</p>}
-
-      <textarea
+      <AutoTextarea
         ref={fieldRef}
-        className="w-full rounded-sm border border-border bg-background px-2 py-1.5 text-sm text-foreground focus:outline-none focus:ring-1 focus:ring-primary resize-none disabled:opacity-60"
-        rows={3}
+        className="w-full rounded-sm border border-border bg-background px-2 py-1.5 text-sm text-foreground focus:outline-none focus:ring-1 focus:ring-primary disabled:opacity-60"
+        rows={4}
+        aria-label="The scene"
         placeholder='e.g. {NAME} triumphantly holds a participation trophy the size of a grain of rice, photographed like a championship victory.'
         data-token-insert-target="true"
         data-testid="visual-concept-textarea"

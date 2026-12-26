@@ -33,7 +33,7 @@ const readingWire = z.object({ pictures: z.string(), unclear: z.array(z.string()
 
 type Character = z.infer<typeof characterWire>;
 
-/** The words a fact puts in quotation marks: the only words anyone may speak. */
+/** The words a fact puts in quotation marks: the only words the star may speak. */
 export function quotedWords(fact: string): string[] {
   return [...fact.matchAll(/["“]([^"“”]+)["”]|(?<![\p{L}\p{N}])['‘]([^‘]+?)['’](?![\p{L}\p{N}])/gu)].map((m) => (m[1] ?? m[2])!.trim());
 }
@@ -42,12 +42,16 @@ const plain = (t: string) => t.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").tr
 const cut = (t: string, max: number) => t.trim().slice(0, max);
 const star = (t: string) => t.replace(/\{?\bSTAR\b\}?/g, "STAR");
 
-/** The AI's characters within the page's limits, with any line the fact does not quote taken out. */
+/** A bystander's shout: this many words at most (David, 2026-12-25). The star has none. */
+const SHOUT_WORDS = 3;
+
+/** The AI's characters within the page's limits. The star's lines are the fact's own quoted words; a bystander may also shout. Any other line is taken out. */
 function characters(list: Character[], fact: string): Character[] {
   const quotes = quotedWords(fact).map(plain);
   return list.slice(0, REEL_CHARACTERS_MAX).map((c) => {
     const line = plain(c.says);
-    const allowed = line !== "" && quotes.some((q) => q.includes(line));
+    const shout = !/\bSTAR\b/.test(c.who) && line.split(" ").length <= SHOUT_WORDS;
+    const allowed = line !== "" && (shout || quotes.some((q) => q.includes(line)));
     return { who: cut(star(c.who), 120), does: cut(star(c.does), 800), says: allowed ? cut(c.says, 300) : "", voice: allowed ? cut(c.voice, 160) : "" };
   });
 }

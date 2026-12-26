@@ -14,7 +14,8 @@ function query(q: string): MediaQueryList | null {
   return typeof window !== "undefined" && typeof window.matchMedia === "function" ? window.matchMedia(q) : null
 }
 
-function useMedia(q: string): boolean {
+/** Whether a media query holds now; false where the browser cannot say. */
+export function useMedia(q: string): boolean {
   const subscribe = useCallback((onChange: () => void) => {
     const mql = query(q)
     mql?.addEventListener("change", onChange)

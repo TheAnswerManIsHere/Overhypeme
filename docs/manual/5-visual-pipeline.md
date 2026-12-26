@@ -170,7 +170,7 @@ it for a given fact.
   compiler's section-by-section assembly, the prompt budget,
   render-mode resolution, frozen-input mechanics, and the full list of
   retired mistakes this pipeline must not reintroduce.
-- Related: [`3-moderation.md`](./3-moderation.md) (the Gags and renders step and
+- Related: [`3-moderation.md`](./3-moderation.md) (the Gags step and
   the moderator's review experience), [`4-taxonomy-and-enrichment.md`](./4-taxonomy-and-enrichment.md)
   ([enrichment](../ai-context/glossary.md#enrichment) as the gag writer's *input*, never the picture's),
   [`token-rendering-and-grammar.md`](../ai-context/token-rendering-and-grammar.md)

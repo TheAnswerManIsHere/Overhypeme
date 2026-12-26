@@ -26,7 +26,7 @@ const OVER_BUDGET_CONCEPT = "{NAME} leaps the canyon. ".repeat(110);
 const BUDGET_SENTENCE =
   /^The Visual Concept expands to up to (\d+) characters once names\/pronouns are filled in; the maximum is 3500\. Shorten it or use fewer personalization tokens\.$/;
 
-const TABS = ["overview", "reading", "gags", "renders", "history"];
+const TABS = ["overview", "reading", "gags", "history"];
 
 /** Open a stubbed fact's sheet from the Facts list. */
 async function openSheet(page: Page, id: number, text: string) {
@@ -59,22 +59,22 @@ test.describe("Admin described screens", () => {
     await expect(sheet.getByRole("button", { name: "Close the fact sheet" }), "Close is on screen").toBeInViewport({ ratio: 1 });
     expect((await boxOf(sheet.getByTestId("sheet-panel-overview"), "the overview panel")).height, "the panel keeps a workable height").toBeGreaterThan(300);
 
-    // The rest of the wording is reached by hand: the wheel over its box.
+    // The whole wording is one tap away, and its end is reached by hand: the wheel over its box.
+    await sheet.getByTitle("Show the whole fact").click();
     const wording = sheet.getByTestId("sheet-wording");
     await wording.hover();
     await page.mouse.wheel(0, 300);
     await expect.poll(() => wording.evaluate((el) => el.scrollTop), { message: "the wording scrolls inside its box" }).toBeGreaterThan(0);
   });
 
-  // Issue #1283: on a tablet the sheet is pinned near the top, so a short tab
-  // (History with nothing recorded) never moves the title or the tab row.
-  test("on a tablet the fact sheet stays pinned near the top: switching to a short tab never moves the tabs", async ({ page }) => {
+  // Issue #1283: a short tab (History with nothing recorded) never moves the title or the tab row.
+  test("on a tablet the fact sheet fills the screen: switching to a short tab never moves the tabs", async ({ page }) => {
     await page.setViewportSize({ width: 1024, height: 1366 });
     const sheet = await openSheet(page, 97104, "{NAME} taught the tide to wait.");
     const tabRow = sheet.getByRole("tablist");
     const sheetTop = (await boxOf(sheet)).y;
     const tabsTop = (await boxOf(tabRow)).y;
-    expect(sheetTop, "the sheet sits near the top, not centred").toBeLessThan(1366 * 0.1);
+    expect(sheetTop, "from the top of the screen").toBe(0);
     for (const t of ["history", "gags", "overview"]) {
       await sheet.getByTestId(`sheet-tab-${t}`).click();
       await expect(sheet.getByTestId(`sheet-panel-${t}`)).toBeVisible();
@@ -83,10 +83,10 @@ test.describe("Admin described screens", () => {
     }
   });
 
-  // PR234 step 1 and PR687 step 4: the gag ideas sit above the gags (David,
-  // 2026-12-03), and a Visual Concept over the prompt's budget is refused by
+  // PR234 step 1 and PR687 step 4: the gag ideas sit over a gag's words
+  // (David, 2026-12-03), and a Visual Concept over the prompt's budget is refused by
   // the real server in words, with the edit kept.
-  test("moderation's gags step puts the gag ideas above the gags, and the server's refusal of an over-long one keeps the edit", async ({ page }) => {
+  test("moderation's gags step puts the gag ideas over the gag's words, and the server's refusal of an over-long one keeps the edit", async ({ page }) => {
     await stubConceptReview(page, {
       id: 98101,
       submittedText: "{NAME} leaps canyons.",
@@ -97,10 +97,8 @@ test.describe("Admin described screens", () => {
     await page.getByText('"{NAME} leaps canyons."', { exact: true }).first().click();
     const card = page.getByTestId("visual-concept-card");
     await expect(card).toBeVisible();
-    await expect(page.getByTestId("workbench-phase")).toHaveText("Writing gags");
     const top = async (testId: string) => (await boxOf(page.getByTestId(testId), testId)).y;
-    const order = [await top("workbench-phase"), await top("visual-concepts"), await top("gags-panel")];
-    expect(order, "the phase, then the gag ideas, then the gags").toEqual([...order].sort((a, b) => a - b));
+    expect(await top("gag-ideas-fold"), "the gag ideas, then the gag's words").toBeLessThan(await top("visual-concept-card"));
 
     const scene = card.getByTestId("visual-concept-textarea");
     await scene.fill(OVER_BUDGET_CONCEPT);

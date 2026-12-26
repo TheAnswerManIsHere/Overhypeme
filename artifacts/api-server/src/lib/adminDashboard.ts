@@ -46,7 +46,6 @@ import { GAG_EXAMPLE_KINDS, type FactGagsView } from "@workspace/api-zod";
 import { fillState } from "./gags/prefill";
 import { loadGagsForFacts } from "./gags/resolver";
 import { readRecentIncidentsCached } from "../routes/adminOperations";
-import { isPublishedDeployment } from "./env";
 import { firstCountedDay, shareOpenDays } from "./shareOpens";
 import { openReportCounts } from "./reports/counts";
 
@@ -630,8 +629,6 @@ export interface MenuCounts {
   emailQueue: number | null;
   /** Unopened Seed invites: information, not work waiting, so the collapsed menu's total leaves it out. */
   invites: number | null;
-  /** Not a count: whether this is the dev site, which alone shows a prototype's page (#2235). */
-  devSite: boolean;
 }
 
 /** The admin menu's counts, from the same reads as the dashboard, so the two cannot disagree. */
@@ -648,7 +645,6 @@ export function menuCountsOf(s: DashboardSummary): MenuCounts {
     refundsDisputes: n(s.needsYou.disputes),
     emailQueue: n(s.needsYou.failedEmails),
     invites: n(s.unopenedInvites),
-    devSite: !isPublishedDeployment(),
   };
 }
 
@@ -691,7 +687,6 @@ export async function menuCounts(): Promise<MenuCounts> {
     refundsDisputes: disputes?.count ?? null,
     emailQueue: emails?.count ?? null,
     invites: invites?.count ?? null,
-    devSite: !isPublishedDeployment(),
   };
 }
 

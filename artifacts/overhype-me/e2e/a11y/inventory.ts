@@ -363,7 +363,6 @@ const ADMIN: Array<[string, string, string, RegExp]> = [
   ["admin-eval-results", "/admin/eval/results", "/admin/eval/results", /comparison results/i],
   ["admin-eval", "/admin/eval", "/admin/eval", /^eval$/i],
   ["admin-trace", "/admin/trace", "/admin/trace", /trace an image/i],
-  ["admin-reels", "/admin/reels", "/admin/reels", /^reels$/i],
   ["admin-ai", "/admin/ai", "/admin/ai", /ai settings/i],
   ["admin-features", "/admin/features", "/admin/features", /^features$/i],
   ["admin-email-queue", "/admin/email-queue", "/admin/email-queue", /email queue/i],
@@ -391,4 +390,6 @@ export const REDIRECTS: Array<{ declaration: string; from: string; to: string }>
   { declaration: "/admin/comments", from: "/admin/comments", to: "admin-moderation" },
   { declaration: "/admin/reviews", from: "/admin/reviews", to: "admin-moderation" },
   { declaration: "/admin/config", from: "/admin/config", to: "admin-billing" },
+  // The Reels page's old address (#2235): with no fact named it leads to Facts.
+  { declaration: "/admin/reels", from: "/admin/reels", to: "admin-facts" },
 ];
