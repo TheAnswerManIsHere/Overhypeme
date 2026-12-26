@@ -1,0 +1,85 @@
+# Operates the throwaway copy in the AWS testing account, which holds no
+# production data (docs/plans/PLAN_AWS_HOSTING.md, Phase 0). Started by hand.
+# This log is public: it never prints the account number, the site's key or a secret.
+name: AWS testing account
+run-name: "AWS testing: ${{ inputs.task }}"
+on:
+  workflow_dispatch:
+    inputs:
+      task:
+        type: choice
+        required: true
+        options: [deploy, run-image, command, remove]
+      image:
+        description: "run-image: the digest to run (sha256:...). This is how a release is rolled back."
+        type: string
+      command:
+        description: "command: what to run inside the running api container"
+        type: string
+permissions:
+  contents: read
+  id-token: write
+concurrency: aws-nonprod
+jobs:
+  operate:
+    name: Operate
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    environment: nonprod
+    env:
+      AWS_REGION: us-east-2
+      NAME: overhype-proof
+      TF_IN_AUTOMATION: "1"
+    defaults:
+      run:
+        working-directory: infra/nonprod/proof
+    steps:
+      - uses: actions/checkout@v7
+      - uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: arn:aws:iam::${{ secrets.AWS_NONPROD_ACCOUNT }}:role/overhype-nonprod
+          aws-region: us-east-2
+          mask-aws-account-id: true
+      - uses: hashicorp/setup-terraform@v4
+        if: inputs.task != 'command'
+        with: { terraform_version: 1.17.3, terraform_wrapper: false }
+      - name: Open Terraform's state
+        if: inputs.task != 'command'
+        env: { ACCOUNT: "${{ secrets.AWS_NONPROD_ACCOUNT }}" }
+        run: terraform init -input=false -backend-config="bucket=overhype-tfstate-$ACCOUNT"
+      - name: Build and upload the image
+        id: build
+        if: inputs.task == 'deploy'
+        env: { ACCOUNT: "${{ secrets.AWS_NONPROD_ACCOUNT }}" }
+        run: |
+          registry="$ACCOUNT.dkr.ecr.$AWS_REGION.amazonaws.com"
+          terraform apply -input=false -auto-approve -target=aws_ecr_repository.app
+          aws ecr get-login-password | docker login --username AWS --password-stdin "$registry"
+          docker buildx build --push --provenance=false --metadata-file /tmp/image.json \
+            -t "$registry/$NAME:$GITHUB_SHA-$GITHUB_RUN_ID" ../../..
+          echo "digest=$(jq -r '."containerimage.digest"' /tmp/image.json)" >> "$GITHUB_OUTPUT"
+      - name: Run the image and see it serve
+        if: inputs.task == 'deploy' || inputs.task == 'run-image'
+        env: { IMAGE: "${{ steps.build.outputs.digest || inputs.image }}" }
+        run: |
+          [[ "$IMAGE" =~ ^sha256:[0-9a-f]{64}$ ]] || { echo "Not an image digest: $IMAGE"; exit 1; }
+          terraform apply -input=false -auto-approve -var "image=$IMAGE"
+          key=$(terraform output -raw key); echo "::add-mask::$key"
+          for path in /api/healthz /api/facts /; do
+            curl -sSf -o /dev/null -w "$path %{http_code}\n" --retry 5 --retry-all-errors -H "x-proof-key: $key" "$(terraform output -raw url)$path"
+          done
+          echo "Running $IMAGE" | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Run the command in the container
+        if: inputs.task == 'command'
+        env: { COMMAND: "${{ inputs.command }}" }
+        run: |
+          curl -sSfo /tmp/smp.deb https://s3.amazonaws.com/session-manager-downloads/plugin/latest/ubuntu_64bit/session-manager-plugin.deb
+          sudo dpkg -i /tmp/smp.deb
+          task=$(aws ecs list-tasks --cluster "$NAME" --service-name app --query 'taskArns[0]' --output text)
+          # The shell needs a terminal, which a workflow does not have; script lends it one.
+          printf -v remote 'sh -c %q' "$COMMAND"
+          printf -v local 'aws ecs execute-command --cluster %q --task %q --container api --interactive --command %q' "$NAME" "$task" "$remote"
+          script -qec "$local" /dev/null
+      - name: Remove the copy
+        if: inputs.task == 'remove'
+        run: terraform destroy -input=false -auto-approve
