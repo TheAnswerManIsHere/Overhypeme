@@ -191,6 +191,14 @@
         "acceptance-drawing-show"
       ]
     },
+    "acceptance/freeTaste.spec.ts": {
+      "lane": "parallel",
+      "reason": "Every test makes its own members, photos and pictures on the purchase acceptance server, as the other purchase specs do; the one shared thing it writes, a sample for each look without one, is the same for every test.",
+      "browserBecause": "Where the row sits under Share, whether the whole picture still shows, and which look is marked, chosen or reached by the arrow keys show only in a browser with the real server and checkout behind it.",
+      "jobs": [
+        "acceptance-purchase"
+      ]
+    },
     "acceptance/heicFraming.spec.ts": {
       "lane": "parallel",
       "reason": "Each test prepares its own member with a unique address and changes only that member's photos and counters. Its tests stay in order on one worker, because the server makes only two HEICs ready at a time.",

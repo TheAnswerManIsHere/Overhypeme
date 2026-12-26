@@ -5,6 +5,7 @@
  * Real purchases on the purchase stack; `purchaseCelebrationKit.ts` says how a phone's sound, tilt and
  * frames are observed. A pending item's test fails only inside its obligation step.
  */
+import { NO_STYLE, lookIs } from "./looksKit";
 import { test, expect, obligation } from "./fixture";
 import {
   account, BOUGHT, buy, cardForm, celebration, chargesOf, choose, choosePacks, deliver, endMembership, expire, FACT, footer, hypiumOf, leaveUnsettled,
@@ -599,7 +600,7 @@ test("the return is W17's in full, after it ends and when the page is reloaded d
     await stillHalfMadeForSam(page);
     expect(Math.abs(await where() - brought), "the page beneath was not moved").toBeLessThan(5);
     await onScreen(kept);
-    await expect(id(page, "ai-picture-style"), "nothing chosen for them").toHaveValue("");
+    await lookIs(page, NO_STYLE, "nothing chosen for them");
     await buyFrom(page, null, "pack");
     await celebrating(page);
     await page.reload();

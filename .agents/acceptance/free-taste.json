@@ -1,0 +1,127 @@
+{
+  "feature": "free-taste",
+  "plan": "docs/plans/PLAN_FREE_TASTE.md",
+  "digests": [
+    "793ec729d0efa6558dfad8c26ed01fb11eb9a9ef146b7e62bf12893b05ab1d13"
+  ],
+  "builtThrough": 0,
+  "helpers": [
+    "artifacts/overhype-me/e2e/acceptance/buttonsInViewKit.ts",
+    "artifacts/overhype-me/e2e/acceptance/freeTasteKit.ts",
+    "artifacts/overhype-me/e2e/acceptance/looksKit.ts",
+    "artifacts/overhype-me/e2e/acceptance/oneBuilderKit.ts",
+    "artifacts/overhype-me/e2e/acceptance/purchaseKit.ts",
+    "artifacts/overhype-me/e2e/acceptance/sharingKit.ts",
+    "artifacts/overhype-me/e2e/acceptance/virtualOutfitsKit.ts"
+  ],
+  "items": {
+    "PI-1": {
+      "increment": 1,
+      "state": "pending",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/freeTaste.spec.ts",
+          "title": "while the free Hy is unspent every Legendary look and the outfits button say Free this time, and not once it is spent"
+        }
+      ]
+    },
+    "PI-2": {
+      "increment": 1,
+      "state": "pending",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/freeTaste.spec.ts",
+          "title": "the looks are pictures to choose from on a phone, by touch and by keyboard, and the one chosen is what is drawn"
+        },
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/freeTaste.spec.ts",
+          "title": "the looks are pictures to choose from on a computer, by touch and by keyboard, and the one chosen is what is drawn"
+        }
+      ]
+    },
+    "PI-3": {
+      "increment": 1,
+      "state": "pending",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/freeTaste.spec.ts",
+          "title": "a locked look is marked, and pressing it opens the offer naming it and changes nothing"
+        }
+      ]
+    },
+    "PI-4": {
+      "increment": 1,
+      "state": "pending",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/freeTaste.spec.ts",
+          "title": "an Overhype made with the free Hy shows its maker the looks and outfits they have not used, whenever they open it"
+        },
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/freeTaste.spec.ts",
+          "title": "the row for a pet's Overhype shows pets' outfits"
+        }
+      ]
+    },
+    "PI-5": {
+      "increment": 1,
+      "state": "pending",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/freeTaste.spec.ts",
+          "title": "pressing one opens the offer naming it, and going Legendary leads back to that Overhype without the row"
+        }
+      ]
+    },
+    "PI-6": {
+      "increment": 1,
+      "state": "pending",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/freeTaste.spec.ts",
+          "title": "nobody else sees the row, nor the maker of an Overhype made with other Hy or on their own photo"
+        }
+      ]
+    },
+    "MNC-1": {
+      "increment": 1,
+      "state": "required",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/freeTaste.spec.ts",
+          "title": "two styled pictures asked for at once cannot both ride one free Hy"
+        }
+      ]
+    },
+    "MNC-2": {
+      "increment": 1,
+      "state": "pending",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/freeTaste.spec.ts",
+          "title": "with the row there Share is still the one orange button, whole and on screen, over a whole picture"
+        }
+      ]
+    },
+    "MNC-3": {
+      "increment": 1,
+      "state": "required",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/freeTaste.spec.ts",
+          "title": "outfits open folded behind a button of their own for a member without Legendary, the free Hy unspent or not"
+        }
+      ]
+    },
+    "MNC-4": {
+      "increment": 1,
+      "state": "required",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/freeTaste.spec.ts",
+          "title": "a chosen look survives leaving, one locked since stays shown and holds Make it, and its example still opens"
+        }
+      ]
+    }
+  }
+}

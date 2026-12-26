@@ -5,6 +5,7 @@
  * merged: each test maps to one plan item in .agents/acceptance/upgrade-return.json.
  */
 import { type Page } from "@playwright/test";
+import { lookIs, pickLook } from "./looksKit";
 import { expect, obligation, test } from "./fixture";
 import {
   FACT, OTHER_FACT, SOON, account, buy, confirmPhoto, goBack, hypiumOf, member, overhypesOf, newPhoto, offerSomeoneElse, onScreen, aiImagesOf,
@@ -89,7 +90,7 @@ test("a Legendary member's own Overhype keeps the photo, look, layout, Private a
   await uploadNew(page, "first.jpg");
   await expect(id(page, "ai-picture-photo-check")).toHaveText("", SOON);
   await uploadedAgain(page);
-  await id(page, "ai-picture-style").selectOption("anime");
+  await pickLook(page, "Anime");
   await id(page, "aspect-landscape").click();
   await id(page, "watermark-checkbox-input").uncheck();
   const photo = await chosenPhoto(page);
@@ -97,7 +98,7 @@ test("a Legendary member's own Overhype keeps the photo, look, layout, Private a
   await obligation("PI-6", async () => {
     await buy(page, "pack");
     await back(page, aiImagePage);
-    await expect(id(page, "ai-picture-style")).toHaveValue("anime", SOON);
+    await lookIs(page, "Anime");
     await expect(id(page, "aspect-landscape")).toHaveAttribute("aria-checked", "true");
     await expect(id(page, "watermark-checkbox-input")).not.toBeChecked();
     expect(await chosenPhoto(page)).toBe(photo);
