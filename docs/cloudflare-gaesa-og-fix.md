@@ -82,12 +82,7 @@ routes = [
 
 ### Deploy
 
-```bash
-pnpm worker:deploy
-```
-
-(Requires `CLOUDFLARE_API_TOKEN` with the "Edit Cloudflare Workers" scope —
-the same token the existing deploy flow uses.)
+The **Cloudflare production** workflow, task `worker`, which David approves.
 
 ---
 

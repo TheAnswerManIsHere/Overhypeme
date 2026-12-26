@@ -493,7 +493,7 @@ which gives a rich card only to a **public, live** AI Image and the generic
 not-found card, `no-store`, to everything else, the same whether private,
 deleted or missing. Its image is `/api/ai-images/:slug/image`, cookie-stripped
 and edge-cached by the worker like an Overhype's. Worker changes take effect at
-the next production publish and `pnpm worker:deploy` (David's), in that
+the next production publish and the Cloudflare production workflow (David's approval), in that
 order.
 
 **Scope is Overhype and AI Image permalinks only.** Neither the worker nor the shell route

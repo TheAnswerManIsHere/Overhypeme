@@ -18,7 +18,7 @@ const OVERHYPE_IMAGE_PATH_RE = /^\/api\/overhypes\/[^/]+\/image$/;
  * how Overhype pictures are drawn. With a five-minute edge lifetime this is rarely
  * needed: old entries expire on their own.
  *
- * This Worker deploys independently of the app (`pnpm worker:deploy`), and
+ * This Worker deploys independently of the app (the Cloudflare production workflow), and
  * the app deploys first (README): bumping this constant does nothing until
  * that deploy runs.
  */
