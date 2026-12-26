@@ -1,0 +1,16 @@
+# A trial for docs/plans/PLAN_SDLC.md, increment 1. It lives only on its own branch and is never merged.
+# Question: when a workflow starts Build with its own token, does the review gate's
+# `workflow_run` job still follow it?
+name: Release gate trial
+on:
+  push:
+    branches: [claude/release-gate-trial]
+permissions:
+  actions: write
+jobs:
+  start:
+    name: Start the complete runs on main with the workflow's own token
+    runs-on: ubuntu-latest
+    env: { GH_TOKEN: "${{ github.token }}" }
+    steps:
+      - run: for f in build acceptance rendering; do gh api -X POST "repos/$GITHUB_REPOSITORY/actions/workflows/$f.yml/dispatches" -f ref=main; done
