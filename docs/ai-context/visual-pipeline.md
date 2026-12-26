@@ -235,7 +235,7 @@ beside the eval run rather than inside it (plan
   increment 6; plan `PLAN_PHASE7_IMAGE_OFFERING.md` §6). Each look shows one
   site-wide sample in the member's "Stylize it" picker
   (`look_styles.preview_image_path`), and a small picture of it on the look
-  itself, made when it is asked for (`lib/lookSampleTile.ts`, Issue #2429):
+  itself, made when it is asked for (`artifacts/api-server/src/lib/lookSampleTile.ts`, Issue #2429):
   recorded as a `screen_copy` of the sample, and never the sample itself when
   that fails. It is made by running an evaluation with
   the Nano Banana family over the looks and the man, woman and pet scenarios,
