@@ -23,18 +23,39 @@ export const look = (page: Page, label: string): Locator => {
   return lookStep(page).getByRole("radio", { name });
 };
 
+/** What a member picks a look with, the first of it: the dropdown, or the first picture. */
+export const firstLook = (page: Page): Locator => dropdown(page).or(lookStep(page).getByRole("radio").first()).first();
+
 /** Whether the looks are still a dropdown, asked once they are there. */
 async function isDropdown(page: Page): Promise<boolean> {
-  await expect(dropdown(page).or(lookStep(page).getByRole("radio").first()).first()).toBeVisible(SOON);
+  await expect(firstLook(page)).toBeVisible(SOON);
   return (await dropdown(page).count()) > 0;
 }
-/** Every look on offer, in order: its words, whether it is the one chosen, and whether it is marked as coming with Legendary. */
-export async function looksOn(page: Page): Promise<Array<{ words: string; chosen: boolean; legendary: boolean }>> {
-  const read = await isDropdown(page)
-    ? await dropdown(page).locator("option").evaluateAll((all) => all.map((o) => ({ words: o.textContent ?? "", said: "", chosen: (o as HTMLOptionElement).selected })))
-    : await lookStep(page).getByRole("radio").evaluateAll((all) => all.map((r) => ({ words: r.textContent ?? "", said: r.getAttribute("aria-label") ?? "", chosen: r.getAttribute("aria-checked") === "true" })));
-  // Marked where it is seen or where it is said: neither can hide the other.
-  return read.map(({ words, said, chosen }) => ({ words: words.replace(/\s+/g, " ").trim(), chosen, legendary: /legendary/i.test(`${words} ${said}`) }));
+interface Look {
+  words: string;
+  chosen: boolean;
+  /** Marked as coming with Legendary where a member can see it: the word itself, or the mark drawn beside a word that is only spoken. */
+  shownLegendary: boolean;
+  /** Said to come with Legendary anywhere, seen or only spoken. */
+  saidLegendary: boolean;
+}
+/** Every look on offer, in order. */
+export async function looksOn(page: Page): Promise<Look[]> {
+  if (await isDropdown(page)) {
+    return dropdown(page).locator("option").evaluateAll((all) => all.map((o) => {
+      const words = (o.textContent ?? "").replace(/\s+/g, " ").trim();
+      return { words, chosen: (o as HTMLOptionElement).selected, shownLegendary: /legendary/i.test(words), saidLegendary: /legendary/i.test(words) };
+    }));
+  }
+  return lookStep(page).getByRole("radio").evaluateAll((all) => all.map((r) => {
+    const words = (r.textContent ?? "").replace(/\s+/g, " ").trim();
+    const saidLegendary = /legendary/i.test(`${words} ${r.getAttribute("aria-label") ?? ""}`);
+    // Words kept for a screen reader alone are a pixel across, so they are not seen.
+    const seen = (e: Element) => { const b = e.getBoundingClientRect(); return b.width >= 8 && b.height >= 8 && e.checkVisibility({ opacityProperty: true, visibilityProperty: true }); };
+    const theWord = [r, ...r.querySelectorAll("*")].some((e) => [...e.childNodes].some((n) => n.nodeType === Node.TEXT_NODE && /legendary/i.test(n.textContent ?? "")) && seen(e));
+    const theMark = [...r.querySelectorAll("svg")].some(seen);
+    return { words, chosen: r.getAttribute("aria-checked") === "true", shownLegendary: saidLegendary && (theWord || theMark), saidLegendary };
+  }));
 }
 /** This look is the one chosen, and the only one. */
 export async function lookIs(page: Page, label: string, what = `${label} is the look chosen`): Promise<void> {
@@ -46,7 +67,10 @@ export async function pickLook(page: Page, label: string): Promise<void> {
     await dropdown(page).selectOption(value!);
   } else await look(page, label).click();
 }
-/** How many looks come with Legendary for this member, now and settled. */
+/** How many looks come with Legendary for this member, now and settled: exactly these are marked where it is seen, and no other is said to. */
 export async function looksLocked(page: Page, n: number): Promise<void> {
-  await expect.poll(async () => (await looksOn(page)).filter((l) => l.legendary).length, { message: `${n} looks are marked as Legendary`, ...SOON }).toBe(n);
+  await expect.poll(async () => {
+    const all = await looksOn(page);
+    return { shown: all.filter((l) => l.shownLegendary).length, said: all.filter((l) => l.saidLegendary).length };
+  }, { message: `${n} looks are marked as Legendary`, ...SOON }).toEqual({ shown: n, said: n });
 }
