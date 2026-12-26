@@ -183,6 +183,7 @@ resource "aws_lambda_function" "operator" {
       RESTORE_CHECK          = var.restore_check
       RELEASE                = var.release_record.name
       MAX_COUNT              = var.max_count
+      ANSWERS                = aws_cloudwatch_log_group.operator.name
       QUERY                  = aws_lambda_function.query.function_name
     }
   }

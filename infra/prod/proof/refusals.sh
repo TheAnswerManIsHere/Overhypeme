@@ -52,6 +52,12 @@ apply)
   no "widen its own access" aws iam put-role-policy --role-name overhype-apply --policy-name proof --policy-document '{"Version":"2012-10-17","Statement":[{"Effect":"Deny","Action":"s3:CreateSession","Resource":"*"}]}'
   no "trust another sign-in" aws iam create-open-id-connect-provider --url https://example.com --client-id-list x
 
+  # The organization's rules must not get in the way of the backups themselves.
+  label=$(aws backup list-tags --query 'Tags."overhype-data"' --output text --resource-arn "$(aws backup list-backup-jobs \
+    --by-backup-vault-name $db --by-state COMPLETED --query 'BackupJobs[0].RecoveryPointArn' --output text)" 2>/dev/null)
+  if [ "$label" = disposable ]; then echo "allowed  a backup, completed and labelled, as it should be"
+  else echo "UNCLEAR  no completed, labelled backup yet"; allowed=1; fi
+
   point=$(aws rds describe-db-instances --db-instance-identifier $db --query 'DBInstances[0].AwsBackupRecoveryPointArn' --output text)
   if [ "$point" = None ]; then echo "UNCLEAR  shorten the backups: AWS Backup does not run them yet"; allowed=1; else
     for days in 0 1; do for when in --apply-immediately --no-apply-immediately; do for with in "" "--aws-backup-recovery-point-arn $point"; do

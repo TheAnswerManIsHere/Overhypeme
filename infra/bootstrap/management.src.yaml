@@ -170,7 +170,6 @@ Resources:
             Effect: Deny
             Action:
               - rds:RemoveTagsFromResource
-              - backup:TagResource
               - backup:UntagResource
               - backup:UpdateRegionSettings
               - kms:PutKeyPolicy
@@ -178,9 +177,9 @@ Resources:
               - kms:UntagResource
             Resource: "*"
             Condition: *notApply
-          - Sid: DatabaseChangedOnlyByApplyOrBackups
+          - Sid: DatabaseChangedAndBackupsLabelledOnlyByApplyOrBackups
             Effect: Deny
-            Action: rds:ModifyDBInstance
+            Action: [rds:ModifyDBInstance, backup:TagResource]
             Resource: "*"
             Condition:
               ArnNotLike:

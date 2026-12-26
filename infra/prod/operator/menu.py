@@ -1,10 +1,12 @@
 """The production operator: the only things Claude does in production without David.
 
-A request names one action from MENU. Anything else is refused. What an action finds goes
-to this function's private log, never into the reply: GitHub shows the reply in public.
+A request names one action from MENU. Anything else is refused. What an action finds goes to
+its own stream in the private log, named by the request. It is never replied, raised or
+printed: AWS returns all three to the caller on request, and the caller's output is public.
 """
 import json
 import os
+import time
 
 import boto3
 
@@ -96,13 +98,28 @@ MENU = {
 
 
 def handler(event, context):
-    request = dict(event)
+    reply = {"ok": False, "recorded": False, "id": context.aws_request_id}
+    log = {"logGroupName": os.environ["ANSWERS"], "logStreamName": f"answer/{context.aws_request_id}"}
+    logs = boto3.client("logs")
     try:
+        logs.create_log_stream(**log)  # first, so nothing is done without a place for its answer
+    except Exception:
+        return reply
+    try:
+        request = dict(event)
         action = MENU.get(request.pop("action", None))
         if not action:
             raise Refused(f"Not on the menu. It offers: {', '.join(MENU)}.")
-        ok, result = True, action(**request)
-    except Exception as error:  # every failure is a private answer, and the public reply says only "failed"
-        ok, result = False, f"{type(error).__name__}: {error}"
-    print(json.dumps({"request": event, "ok": ok, "result": result}, default=str))
-    return {"ok": ok, "id": context.aws_request_id}
+        result = action(**request)
+        reply["ok"] = True
+    except Exception as error:
+        result = f"{type(error).__name__}: {error}"
+    try:
+        answer = json.dumps({"request": event, "ok": reply["ok"], "result": result}, default=str)
+        if len(answer) > 1_000_000:  # AWS stores at most 1 MiB in one entry
+            answer = "[cut to the first million characters] " + answer[:1_000_000]
+        logs.put_log_events(**log, logEvents=[{"timestamp": int(time.time() * 1000), "message": answer}])
+        reply["recorded"] = True
+    except Exception:
+        pass  # the reply says the answer was not recorded
+    return reply

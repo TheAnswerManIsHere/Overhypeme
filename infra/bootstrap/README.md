@@ -29,7 +29,7 @@ reviewer, `main` as the only branch, administrator bypass off.
 | buckets `overhype-disposable-*` | the same, by name, because a bucket cannot be renamed |
 | buckets `overhype-tfstate-*` | Terraform's state |
 | role `overhype-operator` | the production operator; besides `overhype-apply`, the only one that may label a database or remove one labelled `disposable`, which its own permissions narrow to its scratch copy |
-| role `overhype-backup` | the role AWS Backup runs as; the only one besides `overhype-apply` that may change a database |
+| role `overhype-backup` | the role AWS Backup runs as; the only one besides `overhype-apply` that may change a database or label a backup. Snapshot-style backups would also need it to label a database snapshot, which it may not |
 
 ## The read-only key
 
@@ -78,9 +78,9 @@ call the function and do nothing else.
 | `diagnose` | runs one query, signed in as a login that reads the diagnostic views and nothing else |
 | `restore-start`, `restore-check`, `restore-remove` | restores the latest backup into a scratch database, counts what is in it, removes it |
 
-The query's text is public and its answer is not: answers go to the function's log, which
-the everyday key can read. So a diagnostic view never shows a credential. Changing the
-function, its limits or the views takes the same workflow's `apply`, which David approves.
+The query's text is public and its answer is not. Each answer goes to the log group
+`/aws/lambda/overhype-operator`, stream `answer/<request>`, which the everyday key can
+read. So a diagnostic view never shows a credential. Changing the function, its limits or the views takes the same workflow's `apply`, which David approves.
 
 ## The alarm
 
