@@ -1,0 +1,255 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: >-
+  Overhype.me setup link, opened once by David in the AWS management account
+  (docs/plans/PLAN_AWS_HOSTING.md, Bootstrap). Creates the production account, the rules no
+  role there can break, and the budget alerts. No workload and no Claude identity lives here.
+Metadata:
+  AWSToolsMetrics:
+    AWSAgentToolkit: aws-cloudformation@3
+  AWS::CloudFormation::Interface:
+    ParameterLabels:
+      ProductionEmail: { default: Email address for the new production account (not used by any AWS account yet) }
+      AlertEmail: { default: Email address for spending alerts }
+      MonthlyBudget: { default: Monthly budget in US dollars }
+Parameters:
+  ProductionEmail:
+    Type: String
+    AllowedPattern: "[^@ ]+@[^@ ]+[.][^@ ]+"
+  AlertEmail:
+    Type: String
+    AllowedPattern: "[^@ ]+@[^@ ]+[.][^@ ]+"
+  MonthlyBudget:
+    Type: Number
+    Default: 200
+    MinValue: 1
+Resources:
+  Budget:
+    Type: AWS::Budgets::Budget
+    Properties:
+      Budget:
+        BudgetName: overhype-monthly
+        BudgetType: COST
+        TimeUnit: MONTHLY
+        BudgetLimit: { Amount: !Ref MonthlyBudget, Unit: USD }
+        CostTypes: { IncludeCredit: false, IncludeRefund: false }
+      NotificationsWithSubscribers:
+        - Notification: { NotificationType: ACTUAL, ComparisonOperator: GREATER_THAN, Threshold: 50 }
+          Subscribers: [{ SubscriptionType: EMAIL, Address: !Ref AlertEmail }]
+        - Notification: { NotificationType: ACTUAL, ComparisonOperator: GREATER_THAN, Threshold: 80 }
+          Subscribers: [{ SubscriptionType: EMAIL, Address: !Ref AlertEmail }]
+        - Notification: { NotificationType: ACTUAL, ComparisonOperator: GREATER_THAN, Threshold: 100 }
+          Subscribers: [{ SubscriptionType: EMAIL, Address: !Ref AlertEmail }]
+        - Notification: { NotificationType: FORECASTED, ComparisonOperator: GREATER_THAN, Threshold: 100 }
+          Subscribers: [{ SubscriptionType: EMAIL, Address: !Ref AlertEmail }]
+  Production:
+    Type: AWS::Organizations::Account
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      AccountName: overhype-prod
+      Email: !Ref ProductionEmail
+      RoleName: OrganizationAccountAccessRole
+  ProductionRules:
+    Type: AWS::Organizations::Policy
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: No credential Claude holds may delete production's data, stop its audit trail or widen its own access.
+        must: Deny even the approved apply role the data deletions, except on resources labelled disposable when created.
+    Properties:
+      Name: overhype-production-rules
+      Type: SERVICE_CONTROL_POLICY
+      TargetIds: [!Ref Production]
+      Content:
+        Version: "2012-10-17"
+        Statement:
+          - Sid: DataIsNeverDeleted
+            Effect: Deny
+            Action: &data
+              - rds:DeleteDBInstance
+              - rds:DeleteDBCluster
+              - rds:DeleteDBSnapshot
+              - rds:DeleteDBClusterSnapshot
+              - rds:DeleteDBInstanceAutomatedBackup
+              - rds:DeleteDBClusterAutomatedBackup
+              - backup:DeleteBackupVault
+              - backup:DeleteBackupVaultAccessPolicy
+              - backup:DeleteBackupVaultLockConfiguration
+              - backup:DeleteRecoveryPoint
+              - backup:DisassociateRecoveryPoint
+              - backup:UpdateRecoveryPointLifecycle
+              - backup:UpdateBackupPlan
+              - backup:DeleteBackupPlan
+              - backup:DeleteBackupSelection
+              - rds:ModifyDBCluster
+              - kms:DisableKey
+              - kms:ScheduleKeyDeletion
+            Resource: "*"
+            Condition: { StringNotEquals: { "aws:ResourceTag/overhype-data": disposable } }
+          - Sid: DisposablesOnlyByApply
+            Effect: Deny
+            Action: *data
+            Resource: "*"
+            Condition: &notApply
+              ArnNotLike: { "aws:PrincipalArn": !Sub "arn:${AWS::Partition}:iam::*:role/overhype-apply" }
+          - Sid: DataIsLabelledWhenCreated
+            Effect: Deny
+            Action: [rds:CreateDBInstance, rds:CreateDBCluster, backup:CreateBackupVault, backup:CreateBackupPlan, kms:CreateKey]
+            Resource: "*"
+            Condition: { StringNotEquals: { "aws:RequestTag/overhype-data": [production, disposable] } }
+          - Sid: ProductionLabelIsPermanent
+            Effect: Deny
+            Action:
+              - rds:AddTagsToResource
+              - rds:RemoveTagsFromResource
+              - backup:TagResource
+              - backup:UntagResource
+              - kms:TagResource
+              - kms:UntagResource
+            Resource: "*"
+            Condition:
+              StringEquals: { "aws:ResourceTag/overhype-data": production }
+              StringNotEquals: { "aws:RequestTag/overhype-data": production }
+              ForAnyValue:StringEquals: { "aws:TagKeys": [overhype-data] }
+          - Sid: BucketsAreNeverDeletedOrExpired
+            Effect: Deny
+            Action: [s3:DeleteBucket, s3:PutLifecycleConfiguration]
+            NotResource: !Sub "arn:${AWS::Partition}:s3:::overhype-disposable-*"
+          - Sid: DisposableBucketsOnlyByApply
+            Effect: Deny
+            Action: [s3:DeleteBucket, s3:PutLifecycleConfiguration]
+            Resource: !Sub "arn:${AWS::Partition}:s3:::overhype-disposable-*"
+            Condition: *notApply
+          - Sid: StoredFilesDeletedOnlyByTheApp
+            Effect: Deny
+            Action: [s3:DeleteObject, s3:DeleteObjectVersion]
+            NotResource:
+              - !Sub "arn:${AWS::Partition}:s3:::overhype-disposable-*"
+              - !Sub "arn:${AWS::Partition}:s3:::overhype-tfstate-*"
+            Condition:
+              ArnNotLike: { "aws:PrincipalArn": !Sub "arn:${AWS::Partition}:iam::*:role/overhype-app-*" }
+          - Sid: OtherFilesDeletedOnlyByApplyOrTheApp
+            Effect: Deny
+            Action: [s3:DeleteObject, s3:DeleteObjectVersion]
+            Resource: "*"
+            Condition:
+              ArnNotLike:
+                aws:PrincipalArn:
+                  - !Sub "arn:${AWS::Partition}:iam::*:role/overhype-apply"
+                  - !Sub "arn:${AWS::Partition}:iam::*:role/overhype-app-*"
+          - Sid: AccountStaysUnderTheseRules
+            Effect: Deny
+            Action: [organizations:LeaveOrganization, account:CloseAccount]
+            Resource: "*"
+          - Sid: AuditTrailNeverStops
+            Effect: Deny
+            Action:
+              - cloudtrail:DeleteTrail
+              - cloudtrail:StopLogging
+              - cloudtrail:PutEventSelectors
+              - cloudtrail:UpdateTrail
+            Resource: "*"
+          - Sid: DataSettingsOnlyByApply
+            Effect: Deny
+            Action:
+              - rds:AddTagsToResource
+              - rds:RemoveTagsFromResource
+              - backup:TagResource
+              - backup:UntagResource
+              - backup:UpdateRegionSettings
+              - kms:PutKeyPolicy
+              - kms:TagResource
+              - kms:UntagResource
+            Resource: "*"
+            Condition: *notApply
+          - Sid: DatabaseChangedOnlyByApplyOrBackups
+            Effect: Deny
+            Action: rds:ModifyDBInstance
+            Resource: "*"
+            Condition:
+              ArnNotLike:
+                aws:PrincipalArn:
+                  - !Sub "arn:${AWS::Partition}:iam::*:role/overhype-apply"
+                  - !Sub "arn:${AWS::Partition}:iam::*:role/overhype-backup"
+          - Sid: BucketSettingsOnlyByApplyOrOwner
+            Effect: Deny
+            Action: [s3:PutBucketPolicy, s3:DeleteBucketPolicy, s3:PutBucketVersioning]
+            Resource: "*"
+            Condition: &notApplyOrOwner
+              ArnNotLike:
+                aws:PrincipalArn:
+                  - !Sub "arn:${AWS::Partition}:iam::*:role/overhype-apply"
+                  - !Sub "arn:${AWS::Partition}:iam::*:role/OrganizationAccountAccessRole"
+          - Sid: AccessOnlyByApplyOrOwner
+            Effect: Deny
+            Action:
+              - iam:Add*
+              - iam:Attach*
+              - iam:Create*
+              - iam:Delete*
+              - iam:Detach*
+              - iam:Put*
+              - iam:Remove*
+              - iam:Set*
+              - iam:Update*
+              - iam:Upload*
+            Resource: "*"
+            Condition: *notApplyOrOwner
+          - Sid: ApplyCannotChangeItsOwnTrust
+            Effect: Deny
+            Action:
+              - iam:DeleteRole
+              - iam:UpdateAssumeRolePolicy
+              - iam:AttachRolePolicy
+              - iam:DetachRolePolicy
+              - iam:PutRolePolicy
+              - iam:DeleteRolePolicy
+              - iam:PutRolePermissionsBoundary
+              - iam:CreateOpenIDConnectProvider
+              - iam:DeleteOpenIDConnectProvider
+              - iam:AddClientIDToOpenIDConnectProvider
+              - iam:RemoveClientIDFromOpenIDConnectProvider
+              - iam:UpdateOpenIDConnectProviderThumbprint
+            Resource:
+              - !Sub "arn:${AWS::Partition}:iam::*:role/overhype-apply"
+              - !Sub "arn:${AWS::Partition}:iam::*:role/OrganizationAccountAccessRole"
+              - !Sub "arn:${AWS::Partition}:iam::*:oidc-provider/*"
+            Condition:
+              ArnNotLike: { "aws:PrincipalArn": !Sub "arn:${AWS::Partition}:iam::*:role/OrganizationAccountAccessRole" }
+  SetupRole:
+    Type: AWS::IAM::Role
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: Lets CloudFormation itself place prod.yaml in the new account. Nothing else can use it.
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal: { Service: cloudformation.amazonaws.com }
+            Action: sts:AssumeRole
+            Condition: { StringEquals: { "aws:SourceAccount": !Ref "AWS::AccountId" } }
+      Policies:
+        - PolicyName: production-account-only
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action: sts:AssumeRole
+                Resource: !Sub "arn:${AWS::Partition}:iam::${Production}:role/OrganizationAccountAccessRole"
+  ProductionAccess:
+    Type: AWS::CloudFormation::StackSet
+    DependsOn: ProductionRules
+    Properties:
+      StackSetName: overhype-prod-bootstrap
+      PermissionModel: SELF_MANAGED
+      AdministrationRoleARN: !GetAtt SetupRole.Arn
+      ExecutionRoleName: OrganizationAccountAccessRole
+      Capabilities: [CAPABILITY_NAMED_IAM]
+      Parameters: [{ ParameterKey: Repository, ParameterValue: TheAnswerManIsHere/Overhypeme }]
+      StackInstancesGroup:
+        - DeploymentTargets: { Accounts: [!Ref Production] }
+          Regions: [us-east-2]
+      TemplateBody: "@@prod.yaml@@"
+Outputs:
+  ProductionAccountId:
+    Value: !Ref Production

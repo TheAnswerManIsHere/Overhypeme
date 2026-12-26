@@ -174,9 +174,8 @@ pnpm --filter @workspace/overhype-me run generate:help    # rebuild
 pnpm --filter @workspace/overhype-me run check:help-content   # what CI runs
 ```
 
-It has to run in that job specifically: `docs/**` is classified as inert, so a
-chapter-only PR skips the test suites entirely — a gate living there could
-never fire on the change that invalidates the artifact.
+It has to run in that job specifically: a pull request runs no test suite, so a
+gate living in one could not fire on the change that invalidates the artifact.
 
 **2. Generation *fails* rather than degrading quietly**, and several of its
 gates are about things the manual already asked authors to keep consistent but

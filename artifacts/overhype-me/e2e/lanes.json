@@ -65,6 +65,10 @@
       "runs": "build.yml, E2E Smoke (acceptance-celebration-1 and -2), split test by test: the purchase tests' server (5181/8091), two workers on each runner, because every frame is drawn on the CPU; its reports join the acceptance job's in the acceptance-results artifact",
       "ci": true
     },
+    "acceptance-hosting": {
+      "runs": "build.yml, E2E Smoke (acceptance-hosting): no stack; each test starts the app's own container image in its roles, on a database of its own (Issue #2386); its report joins the acceptance job's in the acceptance-results artifact",
+      "ci": true
+    },
     "storage": {
       "runs": "build.yml, E2E Smoke (screens-pages): the acceptance launcher's serve mode (5180/8090), whose photos go to a local directory (docs/tests/TESTING.md, the storage double)",
       "ci": true
@@ -105,6 +109,38 @@
       "jobs": [
         "acceptance-spend"
       ]
+    },
+    "acceptance/awsHosting.spec.ts": {
+      "lane": "serial",
+      "reason": "starts several containers of its own, so one test at a time has the runner's processors",
+      "jobs": [
+        "acceptance-hosting"
+      ],
+      "browserBecause": "a visitor's whole journey through the image that ships, across its separate containers"
+    },
+    "acceptance/awsHostingController.spec.ts": {
+      "lane": "serial",
+      "reason": "starts several containers of its own, so one test at a time has the runner's processors",
+      "jobs": [
+        "acceptance-hosting"
+      ],
+      "browserBecause": "the site the controller makes is judged by a visitor's journey through it"
+    },
+    "acceptance/awsHostingRecord.spec.ts": {
+      "lane": "serial",
+      "reason": "reads the repository's files and nothing else, in the hosting job beside the rest of its plan",
+      "jobs": [
+        "acceptance-hosting"
+      ],
+      "browserBecause": "reads files and opens no page: it is here because the acceptance lock takes its evidence from this job"
+    },
+    "acceptance/awsHostingStorage.spec.ts": {
+      "lane": "serial",
+      "reason": "starts several containers of its own, so one test at a time has the runner's processors",
+      "jobs": [
+        "acceptance-hosting"
+      ],
+      "browserBecause": "a member adds, shows, hides and deletes pictures kept on a real S3 server, from the pages themselves"
     },
     "acceptance/canary.spec.ts": {
       "lane": "parallel",

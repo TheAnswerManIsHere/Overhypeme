@@ -800,18 +800,28 @@ outright (`docs/ai-context/decisions.md`).
 
 ## CI gate + parity contract
 
-`.github/workflows/build.yml` defines these jobs, which run on every PR to
-`main`:
+**What runs when** (David, 2026-12-25; `decisions.md`). Before launch `main`
+feeds only the dev site, so a pull request waits for what cannot be fixed
+afterwards and nothing else:
 
-- **`Classify changed paths`** — decides whether the heavy suites below can be
-  skipped for a docs-only PR. A document a suite reads is not docs-only
-  (`READ_BY_SUITES`, `scripts/classify-ci-paths.mjs`). Every failure path falls
-  back to running everything, and only an explicit `run-heavy=false` skips. A push to `main` skips the path classification; it skips `Test`,
-  `Frontend Test` and the browser shards only when the merged PR's last full
-  green run tested exactly the tree now on `main` (the `Record tested tree`
-  job's `verified-tree` artifact), no `main is red` issue is open, and every
-  lookup succeeded, and otherwise runs everything (`scripts/ci-reuse.mjs`;
-  Issue #1971, David's Q5, 2026-12-17).
+| | Runs |
+|---|---|
+| A pull request | `Build`, and `Test` when `lib/db/` changes |
+| A push to `main` | `Build` |
+| `main` nightly, and on request | every suite |
+| Before a release | every suite green on the exact commit, `Acceptance` included ([`deploy-and-rollback.md`](../engineering/deploy-and-rollback.md)) |
+
+The builder runs the tests of what they changed, locally, before opening the
+pull request, a feature increment's own locked tests included. To run every
+suite on a branch: `gh api -X POST
+repos/{owner}/{repo}/actions/workflows/build.yml/dispatches -f ref=<branch>`.
+
+`.github/workflows/build.yml` defines these jobs. One that is not owed is
+skipped and reports success:
+
+- **`Classify changed paths`** — answers whether this run owes the database
+  tests (`scripts/classify-ci-paths.mjs`) or every suite. If it fails outright,
+  everything runs.
 - **`Build`** — install, validate migration snapshots, the repo-health guards
   (docs accuracy, codegen drift, manual tuning language, UAT format,
   project-sync label mapping, CI-classifier logic, and the review gate's and
@@ -845,7 +855,7 @@ outright (`docs/ai-context/decisions.md`).
   `testing/acceptance/spendControls.ts`), whose JSON reports
   are the `acceptance-results` artifact the review gate reads; the Shell,
   KITT #370, and `overlay-declarations.md`, *Acceptance lock*). They run as
-  seventeen parallel shards (`E2E Smoke (<shard>)`, the
+  eighteen parallel shards (`E2E Smoke (<shard>)`, the
   `e2e-shard` job; the described screens are two of them, `screens-pages`
   and `screens-member`, since 2026-12-13, and the Facts page's real-time
   gesture checks a third, `facts-phone`, alone on its runner since CI Phase 2a;
@@ -856,7 +866,8 @@ outright (`docs/ai-context/decisions.md`).
   another they set every Build's length, Issue #1971, and the purchase
   celebration's two more, `acceptance-celebration-1` and `-2`, on the purchase
   tests' server (#2186), and the main buttons' one, `acceptance-buttons`
-  (#2286)),
+  (#2286), and the move to AWS's one, `acceptance-hosting`, which starts the
+  app's own container image (#2386)),
   each on its own runner with its own stack and database;
   the `E2E Smoke` job is the one check that stands for all of them (#730).
 
@@ -888,19 +899,15 @@ outright (`docs/ai-context/decisions.md`).
   artifact, and a table in the run's summary. WebKit here is an engine check
   on Linux, not Safari on a real iPhone or Mac.
 
-- **`Main health`** — on a push to `main` only (Issue #1857). When `Build`,
-  `Test`, `Frontend Test` or `E2E Smoke` failed, it opens the one issue
-  titled `main is red` (label `main-red`, assigned to the repository's owner,
-  which is how GitHub notifies him) or comments on it when it is already
-  open; when all four pass on the newest commit it closes the issue. `Test`
-  and `Frontend Test` skipped because the push reused the merged PR's run
-  count as passed, with that run named as the evidence, and never close the
-  issue: only a full run does. The
-  decision is `scripts/main-health.mjs`. An open `main is red` issue is read
-  before a merge: a failure it names is fixed or shown to be a flake first.
+- **`Main health`** — on every run on `main` (Issue #1857;
+  `scripts/main-health.mjs`). It keeps two issues. **`main is red`** (label
+  `main-red`): `Build` failed, which stops every session, so it is assigned to
+  the repository's owner, which notifies him, and is fixed before anything else
+  merges. **`The next release waits`** (label `release-red`): a suite failed in
+  a complete run; it is assigned to nobody, links everything merged since the
+  last complete run that passed, and holds the next release and no merge. Each
+  closes when what it reports passes on the newest commit.
 
-The classified jobs are gated by the classifier and report success when
-skipped.
 
 For frontend, package/workspace-script, Vite/build-config, or build-time
 environment-variable changes, reproduce the Build gate locally/sandbox-side with
@@ -965,8 +972,8 @@ valid command passed).
 
 ## Not yet in the CI gate (fast-follow)
 
-- **`lib/redact`** — not covered by any CI job. Run it by hand
-  (`pnpm --filter @workspace/redact test`) when touching that package.
+- **`lib/redact`** — runs in the `Test` job. By hand:
+  `pnpm --filter @workspace/redact test`.
 
 Frontend vitest and the `lib/db` migration tests used to be listed here; both
 are now gated (the `Frontend Test` job and the `Test` job's `@workspace/db`

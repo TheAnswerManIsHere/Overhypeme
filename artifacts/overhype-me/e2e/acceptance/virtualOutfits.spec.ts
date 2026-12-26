@@ -161,7 +161,12 @@ test("a standard member can look at every outfit, and pressing one opens the off
   const { page, email } = await onAPhone(browser, "standard", { hypium: 1 });
   await withAPhoto(page);
   await obligation("PI-4", async () => {
-    await expect(row(page)).toContainText(/legendary/i, SOON);
+    // Not Legendary (David, 2026-12-25): the default is a choice of its own, and a separate button opens the outfits.
+    await expect(row(page)).toContainText(/legendary outfits/i, SOON);
+    await expect(row(page)).not.toContainText(DEFAULT);
+    await expect(row(page)).toHaveAttribute("aria-expanded", "false");
+    await expect(choice(page, DEFAULT)).toBeVisible();
+    await expect(choice(page, DEFAULT)).toBeChecked();
     await row(page).click();
     await expect(step(page)).toContainText(/outfits come with legendary/i);
     await expect.poll(() => outfitsShown(page).count(), SOON).toBeGreaterThanOrEqual(44);
@@ -179,7 +184,8 @@ test("a standard member can look at every outfit, and pressing one opens the off
 
     await expect(choice(page, DEFAULT)).toBeChecked();
     await row(page).click();
-    await expect(row(page)).toContainText(DEFAULT);
+    await expect(outfitsShown(page)).toHaveCount(0);
+    await expect(choice(page, DEFAULT)).toBeChecked();
     await expect(draw(page), "a picture without one can still be made").toBeEnabled();
     expect(hypiumOf(email)).toBe(1);
     expect(aiImagesOf(email)).toBe(0);
@@ -267,8 +273,17 @@ test("a member's one free picture may wear any outfit, the step says so, and the
   giveHypium(email, 1);
   await withAPhoto(page);
   await obligation("PI-6", async () => {
+    // Not Legendary either, so the outfits have their own button here too, and what is worn shows on it.
+    await expect(row(page)).toContainText(/legendary outfits/i, SOON);
+    await expect(row(page)).not.toContainText(DEFAULT);
     await unfold(page);
     await expect(step(page)).toContainText(/your free ai image can wear any outfit/i);
+    await wear(page, TACO);
+    await expect(choice(page, DEFAULT)).not.toBeChecked();
+    await choice(page, DEFAULT).click();
+    await expect(choice(page, DEFAULT)).toBeChecked();
+    await expect(row(page)).not.toContainText(TACO);
+    await unfold(page);
     await choice(page, TACO).click();
     await unfold(page);
     await expect(choice(page, TACO)).toBeChecked();

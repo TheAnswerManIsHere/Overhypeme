@@ -170,7 +170,7 @@ produced.
   `PORT=5180 BASE_PATH=/ API_PROXY_TARGET=http://localhost:8090 pnpm exec vite --port 5180`.
   Then the capture set, into a fresh directory:
   `E2E_BASE_URL=http://localhost:5180 UAT_CAPTURE_DIR=<fresh dir> pnpm --filter @workspace/overhype-me run e2e:capture`.
-  CI's E2E Smoke job runs the same set on every PR, which proves each shot
+  CI's complete run (nightly, and before a release) produces the same set, which proves each shot
   can still be produced; the reading is Claude's at run time.
 - **Real-render capture** (a real AI render; on the Repl only, never in CI),
   from `artifacts/api-server`, through the connector as an ops run:
@@ -218,7 +218,7 @@ section from the base branch.
 - Acceptance fixture: `artifacts/overhype-me/e2e/acceptance/fixture.ts`
 - Evidence workflow: `Build`
 - Evidence artifact: `acceptance-results`
-- Lock drift: disjoint
+- Evidence due: release
 - Execution paths: `.github/workflows/build.yml`, `scripts/classify-ci-paths.mjs`, `scripts/acceptance-lock.mjs`, `artifacts/overhype-me/e2e/lanes.json`, `artifacts/overhype-me/e2e/lanes.mjs`, `artifacts/overhype-me/e2e/run-job.mjs`, `artifacts/overhype-me/playwright.config.ts`
 
 How it runs here:
@@ -240,14 +240,16 @@ How it runs here:
   `acceptance-celebration` (the purchase job's server again, for the purchase
   celebration's tests, which draw every WebGL frame on the CPU),
   `acceptance-buttons` (the production-mode stack on a runner of its own, for
-  the main buttons' tests, which open each page at up to seven screen sizes) or
+  the main buttons' tests, which open each page at up to seven screen sizes),
+  `acceptance-hosting` (no stack: each test starts the app's own container image
+  in its roles, with Docker, on a database of its own; Issue #2386) or
   `acceptance-auth` (the production-mode stack, whose captured mail gives a
   spec the real emailed links, and whose database is `E2E_DATABASE_URL`, so a
   spec can make a real sign-in old), and import `test` and `obligation` from the
   fixture. The drawing show's job runs on three shards of its
   own (`acceptance-drawing-show-1` to `-3`), and two each run the spending job
   (`acceptance-spend-1` and `-2`), the purchase job (`acceptance-purchase-1`
-  and `-2`) and the celebration job (`acceptance-celebration-1` and `-2`), each half with its own server and database; the main buttons' job has one; `acceptance` and
+  and `-2`) and the celebration job (`acceptance-celebration-1` and `-2`), each half with its own server and database; the main buttons' job and the hosting job have one each; `acceptance` and
   `acceptance-auth` run in the acceptance shard. All report into the one
   artifact, each test once. The production-mode stack keeps its real limits: ten sign-ups
   an hour from one address, nine of them used by the email-change specs, so a
@@ -265,18 +267,13 @@ How it runs here:
 - **The canary** (`e2e/acceptance/canary.spec.ts`) is permanent. It keeps
   the job non-empty, and carries the lock hash, while no feature has a
   manifest. It maps to no plan item.
-- **The job runs whenever the gate can owe evidence.** Every product path,
-  every execution path and `.agents/acceptance/**` is heavy in
-  `scripts/classify-ci-paths.mjs`. A PR the classifier calls docs-only
-  touches none of them, so the gate asks it for no evidence.
-- **`Lock drift: disjoint` is safe here because every push to `main` runs every
-  locked test**, unless the merged PR's own full run already tested that exact
-  tree (`scripts/ci-reuse.mjs`); a docs-only PR never counts as one. So an
-  unrelated changed locked test that a PR did not run is run right after the
-  merge (David, Q5, 2026-12-23), and an unmet one opens the issue labelled
-  `acceptance-lock: default branch`. That issue is separate from `main is red`,
-  which closes on green jobs. A change that lets a push to `main` skip the
-  acceptance jobs for any other reason must take this line out first.
+- **`Evidence due: release`** (David, 2026-12-25): a pull request owes no
+  locked-test results. The builder runs the increment's own tests before
+  opening it. Every locked test runs on `main` nightly and on request, and no
+  release goes out without all of them green on its exact commit
+  ([`deploy-and-rollback.md`](../engineering/deploy-and-rollback.md), step 4).
+  A failure opens the issue labelled `acceptance-lock: default branch`, which
+  holds the next release and no merge. Revisited before Seed.
 
 ## Adding a further declaration
 
