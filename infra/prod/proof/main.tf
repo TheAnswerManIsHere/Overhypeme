@@ -268,6 +268,11 @@ resource "aws_oam_link" "logs" {
   label_template  = "production"
   resource_types  = ["AWS::Logs::LogGroup", "AWS::CloudWatch::Metric"]
   sink_identifier = var.log_sink
+  link_configuration {
+    log_group_configuration {
+      filter = "LogGroupName = '/aws/lambda/overhype-operator' OR LogGroupName LIKE '/overhype-disposable/%'"
+    }
+  }
 }
 
 # What the workflow needs to run the migrate task.

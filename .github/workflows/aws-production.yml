@@ -50,7 +50,7 @@ jobs:
       - name: Apply
         if: inputs.task == 'apply'
         env:
-          TF_VAR_log_sink: arn:aws:oam:us-east-2:${{ secrets.AWS_NONPROD_ACCOUNT }}:sink/${{ vars.AWS_LOG_SINK }}
+          TF_VAR_log_sink: arn:aws:oam:us-east-2:${{ secrets.AWS_NONPROD_ACCOUNT }}:sink/7dec98e7-e1ac-4697-a7e6-c7da0819a9f2
         run: |
           terraform apply -input=false -auto-approve
           ./migrate.sh

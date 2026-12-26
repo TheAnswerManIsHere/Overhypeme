@@ -28,6 +28,7 @@ reviewer, `main` as the only branch, administrator bypass off.
 | tag `overhype-data` = `production` or `disposable` | required when a database, backup vault, backup plan or key is created; `production` can never be changed, and only `overhype-apply` removes what is `disposable` |
 | buckets `overhype-disposable-*` | the same, by name, because a bucket cannot be renamed |
 | buckets `overhype-tfstate-*` | Terraform's state |
+| role `overhype-operator` | the production operator; besides `overhype-apply`, the only one that may label a database or remove one labelled `disposable`, which its own permissions narrow to its scratch copy |
 | role `overhype-backup` | the role AWS Backup runs as; the only one besides `overhype-apply` that may change a database |
 
 ## The read-only key
@@ -35,8 +36,9 @@ reviewer, `main` as the only branch, administrator bypass off.
 Claude's sessions read AWS as `overhype-reader`: status, metrics and logs, and
 nothing that holds a credential. The network proxy of the Claude environment holds the
 key and signs each request, so no session sees it. The proxy sends one key per
-AWS address, so one key in one account has to serve; production's logs are to be
-shared into the testing account rather than read with a second key.
+AWS address, so one key in one account has to serve. Production shows chosen logs and
+metrics to the testing account (`ProductionLogs` in `nonprod.yaml`), where that key
+reads them; nothing is copied. Which logs is set in production, by the approved apply.
 
 David makes the key in the AWS console, on that user, and pastes it into the
 Claude environment as a network secret of type AWS SigV4. To rotate it: make a second
@@ -61,6 +63,24 @@ script -qec "session-manager-plugin '$ticket' us-east-2 StartSession" /dev/null
 
 The [session plugin](https://docs.aws.amazon.com/systems-manager/latest/userguide/session-manager-working-with-install-plugin.html)
 is Amazon's. A ticket works once. Production has no such route.
+
+## The production operator
+
+What Claude does in production without David: `infra/prod/operator`, one function with a
+fixed menu, asked through the `AWS production account` workflow. That workflow's role can
+call the function and do nothing else.
+
+| Task | What it does |
+|---|---|
+| `restart` | starts fresh copies of the running release, then stops the old ones |
+| `resize` | sets how many copies run, from one to a limit |
+| `rollback` | runs the earlier release that the last approved release named as safe, or refuses |
+| `diagnose` | runs one query, signed in as a login that reads the diagnostic views and nothing else |
+| `restore-start`, `restore-check`, `restore-remove` | restores the latest backup into a scratch database, counts what is in it, removes it |
+
+The query's text is public and its answer is not: answers go to the function's log, which
+the everyday key can read. So a diagnostic view never shows a credential. Changing the
+function, its limits or the views takes the same workflow's `apply`, which David approves.
 
 ## The alarm
 
