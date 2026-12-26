@@ -17,8 +17,8 @@ it shows that AWS and the infrastructure work, and settles no line.
 | 5. Restore | a deleted row came back in a new instance, in 579 seconds | no |
 | 6. Forbidden operations | see below | no |
 | 7. Repeat a day later, and after key rotation | not tried | no |
-| 8. Planted alarm | with the app stopped, a phone alert arrived and a session started carrying the alarm's text, 8 minutes later; the alarm has since been made faster | no |
-| 9. R2 lock | not tried | no |
+| 8. Planted alarm | with the app stopped, a phone alert arrived and a session started carrying the alarm's text, 8 minutes later; with the faster alarm, 4 minutes | no |
+| 9. R2 lock | waits for the Cloudflare lockdown, after cutover | no |
 
 **Rehearsed 2026-12-25 in the testing account**, with the production-shaped
 resources, the production operator and the role Claude's workflow asks it as. The
@@ -38,8 +38,12 @@ restored, counted and removed, ready within 7 minutes. The approved role's half 
 
 Line 6 so far: from the testing account, entering the management account or
 production (its approved role, its owner role, its state bucket) is refused. So
-is reading GitHub's environments and secrets from a session. Changing them was not
-tried.
+is reading GitHub's environments and secrets from a session. On 2026-12-26 a session was also
+refused changing the approval's rules, deleting an environment, approving a run and
+changing what protects `main`. With the read-only Cloudflare key, every Cloudflare attempt was
+refused too. That key goes into use after cutover
+([David, 2026-12-26](../ai-context/decisions.md#2026-12-26--claude-keeps-full-cloudflare-access-until-aws-is-live-and-working-issue-2386-q9)),
+so the Cloudflare part of this line is settled then.
 
 ## Learned on the way
 
