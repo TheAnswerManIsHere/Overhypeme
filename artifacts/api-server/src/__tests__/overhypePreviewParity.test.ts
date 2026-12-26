@@ -72,6 +72,7 @@ async function previewJpeg(args: {
     caption: overhypeCaption(args.template, args.textOptions, args.name, args.pronouns),
     style: args.textOptions,
     captionFont: (size) => `normal ${caption.weight} ${size}px ${captionFontStack(caption)}`,
+    captionUnitsPerEm: caption.unitsPerEm,
     watermarkFont: (size) => `${watermark.weight} ${size}px ${captionFontStack(watermark)}`,
   });
   return canvas.toBuffer("image/jpeg", 90);
