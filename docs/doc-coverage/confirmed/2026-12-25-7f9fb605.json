@@ -1,0 +1,10 @@
+{
+  "sections": {
+    "help/ai-images.md#How do I wear an outfit?": {
+      "text": "e18ed773c8b943caf866a3bccbd25735d1d69451dac1f0ee1b053a82158b702e",
+      "sources": {
+        "artifacts/overhype-me/src/components/ai-picture/outfits/OutfitPicker.tsx": "fbb08a56f1fd42685694215260861818838fc5dd6bc961f28b5fb9cf4e276da8"
+      }
+    }
+  }
+}

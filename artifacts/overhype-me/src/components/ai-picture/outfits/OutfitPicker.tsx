@@ -15,6 +15,11 @@ import { StepHeading } from "../StepHeading";
  * folds it away on what was picked (David, 2026-12-25); the arrow keys only move
  * through the choices, so a keyboard can look at them all first.
  *
+ * Without Legendary the two are apart (David, 2026-12-25): "Whatever the scene
+ * calls for" is a choice of its own, always on show, and the button under it,
+ * "Legendary outfits", is what unfolds the outfits. An outfit they have on
+ * shows on that button.
+ *
  * Outfits come with Legendary, or with a member's free AI Image. Whether they
  * are locked is the server's answer, never derived from the tier. While they
  * are, every outfit can still be looked at, and pressing one opens the offer
@@ -50,13 +55,13 @@ interface Props {
   startOpen: boolean;
 }
 
-function Choice({ picked, spot, onPick, className, children }: { picked: boolean; spot?: string; onPick: () => void; className: string; children: ReactNode }) {
+function Choice({ picked, tabStop = picked, spot, onPick, className, children }: { picked: boolean; /** Its group's one Tab stop, when that is not the picked one. */ tabStop?: boolean; spot?: string; onPick: () => void; className: string; children: ReactNode }) {
   return (
     <button
       type="button"
       role="radio"
       aria-checked={picked}
-      tabIndex={rovingTabIndex(picked)}
+      tabIndex={rovingTabIndex(tabStop)}
       onClick={onPick}
       data-arrows="look"
       data-spot={spot}
@@ -68,7 +73,7 @@ function Choice({ picked, spot, onPick, className, children }: { picked: boolean
   );
 }
 
-function OutfitRow({ title, outfits, value, locked, onPick }: { title: string; outfits: OutfitOption[]; value: string | null; locked: boolean; onPick: (outfit: OutfitOption) => void }) {
+function OutfitRow({ title, outfits, value, tabStop, locked, onPick }: { title: string; outfits: OutfitOption[]; value: string | null; tabStop: string | null; locked: boolean; onPick: (outfit: OutfitOption) => void }) {
   const row = useRef<HTMLElement>(null);
   // Unfolded again, the outfit picked before is in view in its row.
   useLayoutEffect(() => {
@@ -80,7 +85,7 @@ function OutfitRow({ title, outfits, value, locked, onPick }: { title: string; o
       <h3 className="text-xs font-semibold text-muted-foreground">{title}</h3>
       <Scroller ref={row} axis="x" className="flex gap-2 pb-1 sm:grid sm:grid-cols-6">
         {outfits.map((o) => (
-          <Choice key={o.id} picked={value === o.id} spot={outfitSpot(o.id)} onPick={() => onPick(o)} className="relative flex w-28 shrink-0 flex-col sm:w-auto">
+          <Choice key={o.id} picked={value === o.id} tabStop={tabStop === o.id} spot={outfitSpot(o.id)} onPick={() => onPick(o)} className="relative flex w-28 shrink-0 flex-col sm:w-auto">
             <img src={o.imagePath} alt="" loading="lazy" className="block aspect-[3/4] w-full object-cover" />
             <span className="flex w-full flex-1 items-center justify-center px-1 py-2 text-center text-xs font-medium leading-tight">{o.label}</span>
             {locked && (
@@ -101,7 +106,10 @@ export function OutfitPicker({ step, who, outfits, kind, value, onChange, locked
   const row = useRef<HTMLButtonElement>(null);
   const fitting = outfits.filter((o) => o.fits === kind);
   const groups = [...new Set(fitting.map((o) => o.group))];
+  const groupedFirst = fitting.find((o) => o.group === groups[0])?.id ?? null;
   const chosen = fitting.find((o) => o.id === value) ?? null;
+  // Not Legendary, by the server's answer: the outfits have a button of their own, apart from the default.
+  const apart = locked || freePictureOpensOutfits;
   const pick = (id: string | null) => {
     onChange(id);
     setOpen(false);
@@ -109,6 +117,18 @@ export function OutfitPicker({ step, who, outfits, kind, value, onChange, locked
     // The outfit pressed may be far below the row, and focus alone does not scroll to a button in every browser.
     row.current?.scrollIntoView?.({ block: "nearest" });
   };
+  const defaultChoice = (
+    <Choice
+      picked={value === null}
+      tabStop={apart || value === null}
+      // On its own it is already in view, and keeps the focus the press gave it.
+      onPick={apart ? () => { onChange(null); setOpen(false); } : () => pick(null)}
+      className="flex w-full items-center gap-3 p-3 text-left text-sm font-medium"
+    >
+      <Shirt aria-hidden className="h-5 w-5 shrink-0 text-muted-foreground" />
+      {DEFAULT_OUTFIT_LABEL}
+    </Choice>
+  );
   return (
     <section className="space-y-2" data-testid="ai-picture-outfits" data-spot={OUTFIT_SPOT}>
       <StepHeading step={step} id="ai-picture-outfit-heading" line={`Put ${who === "you" ? "yourself" : who} in one of our outfits, or let the scene decide.`}>
@@ -119,24 +139,30 @@ export function OutfitPicker({ step, who, outfits, kind, value, onChange, locked
         <p className="text-sm text-muted-foreground" data-testid="ai-picture-outfit-waiting">Pick a photo first. Then we'll show the outfits that fit.</p>
       ) : (
         <>
+          {apart && <div role="radiogroup" aria-labelledby="ai-picture-outfit-heading" onKeyDown={rovingKeys}>{defaultChoice}</div>}
           <button
             ref={row}
             type="button"
             aria-expanded={open}
             aria-controls="ai-picture-outfit-choices"
             onClick={() => setOpen(!open)}
-            className="flex w-full items-center gap-3 rounded-md border border-white/20 bg-secondary p-2 text-left text-sm transition-colors hover:border-white/40"
+            className={`flex w-full items-center gap-3 p-2 text-left text-sm transition-colors ${
+              apart
+                ? `rounded-lg border-2 ${chosen ? "border-primary bg-primary/10" : "border-white/15 hover:border-white/30"}`
+                : "rounded-md border border-white/20 bg-secondary hover:border-white/40"}`}
             data-testid="ai-picture-outfit-row"
           >
             {chosen
               ? <img src={chosen.imagePath} alt="" className="h-14 w-[42px] shrink-0 rounded object-cover" />
-              : <Shirt aria-hidden className="mx-2 h-5 w-5 shrink-0 text-muted-foreground" />}
+              : apart
+                ? <Crown aria-hidden className="mx-2 h-5 w-5 shrink-0 text-[#ff6b35]" />
+                : <Shirt aria-hidden className="mx-2 h-5 w-5 shrink-0 text-muted-foreground" />}
             <span className="min-w-0 flex-1">
-              <span className="block font-medium">{chosen?.label ?? DEFAULT_OUTFIT_LABEL}</span>
-              {locked && (
+              <span className="block font-medium">{chosen ? chosen.label : <span>{apart ? "Legendary outfits" : DEFAULT_OUTFIT_LABEL}</span>}</span>
+              {apart && (
                 <span className="flex items-center gap-1 text-xs text-muted-foreground">
-                  <Crown aria-hidden className="h-3.5 w-3.5 shrink-0 text-[#ff6b35]" />
-                  {chosen ? "Comes with Legendary" : "Outfits come with Legendary"}
+                  {chosen && <Crown aria-hidden className="h-3.5 w-3.5 shrink-0 text-[#ff6b35]" />}
+                  {chosen ? (locked ? "Comes with Legendary" : "Legendary outfit") : `${fitting.length} to look through`}
                 </span>
               )}
             </span>
@@ -152,14 +178,12 @@ export function OutfitPicker({ step, who, outfits, kind, value, onChange, locked
           )}
           <div id="ai-picture-outfit-choices" hidden={!open} className="space-y-4">
             {open && (
-              <div role="radiogroup" aria-labelledby="ai-picture-outfit-heading" onKeyDown={rovingKeys} className="space-y-4">
-                <Choice picked={value === null} onPick={() => pick(null)} className="flex w-full items-center gap-3 p-3 text-left text-sm font-medium">
-                  <Shirt aria-hidden className="h-5 w-5 shrink-0 text-muted-foreground" />
-                  {DEFAULT_OUTFIT_LABEL}
-                </Choice>
+              <div role="radiogroup" aria-labelledby={apart ? undefined : "ai-picture-outfit-heading"} aria-label={apart ? "Legendary outfits" : undefined} onKeyDown={rovingKeys} className="space-y-4">
+                {!apart && defaultChoice}
                 {groups.map((title) => (
                   <OutfitRow
                     key={title} title={title} outfits={fitting.filter((o) => o.group === title)} value={value} locked={locked}
+                    tabStop={chosen?.id ?? (apart ? groupedFirst : null)}
                     onPick={(o) => (locked ? onLocked(o) : pick(o.id))}
                   />
                 ))}

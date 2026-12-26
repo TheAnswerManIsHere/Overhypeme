@@ -27,7 +27,7 @@ If you leave before you add the words, your AI Image waits in your Library. Open
 
 At **Pick an outfit**, tap **Show outfits** to see them all, then tap the one you want. We show the outfits that fit your photo: people's outfits for a person, pets' outfits for a pet. It starts on **Whatever the scene calls for**, which leaves the clothes to the fact. An outfit doesn't change the price.
 
-Outfits come with Legendary. The AI Image your free Hy pays for can wear any of them too. Without Legendary you can still look through them all, and tapping one shows you how to get it.
+Outfits come with Legendary. The AI Image your free Hy pays for can wear any of them too. Without Legendary, the outfits have their own button, **Legendary outfits**, under the default choice. You can look through them all, and once your free Hy is used, tapping one shows you how to get it.
 
 ## Can I Overhype a friend or my pet?
 
