@@ -67,7 +67,7 @@ export interface AiImageRecord {
   factReading: { template: string; name: string; pronouns: string } | null;
   /** Drawn of someone else (the attempt's stored subject): kept out of search engines (plan PLAN_FRIEND_PHOTO_PROTECTIONS.md, intent 7). */
   someone: boolean;
-  /** Where its heads and bubbles are (migration 0256), for its owner's caption; null when that is not known. */
+  /** Where its heads and bubbles are (migration 0257), for its owner's caption; null when that is not known. */
   boxes: PictureBox[] | null;
 }
 

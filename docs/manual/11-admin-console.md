@@ -34,9 +34,7 @@ every admin surface under headings — **Review** (moderation, safety,
 reports, facts), **People** (users, invites), **Money** (billing, costs,
 refunds and disputes), **System** (operations, queue health, the email
 queue, image tracing) and **Reference** (eval, AI settings, features,
-this manual) — with the Dashboard above them all. The dev site
-alone also lists **Reels**, a prototype for directing Overhype Reels; the
-published site has neither the entry nor the page.
+this manual) — with the Dashboard above them all.
 
 The items where work waits carry a count: [Moderation](../ai-context/glossary.md#moderation) (facts under review
 plus held comments), Safety, Reports, Refunds & Disputes and the Email
@@ -109,11 +107,13 @@ New facts and comments both go through a review step before they're
 public — covered in full in [`3-moderation.md`](./3-moderation.md) and
 [`8-community-and-engagement.md`](./8-community-and-engagement.md). Beyond
 that [review queue](../ai-context/glossary.md#review-queue), there's a separate, broader facts screen for directly
-searching, editing, or removing any fact already in the system, plus
+searching, editing, or removing any fact already in the system. Opening one
+fills the screen, with the same gags screen a review has. The dev site alone
+also offers a fact's video gags there, a prototype. The facts screen also has
 a tool for re-running classification on facts that predate it. The review queue can be
 worked from the keyboard: keys step between facts, accept, reject (a reject
-key must be pressed twice), save and draw a gag, approve a render and
-publish; each key is shown beside its button, and `?` lists them. Keys do
+key must be pressed twice), save and draw the gag on screen, approve the
+picture on screen and publish; each key is shown beside its button, and `?` lists them. Keys do
 nothing while you type in a field.
 
 ### Managing people

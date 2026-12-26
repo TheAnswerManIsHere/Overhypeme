@@ -130,4 +130,21 @@ describe("which button a key presses", () => {
     expect(findShortcutButton(root, "a", root.querySelector("#t1"))?.id).toBe("accept");
     root.remove();
   });
+
+  it("acts on the one gag that is showing, whatever was last clicked, and never on one behind it", () => {
+    const gag = (id: string, hidden: boolean, buttons: string) => `<div ${GAG} ${hidden ? "hidden" : ""}><p id="t-${id}">${id}</p>${buttons}</div>`;
+    const save = (id: string) => `<button data-shortcut="s" id="s-${id}">Save</button>`;
+    const root = mount(`<button id="list">Gag 2</button>${gag("one", true, save("one"))}${gag("two", false, save("two"))}`);
+    for (const near of [null, "#list", "#t-one", "#t-two"]) expect(findShortcutButton(root, "s", near ? root.querySelector(near) : null)?.id, String(near)).toBe("s-two");
+    root.remove();
+    // A video gag has nothing for the key, so nothing is pressed.
+    const video = mount(`${gag("one", true, save("one"))}${gag("video", false, "")}`);
+    expect(findShortcutButton(video, "s", video.querySelector("#t-one"))).toBeNull();
+    video.remove();
+    // On another step the whole gags screen is behind it.
+    const behind = mount(`<div hidden>${gag("one", false, `${save("one")}<button data-shortcut="p">Publish</button>`)}</div><button data-shortcut="p" id="publish">Publish</button>`);
+    expect(findShortcutButton(behind, "s", null)).toBeNull();
+    expect(findShortcutButton(behind, "p", null)?.id).toBe("publish");
+    behind.remove();
+  });
 });

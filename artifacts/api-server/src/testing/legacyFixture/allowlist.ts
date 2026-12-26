@@ -629,6 +629,7 @@ export const LEGACY_FIXTURE_ALLOWLIST: readonly TableClassification[] = [
   exclude(s.supportViewingsTable, "auth-state", "sign in as a member's viewings (0221): a support credential hash and an admin's parked session"),
   exclude(s.asyncJobsTable, "job-state", "job rows are executable work and their payloads carry recipients and results"),
   exclude(s.reelTakesTable, "job-state", "an admin's test renders of a Reel (0251, prototype): paid requests naming fal's receipts and files in the source's own storage"),
+  exclude(s.reelGagsTable, "job-state", "a fact's video gags (0256, prototype, dev site only): they name takes the fixture leaves out"),
   exclude(s.factGagFoldArchiveTable, "job-state", "the fold's reversal record (0147): it names gags by their source ids and restores content only where the fold ran"),
   exclude(s.workerLaneHeartbeatsTable, "job-state", "per-process worker liveness"),
   exclude(s.maintenanceRunsTable, "job-state", "the daily maintenance run's record (launch Phase 14 increment 7, migration 0185); the fixture predates it"),

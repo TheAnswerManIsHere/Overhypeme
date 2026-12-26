@@ -91,7 +91,11 @@ not a law.
 
 - **Hands and feet stay where they belong.** Asking for daylight under the star's
   palms had Muse peel the lawn off the background (2 of 5). Say what stays in
-  contact and that the ground is one solid piece.
+  contact.
+- **Give the physics, not the result.** David's rewrite of one direction went from a
+  3 to a 5 (2026-12-25): force from the hands, cracks and a dent in the asphalt, a
+  rebound, people left hanging by their inertia, and each hit starting from where the
+  last one left things. Calling the ground "one solid mass" had made it a rigid slab.
 - **Say what stays still and what moves in the frame,** for anything impossible.
 - **Send a close crop of the face** when the star is small in the photo. With it 5
   and 5, without it 4 and 4, on the same two prompts.

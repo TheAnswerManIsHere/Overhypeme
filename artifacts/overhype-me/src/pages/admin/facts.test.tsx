@@ -12,10 +12,13 @@ vi.mock("@/components/admin/AdminLayout", () => ({
   AdminLayout: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
 }));
 vi.mock("@/components/admin/factSheet/FactSheet", () => ({
-  FactSheet: ({ factId, initialTab, step }: { factId: number; initialTab: string; step?: { index: number; total: number; onStep: (d: 1 | -1, tab: string) => void } }) => (
-    <div data-testid="sheet" data-fact={factId} data-tab={initialTab}>
+  FACT_SHEET_TABS: ["overview", "reading", "gags", "history"].map((id) => ({ id })),
+  FactSheet: ({ factId, tab, gag, onGag, onClose, step }: { factId: number; tab: string; gag: string | null; onGag: (g: string) => void; onClose: () => void; step?: { index: number; total: number; onStep: (d: 1 | -1, tab: string) => void } }) => (
+    <div data-testid="sheet" data-fact={factId} data-tab={tab} data-gag={gag}>
       {step && <span data-testid="position">{`${step.index + 1} of ${step.total}`}</span>}
       <button onClick={() => step?.onStep(1, "history")}>next, from History</button>
+      <button onClick={() => onGag("v3")}>the third video</button>
+      <button onClick={onClose}>close</button>
     </div>
   ),
 }));
@@ -63,7 +66,7 @@ beforeEach(() => {
     return answer({}, 404);
   }));
 });
-afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
+afterEach(() => { cleanup(); vi.unstubAllGlobals(); window.history.replaceState(null, "", "/"); });
 
 describe("the Facts list", () => {
   it("opens on live facts, with search, a choice of which to show, and the Utilities tab", async () => {
@@ -100,6 +103,17 @@ describe("the Facts list", () => {
     fireEvent.click(screen.getByText("next, from History"));
     expect(screen.getByTestId("sheet").dataset).toMatchObject({ fact: "2", tab: "history" });
     expect(screen.getByTestId("position").textContent).toBe("2 of 2");
+  });
+
+  it("the address names the fact, its tab and its gag, opens them again, and closing clears it", async () => {
+    window.history.replaceState(null, "", "/admin/facts?focus=2&tab=gags&gag=p7");
+    render(<AdminFacts />);
+    expect((await screen.findByTestId("sheet")).dataset).toMatchObject({ fact: "2", tab: "gags", gag: "p7" });
+    fireEvent.click(screen.getByText("the third video"));
+    await waitFor(() => expect(window.location.search).toBe("?focus=2&tab=gags&gag=v3"));
+    fireEvent.click(screen.getByText("close"));
+    await waitFor(() => expect(screen.queryByTestId("sheet")).toBeNull());
+    expect(window.location.search).toBe("");
   });
 
   it("selecting the page and starting a bulk run sends those facts at the cost shown, then follows the run", async () => {

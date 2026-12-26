@@ -241,7 +241,7 @@ export function ReadingStep({
           <CheckCircle2 className="w-3.5 h-3.5 text-green-600" /> Approved humor note
         </p>
         <p className="text-sm text-foreground whitespace-pre-wrap">{approved?.text ?? "No note is approved yet."}</p>
-        <p className="text-xs text-muted-foreground">You can also edit it on Gags and renders.</p>
+        <p className="text-xs text-muted-foreground">You can also edit it on Gags.</p>
       </div>
 
       {stateBlock()}

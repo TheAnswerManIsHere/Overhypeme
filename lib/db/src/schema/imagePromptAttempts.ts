@@ -194,7 +194,7 @@ export const imagePromptAttemptsTable = pgTable("image_prompt_attempts", {
   memberDeliveredAt: timestamp("member_delivered_at", { withTimezone: true }),
   /**
    * When the finished picture was looked at for its heads and bubbles
-   * (migration 0256): written before the look is sent and never cleared, so a
+   * (migration 0257): written before the look is sent and never cleared, so a
    * recovered run does not ask, or pay, again. NULL when no look was made.
    */
   memberLookClaimedAt: timestamp("member_look_claimed_at", { withTimezone: true }),

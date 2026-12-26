@@ -17,6 +17,8 @@ export const reelTakesTable = pgTable(
   {
     id: serial("id").primaryKey(),
     factId: integer("fact_id").notNull(),
+    /** The video gag it is a take of (migration 0256). */
+    gagId: integer("gag_id").notNull(),
     clientKey: varchar("client_key", { length: 64 }).notNull(),
     star: varchar("star", { length: 20 }).notNull(),
     /** The parts as directed (`ReelDirection` in @workspace/api-zod/reelDirection). */
@@ -35,6 +37,7 @@ export const reelTakesTable = pgTable(
   (t) => [
     uniqueIndex("UQ_reel_takes_client_key").on(t.clientKey),
     index("IDX_reel_takes_fact").on(t.factId, t.id),
+    index("IDX_reel_takes_gag").on(t.gagId, t.id),
     check("reel_takes_status_check", sql`(${t.status})::text = ANY ((ARRAY['saved'::character varying, 'sending'::character varying, 'rendering'::character varying, 'done'::character varying, 'failed'::character varying, 'unresolved'::character varying])::text[])`),
     check("reel_takes_score_check", sql`${t.score} IS NULL OR (${t.score} >= 1 AND ${t.score} <= 5)`),
   ],

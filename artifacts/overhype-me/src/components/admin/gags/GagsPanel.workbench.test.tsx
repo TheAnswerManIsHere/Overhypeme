@@ -1,16 +1,14 @@
 /**
- * The moderation workbench, "Gags and renders" (launch Phase 13, increment 2;
- * plan docs/plans/PLAN_PHASE13_ADMIN_CONSOLE.md):
- *  - each gag has one render window, male by default; switching the subject
- *    never draws;
+ * Drawing and versions on the gags screen (launch Phase 13, increment 2; plans
+ * docs/plans/PLAN_PHASE13_ADMIN_CONSOLE.md and PLAN_FACT_GAG_WORKSPACE.md):
+ *  - one picture at a time, male by default; picking another star never draws;
  *  - "Save and draw" saves the edit first, then passes the first-draw gate,
  *    then draws exactly the chosen kind;
  *  - a gate refusal draws nothing and shows the refusal;
- *  - while ideas are pending or a fill runs, "Save and draw" is disabled with
- *    its reason;
- *  - a drawn version can be put back in the editor, which requests nothing;
- *  - versions are each drawn content once, newest first, and two compare with
- *    their differences marked;
+ *  - while ideas are pending or a fill runs, drawing is held with its reason;
+ *  - every render is in the versions, newest first; looking at an old one
+ *    offers no approval, its words can be put back in the editor, which
+ *    requests nothing, and any two compare with their differences marked;
  *  - Approved Renders shows each gag's approved examples, or says none is
  *    approved yet.
  */
@@ -26,7 +24,6 @@ import {
   type VisualPromptStrategyOverride,
 } from "@workspace/api-zod";
 import { GagsPanel } from "./GagsPanel";
-import { diffWords, drawnVersions } from "./GagVersions";
 import { ApprovedRenders } from "./ApprovedRenders";
 
 const scene = (text: string): VisualPromptStrategyOverride => ({ ...EMPTY_VISUAL_STRATEGY_OVERRIDE, coreSceneOverride: text });
@@ -59,6 +56,7 @@ function stubFetch(initial: FactGagsView, history: RenderHistoryEntry[] = []) {
     const body = init?.body ? JSON.parse(String(init.body)) : undefined;
     calls.push({ url: String(url), method, body });
     const json = (b: unknown, status = 200) => new Response(JSON.stringify(b), { status, headers: { "Content-Type": "application/json" } });
+    if (String(url).startsWith("/api/admin/reels/")) return json({ error: "Not found" }, 404); // the published site: no video gags
     if (url === "/api/ai/tokenize-enrichment") {
       const entries = (body as { entries: { path: string; value: string }[] }).entries;
       return json({ results: entries.map((e) => ({ path: e.path, value: e.value, changed: false, usedLlm: false })) });
@@ -78,16 +76,14 @@ afterEach(() => { cleanup(); vi.unstubAllGlobals(); window.localStorage.clear();
 
 const renders = (calls: Call[]) => calls.filter((c) => c.method === "POST" && c.url.endsWith("/renders"));
 
-describe("the workbench's render window", () => {
-  it("shows one window, male by default, and switching the subject draws nothing", async () => {
+describe("drawing", () => {
+  it("shows one picture, male by default, and picking another star draws nothing", async () => {
     const calls = stubFetch(view([gag()]));
-    render(<GagsPanel factId={5} reviewId={3} rendersEnabled={false} subjectNames={["Alex"]} workbench={{ beforeDraw: async () => null, drawBlockedReason: null }} />);
-    const window_ = await screen.findByTestId("gag-workbench-render");
-    expect(within(window_).getAllByTestId("gag-render")).toHaveLength(1);
-    expect((screen.getByTestId("gag-render-kind") as HTMLSelectElement).value).toBe("male");
-    fireEvent.change(screen.getByTestId("gag-render-kind"), { target: { value: "pet" } });
-    expect(within(window_).getByTestId("gag-render").getAttribute("data-kind")).toBe("pet");
-    expect(within(window_).getByTestId("gag-render-status").textContent).toContain("Not drawn yet");
+    render(<GagsPanel factId={5} reviewId={3} subjectNames={["Alex"]} workbench={{ beforeDraw: async () => null, drawBlockedReason: null }} />);
+    expect((await screen.findAllByTestId("gag-render")).map((r) => r.getAttribute("data-kind"))).toEqual(["male"]);
+    fireEvent.click(screen.getAllByTestId("gag-kind")[2]!);
+    expect(screen.getByTestId("gag-render").getAttribute("data-kind")).toBe("pet");
+    expect(screen.getByTestId("gag-render-status").textContent).toContain("Not drawn yet");
     expect(renders(calls)).toHaveLength(0);
   });
 
@@ -95,10 +91,10 @@ describe("the workbench's render window", () => {
     const calls = stubFetch(view([gag()]));
     const order: string[] = [];
     const beforeDraw = vi.fn(async () => { order.push("gate"); return null; });
-    render(<GagsPanel factId={5} reviewId={3} rendersEnabled={false} subjectNames={["Alex"]} workbench={{ beforeDraw, drawBlockedReason: null }} />);
+    render(<GagsPanel factId={5} reviewId={3} subjectNames={["Alex"]} workbench={{ beforeDraw, drawBlockedReason: null }} />);
     const textarea = await screen.findByTestId("visual-concept-textarea");
     fireEvent.change(textarea, { target: { value: "{NAME} lifts the sun." } });
-    fireEvent.change(screen.getByTestId("gag-render-kind"), { target: { value: "female" } });
+    fireEvent.click(screen.getAllByTestId("gag-kind")[1]!);
     expect(screen.getByTestId("gag-save-and-draw").textContent).toContain("Save and draw");
     fireEvent.click(screen.getByTestId("gag-save-and-draw"));
     await waitFor(() => expect(renders(calls)).toHaveLength(1));
@@ -113,7 +109,7 @@ describe("the workbench's render window", () => {
 
   it("a gate refusal draws nothing and says why", async () => {
     const calls = stubFetch(view([gag()]));
-    render(<GagsPanel factId={5} reviewId={3} rendersEnabled={false} subjectNames={["Alex"]} workbench={{ beforeDraw: async () => "Gag ideas must finish first.", drawBlockedReason: null }} />);
+    render(<GagsPanel factId={5} reviewId={3} subjectNames={["Alex"]} workbench={{ beforeDraw: async () => "Gag ideas must finish first.", drawBlockedReason: null }} />);
     fireEvent.click(await screen.findByTestId("gag-save-and-draw"));
     expect(await screen.findByText("Gag ideas must finish first.")).toBeTruthy();
     expect(renders(calls)).toHaveLength(0);
@@ -121,13 +117,13 @@ describe("the workbench's render window", () => {
 
   it("is disabled with its reason while drawing is held", async () => {
     stubFetch(view([gag()]));
-    render(<GagsPanel factId={5} reviewId={3} rendersEnabled={false} subjectNames={["Alex"]} workbench={{ beforeDraw: async () => null, drawBlockedReason: "Gag ideas are still being written; drawing waits for them." }} />);
+    render(<GagsPanel factId={5} reviewId={3} subjectNames={["Alex"]} workbench={{ beforeDraw: async () => null, drawBlockedReason: "Gag ideas are still being written; drawing waits for them." }} />);
     expect((await screen.findByTestId("gag-save-and-draw")).hasAttribute("disabled")).toBe(true);
     expect(screen.getByTestId("gag-draw-blocked").textContent).toContain("Gag ideas are still being written");
   });
 });
 
-describe("drawn versions", () => {
+describe("versions", () => {
   const entry = (attemptId: number, at: string, text: string, kind: "male" | "female" = "male", status: RenderHistoryEntry["status"] = "done"): RenderHistoryEntry => ({
     attemptId, kind, createdAt: at, drawnBy: { userId: null, name: null }, roles: [], status, error: status === "failed" ? "vendor failed" : null,
     imageUrl: status === "done" ? `/img/${attemptId}` : null, gag: scene(text), reference: { identityType: null, assetVersion: null },
@@ -135,30 +131,23 @@ describe("drawn versions", () => {
     approval: null as never, cost: null as never,
   });
 
-  it("lists each drawn content once, newest first, with its male render", () => {
-    const v = drawnVersions([
-      entry(1, "2026-12-01T00:00:00Z", "{NAME} lifts the moon."),
-      entry(2, "2026-12-02T00:00:00Z", "{NAME} lifts the sun.", "female"),
-      entry(3, "2026-12-02T01:00:00Z", "{NAME} lifts the sun."),
-      entry(4, "2026-12-01T05:00:00Z", "{NAME} lifts the moon."),
+  it("lists every render, newest first; an old one on screen says so, offers no approval, and goes back", async () => {
+    stubFetch(view([gag()]), [
+      entry(901, "2026-12-03T00:00:00Z", "{NAME} lifts the moon."), entry(3, "2026-12-02T01:00:00Z", "{NAME} lifts the sun.", "female"), entry(2, "2026-12-01T00:00:00Z", "{NAME} lifts the sun.", "male", "failed"),
     ]);
-    expect(v.map((x) => x.content.coreSceneOverride)).toEqual(["{NAME} lifts the sun.", "{NAME} lifts the moon."]);
-    expect(v[0]!.imageUrl).toBe("/img/3");
-    expect(v[1]!.imageUrl).toBe("/img/4");
+    render(<GagsPanel factId={5} reviewId={3} subjectNames={["Alex"]} />);
+    const shown = await screen.findAllByTestId("version");
+    expect(shown.map((v) => [v.getAttribute("data-version"), v.getAttribute("aria-pressed")])).toEqual([["901", "true"], ["3", "false"], ["2", "false"]]);
+    expect(screen.getByTestId("gag-approve-render")).toBeTruthy();
+    fireEvent.click(shown[1]!);
+    expect(screen.getByTestId("gag-showing").textContent).toMatch(/^An earlier render, female/);
+    expect(screen.queryByTestId("gag-approve-render"), "looking at an old one never approves it").toBeNull();
+    fireEvent.click(shown[2]!);
+    expect(screen.getByTestId("gag-render").textContent).toContain("Failed: vendor failed");
+    fireEvent.click(screen.getByText("Back to the current one"));
+    expect(screen.getByTestId("gag-approve-render")).toBeTruthy();
   });
 
-  it("keeps a version's good picture when a newer attempt of it failed or is still drawing (PR #1545 round 1)", () => {
-    const v = drawnVersions([
-      entry(1, "2026-12-01T00:00:00Z", "{NAME} lifts the moon."),
-      entry(2, "2026-12-02T00:00:00Z", "{NAME} lifts the moon.", "male", "failed"),
-      entry(3, "2026-12-03T00:00:00Z", "{NAME} lifts the moon.", "male", "rendering"),
-      entry(4, "2026-12-01T00:00:00Z", "{NAME} lifts the sun.", "female"),
-      entry(5, "2026-12-02T00:00:00Z", "{NAME} lifts the sun.", "male", "failed"),
-    ]);
-    const byScene = new Map(v.map((x) => [x.content.coreSceneOverride, x.imageUrl]));
-    expect(byScene.get("{NAME} lifts the moon.")).toBe("/img/1");
-    expect(byScene.get("{NAME} lifts the sun."), "a finished female picture stands in when no male one finished").toBe("/img/4");
-  });
 
   it("loads older versions past the first page when asked (PR #1545 round 1)", async () => {
     const pages: Record<string, unknown> = {
@@ -172,31 +161,37 @@ describe("drawn versions", () => {
       if (String(url).endsWith("/render-history")) return new Response(JSON.stringify(pages.first), { headers: { "Content-Type": "application/json" } });
       return (base as typeof fetch)(url, init);
     }));
-    render(<GagsPanel factId={5} reviewId={3} rendersEnabled={false} subjectNames={["Alex"]} workbench={{ beforeDraw: async () => null, drawBlockedReason: null }} />);
-    expect(await screen.findAllByTestId("gag-version")).toHaveLength(1);
+    render(<GagsPanel factId={5} reviewId={3} subjectNames={["Alex"]} workbench={{ beforeDraw: async () => null, drawBlockedReason: null }} />);
+    expect(await screen.findAllByTestId("version")).toHaveLength(1);
     fireEvent.click(screen.getByTestId("gag-versions-older"));
-    await waitFor(() => expect(screen.getAllByTestId("gag-version")).toHaveLength(2));
+    await waitFor(() => expect(screen.getAllByTestId("version")).toHaveLength(2));
     expect(screen.queryByTestId("gag-versions-older"), "no further page").toBeNull();
   });
 
-  it("marks the words that differ between two scenes", () => {
-    const d = diffWords("{NAME} lifts the moon.", "{NAME} lifts the sun.");
-    expect(d.left.filter((t) => t.changed).map((t) => t.text)).toEqual(["moon"]);
-    expect(d.right.filter((t) => t.changed).map((t) => t.text)).toEqual(["sun"]);
+  it("compares the newest with the one before, marks the words that differ, and lets either side be changed", async () => {
+    stubFetch(view([gag()]), [entry(3, "2026-12-03T00:00:00Z", "{NAME} lifts the moon."), entry(2, "2026-12-02T00:00:00Z", "{NAME} lifts the sun."), entry(1, "2026-12-01T00:00:00Z", "{NAME} lifts the moon.")]);
+    render(<GagsPanel factId={5} reviewId={3} subjectNames={["Alex"]} />);
+    fireEvent.click(await screen.findByTestId("versions-compare"));
+    const marks = (side: string) => [...screen.getByTestId(`compare-${side}`).querySelectorAll("mark")].map((m) => m.textContent);
+    expect([marks("left"), marks("right")]).toEqual([["moon"], ["sun"]]);
+    fireEvent.change(screen.getByRole("combobox", { name: "The version on the right" }), { target: { value: "1" } });
+    expect([marks("left"), marks("right")]).toEqual([[], []]);
+    expect(screen.getByTestId("compare-left").textContent).toContain("The same words.");
   });
 
-  it("'Use this version' puts it in the editor and requests nothing", async () => {
+  it("'Use these words' puts an old render's words in the editor and requests nothing", async () => {
     const calls = stubFetch(view([gag()]), [entry(1, "2026-12-01T00:00:00Z", "{NAME} lifts the moon twice.")]);
-    render(<GagsPanel factId={5} reviewId={3} rendersEnabled={false} subjectNames={["Alex"]} workbench={{ beforeDraw: async () => null, drawBlockedReason: null }} />);
-    fireEvent.click(await screen.findByTestId("gag-version-use"));
+    render(<GagsPanel factId={5} reviewId={3} subjectNames={["Alex"]} workbench={{ beforeDraw: async () => null, drawBlockedReason: null }} />);
+    fireEvent.click(await screen.findByTestId("version"));
+    fireEvent.click(screen.getByTestId("gag-version-use"));
     expect((screen.getByTestId("visual-concept-textarea") as HTMLTextAreaElement).value).toBe("{NAME} lifts the moon twice.");
     expect(calls.filter((c) => c.method !== "GET")).toHaveLength(0);
   });
 
-  it("says when there is no earlier drawn version", async () => {
+  it("says when nothing has been drawn", async () => {
     stubFetch(view([gag()]));
-    render(<GagsPanel factId={5} reviewId={3} rendersEnabled={false} subjectNames={["Alex"]} workbench={{ beforeDraw: async () => null, drawBlockedReason: null }} />);
-    expect((await screen.findByTestId("gag-versions-empty")).textContent).toBe("No earlier drawn versions");
+    render(<GagsPanel factId={5} reviewId={3} subjectNames={["Alex"]} workbench={{ beforeDraw: async () => null, drawBlockedReason: null }} />);
+    expect((await screen.findByTestId("versions-empty")).textContent).toBe("No renders of this gag yet.");
   });
 });
 

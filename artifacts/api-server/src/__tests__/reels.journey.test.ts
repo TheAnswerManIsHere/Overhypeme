@@ -1,6 +1,6 @@
 /**
  * The Reel prompt builder end to end on the server (prototype, Issue #2235;
- * plan PLAN_REEL_PROMPT_BUILDER.md, *Done when*), with pretend AI and pretend
+ * plans PLAN_REEL_PROMPT_BUILDER.md and PLAN_FACT_GAG_WORKSPACE.md, *Done when*), with pretend AI and pretend
  * renders: the whole experiment on an inactive fact, that every paid press
  * pays once whatever is pressed twice or interrupted, and who is refused.
  */
@@ -13,8 +13,8 @@ import { join } from "node:path";
 import request from "supertest";
 import { and, eq, inArray, like } from "drizzle-orm";
 import { db } from "@workspace/db";
-import { asyncJobsTable, factsTable, reelTakesTable, usersTable } from "@workspace/db/schema";
-import { compileReel, type ReelDirection, type ReelTakeView } from "@workspace/api-zod/reelDirection";
+import { asyncJobsTable, factsTable, pendingReviewsTable, reelGagsTable, reelTakesTable, usersTable } from "@workspace/db/schema";
+import { compileReel, type ReelDirection, type ReelGagView, type ReelTakeView } from "@workspace/api-zod/reelDirection";
 import adminReelsRouter, { byteRange } from "../routes/adminReels.js";
 import { REEL_TAKE_QUEUE, __setReelTimingForTest, runReelTake } from "../lib/reels/takes.js";
 import { FalHttpError, __setRenderFalForTest, type RenderFal } from "../lib/renderFalTransport.js";
@@ -32,7 +32,7 @@ let keptUpload: ReturnType<typeof __getReferenceFalUploadForTest>;
 const beat = (happens: string, says = "") => ({ happens, characters: [{ who: "STAR", does: "drives down", says, voice: says ? "a dry American accent" : "" }], camera: "Pushes in.", cut: false, pace: "steady" });
 const DRAFT = {
   setup: { place: "a park", time: "dawn", weather: "clear", look: "warm", others: "a dog" }, wardrobe: "a red tracksuit", turnedUp: "shockwaves",
-  beat1: beat("STAR kneels."), beat2: beat("The Earth drops.", "Down, Earth"), beat3: beat("The dog barks.", "words the fact never quotes"),
+  beat1: beat("STAR kneels."), beat2: beat("The Earth drops.", "Down, Earth"), beat3: { ...beat("The dog barks.", "Woah"), characters: [{ who: "STAR", does: "goes on", says: "Woah", voice: "loud" }, { who: "A jogger", does: "flies past", says: "Woah!", voice: "a startled American accent" }, { who: "A guard", does: "falls over", says: "a whole sentence nobody wrote", voice: "loud" }] },
   effects: "booms", music: "drums", seconds: 12,
 };
 
@@ -49,7 +49,7 @@ let finished: () => unknown;
 const ok = () => ({ video: { url: `data:video/mp4;base64,${CLIP.toString("base64")}` } });
 
 describe("the Reels page's server", () => {
-  let admin: string, member: string, factId: number;
+  let admin: string, member: string, factId: number, gagId: number;
   const app = (userId: string) => request(buildTestApp({ kind: "authenticated", userId }, adminReelsRouter));
 
   before(async () => {
@@ -77,6 +77,7 @@ describe("the Reels page's server", () => {
     })) as [string, string];
     const [f] = await db.insert(factsTable).values({ text: `{NAME} {doesn't|don't} do pushups. {SUBJ} {says|say} "Down, Earth" zzreel${Date.now()}.`, isActive: false }).returning({ id: factsTable.id });
     factId = f!.id;
+    gagId = (await addGag()).body.gag.id;
   });
   beforeEach(() => {
     asked = []; sent = []; hold = null; state = "COMPLETED"; finished = ok;
@@ -91,12 +92,17 @@ describe("the Reels page's server", () => {
     for (const k of ENV) { if (kept[k] === undefined) delete process.env[k]; else process.env[k] = kept[k]; }
     const takes = await db.delete(reelTakesTable).where(eq(reelTakesTable.factId, factId)).returning({ id: reelTakesTable.id });
     if (takes.length) await db.delete(asyncJobsTable).where(and(eq(asyncJobsTable.queue, REEL_TAKE_QUEUE), inArray(asyncJobsTable.dedupeKey, takes.map((t) => `reel_take:${t.id}`))));
+    await db.delete(reelGagsTable).where(eq(reelGagsTable.factId, factId));
     await db.delete(factsTable).where(eq(factsTable.id, factId));
     await db.delete(usersTable).where(like(usersTable.id, `${PREFIX}%`));
     rmSync(dir, { recursive: true, force: true });
   });
 
   const newKey = () => randomUUID();
+  const addGag = () => app(admin).post("/api/admin/reels/gags").send({ factId });
+  const gags = async (): Promise<ReelGagView[]> => (await app(admin).get(`/api/admin/reels/gags?factId=${factId}`)).body.gags;
+  const save = (id: number, version: number, direction: ReelDirection, star = "male") => app(admin).put(`/api/admin/reels/gags/${id}`).send({ version, star, direction });
+  const patch = (id: number, body: object) => app(admin).patch(`/api/admin/reels/gags/${id}`).send(body);
   const ask = async (body: object, key = newKey()) => {
     const first = await app(admin).post("/api/admin/reels/asks").send({ key, factId, star: "male", shape: "wide", ...body });
     assert.equal(first.status, 202, JSON.stringify(first.body));
@@ -108,23 +114,19 @@ describe("the Reels page's server", () => {
     throw new Error("the ask never finished");
   };
   const render = async (direction: ReelDirection, key = newKey()): Promise<ReelTakeView> => {
-    const r = await app(admin).post("/api/admin/reels/takes").send({ key, factId, star: "male", direction });
+    const r = await app(admin).post("/api/admin/reels/takes").send({ key, gagId, star: "male", direction });
     assert.equal(r.status, 202, JSON.stringify(r.body));
     return r.body.take;
   };
   const work = (id: number) => runReelTake({ takeId: id });
-  const takes = async (): Promise<ReelTakeView[]> => (await app(admin).get(`/api/admin/reels/takes?factId=${factId}`)).body.takes;
+  const takes = async (): Promise<ReelTakeView[]> => (await app(admin).get(`/api/admin/reels/takes?gagId=${gagId}`)).body.takes;
   const take = async (id: number) => (await takes()).find((t) => t.id === id)!;
 
   it("runs the whole experiment on an inactive fact", async () => {
-    const found = await app(admin).get("/api/admin/reels/facts").query({ q: String(factId) });
-    assert.equal(found.body.facts[0].isActive, false);
-    assert.match(found.body.facts[0].text, /^Alex /);
-
     const drafted: ReelDirection = (await ask({ kind: "draft" })).direction;
     assert.match(asked[0]!.user, /STAR doesn't do pushups/);
     assert.equal(drafted.beats[1]!.characters[0]!.says, "Down, Earth", "the fact's own words are spoken");
-    assert.equal(drafted.beats[2]!.characters[0]!.says, "", "words the fact never quotes are not");
+    assert.deepEqual(drafted.beats[2]!.characters.map((c) => c.says), ["", "Woah!", ""], "a bystander may shout; the star says only the fact's words, and nobody makes a speech");
 
     const read = await ask({ kind: "read", direction: drafted });
     assert.deepEqual(read.reading, { pictures: "A man in a park.", unclear: ["Where the dog is."] });
@@ -143,16 +145,14 @@ describe("the Reels page's server", () => {
     assert.match(String(sent[1]!["prompt"]), / to 20 seconds:/);
     assert.equal(two.priceUsd, 0.8);
 
-    await app(admin).patch(`/api/admin/reels/takes/${one.id}`).send({ score: 2, notes: "too short" }).expect(200);
-    await app(admin).patch(`/api/admin/reels/takes/${two.id}`).send({ score: 5 }).expect(200);
     const list = await takes();
-    assert.deepEqual(list.map((t) => [t.id, t.status, t.score, t.hasVideo]), [[two.id, "done", 5, true], [one.id, "done", 2, true]]);
+    assert.deepEqual(list.map((t) => [t.id, t.status, t.hasVideo]), [[two.id, "done", true], [one.id, "done", true]]);
 
     // A fresh start from the older take: a third take, and the older one as it was.
     const three = await render(list[1]!.direction);
     assert.notEqual(three.id, one.id);
-    const { direction, prompt, score, notes } = await take(one.id);
-    assert.deepEqual({ direction, prompt, score, notes }, { direction: drafted, prompt: one.prompt, score: 2, notes: "too short" });
+    const { direction, prompt } = await take(one.id);
+    assert.deepEqual({ direction, prompt }, { direction: drafted, prompt: one.prompt });
   });
 
   it("asks the AI once for a press however often it arrives, with the retries off", async () => {
@@ -239,7 +239,7 @@ describe("the Reels page's server", () => {
     await work(t.id);
     assert.equal((sent[0]!["reference_image_urls"] as string[]).length, 2);
     assert.match(String(sent[0]!["prompt"]), /@Image2 shows a costume/);
-    const wrong = await app(admin).post("/api/admin/reels/takes").send({ key: newKey(), factId, star: "nonhuman_animal", direction: dressed });
+    const wrong = await app(admin).post("/api/admin/reels/takes").send({ key: newKey(), gagId, star: "nonhuman_animal", direction: dressed });
     assert.equal(wrong.status, 400);
     assert.match(wrong.body.error, /does not fit this star/);
   });
@@ -257,15 +257,69 @@ describe("the Reels page's server", () => {
     assert.deepEqual(byteRange("bytes=-4", 10), { start: 6, end: 9 });
   });
 
+  it("saves a video gag with its fact, and one window never writes over another's newer words", async () => {
+    const [gag] = await gags();
+    const mine = direction();
+    const first = await save(gag!.id, gag!.version, mine, "female").then((r) => r.body.gag as ReelGagView);
+    assert.deepEqual([(await gags())[0]!.direction, first.star, first.version], [mine, "female", gag!.version + 1], "typed in one browser, there in another");
+    const theirs = { ...mine, turnedUp: "from the other window" };
+    const late = await save(gag!.id, gag!.version, theirs);
+    assert.equal(late.status, 409);
+    assert.deepEqual([late.body.gag.direction, (await gags())[0]!.direction], [mine, mine]);
+    await save(gag!.id, first.version, theirs).expect(200);
+    const again = await save(gag!.id, first.version, theirs).expect(200);
+    assert.equal(again.body.gag.version, first.version + 1, "a save whose answer was lost is not a clash with itself");
+  });
+
+  it("holds three video gags, even added at once; a removed one frees its place and can come back with its takes", async () => {
+    const added = await Promise.all([1, 2, 3].map(() => addGag().then((r) => r.status)));
+    assert.deepEqual(added.sort(), [201, 201, 400]);
+    const all = await gags();
+    assert.equal(all.length, 3);
+    assert.match((await addGag()).body.error, /can have 3 video gags/);
+    await patch(all[0]!.id, { removed: true }).expect(200);
+    assert.equal((await app(admin).post("/api/admin/reels/takes").send({ key: newKey(), gagId: all[0]!.id, star: "male", direction: direction() })).status, 404);
+    const fourth = (await addGag().expect(201)).body.gag as ReelGagView;
+    assert.equal((await patch(all[0]!.id, { removed: false })).status, 400);
+    await patch(fourth.id, { removed: true }).expect(200);
+    await patch(all[0]!.id, { removed: false }).expect(200);
+    const back = (await gags()).find((g) => g.id === all[0]!.id)!;
+    assert.deepEqual([back.removed, back.takes > 0], [false, true]);
+  });
+
+  it("chooses a finished take of its own gag, and a newer take never replaces it", async () => {
+    const one = await render(direction());
+    assert.equal((await patch(gagId, { chosenTakeId: one.id })).status, 400, "not finished yet");
+    await work(one.id);
+    const other = (await gags()).find((g) => g.id !== gagId && !g.removed)!;
+    assert.equal((await patch(other.id, { chosenTakeId: one.id })).status, 400, "another gag's take");
+    await patch(gagId, { chosenTakeId: one.id }).expect(200);
+    await work((await render(direction())).id);
+    assert.equal((await gags()).find((g) => g.id === gagId)!.chosenTakeId, one.id);
+    assert.deepEqual((await app(admin).get(`/api/admin/reels/takes?gagId=${other.id}`)).body.takes, [], "a gag shows only its own takes");
+  });
+
+  it("leads the old page's address to the fact in Facts, or to its review", async () => {
+    const at = async () => { const r = await app(admin).get(`/api/admin/reels/place?factId=${factId}`); return [r.status, r.body.path]; };
+    assert.deepEqual(await at(), [404, undefined]);
+    const [review] = await db.insert(pendingReviewsTable).values({ submittedText: "{NAME} waits.", submittedById: admin, stagingFactId: factId } as never).returning({ id: pendingReviewsTable.id });
+    assert.deepEqual(await at(), [200, `/admin/moderation?review=${review!.id}`]);
+    await db.delete(pendingReviewsTable).where(eq(pendingReviewsTable.id, review!.id));
+    await db.update(factsTable).set({ approvedAt: new Date(), approvalSource: "moderator" } as never).where(eq(factsTable.id, factId));
+    assert.deepEqual(await at(), [200, `/admin/facts?focus=${factId}&tab=gags`]);
+  });
+
   it("is refused to a member, and is not there on a published site", async () => {
     const id = (await takes())[0]!.id;
     const calls = (userId: string) => [
-      () => app(userId).get("/api/admin/reels/options"), () => app(userId).get("/api/admin/reels/facts"), () => app(userId).get(`/api/admin/reels/takes?factId=${factId}`),
+      () => app(userId).get("/api/admin/reels/options"), () => app(userId).get(`/api/admin/reels/place?factId=${factId}`), () => app(userId).get(`/api/admin/reels/takes?gagId=${gagId}`),
+      () => app(userId).get(`/api/admin/reels/gags?factId=${factId}`), () => app(userId).post("/api/admin/reels/gags").send({ factId }),
+      () => app(userId).put(`/api/admin/reels/gags/${gagId}`).send({ version: 1, star: "male", direction: direction() }), () => app(userId).patch(`/api/admin/reels/gags/${gagId}`).send({ removed: true }),
       () => app(userId).post("/api/admin/reels/asks").send({ key: newKey(), factId, star: "male", shape: "wide", kind: "draft" }), () => app(userId).get(`/api/admin/reels/asks/${newKey()}`),
-      () => app(userId).post("/api/admin/reels/takes").send({ key: newKey(), factId, star: "male", direction: direction() }),
-      () => app(userId).patch(`/api/admin/reels/takes/${id}`).send({ score: 1 }), () => app(userId).post(`/api/admin/reels/takes/${id}/collect`), () => app(userId).get(`/api/admin/reels/takes/${id}/video`),
+      () => app(userId).post("/api/admin/reels/takes").send({ key: newKey(), gagId, star: "male", direction: direction() }),
+      () => app(userId).post(`/api/admin/reels/takes/${id}/collect`), () => app(userId).get(`/api/admin/reels/takes/${id}/video`),
     ];
-    assert.equal(calls(admin).length, 9, "every route is asked");
+    assert.equal(calls(admin).length, 12, "every route is asked");
     for (const c of calls(member)) assert.equal((await c()).status, 403);
     process.env.REPLIT_DEPLOYMENT = "1";
     try {

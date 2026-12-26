@@ -14,6 +14,7 @@
  * Run: `pnpm --filter @workspace/overhype-me run e2e:smoke`, with the dev stack up and the E2E
  * accounts seeded.
  */
+import { FACT, stubWorkspace } from "./helpers/workspaceStubs";
 import { expect, test, type Page, type Route } from "@playwright/test";
 import { NONE, check, markTopWindow } from "./a11y/keyboard";
 import { REVIEWS, stubQueue } from "./helpers/moderationStubs";
@@ -56,6 +57,21 @@ test("Moderation: reviews waiting, a review open and closed by Escape, comments 
   await page.getByRole("button", { name: /^reject$/i }).click();
   await expect(page.getByRole("dialog", { name: "Reject comment" })).toBeVisible();
   await walkClean(page, "the reject window", (await markTopWindow(page))!);
+});
+
+test("The gags screen: a picture gag, a video gag, and two versions compared", async ({ page }) => {
+  await stubWorkspace(page);
+  await page.goto(`/admin/facts?focus=${FACT}&tab=gags&gag=p11`);
+  await expect(page.getByTestId("gag-render-open").first()).toBeVisible();
+  await walkClean(page, "a picture gag", (await markTopWindow(page))!);
+  await page.locator('[data-gag="v32"]').click();
+  await expect(page.getByTestId("reel-render-button").nth(1)).toBeVisible();
+  await walkClean(page, "a video gag", (await markTopWindow(page))!);
+  // A fresh page: the walk's mark on the sheet would otherwise still name it.
+  await page.goto(`/admin/facts?focus=${FACT}&tab=gags&gag=p11`);
+  await page.getByTestId("versions-compare").first().click();
+  await expect(page.getByTestId("compare")).toBeVisible();
+  await walkClean(page, "two versions compared", (await markTopWindow(page))!);
 });
 
 test("Users: a search result, the member sheet's Billing tab, the administrators' switches", async ({ page }) => {

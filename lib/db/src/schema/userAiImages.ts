@@ -50,7 +50,7 @@ export const userAiImagesTable = pgTable("user_ai_images", {
   markedPath: text("marked_path"),
   /**
    * Where the finished picture's heads and speech bubbles are, as fractions of
-   * it (migration 0256, plan PLAN_ONE_BUILDER.md, increment 7), so its caption
+   * it (migration 0257, plan PLAN_ONE_BUILDER.md, increment 7), so its caption
    * opens clear of them; an empty list, none were found. NULL, not known: drawn
    * before it, or the look failed, and the caption opens as it did before.
    */

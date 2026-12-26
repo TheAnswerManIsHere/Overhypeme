@@ -1,17 +1,21 @@
-/** PROTOTYPE (Issue #2235): what the Reels page asks the server for (routes/adminReels.ts). */
-import type { ReelAskKind, ReelAskView, ReelDirection, ReelFactView, ReelOutfitOption, ReelPart, ReelStar, ReelTakeView } from "@workspace/api-zod/reelDirection";
+/** PROTOTYPE (Issue #2235): what the gags screen asks the server for about video gags (routes/adminReels.ts). */
+import type { ReelAskKind, ReelAskView, ReelDirection, ReelGagView, ReelOutfitOption, ReelPart, ReelStar, ReelTakeView } from "@workspace/api-zod/reelDirection";
 import { readError } from "@/components/admin/readError";
 
 export class ReelRequestError extends Error {
-  constructor(message: string, readonly status: number) { super(message); }
+  /** `gag` is the newer version a refused save ran into. */
+  constructor(message: string, readonly status: number, readonly gag?: ReelGagView) { super(message); }
 }
 
-async function call<T>(path: string, init?: { method: string; body?: unknown }): Promise<T> {
+async function call<T>(path: string, init?: { method: string; body?: unknown; keepalive?: boolean }): Promise<T> {
   const r = await fetch(`/api/admin/reels${path}`, {
-    method: init?.method ?? "GET", credentials: "include",
+    method: init?.method ?? "GET", credentials: "include", ...(init?.keepalive ? { keepalive: true } : {}),
     ...(init?.body !== undefined ? { headers: { "Content-Type": "application/json" }, body: JSON.stringify(init.body) } : {}),
   });
-  if (!r.ok) throw new ReelRequestError(await readError(r), r.status);
+  if (!r.ok) {
+    const newer = r.status === 409 ? ((await r.clone().json().catch(() => null)) as { gag?: ReelGagView } | null)?.gag : undefined;
+    throw new ReelRequestError(await readError(r), r.status, newer);
+  }
   return (await r.json()) as T;
 }
 
@@ -19,12 +23,16 @@ export interface AskRequest { key: string; kind: ReelAskKind; factId: number; st
 
 export const reelsApi = {
   options: () => call<{ outfits: ReelOutfitOption[] }>("/options").then((r) => r.outfits),
-  facts: (q: string) => call<{ facts: ReelFactView[] }>(`/facts?q=${encodeURIComponent(q)}`).then((r) => r.facts),
+  place: (factId: number) => call<{ path: string }>(`/place?factId=${factId}`).then((r) => r.path),
+  gags: (factId: number) => call<{ gags: ReelGagView[] }>(`/gags?factId=${factId}`).then((r) => r.gags),
+  addGag: (factId: number) => call<{ gag: ReelGagView }>("/gags", { method: "POST", body: { factId } }).then((r) => r.gag),
+  saveGag: (id: number, body: { version: number; star: ReelStar; direction: ReelDirection }, keepalive = false) =>
+    call<{ gag: ReelGagView }>(`/gags/${id}`, { method: "PUT", body, keepalive }).then((r) => r.gag),
+  changeGag: (id: number, body: { removed: boolean } | { chosenTakeId: number | null }) => call<{ gag: ReelGagView }>(`/gags/${id}`, { method: "PATCH", body }).then((r) => r.gag),
   startAsk: (body: AskRequest) => call<ReelAskView>("/asks", { method: "POST", body }),
   readAsk: (key: string) => call<ReelAskView>(`/asks/${key}`),
-  takes: (factId: number) => call<{ takes: ReelTakeView[] }>(`/takes?factId=${factId}`).then((r) => r.takes),
-  render: (body: { key: string; factId: number; star: ReelStar; direction: ReelDirection }) => call<{ take: ReelTakeView }>("/takes", { method: "POST", body }).then((r) => r.take),
-  judge: (id: number, body: { score?: number | null; notes?: string }) => call<{ take: ReelTakeView }>(`/takes/${id}`, { method: "PATCH", body }).then((r) => r.take),
+  takes: (gagId: number) => call<{ takes: ReelTakeView[] }>(`/takes?gagId=${gagId}`).then((r) => r.takes),
+  render: (body: { key: string; gagId: number; star: ReelStar; direction: ReelDirection }) => call<{ take: ReelTakeView }>("/takes", { method: "POST", body }).then((r) => r.take),
   collect: (id: number) => call<{ take: ReelTakeView }>(`/takes/${id}/collect`, { method: "POST" }).then((r) => r.take),
 };
 
