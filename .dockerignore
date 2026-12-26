@@ -1,0 +1,21 @@
+# Built or installed inside the image, never copied in.
+**/node_modules
+**/dist
+**/.cache
+# Kept only on someone's machine: sign-ins, backups, notes. Docker does not read .gitignore.
+**/.env*
+.claude*
+.config
+.local
+.agents
+docs
+attached_assets
+backups
+prod-backup-*.sql
+**/*.dump
+**/tmp
+**/coverage
+**/test-results
+**/playwright-report
+**/.playwright
+**/rendering-gallery
