@@ -47,6 +47,17 @@ const MUST_FAIL: Fixture[] = [
     spec: { keys: [] }, expect: ["R2"],
   },
   {
+    name: "two buttons overlapping inside one sticky bar",
+    body: `<div style="height:200vh"></div><div style="position:sticky;bottom:0;height:60px;background:#222"><button style="position:absolute;left:10px;top:10px;width:120px">One</button><button style="position:absolute;left:80px;top:15px;width:120px">Two</button></div>`,
+    spec: { keys: [] }, expect: ["R2"],
+  },
+  {
+    name: "a page whose last button stays under its sticky bar",
+    body: `<div style="height:150vh"></div><button id="last" style="display:block;height:40px">Make my Overhype</button>
+      <div style="position:sticky;bottom:0;height:80px;margin-top:-80px;background:#222"><button style="width:100%">Next</button></div>`,
+    spec: { keys: [byId("last")] }, expect: ["R5"],
+  },
+  {
     name: "a heading in a box too short for it",
     body: `<div style="height:24px;overflow:hidden;width:200px"><h1 id="h" style="margin:0">${LONG}</h1></div>`,
     spec: { keys: [byId("h", "heading", "block")] }, expect: ["R3", "R4"],
@@ -131,6 +142,12 @@ const MUST_PASS: Fixture[] = [
     name: "a scrolling pane's controls passing under its fixed action bar",
     body: `<div style="height:100vh;overflow:auto;padding-bottom:120px">${Array.from({ length: 30 }, (_, i) => `<button style="display:block;width:100%;margin:8px 0">Option ${i}</button>`).join("")}</div>
       <div style="position:fixed;left:0;right:0;bottom:0;height:80px;background:#222"><button id="act" style="width:100%">Make my Overhype</button></div>`,
+    spec: { keys: [byId("act", "action", "control", true)] }, expect: [],
+  },
+  {
+    name: "a page's controls passing under its sticky action bar",
+    body: `<div>${Array.from({ length: 40 }, (_, i) => `<button style="display:block;width:100%;margin:8px 0">Option ${i}</button>`).join("")}</div>
+      <div style="position:sticky;bottom:0;background:#222"><button id="act" style="width:100%;height:60px">Make my Overhype</button></div>`,
     spec: { keys: [byId("act", "action", "control", true)] }, expect: [],
   },
   {

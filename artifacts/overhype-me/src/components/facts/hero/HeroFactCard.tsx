@@ -137,6 +137,7 @@ export function HeroFactCard({ fact, showRank, picture, upright = false, picture
     </Link>
   );
 
+  // The area hides what runs past its side, so a name wider than it goes on to the next line (Issue #2407).
   const text = (
     <>
       {rank != null && (
@@ -145,14 +146,14 @@ export function HeroFactCard({ fact, showRank, picture, upright = false, picture
       {pictureOpensFull ? (
         // On the fact's own page the fact is the page's heading, and links nowhere (Issue #1731, version 4).
         <Scroller axis="y" frame="flex-1 min-h-0">
-          <h1 ref={textRef} className="font-display font-bold text-foreground leading-[1.05] uppercase tracking-tight text-[clamp(17px,5vw,22px)]">
+          <h1 ref={textRef} className="font-display font-bold text-foreground leading-[1.05] uppercase tracking-tight break-words text-[clamp(17px,5vw,22px)]">
             {'"'}<HighlightedFactText template={fact.text} name={name} pronouns={pronouns} />{'"'}
           </h1>
         </Scroller>
       ) : (
         <Scroller axis="y" frame="flex-1 min-h-0">
           <Link href={`/facts/${fact.id}`} className="block min-h-full">
-            <h3 ref={textRef} className="font-display font-bold text-foreground leading-[1.05] uppercase tracking-tight text-[clamp(17px,5vw,22px)]">
+            <h3 ref={textRef} className="font-display font-bold text-foreground leading-[1.05] uppercase tracking-tight break-words text-[clamp(17px,5vw,22px)]">
               {'"'}<HighlightedFactText template={fact.text} name={name} pronouns={pronouns} />{'"'}
             </h3>
           </Link>

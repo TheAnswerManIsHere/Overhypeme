@@ -44,7 +44,7 @@ export function PinnedFact({ children, testId }: { children: ReactNode; testId: 
     return () => { sizes?.disconnect(); window.removeEventListener("resize", again); };
   }, []);
   return (
-    <p ref={ref} style={{ lineHeight: LINE }} className="overflow-hidden font-display [-webkit-box-orient:vertical] [display:-webkit-box]" data-testid={testId}>
+    <p ref={ref} style={{ lineHeight: LINE }} className="overflow-hidden break-words font-display [-webkit-box-orient:vertical] [display:-webkit-box]" data-testid={testId}>
       {/* One box, so a clamp counts lines and not the coloured name's pieces. */}
       <span>{children}</span>
     </p>
