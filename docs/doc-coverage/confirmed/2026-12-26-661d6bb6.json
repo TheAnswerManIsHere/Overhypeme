@@ -1,0 +1,19 @@
+{
+  "sections": {
+    "help/finding-facts.md#How do I search?": {
+      "sources": {
+        "artifacts/overhype-me/src/components/search/GlobalSearchBox.tsx": "5c7ba3e97206b21cd813f61647b984b7348cb08d4362d9adc4f8730aee70d5c1"
+      }
+    },
+    "help/home.md#What can I do with a fact in the list?": {
+      "sources": {
+        "artifacts/overhype-me/src/components/facts/hero/HeroFactCard.tsx#HeroFactCard": "64501c27a3eef2debe57496742c347ffe2908c802cea4d8a9185f8a7e7fdce2e"
+      }
+    },
+    "help/home.md#What does the number on a fact mean?": {
+      "sources": {
+        "artifacts/overhype-me/src/components/facts/hero/HeroFactCard.tsx#HeroFactCard": "64501c27a3eef2debe57496742c347ffe2908c802cea4d8a9185f8a7e7fdce2e"
+      }
+    }
+  }
+}
