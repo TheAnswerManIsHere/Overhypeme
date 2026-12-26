@@ -111,3 +111,31 @@ not a law.
 - **Show the change, do not cut over it.** The cut version of the fitted sheet lost.
 - **Time each beat, and tie a spoken line to a second.** Muse cut within 0.06 s of
   the times written and said the line word for word in every clip.
+
+## The tests of 2026-12-26: hiding the face, swapping the star, the announcer
+
+David asked how an approved video should hide its star's face, and whether a
+member's Reel is best made from scratch or by editing the approved one. Three
+clips: the pushups (fast, the face leaves the picture), the revolving door (the
+face starts tiny), the man of the house (two faces, a spoken line). All on Muse
+Video 2, its editing endpoint `meta/muse-video-2/video-to-video` where a clip is
+edited, at $0.04 a second. What follows was read off still frames, one take each;
+David had not yet watched them.
+
+- **Swapping the star kept the performance.** In all three, the timing, camera
+  and gag stayed as approved with the other star in place. Rendering again from
+  the same words gave a different performance each time. A designed outfit swapped
+  in with the star, on one clip.
+- **Small, distant faces swap late.** In the revolving door the star reads as the
+  old one while tiny behind the glass.
+- **The spoken line's voice did not fully change** in the swapped clip: its pitch
+  sits between a man's and a woman's (162 Hz, against 92 before and 213 when
+  rendered again). Name the voice more strongly, or speak the line ourselves.
+- **The engine can draw our oval.** Given a picture of it, two clips of three had
+  the face covered in every frame. The third showed it for about a second as the
+  head left the picture; naming that moment in the instruction fixed it.
+- **Finding the face ourselves and drawing the oval** is exact and free, and
+  failed at the same moment: it jumped to the bystander's face. It would need a
+  screen to correct it by hand, and video tools on the server.
+- **The announcer is better added afterwards:** the words and the name are exact,
+  the voice is the same in every Reel, and the clip underneath is ducked.

@@ -119,12 +119,15 @@ re-run was rejected: it would discard approved gags and renders.
 `moderationWorkflow.guards.test.ts` pins each guard's allowed stages, so
 widening one changes that test in the same PR.
 
-## The review fills the screen
+## The review is a page of its own
 
-A review and an approved fact open in one full-screen frame
+A review and an approved fact open as one page that fills the screen
 (`components/admin/workspace/FullScreen.tsx`; plan
 `docs/plans/PLAN_FACT_GAG_WORKSPACE.md`, prototype phase, #2235): the fact's
 wording on the top line, the steps or tabs, the work, and one bar of actions.
+While it is open the admin console leaves the page
+(`components/admin/workspace/wholeScreen.ts`), so nothing behind it can scroll
+(David, 2026-12-26), and it comes back where it was.
 It is as tall as what a phone's keyboard leaves. The address names what is open
 (`/admin/moderation?review=<id>&gag=<key>`, `/admin/facts?focus=<id>&tab=gags&gag=<key>`,
 where a key is `p<gag id>` for a picture gag and `v<gag id>` for a video gag),
@@ -143,8 +146,7 @@ keeps unsaved words and answers still on their way.
    each with its first words and state, then video gags where the site has them
    (the dev site only; `routes/adminReels.ts` answers 404 on the published one).
 2. **The words**: the gag ideas (`VisualConceptCandidates`), open on an empty
-   gag and folded once it has words; the scene with its speech bubbles; the
-   one-line description. Ideas apply only through an explicit action on a card.
+   gag and folded once it has words; the scene with its speech bubbles. Ideas apply only through an explicit action on a card.
 3. **The result**: a tile each for male, female and pet, male by default, and
    one picture. Choosing a tile never draws. The line under the picture says
    which it is — being worked on, live, or waiting to go live — and whether the
@@ -164,9 +166,15 @@ keeps unsaved words and answers still on their way.
      (`assertCanRunGagRenders`, `artifacts/api-server/src/lib/gags/gagStore.ts`).
    - While the ideas are pending, or a fill from them is running, drawing is
      held with its reason.
-   - **"Approve this picture"** makes the working render on screen that kind's
-     example in the draft (`approveGagRender`). It publishes nothing, and it is
-     offered on no other picture.
+   - **"Use as the male example"** (or female, or pet) makes the render on
+     screen that kind's example in the draft (`approveGagRender`). It publishes
+     nothing, and it is offered on any finished render of the words as they are
+     now, an earlier one included.
+   - **The steps** over each gag: write the gag, test renders, pick the example,
+     cover the face, approve. They are read from what is saved; the server
+     keeps none. Picking the male example opens the oval, saving the oval opens
+     the last step, and that step's one-line description, approved there, is
+     what finishes the gag.
    - **Versions:** every render, read through the render history, newest first.
      Any two compare with the changed words marked; **"Use these words"** puts
      a render's scene back in the editor as an unsaved change, which a save
@@ -201,8 +209,9 @@ per render attempt in `example_face_masks` (migration 0226; routes
 `/admin/example-face-masks/:attemptId`). The label's text is fixed, never
 the visitor's name, and its colour is one per placement (white by default,
 black, orange or any `#rrggbb`); the arrow stays orange (Issue #1780). The
-same tool sits under the approved male picture on the gags screen, in a review
-and on the fact sheet alike. The drawing
+same tool is the fourth of a picture gag's five steps on the gags screen
+(`components/admin/workspace/Steps.tsx`), in a review and on the fact sheet
+alike, with the whole picture at the column's full height. The drawing
 is shared by the site and the server (`@workspace/api-zod/faceCutout`, used
 by the Fact of the Day picture, [`email.md`](./email.md)). On the site, a
 cut-out that cannot be drawn falls back to the plain picture and is reported

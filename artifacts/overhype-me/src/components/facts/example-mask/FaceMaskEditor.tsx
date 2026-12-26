@@ -18,6 +18,8 @@ type Drag = { grab: Pt } & (
   | { kind: "bend" }
   | { kind: "tip" });
 
+/** The clear edge round a picture that fills its box, in CSS pixels. */
+const ROOM_EDGE = 10;
 /** Half a handle's touch target (44px), in CSS pixels. */
 const GRIP_HALF = 22;
 
@@ -30,6 +32,13 @@ const turn = (v: Pt, deg: number): Pt => ({ x: v.x * Math.cos(rad(deg)) - v.y * 
 export function startingPlacement(): ExampleFaceMask {
   const oval = { x: 0.4, y: 0.18, w: 0.2, h: 0.28 };
   return { oval, label: { x: 0.3, y: 0.62, w: 0.4, h: 0.07 }, bend: null, rotation: null, tip: null };
+}
+
+/** The first oval on a picture of this size: a face's shape, whatever the picture's own. */
+export function startingPlacementFor(width: number, height: number): ExampleFaceMask {
+  const start = startingPlacement();
+  const w = width < height ? 0.3 : 0.16;
+  return { ...start, oval: { x: 0.5 - w / 2, y: 0.12, w, h: Math.min(0.45, (w * 1.35 * width) / height) } };
 }
 
 /** A box moved by (dx, dy), kept inside the picture. */
@@ -212,13 +221,33 @@ const LABEL_SWATCHES = [
   { name: "orange", color: ORANGE },
 ] as const;
 
-/** The editor itself: picture, live preview, the handles, the label colour, Save and Clear. */
-export function FaceMaskEditor({ attemptId, imageUrl, onSaved }: {
+/** The editor's parts, for a page that lays them out itself. */
+export interface FaceMaskParts {
+  /** The picture with its handles: as large as its box allows, never cropped. */
+  picture: ReactNode;
+  /** What to drag, the label's colour, and starting over. */
+  tools: ReactNode;
+  status: ReactNode;
+  /** A placement is saved, and what is on screen is it. */
+  placed: boolean;
+  canSave: boolean;
+  busy: boolean;
+  save: () => Promise<boolean>;
+}
+
+/**
+ * The editor itself: picture, live preview, the handles, the label colour,
+ * Save and Clear. With `children`, the page places the parts, and the picture
+ * fills the box it is put in (David, 2026-12-26: all of it, at full height).
+ */
+export function FaceMaskEditor({ attemptId, imageUrl, onSaved, children }: {
   attemptId: number;
   imageUrl: string;
   /** Called after a placement is saved or cleared, so a page that shows whether the fact may go live can re-read it. */
   onSaved?: () => void;
+  children?: (parts: FaceMaskParts) => ReactNode;
 }) {
+  const fills = children != null;
   const [saved, setSaved] = useState<ExampleFaceMask | null | undefined>(undefined);
   const [mask, setMask] = useState<ExampleFaceMask>(startingPlacement);
   const [status, setStatus] = useState<string | null>(null);
@@ -229,6 +258,21 @@ export function FaceMaskEditor({ attemptId, imageUrl, onSaved }: {
   const drag = useRef<Drag | null>(null);
   const [size, setSize] = useState<{ w: number; h: number } | null>(null);
   const [frameSize, setFrameSize] = useState<{ w: number; h: number }>({ w: 0, h: 0 });
+  const [room, setRoom] = useState<{ w: number; h: number } | null>(null);
+  const roomRef = useRef<HTMLDivElement>(null);
+
+  // The box a page gave the picture, less a finger's width all round for the handles at its edges.
+  useEffect(() => {
+    const el = roomRef.current;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    const read = () => setRoom((r) => (r?.w === el.clientWidth && r.h === el.clientHeight ? r : { w: el.clientWidth, h: el.clientHeight }));
+    read();
+    const ro = new ResizeObserver(read);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  const scale = fills && size && room ? Math.min((room.w - 2 * ROOM_EDGE) / size.w, (room.h - 2 * ROOM_EDGE) / size.h) : 0;
+  const fitted = scale > 0 ? { width: size!.w * scale, height: size!.h * scale } : undefined;
 
   useEffect(() => {
     const el = frame.current;
@@ -256,6 +300,10 @@ export function FaceMaskEditor({ attemptId, imageUrl, onSaved }: {
       .catch(() => { if (!off) setStatus("The picture could not be loaded."); });
     return () => { off = true; };
   }, [attemptId, imageUrl]);
+
+  // Nothing saved and nothing moved yet: the oval starts in a face's shape.
+  const untouched = useRef(true);
+  useEffect(() => { if (size && saved === null && untouched.current) setMask(startingPlacementFor(size.w, size.h)); }, [size, saved]);
 
   // The preview: the cut-out exactly as the public draws it, at the picture's own size.
   useEffect(() => {
@@ -297,6 +345,7 @@ export function FaceMaskEditor({ attemptId, imageUrl, onSaved }: {
   function down(e: ReactPointerEvent, d: { kind: "rotate"; below: boolean } | { kind: "bend" } | { kind: "tip" } | { kind: "grab"; target: "oval" | "label" } | { kind: "corner"; target: "oval" | "label"; corner: Corner }, truePos?: Pt) {
     e.preventDefault();
     e.stopPropagation();
+    untouched.current = false;
     frame.current?.setPointerCapture(e.pointerId);
     const p = at(e);
     const grab = truePos ? { x: truePos.x - p.x, y: truePos.y - p.y } : { x: 0, y: 0 };
@@ -363,27 +412,30 @@ export function FaceMaskEditor({ attemptId, imageUrl, onSaved }: {
     const r = await call("PUT", attemptId, full(mask)!);
     setBusy(false);
     if (r.ok) { setSaved(r.faceMask); setStatus("Saved. The public pictures show it now."); onSaved?.(); } else setStatus(r.error);
+    return r.ok;
   }
 
   async function clear() {
     setBusy(true);
     const r = await call("DELETE", attemptId);
     setBusy(false);
-    if (r.ok) { setSaved(null); setMask(startingPlacement()); setStatus("Cleared. A fact needs this placed again before it next goes live."); onSaved?.(); } else setStatus(r.error);
+    if (r.ok) { untouched.current = true; setSaved(null); setMask(size ? startingPlacementFor(size.w, size.h) : startingPlacement()); setStatus("Cleared. A fact needs this placed again before it next goes live."); onSaved?.(); } else setStatus(r.error);
   }
 
   const dirty = JSON.stringify(full(saved)) !== JSON.stringify(full(mask));
   const corners: Corner[] = ["nw", "ne", "sw", "se"];
   const cursorFor = (c: Corner) => (c === "nw" || c === "se" ? "nwse-resize" : "nesw-resize");
 
-  return (
-    <div className="space-y-2 rounded-sm border border-border p-2" data-testid="face-mask-editor" data-attempt-id={attemptId}>
+  const how = (
       <p className="text-xs text-muted-foreground">
         Drag the oval over the star&apos;s face and the label to a clear spot; resize either from its corners, and turn the oval with the round knob on its stalk. Drag the white dot on the arrow to bend it, and the orange dot on the oval&apos;s rim to swing where the arrow points in.
       </p>
+  );
+  const picture = (
       <div
         ref={frame}
-        className="relative w-full max-w-[560px] select-none touch-none"
+        className={`relative select-none touch-none ${fills ? "shrink-0" : "w-full max-w-[560px]"}`}
+        style={fitted ?? (fills || !size ? undefined : { maxWidth: `min(560px, ${((size.w / size.h) * 70).toFixed(1)}dvh)` })}
         onPointerMove={move}
         onPointerUp={up}
         onPointerCancel={up}
@@ -438,11 +490,15 @@ export function FaceMaskEditor({ attemptId, imageUrl, onSaved }: {
           </>
         )}
       </div>
-      <div className="flex flex-wrap items-center gap-2">
+  );
+  const saveButton = (
         <button type="button" onClick={() => void save()} disabled={busy || !size || !dirty} data-testid="face-mask-save"
           className="px-3 py-1.5 text-sm font-medium border border-primary/50 text-primary rounded-sm hover:bg-primary/10 disabled:opacity-40">
           Save placement
         </button>
+  );
+  const tools = (
+    <>
         {saved && (
           <button type="button" onClick={() => void clear()} disabled={busy} data-testid="face-mask-clear"
             className="px-3 py-1.5 text-sm border border-border rounded-sm hover:bg-muted disabled:opacity-40">
@@ -468,21 +524,37 @@ export function FaceMaskEditor({ attemptId, imageUrl, onSaved }: {
           <input type="color" value={labelColor} onChange={(e) => pickColor(e.target.value)} disabled={!size} aria-label="Any label colour"
             data-testid="face-mask-color-input" className="h-8 w-10 cursor-pointer rounded-sm border border-border bg-transparent p-0.5 disabled:opacity-40" />
         </span>
+    </>
+  );
+  const statusLine = (
         <span className="inline-flex items-center gap-1 text-[11px] text-muted-foreground" data-testid="face-mask-status">
           {status ?? (saved === undefined ? <><Loader2 className="h-3 w-3 animate-spin" aria-hidden /> Loading…</> : saved ? "Placed." : "No placement yet: the fact cannot go live until one is saved.")}
         </span>
-      </div>
+  );
+  if (children) {
+    return children({
+      picture: <div ref={roomRef} className="absolute inset-0 flex items-center justify-center overflow-hidden" data-testid="face-mask-editor" data-attempt-id={attemptId}>{picture}</div>,
+      tools: <div className="space-y-3">{how}<div className="flex flex-wrap items-center gap-2">{tools}</div></div>,
+      status: statusLine, placed: !!saved && !dirty, canSave: !!size && dirty && saved !== undefined, busy, save,
+    });
+  }
+  return (
+    <div className="space-y-2 rounded-sm border border-border p-2" data-testid="face-mask-editor" data-attempt-id={attemptId}>
+      {how}
+      {picture}
+      <div className="flex flex-wrap items-center gap-2">{saveButton}{tools}{statusLine}</div>
     </div>
   );
 }
 
-/** The editor behind a disclosure, mounted only once opened so a panel of many gags loads no extra pictures. */
-export function FaceMaskDisclosure({ title, attemptId, imageUrl, role, onSaved }: { title: string; attemptId: number; imageUrl: string; role: string; onSaved?: () => void }) {
-  const [open, setOpen] = useState(false);
-  return (
-    <details className="rounded-sm" data-testid="face-mask-details" data-role={role} onToggle={(e) => setOpen((e.currentTarget as HTMLDetailsElement).open)}>
-      <summary className="cursor-pointer text-xs font-semibold text-primary">{title}</summary>
-      {open && <FaceMaskEditor attemptId={attemptId} imageUrl={imageUrl} onSaved={onSaved} />}
-    </details>
-  );
+/** The placement saved on an example: undefined until it is read, null when there is none. */
+export function useFaceMask(attemptId: number | null, reread = 0): ExampleFaceMask | null | undefined {
+  const [read, setRead] = useState<{ id: number; mask: ExampleFaceMask | null } | null>(null);
+  useEffect(() => {
+    if (attemptId == null) return;
+    let off = false;
+    void call("GET", attemptId).then((r) => { if (!off && r.ok) setRead({ id: attemptId, mask: r.faceMask }); });
+    return () => { off = true; };
+  }, [attemptId, reread]);
+  return read && read.id === attemptId ? read.mask : undefined;
 }

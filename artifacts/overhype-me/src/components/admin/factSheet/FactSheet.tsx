@@ -784,7 +784,7 @@ export function FactSheet({
 
   return (
     <FullScreen
-      label={`Fact #${factId}`} data-testid="fact-sheet" initialFocus="panel" closeLabel="Close the fact sheet" onClose={close}
+      label={`Fact #${factId}`} data-testid="fact-sheet" closeLabel="Close the fact sheet" onClose={close}
       wording={fact?.text} wordingTestId="sheet-wording"
       title={
         <>

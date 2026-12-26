@@ -15,7 +15,7 @@ test("on a phone, a review's header keeps its number, both step buttons and Clos
   await stubQueue(page, THREE);
   await page.goto("/admin/moderation");
   await page.getByText(`"${THREE[0]!.text}"`, { exact: true }).first().click();
-  const dialog = page.getByRole("dialog", { name: `Review #${THREE[0]!.id}` });
+  const dialog = page.getByRole("main", { name: `Review #${THREE[0]!.id}` });
   // The window opens scrolled to its top; the header must stay when its body is scrolled down.
   await dialog.getByText("Submitted Fact").hover();
   await page.mouse.wheel(0, 2_000);
