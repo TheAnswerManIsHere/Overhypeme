@@ -664,8 +664,9 @@ jobs:
     # cancel-in-progress still cancels superseded runs.
     if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.run-heavy != 'false') }}
     runs-on: ubuntu-24.04
-    # Three times the slowest shard's usual time: a locked test for something
-    # not built yet waits out its limit, so a shard can run long and still pass.
+    # Half as long again as the slowest shard has taken (30 minutes): a locked test
+    # for something not built yet waits out its limit, so a shard can run long and
+    # still pass.
     timeout-minutes: 45
 
     strategy:
