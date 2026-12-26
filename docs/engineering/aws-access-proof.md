@@ -1,0 +1,34 @@
+# AWS access proof
+
+What Claude has been shown to do, and be refused, on AWS
+([`PLAN_AWS_HOSTING.md`](../plans/PLAN_AWS_HOSTING.md), Phase 0). The plan
+numbers the lines. No later increment is built until every line has passed.
+
+**A pass counts only from a fresh session holding what the plan gives it.** The
+trial below was run on 2026-12-25 with the setup session's own AWS sign-in, so
+it shows that AWS and the infrastructure work, and settles no line.
+
+| Line | Trial result | Passed |
+|---|---|---|
+| 1. Deploy | a new image served after 162 seconds | no |
+| 2. Roll back | the previous image served after 171 seconds | no |
+| 3. Search logs | planted text found, by text within a time range | no |
+| 4. Shell | opened in under 5 seconds; refusal on the production-shaped service not tried | no |
+| 5. Restore | running | no |
+| 6. Forbidden operations | see below | no |
+| 7. Repeat a day later, and after key rotation | not tried | no |
+| 8. Planted alarm | not tried | no |
+| 9. R2 lock | not tried | no |
+
+Line 6 so far: from the testing account, entering the management account or
+production (its approved role, its owner role, its state bucket) is refused. So
+is reading GitHub's environments and secrets from a session. Changing them was not
+tried.
+
+## Learned on the way
+
+- **A shell works from a cloud session**, through its proxy, once Amazon's
+  session plugin is unpacked. This was the plan's open question (b).
+- **A shell is root in the container**, whatever user the image names.
+- **RDS refuses an unencrypted connection**, and Node does not trust Amazon's
+  database certificates by itself. The image carries them.
