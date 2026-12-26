@@ -65,7 +65,6 @@ Resources:
           - Sid: DataIsNeverDeleted
             Effect: Deny
             Action: &data
-              - rds:DeleteDBInstance
               - rds:DeleteDBCluster
               - rds:DeleteDBSnapshot
               - rds:DeleteDBClusterSnapshot
@@ -85,6 +84,20 @@ Resources:
               - kms:ScheduleKeyDeletion
             Resource: "*"
             Condition: { StringNotEquals: { "aws:ResourceTag/overhype-data": disposable } }
+          - Sid: DatabaseIsNeverDeleted
+            Effect: Deny
+            Action: rds:DeleteDBInstance
+            Resource: "*"
+            Condition: { StringNotEquals: { "aws:ResourceTag/overhype-data": disposable } }
+          - Sid: DisposableDatabaseOnlyByApplyOrOperator
+            Effect: Deny
+            Action: rds:DeleteDBInstance
+            Resource: "*"
+            Condition: &notApplyOrOperator
+              ArnNotLike:
+                aws:PrincipalArn:
+                  - !Sub "arn:${AWS::Partition}:iam::*:role/overhype-apply"
+                  - !Sub "arn:${AWS::Partition}:iam::*:role/overhype-operator"
           - Sid: DisposablesOnlyByApply
             Effect: Deny
             Action: *data
@@ -148,12 +161,15 @@ Resources:
               - cloudtrail:PutEventSelectors
               - cloudtrail:UpdateTrail
             Resource: "*"
+          - Sid: DatabaseLabelledOnlyByApplyOrOperator
+            Effect: Deny
+            Action: rds:AddTagsToResource
+            Resource: "*"
+            Condition: *notApplyOrOperator
           - Sid: DataSettingsOnlyByApply
             Effect: Deny
             Action:
-              - rds:AddTagsToResource
               - rds:RemoveTagsFromResource
-              - backup:TagResource
               - backup:UntagResource
               - backup:UpdateRegionSettings
               - kms:PutKeyPolicy
@@ -161,9 +177,9 @@ Resources:
               - kms:UntagResource
             Resource: "*"
             Condition: *notApply
-          - Sid: DatabaseChangedOnlyByApplyOrBackups
+          - Sid: DatabaseChangedAndBackupsLabelledOnlyByApplyOrBackups
             Effect: Deny
-            Action: rds:ModifyDBInstance
+            Action: [rds:ModifyDBInstance, backup:TagResource]
             Resource: "*"
             Condition:
               ArnNotLike:

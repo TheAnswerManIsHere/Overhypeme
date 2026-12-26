@@ -17,8 +17,19 @@ it shows that AWS and the infrastructure work, and settles no line.
 | 5. Restore | a deleted row came back in a new instance, in 579 seconds | no |
 | 6. Forbidden operations | see below | no |
 | 7. Repeat a day later, and after key rotation | not tried | no |
-| 8. Planted alarm | not tried | no |
+| 8. Planted alarm | the alarm and its function are in place; waiting for David's values | no |
 | 9. R2 lock | not tried | no |
+
+**Rehearsed 2026-12-25 in the testing account**, with the production-shaped
+resources, the production operator and the role Claude's workflow asks it as. The
+organization's rules do not reach that account, so the approved role's half is still owed:
+
+- All 13 attempts of `infra/prod/proof/refusals.sh claude` were refused.
+- The operator restarted, resized and rolled back the service, answered a query on a
+  diagnostic view, and refused the table beneath it, a delete, a size out of range and
+  a request off its menu.
+- It restored a backup into scratch, counted what was in it and removed it, in about 12
+  minutes. Every other database stayed.
 
 Line 6 so far: from the testing account, entering the management account or
 production (its approved role, its owner role, its state bucket) is refused. So
@@ -34,6 +45,16 @@ tried.
   database certificates by itself. The image carries them.
 - **A new database takes minutes before it can be restored.** Its restorable time
   trails the present by up to five.
+- **No one can shorten a database's backups once AWS Backup runs them.** RDS refused an
+  account administrator zero days and one day, at once and at the next maintenance
+  window, with and without naming the recovery point. An ordinary change still worked.
+  Before AWS Backup took over, the same administrator could change it. Still to try: a
+  second, shorter plan on the same database.
+- **AWS Backup takes over only after its first scheduled run**, which started 20 minutes
+  after its scheduled time. A plan made minutes before its slot misses that slot.
+- **AWS hides some secrets in its activity history and shows others.** A load balancer
+  rule's values are shown.
+- **A restored copy has only the logins that existed at the moment it restores.**
 - **The app's fake Stripe cannot run on RDS as it stands.** It runs only on a
   database carrying a custom setting that marks it as made for fakes, and RDS
   refuses its administrator that setting by every route tried (on the database, on

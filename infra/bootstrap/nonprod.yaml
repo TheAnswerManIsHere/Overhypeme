@@ -10,6 +10,10 @@ Parameters:
   Repository:
     Type: String
     Default: TheAnswerManIsHere/Overhypeme
+  ProductionAccount:
+    Type: String
+    NoEcho: true
+    AllowedPattern: "[0-9]{12}"
 Resources:
   GitHub:
     Type: AWS::IAM::OIDCProvider
@@ -94,6 +98,26 @@ Resources:
     Properties:
       LogGroupName: overhype-operations
       RetentionInDays: 30
+  ProductionLogs:
+    Type: AWS::Oam::Sink
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: >-
+          Lets the one everyday key read production's logs and metrics without a key in production.
+          Production chooses which logs it shows, in the apply David approves. Nothing is copied here.
+        must: Accept logs and metrics, from the production account alone.
+    Properties:
+      Name: overhype-production
+      Policy:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal: { AWS: !Ref ProductionAccount }
+            Action: [oam:CreateLink, oam:UpdateLink]
+            Resource: "*"
+            Condition:
+              ForAllValues:StringEquals:
+                oam:ResourceTypes: [AWS::Logs::LogGroup, AWS::CloudWatch::Metric]
   TerraformState:
     Type: AWS::S3::Bucket
     DeletionPolicy: Retain
