@@ -31,9 +31,10 @@ async function isDropdown(page: Page): Promise<boolean> {
 /** Every look on offer, in order: its words, whether it is the one chosen, and whether it is marked as coming with Legendary. */
 export async function looksOn(page: Page): Promise<Array<{ words: string; chosen: boolean; legendary: boolean }>> {
   const read = await isDropdown(page)
-    ? await dropdown(page).locator("option").evaluateAll((all) => all.map((o) => ({ words: o.textContent ?? "", chosen: (o as HTMLOptionElement).selected })))
-    : await lookStep(page).getByRole("radio").evaluateAll((all) => all.map((r) => ({ words: r.getAttribute("aria-label") ?? r.textContent ?? "", chosen: r.getAttribute("aria-checked") === "true" })));
-  return read.map((l) => ({ ...l, words: l.words.replace(/\s+/g, " ").trim(), legendary: /legendary/i.test(l.words) }));
+    ? await dropdown(page).locator("option").evaluateAll((all) => all.map((o) => ({ words: o.textContent ?? "", said: "", chosen: (o as HTMLOptionElement).selected })))
+    : await lookStep(page).getByRole("radio").evaluateAll((all) => all.map((r) => ({ words: r.textContent ?? "", said: r.getAttribute("aria-label") ?? "", chosen: r.getAttribute("aria-checked") === "true" })));
+  // Marked where it is seen or where it is said: neither can hide the other.
+  return read.map(({ words, said, chosen }) => ({ words: words.replace(/\s+/g, " ").trim(), chosen, legendary: /legendary/i.test(`${words} ${said}`) }));
 }
 /** This look is the one chosen, and the only one. */
 export async function lookIs(page: Page, label: string, what = `${label} is the look chosen`): Promise<void> {
