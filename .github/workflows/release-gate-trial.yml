@@ -1,16 +1,63 @@
 # A trial for docs/plans/PLAN_SDLC.md, increment 1. It lives only on its own branch and is never merged.
-# Question: when a workflow starts Build with its own token, does the review gate's
-# `workflow_run` job still follow it?
+# Question: does GitHub ask for an approval only when the evidence job passed in this same attempt?
+# It changes nothing: each job that would be approved prints one line.
 name: Release gate trial
 on:
   push:
     branches: [claude/release-gate-trial]
 permissions:
-  actions: write
+  contents: read
+  actions: read
 jobs:
-  start:
-    name: Start the complete runs on main with the workflow's own token
+  # A workflow that names a missing environment makes it, unprotected. So it is looked for first.
+  protected:
     runs-on: ubuntu-latest
     env: { GH_TOKEN: "${{ github.token }}" }
     steps:
-      - run: for f in build acceptance rendering; do gh api -X POST "repos/$GITHUB_REPOSITORY/actions/workflows/$f.yml/dispatches" -f ref=main; done
+      - run: gh api "repos/$GITHUB_REPOSITORY/environments/release-gate-trial" --jq '[.protection_rules[].type]' | tee rules && grep -q required_reviewers rules
+  passed:
+    needs: protected
+    runs-on: ubuntu-latest
+    outputs: { attempt: "${{ steps.e.outputs.attempt }}" }
+    steps: [{ id: e, run: 'echo "attempt=$GITHUB_RUN_ATTEMPT" >> "$GITHUB_OUTPUT"' }]
+  failed:
+    needs: protected
+    runs-on: ubuntu-latest
+    outputs: { attempt: "${{ steps.e.outputs.attempt }}" }
+    steps: [{ id: e, run: 'echo "attempt=$GITHUB_RUN_ATTEMPT" >> "$GITHUB_OUTPUT"; exit 1' }]
+  skipped:
+    needs: protected
+    if: github.event_name == 'never'
+    runs-on: ubuntu-latest
+    outputs: { attempt: "${{ steps.e.outputs.attempt }}" }
+    steps: [{ id: e, run: 'echo "attempt=$GITHUB_RUN_ATTEMPT" >> "$GITHUB_OUTPUT"' }]
+  outdated:
+    needs: protected
+    runs-on: ubuntu-latest
+    outputs: { attempt: "${{ steps.e.outputs.attempt }}" }
+    steps: [{ id: e, run: 'echo "attempt=$((GITHUB_RUN_ATTEMPT - 1))" >> "$GITHUB_OUTPUT"' }]
+  ask-after-passed:
+    needs: passed
+    if: needs.passed.outputs.attempt == github.run_attempt
+    environment: release-gate-trial
+    runs-on: ubuntu-latest
+    env: { GH_TOKEN: "${{ github.token }}" }
+    steps: [{ run: 'gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/approvals" --jq "[.[]|{state,environments:[.environments[].name]}]"' }]
+  ask-after-failed:
+    needs: failed
+    if: needs.failed.outputs.attempt == github.run_attempt
+    environment: release-gate-trial
+    runs-on: ubuntu-latest
+    steps: [{ run: echo reached }]
+  ask-after-skipped:
+    needs: skipped
+    if: needs.skipped.outputs.attempt == github.run_attempt
+    environment: release-gate-trial
+    runs-on: ubuntu-latest
+    steps: [{ run: echo reached }]
+  ask-after-outdated:
+    needs: outdated
+    if: needs.outdated.outputs.attempt == github.run_attempt
+    environment: release-gate-trial
+    runs-on: ubuntu-latest
+    steps: [{ run: echo reached }]
