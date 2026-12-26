@@ -59,14 +59,20 @@ const RETIRED_HEIGHT_KEY = "mbfo_locked_preview_max_h";
 const DRAG_PX = 8;
 
 /**
- * The ways the photo can move in this layout: those it overhangs the canvas
- * by, in the geometry that draws it. `shown` is displayed pixels per canvas
- * pixel; an overhang of less than one that is seen is none.
+ * How far past the canvas a photo may reach and still be the layout's shape.
+ * An AI Image is drawn in sizes that only come close to its layout's: up to
+ * 1.6% over (768 × 1344 on Vertical).
  */
-export function photoMoves(photo: { w: number; h: number } | null, canvas: { w: number; h: number }, shown: number): { x: boolean; y: boolean } {
+const SAME_SHAPE = 0.02;
+
+/**
+ * The ways the photo can move in this layout: none when it has the layout's
+ * shape, else the way it overhangs the canvas, in the geometry that draws it.
+ */
+export function photoMoves(photo: { w: number; h: number } | null, canvas: { w: number; h: number }): { x: boolean; y: boolean } {
   if (!photo || !photo.w || !photo.h) return { x: false, y: false };
   const p = coverPlacement(photo.w, photo.h, canvas.w, canvas.h);
-  return { x: (p.w - canvas.w) * shown >= 1, y: (p.h - canvas.h) * shown >= 1 };
+  return { x: p.w > canvas.w * (1 + SAME_SHAPE), y: p.h > canvas.h * (1 + SAME_SHAPE) };
 }
 
 /** Presses of a move button from the photo's centre to its edge. */
@@ -162,18 +168,7 @@ export function LockedPreview({
   const dims = OVERHYPE_CANVAS_DIMS[aspectRatio];
   const [photo, setPhoto] = useState<{ w: number; h: number } | null>(null);
   const drawing = useCallback((size: { w: number; h: number } | null) => { setPhoto(size); onPicture?.(size); }, [onPicture]);
-  // Displayed pixels per canvas pixel, as it stands.
-  const [shown, setShown] = useState(1);
-  useEffect(() => {
-    const c = canvasRef.current;
-    if (!c || typeof ResizeObserver === "undefined") return;
-    const measure = () => { if (c.offsetWidth) setShown(c.offsetWidth / dims.w); };
-    measure();
-    const ro = new ResizeObserver(measure);
-    ro.observe(c);
-    return () => ro.disconnect();
-  }, [dims.w]);
-  const moves = photoMoves(backgroundUrl ? photo : null, dims, shown);
+  const moves = photoMoves(backgroundUrl ? photo : null, dims);
   const canMove = moves.x || moves.y;
 
   const begin = useCallback(

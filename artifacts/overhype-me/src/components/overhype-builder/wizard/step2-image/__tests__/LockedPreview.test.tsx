@@ -56,15 +56,19 @@ describe("LockedPreview", () => {
 describe("photoMoves", () => {
   const landscape = { w: 1280, h: 720 };
   it("is the way the photo overhangs the layout, and none when it fits", () => {
-    expect(photoMoves({ w: 1280, h: 720 }, landscape, 0.3)).toEqual({ x: false, y: false });
-    expect(photoMoves({ w: 1000, h: 1000 }, landscape, 0.3)).toEqual({ x: false, y: true });
-    expect(photoMoves({ w: 1280, h: 720 }, { w: 1080, h: 1080 }, 0.3)).toEqual({ x: true, y: false });
-    expect(photoMoves(null, landscape, 0.3)).toEqual({ x: false, y: false });
+    expect(photoMoves({ w: 1280, h: 720 }, landscape)).toEqual({ x: false, y: false });
+    expect(photoMoves({ w: 1000, h: 1000 }, landscape)).toEqual({ x: false, y: true });
+    expect(photoMoves({ w: 1280, h: 720 }, { w: 1080, h: 1080 })).toEqual({ x: true, y: false });
+    expect(photoMoves(null, landscape)).toEqual({ x: false, y: false });
   });
-  it("an overhang of less than a pixel on screen is none, however many it is on the canvas", () => {
-    // 1280 × 722: two canvas pixels over.
-    expect(photoMoves({ w: 1280, h: 722 }, landscape, 0.3).y).toBe(false);
-    expect(photoMoves({ w: 1280, h: 722 }, landscape, 1).y).toBe(true);
+  it("a photo within 2% of the layout's shape has it, as every AI Image drawn for that layout does", () => {
+    const portrait = { w: 720, h: 1280 };
+    for (const [w, h] of [[768, 1360], [768, 1344]] as const) {
+      expect(photoMoves({ w, h }, portrait), `${w} × ${h}`).toEqual({ x: false, y: false });
+      expect(photoMoves({ w: h, h: w }, landscape), `${h} × ${w}`).toEqual({ x: false, y: false });
+    }
+    // 1280 × 740 is almost 3% too tall.
+    expect(photoMoves({ w: 1280, h: 740 }, landscape)).toEqual({ x: false, y: true });
   });
 });
 

@@ -1,0 +1,14 @@
+{
+  "sections": {
+    "help/making-overhypes.md#How do I change how the text looks?": {
+      "sources": {
+        "artifacts/overhype-me/src/components/overhype-builder/wizard/step2-image/LockedPreview.tsx": "f248df59bf5afeb8fc1c701eb4415b1593857d6346e649fd46a240cd8c23b4ef"
+      }
+    },
+    "help/making-overhypes.md#How do I use my own photo?": {
+      "sources": {
+        "artifacts/overhype-me/src/components/overhype-builder/wizard/step2-image/LockedPreview.tsx": "f248df59bf5afeb8fc1c701eb4415b1593857d6346e649fd46a240cd8c23b4ef"
+      }
+    }
+  }
+}
