@@ -74,9 +74,9 @@ them is **who is waiting, and how much each job costs to run**:
   path. Someone clicked a button and is waiting to see it take effect.
 - **`render`** — single-item renders a moderator is watching a spinner for.
 - **`bulk`** — the catch-all for batch work nobody is watching in real time.
-(The `ai_meme_backfill` lane went with the legacy AI-background
-generator in fact lifecycle 3.2d; a lane for stock-image work went with Pexels
-before launch. The record is in [`docs/retired/`](../retired/README.md).)
+(The old AI-background generator had a lane until fact lifecycle 3.2d, and
+stock-image work had one until Pexels went before launch. The record is in
+[`docs/retired/`](../retired/README.md).)
 
 That is what each lane is *for*. Everything quantitative about them — how many
 there are, how often each polls, how much runs at once, which queue is
