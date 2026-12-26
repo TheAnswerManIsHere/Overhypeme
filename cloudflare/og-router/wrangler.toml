@@ -7,9 +7,9 @@
 # Deploy:
 #   Publish the app FIRST and confirm it declares public intent correctly
 #   (README.md's Deploy section) — THEN:
-#   the "Cloudflare production" workflow, task `worker`, which David approves
-# (it runs `wrangler deploy` against this config). An origin without the
-# Phase Two fixes could let an owner's private share card be stored.
+#   `wrangler deploy` against this config, as README.md's Deploy section says.
+# An origin without the Phase Two fixes could let an owner's private share card
+# be stored.
 #
 # Also required on the deployed Worker: the CRON_SECRET secret (see [triggers]).
 

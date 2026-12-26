@@ -4,7 +4,7 @@
   "digests": [
     "24cca9ee9c11366729bb22107b12152eb33d498acaffd9256b4588a2af82fc5d"
   ],
-  "builtThrough": 0,
+  "builtThrough": 1,
   "helpers": [
     "artifacts/overhype-me/e2e/acceptance/sdlcKit.ts",
     "artifacts/overhype-me/e2e/acceptance/sdlcProductionKit.ts",
@@ -14,7 +14,7 @@
   "items": {
     "PI-1": {
       "increment": 1,
-      "state": "pending",
+      "state": "required",
       "tests": [
         {
           "file": "artifacts/overhype-me/e2e/acceptance/sdlcRelease.spec.ts",
@@ -82,7 +82,7 @@
     },
     "MNC-1": {
       "increment": 1,
-      "state": "pending",
+      "state": "required",
       "tests": [
         {
           "file": "artifacts/overhype-me/e2e/acceptance/sdlcRelease.spec.ts",
@@ -112,7 +112,7 @@
     },
     "MNC-4": {
       "increment": 1,
-      "state": "pending",
+      "state": "required",
       "tests": [
         {
           "file": "artifacts/overhype-me/e2e/acceptance/sdlcRelease.spec.ts",

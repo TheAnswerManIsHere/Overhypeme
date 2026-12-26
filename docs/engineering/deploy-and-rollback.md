@@ -46,16 +46,18 @@ The sequence:
    whose data step reads what the same release drops, in that migration or a
    later one, always carries one
    ([`migrations-and-backfills.md`, *How a database receives a change*](./migrations-and-backfills.md#how-a-database-receives-a-change)).
-4. **Run every suite once, on the exact commit the clean Repl holds.** Pull
-   requests do not run them, so this is where a release is tested. Start
-   `Build`, `Acceptance` and `Rendering` on `main` by hand (`workflow_dispatch`,
-   `Acceptance` with its defaults; a session does it, about 20 minutes), or read
-   the nightly runs when they tested that commit. Every job in all three is
-   green, the `Review gate` run that follows `Build` (*Reconcile main with the
-   lock*) has finished green, and no issue labelled `main-red`, `release-red` or
-   `acceptance-lock: default branch` is open. A failure is fixed and the runs
-   repeated on the new commit; a job that fails by chance is re-run, never
-   waved through. Without all of it green, no publish is recommended.
+4. **Run the *tested* verdict on the exact commit the clean Repl holds.** Pull
+   requests do not run every suite, so this is where a release is tested. A
+   session starts the **Release** workflow on `main` with the task `tested`,
+   and the commit if it is not the newest on `main`. It answers from GitHub's
+   own records: every job of `Build`, `Acceptance` and `Rendering` passed, the
+   locked tests hold, and no issue that holds a release is open. What it
+   checks, and why a green run is not enough, is
+   [*The release gate*](#the-release-gate). It starts any of the three that
+   has not run and waits, about 40 minutes. A failure is fixed and the verdict
+   asked for again on the new commit; a job that fails by chance is re-run,
+   never waved through. Without the verdict, no publish is recommended.
+   Replit's button does not know the verdict, so nothing blocks it there.
 5. **Publish** (David). On the Republish page, **Copy your development
    database to production database** is looked at and left unticked: it
    replaces production's data
@@ -88,6 +90,54 @@ paying the image engine twice (Issue #1000; measured on dev 2026-11-17: *"A
 dev-server restart mid-draw: reclaimed after 1 min 43 s, collected with one
 fal request, nothing re-paid."*). A job that resumes on its own does not ring
 David's phone (the plan's Q6: 1).
+
+## The release gate
+
+Increment 1 of [`PLAN_SDLC.md`](../plans/PLAN_SDLC.md) (Issue #2386). On AWS a
+version is put in front of David only when nothing is missing, and there is no
+waiver for anyone. The quick way out of trouble is going back or pausing,
+never a release with less evidence.
+
+**Two verdicts, one inside the other** (`infra/release.mjs`, run by
+`.github/workflows/release.yml`):
+
+- ***Tested*** needs nothing from AWS. The jobs each complete run must show are
+  read from the workflow files at that commit, so a new suite counts as soon as
+  it exists. The run started last decides, and a re-run counts from when it was
+  started again. The locked tests are judged again from the run's own reports,
+  because the review gate's job is green even when it finds them broken.
+  Nothing open may carry `main-red`, `release-red` or
+  `acceptance-lock: default branch`.
+- ***Eligible*** adds what staging and production say: staging ran the image and
+  the Worker built from this commit and passed its checks, production has a
+  value for every setting, and the version now serving works after each
+  pending migration. **Until AWS has those places, all of that counts as
+  missing, and the task `release` refuses at once.**
+
+**What David sees.** The run's summary says what changed, what the database
+changes remove, whether we can go back, and where the evidence is. The job
+waiting for him is **Release (David approves)**. The request holds only for the
+attempt that worked it out: running that job again by itself is skipped, and
+running all of it starts from the evidence. After he approves, every fact is read
+once more, and the release stops if one has changed.
+
+**What is recorded.** Every run of `release` leaves an entry in the repository's
+deployment history, a refusal included, with the commit, the evidence, the
+answer and the result.
+
+**Staging must hold still while a request waits.** The gate compares what staging
+runs now with the version asked about, so a merge that moved staging would end
+the request. The AWS plan's increment 4, which builds staging, owes this.
+
+**Ways into production.** GitHub's `production` environment holds the credentials
+that change the live site. Every workflow that names it is in
+`infra/production-changes.json` with its kind, and `Build` refuses one that is not
+(`scripts/check-production-changes.mjs`), or one that chooses what runs without
+being the release. The kinds, and what each needs before David is asked, are the
+plan's part 1. The public log of a planned infrastructure change shows names and
+actions only (`node infra/release.mjs change --plan <file>`). Showing it *before*
+the approval needs a role that can read production's state and change nothing;
+that comes with production's own infrastructure, in the AWS plan's increment 5.
 
 ## After a publish: what to check
 

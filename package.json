@@ -28,12 +28,14 @@
     "check:provider-seams": "node scripts/check-provider-seams.mjs",
     "check:cost-inventory": "pnpm --filter @workspace/api-server exec tsx ../../scripts/check-cost-inventory.mjs",
     "check:prod-audit": "node scripts/check-prod-audit.mjs",
+    "check:production-changes": "node scripts/check-production-changes.mjs",
     "check:tracked-env": "node scripts/check-tracked-env.mjs"
   },
   "private": true,
   "devDependencies": {
     "prettier": "^3.8.1",
-    "typescript": "~5.9.2"
+    "typescript": "~5.9.2",
+    "yaml": "^2.9.1"
   },
   "dependencies": {
     "postgres": "^3.4.8",

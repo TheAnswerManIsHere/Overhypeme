@@ -107,8 +107,8 @@ read. So a diagnostic view never shows a credential. Changing the function, its 
 ([David, 2026-12-26](../../docs/ai-context/decisions.md#2026-12-26--claude-keeps-full-cloudflare-access-until-aws-is-live-and-working-issue-2386-q9)),
 so `session-refusals.sh` fails on its Cloudflare lines. What follows is the arrangement after that.
 
-Production's Cloudflare changes only through the workflow **Cloudflare production**, which
-David approves. Its key, `CLOUDFLARE_API_TOKEN`, is a secret of the GitHub `production`
+Production's Cloudflare changes only through the workflows **Release**, which publishes the Worker
+with the app, and **Cloudflare production**, for anything else. David approves both. Its key, `CLOUDFLARE_API_TOKEN`, is a secret of the GitHub `production`
 environment and exists nowhere else. A Claude session's own Cloudflare key reads
 everything except stored files (no R2 permission), may clear the edge cache, which a
 publish needs, and changes nothing else.
