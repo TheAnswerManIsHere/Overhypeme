@@ -20,7 +20,7 @@ provider "aws" {
 }
 variable "library" { type = string }
 variable "removing" {
-  description = "Set for the apply before the removal: it takes the database's deletion protection off."
+  description = "Set for the removal (remove.sh): takes the database's deletion protection off and stops new backups."
   type        = bool
   default     = false
 }
@@ -96,9 +96,12 @@ resource "aws_db_snapshot" "db" {
   db_instance_identifier = aws_db_instance.db.identifier
   db_snapshot_identifier = "${local.name}-snapshot"
 }
+# Removed before the database, which AWS will not delete while AWS Backup holds its backups, and
+# before the role, without which AWS Backup cannot delete them.
 resource "aws_backup_vault" "db" {
   name          = local.name
   force_destroy = true
+  depends_on    = [aws_db_instance.db, aws_iam_role_policy_attachment.backup]
 }
 resource "aws_iam_role" "backup" {
   name = "overhype-backup"
@@ -123,6 +126,7 @@ resource "aws_backup_plan" "db" {
   }
 }
 resource "aws_backup_selection" "db" {
+  count        = var.removing ? 0 : 1
   name         = local.name
   plan_id      = aws_backup_plan.db.id
   iam_role_arn = aws_iam_role.backup.arn

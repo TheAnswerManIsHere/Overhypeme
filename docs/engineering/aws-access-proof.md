@@ -48,8 +48,19 @@ tried.
 - **No one can shorten a database's backups once AWS Backup runs them.** RDS refused an
   account administrator zero days and one day, at once and at the next maintenance
   window, with and without naming the recovery point. An ordinary change still worked.
-  Before AWS Backup took over, the same administrator could change it. Still to try: a
-  second, shorter plan on the same database.
+  Before AWS Backup took over, the same administrator could change it.
+- **A second, shorter plan does not shorten them either.** Two 3-day plans on the same
+  database, one keeping its backups in the same vault and one in another, each made a
+  single snapshot kept 3 days. The 7 days stayed, and every attempt above was refused
+  again.
+- **Removing the continuous backup itself ends that protection.** With it deleted, the
+  administrator set the database to one day at once. In production the organization's
+  rules must refuse deleting it or detaching it, and `refusals.sh apply` tries both.
+- **AWS refuses to delete a database while AWS Backup holds its backups**, or a vault with
+  an unfinished backup job, and it cannot stop a database's job. Deleting a backup also
+  needs the role that made it. So a removal stops new backups, waits for the running one,
+  then takes the vault, the database and the role in that order
+  (`infra/prod/proof/remove.sh`). Rehearsed on 2026-12-26: everything went, in 24 minutes.
 - **AWS Backup takes over only after its first scheduled run**, which started 20 minutes
   after its scheduled time. A plan made minutes before its slot misses that slot.
 - **AWS hides some secrets in its activity history and shows others.** A load balancer

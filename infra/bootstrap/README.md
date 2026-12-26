@@ -120,7 +120,10 @@ The access proof must show, on a throwaway database run the same way, that
 - setting the retention to zero or to fewer days, at once or at the next
   maintenance window
 - the same with `AwsBackupRecoveryPointArn` set to the current recovery point
-- the same after a second, shorter plan selects the database
+- the same after a second, shorter plan selects the database (shown on 2026-12-26 with an
+  account administrator, in [the proof's record](../../docs/engineering/aws-access-proof.md))
+- deleting the continuous backup or detaching it from the database, either of which ends
+  AWS Backup's hold
 
 Production's database is not created until that proof passes.
 
