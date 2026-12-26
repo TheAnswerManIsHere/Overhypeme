@@ -275,7 +275,7 @@ test("a member's one free picture may wear any outfit, the step says so, and the
   await withAPhoto(page);
   await obligation("PI-6", async () => {
     // Not Legendary either, so the outfits have their own button here too, and what is worn shows on it.
-    await expect(row(page)).toContainText(/outfits/i, SOON);
+    await expect(row(page)).toContainText(/^\s*(legendary )?outfits/i, SOON);
     await expect(row(page)).not.toContainText(DEFAULT);
     await unfold(page);
     await expect(step(page)).toContainText(/your free ai image can wear any outfit/i);
