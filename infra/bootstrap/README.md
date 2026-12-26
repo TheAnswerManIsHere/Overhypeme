@@ -62,6 +62,15 @@ script -qec "session-manager-plugin '$ticket' us-east-2 StartSession" /dev/null
 The [session plugin](https://docs.aws.amazon.com/systems-manager/latest/userguide/session-manager-working-with-install-plugin.html)
 is Amazon's. A ticket works once. Production has no such route.
 
+## The alarm
+
+When the app stops answering, AWS starts a Claude session and alerts David's phone,
+through neither the app nor GitHub (`infra/nonprod/proof/alarm.tf`). The session comes
+from a scheduled task David creates once in Claude, with an API trigger. The task's
+address and token, and the two Pushover values, are pasted into the AWS secret
+`overhype-proof/alarm` in the AWS console. The phone alert says whether the session
+started.
+
 ## The production database's backups
 
 AWS has no rule that blocks only a change to a database's backup retention, and

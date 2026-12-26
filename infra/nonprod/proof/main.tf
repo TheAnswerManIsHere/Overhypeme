@@ -5,8 +5,9 @@
 terraform {
   required_version = ">= 1.11"
   required_providers {
-    aws    = { source = "hashicorp/aws", version = "~> 6.75" }
-    random = { source = "hashicorp/random", version = "~> 3.9" }
+    aws     = { source = "hashicorp/aws", version = "~> 6.75" }
+    random  = { source = "hashicorp/random", version = "~> 3.9" }
+    archive = { source = "hashicorp/archive", version = "~> 2.7" }
   }
   # The bucket name holds the account number, so it is passed at init.
   backend "s3" {
