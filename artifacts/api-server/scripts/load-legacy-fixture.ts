@@ -26,7 +26,7 @@ const fixtureDir = path.resolve(i >= 0 ? process.argv[i + 1]! : path.join(HERE, 
 
 // The environment's refusals come first, so a refused process never opens a connection; only then the marker read.
 const refusals = [
-  ...(isProductionEnv() ? ["this is a production environment (NODE_ENV=production or REPLIT_DEPLOYMENT=1)"] : []),
+  ...(isProductionEnv() ? ["this is production (APP_ENVIRONMENT)"] : []),
   ...(process.env.STORAGE_BACKEND !== "local-double" ? ["STORAGE_BACKEND must be local-double: the media placeholders are written through it"] : []),
 ];
 if (!refusals.length) {

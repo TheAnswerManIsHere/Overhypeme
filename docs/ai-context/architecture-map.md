@@ -26,12 +26,14 @@ artifacts/
                      (generative engine catalogue lives here: src/lib/engines/ — catalogue.ts, one file per engine; engines live only in code)
   overhype-me/       React+Vite frontend (pages/, components/, admin under pages/admin & components/admin)
 lib/
+  app-environment/   which environment this process is (APP_ENVIRONMENT), for every program that asks
   db/                Drizzle schema (src/schema/*) + migrations
   api-spec/          OpenAPI spec + codegen (pnpm --filter @workspace/api-spec run codegen)
   api-client-react/  generated React Query client
   api-zod/           generated Zod schemas + shared vocab (moderationWorkflow, taxonomy, renderScenarios)
   integrations*/     OpenAI / Anthropic / fal.ai / redact integration wrappers
   replit-auth-web/   the app's React auth context (`useAuth`); keeps its starter name, Replit Auth is retired
+Dockerfile, infra/  the one container image, its start script, and the AWS infrastructure (Terraform)
 cloudflare/og-router/  Cloudflare Worker (OG image routing); deploy: the Cloudflare production workflow
 scripts/             operational one-off scripts (e.g. resubmit facts for review)
 .agents/memory/      engineering "memory" notes — read these before deep work in a subsystem
@@ -115,6 +117,33 @@ deliberately excludes them and points here instead.
   ([`docs/retired/README.md`](../retired/README.md)). The app picks the page
   chunks to prefetch from this browser's own visit counts in localStorage
   (`artifacts/overhype-me/src/lib/analytics.ts`), or its defaults.
+
+## One image, four roles
+
+The repository's `Dockerfile` builds the one image every AWS site runs
+([`PLAN_AWS_HOSTING.md`](../plans/PLAN_AWS_HOSTING.md)). Its start argument is
+the role (`infra/image/start.sh`), and everything else that differs between
+sites is a setting read as it starts:
+
+| Role | Does | Does not |
+|---|---|---|
+| `web` | serves the built app (`overhype-me/server/serve.mjs`), writing the site's public identifiers into the page (`SERVED_SETTINGS`; the app reads them through `src/lib/appSettings.ts`) | reach the database |
+| `api` | answers `/api` | migrate, run a scheduled task, or take a job from the queue |
+| `worker` | runs every scheduled task and every job lane; listens on no port | answer requests or migrate |
+| `migrate` | brings the app's schema, its seeds and Stripe's mirror tables up to the release, then exits | anything else |
+
+`lib/processRole.ts` holds what each API role does and the settings each
+needs; `lib/roleChecks.ts` refuses the start, naming what is missing, before
+anything that reaches the database loads. A new schedule or lane belongs in
+`src/index.ts`'s `runsBackgroundWork()` blocks. `api` and `worker` compare the
+database's migration ledger with the release's and refuse to start on an older
+one, so `migrate` always runs first; a newer database is accepted, which is
+what lets a release be rolled back. State one process keeps in memory is not
+seen by the others: a page about background work reads its database record
+(`graceSweepHealth` is the example).
+
+**With no argument, one process is every role**: that is how Replit and the
+dev server run it, migrating as it starts.
 
 ## Database and Drizzle conventions
 

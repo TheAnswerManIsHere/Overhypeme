@@ -153,7 +153,7 @@ async function buildAll() {
             org: process.env.SENTRY_ORG,
             project: process.env.SENTRY_PROJECT_BACKEND,
             release: {
-              name: process.env.REPLIT_DEPLOYMENT_ID ?? process.env.REPLIT_GIT_COMMIT_SHA?.slice(0, 7) ?? "dev",
+              name: process.env.REPLIT_DEPLOYMENT_ID ?? process.env.REPLIT_GIT_COMMIT_SHA?.slice(0, 7) ?? (source.commit.slice(0, 7) || "dev"),
             },
             sourcemaps: {
               filesToDeleteAfterUpload: ["./dist/**/*.mjs.map"],

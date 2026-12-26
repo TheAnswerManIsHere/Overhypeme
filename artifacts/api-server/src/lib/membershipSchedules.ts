@@ -24,6 +24,8 @@
 import { loadMembershipConfig } from "./membershipTiming.js";
 import { sweepExpiredGrace } from "./membershipGraceSweep.js";
 import { logger } from "./logger.js";
+import { runsBackgroundWork } from "./processRole";
+import { lastTaskCompletion } from "./recurringTasks";
 import { scheduleRecurringTask } from "./taskScheduler.js";
 
 /**
@@ -85,6 +87,27 @@ export interface GraceSweepHealth {
  */
 export async function graceSweepHealth(now: number = Date.now()): Promise<GraceSweepHealth> {
   const config = await loadMembershipConfig();
+  // The api role never runs the sweep; the worker does, and what this process
+  // can read of it is the task's durable record. A failing sweep shows there
+  // as one that stopped completing, without its error, which is in the
+  // worker's log.
+  if (!runsBackgroundWork()) {
+    const last = await lastTaskCompletion("grace_sweep");
+    const stale = Math.floor((now - (last?.getTime() ?? processStartedAt)) / 1000);
+    return {
+      intervalSeconds: config.grace_sweep_interval_seconds,
+      alertAfterSeconds: config.grace_sweep_alert_after_seconds,
+      staleSeconds: stale,
+      alerting: stale >= config.grace_sweep_alert_after_seconds,
+      lastRunAt: last?.toISOString() ?? null,
+      lastSuccessAt: last?.toISOString() ?? null,
+      neverRun: last === null,
+      neverSucceeded: last === null,
+      lastConvergedCount: null,
+      lastError: null,
+      consecutiveFailures: 0,
+    };
+  }
   const staleSeconds = graceSweepStaleSeconds(now);
   return {
     intervalSeconds: config.grace_sweep_interval_seconds,

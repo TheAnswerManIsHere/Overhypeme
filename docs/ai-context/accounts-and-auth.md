@@ -248,7 +248,8 @@ the server enforces it:
   secret configured it fails closed in production and skips with a warning
   elsewhere.
   The live site needs `TURNSTILE_SECRET_KEY` and `VITE_TURNSTILE_SITE_KEY`;
-  without them no account can finish onboarding.
+  without them no account can finish onboarding. On AWS a production or staging
+  `api` or `web` refuses to start without its own.
 - **`captcha_verified` is no longer read or written** (plan S23): the
   submit-review and tokenize-fact bypass reads `onboardingCompleted`
   instead, since every onboarded account passed a challenge at onboarding.

@@ -10,6 +10,7 @@
  * sleeps. Another quiet path is another row.
  */
 import type { AlertSource } from "../operationalAlerts";
+import { isProductionEnv } from "../env";
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
@@ -17,13 +18,13 @@ const HOUR = 60 * MINUTE;
 export type DeliveryEnvironment = "production" | "development";
 
 /**
- * The environment a check reports as, decided exactly as Sentry decides the
- * environment it tags every event with (`instrument.ts`), because the phone
- * rules route on that tag: a check must never call itself production while
- * Sentry files its alert under development, or the reverse.
+ * The environment a check reports as: production, or anything else. Sentry
+ * tags every event from the same `APP_ENVIRONMENT` (`instrument.ts`), and the
+ * phone rules route on that tag, so a check can never call itself production
+ * while Sentry files its alert elsewhere, or the reverse.
  */
 export function deliveryEnvironment(env: NodeJS.ProcessEnv = process.env): DeliveryEnvironment {
-  return env.NODE_ENV === "production" ? "production" : "development";
+  return isProductionEnv(env) ? "production" : "development";
 }
 
 /**

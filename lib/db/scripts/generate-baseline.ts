@@ -32,6 +32,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { isProductionEnv } from "@workspace/app-environment";
 import pg from "pg";
 
 import { BASELINE_DIR, executableDumpText, type BaselineMeta } from "../src/baseline.js";
@@ -43,7 +44,7 @@ const referenceSchema = path.join(dbRoot, "baseline-reference", "dev-schema.sql"
 
 const control = process.env.DATABASE_URL;
 if (!control) throw new Error("DATABASE_URL (a local superuser connection) is required");
-if (process.env.REPLIT_DEPLOYMENT === "1") throw new Error("Refusing to run in a deployment");
+if (isProductionEnv()) throw new Error("Refusing to run in production");
 
 const sha256 = (text: string) => crypto.createHash("sha256").update(text).digest("hex");
 const journal = JSON.parse(fs.readFileSync(path.join(migrationsFolder, "meta/_journal.json"), "utf8"));

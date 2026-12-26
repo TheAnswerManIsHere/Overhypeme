@@ -2,6 +2,7 @@
 **/node_modules
 **/dist
 **/.cache
+**/.terraform
 # Kept only on someone's machine: sign-ins, backups, notes. Docker does not read .gitignore.
 **/.env*
 .claude*

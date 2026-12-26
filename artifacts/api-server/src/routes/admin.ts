@@ -78,6 +78,7 @@ import { vendorCleanupCounts } from "../lib/vendorCleanup";
 import { stripeDriver } from "../lib/stripeDriver.js";
 import { adminPurgeNow, pendingDeletion, purgeNowBody } from "../lib/accountDeletion";
 import { listCreditPurchases } from "../lib/credits/purchases";
+import { appEnvironment, isProductionEnv } from "../lib/env";
 
 /**
  * The human-readable label an admin action is attributed by.
@@ -1786,7 +1787,7 @@ router.post("/admin/stripe/sync", requireAdmin, bounded(), async (_req: Request,
 router.post("/admin/stripe/sync/_test/simulate", requireAdmin, bounded({
   body: z.strictObject({ failResource: text(40).optional(), delayMs: z.number().min(-1_000_000).max(600_000).optional() }),
 }), async (req: Request, res: Response) => {
-  if (process.env.NODE_ENV === "production") {
+  if (isProductionEnv()) {
     res.status(404).end();
     return;
   }
@@ -2304,11 +2305,11 @@ router.post("/admin/_debug/sentry", requireAdmin, bounded(), (req: Request, res:
 // safe to expose behind requireAdmin.
 router.get("/admin/sentry-status", requireAdmin, bounded(), (_req: Request, res: Response) => {
   const dsnConfigured = Boolean(process.env.SENTRY_DSN_BACKEND);
-  const environment = process.env.NODE_ENV === "production" ? "production" : "development";
+  const environment = appEnvironment();
   const release =
     process.env.REPLIT_DEPLOYMENT_ID ??
     process.env.REPLIT_GIT_COMMIT_SHA?.slice(0, 7) ??
-    "dev";
+    (process.env.OVERHYPE_SOURCE_COMMIT?.slice(0, 7) || "dev");
   res.json({ dsnConfigured, environment, release });
 });
 

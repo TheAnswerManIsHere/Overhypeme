@@ -1,9 +1,10 @@
 import * as Sentry from "@sentry/react";
 import { guardFeedbackKeysWhenReady } from "./feedbackKeys";
 import { scrubUrl } from "@workspace/redact";
+import { appSetting, siteEnvironment } from "./appSettings";
 
-const dsn = import.meta.env.VITE_SENTRY_DSN as string | undefined;
-const environment = import.meta.env.PROD ? "production" : "development";
+const dsn = appSetting("VITE_SENTRY_DSN");
+const environment = siteEnvironment();
 // Release name is injected at build time by vite.config.ts (which derives it
 // from REPLIT_DEPLOYMENT_ID / REPLIT_GIT_COMMIT_SHA). The same value is passed
 // to the source-map upload plugin so events and maps land under the same
@@ -98,7 +99,7 @@ export function startMonitoring(): void {
       if (_debugTestPending) {
         _debugTestPending = false;
         event.tags = { ...event.tags, debug: "sentry-test" };
-        if (import.meta.env.VITE_DROP_DEBUG_EVENTS === "true") {
+        if (appSetting("VITE_DROP_DEBUG_EVENTS") === "true") {
           return null;
         }
       }

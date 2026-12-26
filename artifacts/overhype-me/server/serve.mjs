@@ -26,6 +26,11 @@
  * artifacts/api-server/src/lib/cspReport.ts), so a page the policy breaks is
  * seen, not only felt.
  *
+ * Settings (docs/plans/PLAN_AWS_HOSTING.md, *One image, four roles*): one
+ * build runs on every site, so what differs between sites is written into
+ * index.html as it is served: `APP_ENVIRONMENT` and the public identifiers in
+ * SERVED_SETTINGS. The policy's hash is taken from the page as sent.
+ *
  * Caching (Issue #596, Phase One): a file under /assets/ whose name carries
  * Vite's content hash (`index-WhbB9sA6.js`) is cached by the browser for a
  * year as immutable — its name changes whenever its bytes do. Everything else,
@@ -36,8 +41,9 @@
  * files carry no X-Origin-Cache-Control: edge-caching them is #596's
  * deferred Phase Three, so the worker treats them as private.
  *
- * Node built-ins only, and no build step: the published run command starts
- * it directly, so it depends on nothing the API's build produces. The
+ * Node built-ins and one plain JavaScript file (`@workspace/app-environment`),
+ * and no build step: the published run command starts it directly, so it
+ * depends on nothing the API's build produces. The
  * workspace preview is unchanged: development still runs Vite.
  */
 import { createServer } from "node:http";
@@ -46,6 +52,7 @@ import { createReadStream, readFileSync, statSync } from "node:fs";
 import { pipeline } from "node:stream";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { appEnvironment, isHostedEnv, isProductionEnv } from "@workspace/app-environment";
 
 const CONTENT_TYPES = {
   ".html": "text/html; charset=utf-8",
@@ -119,7 +126,7 @@ export const WEB_REPORT_URL = "/api/csp-report/web";
  * The third-party origins the app loads from, by what it loads. Each is named
  * in src/ (or index.html): Turnstile (sign-up), Google Analytics 4 and
  * PostHog (src/lib/analytics.ts), Sentry (src/lib/sentry.ts, DSN host
- * supplied at build), AdSense (index.html, only when built with a publisher
+ * supplied by SERVED_SETTINGS), AdSense (index.html, only with a publisher
  * id), Stripe (src/components/checkout/StripeCheckoutForm.tsx: Stripe.js and
  * its embedded form, loaded on /checkout only; PLAN_OWN_CHECKOUT_PAGE.md,
  * Phase 2: Stripe.js and the form's frame on js.stripe.com, and nothing
@@ -203,15 +210,50 @@ function baseHeaders(denyFraming) {
   return headers;
 }
 
-/** The finished policy per HTML file, rebuilt only when the file changes (its inline-script hashes are the only part that varies). */
-const policyCache = new Map();
-function policyFor(file, stat, denyFraming) {
-  const key = `${file}\0${denyFraming}`;
-  const cached = policyCache.get(key);
-  if (cached && cached.mtimeMs === stat.mtimeMs && cached.size === stat.size) return cached.policy;
-  const policy = buildWebCsp({ scriptHashes: inlineScriptHashes(readFileSync(file, "utf8")), denyFraming });
-  policyCache.set(key, { mtimeMs: stat.mtimeMs, size: stat.size, policy });
-  return policy;
+/** The public identifiers the page may be given (src/lib/appSettings.ts reads them): every one is visible to a visitor, and nothing else is ever sent. */
+export const SERVED_SETTINGS = [
+  "VITE_ADSENSE_PUBLISHER_ID",
+  "VITE_ADSENSE_SLOT_FACT_FOOTER",
+  "VITE_ADSENSE_SLOT_LEADERBOARD",
+  "VITE_DROP_DEBUG_EVENTS",
+  "VITE_GA_MEASUREMENT_ID",
+  "VITE_POSTHOG_KEY",
+  "VITE_SENTRY_DSN",
+  "VITE_TURNSTILE_SITE_KEY",
+];
+
+/** The settings a page served in `env` carries. */
+export function servedSettings(env) {
+  const settings = { APP_ENVIRONMENT: appEnvironment(env) };
+  for (const name of SERVED_SETTINGS) if ((env[name] ?? "").trim() !== "") settings[name] = env[name].trim();
+  return settings;
+}
+
+const SETTINGS_SCRIPT = '<script id="app-settings">window.__APP_SETTINGS__ = {};</script>';
+
+/** `html` with `settings` in its settings script; a page without that script is sent as it is. */
+function withSettings(html, settings) {
+  // `<` escaped, so no value can close the script.
+  const json = JSON.stringify(settings).replaceAll("<", "\\u003c");
+  return html.replace(SETTINGS_SCRIPT, () => `<script id="app-settings">window.__APP_SETTINGS__ = ${json};</script>`);
+}
+
+/** The finished page and its policy per HTML file, rebuilt only when the file changes. */
+function htmlPages({ denyFraming, settings }) {
+  const cache = new Map();
+  return (file, stat) => {
+    const cached = cache.get(file);
+    if (cached && cached.mtimeMs === stat.mtimeMs && cached.size === stat.size) return cached;
+    const html = withSettings(readFileSync(file, "utf8"), settings);
+    const page = {
+      mtimeMs: stat.mtimeMs,
+      size: stat.size,
+      body: Buffer.from(html, "utf8"),
+      policy: buildWebCsp({ scriptHashes: inlineScriptHashes(html), denyFraming }),
+    };
+    cache.set(file, page);
+    return page;
+  };
 }
 
 function fileAt(root, urlPath) {
@@ -225,7 +267,7 @@ function fileAt(root, urlPath) {
   }
 }
 
-function send(req, res, { file, stat }, base, denyFraming, cacheControl = "private") {
+function send(req, res, { file, stat }, base, htmlPage, cacheControl = "private") {
   const contentType = CONTENT_TYPES[path.extname(file).toLowerCase()] ?? "application/octet-stream";
   const headers = {
     ...base,
@@ -235,7 +277,9 @@ function send(req, res, { file, stat }, base, denyFraming, cacheControl = "priva
     "last-modified": stat.mtime.toUTCString(),
   };
   if (contentType.startsWith("text/html")) {
-    headers["content-security-policy"] = policyFor(file, stat, denyFraming);
+    const page = htmlPage(file, stat);
+    res.writeHead(200, { ...headers, "content-length": page.body.length, "content-security-policy": page.policy });
+    return res.end(req.method === "HEAD" ? undefined : page.body);
   }
   // A typeface is public and carries no credentials: any origin may read one.
   // Stripe's checkout form draws in its own frame and fetches our self-hosted
@@ -262,7 +306,8 @@ export function onReplitHost(req) {
  */
 export function createHandler(root, options = {}) {
   const absoluteRoot = path.resolve(root);
-  const { redirectReplitHost = false, canonicalOrigin = "https://overhype.me", denyFraming = false } = options;
+  const { redirectReplitHost = false, canonicalOrigin = "https://overhype.me", denyFraming = false, settings = {} } = options;
+  const htmlPage = htmlPages({ denyFraming, settings });
   const base = baseHeaders(denyFraming);
   return (req, res) => {
     if (req.method !== "GET" && req.method !== "HEAD") {
@@ -288,15 +333,15 @@ export function createHandler(root, options = {}) {
     }
     if (urlPath === EXPLANATION_PATH) {
       const page = fileAt(absoluteRoot, EXPLANATION_FILE);
-      if (page) return send(req, res, page, base, denyFraming);
+      if (page) return send(req, res, page, base, htmlPage);
     }
     if (urlPath === UNSUBSCRIBE_PATH || urlPath === INVITE_BLOCK_PATH || SUPPORT_ACCESS_PATHS.has(urlPath)) {
       const page = fileAt(absoluteRoot, urlPath === UNSUBSCRIBE_PATH ? UNSUBSCRIBE_FILE : urlPath === INVITE_BLOCK_PATH ? INVITE_BLOCK_FILE : SUPPORT_ACCESS_FILE);
       // No caching: the page is tiny, and an old copy must never outlive a fix.
-      if (page) return send(req, res, page, base, denyFraming, "no-store");
+      if (page) return send(req, res, page, base, htmlPage, "no-store");
     }
     const hit = urlPath.endsWith("/") ? null : fileAt(absoluteRoot, urlPath);
-    if (hit) return send(req, res, hit, base, denyFraming, isHashedAsset(urlPath) ? IMMUTABLE_CACHE : "private");
+    if (hit) return send(req, res, hit, base, htmlPage, isHashedAsset(urlPath) ? IMMUTABLE_CACHE : "private");
     if (FILE_ONLY_PREFIXES.some((p) => urlPath.startsWith(p))) {
       res.writeHead(404, { ...base, "content-type": "text/plain; charset=utf-8", "cache-control": "private" });
       return res.end("Not found");
@@ -306,7 +351,7 @@ export function createHandler(root, options = {}) {
       res.writeHead(503, { ...base, "content-type": "text/plain; charset=utf-8" });
       return res.end("The app has not been built");
     }
-    return send(req, res, index, base, denyFraming);
+    return send(req, res, index, base, htmlPage);
   };
 }
 
@@ -325,19 +370,41 @@ export function createSiteServer(listener) {
   return createServer({ keepAliveTimeout: KEEP_ALIVE_TIMEOUT_MS }, listener);
 }
 
+/** What the `web` role cannot do its work without, by environment; the API's roles have theirs in lib/processRole.ts. */
+function missingSettings(env) {
+  const environment = appEnvironment(env);
+  const needed = ["APP_ENVIRONMENT", "PORT"];
+  if (isHostedEnv(env)) needed.push("SITE_BASE_URL");
+  // Without its site key the page shows Cloudflare's always-pass test widget, whose tokens the API refuses.
+  if (environment === "production" || environment === "staging") needed.push("VITE_TURNSTILE_SITE_KEY");
+  return needed.filter((name) => (env[name] ?? "").trim() === "");
+}
+
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  // Started as the image's `web` role, it has everything it needs or says what is missing.
+  if (process.argv[2] === "web") {
+    const missing = missingSettings(process.env);
+    if (missing.length > 0) throw new Error(`[start] the web role cannot start without: ${missing.join(", ")}`);
+  }
   const root = process.env.WEB_PUBLIC_DIR ?? path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../dist/public");
   const port = Number(process.env.PORT ?? 26169);
   const handler = createHandler(root, {
-    redirectReplitHost: process.env.REPLIT_DEPLOYMENT === "1",
-    // Only the published deployment refuses framing: the workspace preview's
-    // iframe runs Vite, but a run of this file outside the deployment keeps
-    // the same latitude.
-    denyFraming: process.env.REPLIT_DEPLOYMENT === "1",
+    // Only production has a Replit address of its own to leave.
+    redirectReplitHost: isProductionEnv(),
+    // A deployed site refuses framing: the workspace preview's iframe runs
+    // Vite, and a run of this file anywhere else keeps the same latitude.
+    denyFraming: isHostedEnv(),
     // Mirrors the API's getSiteBaseUrl() for the deployment (lib/siteUrl.ts).
     canonicalOrigin: (process.env.SITE_BASE_URL ?? "https://overhype.me").replace(/\/$/, ""),
+    settings: servedSettings(process.env),
   });
-  createSiteServer(handler).listen(port, "0.0.0.0", () => {
+  const server = createSiteServer(handler).listen(port, "0.0.0.0", () => {
     console.log(`[web] serving ${root} on 0.0.0.0:${port}`);
+  });
+  // As the image's first process it gets no default handling of a stop: without
+  // this it would sit out the platform's whole grace period and then be killed.
+  process.on("SIGTERM", () => {
+    server.close(() => process.exit(0));
+    setTimeout(() => process.exit(0), 10_000).unref();
   });
 }

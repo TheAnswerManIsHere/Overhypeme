@@ -26,7 +26,7 @@ import { and, eq, isNull, sql } from "drizzle-orm";
 import { db, usersTable } from "@workspace/db";
 import { adminConfigTable, someoneElseAccountRestrictionsTable } from "@workspace/db/schema";
 import { getConfigStringStrict } from "../adminConfig";
-import { isPublishedDeployment } from "../env";
+import { isProductionEnv } from "../env";
 import { logger } from "../logger";
 import { SOMEONE_TICK } from "../photoConfirmationWording";
 
@@ -62,7 +62,7 @@ export function countryOf(req: Pick<Request, "get">): string | null {
 
 /** Whether a request from `country` may use Someone Else. Missing: refused on the published app only. */
 export function locationAllows(country: string | null, env: NodeJS.ProcessEnv = process.env): boolean {
-  if (country === null) return !isPublishedDeployment(env);
+  if (country === null) return !isProductionEnv(env);
   return SOMEONE_ELSE_COUNTRIES.has(country);
 }
 

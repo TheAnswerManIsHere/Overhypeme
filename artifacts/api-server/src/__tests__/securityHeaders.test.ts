@@ -17,7 +17,7 @@ import request from "supertest";
 
 import { securityHeaders } from "../lib/securityHeaders.js";
 
-const ENV_KEYS = ["NODE_ENV", "REPLIT_DEPLOYMENT", "REPLIT_DEV_DOMAIN"] as const;
+const ENV_KEYS = ["APP_ENVIRONMENT", "NODE_ENV", "REPLIT_DEPLOYMENT", "REPLIT_DEV_DOMAIN"] as const;
 let saved: Record<string, string | undefined>;
 
 // One process runs a whole shard, so a hook at file level would reach every file in it.
@@ -36,11 +36,12 @@ afterEach(() => {
 type Mode = "prod" | "dev" | "prod-via-deployment";
 
 function setEnv(mode: Mode): void {
+  delete process.env.APP_ENVIRONMENT;
   delete process.env.NODE_ENV;
   delete process.env.REPLIT_DEPLOYMENT;
   delete process.env.REPLIT_DEV_DOMAIN;
   if (mode === "prod") {
-    process.env.NODE_ENV = "production";
+    process.env.APP_ENVIRONMENT = "production";
   } else if (mode === "prod-via-deployment") {
     process.env.REPLIT_DEPLOYMENT = "1";
   } else {

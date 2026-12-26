@@ -109,7 +109,7 @@ describe("moderation/arachnid", () => {
     // Production refuses what it cannot scan; elsewhere the scan is skipped.
     // A published deployment is production whatever NODE_ENV says (#700).
     describe("when the scan cannot run", () => {
-      const KEYS = ["NODE_ENV", "REPLIT_DEPLOYMENT", "ARACHNID_SHIELD_USERNAME", "ARACHNID_SHIELD_PASSWORD"] as const;
+      const KEYS = ["APP_ENVIRONMENT", "NODE_ENV", "REPLIT_DEPLOYMENT", "ARACHNID_SHIELD_USERNAME", "ARACHNID_SHIELD_PASSWORD"] as const;
       const saved = new Map(KEYS.map((k) => [k, process.env[k]]));
       const setEnv = (key: (typeof KEYS)[number], value: string | undefined) => {
         if (value === undefined) delete process.env[key];
@@ -124,17 +124,19 @@ describe("moderation/arachnid", () => {
         scannerOverrides: { fetchImpl: unreachable, ...(credentials ? { credentials } : {}) },
       });
 
-      for (const [deployment, nodeEnv, expected] of [
-        ["1", undefined, "error"],
-        ["1", "development", "error"],
-        [undefined, "production", "error"],
-        ["0", "development", "disabled"],
-        [undefined, "test", "disabled"],
+      for (const [deployment, nodeEnv, expected, environment] of [
+        ["1", undefined, "error", undefined],
+        ["1", "development", "error", undefined],
+        [undefined, "production", "error", "production"],
+        [undefined, "production", "disabled", "staging"],
+        ["0", "development", "disabled", undefined],
+        [undefined, "test", "disabled", undefined],
       ] as const) {
-        const where = `REPLIT_DEPLOYMENT ${deployment ?? "unset"}, NODE_ENV ${nodeEnv ?? "unset"}`;
+        const where = `REPLIT_DEPLOYMENT ${deployment ?? "unset"}, NODE_ENV ${nodeEnv ?? "unset"}, APP_ENVIRONMENT ${environment ?? "unset"}`;
         it(`is ${expected} with no credentials (${where})`, async () => {
           setEnv("REPLIT_DEPLOYMENT", deployment);
           setEnv("NODE_ENV", nodeEnv);
+          setEnv("APP_ENVIRONMENT", environment);
           setEnv("ARACHNID_SHIELD_USERNAME", undefined);
           setEnv("ARACHNID_SHIELD_PASSWORD", undefined);
           assert.equal((await scan()).outcome, expected);
@@ -142,6 +144,7 @@ describe("moderation/arachnid", () => {
         it(`is ${expected} when the service is unreachable (${where})`, async () => {
           setEnv("REPLIT_DEPLOYMENT", deployment);
           setEnv("NODE_ENV", nodeEnv);
+          setEnv("APP_ENVIRONMENT", environment);
           assert.equal((await scan(FAKE_CREDS)).outcome, expected);
         });
       }

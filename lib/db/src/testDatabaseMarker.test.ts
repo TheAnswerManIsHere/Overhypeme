@@ -119,7 +119,7 @@ describe("test-database marker", () => {
   });
 
   it("refuses a real deployment whatever its database says", async () => {
-    assert.match((await testDatabaseRefusal({ DATABASE_URL: urlFor(SCRATCH), REPLIT_DEPLOYMENT: "1" }))!, /deployment/);
+    assert.match((await testDatabaseRefusal({ DATABASE_URL: urlFor(SCRATCH), REPLIT_DEPLOYMENT: "1" }))!, /this is production/);
   });
 
   it("refuses when the database cannot be read, rather than proceeding", async () => {

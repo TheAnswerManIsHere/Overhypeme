@@ -2,29 +2,28 @@ import { isRealAdminRequest } from "../lib/adminIdentity";
 import { Router, type IRouter, type Request, type Response } from "express";
 import { runDailyFactOfTheDay } from "../jobs/factOfTheDay";
 import { logger } from "../lib/logger";
+import { isProductionEnv } from "../lib/env";
+import { servesRequests } from "../lib/processRole";
 import { runRetentionWindowJobs } from "../lib/dataLifecycle";
 import { runDailyMaintenance } from "../lib/maintenance";
 import { timingSafeEqual } from "node:crypto";
 
 const router: IRouter = Router();
 
-// CRON_SECRET is required — no fallback. Validate at module load so the server
-// fails fast at startup rather than silently rejecting all cron requests with
-// 403 at runtime. Keep this as a module-level throw so it surfaces in the same
-// boot-error path as other required-env checks (e.g. PORT).
-const CRON_SECRET = process.env.CRON_SECRET;
-if (!CRON_SECRET) {
-  throw new Error(
-    "CRON_SECRET environment variable is required but was not provided. Set it in Replit Secrets.",
-  );
+// Production's request-serving process refuses to start without the secret,
+// rather than silently refusing every scheduled call; staging's does too
+// (lib/processRole.ts). Anywhere else, no secret means no scheduled caller.
+const CRON_SECRET = process.env.CRON_SECRET ?? "";
+if (CRON_SECRET === "" && isProductionEnv() && servesRequests()) {
+  throw new Error("CRON_SECRET is required in production but was not provided. Set it in the environment's secrets.");
 }
 
 /** Compared in constant time, so the answer's timing says nothing about the secret. */
 function isCronAuthorized(req: Request): boolean {
   const auth = req.headers["x-cron-secret"];
-  if (typeof auth !== "string") return false;
+  if (CRON_SECRET === "" || typeof auth !== "string") return false;
   const given = Buffer.from(auth);
-  const expected = Buffer.from(CRON_SECRET!);
+  const expected = Buffer.from(CRON_SECRET);
   return given.length === expected.length && timingSafeEqual(given, expected);
 }
 

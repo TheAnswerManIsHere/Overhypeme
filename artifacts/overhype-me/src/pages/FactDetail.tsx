@@ -1,3 +1,4 @@
+import { appSetting } from "@/lib/appSettings";
 import { useState, useEffect, useRef } from "react";
 import MakingPage from "@/pages/MakingPage";
 import { MissingItem, missingOf } from "@/components/MissingItem";
@@ -307,7 +308,7 @@ function FactPage() {
 
 
         {/* Ad slot — hidden for premium users */}
-        <AdSlot slot={import.meta.env.VITE_ADSENSE_SLOT_FACT_FOOTER ?? "1234567890"} format="horizontal" className="mb-8" />
+        <AdSlot slot={appSetting("VITE_ADSENSE_SLOT_FACT_FOOTER") ?? "1234567890"} format="horizontal" className="mb-8" />
 
         {/* Sentinel: IntersectionObserver watches this to trigger below-fold content */}
         <div ref={belowFoldSentinelRef} aria-hidden="true" />

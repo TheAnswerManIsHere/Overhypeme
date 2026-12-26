@@ -67,7 +67,7 @@ export function assertIpSaltConfigured(): void {
     "IP_HASH_SALT is required in production and must be at least " +
       `${MIN_SALT_LENGTH} characters. Without it, transient-render IP hashes ` +
       "use a salt committed to this public repository, which makes them " +
-      "reversible. Set IP_HASH_SALT via Replit Secrets.",
+      "reversible. Set IP_HASH_SALT in the environment's secrets.",
   );
 }
 

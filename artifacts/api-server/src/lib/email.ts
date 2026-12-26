@@ -46,6 +46,7 @@ import { emailClassOf, type EmailKind } from "./emailKinds";
 import { listDeliveryBlock, suppressionBlock, type ListSkipReason, type SUPPRESSED_SKIP_REASON } from "./emailChoices";
 import { tagEmailLinks } from "./emailLinks";
 import { CODE_SETTINGS } from "./codeSettings";
+import { appEnvironment, isHostedEnv } from "./env";
 // NOTE: Do NOT add a static import of ./adminNotify here. adminNotify imports
 // sendEmail from this file, so a static import would create a circular module
 // dependency. With ESM + top-level await anywhere in the bundled graph, esbuild
@@ -72,12 +73,13 @@ async function getReplyToAddress(): Promise<string | undefined> {
 }
 
 function getResendApiKey(): string | undefined {
-  const isProd = process.env.NODE_ENV === "production";
+  const environment = appEnvironment();
   // Use || rather than ?? so that empty-string values (e.g. RESEND_API_KEY_DEV="")
   // are treated as absent and the next key in the chain is tried.
-  return isProd
-    ? (process.env.RESEND_API_KEY_PROD || process.env.RESEND_API_KEY || undefined)
-    : (process.env.RESEND_API_KEY_DEV || process.env.RESEND_API_KEY_PROD || process.env.RESEND_API_KEY || undefined);
+  if (environment === "production") return process.env.RESEND_API_KEY_PROD || process.env.RESEND_API_KEY || undefined;
+  // Staging and test sites never send as production.
+  if (isHostedEnv()) return process.env.RESEND_API_KEY_DEV || process.env.RESEND_API_KEY || undefined;
+  return (process.env.RESEND_API_KEY_DEV || process.env.RESEND_API_KEY_PROD || process.env.RESEND_API_KEY || undefined);
 }
 
 /**

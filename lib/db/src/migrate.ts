@@ -131,6 +131,27 @@ async function tableCountInCurrentSchema(client: pg.PoolClient): Promise<number>
 }
 
 /**
+ * The migrations this code ships that the database has not had, by name, oldest
+ * first: empty when the database is current. A database newer than this code
+ * (a release rolled back) is current too. Reads only.
+ */
+export async function pendingMigrations(client: Pick<pg.PoolClient, "query">): Promise<string[]> {
+  const folder = getMigrationsFolder();
+  const journal: Journal = JSON.parse(fs.readFileSync(path.join(folder, "meta/_journal.json"), "utf8"));
+  const trackingSchema = process.env.DRIZZLE_MIGRATIONS_SCHEMA ?? "drizzle";
+  const { rows: found } = await client.query<{ present: boolean }>(
+    "SELECT to_regclass($1) IS NOT NULL AS present",
+    [`"${trackingSchema}".__drizzle_migrations`],
+  );
+  const applied = new Set<string>();
+  if (found[0].present) {
+    const { rows } = await client.query<{ hash: string }>(`SELECT hash FROM "${trackingSchema}".__drizzle_migrations`);
+    for (const { hash } of rows) applied.add(hash);
+  }
+  return journal.entries.filter(({ tag }) => !applied.has(hashOf(folder, tag))).map(({ tag }) => tag);
+}
+
+/**
  * Builds an empty database from the baseline and records the migrations it
  * already contains, in one transaction. Exported for the runner's tests.
  */

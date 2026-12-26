@@ -35,7 +35,7 @@ import os from "node:os";
 import path from "node:path";
 import pg from "pg";
 
-import { applyMigrations } from "./migrate.js";
+import { applyMigrations, pendingMigrations } from "./migrate.js";
 
 const RUN_ID = crypto.randomBytes(4).toString("hex");
 const TAG_A = `9001_concurrent_a_${RUN_ID}`;
@@ -819,6 +819,32 @@ describe("applyMigrations() DDL already-absent recovery", () => {
       );
     } finally {
       probe.release();
+    }
+  });
+});
+
+describe("pendingMigrations(), what a process that never migrates refuses on", () => {
+  let client: pg.Client;
+  before(async () => {
+    client = new pg.Client({ connectionString: process.env.DATABASE_URL });
+    await client.connect();
+  });
+  after(() => client.end());
+
+  it("names what the database lacks, and accepts one that is current or newer", async () => {
+    assert.deepEqual(await pendingMigrations(client), []);
+    await client.query("BEGIN");
+    try {
+      await client.query("INSERT INTO drizzle.__drizzle_migrations (hash, created_at) VALUES ('a-later-release', 1)");
+      assert.deepEqual(await pendingMigrations(client), [], "a database ahead of a rolled-back release is current");
+      const { rows } = await client.query<{ hash: string }>(
+        "DELETE FROM drizzle.__drizzle_migrations WHERE created_at = (SELECT max(created_at) FROM drizzle.__drizzle_migrations) RETURNING hash",
+      );
+      assert.equal((await pendingMigrations(client)).length, rows.length, "one behind");
+      await client.query("ALTER TABLE drizzle.__drizzle_migrations RENAME TO gone");
+      assert.ok((await pendingMigrations(client)).length > 200, "an empty database lacks them all");
+    } finally {
+      await client.query("ROLLBACK");
     }
   });
 });

@@ -38,6 +38,7 @@ import { CODE_SETTINGS } from "./codeSettings";
 import { deliveryCheck } from "./deliveryChecks/table";
 import { logger } from "./logger";
 import { TASK_LANE_PREFIX } from "./workerHeartbeats";
+import { isProductionEnv } from "./env";
 
 const SECOND = 1_000;
 const MINUTE = 60 * SECOND;
@@ -367,7 +368,7 @@ export const RECURRING_TASKS = [
     cadenceMs: () => HOUR,
     firstRunMs: 5 * MINUTE,
     graceMs: 30 * MINUTE,
-    runsHere: () => process.env.REPLIT_DEPLOYMENT === "1",
+    runsHere: () => isProductionEnv(),
   },
   {
     id: "fact_of_the_day",
@@ -457,6 +458,13 @@ export const TIMER_SITES: readonly TimerSite[] = [
     kind: "not-recurring",
     note:
       "The upload trigger's inline budget for screen-size copies (Issue #2017): a one-shot race against the first attempt, after which the rest is handed to the job. The hourly sweep runs on lib/taskScheduler.ts.",
+  },
+  {
+    file: "lib/keepRunning.ts",
+    calls: 1,
+    kind: "not-recurring",
+    note:
+      "Holds the worker role's process open: the callback does nothing, and the process has no listening port to do it.",
   },
   {
     file: "index.ts",

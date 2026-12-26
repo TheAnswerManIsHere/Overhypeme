@@ -589,6 +589,9 @@ jobs:
       - name: Run @workspace/redact test suite
         run: pnpm --filter @workspace/redact test
 
+      - name: Run @workspace/app-environment test suite
+        run: pnpm --filter @workspace/app-environment test
+
       - name: Run api-server test suite
         run: pnpm --filter @workspace/api-server test
 

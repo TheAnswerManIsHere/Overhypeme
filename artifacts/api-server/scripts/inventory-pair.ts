@@ -32,13 +32,14 @@ import { latestCompletedPair, readManifest } from "../src/lib/mediaBackup/captur
 import { databaseUrl } from "../src/lib/devRebuild.js";
 import { pgCommandConnection } from "../src/lib/pgCommandLine.js";
 import { storageClient } from "../src/lib/storageClient.js";
+import { isProductionEnv } from "../src/lib/env.js";
 
 function arg(name: string): string | undefined {
   const i = process.argv.indexOf(`--${name}`);
   return i === -1 ? undefined : process.argv[i + 1];
 }
 
-if (process.env.REPLIT_DEPLOYMENT === "1") throw new Error("Refusing to run in a deployment");
+if (isProductionEnv()) throw new Error("Refusing to run in production");
 const server = process.env.DATABASE_URL;
 if (!server) throw new Error("DATABASE_URL (the server the scratch database is created on) is required");
 const backup = backupBucket();

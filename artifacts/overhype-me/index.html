@@ -38,6 +38,7 @@
       reassignment is automatically re-wrapped to keep dispatching the event.
       The Symbol.for("wouter_v3") flag tells wouter to skip its own patch.
     -->
+    <script id="app-settings">window.__APP_SETTINGS__ = {};</script>
     <script id="history-patch">
       (function() {
         if (typeof history === "undefined") return;
@@ -70,10 +71,10 @@
 
     <!-- Google Analytics 4 and PostHog start from src/lib/analytics.ts (via lib/telemetry), not here. -->
 
-    <!-- Google AdSense — loaded only when VITE_ADSENSE_PUBLISHER_ID is set at build time -->
+    <!-- Google AdSense — loaded only when VITE_ADSENSE_PUBLISHER_ID is set, on the web server or at build time -->
     <script id="adsense-init">
       (function() {
-        var pubId = "%VITE_ADSENSE_PUBLISHER_ID%";
+        var pubId = window.__APP_SETTINGS__.VITE_ADSENSE_PUBLISHER_ID || "%VITE_ADSENSE_PUBLISHER_ID%";
         if (!pubId || pubId.indexOf("%") !== -1 || pubId === "undefined") return;
         var s = document.createElement("script");
         s.async = true;

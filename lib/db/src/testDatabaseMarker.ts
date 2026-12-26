@@ -24,6 +24,7 @@
  * survives every migration. It is NOT copied by `CREATE DATABASE ...
  * TEMPLATE`; nothing checks the per-worker clones, whose creator is the runner.
  */
+import { isProductionEnv } from "@workspace/app-environment";
 import pg from "pg";
 
 export const TEST_DATABASE_SETTING = "overhype.test_database";
@@ -71,7 +72,11 @@ export async function readTestDatabaseMarker(connectionString: string): Promise<
  * place for test tooling, whatever its database says.
  */
 export async function testDatabaseRefusal(env: NodeJS.ProcessEnv): Promise<string | null> {
-  if (env.REPLIT_DEPLOYMENT === "1") return "this is a real deployment (REPLIT_DEPLOYMENT=1)";
+  try {
+    if (isProductionEnv(env)) return "this is production (APP_ENVIRONMENT or REPLIT_DEPLOYMENT says so)";
+  } catch (err) {
+    return (err as Error).message;
+  }
   const url = env.DATABASE_URL;
   if (!url) return "DATABASE_URL is not set";
   let marker: TestDatabaseMarker;

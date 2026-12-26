@@ -8,6 +8,9 @@ import "./instrument";
 // the imports below pull in the database-backed module graph. See
 // lib/bootChecks.ts for why a call in the body of this file is too late.
 import "./lib/bootChecks.js";
+// Third, and for the same reason: which role this process was started as, and
+// whether it has every setting that role needs (lib/processRole.ts).
+import "./lib/roleChecks.js";
 import * as Sentry from "@sentry/node";
 import { createApp } from "./app";
 import { logger } from "./lib/logger";
@@ -15,7 +18,11 @@ import { runFriendPhotoCleanup } from "./lib/memberPictures/friendPhoto";
 import { stripeDriver } from "./lib/stripeDriver.js";
 import { absorbFatalStreamError } from "./lib/stdioGuard";
 import { ensureSchema } from "./lib/seed";
-import { runMigrations } from "@workspace/db";
+import { assertSchemaCurrent, closePool, runMigrations } from "@workspace/db";
+import { isProductionEnv } from "./lib/env";
+import { processRole, runsBackgroundWork, servesRequests } from "./lib/processRole";
+import { keepRunning } from "./lib/keepRunning";
+import { assertStripeMirrorCurrent, migrateStripeMirror } from "./lib/stripeMirrorSchema";
 import { reportAuditBoundary } from "./lib/auditBoundaryReport";
 import { assertFingerprintFillWorked, backfillEmbeddings } from "./lib/embeddings";
 import { refreshPricingCache } from "./lib/falPricing";
@@ -53,13 +60,13 @@ import { runStripeBootVerification, startStripeAfterBoot } from "./lib/stripeIni
 
 const rawPort = process.env["PORT"];
 
-if (!rawPort) {
+if (servesRequests() && !rawPort) {
   throw new Error("PORT environment variable is required but was not provided.");
 }
 
 const port = Number(rawPort);
 
-if (Number.isNaN(port) || port <= 0) {
+if (servesRequests() && (Number.isNaN(port) || port <= 0)) {
   throw new Error(`Invalid PORT value: "${rawPort}"`);
 }
 
@@ -415,14 +422,13 @@ function scheduleGagDescriptionSweep() {
 // fails is logged and tried again next run. A run in which every fact failed
 // is a failed run, so it is retried soon and, still failing, reads as overdue
 // on the health check (Issue #1018, increment 3.3).
-// The AI cost record (launch Phase 11, increment 1): this server's start is
-// written once, durably, and its presence every ten-minute slot, so a day's
+// The AI cost record (launch Phase 11, increment 1): every process's start is
+// written once, durably, and a recording server's presence every ten-minute slot, so a day's
 // coverage rests on evidence a heartbeat prune cannot erase. Hourly: render
 // receipts whose live cost write never landed are repaired, and open days'
 // totals recomputed. Making days final and removing their detail is the daily
 // maintenance run's job ("ai-cost-record").
 function scheduleCostLedger() {
-  void import("./lib/costLedger/upkeep").then((m) => m.noteServerStart());
   scheduleRecurringTask({
     cadenceMs: 5 * 60 * 1000,
     steps: [
@@ -676,12 +682,12 @@ function scheduleOverhypeBakeBackfill() {
   }, 2 * 60 * 1000).unref();
 }
 
-// Hourly, in the published deployment only: one media-backup pair (the
+// Hourly, in production only: one media-backup pair (the
 // database point and the media states it needs), and once a day the backup's
 // expiry (jobs/mediaBackupJob.ts). A retry is safe: the capture takes an
 // advisory lock and skips when a recent pair exists.
 function scheduleMediaBackup() {
-  // Said once at boot, loudly when a published deployment has no backup: every
+  // Said once at boot, loudly when production has no backup: every
   // photo delete and ACL change is then refused (lib/mediaBackup/config.ts).
   import("./lib/mediaBackup/config")
     .then(({ preservation }) => {
@@ -690,7 +696,7 @@ function scheduleMediaBackup() {
       else logger.info({ mode: p.mode }, "[media-backup] preservation");
     })
     .catch((err: unknown) => logger.error({ err }, "[media-backup] misconfigured: photo deletes and access changes will fail"));
-  if (process.env.REPLIT_DEPLOYMENT !== "1") return;
+  if (!isProductionEnv()) return;
   scheduleRecurringTask({
     cadenceMs: HOURLY_MS,
     steps: [
@@ -725,16 +731,30 @@ function scheduleDailyFactJob() {
 // Everything else (Stripe, membership reconcile, backfills) runs in the
 // background and does not block port binding.
 
-// Apply any pending database migrations before accepting requests
-await runMigrations();
+// What this process does is its role (lib/processRole.ts). `api` and `worker`
+// never migrate: they refuse to start until this release's `migrate` has run.
+if (processRole() === "api" || processRole() === "worker") {
+  await assertSchemaCurrent();
+  await assertStripeMirrorCurrent();
+} else {
+  // Apply any pending database migrations before accepting requests
+  await runMigrations();
 
-// Idempotent schema & config seed (ADD COLUMN IF NOT EXISTS, INSERT … ON CONFLICT DO NOTHING)
-await ensureSchema();
+  // Idempotent schema & config seed (ADD COLUMN IF NOT EXISTS, INSERT … ON CONFLICT DO NOTHING)
+  await ensureSchema();
+}
+
+if (processRole() === "migrate") {
+  await migrateStripeMirror({ databaseUrl: process.env["DATABASE_URL"]! });
+  await closePool();
+  logger.info("The database is at this release's schema");
+  process.exit(0);
+}
 
 // One [audit-boundary] line: the NCMEC ledger's protection as it is. Damage to the guard
 // alerts in a deployment and never stops the start, so the port does not wait for it; it
 // never throws (Launch Phase 15, 5c).
-void reportAuditBoundary();
+if (runsBackgroundWork()) void reportAuditBoundary();
 
 // Configure the fal.ai client once at boot. Every fal-calling code path
 // (videoPipelineRunner, falAutoSubtitle, legacyAiImagePipeline, userImageUpload,
@@ -770,27 +790,32 @@ if (stripeBootOutcome.kind === "fatal") {
 }
 
 // Bind the port now — deployment health checks can pass immediately.
-const app = createApp();
-const server = app.listen(port, (err) => {
-  if (err) {
-    logger.error({ err }, "Error listening on port");
-    process.exit(1);
-  }
-  logger.info({ port }, "Server listening");
-  // Load the watermark marker now (under half a second) rather than on the first Overhype; a failure here is logged and
-  // the first Overhype retries the load, refusing to send the Overhype if it still fails (image tracing, #912).
-  void import("./lib/provenance/watermark")
-    .then((m) => m.warmWatermarkMarker())
-    .then(() => logger.info("[provenance] watermark marker loaded"))
-    .catch((err) => logger.error({ err }, "[provenance] watermark marker failed to load"));
-});
+function serve(): (signal: string) => void {
+  const server = createApp().listen(port, (err) => {
+    if (err) {
+      logger.error({ err }, "Error listening on port");
+      process.exit(1);
+    }
+    logger.info({ port }, "Server listening");
+    // Load the watermark marker now (under half a second) rather than on the first Overhype; a failure here is logged and
+    // the first Overhype retries the load, refusing to send the Overhype if it still fails (image tracing, #912).
+    void import("./lib/provenance/watermark")
+      .then((m) => m.warmWatermarkMarker())
+      .then(() => logger.info("[provenance] watermark marker loaded"))
+      .catch((err) => logger.error({ err }, "[provenance] watermark marker failed to load"));
+  });
 
-keepIdleConnectionsOpen(server);
+  keepIdleConnectionsOpen(server);
 
-const shutdown = attachShutdownHandlers(server, {
-  onClose: () => logger.info("Server closed"),
-  onTimeout: () => logger.warn("Graceful shutdown timed out — forcing exit"),
-});
+  return attachShutdownHandlers(server, {
+    onClose: () => logger.info("Server closed"),
+    onTimeout: () => logger.warn("Graceful shutdown timed out — forcing exit"),
+  });
+}
+
+// A worker binds nothing. Its jobs and tasks are all safe to stop at any
+// moment (a stopped holder's job is run again), so it stops at once.
+const shutdown = servesRequests() ? serve() : keepRunning();
 
 process.on("SIGTERM", () => {
   logger.info({ signal: "SIGTERM" }, "Received signal, shutting down gracefully");
@@ -882,7 +907,7 @@ async function logLastStripeEvent(): Promise<void> {
     logger.warn({ err }, "Could not query last Stripe webhook event for boot summary");
   }
 }
-void logLastStripeEvent();
+if (runsBackgroundWork()) void logLastStripeEvent();
 
 // Non-blocking background tasks — failures are logged but never crash the server.
 //
@@ -891,58 +916,67 @@ void logLastStripeEvent();
 // registration, then backfill), which runs only for a verified account — or the
 // retry loop, when the boot answer was indefinite.
 startStripeAfterBoot(stripeBootOutcome);
-// Grace convergence + authoritative reconciliation. The first is cosmetic if it
-// dies (the read path already enforces the deadline); the second is this model's
-// answer to "regardless of whether the event arrives at all".
-import("./lib/membershipSchedules")
-  .then((m) => m.scheduleMembershipJobs())
-  .catch((err: unknown) => logger.error({ err }, "Membership job scheduling failed"));
-scheduleFingerprintFill();
-scheduleActivityPass();
-scheduleCreditHistoryFill();
-scheduleCostLedger();
-// When monitoring of each recurring task began (launch Phase 16): the health
-// check's reference for a task that has not completed a run yet.
-void beginTaskMonitoring();
-// The render-approval boundary (lib/renderApprovalAudit.ts): set once, by the
-// first boot of the release that records approvals with their pick.
-void import("./lib/renderApprovalAudit").then((m) => m.markRenderApprovalAuditBoundary());
-// List-mail cutover (launch Phase 12, increment 1): retire list mail an earlier
-// release queued and give every onboarded member their choice rows, BEFORE the
-// daily producer and the email worker start. Never throws.
-await prepareListMailAtStart();
-// Intimate-image match hashes (#1635): record every pending report, those
-// from before the migration included, before uploads are served. Uploads and
-// Overhypes also catch up inside their own boundary, so a failure here only logs.
-try {
-  const { catchUpMatchHashes } = await import("./lib/reports/copyMatching");
-  await catchUpMatchHashes();
-} catch (err) {
-  logger.error({ err }, "[reports] the start-up match-hash catch-up failed; uploads will record pending reports as they arrive");
+// This start, for the AI cost record: every role can make a paid call.
+void import("./lib/costLedger/upkeep").then((m) => m.noteServerStart());
+if (runsBackgroundWork()) {
+  // Grace convergence + authoritative reconciliation. The first is cosmetic if it
+  // dies (the read path already enforces the deadline); the second is this model's
+  // answer to "regardless of whether the event arrives at all".
+  import("./lib/membershipSchedules")
+    .then((m) => m.scheduleMembershipJobs())
+    .catch((err: unknown) => logger.error({ err }, "Membership job scheduling failed"));
+  scheduleFingerprintFill();
+  scheduleActivityPass();
+  scheduleCreditHistoryFill();
+  scheduleCostLedger();
+  // When monitoring of each recurring task began (launch Phase 16): the health
+  // check's reference for a task that has not completed a run yet.
+  void beginTaskMonitoring();
+  // The render-approval boundary (lib/renderApprovalAudit.ts): set once, by the
+  // first boot of the release that records approvals with their pick.
+  void import("./lib/renderApprovalAudit").then((m) => m.markRenderApprovalAuditBoundary());
+  // List-mail cutover (launch Phase 12, increment 1): retire list mail an earlier
+  // release queued and give every onboarded member their choice rows, BEFORE the
+  // daily producer and the email worker start. Never throws.
+  await prepareListMailAtStart();
 }
-scheduleDailyFactJob();
-scheduleTransientRenderPurger();
-scheduleMemberPictureSettlement();
-scheduleRateLimitCounterPurger();
-scheduleContentPurger();
-scheduleReportsUpkeep();
-scheduleCopyrightRestoration();
-scheduleRenderBillingFill();
-scheduleGagDescriptionSweep();
-scheduleAccountDeletionWorker();
-scheduleSignInStateSweep();
-scheduleSessionAndRetentionWindowJobs();
-scheduleMediaBackup();
-scheduleStripeCheck();
-scheduleDeliveryChecks();
-scheduleOverhypeBakeBackfill();
-// Engines live in the code catalogue (decisions.md 2026-11-14); the pricing
-// cache warms from it directly.
-initPricingCache().catch((err: unknown) =>
-  logger.warn({ err }, "Pricing cache init error"),
-);
-// Register all async-job handlers before starting the worker. New queues
-// (future fal_*) call their own register* function here.
+if (servesRequests()) {
+  // Intimate-image match hashes (#1635): record every pending report, those
+  // from before the migration included, before uploads are served. Uploads and
+  // Overhypes also catch up inside their own boundary, so a failure here only logs.
+  try {
+    const { catchUpMatchHashes } = await import("./lib/reports/copyMatching");
+    await catchUpMatchHashes();
+  } catch (err) {
+    logger.error({ err }, "[reports] the start-up match-hash catch-up failed; uploads will record pending reports as they arrive");
+  }
+}
+if (runsBackgroundWork()) {
+  scheduleDailyFactJob();
+  scheduleTransientRenderPurger();
+  scheduleMemberPictureSettlement();
+  scheduleRateLimitCounterPurger();
+  scheduleContentPurger();
+  scheduleReportsUpkeep();
+  scheduleCopyrightRestoration();
+  scheduleRenderBillingFill();
+  scheduleGagDescriptionSweep();
+  scheduleAccountDeletionWorker();
+  scheduleSignInStateSweep();
+  scheduleSessionAndRetentionWindowJobs();
+  scheduleMediaBackup();
+  scheduleStripeCheck();
+  scheduleDeliveryChecks();
+  scheduleOverhypeBakeBackfill();
+  // Engines live in the code catalogue (decisions.md 2026-11-14); the pricing
+  // cache warms from it directly.
+  initPricingCache().catch((err: unknown) =>
+    logger.warn({ err }, "Pricing cache init error"),
+  );
+}
+// Register all async-job handlers before starting the worker, in every role:
+// `api` runs none, and its health and admin pages read what is registered. New
+// queues (future fal_*) call their own register* function here.
 registerEmailHandler();
 registerEnrichmentJobHandlers();
 registerReadingJobHandlers();
@@ -965,5 +999,8 @@ registerMemberStripeCheckHandler();
 // files anything while `ncmec_submission_enabled` is off, and real filing
 // runs only in the published app.
 registerNcmecSubmitHandler();
-scheduleNcmecReconciler();
-runAsyncJobsWorker();
+if (runsBackgroundWork()) {
+  scheduleNcmecReconciler();
+  runAsyncJobsWorker();
+}
+logger.info({ role: processRole() }, "Started");

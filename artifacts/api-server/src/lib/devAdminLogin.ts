@@ -5,9 +5,9 @@
  * caller (unauthenticated privilege escalation), so it MUST be fail-closed:
  *
  *   - OFF by default (no env → disabled everywhere).
- *   - Opt-in ONLY via `ENABLE_DEV_ADMIN_LOGIN=true`, for non-production previews.
- *   - NEVER enabled in production, even if the flag is somehow set there
- *     (belt-and-suspenders — production wins over the flag).
+ *   - Opt-in ONLY via `ENABLE_DEV_ADMIN_LOGIN=true`, for a development machine or workspace.
+ *   - NEVER enabled on a deployed site (production, staging, a test site), even
+ *     if the flag is somehow set there.
  *
  * The handler (routes/localAuth.ts) gates on this predicate at request time.
  * The route has no CORS or origin-check exemption (launch Phase 15, increment
@@ -15,12 +15,12 @@
  * trigger (Navbar.tsx) cannot call it and gates separately on
  * `import.meta.env.DEV`. Finding C1 — see docs/ai-context/security-model.md.
  *
- * @purpose isDevAdminLoginEnabled: true only when ENABLE_DEV_ADMIN_LOGIN is "true" and neither REPLIT_DEPLOYMENT is "1" nor NODE_ENV is "production"; the dev-admin-login handler gates on it.
+ * @purpose isDevAdminLoginEnabled: true only when ENABLE_DEV_ADMIN_LOGIN is "true" and the process is not a deployed site (isHostedEnv: production, staging, preview); the dev-admin-login handler gates on it.
  * @subsystem security
  */
+import { isHostedEnv } from "./env";
+
 export function isDevAdminLoginEnabled(): boolean {
-  const isProduction =
-    process.env.REPLIT_DEPLOYMENT === "1" || process.env.NODE_ENV === "production";
-  if (isProduction) return false;
+  if (isHostedEnv()) return false;
   return process.env.ENABLE_DEV_ADMIN_LOGIN === "true";
 }

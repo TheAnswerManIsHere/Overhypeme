@@ -45,6 +45,7 @@ import { restorePairMedia } from "../src/lib/mediaBackup/restore.js";
 import { pgCommandConnection } from "../src/lib/pgCommandLine.js";
 import { storageClient } from "../src/lib/storageClient.js";
 import { constructEnvironment, RESTORE_REHEARSAL_ENV_ALLOWLIST } from "../src/testing/launchEnvironment.js";
+import { isProductionEnv } from "../src/lib/env.js";
 
 const API_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -102,7 +103,7 @@ function freePort(): Promise<number> {
 const md5 = (b: Buffer) => crypto.createHash("md5").update(b).digest("base64");
 
 async function main(): Promise<void> {
-  if (process.env.REPLIT_DEPLOYMENT === "1") throw new Error("Refusing to run in a deployment");
+  if (isProductionEnv()) throw new Error("Refusing to run in production");
   const server = process.env.DATABASE_URL;
   if (!server) throw new Error("DATABASE_URL (the server the scratch database is created on) is required");
   const backup = backupBucket();

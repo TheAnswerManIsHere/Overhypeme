@@ -48,7 +48,7 @@
 import { randomBytes } from "node:crypto";
 import helmet from "helmet";
 import type { Request, RequestHandler, Response } from "express";
-import { isProductionEnv } from "./env";
+import { isHostedEnv } from "./env";
 import { CSP_REPORT_PATH } from "./cspReport";
 
 /**
@@ -73,7 +73,7 @@ const OG_SHELL_PATTERN = /^\/api\/og\//;
 const CSP_HEADER = "Content-Security-Policy";
 
 /** Build a route-class CSP string; the json and og classes are built once per boot (env is fixed for the process). */
-function buildCsp(kind: "json" | "og" | { oauthCallbackNonce: string }, isProduction: boolean): string {
+function buildCsp(kind: "json" | "og" | { oauthCallbackNonce: string }, isHosted: boolean): string {
   // `base-uri` and `form-action` have NO fallback to default-src, so list them
   // explicitly. script-src/style-src/etc. inherit 'none' from default-src.
   const directives = ["default-src 'none'", "base-uri 'none'", "form-action 'none'"];
@@ -95,8 +95,8 @@ function buildCsp(kind: "json" | "og" | { oauthCallbackNonce: string }, isProduc
     // the human `?noredirect=1` inspection view.
     directives.push("img-src 'self' https: data:");
   }
-  // frame-ancestors only in production; in Replit preview the webview frames us.
-  if (isProduction) directives.push("frame-ancestors 'none'");
+  // frame-ancestors only on a deployed site; in a Replit workspace the webview frames us.
+  if (isHosted) directives.push("frame-ancestors 'none'");
   directives.push(`report-uri ${API_REPORT_URL}`);
   return directives.join("; ");
 }
@@ -104,12 +104,12 @@ function buildCsp(kind: "json" | "og" | { oauthCallbackNonce: string }, isProduc
 /**
  * Returns the ordered middleware chain that applies the security headers.
  * Reads the environment at call time so the app (and tests) get a policy
- * matching the current NODE_ENV / REPLIT_DEPLOYMENT / REPLIT_DEV_DOMAIN.
+ * matching the current environment (lib/env.ts).
  */
 export function securityHeaders(): RequestHandler[] {
-  const isProduction = isProductionEnv();
-  const cspJson = buildCsp("json", isProduction);
-  const cspOg = buildCsp("og", isProduction);
+  const isHosted = isHostedEnv();
+  const cspJson = buildCsp("json", isHosted);
+  const cspOg = buildCsp("og", isHosted);
 
   const base = helmet({
     // We emit CSP ourselves (enforced, route-class aware) below.
@@ -124,7 +124,7 @@ export function securityHeaders(): RequestHandler[] {
     // See file header.
     hsts: false,
     // DENY in production; omitted in Replit preview (webview iframe).
-    frameguard: isProduction ? { action: "deny" } : false,
+    frameguard: isHosted ? { action: "deny" } : false,
     referrerPolicy: { policy: "no-referrer" },
   });
 
@@ -149,6 +149,6 @@ export function securityHeaders(): RequestHandler[] {
  */
 export function setOAuthCallbackCsp(res: Response): string {
   const nonce = randomBytes(16).toString("base64");
-  res.setHeader(CSP_HEADER, buildCsp({ oauthCallbackNonce: nonce }, isProductionEnv()));
+  res.setHeader(CSP_HEADER, buildCsp({ oauthCallbackNonce: nonce }, isHostedEnv()));
   return nonce;
 }

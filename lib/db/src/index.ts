@@ -1,7 +1,7 @@
 import { drizzle } from "drizzle-orm/node-postgres";
 import pg from "pg";
 import * as schema from "./schema";
-import { applyMigrations } from "./migrate";
+import { applyMigrations, pendingMigrations } from "./migrate";
 import { guardPool } from "./connectionErrors";
 
 const { Pool } = pg;
@@ -121,6 +121,19 @@ export async function runMigrations(): Promise<void> {
  * Note: pg's Pool.end() rejects any call after the first, so callers that
  * may invoke this more than once should guard with a flag.
  */
+/**
+ * For a process that never migrates: throws when the database is older than
+ * this release, naming the first migration it lacks.
+ */
+export async function assertSchemaCurrent(): Promise<void> {
+  const pending = await pendingMigrations(pool);
+  if (pending.length === 0) return;
+  throw new Error(
+    `The database schema is older than this release: ${pending.length} migration(s) not applied, from ${pending[0]}. ` +
+      "Run this release's migrate role first; this one does not migrate.",
+  );
+}
+
 export async function closePool(): Promise<void> {
   await pool.end();
 }
