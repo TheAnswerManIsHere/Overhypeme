@@ -9,6 +9,7 @@
  * nothing here can draw a picture or buy a clip.
  */
 import { expect, test, type Locator, type Page } from "@playwright/test";
+import { boxOf } from "./helpers/box";
 import { FACT, REVIEW, stubWorkspace } from "./helpers/workspaceStubs";
 
 const LONG_FACT = `{NAME} ${"outlasted every clock in the building, then the building. ".repeat(40)}`.slice(0, 2000);
@@ -38,7 +39,7 @@ async function everythingInReach(page: Page, gag: string, field: Locator, button
   await page.keyboard.type("!");
   const stage = card(page, gag).getByTestId("gag-stage");
   await whole(stage, "the result");
-  expect((await stage.boundingBox())!.height, "a useful preview").toBeGreaterThanOrEqual(90);
+  expect((await boxOf(stage)).height, "a useful preview").toBeGreaterThanOrEqual(90);
   await whole(button, "the main button");
   await expect(field, "the field").toBeInViewport({ ratio: 0.2 });
   await expect(field).toBeFocused();
@@ -52,7 +53,7 @@ for (const size of SIZES) {
       await stubWorkspace(page, { text: LONG_FACT });
       await page.goto(from.at("p13"));
       const screen = page.getByRole("dialog");
-      const box = (await screen.boundingBox())!;
+      const box = (await boxOf(screen));
       expect([box.x, box.y, box.width, box.height].map(Math.round), "the whole screen").toEqual([0, 0, size.width, size.height]);
       const heights = [size.height, ...(size.name === "phone" ? [KEYBOARD_LEAVES] : [])];
       for (const height of heights) {
@@ -79,7 +80,7 @@ test("the address opens the same fact and gag again, Back closes it, and the lis
   await page.goto("/admin/facts");
   const row = page.getByTestId("fact-row-5020");
   await row.scrollIntoViewIfNeeded();
-  const before = (await row.boundingBox())!.y;
+  const before = (await boxOf(row)).y;
   await page.getByTestId(`fact-row-${FACT}`).evaluate((el) => (el as HTMLElement).click());
   await page.getByTestId("sheet-tab-gags").click();
   await page.locator('[data-gag="v32"]').click();
@@ -93,7 +94,7 @@ test("the address opens the same fact and gag again, Back closes it, and the lis
   await expect(page.getByRole("dialog")).toBeVisible();
   await page.goBack();
   await expect(page.getByRole("dialog")).toHaveCount(0);
-  expect(Math.abs((await row.boundingBox())!.y - before)).toBeLessThan(4);
+  expect(Math.abs((await boxOf(row)).y - before)).toBeLessThan(4);
   await page.goto(`/admin/reels?fact=${FACT}`);
   await expect(page, "the old Reels address leads to the fact").toHaveURL(new RegExp(`/admin/facts\\?focus=${FACT}`));
 });
