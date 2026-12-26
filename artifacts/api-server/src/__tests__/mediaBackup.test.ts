@@ -77,7 +77,7 @@ describe("media backup", () => {
     it("is enforced when a backup bucket is named, off in development without one, unavailable in production without one", () => {
       assert.deepEqual(preservation(), { mode: "enforced", bucket: BACKUP });
       assert.deepEqual(preservation({ PRIVATE_OBJECT_DIR: `/${LIVE}/private` }), { mode: "off" });
-      assert.equal(preservation({ NODE_ENV: "production" }).mode, "unavailable");
+      assert.equal(preservation({ APP_ENVIRONMENT: "production" }).mode, "unavailable");
       assert.equal(preservation({ REPLIT_DEPLOYMENT: "1" }).mode, "unavailable");
     });
 

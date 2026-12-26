@@ -24,6 +24,8 @@
 import { loadMembershipConfig } from "./membershipTiming.js";
 import { sweepExpiredGrace } from "./membershipGraceSweep.js";
 import { logger } from "./logger.js";
+import { runsBackgroundWork } from "./processRole";
+import { taskRecord } from "./recurringTasks";
 import { scheduleRecurringTask } from "./taskScheduler.js";
 
 /**
@@ -78,23 +80,35 @@ export interface GraceSweepHealth {
  * product, which is what the two-altitude rule exists to prevent. This is the
  * top half; `driftedMembershipUsers` is the per-item half.
  *
- * In-process state, deliberately: the sweep repairs a projection the read path
+ * In-process state where the sweep runs, deliberately: the sweep repairs a projection the read path
  * already enforces, so its history is operational rather than a durable record
  * anything depends on — and a restart resetting it is honest, because the sweep
  * schedule resets with it.
  */
 export async function graceSweepHealth(now: number = Date.now()): Promise<GraceSweepHealth> {
   const config = await loadMembershipConfig();
-  const staleSeconds = graceSweepStaleSeconds(now);
+  let runAt = lastRunAt;
+  let successAt = lastSuccessfulSweepAt;
+  let neverRanSince = processStartedAt;
+  // The api role never runs the sweep; the worker does, and what this process
+  // can read of it is the task's durable record: when it last completed, or
+  // since when it has been expected to. A failing sweep shows here as one that
+  // stopped completing; its error is in the worker's log.
+  if (!runsBackgroundWork()) {
+    const record = await taskRecord("grace_sweep");
+    runAt = successAt = record.lastCompletedAt?.getTime() ?? null;
+    neverRanSince = record.monitoredSince?.getTime() ?? processStartedAt;
+  }
+  const staleSeconds = Math.floor((now - (successAt ?? neverRanSince)) / 1000);
   return {
     intervalSeconds: config.grace_sweep_interval_seconds,
     alertAfterSeconds: config.grace_sweep_alert_after_seconds,
     staleSeconds,
     alerting: staleSeconds >= config.grace_sweep_alert_after_seconds,
-    lastRunAt: lastRunAt === null ? null : new Date(lastRunAt).toISOString(),
-    lastSuccessAt: lastSuccessfulSweepAt === null ? null : new Date(lastSuccessfulSweepAt).toISOString(),
-    neverRun: lastRunAt === null,
-    neverSucceeded: lastSuccessfulSweepAt === null,
+    lastRunAt: runAt === null ? null : new Date(runAt).toISOString(),
+    lastSuccessAt: successAt === null ? null : new Date(successAt).toISOString(),
+    neverRun: runAt === null,
+    neverSucceeded: successAt === null,
     lastConvergedCount: lastConverged,
     lastError,
     consecutiveFailures,

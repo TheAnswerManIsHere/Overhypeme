@@ -21,6 +21,7 @@ installStdioGuard();
 import fs from "node:fs";
 
 import { checkProductionStructure } from "../src/lib/productionStructureCheck.js";
+import { isProductionEnv } from "../src/lib/env.js";
 
 function arg(name: string): string | undefined {
   const i = process.argv.indexOf(`--${name}`);
@@ -28,7 +29,7 @@ function arg(name: string): string | undefined {
 }
 
 try {
-  if (process.env.REPLIT_DEPLOYMENT === "1") throw new Error("Refusing to run in a deployment");
+  if (isProductionEnv()) throw new Error("Refusing to run in production");
   const productionUrl = process.env.RESET_PRODUCTION_DATABASE_URL;
   if (!productionUrl) throw new Error("RESET_PRODUCTION_DATABASE_URL (David's operator connection to production) is not set");
   const devUrl = process.env.DATABASE_URL;

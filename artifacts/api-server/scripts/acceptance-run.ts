@@ -83,6 +83,7 @@ import type { DriveResult } from "../src/testing/acceptance/driver";
 import type { InnerConfig } from "../src/testing/acceptance/inner";
 import { startPgRelay } from "../src/testing/acceptance/pgRelay";
 import { captureRedReasons, redReasons } from "../src/testing/acceptance/verdict";
+import { isProductionEnv } from "../src/lib/env.js";
 
 const API_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const REPO_ROOT = path.resolve(API_ROOT, "../..");
@@ -114,7 +115,7 @@ const variants: Variant[] = variantArg === "both" ? ["fresh", "fixture"] : [vari
 
 // --- refusals, before anything is created ----------------------------------
 const refusals: string[] = [];
-if (process.env.REPLIT_DEPLOYMENT === "1" || process.env.NODE_ENV === "production") refusals.push("never in a production environment");
+if (isProductionEnv()) refusals.push("never in a production environment");
 if (!["fresh", "fixture", "both"].includes(variantArg)) refusals.push(`unknown variant ${variantArg}`);
 if (control !== undefined && !CONTROLS.includes(control)) refusals.push(`unknown control ${control}`);
 if (control === "forbidden-request" && mode !== "acceptance" && mode !== "probe") refusals.push("the forbidden-request control needs the detector: --mode acceptance");

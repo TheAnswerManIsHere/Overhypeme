@@ -198,6 +198,17 @@
         "artifacts/overhype-me/src/pages/admin/index.tsx": "ea6680298600336e4632a11fac6348fa5a20c1689c7adf8583ff102828b68164"
       }
     },
+    "ai-context/architecture-map.md#One image, four roles": {
+      "text": "4f7c0e255239ff7cf2854f25e0eb38f5861e40f66d9f1685ac6222f63493672b",
+      "sources": {
+        "Dockerfile": "f135b72fcc73443e222e1b5b350348525db0fc6621cd7700384a3baf29d6ca0b",
+        "artifacts/api-server/src/lib/processRole.ts": "435aabb73fd9934e3b9ddc0849184364a1589efc14b01ca524dfbc20624df9f4",
+        "artifacts/api-server/src/lib/roleChecks.ts": "8437770e2cbc75ed7264b6625f9a37406c5b739ec70eed5e78d30f60d55bcfa4",
+        "artifacts/overhype-me/server/serve.mjs": "3b1281d097a3f23d51469a1f96b46105b8294c1fb4ea5e16d7a49a95413f0024",
+        "infra/image/start.sh": "e2830a41a7bfcf3a94d3e3f6e5d9e16177d785190f988746df6d91114cc211a2",
+        "lib/app-environment/src/index.mjs": "b6e7285f467d79b49588f1275171fd7ec56b1b3c6443a9ca1762f014be1bea0e"
+      }
+    },
     "ai-context/architecture-map.md#Repository layout": {
       "text": "ed23e95476fe93d0a0110c7a28ba1d499a28e4120d0fc93df79254489570e1f9",
       "sources": {

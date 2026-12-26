@@ -16,8 +16,9 @@
 import { pool, runMigrations } from "@workspace/db";
 
 import { ensureSchema } from "../src/lib/seed.js";
+import { isProductionEnv } from "../src/lib/env.js";
 
-if (process.env.REPLIT_DEPLOYMENT === "1") throw new Error("Refusing to run in a deployment");
+if (isProductionEnv()) throw new Error("Refusing to run in production");
 
 try {
   await runMigrations();

@@ -13,7 +13,7 @@ import { usersTable } from "@workspace/db/schema";
 import { createApp } from "../app.js";
 import { createSession, SESSION_COOKIE, type SessionData } from "../lib/auth.js";
 
-const ENV_KEYS = ["ENABLE_DEV_ADMIN_LOGIN", "NODE_ENV", "REPLIT_DEPLOYMENT"] as const;
+const ENV_KEYS = ["ENABLE_DEV_ADMIN_LOGIN", "APP_ENVIRONMENT", "NODE_ENV", "REPLIT_DEPLOYMENT"] as const;
 const ADMIN = `tdac-${randomUUID()}`;
 const MEMBER = `tdac-${randomUUID()}`;
 // The member picture route: 404 for an admin (no such item), 401 or 403 for anyone else.
@@ -48,6 +48,7 @@ describe("the dev admin shortcut's cookie follows its token", () => {
   beforeEach(() => {
     savedEnv = Object.fromEntries(ENV_KEYS.map((k) => [k, process.env[k]]));
     process.env.ENABLE_DEV_ADMIN_LOGIN = "true";
+    delete process.env.APP_ENVIRONMENT;
     delete process.env.NODE_ENV;
     delete process.env.REPLIT_DEPLOYMENT;
   });
@@ -123,7 +124,7 @@ describe("the dev admin shortcut's cookie follows its token", () => {
   });
 
   it("sets nothing with the shortcut off, or in production even with its flag on", async () => {
-    const off: Array<Partial<Record<(typeof ENV_KEYS)[number], string>>> = [{ ENABLE_DEV_ADMIN_LOGIN: "false" }, { NODE_ENV: "production" }, { REPLIT_DEPLOYMENT: "1" }];
+    const off: Array<Partial<Record<(typeof ENV_KEYS)[number], string>>> = [{ ENABLE_DEV_ADMIN_LOGIN: "false" }, { APP_ENVIRONMENT: "production" }, { APP_ENVIRONMENT: "staging" }, { APP_ENVIRONMENT: "preview" }, { REPLIT_DEPLOYMENT: "1" }];
     for (const env of off) {
       const app = createApp();
       const saved = Object.fromEntries(Object.keys(env).map((k) => [k, process.env[k]]));

@@ -7,8 +7,8 @@
  *   Nothing is inferred from a key prefix, a hostname or a connection string.
  * - Unset (or empty) means the real backend.
  * - An unrecognised value refuses to boot, everywhere.
- * - Any double named in a production boot (`REPLIT_DEPLOYMENT=1` or
- *   `NODE_ENV=production`) refuses to boot.
+ * - Any double named in production (`APP_ENVIRONMENT`, `lib/env.ts`) refuses to
+ *   boot. Staging and test sites may name one.
  *
  * Each increment that adds a double adds its row to `SELECTORS` and a test
  * that a production boot naming it exits before listening
@@ -16,7 +16,7 @@
  * before any other module loads; `selectedBackend` re-applies it at the point
  * of use, so a script or test that never booted the server gets the same rule.
  *
- * Imports only `./env`, which imports nothing: `bootChecks.ts` imports this
+ * Imports only `./env`, whose one import imports nothing: `bootChecks.ts` imports this
  * before anything that reaches the database (held by a test).
  */
 import { isProductionEnv } from "./env";

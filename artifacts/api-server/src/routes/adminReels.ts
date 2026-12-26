@@ -26,7 +26,7 @@ import {
 } from "@workspace/api-zod/reelDirection";
 import { requireAdmin } from "./admin";
 import { bounded, idParams, int, intId, posInt } from "../lib/adminInputBounds";
-import { isPublishedDeployment } from "../lib/env";
+import { isProductionEnv } from "../lib/env";
 import { offeredOutfit, offeredOutfits } from "../lib/memberPictures/outfits";
 import { ObjectStorageService } from "../lib/objectStorage";
 import { startAsk, readAsk } from "../lib/reels/asks";
@@ -40,7 +40,7 @@ const storage = new ObjectStorageService();
 
 /** After `requireAdmin` and the bounds, so a published site tells a non-admin nothing either. */
 function devSiteOnly(_req: Request, res: Response, next: NextFunction): void {
-  if (isPublishedDeployment()) { res.status(404).json({ error: "Not found" }); return; }
+  if (isProductionEnv()) { res.status(404).json({ error: "Not found" }); return; }
   next();
 }
 

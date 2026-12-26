@@ -1,0 +1,14 @@
+{
+  "release.yml": {
+    "kind": "release",
+    "does": "Releases the app and the Worker, once every suite has passed on the commit, staging has run its image, and David approves."
+  },
+  "aws-production.yml": {
+    "kind": "configuration",
+    "does": "Applies the Terraform of production's AWS account, once David approves. Its other job asks the operator for something on its menu, in an environment of its own."
+  },
+  "cloudflare-production.yml": {
+    "kind": "configuration",
+    "does": "Makes and removes the locked, made-up backup a session tries to attack, once David approves."
+  }
+}

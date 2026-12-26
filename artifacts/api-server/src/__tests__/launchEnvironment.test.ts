@@ -68,7 +68,7 @@ describe("the launch-environment allowlists", () => {
 
 describe("each launch's guard refuses a vendor credential outside its list", () => {
   const acceptance = { NODE_ENV: "development", AI_BACKEND: "recorded-double", STORAGE_BACKEND: "local-double", STORAGE_DOUBLE_DIR: "/tmp/acc" };
-  const production = { NODE_ENV: "production", E2E_MAIL_SINK_DIR: "/tmp/mail", SITE_BASE_URL: "http://localhost:5174" };
+  const production = { APP_ENVIRONMENT: "staging", NODE_ENV: "production", E2E_MAIL_SINK_DIR: "/tmp/mail", SITE_BASE_URL: "http://localhost:5174" };
   const recorder = {
     NODE_ENV: "development",
     AI_BACKEND: "recorder",

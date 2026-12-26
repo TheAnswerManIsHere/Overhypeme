@@ -17,7 +17,8 @@ on:
 permissions:
   contents: read
   id-token: write
-concurrency: aws-production-${{ contains(fromJSON('["apply", "refusals", "remove"]'), inputs.task) }}
+# One change to production at a time, whichever workflow makes it.
+concurrency: ${{ contains(fromJSON('["apply", "refusals", "remove"]'), inputs.task) && 'production-change' || 'aws-production-ask' }}
 env:
   AWS_REGION: us-east-2
 jobs:
@@ -52,7 +53,11 @@ jobs:
         env:
           TF_VAR_log_sink: arn:aws:oam:us-east-2:${{ secrets.AWS_NONPROD_ACCOUNT }}:sink/7dec98e7-e1ac-4697-a7e6-c7da0819a9f2
         run: |
-          terraform apply -input=false -auto-approve
+          # The log is public: Terraform's own comparison stays out of it, and names and actions go in.
+          terraform plan -input=false -out=/tmp/change > /dev/null
+          terraform show -json /tmp/change > /tmp/change.json
+          node ../../release.mjs change --plan /tmp/change.json
+          terraform apply -input=false /tmp/change
           ./migrate.sh
       - name: Try what must be refused
         if: inputs.task == 'refusals'

@@ -19,8 +19,8 @@ highest-severity finding (unauthenticated privilege escalation). It is now
 `isDevAdminLoginEnabled()` (`devAdminLogin.ts`):
 
 - OFF by default; opt-in only via `ENABLE_DEV_ADMIN_LOGIN=true` for a
-  **non-production** preview; and **NEVER** enabled in production even if the
-  flag is set (`REPLIT_DEPLOYMENT==="1" || NODE_ENV==="production"` wins).
+  development environment; and **NEVER** enabled on a deployed site (production,
+  staging or a preview: `isHostedEnv()`) even if the flag is set.
 - When disabled, `handleDevAdminLogin` returns 404 with no session/cookie (the
   authoritative request-time guard), and the Navbar triple-tap trigger no-ops
   outside a dev build (`import.meta.env.DEV`).
@@ -48,7 +48,7 @@ highest-severity finding (unauthenticated privilege escalation). It is now
 
 The local dev entrypoint (`artifacts/api-server/scripts/dev-run.sh`) sets the flag, so the Replit
 preview and the Playwright e2e admin flows keep working; production
-(`pnpm start`, `REPLIT_DEPLOYMENT=1`) can never enable it. See the decision in
+and every other deployed site can never enable it. See the decision in
 [`decisions.md`](./decisions.md). **Lifecycle:** the route and the triple-tap
 stay through launch Phase 4, and Phase 15 redesigns them as a safe, easy admin
 entry (David, 2026-10-21; [`decisions.md`](./decisions.md#2026-10-21--the-dev-admin-login-backdoor-stays-through-phase-4-phase-15-redesigns-it)).
@@ -541,19 +541,26 @@ break the SPA's inline scripts. Deliberate, env/route-aware choices:
   is confirmed public; private responses call `setNoStore` and keep helmet's
   `same-origin`. This is why the middleware itself never guesses CORP from a URL.
 - **COOP disabled** (would sever an OAuth-popup `window.opener`); COEP off.
-- Canonical prod predicate: `REPLIT_DEPLOYMENT === "1" || NODE_ENV ===
-  "production"` (mirrors `siteUrl.ts`).
+- **Which environment this is has one answer**, `@workspace/app-environment`
+  (`lib/app-environment/src/index.mjs`), read from `APP_ENVIRONMENT`:
+  `production`, `staging`, `preview`, `development` or `test`. An unknown name,
+  or a production build given none, refuses to start; Replit's published app is
+  `production` without being told. `isProductionEnv()` guards what only the live
+  site may do (live Stripe, real filings, Resend's production key);
+  `isHostedEnv()` guards what every deployed site needs (no admin shortcut,
+  framing refused). `NODE_ENV` says how the code was built and never where it
+  runs: every site runs the same production build.
 
 ### The web app's own headers, and the CSP report collector (Phase 15, increment 3)
 
 - **The published web server** (`artifacts/overhype-me/server/serve.mjs`, which
-  runs only in the published deployment; the workspace preview runs Vite) sends
+  runs on every deployed site; the workspace preview runs Vite) sends
   `X-Content-Type-Options: nosniff` and `Referrer-Policy:
   strict-origin-when-cross-origin` on every response, `X-Frame-Options: DENY`
   and `frame-ancestors 'none'` in the deployment, and on every HTML page the web
   app's CSP, **enforced** since Phase 15, increment 3f (report-only from
   2026-11-26 until then). Its `script-src` admits `'self'`, the sha256 of
-  each inline script in the served `index.html` (computed from the file, so a
+  each inline script in `index.html` as served (computed from the page sent, so a
   rebuilt page is always matched), and the named third-party script hosts; no
   `'unsafe-inline'` or `'unsafe-eval'` for scripts. Its `connect-src` names
   `https://www.google.com` beside the analytics hosts, because Google

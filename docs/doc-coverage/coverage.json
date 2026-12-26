@@ -2699,6 +2699,16 @@
           "artifacts/overhype-me/src/components/admin/AdminLayout.tsx"
         ]
       },
+      "ai-context/architecture-map.md#One image, four roles": {
+        "covers": [
+          "Dockerfile",
+          "infra/image/start.sh",
+          "artifacts/api-server/src/lib/processRole.ts",
+          "artifacts/api-server/src/lib/roleChecks.ts",
+          "artifacts/overhype-me/server/serve.mjs",
+          "lib/app-environment/src/index.mjs"
+        ]
+      },
       "ai-context/architecture-map.md#Repository layout": {
         "covers": [
           "pnpm-workspace.yaml"

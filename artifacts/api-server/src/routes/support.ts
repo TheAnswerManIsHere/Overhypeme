@@ -11,7 +11,7 @@ import { supportRequestsTable, SUPPORT_CATEGORIES, type SupportCategory } from "
 import { passedPersonCheck } from "../lib/captcha";
 import { checkSharedRateLimit } from "../lib/sharedRateLimiter";
 import { ipFromRequest } from "../lib/transientRenderLog";
-import { sendEmail, isEnabled, SUPPORT_ADDRESS, buildSupportRequestEmail, buildSupportAcknowledgementEmail } from "../lib/email";
+import { sendEmail, canQueueEmail, SUPPORT_ADDRESS, buildSupportRequestEmail, buildSupportAcknowledgementEmail } from "../lib/email";
 import { logger } from "../lib/logger";
 import { memberRefusal } from "../lib/memberRefusal";
 
@@ -30,15 +30,15 @@ function isCategory(v: unknown): v is SupportCategory {
 }
 
 /**
- * Whether this process can send email at all. With no transport, `sendEmail`
+ * Whether an email queued here will be sent at all. When none can be, `sendEmail`
  * only logs and returns, so the inbox step would read as queued when nothing
  * will ever reach the inbox (Codex, PR #1071 round 2): it is a failed step.
  */
-let deliveryAvailable: () => boolean = isEnabled;
+let deliveryAvailable: () => boolean = canQueueEmail;
 
 /** Test seam: the email layer's answer is fixed when it loads, so a test supplies its own (null restores it). */
 export function __setSupportDeliveryCheckForTests(fn: (() => boolean) | null): void {
-  deliveryAvailable = fn ?? isEnabled;
+  deliveryAvailable = fn ?? canQueueEmail;
 }
 
 /** Runs one step of a request; a failure is reported to Sentry and answered as false. */
@@ -114,7 +114,7 @@ router.post("/support/contact", async (req: Request, res: Response) => {
 
   // 1. The inbox, where the request is read and answered.
   const inboxQueued = await attempt("inbox", async () => {
-    if (!deliveryAvailable()) throw new Error("support request not sent: this process has no email transport");
+    if (!deliveryAvailable()) throw new Error("support request not sent: no email can be sent from here");
     await sendEmail({
     to: SUPPORT_ADDRESS,
     replyTo: email,

@@ -470,7 +470,7 @@ To run it locally:
 createdb overhype_e2e_auth
 psql postgres://overhype:overhype@localhost:5432/postgres -c "ALTER DATABASE overhype_e2e_auth SET overhype.test_database = 'yes';"
 # then migrate (built from the baseline) + the E2E account seed against it
-cd artifacts/api-server && env -i PATH="$PATH" HOME="$HOME" NODE_ENV=production PORT=8081 \
+cd artifacts/api-server && env -i PATH="$PATH" HOME="$HOME" APP_ENVIRONMENT=staging NODE_ENV=production PORT=8081 \
   DATABASE_URL=postgres://overhype:overhype@localhost:5432/overhype_e2e_auth \
   CRON_SECRET=x IP_HASH_SALT=local-auth-journey-salt-0123456789 \
   SITE_BASE_URL=http://localhost:5174 ALLOWED_ORIGINS=http://localhost:5174 \
@@ -512,8 +512,8 @@ is chosen only by an environment value that names it. The one rule, in
 
 - unset (or the real value) means the real backend;
 - an unrecognised value refuses to boot, everywhere;
-- any double named in a production boot (`NODE_ENV=production` or
-  `REPLIT_DEPLOYMENT=1`) refuses to boot.
+- any double named in a production boot (`APP_ENVIRONMENT=production`, or
+  Replit's `REPLIT_DEPLOYMENT=1`) refuses to boot.
 
 `lib/bootChecks.ts` runs the refusal before any other module loads, so the port
 never opens; `__tests__/doubleSelection.test.ts` boots the real entrypoint to

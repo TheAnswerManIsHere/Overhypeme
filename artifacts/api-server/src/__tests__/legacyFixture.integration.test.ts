@@ -269,9 +269,9 @@ describe("the legacy fixture", { skip: skipReason }, () => {
     assert.notEqual(again.status, 0);
     assert.match(again.stderr, /already holds rows/);
     // A production environment is refused before any connection (Codex round 1): the database named does not exist.
-    const prod = tsx("scripts/load-legacy-fixture.ts", ["--fixture", out], { DATABASE_URL: "postgres://nobody@127.0.0.1:1/none", NODE_ENV: "production", ...storageEnv(storage) });
+    const prod = tsx("scripts/load-legacy-fixture.ts", ["--fixture", out], { DATABASE_URL: "postgres://nobody@127.0.0.1:1/none", APP_ENVIRONMENT: "production", ...storageEnv(storage) });
     assert.notEqual(prod.status, 0);
-    assert.match(prod.stderr, /production environment/);
+    assert.match(prod.stderr, /this is production/);
     assert.doesNotMatch(prod.stderr, /test database|could not|ECONNREFUSED/i, "the refusal came from the environment, not from a connection attempt");
     const noDouble = tsx("scripts/load-legacy-fixture.ts", ["--fixture", out], { DATABASE_URL: createDatabase(`lf_nd_${tag}`) });
     assert.notEqual(noDouble.status, 0);

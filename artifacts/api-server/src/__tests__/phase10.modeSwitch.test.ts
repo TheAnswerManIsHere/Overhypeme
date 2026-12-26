@@ -329,8 +329,9 @@ describe("Phase 10, increment 2: credits, membership and the dev app across the 
     beforeEach(async () => {
       restores.push(clearStripeEnv());
       restores.push(withEnv({
-        // A dev Repl: not the published deployment, even with a production build.
+        // A site that is not production, on a production build.
         REPLIT_DEPLOYMENT: undefined,
+        APP_ENVIRONMENT: "staging",
         NODE_ENV: "production",
         STRIPE_SECRET_KEY_TEST: "sk_test_dev",
         STRIPE_PUBLISHABLE_KEY_TEST: "pk_test_dev",
@@ -363,6 +364,7 @@ describe("Phase 10, increment 2: credits, membership and the dev app across the 
     it("the published deployment, and only it, gets the live credential", async () => {
       process.env.REPLIT_DEPLOYMENT = "0"; // a Replit preview is not the published app
       await assert.rejects(() => getStripeSecretKey(true), StripeLiveModeRefusedError);
+      delete process.env.APP_ENVIRONMENT; // the harness puts it back
       process.env.REPLIT_DEPLOYMENT = "1";
       assert.equal(await getStripeSecretKey(true), "sk_live_dev_holds_one");
     });

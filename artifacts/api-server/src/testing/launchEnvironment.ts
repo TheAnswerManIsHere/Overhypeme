@@ -78,6 +78,7 @@ export const ACCEPTANCE_ENV_ALLOWLIST: readonly string[] = [
 export const PRODUCTION_MODE_ENV_ALLOWLIST: readonly string[] = [
   ...BASE,
   "DATABASE_URL",
+  "APP_ENVIRONMENT",
   "NODE_ENV",
   "PORT",
   "CRON_SECRET",

@@ -16,7 +16,7 @@
 
 import crypto from "node:crypto";
 import { logger } from "./logger";
-import { isProductionEnv } from "./env";
+import { isOpenSite } from "./env";
 
 /**
  * Salt used when hashing IPs for storage. Must be a stable per-deployment
@@ -53,7 +53,7 @@ function hasUsableIpSalt(): boolean {
  * the hashing stops being a privacy control at all while still looking like
  * one in the schema.
  *
- * Non-production keeps the fallback: dev, test and preview must not need a
+ * Elsewhere keeps the fallback: dev, test and a test site must not need a
  * secret to boot.
  *
  * Invoked by `lib/bootChecks.ts`, which `index.ts` imports before anything
@@ -61,13 +61,13 @@ function hasUsableIpSalt(): boolean {
  * `docs/engineering/deferred-work.md`).
  */
 export function assertIpSaltConfigured(): void {
-  if (!isProductionEnv()) return;
+  if (!isOpenSite()) return;
   if (hasUsableIpSalt()) return;
   throw new Error(
-    "IP_HASH_SALT is required in production and must be at least " +
+    "IP_HASH_SALT is required in production and staging and must be at least " +
       `${MIN_SALT_LENGTH} characters. Without it, transient-render IP hashes ` +
       "use a salt committed to this public repository, which makes them " +
-      "reversible. Set IP_HASH_SALT via Replit Secrets.",
+      "reversible. Set IP_HASH_SALT in the environment's secrets.",
   );
 }
 
