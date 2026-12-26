@@ -426,7 +426,7 @@ for other faults; it does not apply here).
    release starting. If the deployment still says Paused, David resumes it there,
    and only then.
 6. **Claude**, in the same sitting, deploys the Cloudflare worker
-   (`pnpm run worker:deploy`) and runs `node scripts/check-cloudflare.mjs`: until
+   (the Cloudflare production workflow) and runs `node scripts/check-cloudflare.mjs`: until
    then `/i/…` and `/o/…` links have no right preview and neither item's pictures
    are edge-cached.
    Then purge Cloudflare's cache of `/o/*`, `/api/overhypes/*` and

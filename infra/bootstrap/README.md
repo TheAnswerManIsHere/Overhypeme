@@ -82,6 +82,19 @@ The query's text is public and its answer is not. Each answer goes to the log gr
 `/aws/lambda/overhype-operator`, stream `answer/<request>`, which the everyday key can
 read. So a diagnostic view never shows a credential. Changing the function, its limits or the views takes the same workflow's `apply`, which David approves.
 
+## Cloudflare
+
+Production's Cloudflare changes only through the workflow **Cloudflare production**, which
+David approves. Its key, `CLOUDFLARE_API_TOKEN`, is a secret of the GitHub `production`
+environment and exists nowhere else. A Claude session's own Cloudflare key reads
+everything except stored files (no R2 permission) and changes nothing.
+
+`infra/bootstrap/session-refusals.sh`, run from a session, tries what the session must be
+refused at Cloudflare and GitHub. Its R2 lines mean something only while the workflow's
+`lock-proof` bucket exists. The session's Cloudflare connector is a second credential:
+try its bucket deletion on that bucket by hand. The Repl must hold no Cloudflare key, and
+its `GITHUB_PAT` no right to administer the repository or its environments.
+
 ## The alarm
 
 When the app stops answering, AWS starts a Claude session and alerts David's phone,

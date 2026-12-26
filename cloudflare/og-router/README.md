@@ -55,10 +55,10 @@ curl -sI "https://overhype.me/api/overhypes/<a public slug>/image?verify=$(date 
 #    A private Overhype's card fetched as its signed-in owner must carry no
 #    x-origin-cache-control (the release check runs this with a test account).
 
-# 2. Deploy this Worker (David's go-ahead: a deploy is on the irreversible list):
-export CLOUDFLARE_API_TOKEN=…  # token with "Edit Cloudflare Workers" scope
-pnpm install                   # workspace install picks this up via pnpm-workspace.yaml
-pnpm --filter @workspace/og-router run deploy
+# 2. Deploy this Worker. The run waits for David's approval on GitHub, whose
+#    environment holds the only key that can:
+gh api -X POST repos/TheAnswerManIsHere/Overhypeme/actions/workflows/cloudflare-production.yml/dispatches \
+  -f ref=main -f 'inputs[task]=worker'
 ```
 
 The `account_id` and `zone_id` are wired in `wrangler.toml`. After a deploy,

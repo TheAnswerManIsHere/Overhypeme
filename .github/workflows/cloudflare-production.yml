@@ -1,0 +1,50 @@
+# Changes to production's Cloudflare account (docs/plans/PLAN_AWS_HOSTING.md, Authority).
+# Started by hand, and every run waits for David's approval: the environment holds the only
+# key that can publish the Worker or change a backup's lock. This log is public.
+name: Cloudflare production
+run-name: "Cloudflare production: ${{ inputs.task }}"
+on:
+  workflow_dispatch:
+    inputs:
+      task:
+        description: "worker: publish cloudflare/og-router. lock-proof: a locked, made-up backup for a session to attack. lock-proof-remove: take it away."
+        type: choice
+        required: true
+        options: [worker, lock-proof, lock-proof-remove]
+permissions:
+  contents: read
+concurrency: cloudflare-production
+jobs:
+  change:
+    name: Change (David approves)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: production
+    defaults:
+      run:
+        working-directory: cloudflare/og-router
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: 22 }
+      # Before the key is in reach, and with no package's own install script run.
+      - run: pnpm install --frozen-lockfile --ignore-scripts --filter @workspace/og-router
+      - name: ${{ inputs.task }}
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          TASK: ${{ inputs.task }}
+          BUCKET: overhype-disposable-backup
+        run: |
+          case "$TASK" in
+          worker)
+            pnpm exec wrangler deploy ;;
+          lock-proof)
+            pnpm exec wrangler r2 bucket create "$BUCKET"
+            pnpm exec wrangler r2 bucket lock add "$BUCKET" seven-days "" --retention-days 7 --force
+            echo "made-up backup" | pnpm exec wrangler r2 object put "$BUCKET/backup.txt" --pipe --remote ;;
+          lock-proof-remove)
+            pnpm exec wrangler r2 bucket lock remove "$BUCKET" --name seven-days
+            pnpm exec wrangler r2 object delete "$BUCKET/backup.txt" --remote
+            pnpm exec wrangler r2 bucket delete "$BUCKET" ;;
+          esac
