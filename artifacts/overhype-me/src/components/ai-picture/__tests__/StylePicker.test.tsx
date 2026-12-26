@@ -9,13 +9,14 @@ import { risingDiagonalDegrees } from "../ExampleMark";
 
 const look = (id: string, label: string) => ({ id, label, description: "", previewImagePath: null });
 const sampled = (id: string, label: string) => ({ id, label, description: "", previewImagePath: `/objects/look-samples/${id}-1.png` });
+const names = () => screen.getAllByRole("radio").map((r) => r.textContent);
+const theLook = (label: string) => screen.getByRole("radio", { name: new RegExp(`^${label}`) });
 const props = { step: 3, who: "you", onChange: vi.fn() };
 
 describe("Stylize it (#1352)", () => {
   it("lists one no-style entry, first, and every other style once", () => {
     render(<StylePicker {...props} looks={[look("none", "Default (no style)"), look("anime", "Anime"), look("photorealistic", "Photorealistic")]} value={null} />);
-    const labels = Array.from((screen.getByTestId("ai-picture-style") as HTMLSelectElement).options).map((o) => o.textContent);
-    expect(labels).toEqual(["No style (photoreal)", "Anime", "Photorealistic"]);
+    expect(names()).toEqual(["No style (photoreal)", "Anime", "Photorealistic"]);
   });
 
   it("is numbered as the step it is given", () => {
@@ -77,8 +78,7 @@ describe("Members-only looks (Phase 17 plan 3, L5; Q80: 3)", () => {
 
   it("lists every look, marks the locked ones Legendary, and shows no line when nothing is free", () => {
     render(<StylePicker {...props} looks={looks} value={null} locked={new Set(["anime"])} />);
-    const options = [...screen.getByTestId("ai-picture-style").querySelectorAll("option")].map((o) => o.textContent);
-    expect(options).toEqual(["No style (photoreal)", "Anime (Legendary)", "Caricature"]);
+    expect(names()).toEqual(["No style (photoreal)", "Anime, comes with Legendary", "Caricature"]);
     expect(screen.queryByTestId("ai-picture-style-free-line")).toBeNull();
   });
 
@@ -86,7 +86,7 @@ describe("Members-only looks (Phase 17 plan 3, L5; Q80: 3)", () => {
     const onChange = vi.fn();
     const onLockedLook = vi.fn();
     render(<StylePicker {...props} onChange={onChange} looks={looks} value={null} locked={new Set(["anime"])} onLockedLook={onLockedLook} />);
-    fireEvent.change(screen.getByTestId("ai-picture-style"), { target: { value: "anime" } });
+    fireEvent.click(theLook("Anime"));
     expect(onLockedLook).toHaveBeenCalledWith(expect.objectContaining({ id: "anime", label: "Anime" }));
     expect(onChange).not.toHaveBeenCalled();
     expect(screen.getByTestId("ai-picture-style-sample")).toBeTruthy();
@@ -94,16 +94,37 @@ describe("Members-only looks (Phase 17 plan 3, L5; Q80: 3)", () => {
     fireEvent.click(screen.getByTestId("ai-picture-style-legendary"));
     expect(onLockedLook).toHaveBeenCalledTimes(2);
     // An open look is chosen as before, and the browse ends.
-    fireEvent.change(screen.getByTestId("ai-picture-style"), { target: { value: "caricature" } });
+    fireEvent.click(theLook("Caricature"));
     expect(onChange).toHaveBeenCalledWith("caricature");
   });
 
   it("while the next AI Image is free nothing is locked and the line says so; Legendary sees no locks and no line", () => {
     const { rerender } = render(<StylePicker {...props} looks={looks} value={null} locked={new Set()} freePictureOpensLooks />);
     expect(screen.getByTestId("ai-picture-style-free-line").textContent).toBe("Your free AI Image can use any look. After that, looks come with Legendary.");
-    expect([...screen.getByTestId("ai-picture-style").querySelectorAll("option")].some((o) => /Legendary/.test(o.textContent ?? ""))).toBe(false);
+    expect(names()).toEqual(["No style (photoreal)", "AnimeFree this time", "CaricatureFree this time"]);
     rerender(<StylePicker {...props} looks={looks} value={null} locked={new Set()} freePictureOpensLooks={false} />);
     expect(screen.queryByTestId("ai-picture-style-free-line")).toBeNull();
+    expect(names()).toEqual(["No style (photoreal)", "Anime", "Caricature"]);
+  });
+
+  it("a look whose picture cannot be shown, or that has none, is offered by its name", () => {
+    render(<StylePicker {...props} looks={[sampled("anime", "Anime"), look("comic", "Comic")]} value={null} />);
+    expect(theLook("Comic").querySelector("img")).toBeNull();
+    fireEvent.error(theLook("Anime").querySelector("img")!);
+    expect(theLook("Anime").querySelector("img")).toBeNull();
+    expect(names()).toEqual(["No style (photoreal)", "Anime", "Comic"]);
+  });
+
+  it("arrow keys reach a locked look without opening its offer", () => {
+    const onLockedLook = vi.fn();
+    const onChange = vi.fn();
+    render(<StylePicker {...props} onChange={onChange} looks={looks} value={null} locked={new Set(["anime"])} onLockedLook={onLockedLook} />);
+    const first = theLook("No style");
+    first.focus();
+    fireEvent.keyDown(first, { key: "ArrowRight" });
+    expect(document.activeElement).toBe(theLook("Anime"));
+    expect(onLockedLook).not.toHaveBeenCalled();
+    expect(onChange).not.toHaveBeenCalled();
   });
 
   it("a selection that became locked says so, with the offer", () => {

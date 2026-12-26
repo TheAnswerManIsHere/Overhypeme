@@ -49,7 +49,7 @@ test("a look's sample spans the column on a phone and is held to a readable widt
   await signInThroughForm(page, FREE_ACCOUNT.email, TEST_ACCOUNT_PASSWORD);
   await stubAiImagePage(page);
   await page.goto(`/facts/${FACT_ID}/ai-image`);
-  await page.getByTestId("ai-picture-style").selectOption("anime");
+  await page.getByRole("radio", { name: /^Anime/ }).click();
   const sample = page.getByTestId("ai-picture-style-sample");
   for (const [name, viewport, least] of [["phone", { width: 390, height: 844 }, 330], ["ipad", { width: 820, height: 1180 }, 370]] as const) {
     await page.setViewportSize(viewport);

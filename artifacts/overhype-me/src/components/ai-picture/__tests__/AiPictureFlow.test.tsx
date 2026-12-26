@@ -920,7 +920,7 @@ describe("the AI Image page says what will happen (plan PLAN_OVERHYPE_GUIDANCE.m
     await waitFor(() => expect(screen.getByTestId("ai-picture-time").textContent).toContain("about 45 seconds"), S);
 
     // A new look: no time until its own answer arrives; the previous look's is not shown meanwhile.
-    fireEvent.change(await screen.findByTestId("ai-picture-style"), { target: { value: "comic" } });
+    fireEvent.click(await screen.findByRole("radio", { name: /^Comic/ }));
     await waitFor(() => expect(screen.queryByTestId("ai-picture-time")).toBeNull(), S);
     expect(screen.getByTestId("ai-picture-cost").textContent).toContain("1 Hy");
     releaseComic();
@@ -931,7 +931,7 @@ describe("the AI Image page says what will happen (plan PLAN_OVERHYPE_GUIDANCE.m
     stub((url) => (url === typicalUrl(null) ? { pacing: null } : url === typicalUrl("comic") ? new Error("offline") : undefined));
     renderFlow();
     await waitFor(() => expect(screen.getByTestId("ai-picture-cost").textContent).toContain("1 Hy"), S);
-    fireEvent.change(await screen.findByTestId("ai-picture-style"), { target: { value: "comic" } });
+    fireEvent.click(await screen.findByRole("radio", { name: /^Comic/ }));
     await waitFor(() => expect(calls.some((c) => c.url === typicalUrl("comic"))).toBe(true), S);
     expect(screen.queryByTestId("ai-picture-time")).toBeNull();
     expect(confirm()).toBeTruthy();
@@ -978,9 +978,7 @@ describe("members-only looks (Phase 17 plan 3, L4, L5, L1)", () => {
     });
     renderFlow();
     await ready();
-    const select = screen.getByTestId("ai-picture-style");
-    await waitFor(() => expect([...select.querySelectorAll("option")].map((o) => o.textContent)).toContain("Comic (Legendary)"), S);
-    fireEvent.change(select, { target: { value: "comic" } });
+    fireEvent.click(await screen.findByRole("radio", { name: "Comic, comes with Legendary" }, S));
     expect((await screen.findByTestId("unified-upgrade-modal", {}, S)).textContent).toContain("Go Legendary to make AI Images in Comic.");
     fireEvent.click(screen.getByText("Not now"));
     await ready();
@@ -994,6 +992,7 @@ describe("members-only looks (Phase 17 plan 3, L4, L5, L1)", () => {
     renderFlow();
     expect((await screen.findByTestId("ai-picture-style-free-line", {}, S)).textContent)
       .toBe("Your free AI Image can use any look. After that, looks come with Legendary.");
+    expect(screen.getByRole("radio", { name: /^Comic/ }).textContent).toContain("Free this time");
   });
 
   it("a look refused by the server shows its words and opens the offer naming it", async () => {
@@ -1005,7 +1004,7 @@ describe("members-only looks (Phase 17 plan 3, L4, L5, L1)", () => {
     });
     renderFlow();
     await ready();
-    fireEvent.change(screen.getByTestId("ai-picture-style"), { target: { value: "comic" } });
+    fireEvent.click(screen.getByRole("radio", { name: /^Comic/ }));
     fireEvent.click(confirm());
     // The open offer hides the page from the accessibility tree, so the alert is found by its words.
     expect((await screen.findByText(words, {}, S)).getAttribute("role")).toBe("alert");

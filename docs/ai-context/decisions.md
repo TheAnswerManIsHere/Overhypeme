@@ -59,6 +59,15 @@
 - **Reference:** [`PLAN_ONE_BUILDER.md`](../plans/PLAN_ONE_BUILDER.md), increment 5.
 - **Revisit if:** members buy a second AI Image of a fact because they forgot the first.
 
+### 2026-12-26 · The free Hy's taste of Legendary is said out loud, and offered again under Share (Issue #2429)
+
+- **Decision:** while a member's free Hy is unspent, every look and the outfits button say "Free this time". Looks are pictures to tap, for everyone. The Overhype that Hy made shows its maker the looks and outfits they have not used, directly under Share, with "Go Legendary".
+- **Why:** David: the free Hy should open "most of the Legendary features ... but maybe not all of them"; looks and outfits stay the two it opens. On the row's place, shown a picture of it lower down and of it under Share: *"Users won't know to scroll."*
+- **What it settles:** the row is an exception to the rule of 2026-12-24 that only a page's main buttons stand at the foot of a phone. It gives up its words, then its names, before the picture gives up room, and Share stays the one orange button.
+- **Never:** the member's own picture drawn in a locked look as a teaser: every one is a paid picture given away.
+- **Reference:** [`PLAN_FREE_TASTE.md`](../plans/PLAN_FREE_TASTE.md); [`membership-entitlements.md`](membership-entitlements.md).
+- **Revisit if:** members share less from an Overhype with the row on it than from one without.
+
 ### 2026-12-25 · After an AI Image, the caption screen is only about the words (Issues #2295, #2353)
 
 - **Decision:** the caption screen on an AI Image asks for no picture, person or layout: those came with the image. Its text controls are open and are the screen's subject; **Advanced options** stays closed. Changing who, the shape or the picture means drawing another. On a member's own photo those questions stay, with the photo picker straight after the choice of source, above who it is about and the layout. Pressing a Fact Visual Interpretation chooses it, with no second screen.
