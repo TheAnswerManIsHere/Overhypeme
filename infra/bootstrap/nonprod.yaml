@@ -46,7 +46,8 @@ Resources:
           the Claude environment, so no stack, log or chat ever carries it.
         must: >-
           Read status and logs. No shell, no change, and no call that returns a secret, a file, a
-          task definition or a load balancer's rules, which can hold credentials.
+          task definition, a load balancer's rules or the account's activity history. Each can hold
+          credentials: the history records other calls' inputs.
     Properties:
       UserName: overhype-reader
       Policies:
@@ -60,7 +61,6 @@ Resources:
                   - backup:List*
                   - cloudformation:DescribeStackEvents
                   - cloudformation:DescribeStacks
-                  - cloudtrail:LookupEvents
                   - cloudwatch:Describe*
                   - cloudwatch:Get*
                   - cloudwatch:List*
