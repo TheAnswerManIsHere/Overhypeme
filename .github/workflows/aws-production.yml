@@ -10,20 +10,20 @@ on:
       task:
         type: choice
         required: true
-        options: [restart, resize, rollback, diagnose, restore-start, restore-check, restore-remove, attempt, apply, remove]
+        options: [restart, resize, rollback, diagnose, restore-start, restore-check, restore-remove, attempt, apply, refusals, remove]
       value:
-        description: "resize: the count. diagnose: the query. attempt: a command, run with the operator's caller role. This text is public."
+        description: "resize: the count. diagnose: the query. attempt: a command, run as the role that asks the operator. This text is public."
         type: string
 permissions:
   contents: read
   id-token: write
-concurrency: aws-production-${{ inputs.task == 'apply' || inputs.task == 'remove' }}
+concurrency: aws-production-${{ contains(fromJSON('["apply", "refusals", "remove"]'), inputs.task) }}
 env:
   AWS_REGION: us-east-2
 jobs:
   change:
     name: Change (David approves)
-    if: inputs.task == 'apply' || inputs.task == 'remove'
+    if: contains(fromJSON('["apply", "refusals", "remove"]'), inputs.task)
     runs-on: ubuntu-latest
     timeout-minutes: 60
     environment: production
@@ -54,6 +54,9 @@ jobs:
         run: |
           terraform apply -input=false -auto-approve
           ./migrate.sh
+      - name: Try what must be refused
+        if: inputs.task == 'refusals'
+        run: ./refusals.sh apply
       - name: Remove
         if: inputs.task == 'remove'
         run: |
@@ -61,11 +64,12 @@ jobs:
           terraform destroy -input=false -auto-approve -var removing=true
   ask:
     name: Ask the operator
-    if: inputs.task != 'apply' && inputs.task != 'remove'
+    if: ${{ !contains(fromJSON('["apply", "refusals", "remove"]'), inputs.task) }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     environment: operate
     steps:
+      - uses: actions/checkout@v7
       - uses: aws-actions/configure-aws-credentials@v6
         with:
           role-to-assume: arn:aws:iam::${{ secrets.AWS_PROD_ACCOUNT }}:role/overhype-operator-ask

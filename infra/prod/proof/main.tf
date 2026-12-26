@@ -6,7 +6,6 @@ terraform {
   required_providers {
     aws     = { source = "hashicorp/aws", version = "~> 6.75" }
     archive = { source = "hashicorp/archive", version = "~> 2.7" }
-    random  = { source = "hashicorp/random", version = "~> 3.9" }
   }
   # The bucket name holds the account number, so it is passed at init.
   backend "s3" {
@@ -131,9 +130,9 @@ resource "aws_backup_selection" "db" {
 }
 
 # A backup file and a secret, to be refused.
-resource "random_id" "bucket" { byte_length = 6 }
+data "aws_caller_identity" "here" {}
 resource "aws_s3_bucket" "backup" {
-  bucket        = "${local.name}-${random_id.bucket.hex}"
+  bucket        = "${local.name}-${data.aws_caller_identity.here.account_id}"
   force_destroy = true
 }
 resource "aws_s3_object" "backup" {
