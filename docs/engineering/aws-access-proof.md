@@ -14,7 +14,7 @@ it shows that AWS and the infrastructure work, and settles no line.
 | 2. Roll back | the previous image served after 171 seconds | no |
 | 3. Search logs | planted text found, by text within a time range | no |
 | 4. Shell | opened in under 5 seconds; refusal on the production-shaped service not tried | no |
-| 5. Restore | running | no |
+| 5. Restore | a deleted row came back in a new instance, in 579 seconds | no |
 | 6. Forbidden operations | see below | no |
 | 7. Repeat a day later, and after key rotation | not tried | no |
 | 8. Planted alarm | not tried | no |
@@ -32,3 +32,5 @@ tried.
 - **A shell is root in the container**, whatever user the image names.
 - **RDS refuses an unencrypted connection**, and Node does not trust Amazon's
   database certificates by itself. The image carries them.
+- **A new database takes minutes before it can be restored.** Its restorable time
+  trails the present by up to five.
