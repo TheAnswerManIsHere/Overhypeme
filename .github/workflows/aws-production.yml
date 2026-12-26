@@ -1,0 +1,82 @@
+# Production's AWS account (docs/plans/PLAN_AWS_HOSTING.md, Authority). Started by hand.
+# The first job changes it and waits for David's approval. The second only asks the
+# production operator for something on its menu, and needs none.
+# This log is public: it never prints an account number, and the operator answers in its own private log.
+name: AWS production account
+run-name: "AWS production: ${{ inputs.task }}"
+on:
+  workflow_dispatch:
+    inputs:
+      task:
+        type: choice
+        required: true
+        options: [restart, resize, rollback, diagnose, restore-start, restore-check, restore-remove, attempt, apply, remove]
+      value:
+        description: "resize: the count. diagnose: the query. attempt: a command, run with the operator's caller role. This text is public."
+        type: string
+permissions:
+  contents: read
+  id-token: write
+concurrency: aws-production-${{ inputs.task == 'apply' || inputs.task == 'remove' }}
+env:
+  AWS_REGION: us-east-2
+jobs:
+  change:
+    name: Change (David approves)
+    if: inputs.task == 'apply' || inputs.task == 'remove'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    environment: production
+    env:
+      TF_IN_AUTOMATION: "1"
+      TF_VAR_library: /tmp/library
+    defaults:
+      run:
+        working-directory: infra/prod/proof
+    steps:
+      - uses: actions/checkout@v7
+      - uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: arn:aws:iam::${{ secrets.AWS_PROD_ACCOUNT }}:role/overhype-apply
+          aws-region: us-east-2
+          mask-aws-account-id: true
+      - uses: hashicorp/setup-terraform@v4
+        with: { terraform_version: 1.17.3, terraform_wrapper: false }
+      - name: Open Terraform's state
+        env: { ACCOUNT: "${{ secrets.AWS_PROD_ACCOUNT }}" }
+        run: |
+          ../operator/build.sh "$TF_VAR_library"
+          terraform init -input=false -backend-config="bucket=overhype-tfstate-$ACCOUNT"
+      - name: Apply
+        if: inputs.task == 'apply'
+        env:
+          TF_VAR_log_sink: arn:aws:oam:us-east-2:${{ secrets.AWS_NONPROD_ACCOUNT }}:sink/${{ vars.AWS_LOG_SINK }}
+        run: |
+          terraform apply -input=false -auto-approve
+          ./migrate.sh
+      - name: Remove
+        if: inputs.task == 'remove'
+        run: |
+          terraform apply -input=false -auto-approve -var removing=true
+          terraform destroy -input=false -auto-approve -var removing=true
+  ask:
+    name: Ask the operator
+    if: inputs.task != 'apply' && inputs.task != 'remove'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: operate
+    steps:
+      - uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: arn:aws:iam::${{ secrets.AWS_PROD_ACCOUNT }}:role/overhype-operator-ask
+          aws-region: us-east-2
+          mask-aws-account-id: true
+      - name: Ask
+        env: { TASK: "${{ inputs.task }}", VALUE: "${{ inputs.value }}" }
+        run: |
+          if [ "$TASK" = attempt ]; then bash -c "$VALUE"; exit; fi
+          jq -n --arg task "$TASK" --arg value "$VALUE" '{action: $task}
+            + (if $task == "resize" then {count: ($value | tonumber)} elif $task == "diagnose" then {sql: $value} else {} end)' > request.json
+          aws lambda invoke --function-name overhype-operator --cli-binary-format raw-in-base64-out --payload file://request.json reply.json > /dev/null
+          jq -r '"\(if .ok then "Done" else "Refused or failed" end). The answer is in the operator'"'"'s log, request \(.id)."' reply.json
+          jq -e .ok reply.json > /dev/null
