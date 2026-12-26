@@ -272,6 +272,9 @@ export interface CaptionBlockLayout {
    */
   minPct: number;
   maxPct: number;
+  /** The same, were the block alone in the picture: from the top margin to the bottom one. */
+  edgeMinPct: number;
+  edgeMaxPct: number;
 }
 
 /** Where an Overhype's caption is drawn (`captionLayout`). */
@@ -421,10 +424,18 @@ export function captionLayout(
       yPct: (y[i]! / dims.h) * 100,
       minPct: pct(above, i),
       maxPct: pct(below - h[i]!, i),
+      edgeMinPct: pct(top, i),
+      edgeMaxPct: pct(bottom - h[i]!, i),
     };
   });
   return { fontSize: size, largestFit, lineHeight, blocks };
 }
+
+/** Where a caption line's ink is, outline included, centred on `cx`. */
+const lineInk = (cx: number, baseline: number, lineWidth: number, fontSize: number): Box => ({
+  x0: cx - lineWidth / 2 - CAPTION_INK_PAD, x1: cx + lineWidth / 2 + CAPTION_INK_PAD,
+  y0: baseline - fontSize * GLYPH_ASCENT_EM - CAPTION_INK_PAD, y1: baseline + fontSize * GLYPH_DESCENT_EM + CAPTION_INK_PAD,
+});
 
 /** A head or a speech or thought bubble in a finished AI Image, as fractions of the picture from its top left corner. */
 export interface PictureBox { kind: "star" | "head" | "bubble"; x: number; y: number; w: number; h: number }
@@ -498,58 +509,60 @@ export function clearCaptionPlacement(
   const today = layoutAt(style);
   if (today.blocks.length === 0 || input.caption.mode === "single") return null;
 
+  /** A block at one height: what it covers there, and how far that is from today's place. */
   type Spot = { y: number; inkTop: number; inkBottom: number; covered: Covered; away: number };
-  type Placed = { spots: Spot[]; covered: Covered; away: number };
-  /** What a block covers with its midpoint at `y` percent: lines never overlap, so shares simply add. */
-  const spotOf = (block: CaptionBlockLayout, layout: CaptionLayout, y: number, home: number): Spot => {
-    const by = ((y - block.yPct) / 100) * dims.h;
-    const covered: [number, number, number] = [0, 0, 0];
-    block.lines.forEach((line, i) => {
-      const half = width(line.map((w) => w.text).join(" "), layout.fontSize) / 2 + CAPTION_INK_PAD;
-      const baseline = block.firstBaseline + by + i * layout.lineHeight;
-      const [y0, y1] = [baseline - layout.fontSize * GLYPH_ASCENT_EM - CAPTION_INK_PAD, baseline + layout.fontSize * GLYPH_DESCENT_EM + CAPTION_INK_PAD];
-      for (const b of avoid) {
-        const across = Math.min(b.x1, dims.w / 2 + half) - Math.max(b.x0, dims.w / 2 - half);
-        const down = Math.min(b.y1, y1) - Math.max(b.y0, y0);
+  type Placed = { ys: number[]; covered: Covered; away: number };
+  const spotsOf = (block: CaptionBlockLayout, layout: CaptionLayout, ys: number[], home: number): Spot[] => {
+    const lines = block.lines.map((line, i) =>
+      lineInk(dims.w / 2, block.firstBaseline + i * layout.lineHeight, width(line.map((w) => w.text).join(" "), layout.fontSize), layout.fontSize));
+    return ys.map((y) => {
+      const by = ((y - block.yPct) / 100) * dims.h;
+      // Lines never overlap, so the shares simply add.
+      const covered: [number, number, number] = [0, 0, 0];
+      for (const line of lines) for (const b of avoid) {
+        const across = Math.min(b.x1, line.x1) - Math.max(b.x0, line.x0);
+        const down = Math.min(b.y1, line.y1 + by) - Math.max(b.y0, line.y0 + by);
         if (across > 0 && down > 0) covered[b.rank]! += (across * down) / b.area;
       }
+      return { y, inkTop: block.inkTop + by, inkBottom: block.inkBottom + by, covered, away: Math.abs(y - home) };
     });
-    return { y, inkTop: block.inkTop + by, inkBottom: block.inkBottom + by, covered, away: Math.abs(y - home) };
   };
-  const place = (spots: Spot[]): Placed => ({
-    spots,
-    covered: [0, 1, 2].map((i) => spots.reduce((sum, s) => sum + s.covered[i]!, 0)) as unknown as Covered,
-    away: spots.reduce((sum, s) => sum + s.away, 0),
+  const pair = (a: Spot, b: Spot): Placed => ({
+    ys: [a.y, b.y], covered: [a.covered[0] + b.covered[0], a.covered[1] + b.covered[1], a.covered[2] + b.covered[2]], away: a.away + b.away,
   });
-  const better = (a: Placed, b: Placed): boolean => {
+  const alone = (s: Spot): Placed => ({ ys: [s.y], covered: s.covered, away: s.away });
+  const better = (a: Pick<Placed, "covered" | "away">, b: Pick<Placed, "covered" | "away">): boolean => {
     const less = coversLess(a.covered, b.covered);
     return less !== 0 ? less < 0 : a.away < b.away - 1e-6;
   };
 
-  let best = place(today.blocks.map((b) => spotOf(b, today, b.yPct, b.yPct)));
+  const now = today.blocks.map((b) => spotsOf(b, today, [b.yPct], b.yPct)[0]!);
+  let best = now.length === 2 ? pair(now[0]!, now[1]!) : alone(now[0]!);
   let bestSize = today.fontSize;
   const clear = (p: Placed) => p.covered.every((c) => c <= 1e-6);
   for (let size = today.fontSize; size >= smallestAutomaticSize(today.fontSize) && !clear(best); size -= 1) {
     const layout = layoutAt({ ...style, fontSize: size });
     if (layout.fontSize !== size) continue;
     const gap = Math.round(size * CAPTION_BLOCK_GAP_EM);
-    const spots = layout.blocks.map((block, i) => {
-      // Alone in the picture: the other block's own place is no limit, only that the two stay apart.
-      const least = i === 0 ? block.minPct : layout.blocks[0]!.minPct + block.yPct - layout.blocks[0]!.yPct - ((block.inkTop - layout.blocks[0]!.inkTop) / dims.h) * 100;
-      const most = i === layout.blocks.length - 1 ? block.maxPct : layout.blocks[1]!.maxPct + block.yPct - layout.blocks[1]!.yPct + ((layout.blocks[1]!.inkBottom - block.inkBottom) / dims.h) * 100;
-      const all: Spot[] = [];
-      for (let y = Math.ceil(least - 1e-9); y <= Math.floor(most + 1e-9); y += 1) all.push(spotOf(block, layout, y, today.blocks[i]!.yPct));
-      return all;
+    const [first, second] = layout.blocks.map((block, i) => {
+      const ys: number[] = [];
+      for (let y = Math.ceil(block.edgeMinPct - 1e-9); y <= Math.floor(block.edgeMaxPct + 1e-9); y += 1) ys.push(y);
+      return spotsOf(block, layout, ys, today.blocks[i]!.yPct);
     });
-    // A larger size wins a tie, so only a placement covering less replaces one already found.
-    let here: Placed | null = null;
-    const consider = (p: Placed) => { if (!here || better(p, here)) here = p; };
-    if (spots.length === 1) for (const s of spots[0]!) consider(place([s]));
-    else for (const a of spots[0]!) for (const b of spots[1]!) if (b.inkTop >= a.inkBottom + gap - 1e-6) consider(place([a, b]));
-    const found = here as Placed | null;
-    if (found && (coversLess(found.covered, best.covered) < 0)) { best = found; bestSize = size; }
+    // A larger size wins a tie, so a smaller one has to cover less.
+    const consider = (p: Placed) => {
+      if (bestSize === size ? better(p, best) : coversLess(p.covered, best.covered) < 0) { best = p; bestSize = size; }
+    };
+    if (!second) { first!.forEach((s) => consider(alone(s))); continue; }
+    // Going down the picture, the best place above for the first block only improves.
+    let above: Spot | null = null;
+    let next = 0;
+    for (const b of second) {
+      for (; next < first!.length && first![next]!.inkBottom + gap <= b.inkTop + 1e-6; next += 1) if (!above || better(first![next]!, above)) above = first![next]!;
+      if (above) consider(pair(above, b));
+    }
   }
-  const [first, last] = [best.spots[0]!.y, best.spots.at(-1)!.y];
+  const [first, last] = [best.ys[0]!, best.ys.at(-1)!];
   const onlyBottom = today.blocks.length === 1 && today.blocks[0]!.role === "bottom";
   return { fontSize: bestSize, topY: onlyBottom ? DEFAULT_CAPTION_TOP_Y : first, bottomY: today.blocks.length === 1 && !onlyBottom ? DEFAULT_CAPTION_BOTTOM_Y : last };
 }
@@ -622,10 +635,7 @@ export function drawOverhype<Img extends { width: number; height: number }>(
       const y = block.firstBaseline + li * layout.lineHeight;
       const lineWidth = ctx.measureText(line.map((w) => w.text).join(" ")).width;
       let x = (dims.w - lineWidth) / 2;
-      captionBoxes.push({
-        x0: x - CAPTION_INK_PAD, x1: x + lineWidth + CAPTION_INK_PAD,
-        y0: y - fontSize * GLYPH_ASCENT_EM - CAPTION_INK_PAD, y1: y + fontSize * GLYPH_DESCENT_EM + CAPTION_INK_PAD,
-      });
+      captionBoxes.push(lineInk(dims.w / 2, y, lineWidth, fontSize));
       line.forEach((word, wi) => {
         word.pieces.forEach((piece, pi) => {
           const lastOfWord = pi === word.pieces.length - 1;

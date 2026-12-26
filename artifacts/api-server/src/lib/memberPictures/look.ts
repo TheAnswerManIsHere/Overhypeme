@@ -12,6 +12,7 @@ import { withCostContext } from "../costLedger/context";
 import { withOwnPauseWitness } from "../costLedger/pause";
 import { openAiAnswerCost } from "../costLedger/pricing";
 import { publishedDescriptions } from "../gags/descriptions";
+import { drewGagOf } from "../gags/gagStore";
 import { fencedTransaction, jobTimeLeftMs, rethrowIfOwnershipLost } from "../jobFence";
 import { logger } from "../logger";
 import { recordCost } from "../memberCosts";
@@ -57,7 +58,7 @@ export function readBoxes(raw: string): PictureBox[] | null {
 
 /** What the picture shows, as it was drawn, with its star called THE STAR: never a name. */
 async function sceneOf(attempt: ImagePromptAttempt): Promise<string> {
-  const content = (attempt.factEnrichmentSnapshot as { visualPromptStrategyOverride?: VisualPromptStrategyOverride } | null)?.visualPromptStrategyOverride;
+  const content = drewGagOf(attempt.factEnrichmentSnapshot) as VisualPromptStrategyOverride | undefined;
   const reviewed = attempt.gagId == null ? undefined
     : (await publishedDescriptions([{ gagId: attempt.gagId, approvedContent: content }])).get(attempt.gagId);
   return renderPersonalized(reviewed ?? content?.coreSceneOverride?.trim() ?? "", "THE STAR", "they/them");

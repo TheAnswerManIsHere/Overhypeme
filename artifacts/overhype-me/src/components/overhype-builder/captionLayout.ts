@@ -56,6 +56,20 @@ interface Args {
   madeWithAi?: boolean;
 }
 
+/** What both hooks below measure and lay out: the same caption the preview draws (LivePreview). */
+function captionInput(ctx: CanvasRenderingContext2D, { factText, name, pronouns, textOptions, aspectRatio, madeWithAi }: Args) {
+  const font = builderCaptionFont(textOptions);
+  return {
+    measure: (text: string, size: number) => { ctx.font = font(size); return ctx.measureText(text).width; },
+    input: {
+      aspectRatio,
+      caption: overhypeCaption(factText, textOptions, name || "___", pronouns || "they/them"),
+      style: textOptions,
+      ...(madeWithAi ? { reserveBottom: madeWithAiReserve(aspectRatio) } : {}),
+    },
+  };
+}
+
 /** The three settings automatic placement chooses; any one of them set makes the caption the member's own. */
 type Placement = Required<Pick<OverhypeTextOptions, "fontSize" | "topY" | "bottomY">>;
 const isOwn = (o: OverhypeTextOptions): boolean => o.fontSize !== undefined || o.topY !== undefined || o.bottomY !== undefined;
@@ -89,19 +103,8 @@ export function useClearPlacement({ boxes, picture, framingOffset, ...args }: Ar
     if (!wanted) return { placement: null, waiting: false };
     const ctx = measuring();
     if (status !== "ready" || !w || !h || !ctx) return { placement: null, waiting: true };
-    const font = builderCaptionFont(textOptions);
-    return {
-      waiting: false,
-      placement: clearCaptionPlacement((text, size) => { ctx.font = font(size); return ctx.measureText(text).width; }, {
-        aspectRatio,
-        caption: overhypeCaption(factText, textOptions, name || "___", pronouns || "they/them"),
-        style: textOptions,
-        ...(madeWithAi ? { reserveBottom: madeWithAiReserve(aspectRatio) } : {}),
-        boxes: boxes!,
-        picture: { width: w, height: h },
-        framingOffset: framing,
-      }),
-    };
+    const { measure, input } = captionInput(ctx, { factText, name, pronouns, textOptions, aspectRatio, madeWithAi });
+    return { waiting: false, placement: clearCaptionPlacement(measure, { ...input, boxes: boxes!, picture: { width: w, height: h }, framingOffset: framing }) };
   }, [wanted, boxes, status, w, h, framing, factText, name, pronouns, textOptions, aspectRatio, madeWithAi]);
 }
 
@@ -126,20 +129,8 @@ export function useCaptionLayout({ factText, name, pronouns, textOptions, aspect
     if (status !== "ready") return null;
     const ctx = measuring();
     if (!ctx) return null;
-    const font = builderCaptionFont(textOptions);
-    return captionLayout(
-      (text, size) => {
-        ctx.font = font(size);
-        return ctx.measureText(text).width;
-      },
-      {
-        aspectRatio,
-        // The same caption the preview draws (LivePreview).
-        caption: overhypeCaption(factText, textOptions, name || "___", pronouns || "they/them"),
-        style: textOptions,
-        ...(madeWithAi ? { reserveBottom: madeWithAiReserve(aspectRatio) } : {}),
-      },
-    );
+    const { measure, input } = captionInput(ctx, { factText, name, pronouns, textOptions, aspectRatio, madeWithAi });
+    return captionLayout(measure, input);
   }, [status, factText, name, pronouns, textOptions, aspectRatio, madeWithAi]);
 }
 
