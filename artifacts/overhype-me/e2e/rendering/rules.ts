@@ -192,17 +192,18 @@ async function inPage({ keyAttr, pairAttr, exceptions, screenWidth }: InPageArgs
 
   // ── R2: no two controls that move together overlap ───────────────────────
   /**
-   * What an element scrolls with: its nearest fixed or scrolling ancestor, or
-   * the page. Two controls with different answers slide past each other as a
-   * person scrolls (content under a fixed bar, a pane under its action bar),
-   * so their overlap at one scroll position is not a fault; whether a key
-   * control can be brought clear is R5's question.
+   * What an element scrolls with: its nearest fixed, sticky or scrolling
+   * ancestor, or the page. Two controls with different answers slide past each
+   * other as a person scrolls (content under a bar pinned either way, a pane
+   * under its action bar), so their overlap at one scroll position is not a
+   * fault; whether a key control can be brought clear is R5's question.
    */
+  const pinned = (position: string) => position === "fixed" || position.endsWith("sticky");
   const scrollContext = (el: Element): Element => {
-    if (style(el).position === "fixed") return el;
+    if (pinned(style(el).position)) return el;
     for (let e = el.parentElement; e && e !== document.body && e !== document.documentElement; e = e.parentElement) {
       const s = style(e);
-      if (s.position === "fixed" || isScrollable(s.overflowX) || isScrollable(s.overflowY)) return e;
+      if (pinned(s.position) || isScrollable(s.overflowX) || isScrollable(s.overflowY)) return e;
     }
     return document.documentElement;
   };

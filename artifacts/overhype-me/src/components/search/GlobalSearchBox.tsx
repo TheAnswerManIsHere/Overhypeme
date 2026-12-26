@@ -127,7 +127,7 @@ export function GlobalSearchBox({
       switch (s.type) {
         case "facts": {
           const f = s.item;
-          return { key: `f${f.id}`, type: t, href: factHref(f), content: <span className="line-clamp-2"><HighlightedFactText template={f.text} name={name} pronouns={pronouns} nameIsFallback={isFallback} /></span> };
+          return { key: `f${f.id}`, type: t, href: factHref(f), content: <span className="line-clamp-2 break-words"><HighlightedFactText template={f.text} name={name} pronouns={pronouns} nameIsFallback={isFallback} /></span> };
         }
         case "creators": {
           const c = s.item;
