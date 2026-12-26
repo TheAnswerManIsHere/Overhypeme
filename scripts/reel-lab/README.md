@@ -128,9 +128,10 @@ David had not yet watched them.
   in with the star, on one clip.
 - **Small, distant faces swap late.** In the revolving door the star reads as the
   old one while tiny behind the glass.
-- **The spoken line's voice did not fully change** in the swapped clip: its pitch
-  sits between a man's and a woman's (162 Hz, against 92 before and 213 when
-  rendered again). Name the voice more strongly, or speak the line ourselves.
+- **A spoken line needs the new voice named.** Asked only for "a woman's voice",
+  the swapped line kept some of the man's (162 Hz, against 92 before and 213 when
+  rendered again). Told to remove his voice and given her sex and age, it came
+  back at 195 Hz.
 - **The engine can draw our oval.** Given a picture of it, two clips of three had
   the face covered in every frame. The third showed it for about a second as the
   head left the picture; naming that moment in the instruction fixed it.
