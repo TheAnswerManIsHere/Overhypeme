@@ -65,6 +65,11 @@ export const VENDORS: readonly Vendor[] = [
     credentials: ["REPLIT_*"], packages: ["@replit/*", "@google-cloud/storage", "google-auth-library"],
   },
   {
+    id: "aws", name: "Amazon Web Services", billsFor: "The testing sites, and the servers, database and picture storage the site is moving to",
+    category: "running_fixed", source: "entered", shared: false,
+    credentials: ["AWS_*"], packages: ["@aws-sdk/*"],
+  },
+  {
     id: "stripe", name: "Stripe", billsFor: "Payment, Billing and Radar fees, net of fee credits", category: "running_variable", source: "stripe", shared: true,
     credentials: ["STRIPE_*"], packages: ["stripe", "stripe-replit-sync"],
   },

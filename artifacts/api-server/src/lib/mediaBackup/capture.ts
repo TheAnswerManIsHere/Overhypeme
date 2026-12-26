@@ -198,7 +198,10 @@ export function pickState(
     return deletedAt === undefined || ms(deletedAt) > cutoff;
   });
   const inGap = (iso: string) => ms(iso) > ms(start) && ms(iso) <= ms(end);
-  const byUpdated = (a: ObjectState, b: ObjectState) => ms(a.updated) - ms(b.updated) || Number(a.metageneration) - Number(b.metageneration);
+  // On one tick of the storage clock, the later creation is the later state; within one creation, the later revision.
+  const later = (a: string, b: string) => (BigInt(a) === BigInt(b) ? 0 : BigInt(a) > BigInt(b) ? 1 : -1);
+  const byUpdated = (a: ObjectState, b: ObjectState) =>
+    ms(a.updated) - ms(b.updated) || later(a.generation, b.generation) || Number(a.metageneration) - Number(b.metageneration);
   const atStart = live.filter((s) => ms(s.updated) <= ms(start)).sort(byUpdated);
   const changedInGap = live.some((s) => inGap(s.updated) && Number(s.metageneration) > 1);
   const replacedInGap = atStart.length > 0 && live.some((s) => inGap(s.timeCreated) && s.generation !== atStart[atStart.length - 1].generation);
@@ -272,6 +275,10 @@ export async function capturePair(opts: CaptureOptions): Promise<PairManifest> {
   const previousCompleted = await latestCompletedPair(opts.backupBucket, opts.environment);
 
   const start = await marker(opts.backupBucket, `${prefix}started`);
+  // A clock that counts whole seconds gives the marker and every change of that
+  // second one time. The window opens once the second is over, so whatever
+  // carries the marker's time was made before the snapshot, never after it.
+  if (client.clockGranularityMs) await new Promise((r) => setTimeout(r, client.clockGranularityMs! + 50));
 
   // The database point, inside the window.
   const work = fs.mkdtempSync(path.join(os.tmpdir(), "media-pair-"));

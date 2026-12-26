@@ -24,14 +24,15 @@
     "print:cloudflare-geo-rule": "tsx scripts/print-cloudflare-geo-rule.ts"
   },
   "dependencies": {
+    "@aws-sdk/client-s3": "^3.1197.0",
     "@fal-ai/client": "^1.9.5",
     "@google-cloud/storage": "^7.19.0",
     "@napi-rs/canvas": "^0.1.97",
     "@opentelemetry/api": "^1.9.1",
     "@sentry/node": "^10.49.0",
     "@types/bcryptjs": "^3.0.0",
-    "@workspace/app-environment": "workspace:*",
     "@workspace/api-zod": "workspace:*",
+    "@workspace/app-environment": "workspace:*",
     "@workspace/db": "workspace:*",
     "@workspace/integrations-anthropic-ai": "workspace:*",
     "@workspace/integrations-openai-ai-server": "workspace:*",

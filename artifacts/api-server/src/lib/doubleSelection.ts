@@ -24,9 +24,11 @@ import { isProductionEnv } from "./env";
 interface Selector {
   /** The value meaning "the real backend", accepted as well as unset. */
   real: string;
+  /** Another real backend, chosen by naming it; production may. */
+  alsoReal?: readonly string[];
   /** Values naming a double. */
   doubles: readonly string[];
-  /** Settings a double needs, checked at boot so a misconfiguration fails before listening. */
+  /** Settings a named backend needs, checked at boot so a misconfiguration fails before listening. */
   requires?: (env: NodeJS.ProcessEnv) => string[];
 }
 
@@ -41,11 +43,13 @@ const STRIPE_CREDENTIAL_VARS = [
 ] as const;
 
 export const SELECTORS = {
-  /** Object storage: the Replit sidecar's GCS bucket, or a local directory (`lib/localObjectStorage.ts`). */
+  /** Object storage: the Replit sidecar's GCS bucket, a server that speaks S3 (`lib/s3ObjectStorage.ts`), or a local directory (`lib/localObjectStorage.ts`). */
   STORAGE_BACKEND: {
     real: "replit",
+    alsoReal: ["s3"],
     doubles: ["local-double"],
     requires: (env) => {
+      if ((env.STORAGE_BACKEND ?? "").trim() === "s3") return (env.AWS_REGION ?? "").trim() ? [] : ["STORAGE_BACKEND=s3 needs AWS_REGION"];
       const dir = (env.STORAGE_DOUBLE_DIR ?? "").trim();
       if (!dir.startsWith("/")) return ["STORAGE_DOUBLE_DIR must be an absolute directory for the local storage double"];
       // The filesystem root would make every path on the host an object key.
@@ -104,12 +108,13 @@ function refusalsFor(name: SelectorName, env: NodeJS.ProcessEnv): string[] {
   const selector: Selector = SELECTORS[name];
   const value = rawValue(env, name);
   if (value === "" || value === selector.real) return [];
-  if (!selector.doubles.includes(value)) {
+  const alsoReal = selector.alsoReal ?? [];
+  if (!alsoReal.includes(value) && !selector.doubles.includes(value)) {
     return [
-      `${name}=${JSON.stringify(value)} is not recognised (expected unset, "${selector.real}", or ${selector.doubles.map((d) => `"${d}"`).join(", ")})`,
+      `${name}=${JSON.stringify(value)} is not recognised (expected unset, "${selector.real}", or ${[...alsoReal, ...selector.doubles].map((d) => `"${d}"`).join(", ")})`,
     ];
   }
-  if (isProductionEnv(env)) return [`${name}=${value} names a test double, which a production boot refuses`];
+  if (isProductionEnv(env) && !alsoReal.includes(value)) return [`${name}=${value} names a test double, which a production boot refuses`];
   return selector.requires?.(env) ?? [];
 }
 

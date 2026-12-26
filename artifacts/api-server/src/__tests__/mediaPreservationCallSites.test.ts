@@ -32,6 +32,7 @@ const ALLOWED: Record<string, string> = {
   "src/lib/mediaBackup/expiry.ts": "deletes only in the backup bucket, never the live one",
   "src/lib/objectStorage.ts": "uploadObjectBuffer: a write-once first write (ifGenerationMatch: 0)",
   "src/lib/localObjectStorage.ts": "the storage double implements these methods",
+  "src/lib/s3ObjectStorage.ts": "the S3 backend implements these methods",
   "src/lib/pictureArchive.ts": "copies retired pictures write-once (ifGenerationMatch: 0) under _archive/; never touches an original",
   "scripts/snapshot-database.ts": "writes a frozen snapshot write-once (ifGenerationMatch: 0) under _snapshots/",
   // Historical one-off key migrations, run before preservation existed. A

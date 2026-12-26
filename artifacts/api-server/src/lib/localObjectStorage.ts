@@ -270,8 +270,13 @@ function inside(base: string, ...segments: string[]): string {
   return resolved;
 }
 
-/** The part of the GCS `Storage` client `objectStorage.ts` calls; both backends satisfy it. */
+/** Whether a key can be named to any backend as it is: one with an empty, `.` or `..` segment may be rewritten on the way, so it names nothing. */
+export const isOpaqueKey = (objectName: string): boolean => !objectName.split("/").some((seg) => seg === "" || seg === "." || seg === "..");
+
+/** The part of the GCS `Storage` client the callers use; every backend satisfies it. */
 export type BucketClient = {
+  /** How coarse the storage clock is, where it is coarser than a millisecond. */
+  readonly clockGranularityMs?: number;
   bucket(name: string): {
     file(objectName: string, options?: { generation?: number | string }): File;
     getFiles(options?: { prefix?: string }): Promise<[File[], ...unknown[]]>;
@@ -298,7 +303,7 @@ export class LocalObjectStorage implements BucketClient {
     const file = (objectName: string, options?: { generation?: number | string }): File => {
       // GCS keys are opaque: `public/../private/x` names no object there. A
       // filesystem would collapse it onto `private/x`, so refuse such keys.
-      if (objectName.split("/").some((seg) => seg === "" || seg === "." || seg === "..")) {
+      if (!isOpaqueKey(objectName)) {
         return new AbsentFile(objectName) as unknown as File;
       }
       const dataPath = inside(this.root, "data", bucketName, objectName);
