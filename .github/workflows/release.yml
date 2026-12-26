@@ -1,0 +1,107 @@
+# Puts a version in front of David, and releases it once he approves (docs/plans/PLAN_SDLC.md, part 3).
+# Started by hand on main. Nobody is asked until every suite has passed on that exact commit and
+# staging has run that exact image. This log is public.
+#
+# Until AWS has a staging site nothing is eligible, so `release` always refuses. `tested` answers
+# the first half now, for any commit: every suite passed on it, or what is missing.
+name: Release
+run-name: "Release: ${{ inputs.task }} ${{ inputs.commit }}"
+on:
+  workflow_dispatch:
+    inputs:
+      task:
+        description: "release: ask David to approve the newest commit on main. tested: only say whether every suite passed."
+        type: choice
+        required: true
+        options: [release, tested]
+      commit:
+        description: "tested: the full commit to judge, if not the newest. It never chooses what is released."
+        type: string
+permissions:
+  contents: read
+jobs:
+  evidence:
+    name: Evidence
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    permissions:
+      contents: read
+      issues: read
+      # Reads the runs, and starts a complete run that is missing.
+      actions: write
+    outputs:
+      attempt: ${{ steps.eligible.outputs.attempt }}
+      commit: ${{ steps.eligible.outputs.commit }}
+      image: ${{ steps.eligible.outputs.image }}
+      worker: ${{ steps.eligible.outputs.worker }}
+      serving: ${{ steps.eligible.outputs.serving }}
+      evidence: ${{ steps.eligible.outputs.evidence }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { fetch-depth: 0, persist-credentials: false }
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: 22 }
+      - run: pnpm install --frozen-lockfile --ignore-scripts --filter workspace
+      - name: Is it tested
+        if: inputs.task == 'tested'
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          COMMIT: ${{ inputs.commit }}
+        run: node infra/release.mjs tested --start --commit "${COMMIT:-$GITHUB_SHA}"
+      - name: May David be asked
+        id: eligible
+        if: inputs.task != 'tested'
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node infra/release.mjs eligible
+  release:
+    name: Release (David approves)
+    needs: evidence
+    # Only on evidence this same attempt worked out. Running this job again by itself asks for nothing.
+    if: needs.evidence.outputs.attempt == github.run_attempt
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    environment: production
+    concurrency: production-change
+    permissions:
+      contents: read
+      issues: read
+      actions: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: 22 }
+      - run: pnpm install --frozen-lockfile --ignore-scripts --filter workspace
+      # Reads every fact once more, and only then changes production.
+      - name: Release
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          ASKED_ATTEMPT: ${{ needs.evidence.outputs.attempt }}
+          ASKED_COMMIT: ${{ needs.evidence.outputs.commit }}
+          ASKED_IMAGE: ${{ needs.evidence.outputs.image }}
+          ASKED_WORKER: ${{ needs.evidence.outputs.worker }}
+          ASKED_SERVING: ${{ needs.evidence.outputs.serving }}
+        run: node infra/release.mjs release
+  record:
+    name: Record how it ended
+    needs: [evidence, release]
+    if: ${{ always() && inputs.task != 'tested' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+      deployments: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - name: Record
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          EVIDENCE_RESULT: ${{ needs.evidence.result }}
+          EVIDENCE: ${{ needs.evidence.outputs.evidence }}
+          RELEASE_RESULT: ${{ needs.release.result }}
+        run: node infra/release.mjs record

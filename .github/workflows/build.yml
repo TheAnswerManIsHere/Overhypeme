@@ -254,6 +254,15 @@ jobs:
       - name: Check the review gate and the acceptance lock
         run: node --test scripts/__tests__/review-gate.test.mjs scripts/__tests__/acceptance-lock.test.mjs
 
+      # What may reach production (PLAN_SDLC.md, parts 1 and 3): every way in is
+      # listed, and only a release chooses what runs there. The gate's own logic
+      # is tested here too, since the suites that prove it whole run at night.
+      - name: Check the release gate's logic
+        run: node --test scripts/__tests__/release-gate.test.mjs scripts/__tests__/check-production-changes.test.mjs
+
+      - name: Check every way into production is listed
+        run: pnpm run check:production-changes
+
       # The client and server each keep their own copy of the redirect-target
       # validator (no shared workspace boundary between them) — PR #292 found
       # the same normalization defect in both at once. This is the mechanical

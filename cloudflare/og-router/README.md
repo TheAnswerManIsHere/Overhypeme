@@ -55,11 +55,14 @@ curl -sI "https://overhype.me/api/overhypes/<a public slug>/image?verify=$(date 
 #    A private Overhype's card fetched as its signed-in owner must carry no
 #    x-origin-cache-control (the release check runs this with a test account).
 
-# 2. Deploy this Worker. The run waits for David's approval on GitHub, whose
-#    environment holds the only key that can:
-gh api -X POST repos/TheAnswerManIsHere/Overhypeme/actions/workflows/cloudflare-production.yml/dispatches \
-  -f ref=main -f 'inputs[task]=worker'
+# 2. Deploy this Worker, from the commit that was published. Until the move to
+#    AWS is finished a session does it with its own Cloudflare key (David,
+#    2026-12-26, Q9), once that commit has the *tested* verdict:
+pnpm --filter @workspace/og-router exec wrangler deploy
 ```
+
+On AWS the Worker goes out with the app, through the **Release** workflow and one
+approval ([*The release gate*](../../docs/engineering/deploy-and-rollback.md#the-release-gate)).
 
 The `account_id` and `zone_id` are wired in `wrangler.toml`. After a deploy,
 `node scripts/check-cloudflare.mjs` confirms the live routes match the record.

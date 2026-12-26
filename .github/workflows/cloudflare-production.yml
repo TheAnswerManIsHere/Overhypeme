@@ -1,19 +1,20 @@
 # Changes to production's Cloudflare account (docs/plans/PLAN_AWS_HOSTING.md, Authority).
 # Started by hand, and every run waits for David's approval: the environment holds the only
-# key that can publish the Worker or change a backup's lock. This log is public.
+# key that can change a backup's lock. The Worker is not published here: release.yml does it,
+# with the evidence for it. This log is public.
 name: Cloudflare production
 run-name: "Cloudflare production: ${{ inputs.task }}"
 on:
   workflow_dispatch:
     inputs:
       task:
-        description: "worker: publish cloudflare/og-router. lock-proof: a locked, made-up backup for a session to attack. lock-proof-remove: take it away."
+        description: "lock-proof: a locked, made-up backup for a session to attack. lock-proof-remove: take it away."
         type: choice
         required: true
-        options: [worker, lock-proof, lock-proof-remove]
+        options: [lock-proof, lock-proof-remove]
 permissions:
   contents: read
-concurrency: cloudflare-production
+concurrency: production-change
 jobs:
   change:
     name: Change (David approves)
@@ -37,8 +38,6 @@ jobs:
           BUCKET: overhype-disposable-backup
         run: |
           case "$TASK" in
-          worker)
-            pnpm exec wrangler deploy ;;
           lock-proof)
             pnpm exec wrangler r2 bucket create "$BUCKET"
             pnpm exec wrangler r2 bucket lock add "$BUCKET" seven-days "" --retention-days 7 --force

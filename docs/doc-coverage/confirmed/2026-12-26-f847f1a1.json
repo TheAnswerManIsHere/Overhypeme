@@ -1,0 +1,9 @@
+{
+  "sections": {
+    "manual/README.md#This manual is also a shipped surface — editing it can fail CI": {
+      "sources": {
+        ".github/workflows/build.yml": "21696d2847809ffda89792ba940fe6c7a2af701550cc12ab006e984e621bd48a"
+      }
+    }
+  }
+}
