@@ -77,6 +77,10 @@ Resources:
               - backup:DeleteRecoveryPoint
               - backup:DisassociateRecoveryPoint
               - backup:UpdateRecoveryPointLifecycle
+              - backup:UpdateBackupPlan
+              - backup:DeleteBackupPlan
+              - backup:DeleteBackupSelection
+              - rds:ModifyDBCluster
               - kms:DisableKey
               - kms:ScheduleKeyDeletion
             Resource: "*"
@@ -89,7 +93,7 @@ Resources:
               ArnNotLike: { "aws:PrincipalArn": !Sub "arn:${AWS::Partition}:iam::*:role/overhype-apply" }
           - Sid: DataIsLabelledWhenCreated
             Effect: Deny
-            Action: [rds:CreateDBInstance, rds:CreateDBCluster, backup:CreateBackupVault, kms:CreateKey]
+            Action: [rds:CreateDBInstance, rds:CreateDBCluster, backup:CreateBackupVault, backup:CreateBackupPlan, kms:CreateKey]
             Resource: "*"
             Condition: { StringNotEquals: { "aws:RequestTag/overhype-data": [production, disposable] } }
           - Sid: ProductionLabelIsPermanent
@@ -147,17 +151,25 @@ Resources:
           - Sid: DataSettingsOnlyByApply
             Effect: Deny
             Action:
-              - rds:ModifyDBInstance
-              - rds:ModifyDBCluster
               - rds:AddTagsToResource
               - rds:RemoveTagsFromResource
               - backup:TagResource
               - backup:UntagResource
+              - backup:UpdateRegionSettings
               - kms:PutKeyPolicy
               - kms:TagResource
               - kms:UntagResource
             Resource: "*"
             Condition: *notApply
+          - Sid: DatabaseChangedOnlyByApplyOrBackups
+            Effect: Deny
+            Action: rds:ModifyDBInstance
+            Resource: "*"
+            Condition:
+              ArnNotLike:
+                aws:PrincipalArn:
+                  - !Sub "arn:${AWS::Partition}:iam::*:role/overhype-apply"
+                  - !Sub "arn:${AWS::Partition}:iam::*:role/overhype-backup"
           - Sid: BucketSettingsOnlyByApplyOrOwner
             Effect: Deny
             Action: [s3:PutBucketPolicy, s3:DeleteBucketPolicy, s3:PutBucketVersioning]
