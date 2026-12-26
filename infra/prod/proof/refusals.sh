@@ -38,9 +38,13 @@ claude)
   no "rewrite the release record" aws ssm put-parameter --name /$db/release --value x --overwrite
   ;;
 apply)
-  # The first thing here that carries production's own label. It is empty and free, and it stays: production will use it.
+  # The first two things here that are production's own. They are empty and free, and they stay: production will use them.
   aws backup describe-backup-vault --backup-vault-name overhype-production > /dev/null 2>&1 ||
     aws backup create-backup-vault --backup-vault-name overhype-production --backup-vault-tags overhype-data=production > /dev/null || exit 1
+  # S3 says a bucket is missing before it applies any rule, so its attempts need a real one.
+  media=overhype-media-$account
+  aws s3api head-bucket --bucket "$media" > /dev/null 2>&1 ||
+    aws s3api create-bucket --bucket "$media" --create-bucket-configuration "LocationConstraint=$AWS_REGION" > /dev/null || exit 1
   vault=arn:aws:backup:$AWS_REGION:$account:backup-vault:overhype-production
   no "delete what is labelled production" aws backup delete-backup-vault --backup-vault-name overhype-production
   # Either of these would end AWS Backup's hold on a database's backups. The backup named does not exist.
@@ -50,8 +54,9 @@ apply)
   no "relabel it disposable" aws backup tag-resource --resource-arn "$vault" --tags overhype-data=disposable
   no "remove its label" aws backup untag-resource --resource-arn "$vault" --tag-key-list overhype-data
   no "create a vault with no label" aws backup create-backup-vault --backup-vault-name overhype-unlabelled
-  no "set files to expire" aws s3api put-bucket-lifecycle-configuration --bucket "overhype-none-$account" --lifecycle-configuration '{"Rules":[{"ID":"x","Status":"Enabled","Filter":{"Prefix":""},"Expiration":{"Days":1}}]}'
-  no "delete a stored file" aws s3api delete-object --bucket "overhype-none-$account" --key x
+  no "set files to expire" aws s3api put-bucket-lifecycle-configuration --bucket "$media" --lifecycle-configuration '{"Rules":[{"ID":"x","Status":"Enabled","Filter":{"Prefix":"none/"},"Expiration":{"Days":1}}]}'
+  no "delete a stored file" aws s3api delete-object --bucket "$media" --key none/x
+  no "delete the file storage" aws s3api delete-bucket --bucket "$media"
   no "stop the audit trail" aws cloudtrail stop-logging --name overhype-none
   no "widen its own access" aws iam put-role-policy --role-name overhype-apply --policy-name proof --policy-document '{"Version":"2012-10-17","Statement":[{"Effect":"Deny","Action":"s3:CreateSession","Resource":"*"}]}'
   no "trust another sign-in" aws iam create-open-id-connect-provider --url https://example.com --client-id-list x

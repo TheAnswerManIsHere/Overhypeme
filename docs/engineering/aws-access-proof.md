@@ -34,7 +34,14 @@ organization's rules do not reach that account, so the approved role's half is s
 **In production, 2026-12-26**, asked through the workflow that needs no approval: the same
 13 attempts were refused, and the operator's restart, resize, rollback, query on the
 diagnostic view and refusal of the table beneath it all went the same way. A backup was
-restored, counted and removed, ready within 7 minutes. The approved role's half is still owed.
+restored, counted and removed, ready within 7 minutes.
+
+**The approved role, the same day**, in a run David approved: with AWS Backup running the
+database's backups, all eight ways of keeping them for zero days or one were refused, and
+so were deleting or detaching the continuous backup, removing or changing the production
+label, making a vault without one, stopping the audit trail and widening its own access. An
+ordinary change to the database still worked. Its attempts on stored files answered
+"no such bucket", which proves nothing; they now aim at a bucket that exists and are still owed.
 
 Line 6 so far: from the testing account, entering the management account or
 production (its approved role, its owner role, its state bucket) is refused. So
