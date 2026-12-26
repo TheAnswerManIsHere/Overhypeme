@@ -1,0 +1,124 @@
+{
+  "feature": "sdlc",
+  "plan": "docs/plans/PLAN_SDLC.md",
+  "digests": [
+    "24cca9ee9c11366729bb22107b12152eb33d498acaffd9256b4588a2af82fc5d"
+  ],
+  "builtThrough": 0,
+  "helpers": [
+    "artifacts/overhype-me/e2e/acceptance/sdlcKit.ts",
+    "artifacts/overhype-me/e2e/acceptance/sdlcProductionKit.ts",
+    "artifacts/overhype-me/e2e/acceptance/awsHostingKit.ts",
+    "artifacts/overhype-me/e2e/acceptance/walkRemovalsKit.ts"
+  ],
+  "items": {
+    "PI-1": {
+      "increment": 1,
+      "state": "pending",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/sdlcRelease.spec.ts",
+          "title": "David is asked only about a version with every piece of evidence, and only that version is released"
+        }
+      ]
+    },
+    "PI-2": {
+      "increment": 2,
+      "state": "pending",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/sdlcRegister.spec.ts",
+          "title": "everything the product uses is in the register, and David hears before it runs out"
+        }
+      ]
+    },
+    "PI-3": {
+      "increment": 2,
+      "state": "pending",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/sdlcRegister.spec.ts",
+          "title": "David's page and the index hold every duty and runbook and no other, and the copy he keeps opens with no network"
+        }
+      ]
+    },
+    "PI-4": {
+      "increment": 3,
+      "state": "pending",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/sdlcGoingBack.spec.ts",
+          "title": "a release that starts and then fails is taken back by itself, or its harm is paused, and the next release is left alone"
+        }
+      ]
+    },
+    "PI-5": {
+      "increment": 4,
+      "state": "pending",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/sdlcReturn.spec.ts",
+          "title": "every later decision holds when production is brought back with its damaged database unreadable"
+        },
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/sdlcReturn.spec.ts",
+          "title": "a choice the fault overwrote is withheld until everyone who may lift it has, and a permanent one never comes back"
+        },
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/sdlcReturn.spec.ts",
+          "title": "with only an older copy left, what it cannot prove stays withheld, whatever David approves"
+        }
+      ]
+    },
+    "PI-6": {
+      "increment": 5,
+      "state": "pending",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/sdlcRegister.spec.ts",
+          "title": "Seed is not ready until every drill has a result that holds and David has accepted every part"
+        }
+      ]
+    },
+    "MNC-1": {
+      "increment": 1,
+      "state": "pending",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/sdlcRelease.spec.ts",
+          "title": "every route to production is listed, and none can choose what runs there without the evidence"
+        }
+      ]
+    },
+    "MNC-2": {
+      "increment": 1,
+      "state": "required",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/sdlcRelease.spec.ts",
+          "title": "a pull request waits for Build, for Test when the database's code changes, and for no other suite"
+        }
+      ]
+    },
+    "MNC-3": {
+      "increment": 3,
+      "state": "pending",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/sdlcGoingBack.spec.ts",
+          "title": "only an approved version that keeps every promise and works with the database is ever left serving"
+        }
+      ]
+    },
+    "MNC-4": {
+      "increment": 1,
+      "state": "pending",
+      "tests": [
+        {
+          "file": "artifacts/overhype-me/e2e/acceptance/sdlcRelease.spec.ts",
+          "title": "no secret and no member's address reaches a request, a summary, a log or an issue"
+        }
+      ]
+    }
+  }
+}

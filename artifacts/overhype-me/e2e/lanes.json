@@ -142,6 +142,38 @@
       ],
       "browserBecause": "a member adds, shows, hides and deletes pictures kept on a real S3 server, from the pages themselves"
     },
+    "acceptance/sdlcRegister.spec.ts": {
+      "lane": "serial",
+      "reason": "changes copies of the repository of its own and starts no stack, in the hosting job beside the plan it extends",
+      "jobs": [
+        "acceptance-hosting"
+      ],
+      "browserBecause": "opens the recovery copy from a disk with no network; the rest reads files, and is here because the acceptance lock takes its evidence from this job"
+    },
+    "acceptance/sdlcGoingBack.spec.ts": {
+      "lane": "serial",
+      "reason": "starts several containers of its own, so one test at a time has the runner's processors",
+      "jobs": [
+        "acceptance-hosting"
+      ],
+      "browserBecause": "runs releases of the app's own image against each other and opens no page: it is here because the acceptance lock takes its evidence from this job"
+    },
+    "acceptance/sdlcReturn.spec.ts": {
+      "lane": "serial",
+      "reason": "starts several containers of its own, so one test at a time has the runner's processors",
+      "jobs": [
+        "acceptance-hosting"
+      ],
+      "browserBecause": "what is withheld after a recovery is judged by what a visitor, an owner and an admin each meet on the site"
+    },
+    "acceptance/sdlcRelease.spec.ts": {
+      "lane": "serial",
+      "reason": "changes copies of the repository of its own and starts no stack, in the hosting job beside the plan it extends",
+      "jobs": [
+        "acceptance-hosting"
+      ],
+      "browserBecause": "runs the release workflow here against a stand-in for GitHub and opens no page: it is here because the acceptance lock takes its evidence from this job"
+    },
     "acceptance/canary.spec.ts": {
       "lane": "parallel",
       "reason": "Opens the home page as a visitor and writes nothing; locked acceptance specs join it in this job.",

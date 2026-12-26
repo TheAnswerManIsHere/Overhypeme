@@ -13,6 +13,18 @@
 
 ---
 
+### 2026-12-26 · How a change reaches production on AWS, and how it comes back (Issue #2386, Q3 to Q8)
+
+- **Decision:** David approved [`PLAN_SDLC.md`](../plans/PLAN_SDLC.md), a companion to the AWS plan. A version is put in front of him only when every test has passed on that exact commit and staging ran that exact image, and there is no waiver (Q3: 1). Replit's Publish button is not gated: it is being retired.
+- **Recovery targets are staged, and cost nothing extra before revenue** (Q4). David: *"We should keep it reasonable at seed and tighten it once we're in production. If there are expenses, they should only kick in once we're at revenue."* So **production's database starts without the standby the AWS plan describes**; the plan's table has the targets for each stage.
+- **When he cannot be reached** (Q5: 1), someone he trusts holds sealed instructions for recovering his accounts, and approves nothing.
+- **Claude may close the site without him for two reasons only** (Q6: 1): private data showing, or data being destroyed. Only David reopens it.
+- **David alone may delete a store that a recovery replaced** (Q7: 1). The AWS plan had given that to nobody.
+- **A deletion whose cancellation a disaster may have lost is held past its promised date** (Q8: 1), out of everyone's sight and reported to him. The Privacy page says so before it can happen.
+- **After a recovery the more careful state wins:** what cannot be proven stays withheld, and his approval does not lift it.
+- **Two gates:** the move to AWS waits for increments 1 to 4 and the drills marked *Cutover*; Seed waits for increment 5 and his acceptance of the whole arrangement.
+- **Revisit if:** there is revenue (the standby and the tighter targets are then priced and brought to him), or a drill misses its target.
+
 ### 2026-12-26 · Claude keeps full Cloudflare access until AWS is live and working (Issue #2386, Q9)
 - **Decision:** David: *"Let's keep you with full permissions for now. Once we're cut over and we know things are working we can lock it down."* A Claude session's Cloudflare key may change the live site, its routing and its Worker, with no approval, until the cutover to AWS has finished and been seen working. Then the session takes the read-only key, already made and named **Claude read-only** in Cloudflare, and the full one is deleted. AWS production changes and releases still wait for David's Approve.
 - **What it changes in `PLAN_AWS_HOSTING.md`:** the plan's text stands, except that the Cloudflare half of Q4, and the Cloudflare and R2 parts of Phase 0's lines 6 and 9, are met at that lockdown instead of before the increments. Until then the copy of the backups in Cloudflare is not out of Claude's reach; the copy in AWS is.
