@@ -36,7 +36,7 @@ const card = (key: GagExampleKind, attemptId: number, over: Partial<RenderScenar
 });
 
 export interface WorkspaceStub {
-  calls: { renders: Array<{ gagId: number; kinds: string[] }>; approvals: number[]; saves: unknown[]; takes: Array<{ key: string; gagId: number; direction: ReelDirection }>; rejects: unknown[]; approved: unknown[]; asks: unknown[] };
+  calls: { renders: Array<{ gagId: number; kinds: string[] }>; approvals: number[]; saves: unknown[]; takes: Array<{ key: string; gagId: number; direction: ReelDirection }>; rejects: unknown[]; approved: unknown[]; asks: unknown[]; ovals: number[] };
   videos: ReelGagView[];
   takes: ReelTakeView[];
   /** The next POST of a take reaches the server and its reply is lost. */
@@ -46,7 +46,8 @@ export interface WorkspaceStub {
 
 export async function stubWorkspace(page: Page, opts: { text?: string; devSite?: boolean; clip?: Buffer; picture?: Buffer; gags?: number; videos?: number } = {}): Promise<WorkspaceStub> {
   const { text = "{NAME} doesn't do pushups. {SUBJ} {pushes|push} the Earth down.", devSite = true } = opts;
-  const calls: WorkspaceStub["calls"] = { renders: [], approvals: [], saves: [], takes: [], rejects: [], approved: [], asks: [] };
+  const calls: WorkspaceStub["calls"] = { renders: [], approvals: [], saves: [], takes: [], rejects: [], approved: [], asks: [], ovals: [] };
+  const ovals = new Map<number, unknown>();
   let attempt = 910;
   const gags: GagView[] = Array.from({ length: opts.gags ?? 3 }, (_, i) => ({
     id: 11 + i, slot: i + 1, ordinal: i + 1, state: "new", availableToUsers: false, isDefault: i === 0, approvedContent: null, approvedExamples: { male: null, female: null, pet: null },
@@ -96,7 +97,7 @@ export async function stubWorkspace(page: Page, opts: { text?: string; devSite?:
     let m: RegExpExecArray | null;
     if (p === "/auth/user") return json({ user: { id: "a", email: "a@example.test", firstName: "A", role: "admin", isAdmin: true, isRealAdmin: true, userRole: "admin", realUserRole: "admin", membershipTier: "legendary", legalAccepted: true }, role: "admin", realRole: "admin" });
     if (p === "/admin/dashboard/menu") return json({});
-    if (/^\/pretend\/picture\//.test(p)) return opts.picture ? route.fulfill({ contentType: "image/jpeg", body: opts.picture })
+    if (/^\/pretend\/picture\//.test(p)) return opts.picture ? route.fulfill({ contentType: opts.picture.toString("utf8", 0, 4) === "<svg" ? "image/svg+xml" : "image/jpeg", body: opts.picture })
       : route.fulfill({ contentType: "image/svg+xml", body: `<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024"><rect width="1024" height="1024" fill="#467"/></svg>` });
 
     // ── Facts and Moderation ──
@@ -136,6 +137,13 @@ export async function stubWorkspace(page: Page, opts: { text?: string; devSite?:
         gag.descriptions = { published: null, draft: { ...gag.descriptions!.draft!, text: String(body()["text"]), reviewed: true } } as GagView["descriptions"];
       } else if (method === "PUT") { calls.saves.push(body()["content"]); gag.pendingContent = body()["content"] as GagView["pendingContent"]; }
       return json(view());
+    }
+
+    // ── The oval over an example's face ──
+    if ((m = /^\/admin\/example-face-masks\/(\d+)$/.exec(p))) {
+      const id = Number(m[1]);
+      if (method === "PUT") { ovals.set(id, body()); calls.ovals.push(id); }
+      return json({ faceMask: ovals.get(id) ?? null });
     }
 
     // ── Video gags: the dev site's only ──

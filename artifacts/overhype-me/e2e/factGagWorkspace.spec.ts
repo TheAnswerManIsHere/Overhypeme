@@ -28,6 +28,8 @@ const FROM = [
 ];
 
 const card = (page: Page, gag: string): Locator => (gag.startsWith("v") ? page.locator(`[data-reel-gag="${gag.slice(1)}"]`) : page.locator(`[data-testid="gag-card"][data-gag-slot="${Number(gag.slice(1)) - 10}"]`));
+/** The open fact: a page of its own, so nothing else on screen is a main region. */
+const factPage = (page: Page): Locator => page.getByRole("main", { name: /^(Fact|Review) #/ });
 async function whole(l: Locator, what: string) {
   await expect(l, `${what} is on screen, whole`).toBeInViewport({ ratio: 0.99 });
 }
@@ -43,7 +45,7 @@ async function everythingInReach(page: Page, gag: string, field: Locator, button
   await whole(button, "the main button");
   await expect(field, "the field").toBeInViewport({ ratio: 0.2 });
   await expect(field).toBeFocused();
-  expect(await page.evaluate(() => [document.documentElement, document.querySelector('[role="dialog"]')!].every((e) => e.scrollWidth <= e.clientWidth)), "nothing runs off the side").toBe(true);
+  expect(await page.evaluate(() => [document.documentElement, document.querySelector('[data-workspace-page] [role="main"]')!].every((e) => e.scrollWidth <= e.clientWidth)), "nothing runs off the side").toBe(true);
 }
 
 for (const size of SIZES) {
@@ -52,14 +54,14 @@ for (const size of SIZES) {
       await page.setViewportSize(size);
       await stubWorkspace(page, { text: LONG_FACT });
       await page.goto(from.at("p13"));
-      const screen = page.getByRole("dialog");
+      const screen = factPage(page);
       const box = (await boxOf(screen));
       expect([box.x, box.y, box.width, box.height].map(Math.round), "the whole screen").toEqual([0, 0, size.width, size.height]);
       const heights = [size.height, ...(size.name === "phone" ? [KEYBOARD_LEAVES] : [])];
       for (const height of heights) {
         await page.setViewportSize({ width: size.width, height });
         const picture = card(page, "p13");
-        for (const field of [picture.getByTestId("visual-concept-textarea"), picture.getByTestId("gag-description-input")]) await everythingInReach(page, "p13", field, picture.getByTestId("gag-save-and-draw"));
+        await everythingInReach(page, "p13", picture.getByTestId("visual-concept-textarea"), picture.getByTestId("gag-save-and-draw"));
       }
       await page.setViewportSize(size);
       // A tap on the shrunken result gives it its room back, and the list with it.
@@ -91,13 +93,43 @@ test("the address opens the same fact and gag again, Back closes it, and the lis
   await page.goto("/admin/facts");
   await row.scrollIntoViewIfNeeded();
   await page.getByTestId(`fact-row-${FACT}`).evaluate((el) => (el as HTMLElement).click());
-  await expect(page.getByRole("dialog")).toBeVisible();
+  await expect(factPage(page)).toBeVisible();
   await page.goBack();
-  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(factPage(page)).toHaveCount(0);
   expect(Math.abs((await boxOf(row)).y - before)).toBeLessThan(4);
   await page.goto(`/admin/reels?fact=${FACT}`);
   await expect(page, "the old Reels address leads to the fact").toHaveURL(new RegExp(`/admin/facts\\?focus=${FACT}`));
 });
+
+/** A plain tall picture, 900 by 1600, as the engine draws them. */
+const TALL = Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="900" height="1600"><rect width="900" height="1600" fill="#456"/><circle cx="450" cy="420" r="170" fill="#ec9"/><rect y="1540" width="900" height="60" fill="#e33"/></svg>');
+
+for (const size of SIZES) {
+  test(`${size.name}: the oval is drawn on the whole picture, as tall as the screen allows, and nothing behind the fact scrolls`, async ({ page }) => {
+    await page.setViewportSize(size);
+    await stubWorkspace(page, { picture: TALL });
+    await page.goto("/admin/facts");
+    await page.getByTestId(`fact-row-${FACT}`).click();
+    await expect(page.getByTestId("admin-shell"), "the list has left the page").toBeHidden();
+    await page.getByTestId("sheet-tab-gags").click();
+    await card(page, "p11").getByTestId("gag-approve-render").click();
+    const cover = page.getByTestId("gag-cover");
+    const stage = await boxOf(cover.getByTestId("gag-stage"));
+    const canvas = cover.getByTestId("face-mask-preview");
+    await expect.poll(async () => { const b = await canvas.boundingBox(); return b ? Math.round((b.width / b.height) * 100) : 0; }, { message: "never stretched" }).toBe(56);
+    const picture = await boxOf(canvas);
+    await whole(canvas, "the picture");
+    expect(picture.height, "it fills the column's height").toBeGreaterThan(stage.height - 24);
+    if (size.width > 1000) expect(stage.height, "the column is what is between the top lines and the bar").toBeGreaterThan(size.height * 0.65);
+    for (const over of [picture, await boxOf(page.getByTestId("workspace-bar").filter({ visible: true }))]) {
+      await page.mouse.move(over.x + over.width / 2, over.y + over.height / 2);
+      await page.mouse.wheel(0, 900);
+    }
+    expect(await page.evaluate(() => [document.scrollingElement!.scrollTop, window.scrollY])).toEqual([0, 0]);
+    expect(await boxOf(canvas)).toEqual(picture);
+    if (process.env["SHOTS"]) await page.screenshot({ path: `${process.env["SHOTS"]}/cover-${size.name.replace(/ /g, "-")}.png` });
+  });
+}
 
 test("Back over unsaved picture words asks first, and keeps them when he stays", async ({ page }) => {
   await stubWorkspace(page);
@@ -112,7 +144,7 @@ test("Back over unsaved picture words asks first, and keeps them when he stays",
   await expect(words).toHaveValue("{NAME} pushes the whole city down.");
   await page.goBack();
   await page.getByTestId("sheet-leave-confirm-button").click();
-  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(factPage(page)).toHaveCount(0);
 });
 
 test("a picture gag from its scene to its approval in Moderation, by key, and no key reaches a video", async ({ page }) => {
@@ -136,8 +168,12 @@ test("a picture gag from its scene to its approval in Moderation, by key, and no
   await page.locator('[data-gag="p12"]').click();
   await page.keyboard.press("e");
   await expect.poll(() => server.calls.approvals).toEqual([911]);
-  await gag.getByTestId("gag-description-approve").click();
-  await expect(gag.getByTestId("gag-description-status")).toHaveText(/Approved/);
+  // Its face is covered next, then the gag is approved.
+  await page.getByTestId("gag-cover-save").click();
+  await expect.poll(() => server.calls.ovals).toEqual([911]);
+  await page.getByTestId("gag-description-approve").filter({ visible: true }).click();
+  await expect(page.getByTestId("gag-ready").filter({ visible: true })).toContainText("Gag 2 is approved.");
+  await page.getByTestId("gag-step").filter({ visible: true, hasText: "Test renders" }).click();
   await gag.getByTestId("gag-render-rest").click();
   await expect.poll(() => server.calls.renders.at(-1)).toEqual({ gagId: 12, kinds: ["female", "pet"] });
 });
@@ -190,5 +226,5 @@ test("the published site has the picture gags in this screen, and nothing about 
   await stubWorkspace(page, { devSite: false });
   await page.goto(FROM[1]!.at("p11"));
   await expect(card(page, "p11").getByTestId("gag-save-and-draw")).toBeVisible();
-  await expect(page.getByRole("dialog")).not.toContainText(/video/i);
+  await expect(factPage(page)).not.toContainText(/video/i);
 });

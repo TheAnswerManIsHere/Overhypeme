@@ -100,8 +100,18 @@ export interface OnScreen {
   picked: boolean;
 }
 
+/** The scene and the bubbles, which are everything that shapes a picture. */
+const drawnWords = (c: VisualPromptStrategyOverride | null | undefined) =>
+  JSON.stringify([c?.coreSceneOverride?.trim() ?? "", (c?.bubbles ?? []).map((b) => Object.entries(b).sort(([a], [z]) => a.localeCompare(z)))]);
+
 export function onScreen(gag: GagView, showing: Showing, pickId: number | null): OnScreen {
-  if ("old" in showing) return { imageUrl: showing.old.imageUrl, attemptId: showing.old.attemptId, approvable: false, picked: showing.old.roles.some((r) => r !== "working") };
+  if ("old" in showing) {
+    const { old } = showing;
+    const picked = old.roles.some((r) => r !== "working");
+    // Any finished render of the words as they are now can be the example, not only the newest.
+    const sameWords = old.gag != null && drawnWords(old.gag) === drawnWords(gag.pendingContent ?? gag.approvedContent);
+    return { imageUrl: old.imageUrl, attemptId: old.attemptId, picked, approvable: !picked && old.kind != null && old.status === "done" && !!old.imageUrl && sameWords };
+  }
   const r = gag.roles[showing.kind];
   if (showing.role !== "working") {
     const e = showing.role === "live" ? r.live : r.approvedNext;
