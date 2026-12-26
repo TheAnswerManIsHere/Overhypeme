@@ -14,7 +14,7 @@ on:
         description: "run-image: the digest to run (sha256:...). This is how a release is rolled back."
         type: string
       command:
-        description: "command: what to run inside the running api container"
+        description: "command: what to run, signed in to the testing account. This text is public; its output is not."
         type: string
 permissions:
   contents: read
@@ -69,17 +69,19 @@ jobs:
             curl -sSf -o /dev/null -w "$path %{http_code}\n" --retry 5 --retry-all-errors -H "x-proof-key: $key" "$(terraform output -raw url)$path"
           done
           echo "Running $IMAGE" | tee -a "$GITHUB_STEP_SUMMARY"
-      - name: Run the command in the container
+      - name: Run the command
         if: inputs.task == 'command'
         env: { COMMAND: "${{ inputs.command }}" }
         run: |
-          curl -sSfo /tmp/smp.deb https://s3.amazonaws.com/session-manager-downloads/plugin/latest/ubuntu_64bit/session-manager-plugin.deb
-          sudo dpkg -i /tmp/smp.deb
-          task=$(aws ecs list-tasks --cluster "$NAME" --service-name app --query 'taskArns[0]' --output text)
-          # The shell needs a terminal, which a workflow does not have; script lends it one.
-          printf -v remote 'sh -c %q' "$COMMAND"
-          printf -v local 'aws ecs execute-command --cluster %q --task %q --container api --interactive --command %q' "$NAME" "$task" "$remote"
-          script -qec "$local" /dev/null
+          log=(--log-group-name overhype-operations --log-stream-name "$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT")
+          aws logs create-log-stream "${log[@]}"  # first, so no command runs without a place for its output
+          status=0; bash -c "$COMMAND" > /tmp/output 2>&1 || status=$?
+          jq -Rs --arg status "$status" '
+            (if length > 200000 then "[only the last 200000 characters]\n" + .[-200000:] else . end) as $output
+            | [{timestamp: (now * 1000 | floor), message: "exit \($status)\n\($output)"}]' /tmp/output > /tmp/events.json
+          aws logs put-log-events "${log[@]}" --log-events file:///tmp/events.json > /dev/null
+          echo "Exit $status. Output is in the AWS log group overhype-operations, stream $GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT."
+          exit "$status"
       - name: Remove the copy
         if: inputs.task == 'remove'
         run: terraform destroy -input=false -auto-approve

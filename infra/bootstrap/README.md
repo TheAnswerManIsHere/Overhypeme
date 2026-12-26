@@ -9,6 +9,7 @@ The AWS resources David creates once, as owner of the management account
   `overhype-apply` role and the Terraform state bucket.
 - `nonprod.yaml`: the same three for the testing account, except that its role,
   `overhype-nonprod`, answers this repository's workflows without an approval.
+  It also holds `overhype-reader`, whose key Claude's sessions read AWS with.
   Claude deploys this one; the link does not.
 - `build.py`: prints the one template the link opens
   (`python3 infra/bootstrap/build.py`; needs PyYAML).
@@ -28,6 +29,38 @@ reviewer, `main` as the only branch, administrator bypass off.
 | buckets `overhype-disposable-*` | the same, by name, because a bucket cannot be renamed |
 | buckets `overhype-tfstate-*` | Terraform's state |
 | role `overhype-backup` | the role AWS Backup runs as; the only one besides `overhype-apply` that may change a database |
+
+## The read-only key
+
+Claude's sessions read AWS as `overhype-reader`: status, metrics and logs, and
+nothing that holds a credential. The network proxy of the Claude environment holds the
+key and signs each request, so no session sees it. The proxy sends one key per
+AWS address, so one key in one account has to serve; production's logs are to be
+shared into the testing account rather than read with a second key.
+
+David makes the key in the AWS console, on that user, and pastes it into the
+Claude environment as a network secret of type AWS SigV4. To rotate it: make a second
+key, put it in place of the first, see a session read with it, then delete the first.
+
+Everything else in the testing account goes through the `AWS testing account`
+workflow. Its `command` task runs any command signed in as the account's
+administrator, and puts the output in the log group `overhype-operations`, which the
+key can read, so a command never prints a credential. A lookup of the account's activity
+history prints chosen fields, never whole events. The command's text is public.
+
+**A shell in the testing account** needs no key. The workflow opens it and leaves
+a ticket in that log group, encrypted so that only the session that asked can use it:
+
+```
+openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes -days 1 -subj /CN=shell -keyout key.pem -out cert.pem
+# run the workflow's command task with:  ../shell-ticket.sh <the output of: base64 -w0 cert.pem>
+# save the log event, without its first line, as ticket.pem
+ticket=$(openssl cms -decrypt -inform PEM -in ticket.pem -inkey key.pem -recip cert.pem)
+script -qec "session-manager-plugin '$ticket' us-east-2 StartSession" /dev/null
+```
+
+The [session plugin](https://docs.aws.amazon.com/systems-manager/latest/userguide/session-manager-working-with-install-plugin.html)
+is Amazon's. A ticket works once. Production has no such route.
 
 ## The production database's backups
 

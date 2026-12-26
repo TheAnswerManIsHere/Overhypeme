@@ -36,6 +36,64 @@ Resources:
                 token.actions.githubusercontent.com:aud: sts.amazonaws.com
                 token.actions.githubusercontent.com:sub: !Sub "repo:${Repository}:environment:nonprod"
       ManagedPolicyArns: [!Sub "arn:${AWS::Partition}:iam::aws:policy/AdministratorAccess"]
+  Reader:
+    Type: AWS::IAM::User
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: >-
+          Whose key every Claude session holds, signed for it by the session's network proxy. A key is
+          the only AWS sign-in that proxy accepts. David makes it in the AWS console and pastes it into
+          the Claude environment, so no stack, log or chat ever carries it.
+        must: >-
+          Read status and logs. No shell, no change, and no call that returns a secret, a file, a
+          task definition, a load balancer's rules or the account's activity history. Each can hold
+          credentials: the history records other calls' inputs.
+    Properties:
+      UserName: overhype-reader
+      Policies:
+        - PolicyName: read
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action:
+                  - backup:Describe*
+                  - backup:List*
+                  - cloudformation:DescribeStackEvents
+                  - cloudformation:DescribeStacks
+                  - cloudwatch:Describe*
+                  - cloudwatch:Get*
+                  - cloudwatch:List*
+                  - ec2:DescribeNetworkInterfaces
+                  - ec2:DescribeSecurityGroups
+                  - ec2:DescribeSubnets
+                  - ecr:DescribeImages
+                  - ecr:DescribeRepositories
+                  - ecs:DescribeClusters
+                  - ecs:DescribeServices
+                  - ecs:DescribeTasks
+                  - ecs:ListClusters
+                  - ecs:ListServices
+                  - ecs:ListTasks
+                  - elasticloadbalancing:DescribeLoadBalancers
+                  - elasticloadbalancing:DescribeTargetGroups
+                  - elasticloadbalancing:DescribeTargetHealth
+                  - logs:Describe*
+                  - logs:FilterLogEvents
+                  - logs:GetLogEvents
+                  - logs:GetQueryResults
+                  - logs:StartQuery
+                  - logs:StopQuery
+                  - rds:Describe*
+                Resource: "*"
+  Operations:
+    Type: AWS::Logs::LogGroup
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: Output of commands the workflow runs. The workflow's own log is public, and this one is not.
+    Properties:
+      LogGroupName: overhype-operations
+      RetentionInDays: 30
   TerraformState:
     Type: AWS::S3::Bucket
     DeletionPolicy: Retain
