@@ -25,6 +25,7 @@ import { makingHref } from "@/lib/makingAddress";
 import { useSignedIn } from "@/hooks/use-make";
 import { ItemPageFrame } from "@/components/itemPage/ItemPageFrame";
 import { ItemActionsPanel } from "@/components/itemPage/ItemActionsPanel";
+import { FreeTasteRow } from "@/components/itemPage/FreeTasteRow";
 import { itemActions, makeYourOwnKind, overhypeKind, type ItemViewer } from "@/components/itemPage/itemActions";
 import { useDownloadPicture } from "@/hooks/use-download-picture";
 import { pictureName } from "@/lib/download";
@@ -230,6 +231,7 @@ export default function OverhypePage() {
             onShare={() => (viewer === "maker" ? askBefore(() => setShareOpen(true)) : setShareOpen(true))}
             onMakePublic={() => { void handleSetPublic(true); }}
             overhypeItHref={overhypeItHref}
+            underButtons={makerHere && overhype.freeTaste ? <FreeTasteRow taste={overhype.freeTaste} /> : null}
             busy={ownerBusy}
             maker={{
               whatNow: [

@@ -1,16 +1,20 @@
 import { useState } from "react";
-import { ChevronDown, Maximize2 } from "lucide-react";
+import { Maximize2 } from "lucide-react";
 import { LegendaryNotice } from "./LegendaryNotice";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { lookPreviewUrl, type LookStyle } from "./pictureApi";
 import { ExampleMark } from "./ExampleMark";
+import { FreeThisTime, LegendaryMark } from "./LegendaryMark";
+import { PictureChoice, PictureRow } from "./PictureChoice";
 import { StepHeading } from "./StepHeading";
+import { rovingKeys } from "@/lib/rovingFocus";
+import { sizedPictureUrl } from "@/lib/pictureSize";
 
 /**
- * "Stylize it" (plan PLAN_PHASE7_AI_PICTURE_FLOW.md): a labelled dropdown with
- * a visible chevron, "No style (photoreal)" first, and under it the chosen
- * style's sample where one exists, tappable to enlarge. A style without a
- * sample shows none. The catalogue's own `none` row ("Default (no style)") is
+ * "Stylize it" (plan PLAN_PHASE7_AI_PICTURE_FLOW.md): a row of small pictures to
+ * tap, one for each look (docs/plans/PLAN_FREE_TASTE.md, Issue #2429), "No style
+ * (photoreal)" first, and under it the chosen style's sample where one exists,
+ * tappable to enlarge. A style without a sample is offered by its name. The catalogue's own `none` row ("Default (no style)") is
  * left out: the server draws it exactly as no style, so listing it beside
  * "No style (photoreal)" offered the same choice twice (#1352).
  *
@@ -21,10 +25,10 @@ import { StepHeading } from "./StepHeading";
  *
  * Members-only looks (Phase 17 plan 3, L5; Q80: 3): every look is listed. A
  * look the server says this member may not pick now (`locked`, from the
- * picture options, never derived from the tier) is marked Legendary; choosing
+ * picture options, never derived from the tier) is marked Legendary; pressing
  * it opens the offer naming it and shows its sample to browse, while the
  * selection stays where it was. While the next AI Image is the free one,
- * nothing is locked and the picker says so (`freePictureOpensLooks`).
+ * nothing is locked and each look says "Free this time" (`freePictureOpensLooks`).
  */
 
 /** The picker's line while the member's free AI Image opens every look (Q80: 3, the Summary's words). */
@@ -32,6 +36,9 @@ export const FREE_LOOKS_LINE = "Your free AI Image can use any look. After that,
 
 /** The catalogue's no-style row, resolved by the server as the default (`resolveRenderStyle`). */
 const NO_STYLE_ID = "none";
+const NO_STYLE_LABEL = "No style (photoreal)";
+/** Fact 34658's approved example (its AI Image, attempt 449), small: the same scene as the looks' samples, drawn with no style. The file is stamped with its own tracing record's id, whose source is the example's. */
+const PHOTOREAL_PICTURE = "/images/looks/photoreal.webp";
 
 interface Props {
   looks: LookStyle[];
@@ -59,6 +66,7 @@ export function StylePicker({ looks, value, onChange, step, who, locked, freePic
   const [natural, setNatural] = useState<{ src: string; w: number; h: number } | null>(null);
   // A locked look being browsed: its sample shows, the selection does not change (L5).
   const [browsingId, setBrowsingId] = useState<string | null>(null);
+  const offered = looks.filter((l) => l.id !== NO_STYLE_ID);
   const isLocked = (id: string | null) => !!id && !!locked?.has(id);
   // The look whose description and sample show: the locked one browsed, else the selection.
   const shownId = isLocked(browsingId) ? browsingId : value;
@@ -74,35 +82,27 @@ export function StylePicker({ looks, value, onChange, step, who, locked, freePic
 
   return (
     <section className="space-y-2">
-      <StepHeading step={step} line="Pick how it's drawn. Leave it on No style for a realistic photo look.">
-        <label htmlFor="ai-picture-style">Stylize it</label>
+      <StepHeading step={step} id="ai-picture-look-heading" line="Pick how it's drawn. Leave it on No style for a realistic photo look.">
+        Stylize it
       </StepHeading>
-      <div className="relative">
-        <select
-          id="ai-picture-style"
-          value={shownId ?? ""}
-          onChange={(e) => {
-            const id = e.target.value || null;
-            const look = looks.find((l) => l.id === id);
-            if (look && isLocked(look.id)) {
-              setBrowsingId(look.id);
-              onLockedLook?.(look);
-              return;
-            }
-            setBrowsingId(null);
-            onChange(id);
-          }}
-          className="w-full appearance-none rounded-md border border-white/20 bg-secondary px-3 py-2 pr-9 text-sm"
-          data-testid="ai-picture-style"
-        >
-          <option value="">No style (photoreal)</option>
-          {looks.filter((l) => l.id !== NO_STYLE_ID).map((l) => (
-            <option key={l.id} value={l.id}>{isLocked(l.id) ? `${l.label} (Legendary)` : l.label}</option>
-          ))}
-        </select>
-        <ChevronDown aria-hidden className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-      </div>
       {freePictureOpensLooks && <p className="text-xs text-muted-foreground" data-testid="ai-picture-style-free-line">{FREE_LOOKS_LINE}</p>}
+      <PictureRow role="radiogroup" aria-labelledby="ai-picture-look-heading" onKeyDown={rovingKeys} data-testid="ai-picture-style">
+        <PictureChoice label={NO_STYLE_LABEL} picture={PHOTOREAL_PICTURE} picked={value === null} onPick={() => { setBrowsingId(null); onChange(null); }} className="w-24" />
+        {offered.map((l) => {
+          const closed = isLocked(l.id);
+          return (
+            <PictureChoice
+              key={l.id} label={l.label} picture={sizedPictureUrl(lookPreviewUrl(l.previewImagePath), "tile")} picked={value === l.id} looksOnly={closed} className="w-24"
+              mark={closed ? <LegendaryMark /> : freePictureOpensLooks && <FreeThisTime className="absolute left-1 top-1" />}
+              onPick={() => {
+                if (closed) { setBrowsingId(l.id); onLockedLook?.(l); return; }
+                setBrowsingId(null);
+                onChange(l.id);
+              }}
+            />
+          );
+        })}
+      </PictureRow>
       {chosen?.description && <p className="text-xs text-muted-foreground">{chosen.description}</p>}
       {lockedShown && (
         <LegendaryNotice name="style" onGo={() => onLockedLook?.(lockedShown)}>

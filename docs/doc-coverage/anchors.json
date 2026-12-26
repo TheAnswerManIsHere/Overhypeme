@@ -1314,6 +1314,46 @@
     {
       "doc": "help/ai-images.md",
       "section": "How do I make an Overhype?",
+      "text": "Free this time",
+      "kind": "name",
+      "screen": "/facts/:id/ai-image",
+      "render": "artifacts/overhype-me/src/components/ai-picture/LegendaryMark.tsx",
+      "channel": "text",
+      "count": 1
+    },
+    {
+      "doc": "help/ai-images.md",
+      "section": "How do I wear an outfit?",
+      "text": "Outfits",
+      "kind": "name",
+      "screen": "/facts/:id/overhype",
+      "render": "artifacts/overhype-me/src/components/ai-picture/outfits/OutfitPicker.tsx",
+      "channel": "text",
+      "count": 1
+    },
+    {
+      "doc": "help/ai-images.md",
+      "section": "How do I wear an outfit?",
+      "text": "Free this time",
+      "kind": "name",
+      "screen": "/facts/:id/overhype",
+      "render": "artifacts/overhype-me/src/components/ai-picture/LegendaryMark.tsx",
+      "channel": "text",
+      "count": 1
+    },
+    {
+      "doc": "help/ai-images.md",
+      "section": "How do I wear an outfit?",
+      "text": "Share",
+      "kind": "name",
+      "screen": "/o/:slug",
+      "render": "artifacts/overhype-me/src/components/itemPage/ItemActionsPanel.tsx",
+      "channel": "text",
+      "count": 1
+    },
+    {
+      "doc": "help/ai-images.md",
+      "section": "How do I make an Overhype?",
       "text": "Layout",
       "kind": "name",
       "screen": "/facts/:id/ai-image",

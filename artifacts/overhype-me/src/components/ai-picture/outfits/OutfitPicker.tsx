@@ -1,9 +1,10 @@
 import { ChevronDown, Crown, Shirt } from "lucide-react";
-import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
-import { Scroller } from "@/components/ui/Scroller";
-import { rovingKeys, rovingTabIndex } from "@/lib/rovingFocus";
+import { useRef, useState } from "react";
+import { rovingKeys } from "@/lib/rovingFocus";
 import type { OutfitOption } from "../pictureApi";
+import { FreeThisTime, LegendaryMark } from "../LegendaryMark";
 import { LegendaryNotice } from "../LegendaryNotice";
+import { Choice, PictureChoice, PictureRow } from "../PictureChoice";
 import { StepHeading } from "../StepHeading";
 
 /**
@@ -18,7 +19,8 @@ import { StepHeading } from "../StepHeading";
  * Without Legendary the two are apart (David, 2026-12-25): "Whatever the scene
  * calls for" is a choice of its own, always on show, and the button under it,
  * "Legendary outfits", is what unfolds the outfits. An outfit they have on
- * shows on that button.
+ * shows on that button. While their free AI Image may wear one, the button is
+ * "Outfits" and says "Free this time" (Issue #2429).
  *
  * Outfits come with Legendary, or with a member's free AI Image. Whether they
  * are locked is the server's answer, never derived from the tier. While they
@@ -28,6 +30,7 @@ import { StepHeading } from "../StepHeading";
  */
 
 export const DEFAULT_OUTFIT_LABEL = "Whatever the scene calls for";
+const TEST_ID = "ai-picture-outfit";
 const FREE_OUTFITS_LINE = "Your free AI Image can wear any outfit. After that, outfits come with Legendary.";
 
 /** Where the member comes back to, by its `data-spot`: the step, or one outfit in it. */
@@ -55,48 +58,18 @@ interface Props {
   startOpen: boolean;
 }
 
-function Choice({ picked, tabStop = picked, spot, onPick, className, children }: { picked: boolean; /** Its group's one Tab stop, when that is not the picked one. */ tabStop?: boolean; spot?: string; onPick: () => void; className: string; children: ReactNode }) {
-  return (
-    <button
-      type="button"
-      role="radio"
-      aria-checked={picked}
-      tabIndex={rovingTabIndex(tabStop)}
-      onClick={onPick}
-      data-arrows="look"
-      data-spot={spot}
-      className={`overflow-hidden rounded-lg border-2 transition-colors ${picked ? "border-primary bg-primary/10" : "border-white/15 hover:border-white/30"} ${className}`}
-      data-testid="ai-picture-outfit"
-    >
-      {children}
-    </button>
-  );
-}
-
 function OutfitRow({ title, outfits, value, tabStop, locked, onPick }: { title: string; outfits: OutfitOption[]; value: string | null; tabStop: string | null; locked: boolean; onPick: (outfit: OutfitOption) => void }) {
-  const row = useRef<HTMLElement>(null);
-  // Unfolded again, the outfit picked before is in view in its row.
-  useLayoutEffect(() => {
-    const picked = row.current?.querySelector<HTMLElement>('[aria-checked="true"]');
-    if (picked && row.current) row.current.scrollLeft = picked.offsetLeft - row.current.offsetLeft;
-  }, []);
   return (
     <div className="space-y-1.5" data-testid="ai-picture-outfit-group">
       <h3 className="text-xs font-semibold text-muted-foreground">{title}</h3>
-      <Scroller ref={row} axis="x" className="flex gap-2 pb-1 sm:grid sm:grid-cols-6">
+      <PictureRow>
         {outfits.map((o) => (
-          <Choice key={o.id} picked={value === o.id} tabStop={tabStop === o.id} spot={outfitSpot(o.id)} onPick={() => onPick(o)} className="relative flex w-28 shrink-0 flex-col sm:w-auto">
-            <img src={o.imagePath} alt="" loading="lazy" className="block aspect-[3/4] w-full object-cover" />
-            <span className="flex w-full flex-1 items-center justify-center px-1 py-2 text-center text-xs font-medium leading-tight">{o.label}</span>
-            {locked && (
-              <>
-                <span className="sr-only">, comes with Legendary</span>
-                <Crown aria-hidden className="absolute right-1 top-1 h-5 w-5 rounded-full bg-black/75 p-1 text-[#ff6b35]" />
-              </>
-            )}
-          </Choice>
+          <PictureChoice
+            key={o.id} picture={o.imagePath} label={o.label} mark={locked && <LegendaryMark />} picked={value === o.id} tabStop={tabStop === o.id}
+            looksOnly spot={outfitSpot(o.id)} testId={TEST_ID} onPick={() => onPick(o)} className="w-28"
+          />
         ))}
-      </Scroller>
+      </PictureRow>
     </div>
   );
 }
@@ -110,6 +83,7 @@ export function OutfitPicker({ step, who, outfits, kind, value, onChange, locked
   const chosen = fitting.find((o) => o.id === value) ?? null;
   // Not Legendary, by the server's answer: the outfits have a button of their own, apart from the default.
   const apart = locked || freePictureOpensOutfits;
+  const itsButton = locked ? "Legendary outfits" : "Outfits";
   const pick = (id: string | null) => {
     onChange(id);
     setOpen(false);
@@ -121,6 +95,8 @@ export function OutfitPicker({ step, who, outfits, kind, value, onChange, locked
     <Choice
       picked={value === null}
       tabStop={apart || value === null}
+      looksOnly
+      testId={TEST_ID}
       // On its own it is already in view, and keeps the focus the press gave it.
       onPick={apart ? () => { onChange(null); setOpen(false); } : () => pick(null)}
       className="flex w-full items-center gap-3 p-3 text-left text-sm font-medium"
@@ -154,15 +130,18 @@ export function OutfitPicker({ step, who, outfits, kind, value, onChange, locked
           >
             {chosen
               ? <img src={chosen.imagePath} alt="" className="h-14 w-[42px] shrink-0 rounded object-cover" />
-              : apart
+              : locked
                 ? <Crown aria-hidden className="mx-2 h-5 w-5 shrink-0 text-[#ff6b35]" />
                 : <Shirt aria-hidden className="mx-2 h-5 w-5 shrink-0 text-muted-foreground" />}
             <span className="min-w-0 flex-1">
-              <span className="block font-medium">{chosen ? chosen.label : <span>{apart ? "Legendary outfits" : DEFAULT_OUTFIT_LABEL}</span>}</span>
+              <span className="block font-medium">
+                {chosen ? chosen.label : <span>{apart ? itsButton : DEFAULT_OUTFIT_LABEL}</span>}
+                {freePictureOpensOutfits && <> <FreeThisTime className="ml-1 align-middle" /></>}
+              </span>
               {apart && (
                 <span className="flex items-center gap-1 text-xs text-muted-foreground">
-                  {chosen && <Crown aria-hidden className="h-3.5 w-3.5 shrink-0 text-[#ff6b35]" />}
-                  {chosen ? (locked ? "Comes with Legendary" : "Legendary outfit") : `${fitting.length} to look through`}
+                  {chosen && locked && <Crown aria-hidden className="h-3.5 w-3.5 shrink-0 text-[#ff6b35]" />}
+                  {chosen ? (locked ? "Comes with Legendary" : "Your pick") : `${fitting.length} to look through`}
                 </span>
               )}
             </span>
@@ -178,7 +157,7 @@ export function OutfitPicker({ step, who, outfits, kind, value, onChange, locked
           )}
           <div id="ai-picture-outfit-choices" hidden={!open} className="space-y-4">
             {open && (
-              <div role="radiogroup" aria-labelledby={apart ? undefined : "ai-picture-outfit-heading"} aria-label={apart ? "Legendary outfits" : undefined} onKeyDown={rovingKeys} className="space-y-4">
+              <div role="radiogroup" aria-labelledby={apart ? undefined : "ai-picture-outfit-heading"} aria-label={apart ? itsButton : undefined} onKeyDown={rovingKeys} className="space-y-4">
                 {!apart && defaultChoice}
                 {groups.map((title) => (
                   <OutfitRow

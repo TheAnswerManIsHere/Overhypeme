@@ -11,7 +11,7 @@ The steps, in order:
 
 - **Who are we Overhyping?**: **Me** or **Someone Else**, and a clear photo of their face, at least 512 pixels on its shorter side. **My photos** shows only photos we can use: one clear face or pet, at least that size. The rest stay in your library, and you can still put a fact's words on them yourself.
 - **Fact Visualizations**: how the fact is pictured. Every way we have for the fact is there to pick from.
-- **Stylize it**: a realistic photo look or a drawn style. The drawn styles come with Legendary. Your free AI Image, the one your free Hy pays for, can use any of them.
+- **Stylize it**: tap a picture to pick a realistic photo look or a drawn style. The drawn styles come with Legendary. Your free AI Image, the one your free Hy pays for, can use any of them: each says **Free this time**.
 - **Pick an outfit**: put your star in one of our costumes, for people or for pets. See [How do I wear an outfit?](#how-do-i-wear-an-outfit)
 - **Layout**: **Horizontal**, **Square** or **Vertical**. The AI draws your picture in that shape, your Overhype keeps it, and an example of each is shown.
 - **Watermark**: whether the AI Image carries the Overhype.me watermark.
@@ -27,7 +27,9 @@ If you leave before you add the words, your AI Image waits in your Library. Open
 
 At **Pick an outfit**, tap **Show outfits** to see them all, then tap the one you want. We show the outfits that fit your photo: people's outfits for a person, pets' outfits for a pet. It starts on **Whatever the scene calls for**, which leaves the clothes to the fact. An outfit doesn't change the price.
 
-Outfits come with Legendary. The AI Image your free Hy pays for can wear any of them too. Without Legendary, the outfits have their own button, **Legendary outfits**, under the default choice. You can look through them all, and once your free Hy is used, tapping one shows you how to get it.
+Outfits come with Legendary. The AI Image your free Hy pays for can wear any of them too. Without Legendary, the outfits have their own button under the default choice: **Outfits**, marked **Free this time**, while you have your free Hy, and **Legendary outfits** after that. You can look through them all, and once your free Hy is used, tapping one shows you how to get it.
+
+The Overhype your free Hy made shows you, under **Share**, some of the looks and outfits you haven't tried. Only you see them.
 
 ## Can I Overhype a friend or my pet?
 

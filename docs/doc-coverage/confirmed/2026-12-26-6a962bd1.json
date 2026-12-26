@@ -1,0 +1,48 @@
+{
+  "sections": {
+    "help/ai-images.md#How do I make an Overhype?": {
+      "text": "4b7428dc1de32a6bd215b572e6a8a358d30b8742123cebab4c3996a75807a2d3",
+      "sources": {
+        "artifacts/overhype-me/src/components/ai-picture/StylePicker.tsx": "0d411b00b169ba9ccf5d7e360610fcdc1f61e27a10a7c5e996628addefbab197"
+      }
+    },
+    "help/ai-images.md#How do I wear an outfit?": {
+      "text": "7b829bb3eb4befdb1a23d16eeb0de3c223bb4d933222ba3a4776caadda53a3b5",
+      "sources": {
+        "artifacts/overhype-me/src/components/ai-picture/outfits/OutfitPicker.tsx": "6910a0844fa5456f607f7b6e53aab2bfefaf1bf69f20a776345e2d6771188f04"
+      }
+    },
+    "help/ai-images.md#What can I do on an AI Image's page?": {
+      "sources": {
+        "artifacts/overhype-me/src/components/itemPage/ItemActionsPanel.tsx": "923c51ac4cdc72a69f3bfcf264d4f514e3bc0610c21207c38027ac90553833a5"
+      }
+    },
+    "help/making-overhypes.md#What can I do on an Overhype's page?": {
+      "text": "999d5f735875c886bf376232ace5df3a00afc95a1407f63755200f84cb9f7824",
+      "sources": {
+        "artifacts/overhype-me/src/components/itemPage/ItemActionsPanel.tsx": "923c51ac4cdc72a69f3bfcf264d4f514e3bc0610c21207c38027ac90553833a5",
+        "artifacts/overhype-me/src/pages/OverhypePage.tsx": "3282628e14df7071473fd3828b178676b412733d20c821226bb20cc08e62c6e8"
+      }
+    },
+    "help/making-overhypes.md#Who can see my Overhype?": {
+      "sources": {
+        "artifacts/api-server/src/routes/overhypes.ts#GET /overhypes/:slug": "f7bf47d9558a284fa6f92551ca9b066e65e09b2cdae387c7755ebccc0a18f373"
+      }
+    },
+    "help/making-overhypes.md#_intro": {
+      "sources": {
+        "artifacts/overhype-me/src/pages/OverhypePage.tsx": "3282628e14df7071473fd3828b178676b412733d20c821226bb20cc08e62c6e8"
+      }
+    },
+    "manual/7-public-site-and-sharing.md#Boundaries & known limitations": {
+      "sources": {
+        "artifacts/overhype-me/src/pages/OverhypePage.tsx#OverhypePage": "eaa1800e2cc46b0152953d57f1e9e7a7e38f3211fa812ed70e1148fc237c60f3"
+      }
+    },
+    "manual/7-public-site-and-sharing.md#How it works > Sharing an Overhype makes a rich preview everywhere else": {
+      "sources": {
+        "artifacts/overhype-me/src/pages/OverhypePage.tsx#OverhypePage": "eaa1800e2cc46b0152953d57f1e9e7a7e38f3211fa812ed70e1148fc237c60f3"
+      }
+    }
+  }
+}

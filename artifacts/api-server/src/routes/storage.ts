@@ -21,6 +21,7 @@ import { memberRefusal } from "../lib/memberRefusal";
 import { parseSizeParam } from "../lib/pictureCopies/sizes";
 import { copySourceOf } from "../lib/pictureCopies/paths";
 import { answerConditional, chooseRepresentation } from "../lib/pictureCopies/serve";
+import { isLookSample, lookSampleTile } from "../lib/lookSampleTile";
 
 export { getUploadImageMetadata } from "../lib/userImageUpload";
 export type { UploadImageMetadata } from "../lib/userImageUpload";
@@ -242,6 +243,16 @@ router.get("/storage/objects/*path", async (req: AuthenticatedRequest, res: Resp
       objectFile,
       requestedPermission: ObjectPermission.READ,
     });
+
+    // A look's small picture (Issue #2429): made from its public sample here, and the same for good. Failing is an error, never the sample itself.
+    if (sized.size === "tile" && isPublic && isLookSample(objectPath)) {
+      const tile = await lookSampleTile(objectPath);
+      setPublicCache(res, CACHE.STATIC_IMMUTABLE);
+      setPublicCors(res);
+      if (answerConditional(req, res, { kind: "source", etag: `"${tile.sha256}"` })) return;
+      res.type(tile.mime).send(tile.bytes);
+      return;
+    }
 
     // The source's decision above ran unchanged; only now is the representation chosen. A ready copy gets
     // the cache decision the source gets; a fallback (the source, while an applicable copy is not ready or

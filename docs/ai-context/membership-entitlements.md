@@ -809,6 +809,15 @@ other, save that a paid membership invoice will grant credits (increment 5).
   admission (`mayWearOutfits`) and is not part of the request's fingerprint,
   so a resend after membership ends returns the same picture. The outfits are
   a list in code (`memberPictures/outfits.ts`), shown to everyone.
+- **The free Hy's taste, offered again** (Issue #2429;
+  `docs/plans/PLAN_FREE_TASTE.md`). `GET /overhypes/:slug` carries
+  `freeTaste: { looks, outfits }` for the maker alone, when they lack
+  Legendary and their free Hy paid for its AI Image: the members-only looks
+  and one outfit of each type they have not used in any AI Image they were
+  given, deleted ones included. The Hy is read from the spend's own lot
+  (`lotIsFree`), never `fundingOfPicture`, whose "unpaid" also holds admin and
+  redo Hy. It grants nothing, and a missing link or an error is no offer
+  (`artifacts/api-server/src/lib/memberPictures/freeTaste.ts`).
 - **A broken picture** (section D) is not the redo: one that never arrived is
   returned automatically; one that arrived unusable reaches support through
   "Something wrong with this picture?", which opens the contact form with the

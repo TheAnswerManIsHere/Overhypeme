@@ -65,7 +65,8 @@ export function ItemPageFrame({ prefix, picture, belowPicture, fact, byline, rea
  * unless that would make it taller than the window less the page's chrome,
  * in which case as tall as that. The box hugs the picture, so its corners and
  * shadow are the picture's. Before the picture has loaded its proportions are
- * unknown, so it is only kept within its column.
+ * unknown, so it is only kept within its column. It is never made less tall
+ * than --item-floor, which a short window lowers for the row under Share.
  */
 function ItemPicture({ prefix, src, alt, overlay, onOpen, openLabel }: { prefix: string; src: string; alt: string; overlay?: ReactNode; onOpen?: () => void; openLabel?: string }) {
   const [ratio, setRatio] = useState<number | null>(null);
@@ -86,7 +87,7 @@ function ItemPicture({ prefix, src, alt, overlay, onOpen, openLabel }: { prefix:
   return (
     <div
       className="relative max-w-full"
-      style={ratio ? { width: `min(100%, calc(max(16rem, 100svh - var(--item-chrome)) * ${ratio}))` } : undefined}
+      style={ratio ? { width: `min(100%, calc(max(var(--item-floor, 16rem), 100svh - var(--item-chrome)) * ${ratio}))` } : undefined}
     >
       {onOpen ? (
         <button type="button" onClick={onOpen} aria-label={openLabel ?? "See it full screen"} className="block w-full cursor-zoom-in rounded-lg" data-testid={`${prefix}-image-open`}>
