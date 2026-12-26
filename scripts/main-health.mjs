@@ -8,8 +8,9 @@
 // - `The next release waits`: a suite failed in a complete run. It holds the
 //   next release and nothing else, and is assigned to nobody.
 //
-// Each closes when what it reports passes on the newest commit. This reports;
-// it fixes and blocks nothing.
+// The first closes when `Build` passes on the newest commit; the second when a
+// complete run passes, unless a newer one has failed. This reports; it fixes
+// and blocks nothing.
 import { execFileSync } from "node:child_process";
 import { pathToFileURL } from "node:url";
 
@@ -27,7 +28,7 @@ export const ISSUES = {
     label: "release-red",
     title: "The next release waits: a complete run failed",
     notify: false,
-    says: "This holds the next release and no merge. It closes when a complete run passes on the newest commit on `main`.",
+    says: "This holds the next release and no merge. It closes when a later complete run on `main` passes. A release still needs one green on its own commit.",
   },
 };
 
@@ -54,27 +55,37 @@ export function verdicts(needs) {
 }
 
 /**
- * What to do. `openIssue` is the open issue's number or null; `isTip` is
- * whether this run's commit is still the newest on `main`. A green run of an
- * older commit closes nothing: runs finish out of order, and a newer commit's
- * red run may have opened the issue.
+ * What to do. `openIssue` is the open issue's number or null; `current` is
+ * whether this run is still the latest word (`isCurrent`).
  */
-export function decide({ state }, openIssue, isTip) {
+export function decide({ state }, openIssue, current) {
   if (state === "red") return openIssue ? "comment" : "open";
-  if (state === "green" && openIssue && isTip) return "close";
+  if (state === "green" && openIssue && current) return "close";
   return "none";
+}
+
+/**
+ * Whether a green run may close its issue. Runs finish out of order, so an
+ * older one must not close what a newer one opened. For `Build` that is the
+ * newest commit. A complete run takes 25 minutes and `main` moves in most of
+ * them, so for the suites it is that no newer complete run has failed.
+ */
+export function isCurrent(kind, { isTip, runNumber, failedRuns }) {
+  return kind === "build" ? isTip : failedRuns.every((n) => n < runNumber);
 }
 
 function gh(args, input) {
   return execFileSync("gh", ["api", ...args], { encoding: "utf8", input, stdio: ["pipe", "pipe", "inherit"] });
 }
 
-function report(kind, v, { REPO, OWNER, SHA, RUN_URL, COMMIT_TITLE = "", EVENT = "" }) {
+function report(kind, v, { REPO, OWNER, SHA, RUN_URL, RUN_NUMBER, COMMIT_TITLE = "", EVENT = "" }) {
   const { label, title, notify, says } = ISSUES[kind];
   const open = JSON.parse(gh([`repos/${REPO}/issues?state=open&labels=${label}&per_page=1`]));
   const openIssue = open[0]?.number ?? null;
   const isTip = gh([`repos/${REPO}/commits/main`, "--jq", ".sha"]).trim() === SHA;
-  const action = decide(v, openIssue, isTip);
+  const completeRuns = (status) => FULL_RUNS.flatMap((e) => JSON.parse(gh([`repos/${REPO}/actions/workflows/build.yml/runs?branch=main&event=${e}&status=${status}&per_page=1`])).workflow_runs);
+  const failedRuns = kind === "suites" && v.state === "green" ? completeRuns("failure").map((r) => r.run_number) : [];
+  const action = decide(v, openIssue, isCurrent(kind, { isTip, runNumber: Number(RUN_NUMBER), failedRuns }));
   const short = SHA.slice(0, 7);
   const commit = COMMIT_TITLE.split("\n")[0];
   console.log(`${kind} at ${short}: ${v.state}${v.failed.length ? ` (${v.failed.join(", ")})` : ""}; action: ${action}`);
@@ -84,8 +95,7 @@ function report(kind, v, { REPO, OWNER, SHA, RUN_URL, COMMIT_TITLE = "", EVENT =
   // the last complete run that passed.
   let since = "";
   if (kind === "suites" && v.state === "red" && FULL_RUNS.includes(EVENT)) {
-    const runs = FULL_RUNS.flatMap((e) => JSON.parse(gh([`repos/${REPO}/actions/workflows/build.yml/runs?branch=main&event=${e}&status=success&per_page=1`])).workflow_runs);
-    const last = runs.sort((a, b) => b.run_number - a.run_number)[0];
+    const last = completeRuns("success").sort((a, b) => b.run_number - a.run_number)[0];
     if (last && last.head_sha !== SHA) since = `\nMerged since the last complete run that passed: https://github.com/${REPO}/compare/${last.head_sha.slice(0, 10)}...${SHA.slice(0, 10)}`;
   }
   const at = `${short}${commit ? ` (${commit})` : ""}`;

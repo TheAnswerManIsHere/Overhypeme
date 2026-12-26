@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { verdicts, decide, ISSUES } from "../main-health.mjs";
+import { verdicts, decide, isCurrent, ISSUES } from "../main-health.mjs";
 
 const needs = (r) => ({
   build: { result: r.build ?? "success" },
@@ -40,9 +40,17 @@ test("red opens the issue once and comments after that", () => {
   assert.equal(decide({ state: "red" }, null, false), "open");
 });
 
-test("only a green run of the newest commit closes the issue", () => {
+test("only a green run that is still current closes the issue", () => {
   assert.equal(decide({ state: "green" }, 12, true), "close");
   assert.equal(decide({ state: "green" }, 12, false), "none");
   assert.equal(decide({ state: "green" }, null, true), "none");
   assert.equal(decide({ state: "unknown" }, 12, true), "none");
+});
+
+test("a complete run closes its issue though main has moved, unless a newer one failed", () => {
+  // Run 51885000520 passed every suite on 2026-12-26, two merges behind by the
+  // time it ended, and left the issue open.
+  assert.equal(isCurrent("suites", { isTip: false, runNumber: 20, failedRuns: [18, 19] }), true);
+  assert.equal(isCurrent("suites", { isTip: true, runNumber: 20, failedRuns: [21] }), false);
+  assert.equal(isCurrent("build", { isTip: false, runNumber: 20, failedRuns: [] }), false);
 });

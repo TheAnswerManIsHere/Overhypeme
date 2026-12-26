@@ -1275,5 +1275,6 @@ jobs:
           SHA: ${{ github.sha }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
           COMMIT_TITLE: ${{ github.event.head_commit.message }}
+          RUN_NUMBER: ${{ github.run_number }}
           EVENT: ${{ github.event_name }}
         run: node scripts/main-health.mjs
