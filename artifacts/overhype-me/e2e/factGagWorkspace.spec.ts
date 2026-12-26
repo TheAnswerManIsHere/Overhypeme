@@ -8,6 +8,7 @@
  * Every answer comes from a pretend server (`helpers/workspaceStubs.ts`), so
  * nothing here can draw a picture or buy a clip.
  */
+import { readFileSync } from "node:fs";
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { boxOf } from "./helpers/box";
 import { FACT, REVIEW, stubWorkspace } from "./helpers/workspaceStubs";
@@ -221,6 +222,60 @@ test("a video gag's whole loop: saved for every browser, a lost reply found and 
   await video.getByTestId("reel-clash").getByRole("button", { name: "Use the other window's" }).click();
   await expect(video.getByTestId("reel-turned-up-words")).toHaveValue("typed in the other window");
 });
+
+for (const size of [SIZES[0]!, SIZES[2]!, SIZES[3]!]) {
+  test(`${size.name}: the announcer and the captions: words marked, read once, paced and placed for free, and all of it saved`, async ({ page }) => {
+    await page.setViewportSize(size);
+    const server = await stubWorkspace(page, { text: "When {NAME} {does|do} pushups, {SUBJ} {doesn't|don't} push {REFL} up, {SUBJ} {pushes|push} the Earth down.", ...realReel() });
+    await page.goto(FROM[1]!.at("v31"));
+    const video = card(page, "v31");
+    await video.getByTestId("reel-choose").click();
+    await video.getByTestId("reel-to-finish").click();
+    const word = (w: string) => video.getByTestId("reel-word").filter({ hasText: w });
+    for (const w of ["up,", "down."]) {
+      await word(w).click();
+      await video.getByTestId("mark-stress").click();
+      await video.getByTestId("mark-orange").click();
+    }
+    await word("up,").click();
+    await video.getByRole("button", { name: "Long wait" }).click();
+    await video.getByTestId("reel-read-aloud").click();
+    await expect(video.getByTestId("reel-phrase")).toHaveCount(5);
+    expect(server.calls.readings, "one press, one reading").toHaveLength(1);
+    await expect.poll(() => server.videos[0]!.finish?.readingId).toBe(70);
+
+    if (process.env["SHOTS"]) await page.screenshot({ path: `${process.env["SHOTS"]}/words-${size.name.replace(/ /g, "-")}.png` });
+
+    // The last word waits a little longer, for nothing.
+    const last = video.getByTestId("reel-phrase").last();
+    const before = await last.textContent();
+    await last.getByRole("button", { name: "Wait before, more" }).click();
+    expect(await last.textContent()).not.toBe(before);
+    await video.getByRole("slider", { name: "Place in the clip" }).fill("11");
+    const caption = video.getByTestId("reel-caption");
+    await expect(caption).toHaveText("down");
+    await expect(caption.locator("span span")).toHaveCSS("color", "rgb(255, 102, 0)");
+    const high = (await boxOf(caption)).y;
+    const position = video.getByRole("slider", { name: "Position", exact: true });
+    await position.focus();
+    for (let i = 0; i < 10; i++) await page.keyboard.press("ArrowLeft");
+    expect((await boxOf(caption)).y).toBeLessThan(high);
+    await video.getByTestId("advanced-options-trigger").click();
+    await video.getByRole("button", { name: "Text color #facc15" }).click();
+    await expect(caption).toHaveCSS("color", "rgb(250, 204, 21)");
+    await expect.poll(() => server.videos[0]!.finish?.captions).toMatchObject({ y: 64, color: "#facc15" });
+    expect(server.calls.readings, "pace and captions pay for nothing").toHaveLength(1);
+    if (process.env["SHOTS"]) await page.screenshot({ path: `${process.env["SHOTS"]}/finish-${size.name.replace(/ /g, "-")}.png` });
+    await video.getByTestId("captions-on").click();
+    await expect(caption).toHaveCount(0);
+  });
+}
+
+/** A real clip and reading to look at, when the shots are for a person; else the stub's own. */
+function realReel(): { clip?: Buffer; voice?: { sound: Buffer; words: Array<[number, number]> } } {
+  const dir = process.env["REEL_ASSETS"];
+  return dir ? { clip: readFileSync(`${dir}/clip.mp4`), voice: { sound: readFileSync(`${dir}/voice.mp3`), words: JSON.parse(readFileSync(`${dir}/words.json`, "utf8")) } } : {};
+}
 
 test("the published site has the picture gags in this screen, and nothing about video", async ({ page }) => {
   await stubWorkspace(page, { devSite: false });

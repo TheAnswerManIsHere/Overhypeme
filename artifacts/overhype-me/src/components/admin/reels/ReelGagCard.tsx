@@ -12,6 +12,8 @@ import { GagSteps, nextStep, type GagStep } from "../workspace/Steps";
 import { VersionStrip, type Version } from "../workspace/Versions";
 import { DIRECTION_PARTS, DirectionEditor } from "./DirectionEditor";
 import { Choices } from "./fields";
+import { ReelFinish } from "./ReelFinish";
+import { useReelFinish } from "./useReelFinish";
 import { ReelRequestError, askAi, messageOf, newKey, reelsApi } from "./api";
 import { sameParts, sameWords, useDirection, type Words } from "./useDirection";
 
@@ -25,8 +27,8 @@ const when = (iso: string) => new Date(iso).toLocaleString(undefined, { month: "
 const clip = (t: ReelTakeView) => `/api/admin/reels/takes/${t.id}/video`;
 const amber = "text-amber-700 dark:text-amber-400";
 
-export function ReelGagCard({ active, factId, gag, number, outfits, readOnly, next, takeOver, onGag, onItem, onRemove }: {
-  active: boolean; factId: number; gag: ReelGagView; number: number; outfits: ReelOutfitOption[]; readOnly: boolean; next?: ReactNode;
+export function ReelGagCard({ active, factId, template, gag, number, outfits, readOnly, next, takeOver, onGag, onItem, onRemove }: {
+  active: boolean; factId: number; template: string; gag: ReelGagView; number: number; outfits: ReelOutfitOption[]; readOnly: boolean; next?: ReactNode;
   /** The first video gag is offered what this browser kept from the old Reels page. */
   takeOver: boolean;
   onGag: (g: ReelGagView) => void; onItem: (id: number, item: Pick<GagItem, "words" | "state" | "tone">) => void; onRemove: () => void;
@@ -180,18 +182,27 @@ export function ReelGagCard({ active, factId, gag, number, outfits, readOnly, ne
     };
   }), [takes, gag.chosenTakeId, outfits]);
 
+  // ─── The announcer and the captions, over the chosen clip ──────────────────
+  const [finishing, setFinishing] = useState(false);
+  const example = takes?.find((t) => t.id === gag.chosenTakeId && t.hasVideo) ?? null;
+  const finish = useReelFinish(gag, template, example?.star ?? star, finishing, onGag);
+  const onFinish = finishing && example !== null;
+  const back = () => setFinishing(false);
   const steps: GagStep[] = [
-    { key: "write", label: "Write the gag", done: !empty },
-    { key: "render", label: "Test renders", done: takes?.some((t) => t.hasVideo) ?? false },
-    { key: "pick", label: "Pick the example", done: gag.chosenTakeId != null },
+    { key: "write", label: "Write the gag", done: !empty, onGo: back },
+    { key: "render", label: "Test renders", done: takes?.some((t) => t.hasVideo) ?? false, onGo: back },
+    { key: "pick", label: "Pick the example", done: gag.chosenTakeId != null, onGo: back },
+    { key: "finish", label: "Announcer and captions", done: gag.finish?.readingId != null, locked: example ? null : "Choose a take first.", onGo: () => setFinishing(true) },
   ];
+  const makeStep = nextStep(steps.slice(0, 3))?.key ?? "pick";
   const price = `$${reelPriceUsd(direction.seconds).toFixed(2)}`;
   const jump = (part: string) => words.current?.querySelector(`[data-part="${part}"]`)?.scrollIntoView({ block: "start" });
   const partName = (p: ReelPart | "draft") => (p === "draft" ? "The draft" : "The new suggestion");
 
+  if (onFinish) return <ReelFinish active={active} steps={<GagSteps steps={steps} here="finish" />} next={next} take={example} src={clip(example)} finish={finish} readOnly={readOnly} />;
   return (
     <GagFrame
-      active={active} steps={<GagSteps steps={steps} here={nextStep(steps)?.key ?? "pick"} />} next={next} data-testid="reel-gag" data-reel-gag={gag.id} data-shortcut-scope="gag" data-shortcut-owns="s d e"
+      active={active} steps={<GagSteps steps={steps} here={makeStep} />} next={next} data-testid="reel-gag" data-reel-gag={gag.id} data-shortcut-scope="gag" data-shortcut-owns="s d e"
       words={
         <div ref={words} className="space-y-4">
           <Scroller axis="x" frame="sticky top-0 z-10 -mx-3 -mt-3 border-b border-border bg-background lg:-mx-5" className="flex gap-1 px-3 py-1.5 lg:px-5" role="group" aria-label="Go to a part" data-testid="reel-jump">
@@ -305,6 +316,7 @@ export function ReelGagCard({ active, factId, gag, number, outfits, readOnly, ne
               <Check aria-hidden className="h-4 w-4" /> {chosen ? "Chosen" : <>Choose<span className="max-sm:hidden"> take {numberOf(take)}</span></>}
             </BarButton>
           )}
+          {chosen && take?.hasVideo && <BarButton onClick={() => setFinishing(true)} data-testid="reel-to-finish">Next: announcer and captions</BarButton>}
         </>
       }
     />

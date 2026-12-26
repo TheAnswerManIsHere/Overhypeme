@@ -6,8 +6,9 @@
  * would be paid for is only counted here (`calls`).
  */
 import type { Page } from "@playwright/test";
-import { EMPTY_VISUAL_STRATEGY_OVERRIDE, type FactGagsView, type GagExampleKind, type GagView, type RenderHistoryEntry, type RenderScenarioCard } from "@workspace/api-zod";
+import { EMPTY_VISUAL_STRATEGY_OVERRIDE, resolveIdentityForms, type FactGagsView, type GagExampleKind, type GagView, type RenderHistoryEntry, type RenderScenarioCard } from "@workspace/api-zod";
 import { emptyReelDirection, type ReelDirection, type ReelGagView, type ReelTakeView } from "@workspace/api-zod/reelDirection";
+import { reelLineWords, reelScript, type ReelMark, type ReelReadingView } from "@workspace/api-zod/reelVoice";
 import { adminFactRow, factSheetOf } from "./adminStubs";
 
 export const FACT = 4101;
@@ -35,8 +36,17 @@ const card = (key: GagExampleKind, attemptId: number, over: Partial<RenderScenar
   key: "i2i_male_default", label: key, purpose: "", referenceIdentityType: null, required: key === "male", status: "done", stale: false, latestAttemptId: attemptId, imageUrl: `/api/pretend/picture/${attemptId}`, message: null, ...over,
 });
 
+/** A plain hum, `seconds` long, as a sound file. */
+function hum(seconds: number): Buffer {
+  const rate = 8000, n = rate * seconds, b = Buffer.alloc(44 + n * 2);
+  b.write("RIFF", 0); b.writeUInt32LE(36 + n * 2, 4); b.write("WAVEfmt ", 8); b.writeUInt32LE(16, 16); b.writeUInt16LE(1, 20); b.writeUInt16LE(1, 22);
+  b.writeUInt32LE(rate, 24); b.writeUInt32LE(rate * 2, 28); b.writeUInt16LE(2, 32); b.writeUInt16LE(16, 34); b.write("data", 36); b.writeUInt32LE(n * 2, 40);
+  for (let i = 0; i < n; i++) b.writeInt16LE(Math.round(9000 * Math.sin((2 * Math.PI * 120 * i) / rate)), 44 + i * 2);
+  return b;
+}
+
 export interface WorkspaceStub {
-  calls: { renders: Array<{ gagId: number; kinds: string[] }>; approvals: number[]; saves: unknown[]; takes: Array<{ key: string; gagId: number; direction: ReelDirection }>; rejects: unknown[]; approved: unknown[]; asks: unknown[]; ovals: number[] };
+  calls: { renders: Array<{ gagId: number; kinds: string[] }>; approvals: number[]; saves: unknown[]; takes: Array<{ key: string; gagId: number; direction: ReelDirection }>; rejects: unknown[]; approved: unknown[]; asks: unknown[]; ovals: number[]; readings: ReelMark[][] };
   videos: ReelGagView[];
   takes: ReelTakeView[];
   /** The next POST of a take reaches the server and its reply is lost. */
@@ -44,9 +54,10 @@ export interface WorkspaceStub {
   finishTakes: () => void;
 }
 
-export async function stubWorkspace(page: Page, opts: { text?: string; devSite?: boolean; clip?: Buffer; picture?: Buffer; gags?: number; videos?: number } = {}): Promise<WorkspaceStub> {
+export async function stubWorkspace(page: Page, opts: { text?: string; devSite?: boolean; clip?: Buffer; voice?: { sound: Buffer; words: Array<[from: number, to: number]> }; picture?: Buffer; gags?: number; videos?: number } = {}): Promise<WorkspaceStub> {
   const { text = "{NAME} doesn't do pushups. {SUBJ} {pushes|push} the Earth down.", devSite = true } = opts;
-  const calls: WorkspaceStub["calls"] = { renders: [], approvals: [], saves: [], takes: [], rejects: [], approved: [], asks: [], ovals: [] };
+  const calls: WorkspaceStub["calls"] = { renders: [], approvals: [], saves: [], takes: [], rejects: [], approved: [], asks: [], ovals: [], readings: [] };
+  const readings: ReelReadingView[] = [];
   const ovals = new Map<number, unknown>();
   let attempt = 910;
   const gags: GagView[] = Array.from({ length: opts.gags ?? 3 }, (_, i) => ({
@@ -70,7 +81,7 @@ export async function stubWorkspace(page: Page, opts: { text?: string; devSite?:
   };
 
   const videos: ReelGagView[] = [longestDirection(), shortDirection("STAR lifts a bus."), shortDirection("STAR folds a sheet.")].slice(0, opts.videos ?? 3)
-    .map((direction, i) => ({ id: 31 + i, star: "male", direction, version: 1, chosenTakeId: null, removed: false, takes: i ? 0 : 2, latest: i ? null : "done" }));
+    .map((direction, i) => ({ id: 31 + i, star: "male", direction, version: 1, chosenTakeId: null, finish: null, removed: false, takes: i ? 0 : 2, latest: i ? null : "done" }));
   const take = (id: number, gagId: number, direction: ReelDirection, over: Partial<ReelTakeView> = {}): ReelTakeView =>
     ({ id, gagId, star: "male", direction, prompt: "One continuous take.", seconds: direction.seconds, priceUsd: 0.48, status: "done", error: null, hasVideo: true, createdAt: AT, ...over });
   const takes: ReelTakeView[] = videos.length ? [take(52, 31, videos[0]!.direction), take(51, 31, { ...videos[0]!.direction, turnedUp: "Nothing is bigger than life." })] : [];
@@ -151,10 +162,10 @@ export async function stubWorkspace(page: Page, opts: { text?: string; devSite?:
       if (!devSite) return json({ error: "Not found" }, 404);
       if (p === "/admin/reels/options") return json({ outfits: [] });
       if (p === "/admin/reels/place") return json({ path: `/admin/facts?focus=${FACT}&tab=gags` });
-      if (p === "/admin/reels/gags" && method === "GET") return json({ gags: videos });
+      if (p === "/admin/reels/gags" && method === "GET") return json({ gags: videos, template: text });
       if (p === "/admin/reels/gags") {
         if (videos.filter((v) => !v.removed).length >= 3) return json({ error: "A fact can have 3 video gags. Remove one first." }, 400);
-        const made: ReelGagView = { id: 31 + videos.length, star: "male", direction: emptyReelDirection(), version: 1, chosenTakeId: null, removed: false, takes: 0, latest: null };
+        const made: ReelGagView = { id: 31 + videos.length, star: "male", direction: emptyReelDirection(), version: 1, chosenTakeId: null, finish: null, removed: false, takes: 0, latest: null };
         videos.push(made);
         return json({ gag: made }, 201);
       }
@@ -167,6 +178,25 @@ export async function stubWorkspace(page: Page, opts: { text?: string; devSite?:
         } else Object.assign(g, b);
         return json({ gag: g });
       }
+      if ((m = /^\/admin\/reels\/gags\/(\d+)\/finish$/.exec(p))) {
+        const g = videos.find((v) => v.id === Number(m![1]))!;
+        g.finish = body()["finish"] as ReelGagView["finish"];
+        return json({ gag: g });
+      }
+      if (p === "/admin/reels/readings" && method === "GET") return json({ readings });
+      if (p === "/admin/reels/readings") {
+        const marks = body()["marks"] as ReelMark[];
+        calls.readings.push(marks);
+        const script = reelScript(reelLineWords(text, resolveIdentityForms("Alex", "he/him")), marks);
+        // Each word half a second, unless real times were given.
+        const made: ReelReadingView = {
+          id: 70 + readings.length, gagId: Number(body()["gagId"]), marks, text: script.text, status: "done", error: null, createdAt: AT,
+          words: script.spoken.map((w, i) => ({ ...w, from: opts.voice?.words[i]?.[0] ?? i * 0.5 + 0.1, to: opts.voice?.words[i]?.[1] ?? i * 0.5 + 0.45 })),
+        };
+        readings.unshift(made);
+        return json({ reading: { ...made, status: "asking" } }, 202);
+      }
+      if (p.endsWith("/audio")) return route.fulfill({ contentType: "audio/mpeg", body: opts.voice?.sound ?? hum(10) });
       if (p === "/admin/reels/takes" && method === "GET") return json({ takes: takes.filter((t) => t.gagId === Number(url.searchParams.get("gagId"))) });
       if (p === "/admin/reels/takes") {
         const b = body() as unknown as WorkspaceStub["calls"]["takes"][number];
@@ -175,7 +205,13 @@ export async function stubWorkspace(page: Page, opts: { text?: string; devSite?:
         if (lose) { lose = false; return route.abort("connectionreset"); }
         return json({ take: made }, 202);
       }
-      if (p.endsWith("/video")) return opts.clip ? route.fulfill({ contentType: "video/mp4", body: opts.clip }) : json({}, 404);
+      if (p.endsWith("/video")) {
+        if (!opts.clip) return json({}, 404);
+        // In ranges, as the real server answers: a clip without them cannot be skipped through.
+        const from = Number(/^bytes=(\d+)-/.exec(req.headers()["range"] ?? "")?.[1] ?? 0);
+        const size = opts.clip.length;
+        return route.fulfill({ status: 206, contentType: "video/mp4", headers: { "Accept-Ranges": "bytes", "Content-Range": `bytes ${from}-${size - 1}/${size}` }, body: opts.clip.subarray(from) });
+      }
       if (p === "/admin/reels/asks") { calls.asks.push(body()); return json({ state: "done", reading: { pictures: "A man in a park.", unclear: [] }, direction: shortDirection("STAR moves the moon.") }, 202); }
     }
     return json({});

@@ -13,8 +13,9 @@ import { join } from "node:path";
 import request from "supertest";
 import { and, eq, inArray, like } from "drizzle-orm";
 import { db } from "@workspace/db";
-import { asyncJobsTable, factsTable, pendingReviewsTable, reelGagsTable, reelTakesTable, usersTable } from "@workspace/db/schema";
+import { asyncJobsTable, factsTable, pendingReviewsTable, reelGagsTable, reelReadingsTable, reelTakesTable, usersTable } from "@workspace/db/schema";
 import { compileReel, type ReelDirection, type ReelGagView, type ReelTakeView } from "@workspace/api-zod/reelDirection";
+import { emptyReelFinish, withMark, type ReelReadingView } from "@workspace/api-zod/reelVoice";
 import adminReelsRouter, { byteRange } from "../routes/adminReels.js";
 import { REEL_TAKE_QUEUE, __setReelTimingForTest, runReelTake } from "../lib/reels/takes.js";
 import { FalHttpError, __setRenderFalForTest, type RenderFal } from "../lib/renderFalTransport.js";
@@ -92,6 +93,7 @@ describe("the Reels page's server", () => {
     for (const k of ENV) { if (kept[k] === undefined) delete process.env[k]; else process.env[k] = kept[k]; }
     const takes = await db.delete(reelTakesTable).where(eq(reelTakesTable.factId, factId)).returning({ id: reelTakesTable.id });
     if (takes.length) await db.delete(asyncJobsTable).where(and(eq(asyncJobsTable.queue, REEL_TAKE_QUEUE), inArray(asyncJobsTable.dedupeKey, takes.map((t) => `reel_take:${t.id}`))));
+    await db.delete(reelReadingsTable).where(eq(reelReadingsTable.gagId, gagId));
     await db.delete(reelGagsTable).where(eq(reelGagsTable.factId, factId));
     await db.delete(factsTable).where(eq(factsTable.id, factId));
     await db.delete(usersTable).where(like(usersTable.id, `${PREFIX}%`));
@@ -299,6 +301,45 @@ describe("the Reels page's server", () => {
     assert.deepEqual((await app(admin).get(`/api/admin/reels/takes?gagId=${other.id}`)).body.takes, [], "a gag shows only its own takes");
   });
 
+  it("reads the fact aloud once a press, keeps its sound and word times, and saves how it is finished", async () => {
+    const letters = (script: string) => ({ characters: [...script], character_start_times_seconds: [...script].map((_, i) => i / 10), character_end_times_seconds: [...script].map((_, i) => (i + 1) / 10) });
+    let script = "";
+    finished = () => ({ audio: { url: `data:audio/mpeg;base64,${CLIP.toString("base64")}` }, timestamps: [letters(script)] });
+    submit = async () => { script = String(sent.at(-1)!["text"]); return "voice-1"; };
+    const marks = withMark([], 2, { stress: true, pause: "long" });
+    const post = (key: string) => app(admin).post("/api/admin/reels/readings").send({ key, gagId, marks });
+    const settled = async (id: number): Promise<ReelReadingView> => {
+      for (let i = 0; i < 200; i++) {
+        const r = (await app(admin).get(`/api/admin/reels/readings?gagId=${gagId}`)).body.readings.find((x: ReelReadingView) => x.id === id);
+        if (r.status !== "asking") return r;
+        await new Promise((x) => setTimeout(x, 5));
+      }
+      throw new Error("the reading never finished");
+    };
+    const key = newKey();
+    const [a, b] = [await post(key), await post(key)];
+    assert.equal(a.body.reading.id, b.body.reading.id);
+    const done = await settled(a.body.reading.id);
+    assert.equal(sent.length, 1, "one press, one reading");
+    assert.equal(sent[0]!["voice"], "Brian");
+    assert.match(script, /Alex doesn't \[strong emphasis\] DO\. \[long pause\] Pushups\. he says/);
+    assert.equal(done.status, "done", done.error ?? "");
+    assert.deepEqual(done.words.slice(0, 3).map((w) => w.text), ["Alex", "doesn't", "do"], "the captions get the fact's own words");
+    assert.ok(done.words.every((w, i) => w.from < w.to && (i === 0 || w.from > done.words[i - 1]!.to - 1e-9)));
+    assert.deepEqual((await app(admin).get(`/api/admin/reels/readings/${done.id}/audio`)).body, CLIP);
+
+    // Times that do not fit the words are never guessed at.
+    finished = () => ({ audio: { url: `data:audio/mpeg;base64,${CLIP.toString("base64")}` }, timestamps: [letters("something else")] });
+    assert.match((await settled((await post(newKey())).body.reading.id)).error!, /did not match the fact/);
+    submit = async () => { throw new FalHttpError("no", 402, {}); };
+    assert.match((await settled((await post(newKey())).body.reading.id)).error!, /turned the request away/);
+
+    const finish = { ...emptyReelFinish(), marks, readingId: done.id, pacing: { [done.id]: { waits: [0.5, 1.2], speeds: [1, 1.1] } } };
+    assert.equal((await app(admin).put(`/api/admin/reels/gags/${gagId}/finish`).send({ finish })).status, 200);
+    assert.deepEqual((await gags()).find((g) => g.id === gagId)!.finish, finish);
+    assert.equal((await app(admin).put(`/api/admin/reels/gags/${gagId}/finish`).send({ finish: { ...finish, captions: { ...finish.captions, y: 400 } } })).status, 400);
+  });
+
   it("leads the old page's address to the fact in Facts, or to its review", async () => {
     const at = async () => { const r = await app(admin).get(`/api/admin/reels/place?factId=${factId}`); return [r.status, r.body.path]; };
     assert.deepEqual(await at(), [404, undefined]);
@@ -318,8 +359,10 @@ describe("the Reels page's server", () => {
       () => app(userId).post("/api/admin/reels/asks").send({ key: newKey(), factId, star: "male", shape: "wide", kind: "draft" }), () => app(userId).get(`/api/admin/reels/asks/${newKey()}`),
       () => app(userId).post("/api/admin/reels/takes").send({ key: newKey(), gagId, star: "male", direction: direction() }),
       () => app(userId).post(`/api/admin/reels/takes/${id}/collect`), () => app(userId).get(`/api/admin/reels/takes/${id}/video`),
+      () => app(userId).put(`/api/admin/reels/gags/${gagId}/finish`).send({ finish: emptyReelFinish() }), () => app(userId).get(`/api/admin/reels/readings?gagId=${gagId}`),
+      () => app(userId).post("/api/admin/reels/readings").send({ key: newKey(), gagId, marks: [] }), () => app(userId).get("/api/admin/reels/readings/1/audio"),
     ];
-    assert.equal(calls(admin).length, 12, "every route is asked");
+    assert.equal(calls(admin).length, 16, "every route is asked");
     for (const c of calls(member)) assert.equal((await c()).status, 403);
     process.env.REPLIT_DEPLOYMENT = "1";
     try {

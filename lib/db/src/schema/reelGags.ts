@@ -21,6 +21,8 @@ export const reelGagsTable = pgTable(
     version: integer("version").notNull().default(1),
     /** The take David picked as this gag's clip. It publishes nothing. */
     chosenTakeId: integer("chosen_take_id"),
+    /** The announcer's marks and pacing and the captions' look (`ReelFinish` in @workspace/api-zod/reelVoice; migration 0258). */
+    finish: jsonb("finish"),
     removedAt: timestamp("removed_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),

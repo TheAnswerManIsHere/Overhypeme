@@ -6,20 +6,21 @@ import { and, asc, eq, isNull, sql } from "drizzle-orm";
 import { db } from "@workspace/db";
 import { factsTable, pendingReviewsTable, reelGagsTable, reelTakesTable } from "@workspace/db/schema";
 import { REEL_GAGS_MAX, emptyReelDirection, type ReelDirection, type ReelGagView, type ReelStar, type ReelTakeStatus } from "@workspace/api-zod/reelDirection";
+import type { ReelFinish } from "@workspace/api-zod/reelVoice";
 import { approvedFact } from "../factAttention";
 import { ReelRefused } from "./takes";
 
 const columns = {
   id: reelGagsTable.id, factId: reelGagsTable.factId, star: reelGagsTable.star, direction: reelGagsTable.direction, version: reelGagsTable.version,
-  chosenTakeId: reelGagsTable.chosenTakeId, removedAt: reelGagsTable.removedAt,
+  chosenTakeId: reelGagsTable.chosenTakeId, finish: reelGagsTable.finish, removedAt: reelGagsTable.removedAt,
   takes: sql<number>`(SELECT count(*)::int FROM ${reelTakesTable} t WHERE t.gag_id = "reel_gags"."id")`,
   latest: sql<ReelTakeStatus | null>`(SELECT t.status FROM ${reelTakesTable} t WHERE t.gag_id = "reel_gags"."id" ORDER BY t.id DESC LIMIT 1)`,
 };
 type Row = Awaited<ReturnType<typeof rowsOf>>[number];
 const rowsOf = (where: ReturnType<typeof eq>) => db.select(columns).from(reelGagsTable).where(where).orderBy(asc(reelGagsTable.id));
 
-const view = ({ factId: _fact, removedAt, star, direction, ...r }: Row): ReelGagView =>
-  ({ ...r, star: star as ReelStar, direction: direction as ReelDirection, removed: removedAt != null });
+const view = ({ factId: _fact, removedAt, star, direction, finish, ...r }: Row): ReelGagView =>
+  ({ ...r, star: star as ReelStar, direction: direction as ReelDirection, finish: finish as ReelFinish | null, removed: removedAt != null });
 
 export const listGags = async (factId: number): Promise<ReelGagView[]> => (await rowsOf(eq(reelGagsTable.factId, factId))).map(view);
 
@@ -81,6 +82,12 @@ export async function chooseTake(id: number, takeId: number | null): Promise<Ree
     if (!take) throw new ReelRefused("Only a finished take of this video gag can be chosen.");
   }
   await db.update(reelGagsTable).set({ chosenTakeId: takeId }).where(eq(reelGagsTable.id, id));
+  return (await readGag(id))?.gag ?? null;
+}
+
+/** Save the announcer's marks and pacing and the captions' look. The last save wins. */
+export async function saveFinish(id: number, finish: ReelFinish): Promise<ReelGagView | null> {
+  await db.update(reelGagsTable).set({ finish }).where(eq(reelGagsTable.id, id));
   return (await readGag(id))?.gag ?? null;
 }
 

@@ -8,6 +8,8 @@ export interface ReelGags {
   /** Whether this site has video gags at all. */
   here: boolean;
   gags: ReelGagView[];
+  /** The fact as written, with its places for a name. */
+  template: string;
   removed: ReelGagView[];
   outfits: ReelOutfitOption[];
   items: GagItem[];
@@ -24,6 +26,7 @@ export interface ReelGags {
 
 export function useReelGags(factId: number): ReelGags {
   const [all, setAll] = useState<ReelGagView[] | null>(null);
+  const [template, setTemplate] = useState("");
   const [outfits, setOutfits] = useState<ReelOutfitOption[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [here, setHere] = useState(false);
@@ -35,7 +38,7 @@ export function useReelGags(factId: number): ReelGags {
   useEffect(() => {
     let live = true;
     Promise.all([reelsApi.gags(factId), reelsApi.options()]).then(([g, o]) => {
-      if (live) { setHere(true); setAll(g); setOutfits(o); }
+      if (live) { setHere(true); setAll(g.gags); setTemplate(g.template); setOutfits(o); }
     }, (err: unknown) => {
       if (!live || (err instanceof ReelRequestError && err.status === 404)) return;
       setHere(true);
@@ -66,7 +69,7 @@ export function useReelGags(factId: number): ReelGags {
 
   const gags = (all ?? []).filter((g) => !g.removed);
   return {
-    here, gags, removed: (all ?? []).filter((g) => g.removed), outfits, error, adding, add, accept, report,
+    here, gags, template, removed: (all ?? []).filter((g) => g.removed), outfits, error, adding, add, accept, report,
     canAdd: all !== null && gags.length < REEL_GAGS_MAX,
     items: gags.map((g, i) => ({ key: `v${g.id}`, title: `Video ${i + 1}`, ...(said[g.id] ?? { words: "", state: "", tone: "plain" as const }) })),
     setRemoved: async (id, removed) => { await run(reelsApi.changeGag(id, { removed })); },
