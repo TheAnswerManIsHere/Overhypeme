@@ -6,6 +6,7 @@
   ],
   "builtThrough": 1,
   "helpers": [
+    "artifacts/overhype-me/e2e/acceptance/looksKit.ts",
     "artifacts/overhype-me/e2e/acceptance/oneBuilderKit.ts",
     "artifacts/overhype-me/e2e/acceptance/purchaseKit.ts",
     "artifacts/overhype-me/e2e/acceptance/virtualOutfitsKit.ts"

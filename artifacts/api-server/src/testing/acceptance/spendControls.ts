@@ -115,6 +115,14 @@ const asLayoutAnswer = (boxes: PictureBox[]): string =>
 let photoChecks = 0;
 let looks = 0;
 
+/** The engine that draws a look is asked for a shape at about a megapixel, not for an exact size. */
+function shapeAsked(input: Record<string, unknown>): { width: number; height: number } | undefined {
+  const [w, h] = String(input["aspect_ratio"] ?? "").split(":").map(Number);
+  if (!w || !h || !("num_images" in input)) return undefined;
+  const side = Math.sqrt((1024 * 1024) / (w * h));
+  return { width: Math.round((w * side) / 16) * 16, height: Math.round((h * side) / 16) * 16 };
+}
+
 /** The members' own calls only; anything else still needs its recording. */
 export async function scriptedAnswer(kind: string, target: string, request: unknown): Promise<unknown | undefined> {
   if (kind === "fal.storage.upload") return {};
@@ -154,7 +162,7 @@ export async function scriptedAnswer(kind: string, target: string, request: unkn
     const { width, height } = await plannedEnlargement();
     return { data: { image: await picture(width, height), images: [await picture(width, height)] }, requestId: `scripted-${Date.now()}` };
   }
-  const size = input["image_size"] as { width?: number; height?: number } | undefined;
+  const size = (input["image_size"] as { width?: number; height?: number } | undefined) ?? shapeAsked(input);
   if (!size?.width || !size.height) return undefined;
   const { drawMs } = readControls();
   if (drawMs) await new Promise((r) => setTimeout(r, drawMs));

@@ -5,6 +5,7 @@
  * merged: each test maps to one plan item in .agents/acceptance/upgrade-return.json.
  */
 import { type Page } from "@playwright/test";
+import { NO_STYLE, lookIs, looksLocked } from "./looksKit";
 import { expect, obligation, test } from "./fixture";
 import { followSeededInvite } from "../helpers/seedInvite";
 import { TEST_ACCOUNT_PASSWORD, currentUser } from "../helpers/testAccounts";
@@ -104,8 +105,8 @@ test("on return the locked feature works without a reload, nothing is chosen, an
     await backAt(page, aiImagePage, "monthly");
     await expect(locked(page)).toHaveCount(0, SOON);
     // Every look is open, and none was picked.
-    await expect(page.getByTestId("ai-picture-style")).toHaveValue("");
-    await expect(page.getByTestId("ai-picture-style").locator("option", { hasText: "(Legendary)" })).toHaveCount(0, SOON);
+    await lookIs(page, NO_STYLE);
+    await looksLocked(page, 0);
     // The watermark can come off, and is still on.
     await expect(page.getByTestId("watermark-checkbox-input")).toBeEnabled();
     await expect(page.getByTestId("watermark-checkbox-input")).toBeChecked();
