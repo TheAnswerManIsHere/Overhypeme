@@ -5,9 +5,8 @@ name: Acceptance
 # job names are none of the required checks in .agents/machinery.json, and no
 # ruleset names them. It holds no credential and references no secret.
 #
-# `workflow_dispatch` fires only for a workflow file on the default branch;
-# `pull_request`, limited to the acceptance tooling's own paths, lets a change
-# to that tooling prove itself here before it merges.
+# Nightly and on request (David, 2026-12-25; decisions.md): the runbook for a
+# release reads it. It replays recordings, so it costs nothing.
 on:
   workflow_dispatch:
     inputs:
@@ -20,29 +19,11 @@ on:
         description: "Also run the four negative controls"
         type: boolean
         default: true
-  pull_request:
-    branches:
-      - main
-    paths:
-      - .github/workflows/acceptance.yml
-      - artifacts/api-server/scripts/acceptance-run.ts
-      - artifacts/api-server/src/testing/**
-      - artifacts/api-server/src/lib/aiDouble/**
-      - artifacts/api-server/fixtures/legacy/**
-      # What shapes a recorded AI request: any server or shared-library
-      # source, not a hand-picked list. A change there can change a request's
-      # fingerprint, so the recordings are proved against it before merge.
-      # The hand-picked list missed twice: PR #941 (the gag writer's effort)
-      # and the template-grammar fixes (PR #1145, #1153, #1164, #1171), which
-      # changed the cast step's rendered scene and left main red until PR #1172
-      # (Issue #1162). The run replays recordings, so it costs nothing.
-      - artifacts/api-server/src/**
-      - lib/api-zod/src/**
-      - lib/db/src/**
+  schedule:
+    - cron: "37 9 * * *"
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  group: ${{ github.workflow }}-${{ github.run_id }}
 
 permissions:
   contents: read

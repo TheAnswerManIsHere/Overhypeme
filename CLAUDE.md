@@ -114,15 +114,17 @@ advances that harvest's window. Its block goes in the maintenance report (#1933)
   isolation and the production guard: [`TESTING.md`](docs/tests/TESTING.md).
   In a cloud session its second `Stop` hook is the turn-end check trial:
   [`turn-end-check.md`](docs/ai-context/turn-end-check.md).
-- **CI** requires `Build`, `Test`, `Frontend Test` and `E2E Smoke` on every PR
-  to `main` (the last two since 2026-10-21), and the `main` ruleset also
-  requires the `Review gate` status (since 2026-11-11; `claude-core.md`,
-  *Shared judgement on a review round*). `E2E Smoke` is one job standing
-  for eighteen parallel browser-suite shards (#730; `enforced-csp` since Phase 15, increment 3f; the described screens as two since 2026-12-13; `facts-phone` alone since CI Phase 2a, #1971; `acceptance`, the locked acceptance tests the review gate reads, since the Shell, KITT #370, and the drawing show's, spending and purchase tests as seven more since 2026-12-23, #2176 and #1971, the purchase celebration's as two, #2186, the main buttons' as one, #2286, and the move to AWS's as one, #2386). The advisory `Rendering` checks are their own workflow and run once a night on `main`. A push to `main` reuses the merged PR's results, rather than running the heavy suites again, only when that PR's full green run tested exactly the tree now on `main` (`TESTING.md`). A failed required job on `main` opens the `main is red` issue (the `Main health` job; `TESTING.md`), which is read before any merge. The workflow runs
-  on `pull_request: [opened, synchronize, reopened]` with
-  `cancel-in-progress`; editing a PR's title or body restarts none of it (since
-  Issue #1971): an edit re-runs only the `PR body (UAT format)` check, whose
-  red holds a merge at close-out, and a retarget starts no run.
+- **CI runs the bare minimum before a merge** (David, 2026-12-25): `Build`, and
+  `Test` when `lib/db/` changes. Every suite, the locked acceptance tests
+  included, runs on `main` nightly and on request, and **a release needs them
+  all green on its exact commit** (`deploy-and-rollback.md`, step 4). An open `main
+  is red` issue (`Build` failed) is fixed before anything merges; an open
+  `release-red` one holds the next release and no merge. What runs when is `TESTING.md`, *CI gate*. The ruleset on
+  `main` requires `Build`, `Test`, `Frontend Test`, `E2E Smoke` (skipped, they
+  report success) and `Review gate`. The workflow runs on `pull_request:
+  [opened, synchronize, reopened]` with `cancel-in-progress`; editing a PR's
+  title or body re-runs only the `PR body (UAT format)` check, whose red holds a
+  merge at close-out, and a retarget starts no run.
 - **`.mcp.json`** declares Firecrawl; the key policy is the core's.
 - **fal.ai is a claude.ai connector** (`mcp__Fal_ai__*`, OAuth, so not in
   `.mcp.json`): on any AI image or video work, its catalogue, schemas and

@@ -13,6 +13,15 @@
 
 ---
 
+### 2026-12-25 · Development gets the bare minimum of checks; every suite runs before a release (Issue #1971)
+
+- **Decision:** a pull request runs `Build`, and `Test` when `lib/db/` changes. A push to `main` runs `Build`. Every other suite, the locked acceptance tests included, runs on `main` nightly and on request, and nothing is released without all of them green on its exact commit. A failure found there holds the next release, never a merge.
+- **Why:** David: *"I can't believe that it's worth it for us to spend 20 minutes on CI checks to implement something like adding a button."* Then, to a proposal to pick tests by feature: *"there's no point in running checks in development that we can run prior to pushing to production ONCE?! … It doesn't matter if we KILL development entirely with a PR. We'll fix it."* And: *"Know what the real risks are and mitigate them."* Those are a bad release (the complete run), data nobody can recreate (`Test` on `lib/db/`), and code that stops every session (`Build`).
+- **Measured, 2026-12-21 to 12-25:** 208 merged pull requests, 73 of the 129 product ones under 100 changed lines, all through the same 20 minutes; on all 86 compared, CI ended after the code review, by a median 15 minutes.
+- **Accepted:** the dev site can break, and a break may be found up to a day later among that day's merges.
+- **Supersedes:** "every test still runs before a merge" and the reuse of a pull request's results on `main` (Q5, 2026-12-17), and `Lock drift: disjoint` (Q5, 2026-12-23).
+- **Revisit:** before Seed, when `main` or staging matters to someone else.
+
 ### 2026-12-25 · The builder starts with who, and the free photo is offered only at the end (Issues #2295, #2384)
 
 - **Decision:** "Overhype me" always means an AI Image. The form has no **How it works** and no choice of picture source: after the pinned fact it starts with **Who are we Overhyping?**. An Overhype on a photo, free, is offered only at **Make it**, only to a member with no Hy or one AI cannot draw for, below and quieter than the offer to buy, and it takes their choices along. An unfinished one is offered to continue whatever the balance.

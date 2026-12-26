@@ -46,10 +46,16 @@ The sequence:
    whose data step reads what the same release drops, in that migration or a
    later one, always carries one
    ([`migrations-and-backfills.md`, *How a database receives a change*](./migrations-and-backfills.md#how-a-database-receives-a-change)).
-4. **Read the `Build` run on `main` for the exact commit the clean Repl holds.**
-   Every job in it is green, or it reused a merged pull request's full green run
-   of the same tree and names that run. A run still going is waited for. Without
-   a complete green one, no publish is recommended.
+4. **Run every suite once, on the exact commit the clean Repl holds.** Pull
+   requests do not run them, so this is where a release is tested. Start
+   `Build`, `Acceptance` and `Rendering` on `main` by hand (`workflow_dispatch`,
+   `Acceptance` with its defaults; a session does it, about 20 minutes), or read
+   the nightly runs when they tested that commit. Every job in all three is
+   green, the `Review gate` run that follows `Build` (*Reconcile main with the
+   lock*) has finished green, and no issue labelled `main-red`, `release-red` or
+   `acceptance-lock: default branch` is open. A failure is fixed and the runs
+   repeated on the new commit; a job that fails by chance is re-run, never
+   waved through. Without all of it green, no publish is recommended.
 5. **Publish** (David). On the Republish page, **Copy your development
    database to production database** is looked at and left unticked: it
    replaces production's data
