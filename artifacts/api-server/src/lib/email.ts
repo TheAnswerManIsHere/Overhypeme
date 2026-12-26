@@ -46,7 +46,8 @@ import { emailClassOf, type EmailKind } from "./emailKinds";
 import { listDeliveryBlock, suppressionBlock, type ListSkipReason, type SUPPRESSED_SKIP_REASON } from "./emailChoices";
 import { tagEmailLinks } from "./emailLinks";
 import { CODE_SETTINGS } from "./codeSettings";
-import { isHostedEnv, isProductionEnv } from "./env";
+import { isProductionEnv } from "./env";
+import { processRole } from "./processRole";
 // NOTE: Do NOT add a static import of ./adminNotify here. adminNotify imports
 // sendEmail from this file, so a static import would create a circular module
 // dependency. With ESM + top-level await anywhere in the bundled graph, esbuild
@@ -72,13 +73,13 @@ async function getReplyToAddress(): Promise<string | undefined> {
   return CODE_SETTINGS.emailReplyTo.trim() || undefined;
 }
 
-function getResendApiKey(): string | undefined {
+/** The key this process sends with. */
+export function getResendApiKey(env: NodeJS.ProcessEnv = process.env): string | undefined {
   // Use || rather than ?? so that empty-string values (e.g. RESEND_API_KEY_DEV="")
   // are treated as absent and the next key in the chain is tried.
-  const { RESEND_API_KEY_PROD: prod, RESEND_API_KEY_DEV: dev, RESEND_API_KEY: either } = process.env;
-  if (isProductionEnv()) return prod || either || undefined;
-  // Staging and test sites never send as production.
-  return dev || (isHostedEnv() ? "" : prod) || either || undefined;
+  // Production's own key is read in production alone.
+  const own = isProductionEnv(env) ? env.RESEND_API_KEY_PROD : env.RESEND_API_KEY_DEV;
+  return own || env.RESEND_API_KEY || undefined;
 }
 
 /**
@@ -146,8 +147,18 @@ export function installEmailTransportForTestHarness(harnessTransport: EmailTrans
   transport = harnessTransport;
 }
 
+/** Whether this process can send. */
 export function isEnabled(): boolean {
   return transport !== null;
+}
+
+/**
+ * Whether a message queued here will be sent: by this process, or by the
+ * worker. Production's api role holds no key and needs none, because its
+ * worker does not start without one (lib/processRole.ts).
+ */
+export function canQueueEmail(): boolean {
+  return isEnabled() || (processRole() === "api" && isProductionEnv());
 }
 
 /**
@@ -338,7 +349,7 @@ export async function sendEmail(
   // transaction for atomicity, not to exercise insertion, says false (#868).
   opts: { insertUnderTestKey?: boolean } = {},
 ): Promise<void> {
-  if (!isEnabled()) {
+  if (!canQueueEmail()) {
     const from = await getFromAddress();
     const replyTo = await resolveReplyTo(payload.replyTo);
     logger.info(wouldHaveSentLogFields(payload, from, replyTo), "[email] Resend not configured — would have sent");

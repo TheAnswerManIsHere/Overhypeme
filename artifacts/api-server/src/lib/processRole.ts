@@ -60,6 +60,7 @@ const NEEDED: readonly NeededSetting[] = [
   { names: ["TURNSTILE_SECRET_KEY"], roles: ["api"], when: isOpenSite },
   { names: ["FAL_AI_API_KEY", "FAL_KEY"], roles: ["api", "worker"], when: callsRealAi },
   { names: ["OPENAI_API_KEY"], roles: ["api", "worker"], when: callsRealAi },
+  // The worker alone: it sends the mail the api role queues (canQueueEmail).
   { names: ["RESEND_API_KEY_PROD", "RESEND_API_KEY"], roles: ["worker"], when: isProductionEnv },
 ];
 
