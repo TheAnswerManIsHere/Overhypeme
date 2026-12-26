@@ -73,12 +73,14 @@ jobs:
         if: inputs.task == 'command'
         env: { COMMAND: "${{ inputs.command }}" }
         run: |
+          log=(--log-group-name overhype-operations --log-stream-name "$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT")
+          aws logs create-log-stream "${log[@]}"  # first, so no command runs without a place for its output
           status=0; bash -c "$COMMAND" > /tmp/output 2>&1 || status=$?
-          aws logs create-log-stream --log-group-name overhype-operations --log-stream-name "$GITHUB_RUN_ID"
-          jq -Rs '[{timestamp: (now * 1000 | floor), message: ("exit '"$status"'\n" + .[:200000])}]' /tmp/output > /tmp/events.json
-          aws logs put-log-events --log-group-name overhype-operations --log-stream-name "$GITHUB_RUN_ID" \
-            --log-events file:///tmp/events.json > /dev/null
-          echo "Exit $status. Output is in the AWS log group overhype-operations, stream $GITHUB_RUN_ID."
+          jq -Rs --arg status "$status" '
+            (if length > 200000 then "[only the last 200000 characters]\n" + .[-200000:] else . end) as $output
+            | [{timestamp: (now * 1000 | floor), message: "exit \($status)\n\($output)"}]' /tmp/output > /tmp/events.json
+          aws logs put-log-events "${log[@]}" --log-events file:///tmp/events.json > /dev/null
+          echo "Exit $status. Output is in the AWS log group overhype-operations, stream $GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT."
           exit "$status"
       - name: Remove the copy
         if: inputs.task == 'remove'

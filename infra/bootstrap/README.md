@@ -32,8 +32,8 @@ reviewer, `main` as the only branch, administrator bypass off.
 
 ## The read-only key
 
-Claude's sessions read AWS as `overhype-reader`: status, metrics and logs, and a
-shell in the testing account. The network proxy of the Claude environment holds the
+Claude's sessions read AWS as `overhype-reader`: status, metrics and logs, and
+nothing that holds a credential. The network proxy of the Claude environment holds the
 key and signs each request, so no session sees it. The proxy sends one key per
 AWS address, so one key in one account has to serve; production's logs are to be
 shared into the testing account rather than read with a second key.
@@ -46,6 +46,13 @@ Everything else in the testing account goes through the `AWS testing account`
 workflow. Its `command` task runs any command signed in as the account's
 administrator, and puts the output in the log group `overhype-operations`, which the
 key can read. The command's text is public.
+
+**A shell in the testing account** needs no key. The command
+`../shell-ticket.sh` opens one in the running app and leaves its ticket in that log
+group. The ticket works once, from any machine with Amazon's
+[session plugin](https://docs.aws.amazon.com/systems-manager/latest/userguide/session-manager-working-with-install-plugin.html):
+`session-manager-plugin "$ticket" us-east-2 StartSession`, in a terminal (`script -qec`
+lends one). Production has no such route.
 
 ## The production database's backups
 

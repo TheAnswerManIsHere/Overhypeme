@@ -45,8 +45,8 @@ Resources:
           the only AWS sign-in that proxy accepts. David makes it in the AWS console and pastes it into
           the Claude environment, so no stack, log or chat ever carries it.
         must: >-
-          Read status and logs, never a stored secret, a file or a database's contents. The shell is for
-          this account alone, which holds no production data.
+          Read status and logs. No shell, no change, and no call that returns a secret, a file, a
+          task definition or a load balancer's rules, which can hold credentials.
     Properties:
       UserName: overhype-reader
       Policies:
@@ -58,8 +58,8 @@ Resources:
                 Action:
                   - backup:Describe*
                   - backup:List*
-                  - cloudformation:Describe*
-                  - cloudformation:List*
+                  - cloudformation:DescribeStackEvents
+                  - cloudformation:DescribeStacks
                   - cloudtrail:LookupEvents
                   - cloudwatch:Describe*
                   - cloudwatch:Get*
@@ -69,9 +69,15 @@ Resources:
                   - ec2:DescribeSubnets
                   - ecr:DescribeImages
                   - ecr:DescribeRepositories
-                  - ecs:Describe*
-                  - ecs:List*
-                  - elasticloadbalancing:Describe*
+                  - ecs:DescribeClusters
+                  - ecs:DescribeServices
+                  - ecs:DescribeTasks
+                  - ecs:ListClusters
+                  - ecs:ListServices
+                  - ecs:ListTasks
+                  - elasticloadbalancing:DescribeLoadBalancers
+                  - elasticloadbalancing:DescribeTargetGroups
+                  - elasticloadbalancing:DescribeTargetHealth
                   - logs:Describe*
                   - logs:FilterLogEvents
                   - logs:GetLogEvents
@@ -80,15 +86,6 @@ Resources:
                   - logs:StopQuery
                   - rds:Describe*
                 Resource: "*"
-        - PolicyName: shell
-          PolicyDocument:
-            Version: "2012-10-17"
-            Statement:
-              - Effect: Allow
-                Action: ecs:ExecuteCommand
-                Resource:
-                  - !Sub "arn:${AWS::Partition}:ecs:${AWS::Region}:${AWS::AccountId}:cluster/*"
-                  - !Sub "arn:${AWS::Partition}:ecs:${AWS::Region}:${AWS::AccountId}:task/*"
   Operations:
     Type: AWS::Logs::LogGroup
     Metadata:
