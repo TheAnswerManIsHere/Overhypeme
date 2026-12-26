@@ -68,10 +68,11 @@ export function decide({ state }, openIssue, current) {
  * Whether a green run may close its issue. Runs finish out of order, so an
  * older one must not close what a newer one opened. For `Build` that is the
  * newest commit. A complete run takes 25 minutes and `main` moves in most of
- * them, so for the suites it is that the issue reports no newer run's failure.
+ * them, so for the suites it is that the issue reports no newer run's failure. A
+ * re-run keeps its id, so its pass answers its own earlier failure.
  */
 export function isCurrent(kind, { isTip, runId, failed }) {
-  return kind === "build" ? isTip : failed.every((id) => id < runId);
+  return kind === "build" ? isTip : failed.every((id) => id <= runId);
 }
 
 /**

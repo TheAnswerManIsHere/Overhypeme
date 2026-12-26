@@ -55,5 +55,7 @@ test("a complete run closes its issue though main has moved, unless the issue re
   assert.deepEqual(failed, [18, 19]);
   assert.equal(isCurrent("suites", { isTip: false, runId: 20, failed }), true);
   assert.equal(isCurrent("suites", { isTip: true, runId: 20, failed: failuresIn(`${at(18)}\n${at(21)}\n${at(19)}`) }), false);
+  // A re-run keeps its run's id, so its pass answers that run's own failures.
+  assert.equal(isCurrent("suites", { isTip: false, runId: 19, failed: [18, 19, 19] }), true);
   assert.equal(isCurrent("build", { isTip: false, runId: 20, failed: [] }), false);
 });
