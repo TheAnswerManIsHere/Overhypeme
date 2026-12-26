@@ -166,7 +166,7 @@ export function aiImageEligibleSql(alias: string): SQL<boolean> {
 }
 
 /** The source's own provenance record, the newest naming its path. */
-async function sourceRecordOf(objectPath: string): Promise<{ id: number; sha256: string; width: number | null; height: number | null; watermarkScheme: string | null } | null> {
+export async function sourceRecordOf(objectPath: string): Promise<{ id: number; sha256: string; width: number | null; height: number | null; watermarkScheme: string | null } | null> {
   const [row] = await db.select({ id: imageProvenanceTable.id, sha256: imageProvenanceTable.sha256, width: imageProvenanceTable.width, height: imageProvenanceTable.height, watermarkScheme: imageProvenanceTable.watermarkScheme })
     .from(imageProvenanceTable).where(eq(imageProvenanceTable.objectPath, objectPath))
     .orderBy(desc(imageProvenanceTable.createdAt)).limit(1);

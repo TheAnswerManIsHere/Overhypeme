@@ -82,6 +82,16 @@ describe("Members-only looks (Phase 17 plan 3, L5; Q80: 3)", () => {
     expect(screen.queryByTestId("ai-picture-style-free-line")).toBeNull();
   });
 
+  // The locked browser tests find a lock by this name (e2e/acceptance/looksKit.ts), so the name stays on the crown, and only there.
+  it("the crown on a locked look, and no other icon, is named as the Legendary mark, with its words for a screen reader", () => {
+    render(<StylePicker {...props} looks={looks} value="caricature" locked={new Set(["anime"])} />);
+    const marks = [...document.querySelectorAll('[data-testid="legendary-mark"]')];
+    expect(marks).toHaveLength(1);
+    expect(marks[0]!.classList.contains("lucide-crown")).toBe(true);
+    expect(marks[0]!.closest('[role="radio"]')).toBe(screen.getByRole("radio", { name: "Anime, comes with Legendary" }));
+    expect(document.querySelectorAll("svg").length).toBeGreaterThan(1);
+  });
+
   it("choosing a locked look opens the offer naming it, shows its sample to browse, and keeps the selection", () => {
     const onChange = vi.fn();
     const onLockedLook = vi.fn();

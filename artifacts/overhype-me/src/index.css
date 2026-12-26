@@ -378,15 +378,6 @@ html:has([data-main-buttons]), html:has([data-item-page]) {
     height: 2.75rem;
   }
 }
-@media (max-height: 600px) {
-  .free-taste-one span {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-  }
-}
 body:has([data-main-buttons]) [data-testid="analytics-notice"] {
   bottom: var(--foot-h);
 }

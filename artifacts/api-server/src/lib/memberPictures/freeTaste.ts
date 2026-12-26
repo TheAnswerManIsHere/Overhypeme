@@ -35,14 +35,13 @@ async function drawnOnFreeHy(userId: string, imageSource: unknown): Promise<{ sh
 }
 
 /** The looks and outfits of every AI Image this member was given, deleted ones included. */
-async function usedBy(userId: string): Promise<{ looks: Set<string>; outfits: Set<string> }> {
+async function usedBy(userId: string): Promise<{ looks: Set<string | null>; outfits: Set<string | null> }> {
   const rows = await db.selectDistinct({
     look: sql<string | null>`${imagePromptAttemptsTable.renderControls}->>'styleId'`,
     outfit: sql<string | null>`${imagePromptAttemptsTable.renderControls}->'outfit'->>'id'`,
   }).from(imagePromptAttemptsTable)
     .where(and(eq(imagePromptAttemptsTable.userId, userId), isNotNull(imagePromptAttemptsTable.memberDeliveredAt)));
-  const those = (pick: "look" | "outfit") => new Set(rows.map((r) => r[pick]).filter((id) => id != null));
-  return { looks: those("look"), outfits: those("outfit") };
+  return { looks: new Set(rows.map((r) => r.look)), outfits: new Set(rows.map((r) => r.outfit)) };
 }
 
 /** For the Overhype's maker, as its page was asked for: undefined when there is nothing to offer. */
@@ -54,9 +53,12 @@ export async function freeTasteOf(userId: string, imageSource: unknown, principa
     if (!drawn) return undefined;
     const [all, used] = await Promise.all([activeMembersOnlyLooks(), usedBy(userId)]);
     const looks = hasLooks ? [] : all.filter((l) => !used.looks.has(l.id));
-    const types = new Set<string>();
     // One of each type, the first they have not worn.
-    const outfits = hasOutfits ? [] : offeredOutfits().filter((o) => o.fits === drawn.shows && !used.outfits.has(o.id) && !types.has(o.group) && !!types.add(o.group));
+    const firsts = new Map<string, ReturnType<typeof offeredOutfits>[number]>();
+    if (!hasOutfits) {
+      for (const o of offeredOutfits()) if (o.fits === drawn.shows && !used.outfits.has(o.id) && !firsts.has(o.group)) firsts.set(o.group, o);
+    }
+    const outfits = [...firsts.values()];
     if (looks.length + outfits.length === 0) return undefined;
     return {
       looks: looks.map(({ id, label, previewImagePath }) => ({ id, label, previewImagePath })),

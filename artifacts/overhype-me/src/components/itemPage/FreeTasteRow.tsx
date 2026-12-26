@@ -33,8 +33,8 @@ export function FreeTasteRow({ taste }: { taste: FreeTaste }) {
       <Scroller axis="x" className="flex gap-2" frame="min-w-0 flex-1">
         {mixed(taste).map((t) => (
           <button key={t.id} type="button" onClick={() => show(t.offer)} className="free-taste-one">
-            {t.picture && <img src={t.picture} alt="" />}
-            <span>{t.label}</span>
+            {t.picture && <img src={t.picture} alt="" loading="lazy" />}
+            <span className="[@media(max-height:600px)]:sr-only">{t.label}</span>
           </button>
         ))}
       </Scroller>

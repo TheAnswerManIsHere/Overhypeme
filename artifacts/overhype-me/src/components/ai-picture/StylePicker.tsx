@@ -1,13 +1,13 @@
-import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useState } from "react";
 import { Maximize2 } from "lucide-react";
 import { LegendaryNotice } from "./LegendaryNotice";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { lookPreviewUrl, type LookStyle } from "./pictureApi";
 import { ExampleMark } from "./ExampleMark";
 import { FreeThisTime, LegendaryMark } from "./LegendaryMark";
+import { PictureChoice, PictureRow } from "./PictureChoice";
 import { StepHeading } from "./StepHeading";
-import { Scroller } from "@/components/ui/Scroller";
-import { rovingKeys, rovingTabIndex } from "@/lib/rovingFocus";
+import { rovingKeys } from "@/lib/rovingFocus";
 import { sizedPictureUrl } from "@/lib/pictureSize";
 
 /**
@@ -61,32 +61,11 @@ export function sampleCaption(styleLabel: string, who: string): string {
   return `This shows the ${styleLabel} style, not a preview of this fact. Your AI Image will show ${who} acting out this fact.`;
 }
 
-function Look({ label, picture, picked, mark, opensOffer = false, onPick }: { label: string; picture: string | null; picked: boolean; mark?: ReactNode; opensOffer?: boolean; onPick: () => void }) {
-  // A picture that cannot be shown leaves the look on offer by its name.
-  const [failed, setFailed] = useState<string | null>(null);
-  return (
-    <button
-      type="button" role="radio" aria-checked={picked} tabIndex={rovingTabIndex(picked)} onClick={onPick} data-arrows={opensOffer ? "look" : undefined}
-      className={`relative flex w-24 shrink-0 flex-col overflow-hidden rounded-lg border-2 transition-colors sm:w-auto ${picked ? "border-primary bg-primary/10" : "border-white/15 hover:border-white/30"}`}
-    >
-      {picture && picture !== failed && <img src={picture} alt="" loading="lazy" onError={() => setFailed(picture)} className="block aspect-[3/4] w-full object-cover" />}
-      <span className="flex w-full flex-1 items-center justify-center px-1 py-2 text-center text-xs font-medium leading-tight">{label}</span>
-      {mark}
-    </button>
-  );
-}
-
 export function StylePicker({ looks, value, onChange, step, who, locked, freePictureOpensLooks, onLockedLook }: Props) {
   const [enlarged, setEnlarged] = useState(false);
   const [natural, setNatural] = useState<{ src: string; w: number; h: number } | null>(null);
   // A locked look being browsed: its sample shows, the selection does not change (L5).
   const [browsingId, setBrowsingId] = useState<string | null>(null);
-  const row = useRef<HTMLElement>(null);
-  // Come back to, the look chosen before is in view in its row.
-  useLayoutEffect(() => {
-    const picked = row.current?.querySelector<HTMLElement>('[aria-checked="true"]');
-    if (picked && row.current) row.current.scrollLeft = picked.offsetLeft - row.current.offsetLeft;
-  }, []);
   const offered = looks.filter((l) => l.id !== NO_STYLE_ID);
   const isLocked = (id: string | null) => !!id && !!locked?.has(id);
   // The look whose description and sample show: the locked one browsed, else the selection.
@@ -107,25 +86,23 @@ export function StylePicker({ looks, value, onChange, step, who, locked, freePic
         Stylize it
       </StepHeading>
       {freePictureOpensLooks && <p className="text-xs text-muted-foreground" data-testid="ai-picture-style-free-line">{FREE_LOOKS_LINE}</p>}
-      <Scroller
-        ref={row} axis="x" role="radiogroup" aria-labelledby="ai-picture-look-heading" onKeyDown={rovingKeys}
-        className="flex gap-2 pb-1 sm:grid sm:grid-cols-6" data-testid="ai-picture-style"
-      >
-        <Look label={NO_STYLE_LABEL} picture={PHOTOREAL_PICTURE} picked={value === null} onPick={() => { setBrowsingId(null); onChange(null); }} />
-        {offered.map((l) => (
-          <Look
-            key={l.id} label={l.label} picture={sizedPictureUrl(lookPreviewUrl(l.previewImagePath), "tile")} picked={value === l.id}
-            mark={isLocked(l.id) ? <LegendaryMark /> : freePictureOpensLooks ? <FreeThisTime className="absolute left-1 top-1" /> : null}
-            // Pressing a locked one opens its offer, so the arrow keys only reach it.
-            opensOffer={isLocked(l.id)}
-            onPick={() => {
-              if (isLocked(l.id)) { setBrowsingId(l.id); onLockedLook?.(l); return; }
-              setBrowsingId(null);
-              onChange(l.id);
-            }}
-          />
-        ))}
-      </Scroller>
+      <PictureRow role="radiogroup" aria-labelledby="ai-picture-look-heading" onKeyDown={rovingKeys} data-testid="ai-picture-style">
+        <PictureChoice label={NO_STYLE_LABEL} picture={PHOTOREAL_PICTURE} picked={value === null} onPick={() => { setBrowsingId(null); onChange(null); }} className="w-24" />
+        {offered.map((l) => {
+          const closed = isLocked(l.id);
+          return (
+            <PictureChoice
+              key={l.id} label={l.label} picture={sizedPictureUrl(lookPreviewUrl(l.previewImagePath), "tile")} picked={value === l.id} looksOnly={closed} className="w-24"
+              mark={closed ? <LegendaryMark /> : freePictureOpensLooks && <FreeThisTime className="absolute left-1 top-1" />}
+              onPick={() => {
+                if (closed) { setBrowsingId(l.id); onLockedLook?.(l); return; }
+                setBrowsingId(null);
+                onChange(l.id);
+              }}
+            />
+          );
+        })}
+      </PictureRow>
       {chosen?.description && <p className="text-xs text-muted-foreground">{chosen.description}</p>}
       {lockedShown && (
         <LegendaryNotice name="style" onGo={() => onLockedLook?.(lockedShown)}>
