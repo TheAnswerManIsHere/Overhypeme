@@ -8,6 +8,7 @@ import {
   type ReelDirection, type ReelGagView, type ReelOutfitOption, type ReelPart, type ReelReading, type ReelStar, type ReelTakeView,
 } from "@workspace/api-zod/reelDirection";
 import { BarButton, GagFrame, Stage, type GagItem } from "../workspace/GagFrame";
+import { GagSteps, nextStep, type GagStep } from "../workspace/Steps";
 import { VersionStrip, type Version } from "../workspace/Versions";
 import { DIRECTION_PARTS, DirectionEditor } from "./DirectionEditor";
 import { Choices } from "./fields";
@@ -179,13 +180,18 @@ export function ReelGagCard({ active, factId, gag, number, outfits, readOnly, ne
     };
   }), [takes, gag.chosenTakeId, outfits]);
 
+  const steps: GagStep[] = [
+    { key: "write", label: "Write the gag", done: !empty },
+    { key: "render", label: "Test renders", done: takes?.some((t) => t.hasVideo) ?? false },
+    { key: "pick", label: "Pick the example", done: gag.chosenTakeId != null },
+  ];
   const price = `$${reelPriceUsd(direction.seconds).toFixed(2)}`;
   const jump = (part: string) => words.current?.querySelector(`[data-part="${part}"]`)?.scrollIntoView({ block: "start" });
   const partName = (p: ReelPart | "draft") => (p === "draft" ? "The draft" : "The new suggestion");
 
   return (
     <GagFrame
-      active={active} next={next} data-testid="reel-gag" data-reel-gag={gag.id} data-shortcut-scope="gag" data-shortcut-owns="s d e"
+      active={active} steps={<GagSteps steps={steps} here={nextStep(steps)?.key ?? "pick"} />} next={next} data-testid="reel-gag" data-reel-gag={gag.id} data-shortcut-scope="gag" data-shortcut-owns="s d e"
       words={
         <div ref={words} className="space-y-4">
           <Scroller axis="x" frame="sticky top-0 z-10 -mx-3 -mt-3 border-b border-border bg-background lg:-mx-5" className="flex gap-1 px-3 py-1.5 lg:px-5" role="group" aria-label="Go to a part" data-testid="reel-jump">

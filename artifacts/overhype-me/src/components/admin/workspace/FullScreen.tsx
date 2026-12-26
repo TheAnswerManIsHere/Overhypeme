@@ -1,11 +1,14 @@
 /**
- * @purpose PROTOTYPE (Issue #2235; plan PLAN_FACT_GAG_WORKSPACE.md): the full-screen frame a fact opens in, from Facts and from Moderation: one top line with the fact's words, its steps or tabs, the work, and one bar of actions that never moves. It is as tall as what a phone's keyboard leaves.
+ * @purpose PROTOTYPE (Issue #2235; plan PLAN_FACT_GAG_WORKSPACE.md): the page a fact opens in, from Facts and from Moderation, with nothing behind it: one top line with the fact's words, its steps or tabs, the work, and one bar of actions that never moves. It is as tall as what a phone's keyboard leaves.
  * @subsystem admin-console
  */
-import { useEffect, useRef, useState, type HTMLAttributes, type ReactNode, type Ref } from "react";
+import { useEffect, useImperativeHandle, useRef, useState, type HTMLAttributes, type ReactNode, type Ref } from "react";
 import { createPortal } from "react-dom";
 import { ChevronDown, ChevronUp, X } from "lucide-react";
 import { FocusedDialog } from "@/components/FocusedDialog";
+import { ReportBugButton } from "@/components/feedback/ReportBugButton";
+import { focusReadingPosition, returnFocus } from "@/lib/dialogFocus";
+import { useTakeWholeScreen } from "./wholeScreen";
 import { Scroller } from "@/components/ui/Scroller";
 
 /** Shorter than this, a keyboard is up: the steps, the fact's line and the gag list give their room to the work. */
@@ -27,7 +30,7 @@ function useVisibleArea() {
 }
 
 export interface FullScreenProps extends Omit<HTMLAttributes<HTMLDivElement>, "title"> {
-  /** Announced as the window's name. */
+  /** Announced as the page's name. */
   label: string;
   title: ReactNode;
   /** The fact's whole wording: one line, and all of it a tap away. */
@@ -43,19 +46,28 @@ export interface FullScreenProps extends Omit<HTMLAttributes<HTMLDivElement>, "t
   bar?: ReactNode;
   closeLabel: string;
   onClose: () => void;
-  dialogRef?: Ref<HTMLDivElement>;
-  initialFocus?: "first" | "panel";
+  pageRef?: Ref<HTMLDivElement>;
   children: ReactNode;
 }
 
-export function FullScreen({ label, title, wording, wordingTestId, controls, tabs, notices, bar, closeLabel, onClose, dialogRef, initialFocus, children, ...rest }: FullScreenProps) {
+export function FullScreen({ label, title, wording, wordingTestId, controls, tabs, notices, bar, closeLabel, onClose, pageRef, children, ...rest }: FullScreenProps) {
   const area = useVisibleArea();
   const [whole, setWhole] = useState(false);
   const short = area != null && area.height < KEYBOARD_UP_PX;
+  const page = useRef<HTMLDivElement>(null);
+  useImperativeHandle(pageRef, () => page.current!, []);
+  useTakeWholeScreen();
+  // The page is announced and its keys work from the start; closing it gives focus back to the row it was opened from.
+  useEffect(() => {
+    const from = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const openedOn = window.location.pathname;
+    if (page.current && !page.current.contains(document.activeElement)) focusReadingPosition(page.current);
+    return () => { requestAnimationFrame(() => returnFocus(from, openedOn)); };
+  }, []);
   return createPortal(
-    <div data-modal-overlay className="fixed inset-x-0 top-0 z-50 h-dvh bg-background" style={area ? { height: area.height, top: area.top } : undefined}>
-      <FocusedDialog
-        ref={dialogRef} initialFocus={initialFocus} aria-label={label} data-keyboard-up={short || undefined}
+    <div data-workspace-page className="fixed inset-x-0 top-0 z-50 h-dvh bg-background" style={area ? { height: area.height, top: area.top } : undefined}>
+      <div
+        ref={page} role="main" aria-label={label} data-keyboard-up={short || undefined}
         className="group/fs flex h-full w-full flex-col bg-background text-foreground" {...rest}
       >
         <header className="shrink-0 border-b border-border bg-card">
@@ -75,6 +87,8 @@ export function FullScreen({ label, title, wording, wordingTestId, controls, tab
               </button>
             )}
             {controls && <div className="flex shrink-0 items-center gap-1">{controls}</div>}
+            {/* In the top line, so the floating one leaves the bar of actions alone. */}
+            <ReportBugButton testId="workspace-report-bug" className="flex h-11 w-9 shrink-0 items-center justify-center rounded-sm text-muted-foreground hover:text-foreground" />
           </div>
           {wording && whole && (
             <Scroller axis="y" as="p" frame="max-h-[35dvh] border-t border-border" className="whitespace-pre-wrap px-4 py-3 text-base text-foreground" data-testid={wordingTestId}>{wording}</Scroller>
@@ -84,7 +98,7 @@ export function FullScreen({ label, title, wording, wordingTestId, controls, tab
         <div className="flex min-h-0 flex-1 flex-col">{children}</div>
         {notices && <Scroller axis="y" frame="max-h-[45%] shrink-0 border-t border-border bg-card" className="space-y-2 px-4 py-2">{notices}</Scroller>}
         {bar && <div className="shrink-0 border-t border-border bg-card px-3 py-2 pb-[max(0.5rem,env(safe-area-inset-bottom))]" data-testid="workspace-bar">{bar}</div>}
-      </FocusedDialog>
+      </div>
     </div>,
     document.body,
   );

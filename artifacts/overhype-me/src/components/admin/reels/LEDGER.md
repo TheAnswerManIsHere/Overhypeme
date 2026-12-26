@@ -15,3 +15,5 @@
 - The words a video gag starts from are offered from one browser's storage once; two browsers holding different ones each offer their own.
 - The words are saved a moment after typing stops, with no history of earlier words beyond the takes made from them.
 - A clip carries no provenance record of its own: it stars only our example photos and only admins on the dev site see it.
+- A video gag's steps stop at the chosen take: covering its star's face, approving it, and the announcer reading the fact wait for David's choices from the 2026-12-26 tests (`scripts/reel-lab/README.md`).
+- The screens' step marks are worked out in the browser from what is saved; the server keeps no step of its own.

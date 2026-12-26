@@ -37,6 +37,7 @@ import {
 } from "lucide-react";
 import { BusyLabel } from "@/components/ui/BusyLabel";
 import { FocusedDialog } from "@/components/FocusedDialog";
+import { useStepAside, WholeScreen } from "./workspace/wholeScreen";
 import { edgesOf, needsOwnStop, Scroller, watchContents } from "@/components/ui/Scroller";
 
 interface AdminLayoutProps {
@@ -156,6 +157,7 @@ export function AdminLayout({ children, title }: AdminLayoutProps) {
     try { return localStorage.getItem(COLLAPSED_KEY) === "true"; } catch { return false; }
   });
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  const { away, take } = useStepAside();
 
   const toggleCollapsed = () => {
     setCollapsed((v) => {
@@ -325,7 +327,9 @@ export function AdminLayout({ children, title }: AdminLayoutProps) {
     // only the inner content area scrolls. Plain `h-[100dvh]` let iOS Safari
     // body-scroll the entire shell out of view, which is what dragged the top
     // bar and sidebar away on scroll.
-    <div data-testid="admin-shell" className="fixed inset-x-0 bottom-0 top-[var(--read-only-notice-h,0px)] bg-background flex overflow-hidden">
+    // A fact opened from a list is a page of its own (Issue #2235): the shell leaves the screen, and keeps its place.
+    <WholeScreen.Provider value={take}>
+    <div data-testid="admin-shell" hidden={away} className={`fixed inset-x-0 bottom-0 top-[var(--read-only-notice-h,0px)] bg-background overflow-hidden ${away ? "hidden" : "flex"}`}>
       {/* Persistent sidebar — hidden on mobile */}
       <aside
         className={`hidden md:flex shrink-0 bg-card border-r border-border flex-col transition-all duration-200 ${
@@ -438,5 +442,6 @@ export function AdminLayout({ children, title }: AdminLayoutProps) {
         <ContentPane path={location}>{children}</ContentPane>
       </main>
     </div>
+    </WholeScreen.Provider>
   );
 }

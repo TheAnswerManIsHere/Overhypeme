@@ -300,6 +300,12 @@ body:has([data-making-page]) [data-testid="auth-failed-banner"] {
    height, enlarged text and the phone's safe area included, and what is above
    it stands on the sum. `beside` its picture on a larger screen the buttons
    take nothing from the foot. */
+html:has([data-workspace-page]) {
+  /* A fact's own page scrolls inside its columns, never as a whole. */
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+
 html {
   --foot-h: calc(var(--bottom-nav-h, 0px) + var(--main-buttons-h, 0px));
   --foot-notices-h: calc(var(--analytics-notice-h, 0px) + var(--auth-failed-h, 0px));

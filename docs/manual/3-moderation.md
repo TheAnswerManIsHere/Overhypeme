@@ -62,14 +62,18 @@ its web address leads back to the same fact and gag.
    beside its picture, so the picture stays in view while the words are
    edited. Moving to another gag loses nothing unfinished. The AI's **gag
    ideas** sit over a gag's words: open while it has none, folded once it
-   does. The words are its scene, its speech bubbles and its one-line
-   description. Three small tiles choose the male, female or pet picture, and
+   does. The words are its scene and its speech bubbles. Three small tiles choose the male, female or pet picture, and
    choosing never draws. **Saving a gag draws nothing; drawing saves it first,
    then asks for one picture of the chosen subject.** The first draw also
    checks that the gag ideas are written and a scene is saved, and only then
-   moves the fact into testing renders. Approving makes the
-   picture on screen that gag's example; an older picture on screen offers no
-   approval. Under the picture is **every version** drawn, newest first: any
+   moves the fact into testing renders. A line over each gag shows its five
+   steps, which are done and which is next: write the gag, test renders, pick
+   the example, cover the face, approve. Any finished picture drawn from the
+   words as they are now can become the example, an earlier one included.
+   Picking the male one opens the next step, where the whole picture fills the
+   column and the moderator places the oval over the star's face. The last step
+   shows the example as everyone sees it, with its one-line description to
+   check and approve. Under the picture is **every version** drawn, newest first: any
    two can be compared with the changed words marked, and an earlier version's
    words can be brought back without drawing.
 

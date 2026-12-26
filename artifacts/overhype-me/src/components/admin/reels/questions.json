@@ -2,12 +2,12 @@
   "feature": "The fact gag workspace: picture gags and video gags in one screen (Issue #2235)",
   "plan": "docs/plans/PLAN_FACT_GAG_WORKSPACE.md",
   "answeredIn": "session chat",
-  "version": 2,
+  "version": 3,
   "questions": [
     {
-      "id": "finding",
+      "id": "steps",
       "type": "choice",
-      "text": "Could you always tell which gag you were on, and get to another one without hunting?",
+      "text": "Taking one picture gag from its words to approved, was the next step always clear?",
       "options": [
         "yes",
         "mostly",
@@ -15,60 +15,55 @@
       ]
     },
     {
-      "id": "seeing",
+      "id": "oval",
       "type": "choice",
-      "text": "While you changed the words, was the picture or clip where you wanted it?",
+      "text": "Could you see the whole picture while you placed the oval?",
       "options": [
         "yes",
         "too small",
-        "in the way",
         "no"
       ]
     },
     {
-      "id": "scrolling",
+      "id": "page",
       "type": "choice",
-      "text": "How was the scrolling, on each screen you tried?",
-      "options": [
-        "easy",
-        "easy on some, not others",
-        "still a chore"
-      ]
-    },
-    {
-      "id": "switching",
-      "type": "choice",
-      "text": "Going back and forth between gags, did anything get lost or surprise you?",
+      "text": "Did anything behind the fact scroll or move?",
       "options": [
         "no",
-        "something surprised me",
-        "something was lost"
+        "yes"
       ]
     },
     {
-      "id": "pictures",
+      "id": "videoOval",
       "type": "choice",
-      "text": "Is the picture workflow better than before?",
+      "text": "How should an approved video hide its star's face?",
       "options": [
-        "better",
-        "about the same",
-        "worse"
+        "the engine draws the oval",
+        "we track the face and draw it",
+        "something else"
       ]
     },
     {
-      "id": "videos",
+      "id": "videoSwap",
       "type": "choice",
-      "text": "Do the AI's new drafts start closer to what you want?",
+      "text": "How should a member's Reel be made?",
       "options": [
-        "yes",
-        "a little",
-        "no"
+        "put the member into the approved clip",
+        "render it again from the words"
       ]
     },
     {
-      "id": "missing",
-      "type": "text",
-      "text": "What did you look for and not find?"
+      "id": "announcer",
+      "type": "choice",
+      "text": "Which announcer reads the fact?",
+      "options": [
+        "designed",
+        "Charon",
+        "Algenib",
+        "Brian",
+        "Bill",
+        "none of them"
+      ]
     },
     {
       "id": "notes",

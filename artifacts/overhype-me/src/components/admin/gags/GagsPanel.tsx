@@ -12,7 +12,7 @@
  */
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { AlertTriangle, CheckCircle2, ChevronDown, ChevronRight, Loader2, Play, Save, Trash2, Undo2, Users } from "lucide-react";
+import { AlertTriangle, ArrowLeft, ArrowRight, CheckCircle2, ChevronDown, ChevronRight, Loader2, Play, Save, Trash2, Undo2, Users } from "lucide-react";
 import {
   EMPTY_VISUAL_STRATEGY_OVERRIDE,
   GAG_EXAMPLE_KINDS,
@@ -36,11 +36,13 @@ import { castIsCurrent, draftingWords, gagApi, prepareGag, readCast, tokenizeGag
 import { gagName, type GagDescriptionView } from "@workspace/api-zod";
 import { GagHistory, IN_FLIGHT, RemovedGagsHistory, roleWords } from "./RenderHistory";
 import { Kbd } from "@/components/admin/moderation/keyboard";
-import { FaceMaskDisclosure } from "@/components/facts/example-mask/FaceMaskEditor";
+import { FaceMaskEditor, useFaceMask } from "@/components/facts/example-mask/FaceMaskEditor";
+import { MaskedExampleImage } from "@/components/facts/example-mask/MaskedExample";
 import { HighlightedFactText } from "@/components/facts/HighlightedFactText";
 import { AutoTextarea } from "../workspace/AutoTextarea";
 import { BarButton, GagFrame, GagList, GagWorkspace, Stage, type GagItem } from "../workspace/GagFrame";
 import { Lightbox } from "../workspace/FullScreen";
+import { GagSteps, nextStep, type GagStep } from "../workspace/Steps";
 import { VersionStrip } from "../workspace/Versions";
 import { KindTiles, Picture, PictureNote, firstRole, gagRendersKey, officialOf, onScreen, renderVersions, useRenders, type Showing } from "./PictureResult";
 import { ReelGagCard } from "../reels/ReelGagCard";
@@ -136,7 +138,7 @@ const NO_CHARACTERS: readonly FactCharacter[] = [];
 
 const firstWords = (text: string | undefined): string => (text ?? "").trim().split(/\s+/).slice(0, 10).join(" ");
 
-function pictureItem(g: GagView, unsaved: boolean): GagItem {
+function pictureItem(g: GagView, unsaved: boolean, faceShows: boolean): GagItem {
   const picks = pickSet(g);
   const approved = GAG_EXAMPLE_KINDS.filter((k) => picks[k]);
   const male = g.roles.male.working?.status;
@@ -146,6 +148,7 @@ function pictureItem(g: GagView, unsaved: boolean): GagItem {
       : g.draftRemoved ? ["Removed, not published", "plain"]
         : GAG_EXAMPLE_KINDS.some((k) => IN_FLIGHT.has(g.roles[k].working?.status ?? "")) ? ["Drawing…", "busy"]
           : !picks.male ? (male === "failed" || male === "blocked" ? ["Not drawn: see why", "bad"] : [male === "done" ? "Male to approve" : "Male not drawn", "plain"])
+            : faceShows ? ["Face to cover", "plain"]
             : d && !d.reviewed ? ["Description to approve", "plain"]
               : [approved.length === GAG_EXAMPLE_KINDS.length ? "✓ All approved" : `✓ ${joinWithAnd(approved.map((k) => KIND_LABEL[k]))} approved`, "good"];
   return { key: `p${g.id}`, title: `Gag ${g.ordinal}`, words: <HighlightedFactText template={firstWords((g.pendingContent ?? g.approvedContent)?.coreSceneOverride)} name="Alex" />, state, tone };
@@ -171,6 +174,16 @@ function GagsPanelBody({ factId, reviewId, subjectNames, reloadKey = 0, onView, 
       if (prev.has(key) === unsaved) return prev;
       const next = new Set(prev);
       if (unsaved) next.add(key); else next.delete(key);
+      return next;
+    });
+  }, []);
+  // The gags whose example still shows its star's face, as each card reads it.
+  const [facesShown, setFacesShown] = useState<ReadonlySet<number>>(() => new Set());
+  const reportFace = useCallback((gagId: number, shows: boolean) => {
+    setFacesShown((prev) => {
+      if (prev.has(gagId) === shows) return prev;
+      const next = new Set(prev);
+      if (shows) next.add(gagId); else next.delete(gagId);
       return next;
     });
   }, []);
@@ -245,7 +258,7 @@ function GagsPanelBody({ factId, reviewId, subjectNames, reloadKey = 0, onView, 
   const showGag1 = startWithGag1 && view.gags.length === 0 && !readOnly;
   const adding_ = adding || showGag1;
   const pictures: GagItem[] = [
-    ...view.gags.map((g) => pictureItem(g, unsavedKeys.has(`gag-${g.id}`))),
+    ...view.gags.map((g) => pictureItem(g, unsavedKeys.has(`gag-${g.id}`), facesShown.has(g.id))),
     ...(adding_ ? [{ key: "new", title: showGag1 ? "Gag 1" : "New gag", words: "", state: unsavedKeys.has("new") ? "Not saved yet" : "Empty", tone: "plain" as const }] : []),
   ];
   const videos = reels.items;
@@ -297,6 +310,7 @@ function GagsPanelBody({ factId, reviewId, subjectNames, reloadKey = 0, onView, 
           factLive={view.isActive}
           onView={accept}
           reportUnsaved={reportUnsaved}
+          reportFace={reportFace}
           workbench={workbench}
           onReload={() => void load()}
           ideas={slot}
@@ -629,6 +643,7 @@ function GagCard({
   factLive,
   onView,
   reportUnsaved,
+  reportFace,
   workbench,
   onReload,
   ideas,
@@ -643,6 +658,7 @@ function GagCard({
   factLive: boolean;
   onView: (v: FactGagsView) => void;
   reportUnsaved: (key: string, unsaved: boolean) => void;
+  reportFace: (gagId: number, shows: boolean) => void;
   workbench: WorkbenchOptions;
   onReload: () => void;
   ideas: ReactNode;
@@ -723,7 +739,10 @@ function GagCard({
 
   const approve = async () => {
     if (!screen.approvable) return;
-    done(await s.act(() => gagApi.approve(factId, gag.id, screen.attemptId!, reviewId)));
+    const r = await s.act(() => gagApi.approve(factId, gag.id, screen.attemptId!, reviewId));
+    done(r);
+    // The male picture is the one the public sees, so its face is covered next.
+    if (r.ok && kind === "male") setView("cover");
   };
   // "Save and draw": the edit is saved first, so the render draws exactly the
   // saved content; in a review it then passes today's gate to Test Renders;
@@ -750,6 +769,37 @@ function GagCard({
   const hasScene = !!draft.coreSceneOverride?.trim();
   const canDraw = !locked && hasScene && !workbench.drawBlockedReason;
   const star = KIND_LABEL[kind].toLowerCase();
+
+  // ─── The gag's steps (David, 2026-12-26): write, test renders, the example, its face covered, approved ──
+  const [view, setView] = useState<"make" | "cover" | "finish">("make");
+  const [placedAt, setPlacedAt] = useState(0);
+  const mask = useFaceMask(picks.male?.attemptId ?? null, placedAt);
+  const faceShows = picks.male != null && mask === null;
+  useEffect(() => { reportFace(gag.id, faceShows); }, [reportFace, gag.id, faceShows]);
+  useEffect(() => () => reportFace(gag.id, false), [reportFace, gag.id]);
+  const described = gag.descriptions?.draft ?? gag.descriptions?.published;
+  const male = gag.roles.male.working;
+  const noExample = picks.male ? null : "Pick an example first";
+  const steps: GagStep[] = [
+    { key: "write", label: "Write the gag", done: hasScene && !dirty, onGo: () => setView("make") },
+    { key: "render", label: "Test renders", done: picks.male != null || (male?.status === "done" && !male.stale), onGo: () => setView("make") },
+    { key: "pick", label: "Pick the example", done: picks.male != null, onGo: () => { setView("make"); if (kind !== "male") setShowing({ kind: "male", role: firstRole(gag.roles.male) }); } },
+    { key: "cover", label: "Cover the face", done: !!mask, locked: noExample, onGo: () => setView("cover") },
+    { key: "approve", label: "Approve", done: described ? described.reviewed && descUnsaved.size === 0 : true, locked: descUnsaved.size ? null : noExample, onGo: () => setView("finish") },
+  ];
+  const toDo = nextStep(steps);
+  // A line typed there keeps the last step open, even once the example is gone.
+  const onView_ = picks.male || (view === "finish" && descUnsaved.size > 0) ? view : "make";
+  const here = onView_ === "cover" ? "cover" : onView_ === "finish" ? "approve" : toDo && ["write", "render", "pick"].includes(toDo.key) ? toDo.key : "pick";
+  const way = <GagSteps steps={steps} here={here} />;
+  // The published example and the one waiting to replace it each have an oval of their own.
+  const toCover = officialOf(gag.roles.male).filter((o) => o.example.imageUrl);
+  const [coverRole, setCoverRole] = useState<string | null>(null);
+  const covering = toCover.find((o) => o.role === coverRole) ?? toCover[toCover.length - 1] ?? null;
+  const [approveAt, setApproveAt] = useState<HTMLElement | null>(null);
+  const forward = !dirty && !inFlight && !screen.approvable && toDo && (toDo.key === "cover" || toDo.key === "approve") ? toDo.key : null;
+  const earlier = steps.slice(0, 4).filter((x) => !x.done);
+
   const showVersion = (id: number) => {
     const at = GAG_EXAMPLE_KINDS.find((k) => gag.roles[k].working?.latestAttemptId === id);
     const old = renders.entries.find((e) => e.attemptId === id);
@@ -758,8 +808,9 @@ function GagCard({
   };
 
   return (
+    <>
     <GagFrame
-      active={active} next={next} data-testid="gag-card" data-gag-slot={gag.slot} data-shortcut-scope="gag" data-shortcut-owns="s d e"
+      active={active && onView_ === "make"} steps={way} next={next} data-testid="gag-card" data-gag-slot={gag.slot} data-shortcut-scope="gag" data-shortcut-owns="s d e"
       words={
         <>
           <div className="flex items-start justify-between gap-2">
@@ -793,7 +844,6 @@ function GagCard({
           </div>
           {active && ideas && <IdeasFold hasWords={hasScene}>{ideas}</IdeasFold>}
           <GagEditor value={draft} onChange={setDraft} disabled={locked} fieldErrors={s.fieldErrors} cast={castReading} />
-          <GagDescriptions factId={factId} reviewId={reviewId} gag={gag} readOnly={readOnly} onView={onView} onUnsaved={reportDescUnsaved} />
         </>
       }
       stage={
@@ -830,10 +880,6 @@ function GagCard({
               )}
             />
           )}
-          {/* Where the public's face cut-out goes on each male example (Issue #1733), beside the approved picture; a save re-reads whether the fact may go live. */}
-          {kind === "male" && officialOf(gag.roles.male).map(({ role, example }) => example.imageUrl && (
-            <FaceMaskDisclosure key={role} role={role} title={`Face cut-out: male, ${roleWords(role, factLive).toLowerCase()}`} attemptId={example.attemptId} imageUrl={example.imageUrl} onSaved={onReload} />
-          ))}
           <GagHistory factId={factId} gagId={gag.id} reviewId={reviewId} readOnly={readOnly} factLive={factLive} title="Full record of every render"
             refreshKey={gagRendersKey(gag)} onDeleted={() => { onReload(); renders.dropped(); if ("old" in showing) setShowing({ kind, role: firstRole(gag.roles[kind]) }); }} />
         </>
@@ -856,17 +902,85 @@ function GagCard({
           {dirty && (
             <BarButton onClick={() => setDraft(working)} disabled={locked} data-testid="gag-undo" title="Undo edits"><Undo2 className="h-4 w-4" /> <span className="max-sm:sr-only">Undo edits</span></BarButton>
           )}
-          <BarButton strong={!screen.approvable || dirty} onClick={() => void saveAndDraw([kind])} disabled={!canDraw || inFlight} data-testid="gag-save-and-draw" data-shortcut="d" title={workbench.drawBlockedReason ?? undefined}>
+          <BarButton strong={(!screen.approvable && !forward) || dirty} onClick={() => void saveAndDraw([kind])} disabled={!canDraw || inFlight} data-testid="gag-save-and-draw" data-shortcut="d" title={workbench.drawBlockedReason ?? undefined}>
             {inFlight ? <Loader2 className="h-4 w-4 animate-spin" /> : <Play className="h-4 w-4" />} {dirty ? "Save and draw" : "Draw"} {star}{!dirty && status !== "missing" ? " again" : ""} <Kbd k="d" />
           </BarButton>
           {screen.approvable && (
             <BarButton onClick={() => void approve()} disabled={locked} data-testid="gag-approve-render" data-shortcut="e" className="border-green-600 bg-green-600 text-white hover:bg-green-700">
-              <CheckCircle2 className="h-4 w-4" /> Approve<span className="max-sm:hidden"> this picture</span> <Kbd k="e" />
+              <CheckCircle2 className="h-4 w-4" /> <span><span className="max-sm:sr-only">Use as the </span>{star} example</span> <Kbd k="e" />
+            </BarButton>
+          )}
+          {forward && (
+            <BarButton strong onClick={() => setView(forward === "cover" ? "cover" : "finish")} data-testid="gag-forward">
+              {forward === "cover" ? "Cover the face" : "Approve"} <ArrowRight className="h-4 w-4" />
             </BarButton>
           )}
         </>
       )}
     />
+
+    {covering && active && onView_ === "cover" && (
+      <FaceMaskEditor key={covering.example.attemptId} attemptId={covering.example.attemptId} imageUrl={covering.example.imageUrl!} onSaved={() => { setPlacedAt((n) => n + 1); onReload(); }}>
+        {(m) => (
+          <GagFrame
+            active steps={way} data-testid="gag-cover" data-one-thing=""
+            words={
+              <>
+                <h2 className="text-sm font-bold text-foreground">Gag {gag.ordinal}: cover the face</h2>
+                <p className="text-sm text-foreground">Everyone sees this picture as the example, so nobody&apos;s face shows in it. A member sees their own picture without the oval.</p>
+                {toCover.length > 1 && (
+                  <div role="group" aria-label="Which example" className="flex flex-wrap gap-2">
+                    {toCover.map((o) => (
+                      <BarButton key={o.role} onClick={() => setCoverRole(o.role)} aria-pressed={o === covering} disabled={m.busy || m.canSave} data-testid={`gag-cover-${o.role}`}
+                        className={o === covering ? "border-primary bg-primary/10" : ""}>{roleWords(o.role, factLive)}</BarButton>
+                    ))}
+                  </div>
+                )}
+                {m.tools}
+              </>
+            }
+            stage={<Stage tall>{m.picture}</Stage>}
+            note={m.status}
+            bar={
+              <>
+                <BarButton onClick={() => setView("make")} data-testid="gag-back"><ArrowLeft className="h-4 w-4" /> Renders</BarButton>
+                {m.canSave
+                  ? <BarButton strong disabled={m.busy} data-testid="gag-cover-save" onClick={() => void m.save().then((ok) => { if (ok) setView("finish"); })}>{m.busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />} Save and go on <ArrowRight className="h-4 w-4" /></BarButton>
+                  : <BarButton strong disabled={!m.placed} onClick={() => setView("finish")} data-testid="gag-cover-next">Approve <ArrowRight className="h-4 w-4" /></BarButton>}
+              </>
+            }
+          />
+        )}
+      </FaceMaskEditor>
+    )}
+
+    <GagFrame
+      active={active && onView_ === "finish"} steps={way} next={next} data-testid="gag-finish"
+      words={
+        <>
+          <h2 className="text-sm font-bold text-foreground">Gag {gag.ordinal}: approve</h2>
+          {earlier.length > 0
+            ? <p className="text-sm text-amber-700 dark:text-amber-400" data-testid="gag-earlier">Still to do first: {joinWithAnd(earlier.map((x) => x.label.toLowerCase()))}.</p>
+            : <p className="text-sm text-foreground">This is the example everyone sees, with the line members read beside it.</p>}
+          <GagDescriptions factId={factId} reviewId={reviewId} gag={gag} readOnly={readOnly} onView={onView} onUnsaved={reportDescUnsaved}
+            approveAt={approveAt} approveLabel={earlier.length ? "Approve the description" : "Approve this gag"} />
+          {!toDo && <p className="flex items-center gap-1.5 text-sm font-semibold text-green-700 dark:text-green-400" role="status" data-testid="gag-ready"><CheckCircle2 className="h-4 w-4" /> Gag {gag.ordinal} is approved. {stateWords(gag)}.</p>}
+        </>
+      }
+      stage={
+        <Stage tall>
+          {picks.male?.imageUrl && onView_ === "finish" && <MaskedExampleImage src={picks.male.imageUrl} faceMask={mask} alt="The example as everyone sees it" wrapperClassName="h-full w-full" className="h-full w-full object-contain" />}
+        </Stage>
+      }
+      note={faceShows && <p className="text-amber-700 dark:text-amber-400">The face still shows. Cover it before the fact goes live.</p>}
+      bar={
+        <>
+          <BarButton onClick={() => setView("cover")} data-testid="gag-back-cover"><ArrowLeft className="h-4 w-4" /> Cover the face</BarButton>
+          <span ref={setApproveAt} className="contents" />
+        </>
+      }
+    />
+    </>
   );
 }
 
@@ -878,13 +992,16 @@ function GagCard({
  * draft's goes live when the fact's changes are published. A gag whose
  * content is new or changed cannot be published without one.
  */
-export function GagDescriptions({ factId, reviewId, gag, readOnly, onView, onUnsaved }: {
+export function GagDescriptions({ factId, reviewId, gag, readOnly, onView, onUnsaved, approveAt, approveLabel }: {
   factId: number;
   reviewId: number | null;
   gag: GagView;
   readOnly: boolean;
   onView: (v: FactGagsView) => void;
   onUnsaved?: (contentFingerprint: string, unsaved: boolean) => void;
+  /** Where its Approve button goes, and what it says: the bar, as the gag's last step. */
+  approveAt?: HTMLElement | null;
+  approveLabel?: string;
 }) {
   const d = gag.descriptions;
   // One field, for the version being worked on, as the scene and bubbles
@@ -912,7 +1029,7 @@ export function GagDescriptions({ factId, reviewId, gag, readOnly, onView, onUns
         // rule, so typing the moderator has not approved survives a save that
         // changes the version (Codex 4715065992, PR #1339).
         <DescriptionRow key="description" factId={factId} reviewId={reviewId} gagId={gag.id}
-          version={r.version} label={r.label} note={r.note} readOnly={readOnly} onView={onView} onUnsaved={onUnsaved} />
+          version={r.version} label={r.label} note={r.note} readOnly={readOnly} onView={onView} onUnsaved={onUnsaved} approveAt={approveAt} approveLabel={approveLabel} />
       ))}
     </div>
   );
@@ -922,7 +1039,7 @@ function descriptionStatus(v: GagDescriptionView): string {
   return draftingWords(v) ?? (v.reviewed ? "Approved." : "Drafted by AI. Check it, edit it if needed, and approve it.");
 }
 
-export function DescriptionRow({ factId, reviewId, gagId, version, label, note, readOnly, onView, onUnsaved }: {
+export function DescriptionRow({ factId, reviewId, gagId, version, label, note, readOnly, onView, onUnsaved, approveAt, approveLabel }: {
   factId: number;
   reviewId: number | null;
   gagId: number;
@@ -931,6 +1048,8 @@ export function DescriptionRow({ factId, reviewId, gagId, version, label, note, 
   note: string;
   readOnly: boolean;
   onView: (v: FactGagsView) => void;
+  approveAt?: HTMLElement | null;
+  approveLabel?: string;
   /** Whether the field holds typing not yet saved (or a save in flight), for the leave guard. */
   onUnsaved?: (contentFingerprint: string, unsaved: boolean) => void;
 }) {
@@ -978,8 +1097,16 @@ export function DescriptionRow({ factId, reviewId, gagId, version, label, note, 
     if (saved != null && fpRef.current === sentFp) { adoptedRef.current = saved; setAdopted(saved); setText(saved); }
     onView(r.view);
   };
+  const inBar = approveLabel != null;
+  const button = (
+    <BarButton onClick={() => void approve()} disabled={!canApprove} data-testid="gag-description-approve"
+      className={inBar && canApprove ? "border-green-600 bg-green-600 text-white hover:bg-green-700" : "border-primary/50 text-primary"}>
+      {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <CheckCircle2 className="h-4 w-4" />} {version.reviewed && !dirty ? "Approved" : version.reviewed ? "Save and approve" : approveLabel ?? "Approve description"}
+    </BarButton>
+  );
   return (
     <div className="space-y-1.5" data-testid="gag-description-row">
+      {inBar && approveAt && !readOnly && createPortal(button, approveAt)}
       {label && <p className="text-xs font-medium text-foreground">{label}</p>}
       <AutoTextarea
         rows={1}
@@ -1006,10 +1133,7 @@ export function DescriptionRow({ factId, reviewId, gagId, version, label, note, 
       {error && <p className="text-xs text-destructive" data-testid="gag-description-error">{error}</p>}
       {!readOnly && (
         <div className="flex flex-wrap gap-2">
-        <button type="button" onClick={() => void approve()} disabled={!canApprove} data-testid="gag-description-approve"
-          className="inline-flex items-center gap-1.5 px-3 py-1.5 text-sm font-medium border border-primary/50 text-primary rounded-sm hover:bg-primary/10 disabled:opacity-40">
-          {busy ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <CheckCircle2 className="w-3.5 h-3.5" />} {version.reviewed && dirty ? "Save and approve" : "Approve description"}
-        </button>
+        {!inBar && button}
         {dirty && (
           <button type="button" onClick={() => setText(adopted)} disabled={busy} data-testid="gag-description-undo"
             className="inline-flex items-center gap-1.5 px-3 py-1.5 text-sm border border-border rounded-sm hover:bg-muted text-foreground disabled:opacity-40">

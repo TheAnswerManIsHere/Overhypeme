@@ -1015,9 +1015,7 @@ function ReviewModal({
 
   return (
     <FullScreen
-      dialogRef={modalRef}
-      // Focus starts on the window itself: the keys act on what is on screen, not on a first button.
-      initialFocus="panel"
+      pageRef={modalRef}
       label={`Review #${review.id}`}
       data-keyboard-review=""
       onPointerDownCapture={(e) => { lastTouchedRef.current = e.target as Element; }}
