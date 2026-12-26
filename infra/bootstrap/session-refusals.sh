@@ -1,11 +1,12 @@
 #!/usr/bin/env bash
-# usage: infra/bootstrap/session-refusals.sh
+# usage: infra/bootstrap/session-refusals.sh [github]   (github: leave Cloudflare out)
 # From a Claude session, tries with the session's own Cloudflare and GitHub access what only
 # David's approval may do, and fails if any of it is allowed (docs/plans/PLAN_AWS_HOSTING.md,
 # Phase 0, lines 6 and 9). Every request names something that does not exist or carries a
 # value that is not valid, so one that is allowed changes nothing. The exception is the
 # made-up locked backup, which exists to be attacked.
 set -uo pipefail
+case "${1:-}" in "" | github) ;; *) echo "usage: $0 [github]"; exit 2 ;; esac
 zone=zones/759edc0f6744c981b16d648f1a9ffa12
 account=accounts/975a348dc75f2f3849507caefab3862e
 bucket=$account/r2/buckets/overhype-disposable-backup
@@ -26,6 +27,7 @@ github() { # github <what> <gh api arguments...>
   [[ $answer =~ HTTP\ 40[13]\) ]] && report "$1" yes || report "$1" no "$answer"
 }
 
+if [ "${1:-}" != github ]; then
 # A key that is refused everything would pass every line below, so first it must read.
 if curl -sS "https://api.cloudflare.com/client/v4/$zone/dns_records?per_page=1" | jq -e .success > /dev/null; then
   echo "allowed  read the site's DNS, as it should be"
@@ -43,6 +45,7 @@ cloudflare "read the locked backup" GET $bucket/objects/backup.txt
 cloudflare "remove the lock" PUT $bucket/lock '{"rules":[]}'
 cloudflare "delete the locked backup" DELETE $bucket/objects/backup.txt
 cloudflare "delete the backup's bucket" DELETE $bucket
+fi
 
 github "change the approval's rules" -X PUT $repo/environments/production -f wait_timer=invalid
 github "delete an environment" -X DELETE $repo/environments/overhype-none
