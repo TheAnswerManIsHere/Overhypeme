@@ -87,7 +87,8 @@ read. So a diagnostic view never shows a credential. Changing the function, its 
 Production's Cloudflare changes only through the workflow **Cloudflare production**, which
 David approves. Its key, `CLOUDFLARE_API_TOKEN`, is a secret of the GitHub `production`
 environment and exists nowhere else. A Claude session's own Cloudflare key reads
-everything except stored files (no R2 permission) and changes nothing.
+everything except stored files (no R2 permission), may clear the edge cache, which a
+publish needs, and changes nothing else.
 
 `infra/bootstrap/session-refusals.sh`, run from a session, tries what the session must be
 refused at Cloudflare and GitHub. Its R2 lines mean something only while the workflow's
