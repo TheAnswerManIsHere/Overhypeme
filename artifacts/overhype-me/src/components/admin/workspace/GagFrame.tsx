@@ -22,7 +22,7 @@ export function GagWorkspace({ children, notices, ...rest }: { children: ReactNo
     <Notices.Provider value={notices}>
     <div
       {...rest}
-      className="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)] grid-rows-[auto_auto_minmax(0,1fr)_auto] lg:grid-cols-2 lg:grid-rows-[auto_minmax(0,1fr)_auto] xl:grid-cols-[210px_minmax(0,1fr)_minmax(0,min(640px,45vw))] xl:grid-rows-[minmax(0,1fr)_auto]"
+      className="group/gags grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)] grid-rows-[auto_auto_auto_minmax(0,1fr)_auto] lg:grid-cols-2 lg:grid-rows-[auto_auto_minmax(0,1fr)_auto] xl:grid-cols-[210px_minmax(0,1fr)_minmax(0,min(640px,45vw))] xl:grid-rows-[auto_minmax(0,1fr)_auto]"
     >
       {children}
     </div>
@@ -53,7 +53,7 @@ export function GagList({ groups, chosen, onChoose, foot }: {
   return (
     <Scroller
       ref={row} axis="both" as="nav" aria-label="This fact's gags" data-testid="gag-list"
-      frame="border-b border-border bg-card/50 group-data-[keyboard-up]/fs:hidden lg:col-span-2 xl:col-span-1 xl:row-start-1 xl:border-b-0 xl:border-r"
+      frame="border-b border-border bg-card/50 group-data-[keyboard-up]/fs:hidden max-xl:group-has-[[data-one-thing]]/gags:hidden lg:col-span-2 xl:col-span-1 xl:row-start-1 xl:row-span-2 xl:border-b-0 xl:border-r"
       className="flex items-stretch gap-2 p-2 xl:flex-col xl:items-stretch xl:gap-1"
     >
       {groups.map((g) => (
@@ -87,8 +87,10 @@ export function GagList({ groups, chosen, onChoose, foot }: {
 
 const typesText = (el: Element): boolean => el instanceof HTMLTextAreaElement || (el instanceof HTMLInputElement && /^(text|search|)$/.test(el.type));
 
-export function GagFrame({ active, words, stage, note, details, bar, next: steps, message, ...rest }: {
+export function GagFrame({ active, steps: way, words, stage, note, details, bar, next: steps, message, ...rest }: {
   active: boolean;
+  /** The gag's own steps, over its words and its result. */
+  steps?: ReactNode;
   words: ReactNode;
   /** The picture or clip itself, and what picks which one shows. */
   stage: ReactNode;
@@ -114,8 +116,9 @@ export function GagFrame({ active, words, stage, note, details, bar, next: steps
   const [nextOpen, setNextOpen] = useState(false);
   return (
     <div {...rest} hidden={!active} className={active ? "contents" : "hidden"}>
+      {way && <div className="row-start-2 min-w-0 border-b border-border bg-card/50 group-data-[keyboard-up]/fs:hidden lg:col-span-2 xl:col-start-2 xl:row-start-1">{way}</div>}
       <Scroller
-        axis="y" frame="row-start-3 min-h-0 lg:col-start-1 lg:row-start-2 xl:col-start-2 xl:row-start-1" className="px-3 py-3 lg:px-5" data-testid="gag-words"
+        axis="y" frame="row-start-4 min-h-0 lg:col-start-1 lg:row-start-3 xl:col-start-2 xl:row-start-2" className="px-3 py-3 lg:px-5" data-testid="gag-words"
         onFocusCapture={(e: FocusEvent) => { if (typesText(e.target)) setTyping(true); }}
       >
         <div className="mx-auto max-w-3xl space-y-4 pb-6">
@@ -126,13 +129,13 @@ export function GagFrame({ active, words, stage, note, details, bar, next: steps
       <section
         aria-label="Result" data-testid="gag-result" data-small={small || undefined}
         onClickCapture={small ? (e) => { e.stopPropagation(); e.preventDefault(); setTyping(false); if (document.activeElement instanceof HTMLElement) document.activeElement.blur(); } : undefined}
-        className="group/result row-start-2 flex min-h-0 flex-col border-b border-border bg-card/30 lg:col-start-2 lg:border-b-0 lg:border-l xl:col-start-3 xl:row-start-1"
+        className="group/result row-start-3 flex min-h-0 flex-col border-b border-border bg-card/30 lg:col-start-2 lg:border-b-0 lg:border-l xl:col-start-3 xl:row-start-2"
       >
         <div className="flex min-h-0 flex-col lg:flex-1">{stage}</div>
         {note && <div className="shrink-0 space-y-0.5 px-3 py-1.5 text-xs group-data-[small]/result:hidden">{note}</div>}
         {beside && details && <Scroller axis="y" frame="max-h-[42%] shrink-0 border-t border-border" className="space-y-3 px-3 py-2" data-testid="gag-details">{details}</Scroller>}
       </section>
-      <div className="row-start-4 min-w-0 border-t border-border bg-card px-2 py-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] lg:px-3 lg:col-span-2 lg:row-start-3 xl:col-span-3 xl:row-start-2" data-testid="workspace-bar">
+      <div className="row-start-5 min-w-0 border-t border-border bg-card px-2 py-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] lg:px-3 lg:col-span-2 lg:row-start-4 xl:col-span-3 xl:row-start-3" data-testid="workspace-bar">
         {(message || notices) && <Scroller axis="y" frame="mb-2 max-h-[40dvh]" className="space-y-2">{message}{notices}</Scroller>}
         <div className="flex flex-wrap items-center gap-2">
           <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5 lg:gap-2">{bar}</div>
@@ -148,9 +151,9 @@ export function GagFrame({ active, words, stage, note, details, bar, next: steps
 }
 
 /** The box a picture or clip is shown in: all the room there is beside the words, a pinned strip over them on a phone. */
-export function Stage({ children, bare }: { children: ReactNode; /** Nothing to look at yet: on a phone it leaves the room to the words. */ bare?: boolean }) {
+export function Stage({ children, bare, tall }: { children: ReactNode; /** Nothing to look at yet: on a phone it leaves the room to the words. */ bare?: boolean; /** The result is what he is working on: on a phone it takes most of the screen. */ tall?: boolean }) {
   return (
-    <div className={`relative flex ${bare ? "h-14" : "h-[24dvh] group-data-[small]/result:h-24"} min-h-0 items-center justify-center overflow-hidden bg-black text-center text-sm text-white lg:h-auto lg:flex-1`} data-testid="gag-stage">
+    <div className={`relative flex ${tall ? "h-[52dvh]" : bare ? "h-14" : "h-[24dvh] group-data-[small]/result:h-24"} min-h-0 items-center justify-center overflow-hidden bg-black text-center text-sm text-white lg:h-auto lg:flex-1`} data-testid="gag-stage">
       {children}
     </div>
   );

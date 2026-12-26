@@ -16,7 +16,7 @@ vi.mock("@/components/admin/AdminLayout", () => ({ AdminLayout: ({ children }: {
 // Its own tests hold the editor (it draws on a canvas); the page only hears that a placement was saved.
 vi.mock("@/components/facts/example-mask/FaceMaskEditor", () => ({
   FaceMaskEditor: ({ attemptId, onSaved }: { attemptId: number; onSaved?: () => void }) => <button onClick={onSaved}>Save cut-out {attemptId}</button>,
-  FaceMaskDisclosure: () => null,
+  useFaceMask: () => undefined,
 }));
 
 import AdminModeration from "./moderation";
@@ -240,7 +240,7 @@ describe("a decision still saving when the next fact is opened", () => {
     expect(byId("lost-failure").textContent).toContain("Accept didn't save for Review #9711");
     expect(byId("lost-failure").textContent).toContain("This review was already decided.");
     expect(openReview()).toBe("9712");
-    expect(within(screen.getByRole("dialog")).queryByText("This review was already decided.")).toBeNull();
+    expect(within(screen.getByRole("main")).queryByText("This review was already decided.")).toBeNull();
     await click(within(byId("lost-failure")).getByText("Open it"));
     expect(openReview()).toBe("9711");
     await click(within(byId("lost-failure")).getByText("Dismiss"));
@@ -252,7 +252,7 @@ describe("a decision still saving when the next fact is opened", () => {
     await openQueue();
     await press("k");
     await press("a");
-    expect(within(screen.getByRole("dialog")).getByText("This review was already decided.")).toBeTruthy();
+    expect(within(screen.getByRole("main")).getByText("This review was already decided.")).toBeTruthy();
     noId("lost-failure");
   });
 });

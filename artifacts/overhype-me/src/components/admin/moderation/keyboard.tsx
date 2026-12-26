@@ -28,7 +28,7 @@ export const SHORTCUTS: { keys: string; does: string }[] = [
   { keys: "1 – 4", does: "Reject as duplicate, spam, offensive, lame — press it twice to confirm" },
   { keys: "s", does: "Save the picture gag on screen" },
   { keys: "d", does: "Save and draw the picture on screen" },
-  { keys: "e", does: "Approve the picture on screen" },
+  { keys: "e", does: "Make the picture on screen its example" },
   { keys: "p", does: "Publish (Approve for Production), when ready" },
   { keys: "?", does: "Show or hide this sheet" },
   { keys: "Esc", does: "Cancel a reject waiting for its second key; close the sheet" },
