@@ -13,6 +13,7 @@ import assert from "node:assert/strict";
 import { productionModeRefusals } from "../testing/productionModeGuard.js";
 
 const SAFE: NodeJS.ProcessEnv = {
+  APP_ENVIRONMENT: "staging",
   NODE_ENV: "production",
   E2E_MAIL_SINK_DIR: "/tmp/overhype-mail",
   SITE_BASE_URL: "http://localhost:5174",
@@ -34,7 +35,8 @@ describe("productionModeRefusals", () => {
   });
 
   it("refuses a real deployment", () => {
-    assert.match(refusalsWith({ REPLIT_DEPLOYMENT: "1" }).join(), /real deployment/);
+    assert.match(refusalsWith({ APP_ENVIRONMENT: undefined, REPLIT_DEPLOYMENT: "1" }).join(), /this is production/);
+    assert.match(refusalsWith({ APP_ENVIRONMENT: "production" }).join(), /this is production/);
   });
 
   it("refuses when any Resend key is present, and ignores an empty one", () => {

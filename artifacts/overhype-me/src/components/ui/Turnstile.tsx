@@ -2,13 +2,14 @@
  * @purpose The Cloudflare Turnstile widget (launch Phase 5, increment 1, #795): loads Cloudflare's script once per page, renders one widget explicitly, reports its token to the caller and clears it on expiry or error, and exposes reset() so a form can ask for a fresh single-use token after a failed submit.
  * @subsystem security
  */
+import { appSetting } from "@/lib/appSettings";
 import { forwardRef, useEffect, useImperativeHandle, useRef } from "react";
 
 /** The public site key. Unset falls back to Cloudflare's documented always-pass
  *  test key, whose tokens a real secret rejects — so a deploy that forgot the
  *  key fails closed at the server, never open. */
 export const TURNSTILE_SITE_KEY: string =
-  import.meta.env.VITE_TURNSTILE_SITE_KEY || "1x00000000000000000000AA";
+  appSetting("VITE_TURNSTILE_SITE_KEY") || "1x00000000000000000000AA";
 
 const SCRIPT_URL = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
 

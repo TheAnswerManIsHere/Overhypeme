@@ -25,7 +25,7 @@ describe("AI recorder launch refusals", () => {
   });
 
   it("refuses a production boot or a deployment", () => {
-    assert.match(recorderLaunchRefusals({ ...OK, NODE_ENV: "production" }).join(), /production/);
+    assert.match(recorderLaunchRefusals({ ...OK, APP_ENVIRONMENT: "production" }).join(), /production/);
     assert.match(recorderLaunchRefusals({ ...OK, REPLIT_DEPLOYMENT: "1" }).join(), /production/);
   });
 

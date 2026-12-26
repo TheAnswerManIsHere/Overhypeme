@@ -21,6 +21,7 @@ import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { isProductionEnv } from "../src/lib/env.js";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(HERE, "..", "..", "..");
@@ -33,7 +34,7 @@ const dryRun = process.argv.includes("--dry-run");
 const out = arg("--out");
 
 const refusals: string[] = [];
-if (process.env.REPLIT_DEPLOYMENT === "1" || process.env.NODE_ENV === "production") refusals.push("never in a production environment");
+if (isProductionEnv()) refusals.push("never in a production environment");
 if (!process.env.DATABASE_URL) refusals.push("DATABASE_URL must name the source database");
 if (!dryRun && !out) refusals.push("pass --out <empty directory outside the repository>, or --dry-run");
 if (out) {

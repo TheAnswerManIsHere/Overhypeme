@@ -1,3 +1,4 @@
+import { appSetting } from "@/lib/appSettings";
 import { useEffect, useRef } from "react";
 import { useAuth } from "@workspace/replit-auth-web";
 
@@ -17,7 +18,7 @@ export function AdSlot({ slot, format = "auto", className = "" }: AdSlotProps) {
   const { can, isLoading } = useAuth();
   const pushed = useRef(false);
 
-  const pubId = import.meta.env.VITE_ADSENSE_PUBLISHER_ID as string | undefined;
+  const pubId = appSetting("VITE_ADSENSE_PUBLISHER_ID");
   // Told, not derived. The server owns whether this account sees ads.
   const adsFree = can("ads_free");
 

@@ -9,7 +9,7 @@
  */
 import { execFileSync } from "node:child_process";
 import { logger } from "./logger";
-import { isProductionEnv } from "./env";
+import { isHostedEnv } from "./env";
 
 export interface CodeVersion {
   /** Full 40-character commit, or null for an unversioned run. */
@@ -59,8 +59,8 @@ export function codeVersion(): CodeVersion {
   } else {
     cached = { ...fromGit(), deploymentId };
   }
-  if (!cached.commit && isProductionEnv()) {
-    // A production record without a known commit is a defect (plan, Settled 6).
+  if (!cached.commit && isHostedEnv()) {
+    // A deployed server's record without a known commit is a defect (plan, Settled 6).
     logger.error("[codeVersion] the published server carries no source commit; provenance records will say unversioned");
   }
   return cached;

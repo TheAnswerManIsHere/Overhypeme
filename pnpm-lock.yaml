@@ -142,6 +142,9 @@ importers:
       '@workspace/api-zod':
         specifier: workspace:*
         version: link:../../lib/api-zod
+      '@workspace/app-environment':
+        specifier: workspace:*
+        version: link:../../lib/app-environment
       '@workspace/db':
         specifier: workspace:*
         version: link:../../lib/db
@@ -594,6 +597,9 @@ importers:
       '@workspace/api-zod':
         specifier: workspace:*
         version: link:../../lib/api-zod
+      '@workspace/app-environment':
+        specifier: workspace:*
+        version: link:../../lib/app-environment
       '@workspace/replit-auth-web':
         specifier: workspace:*
         version: link:../../lib/replit-auth-web
@@ -731,11 +737,16 @@ importers:
         specifier: 'catalog:'
         version: 4.6.7
 
+  lib/app-environment: {}
+
   lib/db:
     dependencies:
       '@opentelemetry/api':
         specifier: ^1.9.1
         version: 1.9.1
+      '@workspace/app-environment':
+        specifier: workspace:*
+        version: link:../app-environment
       drizzle-orm:
         specifier: 'catalog:'
         version: 0.45.2(@cloudflare/workers-types@4.20260508.1)(@opentelemetry/api@1.9.1)(@types/pg@8.18.0)(pg@8.20.0)(postgres@3.4.8)

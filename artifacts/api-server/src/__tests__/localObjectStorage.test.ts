@@ -156,12 +156,13 @@ describe("local storage double", () => {
   });
 
   it("is refused at the point of use in a production environment", async () => {
-    const saved = process.env.NODE_ENV;
-    process.env.NODE_ENV = "production";
+    const saved = process.env.APP_ENVIRONMENT;
+    process.env.APP_ENVIRONMENT = "production";
     try {
       await assert.rejects(svc.getObjectEntityFile("/objects/uploads/ab/one"), /production boot refuses/);
     } finally {
-      process.env.NODE_ENV = saved;
+      if (saved === undefined) delete process.env.APP_ENVIRONMENT;
+      else process.env.APP_ENVIRONMENT = saved;
     }
   });
 });

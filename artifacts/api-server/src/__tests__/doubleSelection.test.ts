@@ -45,7 +45,7 @@ describe("double selection", () => {
   it("refuses every double in a production boot, by either production signal", () => {
     for (const [name, selector] of Object.entries(SELECTORS)) {
       for (const double of selector.doubles) {
-        for (const prod of [{ NODE_ENV: "production" }, { REPLIT_DEPLOYMENT: "1" }]) {
+        for (const prod of [{ APP_ENVIRONMENT: "production" }, { REPLIT_DEPLOYMENT: "1" }]) {
           const env = { ...DOUBLE, ...prod, [name]: double };
           assert.match(doubleSelectionRefusals(env).join(), /production boot refuses/, `${name}=${double} under ${JSON.stringify(prod)}`);
           assert.throws(() => selectedBackend(name as keyof typeof SELECTORS, env), /production boot refuses/);
@@ -77,7 +77,10 @@ describe("double selection", () => {
       return found;
     };
     assert.deepEqual(importsOf("doubleSelection.ts"), ["./env"]);
-    assert.deepEqual(importsOf("env.ts"), []);
+    assert.deepEqual(importsOf("env.ts"), ["@workspace/app-environment", "@workspace/app-environment"]);
+    assert.deepEqual(importsOf("../../../../lib/app-environment/src/index.mjs"), []);
+    assert.deepEqual(importsOf("roleChecks.ts"), ["./processRole"]);
+    assert.deepEqual(importsOf("processRole.ts"), ["./doubleSelection", "./env"]);
   });
 
   it("selects the fake Stripe only when named, and refuses it beside any real Stripe credential", () => {
@@ -131,7 +134,7 @@ describe("double selection", () => {
 
   it("allows the real backend in production", () => {
     assert.deepEqual(doubleSelectionRefusals({ NODE_ENV: "production", REPLIT_DEPLOYMENT: "1" }), []);
-    assert.deepEqual(doubleSelectionRefusals({ NODE_ENV: "production", STORAGE_BACKEND: "replit" }), []);
+    assert.deepEqual(doubleSelectionRefusals({ APP_ENVIRONMENT: "production", STORAGE_BACKEND: "replit" }), []);
   });
 });
 
@@ -170,6 +173,7 @@ async function boot(env: NodeJS.ProcessEnv): Promise<{ code: number | null; stde
 
 describe("the server's boot refuses a bad selection before listening", () => {
   const PROD_BOOT = {
+    APP_ENVIRONMENT: "production",
     NODE_ENV: "production",
     IP_HASH_SALT: "boot-refusal-test-salt-0123456789abcdef",
     CRON_SECRET: "boot-refusal-test",

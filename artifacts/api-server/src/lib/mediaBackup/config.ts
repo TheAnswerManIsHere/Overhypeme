@@ -46,7 +46,7 @@ export type Preservation =
   | { mode: "enforced"; bucket: string }
   /** A production boot with no backup configured: every change that would destroy a state is refused. */
   | { mode: "unavailable"; reason: string }
-  /** Development, tests and CI with no backup configured: changes proceed unpreserved (a lost photo is acceptable before launch). */
+  /** Everywhere else with no backup configured: changes proceed unpreserved (a lost photo is acceptable before launch). */
   | { mode: "off" };
 
 export function preservation(env: NodeJS.ProcessEnv = process.env): Preservation {

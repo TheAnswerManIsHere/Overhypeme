@@ -13,7 +13,7 @@
  * same catch and never surface. Boot is the only loud moment.
  *
  * These tests pin BOTH branches of the canonical production predicate
- * (`REPLIT_DEPLOYMENT === "1" || NODE_ENV === "production"`) independently,
+ * (`REPLIT_DEPLOYMENT=1`, and `APP_ENVIRONMENT=production`) independently,
  * because a check written against only one of them passes a test suite while
  * leaving the other deployment shape unguarded — which is the specific
  * regression `deferred-work.md` asked for coverage on.
@@ -34,7 +34,7 @@ import { SELECTORS } from "../lib/doubleSelection.js";
 // (`localObjectStorage.test.ts`) sets STORAGE_BACKEND at load, which under
 // `--test-isolation=none` reaches this suite whenever both share a shard. These
 // cases are about the salt, so they must not inherit another file's selection.
-const ENV_KEYS = ["IP_HASH_SALT", "REPLIT_DEPLOYMENT", "NODE_ENV", ...(Object.keys(SELECTORS) as Array<keyof typeof SELECTORS>)] as const;
+const ENV_KEYS = ["APP_ENVIRONMENT", "IP_HASH_SALT", "REPLIT_DEPLOYMENT", "NODE_ENV", ...(Object.keys(SELECTORS) as Array<keyof typeof SELECTORS>)] as const;
 
 function setEnv(values: Partial<Record<(typeof ENV_KEYS)[number], string | undefined>>): void {
   for (const k of ENV_KEYS) {
@@ -91,22 +91,22 @@ describe("assertIpSaltConfigured", () => {
     });
   });
 
-  describe("production via NODE_ENV", () => {
-    // The second branch of the `||`. Asserted separately and with
+  describe("production via APP_ENVIRONMENT", () => {
+    // The other way to be production. Asserted separately and with
     // REPLIT_DEPLOYMENT explicitly unset, so a check that only consulted
     // REPLIT_DEPLOYMENT would fail here rather than passing by accident.
     it("throws when the salt is absent", () => {
-      setEnv({ REPLIT_DEPLOYMENT: undefined, NODE_ENV: "production", IP_HASH_SALT: undefined });
+      setEnv({ APP_ENVIRONMENT: "production", REPLIT_DEPLOYMENT: undefined, NODE_ENV: "production", IP_HASH_SALT: undefined });
       assert.throws(() => assertIpSaltConfigured(), /IP_HASH_SALT is required in production/);
     });
 
     it("throws when the salt is too short", () => {
-      setEnv({ REPLIT_DEPLOYMENT: undefined, NODE_ENV: "production", IP_HASH_SALT: "short" });
+      setEnv({ APP_ENVIRONMENT: "production", REPLIT_DEPLOYMENT: undefined, NODE_ENV: "production", IP_HASH_SALT: "short" });
       assert.throws(() => assertIpSaltConfigured(), /at least 16 characters/);
     });
 
     it("passes with a usable salt", () => {
-      setEnv({ REPLIT_DEPLOYMENT: undefined, NODE_ENV: "production", IP_HASH_SALT: GOOD_SALT });
+      setEnv({ APP_ENVIRONMENT: "production", REPLIT_DEPLOYMENT: undefined, NODE_ENV: "production", IP_HASH_SALT: GOOD_SALT });
       assert.doesNotThrow(() => assertIpSaltConfigured());
     });
   });

@@ -1,6 +1,6 @@
 /**
  * The scheduled media-backup capture (Launch Phase 3, increment 5; plan §4):
- * hourly, in the published deployment only, one pair of the database point
+ * hourly, in production only, one pair of the database point
  * and the media states it needs, then — at most once a day per instance — the
  * expiry job. Scheduled from `src/index.ts`.
  *

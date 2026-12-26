@@ -28,13 +28,14 @@ import { fileURLToPath } from "node:url";
 
 import { prepareRebuild, swapIn, undoSwap, type RebuildReport } from "../src/lib/devRebuild.js";
 import { inventoryExcludedClasses } from "../src/lib/excludedClassesInventory.js";
+import { isProductionEnv } from "../src/lib/env.js";
 
 function arg(name: string): string | undefined {
   const i = process.argv.indexOf(`--${name}`);
   return i === -1 ? undefined : process.argv[i + 1];
 }
 
-if (process.env.REPLIT_DEPLOYMENT === "1") throw new Error("Refusing to run in a deployment: this rebuilds dev only");
+if (isProductionEnv()) throw new Error("Refusing to run in production: this rebuilds dev only");
 const sourceUrl = process.env.DATABASE_URL;
 if (!sourceUrl) throw new Error("DATABASE_URL (the dev database) is required");
 const command = process.argv[2];

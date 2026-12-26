@@ -84,12 +84,15 @@ describe("job queues at startup", () => {
   it("registers every queue the code defines, before the worker starts", () => {
     const found = registrars();
     assert.ok(found.length > 10, `the source scan should find the registering functions, found ${found.length}`);
-    const boot = parse(join(SRC, "index.ts")).statements
+    // The registrations run in every role, the worker in a block for its own.
+    const statements = parse(join(SRC, "index.ts")).statements;
+    const started = statements.findIndex((s) => ts.isIfStatement(s) && calls(s, "runAsyncJobsWorker"));
+    assert.ok(started >= 0, "index.ts starts the worker");
+    const boot = statements
+      .slice(0, started)
       .filter((s) => ts.isExpressionStatement(s) && ts.isCallExpression(s.expression))
       .map((s) => ((s as ts.ExpressionStatement).expression as ts.CallExpression).expression.getText());
-    const worker = boot.indexOf("runAsyncJobsWorker");
-    assert.ok(worker >= 0, "index.ts starts the worker");
-    const missing = found.filter((r) => !r.name || !boot.slice(0, worker).includes(r.name));
+    const missing = found.filter((r) => !r.name || !boot.includes(r.name));
     assert.deepEqual(missing, [], "each is called at the top level of src/index.ts, above runAsyncJobsWorker()");
   });
 });

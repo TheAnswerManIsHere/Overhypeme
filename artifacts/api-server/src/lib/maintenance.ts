@@ -22,6 +22,7 @@
  * successful run.
  */
 import { logger } from "./logger";
+import { isProductionEnv } from "./env";
 
 export interface MaintenanceJobOutcome {
   job: MaintenanceJobName;
@@ -131,9 +132,9 @@ const finishedJobsFailure: FailureJudge = (result) =>
     : unrecognised(result);
 
 /**
- * The media backup, which this run calls only in the published deployment.
+ * The media backup, which this run calls only in production.
  * Success is a completed capture, another instance capturing, a recent pair
- * (someone else did the work), or not being the published deployment. An
+ * (someone else did the work), or not being production. An
  * incomplete capture fails; so do the two answers that there mean the backup
  * cannot run at all (the state in which every storage delete is also
  * refused); and so does any other answer.
@@ -141,7 +142,7 @@ const finishedJobsFailure: FailureJudge = (result) =>
 const mediaBackupFailure: FailureJudge = (result) => {
   if (result === "completed"
     || result === "skipped: another instance is capturing"
-    || result === "skipped: not the published deployment"
+    || result === "skipped: not production"
     || (typeof result === "string" && /^skipped: pair \S+ is recent$/.test(result))) return null;
   if (result === "incomplete") return "the backup capture was incomplete";
   if (result === "skipped: the media backup is not configured" || result === "skipped: PRIVATE_OBJECT_DIR is not set") {
@@ -236,10 +237,10 @@ const JOBS: Record<MaintenanceJobName, MaintenanceJob> = {
     failure: accountDeletionFailure,
   },
   "media-backup": {
-    // As its hourly scheduler does, only in the published deployment; the
+    // As its hourly scheduler does, only in production; the
     // capture runs the backup's expiry itself.
     run: async () => {
-      if (process.env.REPLIT_DEPLOYMENT !== "1") return "skipped: not the published deployment";
+      if (!isProductionEnv()) return "skipped: not production";
       return (await import("../jobs/mediaBackupJob")).runScheduledMediaBackup();
     },
     failure: mediaBackupFailure,

@@ -39,6 +39,7 @@ import pg from "pg";
 import { configTables, type ConfigOwnership } from "@workspace/db/table-classification";
 
 import { diffTable, type Row } from "../src/lib/configDiff.js";
+import { isProductionEnv } from "../src/lib/env.js";
 
 /**
  * Selects a config table's rows with each conditional admin column's predicate
@@ -67,7 +68,7 @@ function arg(name: string): string | undefined {
 }
 
 async function main(): Promise<void> {
-  if (process.env.REPLIT_DEPLOYMENT === "1") throw new Error("Refusing to run in a deployment");
+  if (isProductionEnv()) throw new Error("Refusing to run in production");
   const server = arg("--server") ?? process.env.DATABASE_URL;
   const targetUrl = arg("--target-url");
   const targetJson = arg("--target-json");

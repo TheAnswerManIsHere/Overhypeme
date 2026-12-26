@@ -34,7 +34,7 @@ describe("Someone Else's availability", () => {
   it("a missing country is refused on the published app and admitted anywhere else", () => {
     assert.equal(locationAllows(null, { REPLIT_DEPLOYMENT: "1" }), false);
     assert.equal(locationAllows(null, { REPLIT_DEPLOYMENT: "0" }), true);
-    assert.equal(locationAllows(null, { NODE_ENV: "production" }), true, "a dev build is not the published app");
+    assert.equal(locationAllows(null, { APP_ENVIRONMENT: "staging", NODE_ENV: "production" }), true, "a production build elsewhere is not production");
     assert.equal(locationAllows("CA", { REPLIT_DEPLOYMENT: "0" }), false, "a reported country is checked everywhere");
   });
 

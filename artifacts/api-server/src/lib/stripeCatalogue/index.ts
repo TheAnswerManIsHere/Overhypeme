@@ -10,7 +10,7 @@
  */
 import { getCatalogueStripeClient } from "../stripeClient";
 import { stripeDriver } from "../stripeDriver";
-import { isPublishedDeployment } from "../env";
+import { isProductionEnv } from "../env";
 import { expectedAccountIdFor } from "../stripeAccountGuard";
 import { readStripeLiveModeStrict } from "../stripeModeRead";
 import { logger } from "../logger";
@@ -33,13 +33,13 @@ export interface CatalogueTargetInfo {
 export function catalogueTargetLabel(target: CatalogueTarget): string {
   if (stripeDriver().kind === "fake") return target === "live" ? "Fake live account" : "Fake Stripe account (tests)";
   if (target === "live") return "Live account";
-  return isPublishedDeployment() ? "Production sandbox" : "Development sandbox";
+  return isProductionEnv() ? "Production sandbox" : "Development sandbox";
 }
 
 /** The targets this environment may reach: live only from the published app (B2; `stripeClient.ts`). */
 export async function catalogueTargets(): Promise<CatalogueTargetInfo[]> {
   const activeLive = await readStripeLiveModeStrict().catch(() => null);
-  const targets: CatalogueTarget[] = stripeDriver().kind === "real" && isPublishedDeployment() ? ["test", "live"] : ["test"];
+  const targets: CatalogueTarget[] = stripeDriver().kind === "real" && isProductionEnv() ? ["test", "live"] : ["test"];
   return targets.map((target) => ({
     target,
     label: catalogueTargetLabel(target),

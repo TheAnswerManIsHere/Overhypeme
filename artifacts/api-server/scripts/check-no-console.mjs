@@ -34,7 +34,7 @@ const SRC_DIR = path.join(apiServerRoot, "src");
 const ALLOWED = [
   {
     file: "src/lib/email.ts",
-    line: 448,
+    line: 460,
     reason:
       "Last-resort console.error inside the Resend 401 error-object path: the " +
       "crash this file guards against was triggered when a Resend 401 caused a " +
@@ -43,7 +43,7 @@ const ALLOWED = [
   },
   {
     file: "src/instrument.ts",
-    line: 64,
+    line: 63,
     reason:
       "Sentry preload runs before src/lib/logger.ts is initialized. The " +
       "single 'SENTRY_DSN_BACKEND not set' notice must use console.log so " +

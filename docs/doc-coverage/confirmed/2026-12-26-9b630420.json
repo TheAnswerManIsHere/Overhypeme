@@ -1,0 +1,129 @@
+{
+  "sections": {
+    "help/contacting-us.md#How do I send a message?": {
+      "sources": {
+        "artifacts/api-server/src/routes/support.ts#POST /support/contact": "d1f94fcc265d321a619aec973a9cf7b0ec0275337cacb185f8a272fd93b6f72f"
+      }
+    },
+    "help/contacting-us.md#Should I contact you or report something?": {
+      "sources": {
+        "artifacts/overhype-me/src/components/layout/Layout.tsx#Layout": "260b24aa903b8b3cf202a8d53b6b38322e93935347dcde72dc54f9d72c2c2497"
+      }
+    },
+    "help/contacting-us.md#What happens after I send it?": {
+      "sources": {
+        "artifacts/api-server/src/routes/support.ts#POST /support/contact": "d1f94fcc265d321a619aec973a9cf7b0ec0275337cacb185f8a272fd93b6f72f"
+      }
+    },
+    "help/contacting-us.md#What if the form won't send?": {
+      "sources": {
+        "artifacts/api-server/src/routes/support.ts#POST /support/contact": "d1f94fcc265d321a619aec973a9cf7b0ec0275337cacb185f8a272fd93b6f72f"
+      }
+    },
+    "help/contacting-us.md#_intro": {
+      "sources": {
+        "artifacts/api-server/src/routes/support.ts#POST /support/contact": "d1f94fcc265d321a619aec973a9cf7b0ec0275337cacb185f8a272fd93b6f72f"
+      }
+    },
+    "help/facts.md#What are the Community and Mine tabs?": {
+      "sources": {
+        "artifacts/overhype-me/src/pages/FactDetail.tsx": "5702856a4178227d0413f61502ba20c96c2dff710b23484497d23af1d7116082"
+      }
+    },
+    "help/facts.md#What does Overhype me do?": {
+      "sources": {
+        "artifacts/overhype-me/src/pages/FactDetail.tsx": "5702856a4178227d0413f61502ba20c96c2dff710b23484497d23af1d7116082"
+      }
+    },
+    "help/facts.md#_intro": {
+      "sources": {
+        "artifacts/overhype-me/src/pages/FactDetail.tsx": "5702856a4178227d0413f61502ba20c96c2dff710b23484497d23af1d7116082"
+      }
+    },
+    "help/privacy-and-terms.md#How do I report something that breaks the rules?": {
+      "sources": {
+        "artifacts/overhype-me/src/components/layout/Layout.tsx": "1732d084cf97af678e6a54c59cc46b713dbcafc65bda67600440a83bbcfe135a"
+      }
+    },
+    "help/privacy-and-terms.md#_intro": {
+      "sources": {
+        "artifacts/overhype-me/src/components/layout/Layout.tsx": "1732d084cf97af678e6a54c59cc46b713dbcafc65bda67600440a83bbcfe135a"
+      }
+    },
+    "legal/guidelines.md#Reporting a problem": {
+      "sources": {
+        "artifacts/overhype-me/src/components/layout/Layout.tsx#Layout": "260b24aa903b8b3cf202a8d53b6b38322e93935347dcde72dc54f9d72c2c2497"
+      }
+    },
+    "legal/privacy.md#How long we keep it": {
+      "sources": {
+        "artifacts/api-server/src/lib/maintenance.ts": "5d3a9f715f7251ec14004e9f0260d1835b65431bda18f5ae335ff3330dcf6489"
+      }
+    },
+    "legal/privacy.md#What we collect": {
+      "sources": {
+        "artifacts/api-server/src/routes/support.ts": "c912286c3053ed641b5833cf274951a6fb239aea9a0d76e260086391d9dba179",
+        "artifacts/overhype-me/src/lib/analytics.ts": "3d887da1e61aa59d9bb53d9c6312110a8b4e4761d0ed0df3de27c7f53b6a9058",
+        "artifacts/overhype-me/src/lib/sentry.ts": "c984408721dc74c128d3b130c8e4b7bdaed6e592508f3d370bf3b81e92e22291"
+      }
+    },
+    "legal/privacy.md#Who receives it": {
+      "sources": {
+        "artifacts/api-server/src/lib/email.ts#sendEmail": "25b2665cb1030b32c534e1c56050fa721a5a1bc1d23c04e577cc5ea9cdfecd70",
+        "artifacts/api-server/src/lib/memberPictures/someoneElse.ts#locationAllows": "74a2213ee544fb3d7d4144ef31354ef149fc4e9a527c221f4b2920a790ae2c71",
+        "artifacts/overhype-me/src/lib/analytics.ts": "3d887da1e61aa59d9bb53d9c6312110a8b4e4761d0ed0df3de27c7f53b6a9058",
+        "artifacts/overhype-me/src/lib/sentry.ts": "c984408721dc74c128d3b130c8e4b7bdaed6e592508f3d370bf3b81e92e22291"
+      }
+    },
+    "legal/terms.md#4. Photos and pictures of real people": {
+      "sources": {
+        "artifacts/api-server/src/lib/memberPictures/someoneElse.ts": "3d7892abdd372a591c5dc5aff2389dc6bb6dcc7ece2b44e23db9d99640a32ae5"
+      }
+    },
+    "manual/10-payments-and-membership.md#Boundaries & known limitations": {
+      "sources": {
+        "artifacts/api-server/src/lib/membershipSchedules.ts": "a39973cf78692105a52b08fcf1896082985d9f24b7ceba1c0f005249ad6c8fbe"
+      }
+    },
+    "manual/10-payments-and-membership.md#How it works > For the admin": {
+      "sources": {
+        "artifacts/api-server/src/lib/stripeClient.ts": "4cd6313b5b789e30eded8fce8d9af65288f1f0f3bf9e5640f074255268839a71"
+      }
+    },
+    "manual/11-admin-console.md#How it works > Managing people": {
+      "sources": {
+        "artifacts/api-server/src/routes/accountSuspension.ts": "083539df9a682e4fff18948834fc943611b36a81c45b3b41a6b2830f25b05a69"
+      }
+    },
+    "manual/12-background-work.md#How it works > Email, the most consequential rider": {
+      "sources": {
+        "artifacts/api-server/src/lib/email.ts#sendEmail": "25b2665cb1030b32c534e1c56050fa721a5a1bc1d23c04e577cc5ea9cdfecd70"
+      }
+    },
+    "manual/12-background-work.md#What it does": {
+      "sources": {
+        "artifacts/api-server/src/lib/email.ts#sendEmail": "25b2665cb1030b32c534e1c56050fa721a5a1bc1d23c04e577cc5ea9cdfecd70"
+      }
+    },
+    "manual/3-moderation.md#The other moderation system: legal and safety > What's built, and what honestly isn't": {
+      "sources": {
+        "artifacts/api-server/src/lib/moderation/ncmecSubmission.ts": "425b1e6b7b4617e32db6ad14bb447e8b423803bff29d7760c36ecb83e74a5688"
+      }
+    },
+    "manual/6-overhype-studio.md#How it works > Building a background": {
+      "sources": {
+        "artifacts/overhype-me/src/pages/FactDetail.tsx": "5702856a4178227d0413f61502ba20c96c2dff710b23484497d23af1d7116082"
+      }
+    },
+    "manual/9-accounts-and-auth.md#How it works > When an account is suspended": {
+      "sources": {
+        "artifacts/api-server/src/routes/accountSuspension.ts": "083539df9a682e4fff18948834fc943611b36a81c45b3b41a6b2830f25b05a69"
+      }
+    },
+    "manual/README.md#This manual is also a shipped surface — editing it can fail CI": {
+      "sources": {
+        ".github/workflows/build.yml": "e6590cb9cd31d392dc46226a9ae0537195342498df9a39dc2373b13ace937d22"
+      }
+    }
+  }
+}

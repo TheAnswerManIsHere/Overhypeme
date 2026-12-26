@@ -1,8 +1,8 @@
 # syntax=docker/dockerfile:1
 # The one image Overhype.me runs from (docs/plans/PLAN_AWS_HOSTING.md).
-# Two processes until increment 1 gives it start-time roles:
-#   api: node --enable-source-maps artifacts/api-server/dist/index.mjs   (default)
-#   web: node artifacts/overhype-me/server/serve.mjs
+# It runs as one of four roles, named as its start argument (infra/image/start.sh):
+#   web | api | worker | migrate
+# Everything that differs between sites arrives as a setting when it starts.
 # Node 24 is what production runs today; Debian, because sharp and canvas load glibc binaries.
 # The build stage is the full image, for its git.
 FROM node:24-bookworm AS build
@@ -21,4 +21,4 @@ ENV NODE_ENV=production NODE_EXTRA_CA_CERTS=/app/infra/certs/rds-us-east-2.pem
 WORKDIR /app
 COPY --from=build --chown=node:node /app /app
 USER node
-CMD ["node", "--enable-source-maps", "artifacts/api-server/dist/index.mjs"]
+ENTRYPOINT ["sh", "/app/infra/image/start.sh"]
