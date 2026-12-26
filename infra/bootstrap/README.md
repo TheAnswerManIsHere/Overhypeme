@@ -40,6 +40,17 @@ AWS address, so one key in one account has to serve. Production shows chosen log
 metrics to the testing account (`ProductionLogs` in `nonprod.yaml`), where that key
 reads them; nothing is copied. Which logs is set in production, by the approved apply.
 
+To use it, give the AWS CLI any made-up key values and Region `us-east-2`; a session without
+the CLI installs [Amazon's](https://docs.aws.amazon.com/cli/latest/userguide/getting-started-install.html)
+first. The key reaches five services: `logs`, `monitoring`, `ecs`, `rds` and
+`elasticloadbalancing`. It cannot see production's databases, only what production's operator
+answers about them. Production's logs need the group's full ARN:
+
+```
+aws logs describe-log-groups --include-linked-accounts --log-group-name-prefix /aws/lambda/overhype-operator
+aws logs get-log-events --log-group-identifier <the logGroupArn it printed> --log-stream-name answer/<request>
+```
+
 David makes the key in the AWS console, on that user, and pastes it into the
 Claude environment as a network secret of type AWS SigV4. To rotate it: make a second
 key, put it in place of the first, see a session read with it, then delete the first.
@@ -49,6 +60,14 @@ workflow. Its `command` task runs any command signed in as the account's
 administrator, and puts the output in the log group `overhype-operations`, which the
 key can read, so a command never prints a credential. A lookup of the account's activity
 history prints chosen fields, never whole events. The command's text is public.
+
+**The throwaway app there.** Each `deploy` and `run-image` log ends `Running sha256:...`,
+the version to give `run-image` to go back to it. The app answers only a request carrying its
+key in the header `x-proof-key`, and 403 otherwise. A `command` can read the key from the
+load balancer's rule and use it without printing it. The shell below also reaches the
+throwaway database: `cd /app/lib/db`, then `node` with `pg` and `DATABASE_URL`. A database
+restored there took up to 27 minutes to become available, and `aws rds wait` gives up at 30,
+so check its status instead.
 
 **A shell in the testing account** needs no key. The workflow opens it and leaves
 a ticket in that log group, encrypted so that only the session that asked can use it:
@@ -95,7 +114,7 @@ everything except stored files (no R2 permission), may clear the edge cache, whi
 publish needs, and changes nothing else.
 
 `infra/bootstrap/session-refusals.sh`, run from a session, tries what the session must be
-refused at Cloudflare and GitHub. Its R2 lines mean something only while the workflow's
+refused at Cloudflare and GitHub; with the word `github` it tries GitHub alone. Its R2 lines mean something only while the workflow's
 `lock-proof` bucket exists. The session's Cloudflare connector is a second credential:
 try its bucket deletion on that bucket by hand. The Repl must hold no Cloudflare key, and
 its `GITHUB_PAT` no right to administer the repository or its environments.
