@@ -132,9 +132,9 @@ const finishedJobsFailure: FailureJudge = (result) =>
     : unrecognised(result);
 
 /**
- * The media backup, which this run calls only in the published deployment.
+ * The media backup, which this run calls only in production.
  * Success is a completed capture, another instance capturing, a recent pair
- * (someone else did the work), or not being the published deployment. An
+ * (someone else did the work), or not being production. An
  * incomplete capture fails; so do the two answers that there mean the backup
  * cannot run at all (the state in which every storage delete is also
  * refused); and so does any other answer.

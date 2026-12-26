@@ -80,7 +80,7 @@ describe("double selection", () => {
     assert.deepEqual(importsOf("env.ts"), ["@workspace/app-environment", "@workspace/app-environment"]);
     assert.deepEqual(importsOf("../../../../lib/app-environment/src/index.mjs"), []);
     assert.deepEqual(importsOf("roleChecks.ts"), ["./processRole"]);
-    assert.deepEqual(importsOf("processRole.ts"), ["./env"]);
+    assert.deepEqual(importsOf("processRole.ts"), ["./doubleSelection", "./env"]);
   });
 
   it("selects the fake Stripe only when named, and refuses it beside any real Stripe credential", () => {

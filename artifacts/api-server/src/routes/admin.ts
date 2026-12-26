@@ -1,4 +1,5 @@
 import { ipFromRequest } from "../lib/transientRenderLog";
+import { sentryRelease } from "../lib/sentryRelease";
 import { Router, type IRouter, type Request, type Response } from "express";
 import { retireMemberListTokensOnAddressChange } from "../lib/emailChoices";
 import { endWaitingEmailChange } from "../lib/emailChange";
@@ -2306,11 +2307,7 @@ router.post("/admin/_debug/sentry", requireAdmin, bounded(), (req: Request, res:
 router.get("/admin/sentry-status", requireAdmin, bounded(), (_req: Request, res: Response) => {
   const dsnConfigured = Boolean(process.env.SENTRY_DSN_BACKEND);
   const environment = appEnvironment();
-  const release =
-    process.env.REPLIT_DEPLOYMENT_ID ??
-    process.env.REPLIT_GIT_COMMIT_SHA?.slice(0, 7) ??
-    (process.env.OVERHYPE_SOURCE_COMMIT?.slice(0, 7) || "dev");
-  res.json({ dsnConfigured, environment, release });
+  res.json({ dsnConfigured, environment, release: sentryRelease() });
 });
 
 // GET /admin/email-queue — paginated list of email outbox rows, filterable by status

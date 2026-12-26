@@ -52,7 +52,7 @@ import { createReadStream, readFileSync, statSync } from "node:fs";
 import { pipeline } from "node:stream";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { appEnvironment, isHostedEnv, isProductionEnv } from "@workspace/app-environment";
+import { appEnvironment, isHostedEnv, isOpenSite, isProductionEnv } from "@workspace/app-environment";
 
 const CONTENT_TYPES = {
   ".html": "text/html; charset=utf-8",
@@ -372,11 +372,10 @@ export function createSiteServer(listener) {
 
 /** What the `web` role cannot do its work without, by environment; the API's roles have theirs in lib/processRole.ts. */
 function missingSettings(env) {
-  const environment = appEnvironment(env);
   const needed = ["APP_ENVIRONMENT", "PORT"];
   if (isHostedEnv(env)) needed.push("SITE_BASE_URL");
   // Without its site key the page shows Cloudflare's always-pass test widget, whose tokens the API refuses.
-  if (environment === "production" || environment === "staging") needed.push("VITE_TURNSTILE_SITE_KEY");
+  if (isOpenSite(env)) needed.push("VITE_TURNSTILE_SITE_KEY");
   return needed.filter((name) => (env[name] ?? "").trim() === "");
 }
 
@@ -387,6 +386,8 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     if (missing.length > 0) throw new Error(`[start] the web role cannot start without: ${missing.join(", ")}`);
   }
   const root = process.env.WEB_PUBLIC_DIR ?? path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../dist/public");
+  // A page without the settings script would name no site and carry no identifiers.
+  if (!readFileSync(path.join(root, "index.html"), "utf8").includes(SETTINGS_SCRIPT)) throw new Error("[start] the built index.html has no app-settings script to fill in");
   const port = Number(process.env.PORT ?? 26169);
   const handler = createHandler(root, {
     // Only production has a Replit address of its own to leave.

@@ -111,17 +111,6 @@ export async function runMigrations(): Promise<void> {
 }
 
 /**
- * Drain and close the connection pool.
- *
- * Waits for all checked-out clients to be returned, then destroys every
- * connection and prevents the pool from creating new ones.  Useful for
- * scripts and integration-test suites that need an explicit, synchronous
- * shutdown signal (rather than relying on allowExitOnIdle).
- *
- * Note: pg's Pool.end() rejects any call after the first, so callers that
- * may invoke this more than once should guard with a flag.
- */
-/**
  * For a process that never migrates: throws when the database is older than
  * this release, naming the first migration it lacks.
  */
@@ -134,6 +123,17 @@ export async function assertSchemaCurrent(): Promise<void> {
   );
 }
 
+/**
+ * Drain and close the connection pool.
+ *
+ * Waits for all checked-out clients to be returned, then destroys every
+ * connection and prevents the pool from creating new ones.  Useful for
+ * scripts and integration-test suites that need an explicit, synchronous
+ * shutdown signal (rather than relying on allowExitOnIdle).
+ *
+ * Note: pg's Pool.end() rejects any call after the first, so callers that
+ * may invoke this more than once should guard with a flag.
+ */
 export async function closePool(): Promise<void> {
   await pool.end();
 }

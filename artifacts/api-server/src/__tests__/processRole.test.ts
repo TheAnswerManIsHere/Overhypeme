@@ -56,6 +56,8 @@ describe("process roles", () => {
     assert.deepEqual(missingSettings("worker", without("PORT", "CRON_SECRET", "ALLOWED_ORIGINS", "TURNSTILE_SECRET_KEY")), []);
     assert.deepEqual(missingSettings("migrate", { APP_ENVIRONMENT: "production", DATABASE_URL: "postgres://db", IP_HASH_SALT: "s".repeat(16) }), []);
     assert.deepEqual(missingSettings("migrate", {}), ["APP_ENVIRONMENT", "DATABASE_URL"], "a role never runs without being told where it is");
+    assert.deepEqual(missingSettings("all", {}), ["PORT"], "one process for everything is asked for what it was always asked for");
+    assert.deepEqual(missingSettings("all", { REPLIT_DEPLOYMENT: "1", PORT: "1" }), ["CRON_SECRET"]);
     assert.deepEqual(missingSettings("api", { ...PRODUCTION, DATABASE_URL: "  " }), ["DATABASE_URL"], "blank is missing");
   });
 
@@ -98,7 +100,11 @@ describe("what the api role reads of the worker's grace sweep", () => {
     await db.delete(workerLaneHeartbeatsTable).where(row);
     setProcessRole("api");
     assert.equal((await graceSweepHealth()).neverRun, true, "no record yet");
-    await db.insert(workerLaneHeartbeatsTable).values({ instanceId: TASK_INSTANCE_ID, lane, workerProtocolVersion: 1, lastTickCompletedAt: completed });
+    // Never completed: counted from when the sweep was first expected, so an api restart does not reset it.
+    await db.insert(workerLaneHeartbeatsTable).values({ instanceId: TASK_INSTANCE_ID, lane, workerProtocolVersion: 1, lastScheduledAt: new Date(completed.getTime() - 60_000) });
+    const waiting = await graceSweepHealth(completed.getTime());
+    assert.deepEqual([waiting.staleSeconds, waiting.neverSucceeded], [60, true]);
+    await db.update(workerLaneHeartbeatsTable).set({ lastTickCompletedAt: completed }).where(row);
     const health = await graceSweepHealth(completed.getTime() + 60_000);
     assert.equal(health.staleSeconds, 60);
     assert.equal(health.neverRun, false);

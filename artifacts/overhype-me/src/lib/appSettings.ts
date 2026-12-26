@@ -25,5 +25,5 @@ export function appSetting(name: AppSetting): string | undefined {
 
 /** Which site this page is on, as the server that sent it says (its APP_ENVIRONMENT). */
 export function siteEnvironment(): string {
-  return window.__APP_SETTINGS__?.["APP_ENVIRONMENT"] ?? (import.meta.env.PROD ? "production" : "development");
+  return window.__APP_SETTINGS__?.["APP_ENVIRONMENT"] ?? (import.meta.env.PROD ? "unknown" : "development");
 }

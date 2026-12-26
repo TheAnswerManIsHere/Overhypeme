@@ -8,7 +8,7 @@
  */
 import { isProductionEnv } from "@workspace/app-environment";
 
-export { appEnvironment, isHostedEnv, isProductionEnv, type AppEnvironment } from "@workspace/app-environment";
+export { appEnvironment, isHostedEnv, isOpenSite, isProductionEnv, type AppEnvironment } from "@workspace/app-environment";
 
 /** `isProductionEnv` under its older name, which a locked acceptance helper imports (virtualOutfitsKit.ts). New code uses `isProductionEnv`. */
 export const isPublishedDeployment = isProductionEnv;

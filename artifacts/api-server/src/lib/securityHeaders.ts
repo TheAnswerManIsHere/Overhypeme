@@ -17,11 +17,10 @@
  *    response here that runs script, gets its own policy admitting only its
  *    own inline script by a per-response nonce ({@link setOAuthCallbackCsp}).
  *    Every class reports violations to lib/cspReport.ts.
- *  - **Frame policy is env-aware.** In production nothing frames the app, so
- *    `X-Frame-Options: DENY` + `frame-ancestors 'none'`. In Replit dev the app
- *    (SPA *and* API) runs inside the Replit "webview" iframe, so we OMIT the
- *    frame headers when `REPLIT_DEV_DOMAIN` is set — a blanket DENY would break
- *    the preview.
+ *  - **Frame policy is env-aware.** Nothing frames a deployed site
+ *    (`isHostedEnv()`), so `X-Frame-Options: DENY` + `frame-ancestors 'none'`.
+ *    In development the app (SPA *and* API) runs inside the Replit "webview"
+ *    iframe, which a DENY would break, so the frame headers are omitted.
  *  - **The app sends no HSTS header.** Replit's front end already sends one on
  *    every response (`max-age=63072000; includeSubDomains`), and it is the one
  *    header the site carries (launch Phase 15, increment 3e; David, Q21 → 1).
@@ -123,7 +122,7 @@ export function securityHeaders(): RequestHandler[] {
     // No HSTS from the app: Replit's front end sends the site's one header.
     // See file header.
     hsts: false,
-    // DENY in production; omitted in Replit preview (webview iframe).
+    // DENY on a deployed site; omitted in development (webview iframe).
     frameguard: isHosted ? { action: "deny" } : false,
     referrerPolicy: { policy: "no-referrer" },
   });

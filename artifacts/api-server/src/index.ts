@@ -60,10 +60,6 @@ import { runStripeBootVerification, startStripeAfterBoot } from "./lib/stripeIni
 
 const rawPort = process.env["PORT"];
 
-if (servesRequests() && !rawPort) {
-  throw new Error("PORT environment variable is required but was not provided.");
-}
-
 const port = Number(rawPort);
 
 if (servesRequests() && (Number.isNaN(port) || port <= 0)) {
@@ -727,7 +723,7 @@ function scheduleDailyFactJob() {
 }
 
 // ── Startup sequence ─────────────────────────────────────────────────────────
-// Only the two DB steps run before listen() so the port opens in seconds.
+// Only the database steps run before listen() so the port opens in seconds.
 // Everything else (Stripe, membership reconcile, backfills) runs in the
 // background and does not block port binding.
 
@@ -918,6 +914,17 @@ if (runsBackgroundWork()) void logLastStripeEvent();
 startStripeAfterBoot(stripeBootOutcome);
 // This start, for the AI cost record: every role can make a paid call.
 void import("./lib/costLedger/upkeep").then((m) => m.noteServerStart());
+if (servesRequests()) {
+  // Intimate-image match hashes (#1635): record every pending report, those
+  // from before the migration included, before uploads are served. Uploads and
+  // Overhypes also catch up inside their own boundary, so a failure here only logs.
+  try {
+    const { catchUpMatchHashes } = await import("./lib/reports/copyMatching");
+    await catchUpMatchHashes();
+  } catch (err) {
+    logger.error({ err }, "[reports] the start-up match-hash catch-up failed; uploads will record pending reports as they arrive");
+  }
+}
 if (runsBackgroundWork()) {
   // Grace convergence + authoritative reconciliation. The first is cosmetic if it
   // dies (the read path already enforces the deadline); the second is this model's
@@ -939,19 +946,6 @@ if (runsBackgroundWork()) {
   // release queued and give every onboarded member their choice rows, BEFORE the
   // daily producer and the email worker start. Never throws.
   await prepareListMailAtStart();
-}
-if (servesRequests()) {
-  // Intimate-image match hashes (#1635): record every pending report, those
-  // from before the migration included, before uploads are served. Uploads and
-  // Overhypes also catch up inside their own boundary, so a failure here only logs.
-  try {
-    const { catchUpMatchHashes } = await import("./lib/reports/copyMatching");
-    await catchUpMatchHashes();
-  } catch (err) {
-    logger.error({ err }, "[reports] the start-up match-hash catch-up failed; uploads will record pending reports as they arrive");
-  }
-}
-if (runsBackgroundWork()) {
   scheduleDailyFactJob();
   scheduleTransientRenderPurger();
   scheduleMemberPictureSettlement();

@@ -67,7 +67,7 @@ export interface RecurringTask {
   firstRunMs: number;
   /** How far past its expected run a missing completion may go before it is an alert. */
   graceMs: number;
-  /** False where the task deliberately does not run (the media backup outside the published deployment). */
+  /** False where the task deliberately does not run (the media backup outside production). */
   runsHere?: () => boolean;
 }
 
@@ -676,19 +676,27 @@ export async function taskHealth(
   return out;
 }
 
-/** When a task's last run completed, fleet-wide; null when none has. Throws when it cannot read. */
-export async function lastTaskCompletion(
+/** When a task's last run completed, fleet-wide, and when it was first expected to; null for neither. Throws when it cannot read. */
+export async function taskRecord(
   id: RecurringTaskId,
   dbInstance: Pick<typeof defaultDb, "select"> = defaultDb,
-): Promise<Date | null> {
+): Promise<{ lastCompletedAt: Date | null; monitoredSince: Date | null }> {
   const [row] = await dbInstance
-    .select({ at: workerLaneHeartbeatsTable.lastTickCompletedAt })
+    .select({ at: workerLaneHeartbeatsTable.lastTickCompletedAt, since: workerLaneHeartbeatsTable.lastScheduledAt })
     .from(workerLaneHeartbeatsTable)
     .where(and(
       sql`${workerLaneHeartbeatsTable.instanceId} = ${TASK_INSTANCE_ID}`,
       sql`${workerLaneHeartbeatsTable.lane} = ${taskLane(id)}`,
     ));
-  return row?.at ? new Date(row.at) : null;
+  return { lastCompletedAt: row?.at ? new Date(row.at) : null, monitoredSince: row?.since ? new Date(row.since) : null };
+}
+
+/** When a task's last run completed, fleet-wide; null when none has. Throws when it cannot read. */
+export async function lastTaskCompletion(
+  id: RecurringTaskId,
+  dbInstance: Pick<typeof defaultDb, "select"> = defaultDb,
+): Promise<Date | null> {
+  return (await taskRecord(id, dbInstance)).lastCompletedAt;
 }
 
 /** Test seam: forget the per-process write throttle, and optionally move this process's start. */

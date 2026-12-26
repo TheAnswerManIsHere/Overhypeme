@@ -1,3 +1,4 @@
+import { sentryRelease } from "./lib/sentryRelease";
 import * as Sentry from "@sentry/node";
 import { scrubSentryEvent, scrubSentryBreadcrumb } from "./lib/sentryFilter.js";
 import { installStdioGuard } from "./lib/stdioGuard.js";
@@ -26,11 +27,7 @@ console.warn = (...args: unknown[]) => {
 
 const dsn = process.env.SENTRY_DSN_BACKEND;
 const environment = appEnvironment();
-const release =
-  process.env.REPLIT_DEPLOYMENT_ID ??
-  process.env.REPLIT_GIT_COMMIT_SHA?.slice(0, 7) ??
-  // The commit the bundle was built from (build.mjs); absent when run from source.
-  (process.env.OVERHYPE_SOURCE_COMMIT?.slice(0, 7) || "dev");
+const release = sentryRelease();
 
 Sentry.init({
   dsn,

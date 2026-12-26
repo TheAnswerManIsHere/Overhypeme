@@ -111,16 +111,15 @@ function hashOf(migrationsFolder: string, tag: string): string {
   return crypto.createHash("sha256").update(sql).digest("hex");
 }
 
-async function ledgerRowCount(client: pg.PoolClient, trackingSchema: string): Promise<number> {
+/** Every migration hash the database's ledger holds; none when it has no ledger. */
+async function ledgerHashes(client: Pick<pg.PoolClient, "query">, trackingSchema: string): Promise<string[]> {
   const { rows } = await client.query<{ present: boolean }>(
     "SELECT to_regclass($1) IS NOT NULL AS present",
     [`"${trackingSchema}".__drizzle_migrations`],
   );
-  if (!rows[0].present) return 0;
-  const { rows: counted } = await client.query<{ n: string }>(
-    `SELECT count(*) AS n FROM "${trackingSchema}".__drizzle_migrations`,
-  );
-  return Number(counted[0].n);
+  if (!rows[0].present) return [];
+  const { rows: held } = await client.query<{ hash: string }>(`SELECT hash FROM "${trackingSchema}".__drizzle_migrations`);
+  return held.map((r) => r.hash);
 }
 
 async function tableCountInCurrentSchema(client: pg.PoolClient): Promise<number> {
@@ -139,15 +138,7 @@ export async function pendingMigrations(client: Pick<pg.PoolClient, "query">): P
   const folder = getMigrationsFolder();
   const journal: Journal = JSON.parse(fs.readFileSync(path.join(folder, "meta/_journal.json"), "utf8"));
   const trackingSchema = process.env.DRIZZLE_MIGRATIONS_SCHEMA ?? "drizzle";
-  const { rows: found } = await client.query<{ present: boolean }>(
-    "SELECT to_regclass($1) IS NOT NULL AS present",
-    [`"${trackingSchema}".__drizzle_migrations`],
-  );
-  const applied = new Set<string>();
-  if (found[0].present) {
-    const { rows } = await client.query<{ hash: string }>(`SELECT hash FROM "${trackingSchema}".__drizzle_migrations`);
-    for (const { hash } of rows) applied.add(hash);
-  }
+  const applied = new Set(await ledgerHashes(client, trackingSchema));
   return journal.entries.filter(({ tag }) => !applied.has(hashOf(folder, tag))).map(({ tag }) => tag);
 }
 
@@ -267,7 +258,7 @@ export async function applyMigrations(client: pg.PoolClient): Promise<{ applied:
     console.log("[migrate] Advisory lock acquired.");
 
     const baseline = readBaselineMeta(migrationsFolder);
-    if (baseline && (await ledgerRowCount(client, trackingSchema)) === 0) {
+    if (baseline && ((await ledgerHashes(client, trackingSchema)).length) === 0) {
       const tables = await tableCountInCurrentSchema(client);
       if (tables > 0) {
         throw new Error(

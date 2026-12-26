@@ -2,21 +2,15 @@ import { isRealAdminRequest } from "../lib/adminIdentity";
 import { Router, type IRouter, type Request, type Response } from "express";
 import { runDailyFactOfTheDay } from "../jobs/factOfTheDay";
 import { logger } from "../lib/logger";
-import { isProductionEnv } from "../lib/env";
-import { servesRequests } from "../lib/processRole";
 import { runRetentionWindowJobs } from "../lib/dataLifecycle";
 import { runDailyMaintenance } from "../lib/maintenance";
 import { timingSafeEqual } from "node:crypto";
 
 const router: IRouter = Router();
 
-// Production's request-serving process refuses to start without the secret,
-// rather than silently refusing every scheduled call; staging's does too
-// (lib/processRole.ts). Anywhere else, no secret means no scheduled caller.
+// An open site does not start without it (lib/processRole.ts). Anywhere else, no
+// secret means no scheduled caller.
 const CRON_SECRET = process.env.CRON_SECRET ?? "";
-if (CRON_SECRET === "" && isProductionEnv() && servesRequests()) {
-  throw new Error("CRON_SECRET is required in production but was not provided. Set it in the environment's secrets.");
-}
 
 /** Compared in constant time, so the answer's timing says nothing about the secret. */
 function isCronAuthorized(req: Request): boolean {
