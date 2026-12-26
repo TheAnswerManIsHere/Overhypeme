@@ -2,7 +2,7 @@
   "feature": "The fact gag workspace: picture gags and video gags in one screen (Issue #2235)",
   "plan": "docs/plans/PLAN_FACT_GAG_WORKSPACE.md",
   "answeredIn": "session chat",
-  "version": 3,
+  "version": 4,
   "questions": [
     {
       "id": "steps",
@@ -34,35 +34,33 @@
       ]
     },
     {
-      "id": "videoOval",
+      "id": "stress",
       "type": "choice",
-      "text": "How should an approved video hide its star's face?",
+      "text": "Could you get the announcer to stress the right words?",
       "options": [
-        "the engine draws the oval",
-        "we track the face and draw it",
-        "something else"
+        "first try",
+        "after a few readings",
+        "no"
       ]
     },
     {
-      "id": "videoSwap",
+      "id": "pace",
       "type": "choice",
-      "text": "How should a member's Reel be made?",
+      "text": "Could you get the pace you wanted without another reading?",
       "options": [
-        "put the member into the approved clip",
-        "render it again from the words"
+        "yes",
+        "mostly",
+        "no"
       ]
     },
     {
-      "id": "announcer",
+      "id": "captions",
       "type": "choice",
-      "text": "Which announcer reads the fact?",
+      "text": "Do the caption controls give you what you need?",
       "options": [
-        "designed",
-        "Charon",
-        "Algenib",
-        "Brian",
-        "Bill",
-        "none of them"
+        "yes",
+        "something is missing",
+        "no"
       ]
     },
     {

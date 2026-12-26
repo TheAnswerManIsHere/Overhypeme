@@ -539,6 +539,7 @@ export const RETENTION_SCHEDULE: Readonly<Record<string, RetentionEntry>> = {
   stored_file_deletions: systemKept("picture files still to delete, and the record of each one removed (migration 0174); a storage path, no person"),
   fact_gag_fold_archive: systemKept("the reversal record of the gag fold (migration 0147)"),
   reel_takes: systemKept("an admin's test renders of an Overhype Reel starring our own example photos (migration 0251, prototype); no person"),
+  reel_readings: systemKept("an announcer's readings of a fact with our example star's name (migration 0258, prototype); no person"),
   reel_gags: systemKept("a fact's video gags, as an admin directs them on the dev site (migration 0256, prototype); no person"),
   reference_research_cache: systemKept("cached research about a fact"),
   share_link_open_days: systemKept("a count of opened share links per day (migration 0201); nothing about any visitor"),

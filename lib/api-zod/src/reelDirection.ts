@@ -6,6 +6,7 @@
  * The rules carry what the engine bake-off taught (scripts/reel-lab/README.md).
  */
 import { z } from "zod";
+import type { ReelFinish } from "./reelVoice";
 
 export const REEL_SECONDS_MIN = 4;
 export const REEL_SECONDS_MAX = 30;
@@ -351,6 +352,8 @@ export interface ReelGagView {
   version: number;
   chosenTakeId: number | null;
   removed: boolean;
+  /** The announcer and the captions, once worked on. */
+  finish: ReelFinish | null;
   takes: number;
   latest: ReelTakeStatus | null;
 }

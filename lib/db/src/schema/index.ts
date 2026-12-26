@@ -56,3 +56,4 @@ export * from "./deliveryChecks";
 export * from "./itemStatusRecords";
 export * from "./reelGags";
 export * from "./reelTakes";
+export * from "./reelReadings";

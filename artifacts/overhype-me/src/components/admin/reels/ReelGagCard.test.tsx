@@ -23,7 +23,7 @@ const DRAFT: ReelDirection = {
 const OUTFITS = [{ id: "ringmaster", label: "Ringmaster", group: "Stage Stars", fits: "person", lettering: false, imagePath: "/images/outfits/ringmaster.webp" }];
 const LONG = { timeout: 4000 };
 const at = (place: string): ReelDirection => ({ ...DRAFT, setup: { ...DRAFT.setup, place } });
-const video = (id: number, over: Partial<ReelGagView> = {}): ReelGagView => ({ id, star: "male", direction: emptyReelDirection(), version: 1, chosenTakeId: null, removed: false, takes: 0, latest: null, ...over });
+const video = (id: number, over: Partial<ReelGagView> = {}): ReelGagView => ({ id, star: "male", direction: emptyReelDirection(), version: 1, chosenTakeId: null, finish: null, removed: false, takes: 0, latest: null, ...over });
 /** The database hands a direction's parts back in an order of its own. */
 const reordered = (v: unknown): unknown => (Array.isArray(v) ? v.map(reordered) : v && typeof v === "object" ? Object.fromEntries(Object.entries(v).reverse().map(([k, x]) => [k, reordered(x)])) : v);
 
@@ -62,7 +62,7 @@ afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 function server(method: string, path: string, body: Record<string, unknown>, json: (v: unknown, status?: number) => Response): Response {
   if (path === "/options") return json({ outfits: OUTFITS });
   if (path.startsWith("/place")) return json({ path: "/admin/moderation?review=9" });
-  if (path.startsWith("/gags?")) return json({ gags: reordered(gags) });
+  if (path.startsWith("/gags?")) return json({ gags: reordered(gags), template: "{NAME} waits." });
   if (path === "/gags") { gags.push(video(gags.length + 1)); return json({ gag: gags.at(-1) }, 201); }
   const gag = gags.find((g) => path === `/gags/${g.id}`);
   if (gag && method === "PUT") {

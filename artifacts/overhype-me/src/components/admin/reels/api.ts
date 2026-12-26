@@ -1,5 +1,6 @@
 /** PROTOTYPE (Issue #2235): what the gags screen asks the server for about video gags (routes/adminReels.ts). */
 import type { ReelAskKind, ReelAskView, ReelDirection, ReelGagView, ReelOutfitOption, ReelPart, ReelStar, ReelTakeView } from "@workspace/api-zod/reelDirection";
+import type { ReelFinish, ReelMark, ReelReadingView } from "@workspace/api-zod/reelVoice";
 import { readError } from "@/components/admin/readError";
 
 export class ReelRequestError extends Error {
@@ -24,11 +25,19 @@ export interface AskRequest { key: string; kind: ReelAskKind; factId: number; st
 export const reelsApi = {
   options: () => call<{ outfits: ReelOutfitOption[] }>("/options").then((r) => r.outfits),
   place: (factId: number) => call<{ path: string }>(`/place?factId=${factId}`).then((r) => r.path),
-  gags: (factId: number) => call<{ gags: ReelGagView[] }>(`/gags?factId=${factId}`).then((r) => r.gags),
+  gags: (factId: number) => call<{ gags: ReelGagView[]; template: string }>(`/gags?factId=${factId}`),
   addGag: (factId: number) => call<{ gag: ReelGagView }>("/gags", { method: "POST", body: { factId } }).then((r) => r.gag),
   saveGag: (id: number, body: { version: number; star: ReelStar; direction: ReelDirection }, keepalive = false) =>
     call<{ gag: ReelGagView }>(`/gags/${id}`, { method: "PUT", body, keepalive }).then((r) => r.gag),
   changeGag: (id: number, body: { removed: boolean } | { chosenTakeId: number | null }) => call<{ gag: ReelGagView }>(`/gags/${id}`, { method: "PATCH", body }).then((r) => r.gag),
+  saveFinish: (id: number, finish: ReelFinish, keepalive = false) => call<{ gag: ReelGagView }>(`/gags/${id}/finish`, { method: "PUT", body: { finish }, keepalive }).then((r) => r.gag),
+  readings: (gagId: number) => call<{ readings: ReelReadingView[] }>(`/readings?gagId=${gagId}`).then((r) => r.readings),
+  askReading: (body: { key: string; gagId: number; marks: ReelMark[] }) => call<{ reading: ReelReadingView }>("/readings", { method: "POST", body }).then((r) => r.reading),
+  readingSound: async (id: number): Promise<ArrayBuffer> => {
+    const r = await fetch(`/api/admin/reels/readings/${id}/audio`, { credentials: "include" });
+    if (!r.ok) throw new ReelRequestError(await readError(r), r.status);
+    return r.arrayBuffer();
+  },
   startAsk: (body: AskRequest) => call<ReelAskView>("/asks", { method: "POST", body }),
   readAsk: (key: string) => call<ReelAskView>(`/asks/${key}`),
   takes: (gagId: number) => call<{ takes: ReelTakeView[] }>(`/takes?gagId=${gagId}`).then((r) => r.takes),

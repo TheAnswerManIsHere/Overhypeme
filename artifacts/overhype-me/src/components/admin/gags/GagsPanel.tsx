@@ -341,7 +341,7 @@ function GagsPanelBody({ factId, reviewId, subjectNames, reloadKey = 0, onView, 
 
       {reels.gags.map((g, i) => (
         <ReelGagCard
-          key={g.id} active={onShow === `v${g.id}`} factId={factId} gag={g} number={i + 1} outfits={reels.outfits} readOnly={readOnly} next={next}
+          key={g.id} active={onShow === `v${g.id}`} factId={factId} template={reels.template} gag={g} number={i + 1} outfits={reels.outfits} readOnly={readOnly} next={next}
           takeOver={i === 0} onGag={reels.accept} onItem={reels.report} onRemove={() => void reels.setRemoved(g.id, true)}
         />
       ))}

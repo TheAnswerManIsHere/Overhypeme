@@ -151,9 +151,9 @@ export function GagFrame({ active, steps: way, words, stage, note, details, bar,
 }
 
 /** The box a picture or clip is shown in: all the room there is beside the words, a pinned strip over them on a phone. */
-export function Stage({ children, bare, tall }: { children: ReactNode; /** Nothing to look at yet: on a phone it leaves the room to the words. */ bare?: boolean; /** The result is what he is working on: on a phone it takes most of the screen. */ tall?: boolean }) {
+export function Stage({ children, bare, tall }: { children: ReactNode; /** Nothing to look at yet: on a phone it leaves the room to the words. */ bare?: boolean; /** The result is what he is working on: on a phone it takes most of the screen, or part of it where the words need room too. */ tall?: boolean | "part" }) {
   return (
-    <div className={`relative flex ${tall ? "h-[52dvh]" : bare ? "h-14" : "h-[24dvh] group-data-[small]/result:h-24"} min-h-0 items-center justify-center overflow-hidden bg-black text-center text-sm text-white lg:h-auto lg:flex-1`} data-testid="gag-stage">
+    <div className={`relative flex ${tall === "part" ? "h-[40dvh]" : tall ? "h-[52dvh]" : bare ? "h-14" : "h-[24dvh] group-data-[small]/result:h-24"} min-h-0 items-center justify-center overflow-hidden bg-black text-center text-sm text-white lg:h-auto lg:flex-1`} data-testid="gag-stage">
       {children}
     </div>
   );

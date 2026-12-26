@@ -112,20 +112,23 @@ not a law.
 - **Time each beat, and tie a spoken line to a second.** Muse cut within 0.06 s of
   the times written and said the line word for word in every clip.
 
-## The tests of 2026-12-26: hiding the face, swapping the star, the announcer
+## The tests of 2026-12-26: hiding the face, swapping the star, the announcer, captions
 
 David asked how an approved video should hide its star's face, and whether a
 member's Reel is best made from scratch or by editing the approved one. Three
 clips: the pushups (fast, the face leaves the picture), the revolving door (the
 face starts tiny), the man of the house (two faces, a spoken line). All on Muse
 Video 2, its editing endpoint `meta/muse-video-2/video-to-video` where a clip is
-edited, at $0.04 a second. What follows was read off still frames, one take each;
-David had not yet watched them.
+edited, at $0.04 a second.
 
-- **Swapping the star kept the performance.** In all three, the timing, camera
-  and gag stayed as approved with the other star in place. Rendering again from
-  the same words gave a different performance each time. A designed outfit swapped
-  in with the star, on one clip.
+**What David decided after watching them:** every Reel is rendered again from the
+words; the engine draws the oval; the announcer is Brian on ElevenLabs v4, laid
+over the finished clip; we place the captions.
+
+- **Swapping the star is out.** The new person's likeness was poor and the
+  physics broke. Read off stills it had seemed to keep the performance, so judge
+  an edit by watching it. A fresh performance each time is wanted: two friends'
+  Reels should differ, and a member can ask for another take.
 - **Small, distant faces swap late.** In the revolving door the star reads as the
   old one while tiny behind the glass.
 - **A spoken line needs the new voice named.** Asked only for "a woman's voice",
@@ -136,7 +139,18 @@ David had not yet watched them.
   the face covered in every frame. The third showed it for about a second as the
   head left the picture; naming that moment in the instruction fixed it.
 - **Finding the face ourselves and drawing the oval** is exact and free, and
-  failed at the same moment: it jumped to the bystander's face. It would need a
-  screen to correct it by hand, and video tools on the server.
+  is out: its size jumped about, and it moved to the bystander's face.
 - **The announcer is better added afterwards:** the words and the name are exact,
   the voice is the same in every Reel, and the clip underneath is ducked.
+- **Stress and waits can be written into the script.** `[strong emphasis] UP.`
+  with `[long pause]` took UP from 15 dB under the reading's average to 1 dB over
+  it. The same script read again gave 3 dB under, so a reading is listened to and
+  asked for again when it misses.
+- **Asked to speak our reading, the engine performs its own.** Given it as
+  `@Audio1` it said every word, a second later on the last one, and its captions
+  ran up to half a second off its voice. A reading laid over by us stays exact.
+- **The engine can draw captions,** spelled right in three clips of three, but
+  they cannot then be changed or switched off. Ours can, for nothing.
+- **"One enormous pushup" made the star leap off his hands** in two clips of
+  three. "His palms and toes touch the pavement in every single frame … it is the
+  ground that moves" kept them down in both clips it was tried on.

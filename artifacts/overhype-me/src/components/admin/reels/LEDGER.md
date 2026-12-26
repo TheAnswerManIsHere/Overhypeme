@@ -15,5 +15,10 @@
 - The words a video gag starts from are offered from one browser's storage once; two browsers holding different ones each offer their own.
 - The words are saved a moment after typing stops, with no history of earlier words beyond the takes made from them.
 - A clip carries no provenance record of its own: it stars only our example photos and only admins on the dev site see it.
-- A video gag's steps stop at the chosen take: covering its star's face, approving it, and the announcer reading the fact wait for David's choices from the 2026-12-26 tests (`scripts/reel-lab/README.md`).
+- A video gag's steps stop at the announcer and the captions: covering its star's face (the engine draws the oval) and approving it come next.
+- The announcer and the captions are put together in the browser as it plays. There is no finished file with both in it yet, so nothing to download or share.
+- A reading runs in the server's own process: a restart while it is being made loses about two cents, and the page says so.
+- The announcer's marks, pacing and caption look are saved with the last save winning; two windows do not warn each other.
+- The orange of a marked word is one fixed color, and the voice, its manner and its price are in the code (`lib/api-zod/src/reelVoice.ts`).
+- Pacing belongs to one reading. A longer name moves every later word, so a member's Reel will need its loud word pinned to the clip's big hit.
 - The screens' step marks are worked out in the browser from what is saved; the server keeps no step of its own.

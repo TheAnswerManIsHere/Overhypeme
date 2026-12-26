@@ -8,6 +8,10 @@
  *   POST  /admin/reels/gags             add an empty one, up to three
  *   PUT   /admin/reels/gags/:id         save its words; 409 when newer ones are there
  *   PATCH /admin/reels/gags/:id         choose its clip, remove it or bring it back
+ *   PUT   /admin/reels/gags/:id/finish  save the announcer's marks and pacing and the captions' look
+ *   GET   /admin/reels/readings         a video gag's announcer readings, newest first
+ *   POST  /admin/reels/readings         read the fact aloud: one paid reading per key
+ *   GET   /admin/reels/readings/:id/audio  the reading's sound
  *   POST  /admin/reels/asks             draft, suggest or read back: one paid request per key
  *   GET   /admin/reels/asks/:key        where that request stands
  *   GET   /admin/reels/takes            a video gag's takes, newest first
@@ -24,6 +28,7 @@ import {
   REEL_PROMPT_MAX, compileReel, reelDirectionSchema, reelPartSchema, reelShapeSchema, reelStarSchema,
   type ReelDirection, type ReelOutfitOption, type ReelPart, type ReelStar,
 } from "@workspace/api-zod/reelDirection";
+import { reelFinishSchema, reelMarksSchema } from "@workspace/api-zod/reelVoice";
 import { requireAdmin } from "./admin";
 import { bounded, idParams, int, intId, posInt } from "../lib/adminInputBounds";
 import { isProductionEnv } from "../lib/env";
@@ -32,7 +37,8 @@ import { ObjectStorageService } from "../lib/objectStorage";
 import { startAsk, readAsk } from "../lib/reels/asks";
 import { draftReel, readReelPrompt, suggestReelPart } from "../lib/reels/direct";
 import { ReelRefused, collectAgain, createTake, listTakes, outfitOf, readTake } from "../lib/reels/takes";
-import { addGag, chooseTake, listGags, readGag, saveGag, setRemoved, whereIsFact } from "../lib/reels/gags";
+import { askReading, listReadings, readingAudioPath } from "../lib/reels/readings";
+import { addGag, chooseTake, listGags, readGag, saveFinish, saveGag, setRemoved, whereIsFact } from "../lib/reels/gags";
 import { logger } from "../lib/logger";
 
 const router: IRouter = Router();
@@ -68,7 +74,9 @@ router.get("/admin/reels/place", requireAdmin, ofFact, devSiteOnly, async (req: 
 
 router.get("/admin/reels/gags", requireAdmin, ofFact, devSiteOnly, async (req: Request, res: Response) => {
   res.setHeader("Cache-Control", "no-store");
-  res.json({ gags: await listGags(Number(req.query["factId"])) });
+  const factId = Number(req.query["factId"]);
+  const [gags, fact] = await Promise.all([listGags(factId), readFact(factId)]);
+  res.json({ gags, template: fact?.template ?? "" });
 });
 
 const addBody = z.strictObject({ factId: posInt });
@@ -98,6 +106,39 @@ router.patch("/admin/reels/gags/:id", requireAdmin, bounded({ params: idParams, 
     if (!gag) { res.status(404).json({ error: NO_GAG }); return; }
     res.json({ gag });
   } catch (err) { refused(err, res); }
+});
+
+const finishBody = z.strictObject({ finish: reelFinishSchema });
+router.put("/admin/reels/gags/:id/finish", requireAdmin, bounded({ params: idParams, body: finishBody }), devSiteOnly, async (req: Request, res: Response) => {
+  const gag = await saveFinish(Number(req.params["id"]), finishBody.parse(req.body).finish);
+  if (!gag) { res.status(404).json({ error: NO_GAG }); return; }
+  res.json({ gag });
+});
+
+router.get("/admin/reels/readings", requireAdmin, bounded({ query: z.strictObject({ gagId: intId }) }), devSiteOnly, async (req: Request, res: Response) => {
+  res.setHeader("Cache-Control", "no-store");
+  res.json({ readings: await listReadings(Number(req.query["gagId"])) });
+});
+
+const readingBody = z.strictObject({ key, gagId: posInt, marks: reelMarksSchema });
+router.post("/admin/reels/readings", requireAdmin, bounded({ body: readingBody }), devSiteOnly, async (req: Request, res: Response) => {
+  const b = readingBody.parse(req.body);
+  const found = await readGag(b.gagId);
+  if (!found || found.gag.removed) { res.status(404).json({ error: NO_GAG }); return; }
+  try {
+    const reading = await askReading({ gagId: b.gagId, marks: b.marks, clientKey: b.key });
+    if (!reading) { res.status(404).json({ error: NO_FACT }); return; }
+    res.status(202).json({ reading });
+  } catch (err) { refused(err, res); }
+});
+
+router.get("/admin/reels/readings/:id/audio", requireAdmin, bounded({ params: idParams }), devSiteOnly, async (req: Request, res: Response) => {
+  const path = await readingAudioPath(Number(req.params["id"]));
+  if (!path) { res.status(404).json({ error: "This reading has no sound." }); return; }
+  const [buffer] = await (await storage.getObjectEntityFile(path)).download();
+  res.setHeader("Content-Type", "audio/mpeg");
+  res.setHeader("Cache-Control", "private, max-age=86400");
+  res.send(buffer);
 });
 
 const askBody = z.strictObject({
