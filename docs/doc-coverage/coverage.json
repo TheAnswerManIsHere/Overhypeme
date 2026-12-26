@@ -3476,6 +3476,10 @@
         "kind": "process",
         "reason": "the acceptance-run contract written for any product"
       },
+      "engineering/aws-access-proof.md": {
+        "kind": "record",
+        "reason": "dated evidence of what Claude could do and was refused on AWS, from 2026-12-25"
+      },
       "engineering/code-review.md": {
         "kind": "kitt",
         "reason": "synced from KITT, which keeps it current"

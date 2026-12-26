@@ -34,3 +34,8 @@ tried.
   database certificates by itself. The image carries them.
 - **A new database takes minutes before it can be restored.** Its restorable time
   trails the present by up to five.
+- **The app's fake Stripe cannot run on RDS as it stands.** It runs only on a
+  database carrying a custom setting that marks it as made for fakes, and RDS
+  refuses its administrator that setting by every route tried (on the database, on
+  the role, by grant). So payments do not work on the throwaway copy. Increment 4's
+  test sites plan to use the same fake, and need another way to mark a database.

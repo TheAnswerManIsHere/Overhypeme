@@ -41,8 +41,19 @@ locals {
   containers = {
     api = {
       command = ["node", "--enable-source-maps", "artifacts/api-server/dist/index.mjs"]
-      # Development mode is what turns on the test doubles for storage, Stripe and AI.
-      env     = { NODE_ENV = "development", CRON_SECRET = random_password.cron.result }
+      # Development mode permits the app's stand-ins for storage and AI; naming each one selects it.
+      # Stored files last as long as the task. Stripe stays unconfigured, so payments do not work here:
+      # its stand-in needs a mark on the database that RDS lets nobody set.
+      env = {
+        NODE_ENV                   = "development"
+        CRON_SECRET                = random_password.cron.result
+        STORAGE_BACKEND            = "local-double"
+        STORAGE_DOUBLE_DIR         = "/tmp/storage"
+        PRIVATE_OBJECT_DIR         = "/proof/private"
+        PUBLIC_OBJECT_SEARCH_PATHS = "/proof/public"
+        AI_BACKEND                 = "recorded-double"
+        AI_RECORDINGS_DIR          = "/app/artifacts/api-server/src/lib/aiDouble/recordings"
+      }
       secrets = [{ name = "DATABASE_URL", valueFrom = aws_secretsmanager_secret.database_url.arn }]
     }
     web = { command = ["node", "artifacts/overhype-me/server/serve.mjs"], env = {}, secrets = [] }
