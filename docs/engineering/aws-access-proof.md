@@ -17,7 +17,7 @@ it shows that AWS and the infrastructure work, and settles no line.
 | 5. Restore | a deleted row came back in a new instance, in 579 seconds | no |
 | 6. Forbidden operations | see below | no |
 | 7. Repeat a day later, and after key rotation | not tried | no |
-| 8. Planted alarm | the alarm and its function are in place; waiting for David's values | no |
+| 8. Planted alarm | with the app stopped, a phone alert arrived and a session started carrying the alarm's text, 8 minutes later; the alarm has since been made faster | no |
 | 9. R2 lock | not tried | no |
 
 **Rehearsed 2026-12-25 in the testing account**, with the production-shaped
@@ -30,6 +30,11 @@ organization's rules do not reach that account, so the approved role's half is s
   a request off its menu.
 - It restored a backup into scratch, counted what was in it and removed it, in about 12
   minutes. Every other database stayed.
+
+**In production, 2026-12-26**, asked through the workflow that needs no approval: the same
+13 attempts were refused, and the operator's restart, resize, rollback, query on the
+diagnostic view and refusal of the table beneath it all went the same way. A backup was
+restored, counted and removed, ready within 7 minutes. The approved role's half is still owed.
 
 Line 6 so far: from the testing account, entering the management account or
 production (its approved role, its owner role, its state bucket) is refused. So
@@ -71,3 +76,8 @@ tried.
   refuses its administrator that setting by every route tried (on the database, on
   the role, by grant). So payments do not work on the throwaway copy. Increment 4's
   test sites plan to use the same fake, and need another way to mark a database.
+- **An alarm on a reading that stops keeps judging by the last good one.** Stopping the app
+  removes the load balancer's health reading altogether, and counting missing readings as
+  bad still took 8 minutes. Filling the gap with zero (`FILL`) took about 3 minutes on one
+  missing reading, 4 on two and 5 on three. None raised a false alarm in 20 minutes with
+  the app healthy.
