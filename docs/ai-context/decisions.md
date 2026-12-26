@@ -13,6 +13,14 @@
 
 ---
 
+### 2026-12-25 · A caption opens clear of faces and speech bubbles on an AI Image (Issues #2295, #2377)
+
+- **Decision:** each new AI Image is looked at once by OpenAI's utility model as it finishes, and only the positions of its heads and bubbles are kept. Its caption opens clear of the star's head first, then the bubbles, then anyone else, as small as 60% of its usual size if that is what it takes (Q8: 1). It is a starting place: once the member sets a size or a position, theirs stays. A member's own photo is never looked at (Q7: 1), and an AI Image from before this is not looked at later.
+- **Why:** David: *"By default, the text covers David's face and the speech bubble. Can we have the AI automatically detect where those are and adjust the text to not cover them by default?"*
+- **On Claude's recommendation:** the star is told by what the scene says they are doing, never by likeness; a look that fails never holds up or refunds a picture; and it is never repeated, even when its answer was lost.
+- **Reference:** [`PLAN_ONE_BUILDER.md`](../plans/PLAN_ONE_BUILDER.md), increment 7; `lib/memberPictures/look.ts`; `clearCaptionPlacement`.
+- **Revisit if:** members often move a caption that opened clear, or the smaller words read badly on a phone.
+
 ### 2026-12-25 · Development gets the bare minimum of checks; every suite runs before a release (Issue #1971)
 
 - **Decision:** a pull request runs `Build`, and `Test` when `lib/db/` changes. A push to `main` runs `Build`. Every other suite, the locked acceptance tests included, runs on `main` nightly and on request, and nothing is released without all of them green on its exact commit. A failure found there holds the next release, never a merge.

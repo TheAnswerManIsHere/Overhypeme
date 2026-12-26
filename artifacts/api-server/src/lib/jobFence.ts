@@ -53,7 +53,8 @@ export class JobInvocation {
   private readonly controller = new AbortController();
   private stopReason: string | null = null;
 
-  constructor(readonly jobId: number, readonly queue: string, readonly leaseToken: string) {}
+  /** `endsAt`: when the run's execution limit stops it (epoch ms), where the queue sets one. */
+  constructor(readonly jobId: number, readonly queue: string, readonly leaseToken: string, readonly endsAt: number = Infinity) {}
 
   get stopped(): boolean {
     return this.stopReason !== null;
@@ -87,6 +88,11 @@ const FENCE_HELD = new AsyncLocalStorage<JobInvocation>();
  */
 export function jobAbortSignal(): AbortSignal | undefined {
   return INVOCATION.getStore()?.signal;
+}
+
+/** Milliseconds until the running job's execution limit stops it; Infinity outside a job. */
+export function jobTimeLeftMs(): number {
+  return (INVOCATION.getStore()?.endsAt ?? Infinity) - Date.now();
 }
 
 type FencedTx = Parameters<Parameters<typeof defaultDb.transaction>[0]>[0];

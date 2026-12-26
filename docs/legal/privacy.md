@@ -1,6 +1,6 @@
 ---
 title: Privacy Policy
-version: 2026-12-25.2
+version: 2026-12-25.3
 editorial: true
 summary: What we collect, why, who receives it, how long we keep it, and your choices.
 ---
@@ -41,7 +41,7 @@ To run the Service and your account; to make the pictures you ask for; to modera
 
 **We do not sell your personal information**, and we do not share it for advertising targeted on other sites.
 
-**Photos.** We check that a photo shows a face, but we do not build face templates from it, recognise you, or identify anyone. We do not use your photos to train artificial-intelligence models. fal.ai's terms say it will not use what we send it to train models, apart from models it marks as excluded; none of the models that make or enlarge AI Images today is marked excluded (we checked on December 5, 2026 for the models that make them, and on December 17, 2026 for the two that enlarge them, and check again when we change models). fal.ai's terms do let it use anonymised or aggregated information about how its service is used. The image models that make AI Images come from OpenAI and Google, and receive the photo an AI Image is drawn from through fal.ai. When you max an AI Image ("Max it"), we send the finished AI Image through fal.ai to an upscaling model to make a larger version: SeedVR2, from ByteDance, or, for a picture SeedVR2 declines, Bria's upscaler, which Bria runs itself. When you max an Overhype made from a photo you uploaded (your profile photo included), we send that photo through fal.ai to the same models in the same way, to make a larger version of the photo; the photo itself is kept as it is, and the larger version is used only to make your Overhypes of it larger.
+**Photos.** We check that a photo shows a face, but we do not build face templates from it, recognise you, or identify anyone. We do not use your photos to train artificial-intelligence models. fal.ai's terms say it will not use what we send it to train models, apart from models it marks as excluded; none of the models that make or enlarge AI Images today is marked excluded (we checked on December 5, 2026 for the models that make them, and on December 17, 2026 for the two that enlarge them, and check again when we change models). fal.ai's terms do let it use anonymised or aggregated information about how its service is used. The image models that make AI Images come from OpenAI and Google, and receive the photo an AI Image is drawn from through fal.ai. When an AI Image is finished, we also send it once to OpenAI, with a description of its scene, to find where the heads and speech bubbles are, so its caption can open clear of them. We keep only those positions, with the AI Image, and never use them to recognise anyone. When you max an AI Image ("Max it"), we send the finished AI Image through fal.ai to an upscaling model to make a larger version: SeedVR2, from ByteDance, or, for a picture SeedVR2 declines, Bria's upscaler, which Bria runs itself. When you max an Overhype made from a photo you uploaded (your profile photo included), we send that photo through fal.ai to the same models in the same way, to make a larger version of the photo; the photo itself is kept as it is, and the larger version is used only to make your Overhypes of it larger.
 
 ## Who receives it
 
@@ -52,7 +52,7 @@ We share personal information only with the providers that run parts of the Serv
 | Replit (with Google Cloud) | Hosts the site, database and stored files | Everything the Service stores |
 | Cloudflare | Network, security, bot checks, and forwarding email sent to our addresses | Your IP address and requests, and the email you send us |
 | fal.ai and the image models it runs, which come from several AI companies | Checks uploaded photos for safety; makes AI Images, the AI pictures of you, your pet or someone else you choose; makes the larger version of an AI Image or photo you max | Your photo, for the safety check at upload, to draw an AI Image from it, and to enlarge it when you max an Overhype made from it; the prompt for each picture it makes; a finished AI Image you max, to enlarge it |
-| OpenAI | Writing aids and content checks | Fact and comment text, and in some checks a photo |
+| OpenAI | Writing aids and content checks | Fact and comment text, and in some checks a photo; each finished AI Image, once, to find where its heads and speech bubbles are |
 | Project Arachnid (Canadian Centre for Child Protection) | Detects known child sexual abuse material | Uploaded images |
 | Stripe | Payments, and fraud prevention on the checkout page | Your email, account reference and purchases; on the checkout page, the device and activity information its form collects |
 | Resend | Sends email | Your email address and the message |

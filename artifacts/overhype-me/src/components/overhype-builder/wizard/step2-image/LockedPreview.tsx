@@ -24,6 +24,13 @@ interface Props {
   includeWatermark?: boolean;
   /** The background is an AI Image: "Made with AI" is drawn over it on the canvas, where the save will burn it in (Issue #1399). */
   madeWithAi?: boolean;
+  /** The size of the picture it is drawing, or null; and whether that picture could not be loaded. */
+  onPicture?: (size: { w: number; h: number } | null) => void;
+  onPictureFailed?: (failed: boolean) => void;
+  /** Raised to ask for a picture that could not be loaded again. */
+  pictureTry?: number;
+  /** Where the words go is still being worked out: they are not drawn until it is. */
+  captionWaiting?: boolean;
 }
 
 /** The preview's 1px border on each side, which the fitted canvas must clear. */
@@ -112,6 +119,10 @@ export function LockedPreview({
   fill = false,
   includeWatermark = true,
   madeWithAi = false,
+  onPicture,
+  onPictureFailed,
+  pictureTry,
+  captionWaiting,
 }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const dragStateRef = useRef<{
@@ -150,6 +161,7 @@ export function LockedPreview({
 
   const dims = OVERHYPE_CANVAS_DIMS[aspectRatio];
   const [photo, setPhoto] = useState<{ w: number; h: number } | null>(null);
+  const drawing = useCallback((size: { w: number; h: number } | null) => { setPhoto(size); onPicture?.(size); }, [onPicture]);
   // Displayed pixels per canvas pixel, as it stands.
   const [shown, setShown] = useState(1);
   useEffect(() => {
@@ -288,7 +300,10 @@ export function LockedPreview({
       includeWatermark={includeWatermark}
       madeWithAi={madeWithAi}
       canvasRef={canvasRef}
-      onPicture={setPhoto}
+      onPicture={drawing}
+      onPictureFailed={onPictureFailed}
+      pictureTry={pictureTry}
+      captionWaiting={captionWaiting}
       canvasStyle={
         !fill
           ? { maxWidth: "100%", maxHeight: `${STACKED_HEIGHT_SHARE * 100}vh`, width: "auto", height: "auto" }

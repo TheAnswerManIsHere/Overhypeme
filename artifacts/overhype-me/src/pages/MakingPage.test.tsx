@@ -66,7 +66,7 @@ describe("the caption step opened on an AI Image", () => {
     const location = open("/facts/42/overhype?picture=rex01");
     await screen.findByTestId("wizard");
     expect(asked).toHaveBeenCalledWith("/api/ai-images/rex01");
-    expect(props().picture).toEqual({ aiImageId: 7, imageUrl: "/pic/7", aspectRatio: "portrait", caption: { name: "Rex", pronouns: "he/him" } });
+    expect(props().picture).toEqual({ aiImageId: 7, imageUrl: "/pic/7", aspectRatio: "portrait", caption: { name: "Rex", pronouns: "he/him" }, boxes: null });
     expect(location.history.at(-1)).toBe("/facts/42/overhype?picture=rex01");
     answers = [ok({}, 404)];
     act(() => props().onPictureGone!());

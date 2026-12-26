@@ -16,7 +16,7 @@ import { CaptionWhoControl, initialCaptionWho, type CaptionWho } from "./Caption
 import { filterNameInput, normalizePersonalName } from "@workspace/api-zod";
 import { FRIEND_PRONOUNS_DEFAULT } from "@/lib/pronouns";
 import { wordsChangeWithPronouns } from "@/lib/render-fact";
-import { useCaptionLayout } from "../../captionLayout";
+import { smallestOnPicture, useCaptionLayout, useClearPlacement } from "../../captionLayout";
 import { AdvancedOptionsSheet } from "./AdvancedOptionsSheet";
 import { intelligentSplit } from "./sliders/splitLogic";
 import { saveFailureText } from "../util/saveErrorText";
@@ -217,7 +217,7 @@ export function Step2Image({
   }, [selfUploadImage, picture, factId]);
 
   // Map split index into top/bottom text via the existing fact-text words.
-  const overhypeTextOptions: OverhypeTextOptions = useMemo(() => {
+  const chosenTextOptions: OverhypeTextOptions = useMemo(() => {
     const words = factText.split(/\s+/).filter((w) => w);
     const safeSplit = Math.min(Math.max(splitIndex, 0), words.length);
     return {
@@ -226,6 +226,18 @@ export function Step2Image({
       bottomText: words.slice(safeSplit).join(" "),
     };
   }, [textOptions, factText, splitIndex]);
+
+  // On an AI Image whose heads and bubbles are known, the words open clear of them until the member moves them (PLAN_ONE_BUILDER.md, increment 7).
+  const [pictureSize, setPictureSize] = useState<{ w: number; h: number } | null>(null);
+  const [pictureFailed, setPictureFailed] = useState(false);
+  const [pictureTry, setPictureTry] = useState(0);
+  const { placement, waiting: placing } = useClearPlacement({
+    factText, name, pronouns, textOptions: chosenTextOptions, aspectRatio, madeWithAi: !!picture,
+    boxes: picture?.boxes ?? null, picture: pictureSize, framingOffset,
+  });
+  const overhypeTextOptions = useMemo(() => ({ ...chosenTextOptions, ...placement }), [chosenTextOptions, placement]);
+  // A smaller size kept from before is still one that can be come back to.
+  const [keptSize] = useState(state.textOptions?.fontSize ?? Infinity);
 
   // The layout the preview is drawing, for the position sliders (#1260).
   const captionLayout = useCaptionLayout({ factText, name, pronouns, textOptions: overhypeTextOptions, aspectRatio, madeWithAi: !!picture });
@@ -336,7 +348,7 @@ export function Step2Image({
   };
 
   const handleMakeMyOverhype = async () => {
-    if (!sourceSelected || saving || !captionFontReady || captionNameMissing) return;
+    if (!sourceSelected || saving || !captionFontReady || placing || captionNameMissing) return;
     await save();
   };
 
@@ -357,6 +369,10 @@ export function Step2Image({
       fill={wide}
       includeWatermark={watermark}
       madeWithAi={!!picture}
+      onPicture={setPictureSize}
+      onPictureFailed={setPictureFailed}
+      pictureTry={pictureTry}
+      captionWaiting={placing}
     />
   );
 
@@ -405,8 +421,11 @@ export function Step2Image({
         defaultSplitIndex={defaultSplitIndex}
         splitIndex={splitIndex}
         onSplitChange={setSplitIndex}
-        textOptions={textOptions}
+        // As drawn, so the first change to any of the three settles them all.
+        textOptions={placement ? { ...textOptions, ...placement } : textOptions}
         onTextOptionsChange={setTextOptions}
+        waiting={placing}
+        smallestSize={picture && Math.min(smallestOnPicture(captionLayout, aspectRatio), keptSize)}
         captionLayout={captionLayout}
         aspectRatio={aspectRatio}
       />
@@ -458,6 +477,10 @@ export function Step2Image({
     : captionNameMissing ? "Give their name to make the Overhype."
     : captionFontStatus === "loading" ? <BusyLabel>Loading this caption style…</BusyLabel>
     : captionFontStatus === "failed" ? "This caption style didn't load. Try again, or pick another under Advanced options."
+    : placing && pictureFailed ? (
+      <>Your AI Image didn't load. <button type="button" className="underline underline-offset-2 hover:text-white" onClick={() => setPictureTry((n) => n + 1)}>Try again</button></>
+    )
+    : placing ? <BusyLabel>Placing the words…</BusyLabel>
     : null;
 
   // One tree for both layouts: every element keeps its type and position, and

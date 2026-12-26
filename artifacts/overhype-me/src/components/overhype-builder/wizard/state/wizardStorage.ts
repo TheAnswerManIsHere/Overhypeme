@@ -7,6 +7,7 @@
  * builder nobody has touched keeps nothing.
  */
 
+import type { PictureBox } from "@workspace/api-zod";
 import type { AspectRatio, OverhypeTextOptions, MyImageSource } from "../../types";
 import type { CaptionWho } from "../step2-image/CaptionWhoControl";
 
@@ -71,6 +72,8 @@ export interface OpeningPicture {
   aspectRatio: AspectRatio;
   /** Who it was drawn as; null for a picture made before that was recorded, which is the member's own. */
   caption: { name: string; pronouns: string | null } | null;
+  /** Where its heads and bubbles are; null when that is not known, and the caption opens where any other does. */
+  boxes: PictureBox[] | null;
 }
 
 // Where drafts and the hand-off were kept before 2026-12-24. Only swept away now.

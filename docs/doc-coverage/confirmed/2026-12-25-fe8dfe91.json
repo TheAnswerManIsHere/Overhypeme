@@ -1,0 +1,103 @@
+{
+  "sections": {
+    "help/ai-images.md#Something's wrong with my picture": {
+      "sources": {
+        "artifacts/api-server/src/lib/memberPictures/settlement.ts": "745a41efb0b6b924ccefb771f31ec640db2f3cdd74e8df758ce1d56bd065ac94"
+      }
+    },
+    "help/ai-images.md#What happens to my AI Image if its fact is taken off the site?": {
+      "sources": {
+        "artifacts/api-server/src/routes/aiImages.ts#GET /ai-images/:slug": "24696344b4a89f8b8c2de527e87821a3deeba67ccf271bdc0acd4a9abe840a3e"
+      }
+    },
+    "help/ai-images.md#What happens while it's drawing?": {
+      "sources": {
+        "artifacts/api-server/src/lib/memberPictures/settlement.ts": "745a41efb0b6b924ccefb771f31ec640db2f3cdd74e8df758ce1d56bd065ac94"
+      }
+    },
+    "help/ai-images.md#Who can see my AI Image?": {
+      "sources": {
+        "artifacts/api-server/src/routes/aiImages.ts#GET /ai-images/:slug": "24696344b4a89f8b8c2de527e87821a3deeba67ccf271bdc0acd4a9abe840a3e"
+      }
+    },
+    "help/facts.md#What does Overhype me do?": {
+      "sources": {
+        "artifacts/overhype-me/src/components/overhype-builder/wizard/step2-image/Step2Image.tsx#Step2Image": "9b65cc159d71434196c213c0b33b61a3525fda69d198a13f97ee1e8122fb397a"
+      }
+    },
+    "help/home.md#What are Hot Now, G.O.A.T, Freshly Minted and Discover?": {
+      "sources": {
+        "artifacts/api-server/src/lib/memberPictures/settlement.ts#deliverMemberPicture": "009b6d76e35df534dc5a9e518cf3879fb42251c768260625e74192a7e0f152f4"
+      }
+    },
+    "help/making-overhypes.md#How do I change how the text looks?": {
+      "text": "bbc26107d64bb2c06313bb835b8f5f2afaae3c9947b17b1934301a33003332b0",
+      "sources": {
+        "artifacts/overhype-me/src/components/overhype-builder/wizard/step2-image/AdjustTextSheet.tsx": "7ffd19d0fa80666315e5c40fc0e87f891f0d2ff6dcbadf1264b98d11a03ecdbc",
+        "artifacts/overhype-me/src/components/overhype-builder/wizard/step2-image/LockedPreview.tsx": "3cfee359a9c9a60c974a33318d838134c0ee10d81acaa5cd69420eb6aba48eaa"
+      }
+    },
+    "help/making-overhypes.md#How do I use my own photo?": {
+      "sources": {
+        "artifacts/overhype-me/src/components/overhype-builder/wizard/step2-image/LockedPreview.tsx": "3cfee359a9c9a60c974a33318d838134c0ee10d81acaa5cd69420eb6aba48eaa",
+        "artifacts/overhype-me/src/components/overhype-builder/wizard/step2-image/Step2Image.tsx": "43930381ffabab801cb4ef64f5a1f5bb6236371c5b4c4b983726508231da49b7"
+      }
+    },
+    "help/making-overhypes.md#Whose name goes in the caption?": {
+      "sources": {
+        "artifacts/overhype-me/src/components/overhype-builder/wizard/step2-image/Step2Image.tsx": "43930381ffabab801cb4ef64f5a1f5bb6236371c5b4c4b983726508231da49b7"
+      }
+    },
+    "help/making-overhypes.md#_intro": {
+      "sources": {
+        "artifacts/overhype-me/src/components/overhype-builder/wizard/step2-image/Step2Image.tsx": "43930381ffabab801cb4ef64f5a1f5bb6236371c5b4c4b983726508231da49b7"
+      }
+    },
+    "legal/privacy.md#How we use it": {
+      "text": "84c503d255ba3992050b3f7a639c2daa5f78d737f67e8cce9d32a86e41535d53",
+      "sources": {}
+    },
+    "legal/privacy.md#Who receives it": {
+      "text": "10be566f34e5960d47f6b9af4750f42ab6eafdc96d2772aca86d1b6643bb3fb3",
+      "sources": {}
+    },
+    "manual/12-background-work.md#Boundaries & known limitations": {
+      "sources": {
+        "artifacts/api-server/src/lib/asyncJobs.ts": "99bc32c70b886c347e73f7c18a5ae5f9563e0b226ed9da57efcd8467308a0eca",
+        "artifacts/api-server/src/lib/jobFence.ts": "dbbc82c0b85c5dbd884c424cc4eb794cd6b7202fb8049349c536a5aef870c15b"
+      }
+    },
+    "manual/12-background-work.md#How it works > The machinery": {
+      "sources": {
+        "artifacts/api-server/src/lib/asyncJobs.ts": "99bc32c70b886c347e73f7c18a5ae5f9563e0b226ed9da57efcd8467308a0eca",
+        "artifacts/api-server/src/lib/jobFence.ts": "dbbc82c0b85c5dbd884c424cc4eb794cd6b7202fb8049349c536a5aef870c15b"
+      }
+    },
+    "manual/12-background-work.md#What it does": {
+      "sources": {
+        "artifacts/api-server/src/lib/asyncJobs.ts": "99bc32c70b886c347e73f7c18a5ae5f9563e0b226ed9da57efcd8467308a0eca"
+      }
+    },
+    "manual/12-background-work.md#Why it works this way": {
+      "sources": {
+        "artifacts/api-server/src/lib/asyncJobs.ts": "99bc32c70b886c347e73f7c18a5ae5f9563e0b226ed9da57efcd8467308a0eca"
+      }
+    },
+    "manual/5-visual-pipeline.md#What it does": {
+      "sources": {
+        "artifacts/api-server/src/lib/imagePromptJobs.ts#imageGenerationHandler": "e3fb025c008ab99a0df51dd86977f750a83bd4e2c9946bccb422c8bd2395cc78"
+      }
+    },
+    "manual/6-overhype-studio.md#Boundaries & known limitations": {
+      "sources": {
+        "artifacts/overhype-me/src/components/overhype-builder/wizard/step2-image/Step2Image.tsx": "43930381ffabab801cb4ef64f5a1f5bb6236371c5b4c4b983726508231da49b7"
+      }
+    },
+    "manual/6-overhype-studio.md#How it works > Building a background": {
+      "text": "deaade81ad91fe877475c6feee3284e1f160dfca78b1f9a601d846228687c3dc",
+      "sources": {
+        "artifacts/overhype-me/src/components/overhype-builder/wizard/step2-image/Step2Image.tsx": "43930381ffabab801cb4ef64f5a1f5bb6236371c5b4c4b983726508231da49b7"
+      }
+    }
+  }
+}

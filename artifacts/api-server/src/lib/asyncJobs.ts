@@ -600,7 +600,9 @@ async function processClaimedJob(
   const leaseToken = row.leaseToken;
   if (!handler || !leaseToken) return; // filtered at claim time; defensive.
 
-  const invocation = new JobInvocation(row.id, row.queue, leaseToken);
+  // Set at registration with the handler, so present whenever the handler is.
+  const limitMs = SETTINGS_OF_QUEUE.get(row.queue)!.executionLimitMs;
+  const invocation = new JobInvocation(row.id, row.queue, leaseToken, Date.now() + limitMs);
   HELD.set(leaseToken, invocation);
   if (row.recoveryProtocol != null) {
     // Plan §F, Q13: a job in recovery repeats a paid step only where no
@@ -611,8 +613,6 @@ async function processClaimedJob(
       `${lanePrefix(lane)} running a job in recovery — a paid step without a committed result may run again`,
     );
   }
-  // Set at registration with the handler, so present whenever the handler is.
-  const limitMs = SETTINGS_OF_QUEUE.get(row.queue)!.executionLimitMs;
   let limitTimer: NodeJS.Timeout | undefined;
   const startedAt = new Date();
 

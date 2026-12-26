@@ -63,7 +63,7 @@ function renderWizard(
   return { ...utils, onComplete, onCancel, onSignedOut };
 }
 
-const REX = { aiImageId: 7, imageUrl: "/pic/7", aspectRatio: "portrait", caption: { name: "Rex", pronouns: "he/him" } } as const;
+const REX = { aiImageId: 7, imageUrl: "/pic/7", aspectRatio: "portrait", caption: { name: "Rex", pronouns: "he/him" }, boxes: null } as const;
 
 /** A fact whose words change with the pronouns, so the builder asks for a friend's. */
 const PRONOUN_FACT = "{NAME} does not sleep. {Subj} {waits|wait}.";
@@ -118,6 +118,25 @@ describe("OverhypeBuilderWizard", () => {
     expect(screen.getByRole("button", { name: /advanced options/i }).getAttribute("aria-expanded")).toBe("false");
     for (const asked of ["caption-who-me", "overhype-layout", "aspect-square"]) expect(screen.queryByTestId(asked), asked).toBeNull();
     expect(screen.queryByRole("button", { name: "Upload new" })).toBeNull();
+  });
+
+  // PLAN_ONE_BUILDER.md, increment 7: the words wait for the picture they are placed on, and never for ever.
+  it("says so when an AI Image whose words are to be placed cannot be loaded, and asks for it again", async () => {
+    const asked: HTMLImageElement[] = [];
+    const RealImage = globalThis.Image;
+    globalThis.Image = class extends RealImage { constructor() { super(); asked.push(this); } };
+    const pictures = () => asked.filter((i) => i.src.includes("ai-picture/7/"));
+    try {
+      renderWizard({ picture: { ...REX, boxes: [{ kind: "star", x: 0.1, y: 0.1, w: 0.5, h: 0.3 }] } });
+      await waitFor(() => expect(pictures()).toHaveLength(1), S2);
+      expect((screen.getByRole("button", { name: /make my overhype/i }) as HTMLButtonElement).disabled).toBe(true);
+      act(() => { pictures()[0]!.onerror?.(new Event("error")); });
+      fireEvent.click(await screen.findByRole("button", { name: "Try again" }, S2));
+      await waitFor(() => expect(pictures()).toHaveLength(2), S2);
+      expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
+    } finally {
+      globalThis.Image = RealImage;
+    }
   });
 
   it("opens on neither another fact's draft nor another account's, and an untouched builder keeps nothing", async () => {

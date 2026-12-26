@@ -1,0 +1,21 @@
+-- A new AI Image remembers where its heads and speech bubbles are, so its
+-- caption can open clear of them (Issue #2377; docs/plans/PLAN_ONE_BUILDER.md,
+-- increment 7, approved by David 2026-12-25). EXPAND only: two nullable
+-- columns, no backfill.
+--
+-- user_ai_images.boxes: a list of { kind: star | head | bubble, x, y, w, h },
+--   each a fraction of the picture. An empty list: none were found. Null: not
+--   known, and the caption opens where it always has.
+-- image_prompt_attempts.member_look_claimed_at: when that look was sent, so an
+--   interrupted drawing never pays for a second one.
+--
+-- Row-state matrix:
+--   - every AI Image and drawing made before this: null, never filled in;
+--   - a drawing in progress during the release: looked at if the new worker
+--     finishes it, null if the old one does;
+--   - any other image type: null, never read.
+-- Re-run: IF NOT EXISTS, since Replit's publish may add the columns first.
+-- Rollback: the previous release ignores both columns.
+ALTER TABLE "user_ai_images" ADD COLUMN IF NOT EXISTS "boxes" jsonb;
+--> statement-breakpoint
+ALTER TABLE "image_prompt_attempts" ADD COLUMN IF NOT EXISTS "member_look_claimed_at" timestamp with time zone;

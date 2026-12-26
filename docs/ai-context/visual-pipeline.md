@@ -678,6 +678,18 @@ serves since launch Phase 7, increment 2: a member's AI picture is delivered as
 their own `user_ai_images` row (`lib/memberPictures/settlement.ts`) and is
 never added to a fact's gallery.
 
+**One look at a finished member picture** (`lib/memberPictures/look.ts`; plan
+`docs/plans/PLAN_ONE_BUILDER.md`, increment 7). After the output check, and
+beside storing the picture, the utility model says where its heads and bubbles
+are and which head is the star's, told apart by the scene, with the star called
+THE STAR and no name sent. Only boxes and kinds are kept
+(`user_ai_images.boxes`), and only the maker's own read returns them. It is
+claimed before it is sent (`member_look_claimed_at`), so a recovered drawing
+never asks twice. It is optional: a failure, a spending stop, a nonsense answer
+or ten seconds without one leaves the boxes null, and the picture is delivered
+as before. A stop it meets is its own (`withOwnPauseWitness`), so finished work
+is not put back to wait.
+
 ## Which engine draws a render
 
 Launch Phase 8, increment 1 (plan `docs/plans/PLAN_PHASE8_ENGINE_EVALUATION.md`,

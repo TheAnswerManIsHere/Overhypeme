@@ -10,16 +10,21 @@
  * @purpose Computes the caption layout the builder's preview is drawing (font size as drawn, each block's position and the range it can move in), measured on an offscreen canvas in the loaded caption face, for the position sliders.
  * @subsystem overhype-studio
  */
-import { useMemo } from "react";
+import { useDeferredValue, useMemo } from "react";
 import {
+  CAPTION_FONT_SIZE_SLIDER_MIN,
   captionFontById,
   captionFontStack,
+  captionFontSize,
   captionLayout,
+  clearCaptionPlacement,
   madeWithAiGeometry,
   overhypeCaption,
   OVERHYPE_CANVAS_DIMS,
+  smallestAutomaticSize,
   type CaptionBlockLayout,
   type CaptionLayout,
+  type PictureBox,
 } from "@workspace/api-zod";
 import { useCaptionFont } from "@/lib/captionFontLoader";
 import { captionFontOf } from "./captionFont";
@@ -51,10 +56,66 @@ interface Args {
   madeWithAi?: boolean;
 }
 
+/** What both hooks below measure and lay out: the same caption the preview draws (LivePreview). */
+function captionInput(ctx: CanvasRenderingContext2D, { factText, name, pronouns, textOptions, aspectRatio, madeWithAi }: Args) {
+  const font = builderCaptionFont(textOptions);
+  return {
+    measure: (text: string, size: number) => { ctx.font = font(size); return ctx.measureText(text).width; },
+    input: {
+      aspectRatio,
+      caption: overhypeCaption(factText, textOptions, name || "___", pronouns || "they/them"),
+      style: textOptions,
+      ...(madeWithAi ? { reserveBottom: madeWithAiReserve(aspectRatio) } : {}),
+    },
+  };
+}
+
+/** The three settings automatic placement chooses; any one of them set makes the caption the member's own. */
+type Placement = Required<Pick<OverhypeTextOptions, "fontSize" | "topY" | "bottomY">>;
+const isOwn = (o: OverhypeTextOptions): boolean => o.fontSize !== undefined || o.topY !== undefined || o.bottomY !== undefined;
+
 /** The canvas height kept clear at the bottom for "Made with AI" (its footprint depends on the canvas, not on any text width). */
 export function madeWithAiReserve(aspectRatio: AspectRatio): number {
   const dims = OVERHYPE_CANVAS_DIMS[aspectRatio];
   return dims.h - madeWithAiGeometry(dims, () => 0).box.y0;
+}
+
+/**
+ * Where a caption nobody has placed yet opens on an AI Image whose heads and
+ * bubbles are known (docs/plans/PLAN_ONE_BUILDER.md, increment 7): clear of
+ * them, worked out again whenever the words, their style or the framing change.
+ * `waiting` while it cannot be known, because the caption face or the picture's
+ * own size is still to come: nothing is drawn, changed or saved until it is.
+ */
+export function useClearPlacement({ boxes, picture, framingOffset, ...args }: Args & {
+  boxes: PictureBox[] | null;
+  /** The loaded picture's own size; null until it has. */
+  picture: { w: number; h: number } | null;
+  framingOffset: { x: number; y: number };
+}): { placement: Placement | null; waiting: boolean } {
+  const { factText, name, pronouns, textOptions, aspectRatio, madeWithAi = false } = args;
+  const { status } = useCaptionFont(captionFontOf(textOptions));
+  const wanted = !!boxes?.length && !isOwn(textOptions);
+  // Settled a moment after a drag, not at every step of it.
+  const framing = useDeferredValue(framingOffset);
+  const [w, h] = [picture?.w, picture?.h];
+  return useMemo(() => {
+    if (!wanted) return { placement: null, waiting: false };
+    const ctx = measuring();
+    if (status !== "ready" || !w || !h || !ctx) return { placement: null, waiting: true };
+    const { measure, input } = captionInput(ctx, { factText, name, pronouns, textOptions, aspectRatio, madeWithAi });
+    return { waiting: false, placement: clearCaptionPlacement(measure, { ...input, boxes: boxes!, picture: { width: w, height: h }, framingOffset: framing }) };
+  }, [wanted, boxes, status, w, h, framing, factText, name, pronouns, textOptions, aspectRatio, madeWithAi]);
+}
+
+/**
+ * The lowest size the control offers on an AI Image: as far down as automatic
+ * placement may go for these words, so the size a caption opened at can always
+ * be come back to. Worked out from the usual size, never from the one in use.
+ */
+export function smallestOnPicture(layout: CaptionLayout | null, aspectRatio: AspectRatio): number {
+  const usual = captionFontSize({}, aspectRatio);
+  return Math.min(CAPTION_FONT_SIZE_SLIDER_MIN, smallestAutomaticSize(Math.min(usual, layout?.largestFit ?? usual)));
 }
 
 /**
@@ -68,20 +129,8 @@ export function useCaptionLayout({ factText, name, pronouns, textOptions, aspect
     if (status !== "ready") return null;
     const ctx = measuring();
     if (!ctx) return null;
-    const font = builderCaptionFont(textOptions);
-    return captionLayout(
-      (text, size) => {
-        ctx.font = font(size);
-        return ctx.measureText(text).width;
-      },
-      {
-        aspectRatio,
-        // The same caption the preview draws (LivePreview).
-        caption: overhypeCaption(factText, textOptions, name || "___", pronouns || "they/them"),
-        style: textOptions,
-        ...(madeWithAi ? { reserveBottom: madeWithAiReserve(aspectRatio) } : {}),
-      },
-    );
+    const { measure, input } = captionInput(ctx, { factText, name, pronouns, textOptions, aspectRatio, madeWithAi });
+    return captionLayout(measure, input);
   }, [status, factText, name, pronouns, textOptions, aspectRatio, madeWithAi]);
 }
 

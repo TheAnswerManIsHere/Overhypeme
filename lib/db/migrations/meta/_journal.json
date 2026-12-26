@@ -1800,6 +1800,13 @@
       "when": 1794212600000,
       "tag": "0256_reel_gags",
       "breakpoints": true
+    },
+    {
+      "idx": 257,
+      "version": "7",
+      "when": 1794212700000,
+      "tag": "0257_ai_image_boxes",
+      "breakpoints": true
     }
   ]
 }

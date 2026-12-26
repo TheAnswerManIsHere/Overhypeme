@@ -497,6 +497,7 @@ export const TIMER_SITES: readonly TimerSite[] = [
   { file: "lib/comparison/transport.ts", calls: 1, kind: "not-recurring", note: "A retry backoff." },
   { file: "lib/falPricing.ts", calls: 1, kind: "not-recurring", note: "Pacing between price requests." },
   { file: "lib/heicToJpeg.ts", calls: 1, kind: "not-recurring", note: "The time limit on one HEIC conversion; it stops that conversion's worker." },
+  { file: "lib/memberPictures/look.ts", calls: 1, kind: "not-recurring", note: "The time limit on one look at a finished AI Image; the picture is delivered without it." },
   { file: "lib/membershipLease.ts", calls: 2, kind: "not-recurring", note: "Retry backoffs." },
   { file: "lib/membershipRefresh.ts", calls: 2, kind: "not-recurring", note: "A timeout and a retry backoff." },
   { file: "lib/moderation/arachnid.ts", calls: 1, kind: "not-recurring", note: "A request timeout." },

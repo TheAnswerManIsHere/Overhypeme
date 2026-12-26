@@ -96,6 +96,8 @@ router.get("/ai-images/:slug", async (req: Request, res: Response) => {
     ...(isOwner ? {
       aiImageId: o.id,
       drawnAs: o.drawnAs,
+      // Where its heads and bubbles are, for the caption put on it; null when that is not known.
+      boxes: o.boxes,
       canMakePrivate: owner![0],
       // The monthly redo, from its one rule (lib/credits/redo.ts): whether this picture can be returned now, and why not.
       redo: redoView(owner![1]),
