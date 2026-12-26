@@ -10,7 +10,7 @@ import {
   verifyStripeAccount,
 } from "./stripeAccountGuard.js";
 import { StripeUnverifiedError } from "./stripeVerificationErrors.js";
-import { isPublishedDeployment } from "./env.js";
+import { isProductionEnv } from "./env.js";
 
 export async function isLiveMode(): Promise<boolean> {
   try {
@@ -113,12 +113,12 @@ export class StripeLiveModeRefusedError extends Error {
  * Issue #1234). Every Stripe client and every `StripeSync` — checkout,
  * webhooks, the admin routes, boot, the mode toggle, a dev database that
  * already stores live mode — is built from a key `getCredentials` returns, so
- * refusing here is refusing them all. `isPublishedDeployment` decides, never
- * `NODE_ENV`, which a dev build can set to `production` (`env.ts`). The fake
+ * refusing here is refusing them all. `isProductionEnv` decides, never
+ * `NODE_ENV`, which says how the code was built (`env.ts`). The fake
  * driver is unaffected: it holds no credential and reaches no account.
  */
 function refuseLiveOutsidePublished(liveMode: boolean): void {
-  if (liveMode && stripeDriver().kind === "real" && !isPublishedDeployment()) {
+  if (liveMode && stripeDriver().kind === "real" && !isProductionEnv()) {
     throw new StripeLiveModeRefusedError();
   }
 }

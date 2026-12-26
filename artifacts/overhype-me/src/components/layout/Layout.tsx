@@ -1,3 +1,4 @@
+import { appSetting } from "@/lib/appSettings";
 import { useState, useEffect } from "react";
 import { Navbar } from "./Navbar";
 import { PrimaryNav } from "./PrimaryNav";
@@ -104,7 +105,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
       </main>
       {/* Leaderboard ad above footer — hidden on mobile (tab bar) */}
       <div ref={ad} className="hidden md:block w-full max-w-7xl mx-auto px-4 py-4">
-        <AdSlot slot={import.meta.env.VITE_ADSENSE_SLOT_LEADERBOARD ?? "0987654321"} format="horizontal" />
+        <AdSlot slot={appSetting("VITE_ADSENSE_SLOT_LEADERBOARD") ?? "0987654321"} format="horizontal" />
       </div>
       {/* Every page and screen size: the legal links must be reachable on a phone
           (launch Phase 14). pb-24 on mobile clears the fixed tab bar. */}

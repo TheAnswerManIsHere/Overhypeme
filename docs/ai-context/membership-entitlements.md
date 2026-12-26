@@ -1066,9 +1066,8 @@ replaced them without archaeology:
    the mode again repairs it.
    Credits bought in the other mode are left out the same way, by reading the
    purchase's mode, with nothing to recompute (*Credits*, above; launch Phase
-   10, increment 2). **The dev app never uses live mode**: outside the
-   published deployment (`isPublishedDeployment`, `REPLIT_DEPLOYMENT === "1"`;
-   never `NODE_ENV`) `stripeClient.ts` hands out no live-mode credential on the
+   10, increment 2). **No site but production uses live mode**: outside
+   it (`isProductionEnv`; never `NODE_ENV`) `stripeClient.ts` hands out no live-mode credential on the
    real driver, so no live client or sync is ever built there, and the mode
    toggle answers `LIVE_STRIPE_REFUSED_OUTSIDE_PUBLISHED` (Issue #1234, Q3: 1).
    The fake driver is unaffected, and a test can have it answer as a

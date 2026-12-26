@@ -41,7 +41,7 @@ describe("the dev preview key", () => {
   it("is active only in a Replit workspace", () => {
     assert.equal(isGatedEnvironment(workspace), true);
     assert.equal(isGatedEnvironment({ ...workspace, REPLIT_DEPLOYMENT: "1" }), false);
-    assert.equal(isGatedEnvironment({ ...workspace, NODE_ENV: "production" }), false);
+    assert.equal(isGatedEnvironment({ ...workspace, APP_ENVIRONMENT: "production" }), false);
     assert.equal(isGatedEnvironment({ NODE_ENV: "development" }), false);
   });
 

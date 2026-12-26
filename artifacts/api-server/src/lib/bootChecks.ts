@@ -29,8 +29,8 @@
 import { assertIpSaltConfigured } from "./ipSalt";
 import { assertDoubleSelection } from "./doubleSelection";
 
-// Throws in production when IP_HASH_SALT is missing or too short; a no-op in
-// dev, test and Replit preview.
+// Throws when the environment has no identity (lib/env.ts), and in production
+// when IP_HASH_SALT is missing or too short.
 assertIpSaltConfigured();
 
 // Refuses an unrecognised double selector anywhere, and any double in a

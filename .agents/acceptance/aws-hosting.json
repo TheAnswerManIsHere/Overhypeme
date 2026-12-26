@@ -4,7 +4,7 @@
   "digests": [
     "837c120b4285f143e02ff9b8c4f113b832627dc8eec27f6d5091a66928907f51"
   ],
-  "builtThrough": 0,
+  "builtThrough": 1,
   "helpers": [
     "artifacts/overhype-me/e2e/acceptance/awsHostingKit.ts"
   ],
@@ -21,7 +21,7 @@
     },
     "PI-2": {
       "increment": 1,
-      "state": "pending",
+      "state": "required",
       "tests": [
         {
           "file": "artifacts/overhype-me/e2e/acceptance/awsHosting.spec.ts",
@@ -51,7 +51,7 @@
     },
     "MNC-1": {
       "increment": 1,
-      "state": "pending",
+      "state": "required",
       "tests": [
         {
           "file": "artifacts/overhype-me/e2e/acceptance/awsHosting.spec.ts",
@@ -91,7 +91,7 @@
     },
     "MNC-5": {
       "increment": 1,
-      "state": "pending",
+      "state": "required",
       "tests": [
         {
           "file": "artifacts/overhype-me/e2e/acceptance/awsHosting.spec.ts",

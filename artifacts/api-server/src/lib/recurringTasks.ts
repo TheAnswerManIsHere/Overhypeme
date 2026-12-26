@@ -38,6 +38,7 @@ import { CODE_SETTINGS } from "./codeSettings";
 import { deliveryCheck } from "./deliveryChecks/table";
 import { logger } from "./logger";
 import { TASK_LANE_PREFIX } from "./workerHeartbeats";
+import { isProductionEnv } from "./env";
 
 const SECOND = 1_000;
 const MINUTE = 60 * SECOND;
@@ -66,7 +67,7 @@ export interface RecurringTask {
   firstRunMs: number;
   /** How far past its expected run a missing completion may go before it is an alert. */
   graceMs: number;
-  /** False where the task deliberately does not run (the media backup outside the published deployment). */
+  /** False where the task deliberately does not run (the media backup outside production). */
   runsHere?: () => boolean;
 }
 
@@ -367,7 +368,7 @@ export const RECURRING_TASKS = [
     cadenceMs: () => HOUR,
     firstRunMs: 5 * MINUTE,
     graceMs: 30 * MINUTE,
-    runsHere: () => process.env.REPLIT_DEPLOYMENT === "1",
+    runsHere: () => isProductionEnv(),
   },
   {
     id: "fact_of_the_day",
@@ -457,6 +458,13 @@ export const TIMER_SITES: readonly TimerSite[] = [
     kind: "not-recurring",
     note:
       "The upload trigger's inline budget for screen-size copies (Issue #2017): a one-shot race against the first attempt, after which the rest is handed to the job. The hourly sweep runs on lib/taskScheduler.ts.",
+  },
+  {
+    file: "lib/keepRunning.ts",
+    calls: 1,
+    kind: "not-recurring",
+    note:
+      "Holds the worker role's process open: the callback does nothing, and the process has no listening port to do it.",
   },
   {
     file: "index.ts",
@@ -668,19 +676,27 @@ export async function taskHealth(
   return out;
 }
 
-/** When a task's last run completed, fleet-wide; null when none has. Throws when it cannot read. */
-export async function lastTaskCompletion(
+/** When a task's last run completed, fleet-wide, and when it was first expected to; null for neither. Throws when it cannot read. */
+export async function taskRecord(
   id: RecurringTaskId,
   dbInstance: Pick<typeof defaultDb, "select"> = defaultDb,
-): Promise<Date | null> {
+): Promise<{ lastCompletedAt: Date | null; monitoredSince: Date | null }> {
   const [row] = await dbInstance
-    .select({ at: workerLaneHeartbeatsTable.lastTickCompletedAt })
+    .select({ at: workerLaneHeartbeatsTable.lastTickCompletedAt, since: workerLaneHeartbeatsTable.lastScheduledAt })
     .from(workerLaneHeartbeatsTable)
     .where(and(
       sql`${workerLaneHeartbeatsTable.instanceId} = ${TASK_INSTANCE_ID}`,
       sql`${workerLaneHeartbeatsTable.lane} = ${taskLane(id)}`,
     ));
-  return row?.at ? new Date(row.at) : null;
+  return { lastCompletedAt: row?.at ? new Date(row.at) : null, monitoredSince: row?.since ? new Date(row.since) : null };
+}
+
+/** When a task's last run completed, fleet-wide; null when none has. Throws when it cannot read. */
+export async function lastTaskCompletion(
+  id: RecurringTaskId,
+  dbInstance: Pick<typeof defaultDb, "select"> = defaultDb,
+): Promise<Date | null> {
+  return (await taskRecord(id, dbInstance)).lastCompletedAt;
 }
 
 /** Test seam: forget the per-process write throttle, and optionally move this process's start. */

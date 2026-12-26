@@ -48,7 +48,7 @@ import {
   type ClaimedJobRow,
   type HandlerResult,
 } from "../asyncJobs";
-import { isPublishedDeployment } from "../env";
+import { isProductionEnv } from "../env";
 import { assertJobOwnership, fencedTransaction, JobOwnershipLostError } from "../jobFence";
 import { logger } from "../logger";
 import { scheduleRecurringTask } from "../taskScheduler";
@@ -91,7 +91,7 @@ export function readReportingIdentity(env: NodeJS.ProcessEnv = process.env): Ncm
 
 /** Why this process may not talk to NCMEC's production host, or null when it may (A17). */
 export function productionRefusal(env: NodeJS.ProcessEnv = process.env): string | null {
-  return isPublishedDeployment(env) ? null : "Real filing runs only in the published app; this process is not it.";
+  return isProductionEnv(env) ? null : "Real filing runs only in the published app; this process is not it.";
 }
 
 // ─── Seams (replaced in tests) ──────────────────────────────────────────────

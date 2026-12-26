@@ -1,0 +1,73 @@
+/**
+ * @purpose What this process does, by its start argument (docs/plans/PLAN_AWS_HOSTING.md, *One image, four roles*): `api` answers requests, `worker` runs the scheduled tasks and the job lanes, `migrate` brings the database up to the release and exits, and with no argument one process does all of it, as Replit runs it. The fourth role, `web`, is another program (overhype-me/server/serve.mjs).
+ * @subsystem hosting
+ *
+ * Imports only `./env` and `./doubleSelection`: `roleChecks.ts` reads the settings a role needs before
+ * anything that reaches the database may load.
+ */
+import { selectedBackend } from "./doubleSelection";
+import { isOpenSite, isProductionEnv } from "./env";
+
+export type ProcessRole = "api" | "worker" | "migrate" | "all";
+
+const START_ARGUMENTS: readonly string[] = ["api", "worker", "migrate"];
+
+export function roleFrom(startArgument: string | undefined): ProcessRole {
+  if (startArgument === undefined) return "all";
+  if (START_ARGUMENTS.includes(startArgument)) return startArgument as ProcessRole;
+  throw new Error(`${JSON.stringify(startArgument)} is not a role this server has (expected ${START_ARGUMENTS.join(", ")}, or nothing for all of them)`);
+}
+
+let current: ProcessRole = "all";
+
+/** Set once, by `roleChecks.ts`, as the server starts. A script or a test is `all`. */
+export function setProcessRole(role: ProcessRole): void {
+  current = role;
+}
+
+export const processRole = (): ProcessRole => current;
+/** Whether this process answers requests. */
+export const servesRequests = (): boolean => current === "api" || current === "all";
+/** Whether this process runs the scheduled tasks and the job lanes. */
+export const runsBackgroundWork = (): boolean => current === "worker" || current === "all";
+
+interface NeededSetting {
+  /** The setting, or the names any one of which will do. */
+  names: readonly string[];
+  roles: readonly ProcessRole[];
+  /** Whether this environment needs it; every one does when absent. */
+  when?: (env: NodeJS.ProcessEnv) => boolean;
+}
+
+const callsRealAi = (env: NodeJS.ProcessEnv) => isOpenSite(env) && selectedBackend("AI_BACKEND", env) !== "recorded-double";
+
+/**
+ * What each role cannot do its work without. A setting whose absence only
+ * switches a vendor off, and says so where it is used, is not here.
+ */
+const NEEDED: readonly NeededSetting[] = [
+  { names: ["APP_ENVIRONMENT"], roles: ["api", "worker", "migrate"] },
+  { names: ["DATABASE_URL"], roles: ["api", "worker", "migrate"] },
+  { names: ["PORT"], roles: ["api", "all"] },
+  { names: ["PRIVATE_OBJECT_DIR"], roles: ["api", "worker"] },
+  { names: ["PUBLIC_OBJECT_SEARCH_PATHS"], roles: ["api", "worker"] },
+  // Links in emails and share previews: without it they would name overhype.me from staging too.
+  { names: ["SITE_BASE_URL"], roles: ["api", "worker"], when: isOpenSite },
+  // Every role, because bootChecks.ts asks it of every such start.
+  { names: ["IP_HASH_SALT"], roles: ["api", "worker", "migrate"], when: isOpenSite },
+  { names: ["ALLOWED_ORIGINS"], roles: ["api"], when: isOpenSite },
+  { names: ["CRON_SECRET"], roles: ["api", "all"], when: isOpenSite },
+  { names: ["TURNSTILE_SECRET_KEY"], roles: ["api"], when: isOpenSite },
+  { names: ["FAL_AI_API_KEY", "FAL_KEY"], roles: ["api", "worker"], when: callsRealAi },
+  { names: ["OPENAI_API_KEY"], roles: ["api", "worker"], when: callsRealAi },
+  // The worker alone: it sends the mail the api role queues (canQueueEmail).
+  { names: ["RESEND_API_KEY_PROD", "RESEND_API_KEY"], roles: ["worker"], when: isProductionEnv },
+];
+
+/** The settings `role` needs and `env` does not have, each as the name or names to set. */
+export function missingSettings(role: ProcessRole, env: NodeJS.ProcessEnv): string[] {
+  return NEEDED
+    .filter((s) => s.roles.includes(role) && (s.when?.(env) ?? true))
+    .filter((s) => s.names.every((name) => (env[name] ?? "").trim() === ""))
+    .map((s) => s.names.join(" or "));
+}

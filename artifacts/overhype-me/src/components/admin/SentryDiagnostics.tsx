@@ -2,6 +2,7 @@
  * @purpose The Sentry diagnostics: each button sends a different kind of test event, to check error reporting end to end. Moved from the dashboard to the Operations page in launch Phase 13, increment 1.
  * @subsystem operations
  */
+import { appSetting, siteEnvironment } from "@/lib/appSettings";
 import { useEffect, useRef, useState } from "react";
 import { CollapsibleSection } from "@/components/CollapsibleSection";
 import { Bug } from "lucide-react";
@@ -96,8 +97,8 @@ export function SentryDiagnostics() {
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 mb-4 text-xs">
             <div className="border border-border rounded p-2 bg-muted/30">
               <div className="font-semibold text-foreground mb-1">Frontend</div>
-              <div className="flex justify-between"><span className="text-muted-foreground">DSN</span><span className={import.meta.env.VITE_SENTRY_DSN ? "text-green-400" : "text-red-400"}>{import.meta.env.VITE_SENTRY_DSN ? "configured" : "missing"}</span></div>
-              <div className="flex justify-between"><span className="text-muted-foreground">environment</span><span className="font-mono">{import.meta.env.PROD ? "production" : "development"}</span></div>
+              <div className="flex justify-between"><span className="text-muted-foreground">DSN</span><span className={appSetting("VITE_SENTRY_DSN") ? "text-green-400" : "text-red-400"}>{appSetting("VITE_SENTRY_DSN") ? "configured" : "missing"}</span></div>
+              <div className="flex justify-between"><span className="text-muted-foreground">environment</span><span className="font-mono">{siteEnvironment()}</span></div>
               <div className="flex justify-between"><span className="text-muted-foreground">release</span><span className="font-mono truncate ml-2" title={String(import.meta.env.VITE_SENTRY_RELEASE ?? "dev")}>{String(import.meta.env.VITE_SENTRY_RELEASE ?? "dev")}</span></div>
             </div>
             <div className="border border-border rounded p-2 bg-muted/30">

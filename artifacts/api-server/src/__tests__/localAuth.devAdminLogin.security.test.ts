@@ -27,7 +27,7 @@ import { getSafeReturnTo } from "../lib/safeReturnTo.js";
 import { buildTestApp } from "./helpers/buildTestApp.js";
 import { DEV_ADMIN_EMAIL as ADMIN_EMAIL, seedBootstrapAdmin, sessionIdFromResponse } from "./helpers/devAdminFixture.js";
 
-const ENV_KEYS = ["ENABLE_DEV_ADMIN_LOGIN", "NODE_ENV", "REPLIT_DEPLOYMENT", "REPLIT_DEV_DOMAIN", "DEV_PREVIEW_KEY"] as const;
+const ENV_KEYS = ["ENABLE_DEV_ADMIN_LOGIN", "APP_ENVIRONMENT", "NODE_ENV", "REPLIT_DEPLOYMENT", "REPLIT_DEV_DOMAIN", "DEV_PREVIEW_KEY"] as const;
 let savedEnv: Record<string, string | undefined>;
 
 // One process runs a whole shard, so a hook at file level would reach every file in it.
@@ -45,6 +45,7 @@ afterEach(() => {
 
 function enable() {
   process.env.ENABLE_DEV_ADMIN_LOGIN = "true";
+  delete process.env.APP_ENVIRONMENT;
   delete process.env.NODE_ENV;
   delete process.env.REPLIT_DEPLOYMENT;
   delete process.env.REPLIT_DEV_DOMAIN;
@@ -52,6 +53,7 @@ function enable() {
 }
 function disable() {
   delete process.env.ENABLE_DEV_ADMIN_LOGIN;
+  delete process.env.APP_ENVIRONMENT;
   delete process.env.NODE_ENV;
   delete process.env.REPLIT_DEPLOYMENT;
   delete process.env.REPLIT_DEV_DOMAIN;
@@ -76,9 +78,10 @@ describe("isDevAdminLoginEnabled — fail-closed env matrix", () => {
   });
   it("NEVER on in production, even with the flag set", () => {
     enable();
-    process.env.NODE_ENV = "production";
+    process.env.APP_ENVIRONMENT = "production";
     assert.equal(isDevAdminLoginEnabled(), false);
-    delete process.env.NODE_ENV;
+    delete process.env.APP_ENVIRONMENT;
+  delete process.env.NODE_ENV;
     process.env.REPLIT_DEPLOYMENT = "1";
     assert.equal(isDevAdminLoginEnabled(), false);
   });
@@ -109,7 +112,7 @@ describe("dev-admin-login route — inert when disabled", () => {
 
   it("stays disabled in production even when the flag is set", async () => {
     enable();
-    process.env.NODE_ENV = "production";
+    process.env.APP_ENVIRONMENT = "production";
     const res = await request(app()).post("/api/auth/dev-admin-login").send({});
     assert.equal(res.status, 404);
     assert.equal(res.body.error, "Not found");

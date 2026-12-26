@@ -41,10 +41,12 @@ locals {
   containers = {
     api = {
       command = ["node", "--enable-source-maps", "artifacts/api-server/dist/index.mjs"]
-      # Development mode permits the app's stand-ins for storage and AI; naming each one selects it.
+      # One process doing every role's work. Development permits the app's stand-ins for storage and AI;
+      # naming each one selects it.
       # Stored files last as long as the task. Stripe stays unconfigured, so payments do not work here:
       # its stand-in needs a mark on the database that RDS lets nobody set.
       env = {
+        APP_ENVIRONMENT            = "development"
         NODE_ENV                   = "development"
         CRON_SECRET                = random_password.cron.result
         STORAGE_BACKEND            = "local-double"
@@ -56,7 +58,7 @@ locals {
       }
       secrets = [{ name = "DATABASE_URL", valueFrom = aws_secretsmanager_secret.database_url.arn }]
     }
-    web = { command = ["node", "artifacts/overhype-me/server/serve.mjs"], env = {}, secrets = [] }
+    web = { command = ["node", "artifacts/overhype-me/server/serve.mjs"], env = { APP_ENVIRONMENT = "development" }, secrets = [] }
   }
 }
 resource "random_password" "cron" {

@@ -2,6 +2,7 @@
  * @purpose The only place the web app talks to Google Analytics 4 or PostHog (launch Phase 16, increment 3): one `track()` and one `page()` feed both, from a fixed funnel event list and a fixed property list; addresses go out as route patterns; vendor automatic collection is off. Also counts route visits locally for prefetching.
  * @subsystem public-site
  */
+import { appSetting } from "./appSettings";
 import { LEGAL_SLUGS } from "@/generated/legal";
 import { CHECKOUT_PATH, PRICING_PATH } from "@/lib/pricingRoute";
 import { FACT_TAB_PATHS, isFactsPagePath } from "@/lib/factTabs";
@@ -160,12 +161,12 @@ export function campaignQuery(search: string): string {
 // ---------------------------------------------------------------------------
 
 function gaId(): string | undefined {
-  const id = import.meta.env.VITE_GA_MEASUREMENT_ID as string | undefined;
+  const id = appSetting("VITE_GA_MEASUREMENT_ID");
   return id && /^G-[A-Z0-9]+$/.test(id) ? id : undefined;
 }
 
 function posthogKey(): string | undefined {
-  const key = import.meta.env.VITE_POSTHOG_KEY as string | undefined;
+  const key = appSetting("VITE_POSTHOG_KEY");
   return key && /^phc_[A-Za-z0-9]+$/.test(key) ? key : undefined;
 }
 

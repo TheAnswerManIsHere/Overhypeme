@@ -8,8 +8,8 @@
  * thing replaced: the email transport. Every condition below exists so that
  * the one replacement cannot be pointed at anything real:
  *
- * - it must actually be a production-mode boot, or there is no reason to use it;
- * - it must not be a real deployment (`REPLIT_DEPLOYMENT=1`);
+ * - it must actually be a production build's boot, or there is no reason to use it;
+ * - it must not be production itself (`lib/env.ts`); the launcher names it `staging`;
  * - no Resend key may be present, so no part of a run can reach the real vendor;
  * - the mail sink directory must be named and absolute;
  * - email links must point at a local frontend, never at overhype.me.
@@ -20,6 +20,7 @@
  * object they are given — so they are unit-tested without booting anything
  * (`__tests__/productionModeGuard.test.ts`).
  */
+import { isProductionEnv } from "../lib/env";
 
 const RESEND_KEY_VARS = ["RESEND_API_KEY", "RESEND_API_KEY_PROD", "RESEND_API_KEY_DEV"];
 
@@ -40,8 +41,10 @@ export function productionModeRefusals(env: NodeJS.ProcessEnv): string[] {
   if ((env.NODE_ENV ?? "").toLowerCase() !== "production") {
     refusals.push("NODE_ENV must be 'production': this launcher exists to boot production mode; use the dev server otherwise");
   }
-  if (env.REPLIT_DEPLOYMENT === "1") {
-    refusals.push("REPLIT_DEPLOYMENT=1 marks a real deployment; the test launcher never runs there");
+  try {
+    if (isProductionEnv(env)) refusals.push("this is production (APP_ENVIRONMENT or REPLIT_DEPLOYMENT says so); the test launcher never runs there");
+  } catch (err) {
+    refusals.push((err as Error).message);
   }
 
   const presentKeys = RESEND_KEY_VARS.filter((name) => (env[name] ?? "").trim() !== "");

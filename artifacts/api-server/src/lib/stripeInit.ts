@@ -45,7 +45,9 @@ import {
 } from "./stripeAccountGuard.js";
 import { isDefiniteVerificationFailure } from "./stripeVerificationErrors.js";
 import { getStripeSecretKey } from "./stripeClient.js";
+import { processRole } from "./processRole";
 import { stripeDriver } from "./stripeDriver.js";
+import { migrateStripeMirror } from "./stripeMirrorSchema";
 import { checkOperatorWebhookEndpoint, type WebhookEndpointCheck } from "./stripeWebhookEndpoint.js";
 import type { StripeSetupSnapshot } from "@workspace/api-zod";
 
@@ -182,10 +184,8 @@ export interface StripeInitDeps {
  * caller, who would get a runtime throw instead of a type error.
  */
 const productionDeps: Omit<StripeInitDeps, "getSiteBaseUrl"> = {
-  runSyncMigrations: async (opts) => {
-    const { runMigrations } = await import("stripe-replit-sync");
-    return runMigrations(opts);
-  },
+  // The api and worker roles started only because the migrate role had already done this.
+  runSyncMigrations: async (opts) => (processRole() === "all" ? migrateStripeMirror(opts) : undefined),
   getSync: async () => {
     const { getStripeSync, liveModeOfPublishedStripeSync } = await import("./stripeClient");
     const sync = await getStripeSync();

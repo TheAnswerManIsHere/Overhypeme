@@ -1,6 +1,8 @@
+import { sentryRelease } from "./lib/sentryRelease";
 import * as Sentry from "@sentry/node";
 import { scrubSentryEvent, scrubSentryBreadcrumb } from "./lib/sentryFilter.js";
 import { installStdioGuard } from "./lib/stdioGuard.js";
+import { appEnvironment } from "./lib/env.js";
 
 // Install the stdio guard before anything else can write to process.stdout /
 // process.stderr. This absorbs EIO / EPIPE / ERR_STREAM_DESTROYED on those
@@ -24,11 +26,8 @@ console.warn = (...args: unknown[]) => {
 };
 
 const dsn = process.env.SENTRY_DSN_BACKEND;
-const environment = process.env.NODE_ENV === "production" ? "production" : "development";
-const release =
-  process.env.REPLIT_DEPLOYMENT_ID ??
-  process.env.REPLIT_GIT_COMMIT_SHA?.slice(0, 7) ??
-  "dev";
+const environment = appEnvironment();
+const release = sentryRelease();
 
 Sentry.init({
   dsn,

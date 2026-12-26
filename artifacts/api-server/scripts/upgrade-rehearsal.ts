@@ -55,6 +55,7 @@ import pg from "pg";
 
 import { TABLE_CLASSIFICATION } from "@workspace/db/table-classification";
 import { adminValues, exhaustedSequences, orphans, rowCounts } from "../src/lib/databaseChecks.js";
+import { isProductionEnv } from "../src/lib/env.js";
 import { pgCommandConnection } from "../src/lib/pgCommandLine.js";
 import {
   RETIRED_TABLES,
@@ -93,7 +94,7 @@ async function downloadSnapshot(label: string, into: string): Promise<{ file: st
 }
 
 async function main(): Promise<void> {
-  if (process.env.REPLIT_DEPLOYMENT === "1") throw new Error("Refusing to run in a deployment");
+  if (isProductionEnv()) throw new Error("Refusing to run in production");
   const server = process.env.DATABASE_URL;
   if (!server) throw new Error("DATABASE_URL (the server the scratch database is created on) is required");
   const work = fs.mkdtempSync(path.join(os.tmpdir(), "upgrade-rehearsal-"));

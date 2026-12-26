@@ -30,6 +30,7 @@
     "@opentelemetry/api": "^1.9.1",
     "@sentry/node": "^10.49.0",
     "@types/bcryptjs": "^3.0.0",
+    "@workspace/app-environment": "workspace:*",
     "@workspace/api-zod": "workspace:*",
     "@workspace/db": "workspace:*",
     "@workspace/integrations-anthropic-ai": "workspace:*",

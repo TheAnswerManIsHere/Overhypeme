@@ -82,6 +82,7 @@ function uninstallSiteverifyStub(): void {
 }
 
 const savedSecret = process.env.TURNSTILE_SECRET_KEY;
+const savedEnvironment = process.env.APP_ENVIRONMENT;
 const savedNodeEnv = process.env.NODE_ENV;
 const savedDeployment = process.env.REPLIT_DEPLOYMENT;
 
@@ -90,6 +91,8 @@ function restoreEnv(): void {
   // deleted rather than set to "undefined".
   if (savedSecret === undefined) delete process.env.TURNSTILE_SECRET_KEY;
   else process.env.TURNSTILE_SECRET_KEY = savedSecret;
+  if (savedEnvironment === undefined) delete process.env.APP_ENVIRONMENT;
+  else process.env.APP_ENVIRONMENT = savedEnvironment;
   if (savedNodeEnv === undefined) delete process.env.NODE_ENV;
   else process.env.NODE_ENV = savedNodeEnv;
   if (savedDeployment === undefined) delete process.env.REPLIT_DEPLOYMENT;
@@ -139,7 +142,7 @@ describe("verifyCaptcha — Turnstile siteverify", () => {
 
   it("fails closed in production when no secret is configured", async () => {
     delete process.env.TURNSTILE_SECRET_KEY;
-    process.env.NODE_ENV = "production";
+    process.env.APP_ENVIRONMENT = "production";
     assert.equal(await verifyCaptcha("tok"), false);
     assert.equal(calls.length, 0);
   });

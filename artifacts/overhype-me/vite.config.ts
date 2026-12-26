@@ -2,10 +2,21 @@ import { defineConfig, type Plugin } from "vite";
 import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
 import path from "path";
+import { execFileSync } from "node:child_process";
 import runtimeErrorOverlay from "@replit/vite-plugin-runtime-error-modal";
 import { sentryVitePlugin } from "@sentry/vite-plugin";
 import { showInDevOverlay } from "./build/devOverlayFilter";
 import { KEEP_ALIVE_TIMEOUT_MS } from "./server/serve.mjs";
+
+/** The short commit a build is made from, as the API's build.mjs names it; empty for the dev server and outside a checkout. */
+function builtCommit(): string {
+  if (!process.argv.includes("build")) return "";
+  try {
+    return execFileSync("git", ["rev-parse", "HEAD"], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim().slice(0, 7);
+  } catch {
+    return "";
+  }
+}
 
 // Single source of truth for the Sentry release name. Used by both the source-map
 // upload plugin (below) AND injected into the client bundle as
@@ -14,7 +25,7 @@ import { KEEP_ALIVE_TIMEOUT_MS } from "./server/serve.mjs";
 const sentryRelease =
   process.env.REPLIT_DEPLOYMENT_ID ??
   process.env.REPLIT_GIT_COMMIT_SHA?.slice(0, 7) ??
-  "dev";
+  (builtCommit() || "dev");
 // Inject into Vite's env so import.meta.env.VITE_SENTRY_RELEASE picks it up at build time.
 process.env.VITE_SENTRY_RELEASE = sentryRelease;
 

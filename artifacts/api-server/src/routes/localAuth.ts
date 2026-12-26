@@ -40,8 +40,6 @@ const SALT_ROUNDS = (() => {
   return 10;
 })();
 
-const IS_PRODUCTION = process.env.NODE_ENV === "production";
-
 const FORGOT_PASSWORD_MAX = 5;
 const FORGOT_PASSWORD_WINDOW_MS = 15 * 60 * 1000;
 

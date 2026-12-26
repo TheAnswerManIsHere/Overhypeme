@@ -28,6 +28,10 @@ import { testDatabaseRefusal } from "@workspace/db/test-database";
 import { allowlistRefusals, PRODUCTION_MODE_ENV_ALLOWLIST } from "./launchEnvironment";
 import { productionModeRefusals } from "./productionModeGuard";
 
+// Built for production and never production: exactly what staging is, so that
+// is the identity this server starts with.
+process.env.APP_ENVIRONMENT ??= "staging";
+
 // The environment is constructed from a named list (Phase 2, increment 6, plan
 // D3): any other variable, a vendor key above all, is refused here, beside the
 // guard's own refusals, which keep the Resend rule and its specific message.

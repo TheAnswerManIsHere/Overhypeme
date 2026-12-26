@@ -23,6 +23,7 @@ import * as Sentry from "@sentry/node";
 import { ncmecAuditBoundaryStatus } from "@workspace/db";
 import { logger } from "./logger";
 import { reportOperationalAlert } from "./operationalAlerts";
+import { isProductionEnv } from "./env";
 
 type BoundaryStatus = Awaited<ReturnType<typeof ncmecAuditBoundaryStatus>>;
 type AlertDetail = Record<string, string | number | boolean | null>;
@@ -48,7 +49,7 @@ const productionDeps = (): AuditBoundaryReportDeps => ({
     await Sentry.flush(2000).catch(() => false);
   },
   log: logger,
-  isDeployment: process.env.REPLIT_DEPLOYMENT === "1",
+  isDeployment: isProductionEnv(),
 });
 
 const errText = (err: unknown) => String((err as Error)?.message ?? err).slice(0, 500);

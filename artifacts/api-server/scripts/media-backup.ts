@@ -19,6 +19,7 @@
  *   pnpm --filter @workspace/api-server exec tsx scripts/media-backup.ts <command> [options]
  */
 import { installStdioGuard } from "../src/lib/stdioGuard.js";
+import { deliveryEnvironment } from "../src/lib/deliveryChecks/table.js";
 installStdioGuard();
 
 const { backupBucket, liveBucket } = await import("../src/lib/mediaBackup/config.js");
@@ -39,7 +40,7 @@ if (!backup) {
   console.error("MEDIA_BACKUP_BUCKET is not set");
   process.exit(2);
 }
-const environment = arg("environment") ?? (process.env.REPLIT_DEPLOYMENT === "1" ? "production" : "development");
+const environment = arg("environment") ?? deliveryEnvironment();
 
 switch (command) {
   case "status": {

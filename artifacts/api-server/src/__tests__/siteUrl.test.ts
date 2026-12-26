@@ -6,7 +6,7 @@ import { getSiteBaseUrl } from "../lib/siteUrl.js";
 // Save and restore env vars around every test so they don't bleed between cases.
 type SavedEnv = Record<string, string | undefined>;
 
-const KEYS = ["SITE_BASE_URL", "REPLIT_DEPLOYMENT", "NODE_ENV", "REPLIT_DEV_DOMAIN"] as const;
+const KEYS = ["APP_ENVIRONMENT", "SITE_BASE_URL", "REPLIT_DEPLOYMENT", "NODE_ENV", "REPLIT_DEV_DOMAIN"] as const;
 
 describe("getSiteBaseUrl", () => {
   // IMPORTANT: keep beforeEach/afterEach inside this describe(). With
@@ -63,8 +63,8 @@ describe("getSiteBaseUrl", () => {
     assert.equal(getSiteBaseUrl(), "https://overhype.me");
   });
 
-  it("returns https://overhype.me when NODE_ENV=production", () => {
-    process.env.NODE_ENV = "production";
+  it("returns https://overhype.me when APP_ENVIRONMENT=production", () => {
+    process.env.APP_ENVIRONMENT = "production";
     assert.equal(getSiteBaseUrl(), "https://overhype.me");
   });
 

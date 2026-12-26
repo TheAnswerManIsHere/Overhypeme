@@ -122,7 +122,7 @@ describe("fake-Stripe database partition", () => {
   it("refuses a real deployment and a name that is not a plain identifier", async () => {
     await assert.rejects(
       createStripeFakeDatabase({ DATABASE_URL: urlFor(SOURCE), REPLIT_DEPLOYMENT: "1" }, `${TARGET}_y`),
-      /real deployment/,
+      /this is production/,
     );
     await assert.rejects(createStripeFakeDatabase({ DATABASE_URL: urlFor(SOURCE) }, "x; DROP DATABASE y"), /plain lowercase identifier/);
   });

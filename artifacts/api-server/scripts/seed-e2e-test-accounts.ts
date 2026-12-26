@@ -33,7 +33,7 @@ import { isProductionEnv } from "../src/lib/env";
 const databaseRefusal = await testDatabaseRefusal(process.env);
 const refusals = [
   ...(databaseRefusal ? [databaseRefusal] : []),
-  ...(isProductionEnv() ? ["this is a production environment (NODE_ENV=production or REPLIT_DEPLOYMENT=1)"] : []),
+  ...(isProductionEnv() ? ["this is production (APP_ENVIRONMENT)"] : []),
 ];
 if (refusals.length > 0) {
   console.error(`[seed-e2e-test-accounts] refusing to seed:\n${refusals.map((r) => `  - ${r}`).join("\n")}`);

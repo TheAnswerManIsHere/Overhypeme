@@ -11,7 +11,7 @@ import {
   SUSPENSION_MEMBER_NOTE_MAX,
   buildAccountReinstatedEmail,
   buildAccountSuspendedEmail,
-  isEnabled,
+  canQueueEmail,
   sendEmail,
   type EmailPayload,
 } from "../lib/email";
@@ -37,12 +37,12 @@ export type SuspensionNotice =
 
 // With no transport `sendEmail` only logs and returns, which would read as
 // queued (the support route's lesson, Codex PR #1071 round 2), so it is checked first.
-let deliveryAvailable: () => boolean = isEnabled;
+let deliveryAvailable: () => boolean = canQueueEmail;
 let send: typeof sendEmail = sendEmail;
 
 /** Test seam: the email layer's answers are fixed when it loads (null restores each). */
 export function __setSuspensionNoticeSeamsForTests(seams: { deliveryAvailable?: (() => boolean) | null; send?: typeof sendEmail | null }): void {
-  if ("deliveryAvailable" in seams) deliveryAvailable = seams.deliveryAvailable ?? isEnabled;
+  if ("deliveryAvailable" in seams) deliveryAvailable = seams.deliveryAvailable ?? canQueueEmail;
   if ("send" in seams) send = seams.send ?? sendEmail;
 }
 
