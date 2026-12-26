@@ -817,6 +817,12 @@ caricature, retro photo and painting; its copy lives in code
 chosen look is drawn on Nano Banana 2.1, no look on GPT Image 2.6.
 → [visual-pipeline](./visual-pipeline.md)
 
+### Star
+
+Whoever an AI Image is of: the member, their friend or their pet. The caption
+keeps the star's head clear before anything else in the picture.
+→ [overhype-studio](./overhype-studio.md)
+
 ### Outfit
 
 One of our own costume designs the star of an Overhype can wear, for a person

@@ -63,6 +63,18 @@
   Legendary stylise toggle and "Try AI mode" upsell went with PuLID (see *The
   old AI image memes*).
 
+- **Where a caption opens on an AI Image** (`docs/plans/PLAN_ONE_BUILDER.md`,
+  increment 7): clear of the picture's recorded heads and bubbles
+  (`user_ai_images.boxes`). `clearCaptionPlacement`
+  (`lib/api-zod/src/overhypeCanvas.ts`) covers the least of the star's head,
+  then of the bubbles, then of other heads, then keeps the words largest (never
+  under 60% of their usual size), then nearest their usual place. It only
+  chooses `fontSize`, `topY` and `bottomY`, which `captionLayout` draws and
+  bounds as ever, so the drawing and every stored Overhype are untouched. It is
+  worked out afresh as the words, split or style change, until the member sets
+  a size or a position; that keeps all three. A photo, and a picture with no
+  boxes, opens as it always did.
+
 - **Unfinished work comes back** (`docs/plans/PLAN_UPGRADE_RETURN.md`): an
   unfinished Overhype or AI Image is kept on the device for a day after its last
   change, per account and fact, each piece of work as its own draft

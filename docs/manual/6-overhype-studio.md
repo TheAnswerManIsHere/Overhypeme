@@ -51,7 +51,7 @@ You build Overhypes in one of two places. From a fact, "Overhype me" opens
 the builder as a page of its own, on the form for an AI Image, for 1 Hy. It starts with who the Overhype is about, with nothing to read or choose first,
 and the fact's text stays pinned at the top as it scrolls. A member with no Hy, or one AI cannot draw for, is offered an Overhype on a photo, free, at the end:
 it takes along the photo, the person and the layout they chose, a friend's new photo included. After an AI Image, the caption step is only about the words: who it shows and its
-shape came with the picture, so only the text is left to adjust. On your own photo, the same step also asks who it is
+shape came with the picture, so only the text is left to adjust. The words open clear of the star's face and of the speech bubbles where there is room, because each AI Image is looked at once, as it finishes, to note where those are. From the first size or position the member sets, the words stay where they put them. On your own photo, the same step also asks who it is
 about and for its shape. On a shared Overhype's page, the "Make your own" button
 opens that same builder on the Overhype's fact; a visitor who isn't signed in is sent to sign up
 first, which brings them to the builder rather than back to the Overhype. An older studio that used to

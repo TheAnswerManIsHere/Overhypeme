@@ -27,6 +27,7 @@ import fs from "node:fs";
 import path from "node:path";
 import sharp from "sharp";
 import { sql } from "drizzle-orm";
+import type { PictureBox } from "@workspace/api-zod";
 import { db } from "@workspace/db";
 
 export interface SpendControls {
@@ -40,11 +41,9 @@ export interface SpendControls {
   drawMs?: number;
 }
 
-/** A head or bubble, as fractions of the picture from its top left corner. */
-export interface LookBox { kind: "star" | "head" | "bubble"; x: number; y: number; w: number; h: number }
 /** One fact's finished pictures: how big the engine draws them, and what the look at each answers. */
 export interface ScriptedLook {
-  boxes?: LookBox[];
+  boxes?: PictureBox[];
   /** The answer's exact words instead, for one no code can read. */
   raw?: string;
   /** How long the look takes. */
@@ -88,13 +87,15 @@ async function plannedEnlargement(): Promise<{ width: number; height: number }> 
   return rows[0];
 }
 
+/** The name of the answer shape an OpenAI request asks for. */
+const answerShapeOf = (request: unknown): string | undefined =>
+  (request as { response_format?: { json_schema?: { name?: string } } } | null)?.response_format?.json_schema?.name;
+
 /** Whether an OpenAI request is the photo check, by the answer shape it asks for. */
-const asksWhoIsInThePhoto = (request: unknown): boolean =>
-  (request as { response_format?: { json_schema?: { name?: string } } } | null)?.response_format?.json_schema?.name === "source_image_classification";
+const asksWhoIsInThePhoto = (request: unknown): boolean => answerShapeOf(request) === "source_image_classification";
 
 /** Whether an OpenAI request is the look for heads and bubbles, by the answer shape it asks for. */
-const asksWhereThingsAre = (request: unknown): boolean =>
-  (request as { response_format?: { json_schema?: { name?: string } } } | null)?.response_format?.json_schema?.name === "picture_layout";
+const asksWhereThingsAre = (request: unknown): boolean => answerShapeOf(request) === "picture_layout"; // LOOK_SCHEMA_NAME in lib/memberPictures/look.ts, which this file must not load before the server is set up
 
 /** The spec's mark in a request that carries its fact's scene, and what it set for it. */
 function lookFor(request: unknown): { mark: string | null; look: ScriptedLook } {
@@ -108,7 +109,7 @@ function lookFor(request: unknown): { mark: string | null; look: ScriptedLook } 
 }
 
 /** The answer in the shape the look's schema asks the model for. */
-const asLayoutAnswer = (boxes: LookBox[]): string =>
+const asLayoutAnswer = (boxes: PictureBox[]): string =>
   JSON.stringify({ items: boxes.map((b) => ({ kind: b.kind === "star" ? "star_head" : b.kind, box_2d: [b.y, b.x, b.y + b.h, b.x + b.w].map((n) => n * 1000) })) });
 
 let photoChecks = 0;

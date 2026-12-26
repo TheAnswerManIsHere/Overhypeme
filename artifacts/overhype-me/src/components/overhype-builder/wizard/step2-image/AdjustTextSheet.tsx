@@ -5,6 +5,7 @@ import { SplitSlider } from "./sliders/SplitSlider";
 import { VerticalPositionSlider } from "./sliders/VerticalPositionSlider";
 import { captionFontSize, type CaptionLayout } from "@workspace/api-zod";
 import { sliderRange } from "../../captionLayout";
+import { cn } from "@/lib/utils";
 import { getWords, intelligentSplit } from "./sliders/splitLogic";
 
 interface Props {
@@ -22,6 +23,10 @@ interface Props {
   captionLayout: CaptionLayout | null;
   /** The screen's own subject: shown under a heading, with nothing to open. */
   alwaysOpen?: boolean;
+  /** Where the words go is still being worked out: what places them is not there to be moved yet. */
+  waiting?: boolean;
+  /** Where the size control starts, when not at its usual 32. */
+  smallestSize?: number;
   /** The picture's shape, which sets the caption's size until one is chosen. */
   aspectRatio: AspectRatio;
 }
@@ -43,6 +48,8 @@ export function AdjustTextSheet({
   captionLayout,
   aspectRatio,
   alwaysOpen = false,
+  waiting = false,
+  smallestSize,
 }: Props) {
   const [isOpen, setIsOpen] = useState(false);
 
@@ -77,8 +84,10 @@ export function AdjustTextSheet({
         onChange={onSplitChange}
       />
 
+      <div className={cn("space-y-5", waiting && "invisible")}>
       <FontSizeSlider
         value={fontSize}
+        min={smallestSize}
         max={captionLayout?.largestFit}
         onChange={(n) => onTextOptionsChange({ ...textOptions, fontSize: n })}
       />
@@ -100,6 +109,7 @@ export function AdjustTextSheet({
         max={bottom.max}
         onChange={(v) => onTextOptionsChange({ ...textOptions, bottomY: v, topY: topBlock?.yPct ?? textOptions.topY })}
       />
+      </div>
     </>
   );
 

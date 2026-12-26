@@ -21,7 +21,7 @@ const photo: OverhypeDraft = {
   isPublic: false,
   splitIndex: 3,
 };
-const rex: OpeningPicture = { aiImageId: 7, imageUrl: "/pic/7", aspectRatio: "portrait", caption: { name: "Rex", pronouns: "he/him" } };
+const rex: OpeningPicture = { aiImageId: 7, imageUrl: "/pic/7", aspectRatio: "portrait", caption: { name: "Rex", pronouns: "he/him" }, boxes: null };
 /** As the caption step kept one before each picture had its own place. */
 const before = (aiImageId: number, splitIndex: number): OverhypeDraft => ({ source: { kind: "ai-picture", aiImageId, imageUrl: `/pic/${aiImageId}` }, aspectRatio: "square", captionWho: "someone", friendName: "Samantha", isPublic: false, includeWatermark: false, splitIndex });
 /** Kept by a page that is gone, as after a real reload: this page has never seen it. */

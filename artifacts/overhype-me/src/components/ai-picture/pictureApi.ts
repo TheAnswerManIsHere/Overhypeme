@@ -9,7 +9,7 @@
 import { missingOf } from "@/components/MissingItem";
 import { makingPath } from "@/lib/makingAddress";
 import type { AspectRatio } from "@/components/overhype-builder/types";
-import type { AiAccountRefusalCode } from "@workspace/api-zod";
+import type { AiAccountRefusalCode, PictureBox } from "@workspace/api-zod";
 import type { ReactionCounts, ViewerReactions } from "@workspace/api-client-react";
 import { toStorageUrl } from "@/components/overhype-builder/integration/sourceKinds";
 import type { VisibilityCopy } from "@/components/overhype-builder/copy";
@@ -260,6 +260,8 @@ export interface AiImageView {
   noIndex?: boolean;
   aiImageId?: number;
   drawnAs?: { name: string; pronouns: string | null } | null;
+  /** Where its heads and bubbles are, told to its owner alone, so its caption opens clear of them; null when that is not known. */
+  boxes?: PictureBox[] | null;
   canMakePrivate?: boolean;
   /** The owner's monthly redo for this picture (Phase 17 plan 2, C7): the server's one rule, read as it stands now. */
   redo?: AiImageRedo;

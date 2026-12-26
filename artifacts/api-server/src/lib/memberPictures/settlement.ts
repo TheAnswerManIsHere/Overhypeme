@@ -17,6 +17,7 @@ import { lockFactShared } from "../factWriteGuard";
 import { and, eq, inArray, isNotNull, isNull, lt, sql } from "drizzle-orm";
 import { asyncJobsTable, db, imagePromptAttemptsTable, userAiImagesTable, type ImagePromptAttempt } from "@workspace/db";
 import { pictureCreditState, pictureHasLedgerRow, returnedPictures, returnPictureCredit } from "../credits/pictures";
+import type { PictureBox } from "@workspace/api-zod";
 import type { Executor } from "../visualConceptOwner";
 import { logger } from "../logger";
 import { IMAGE_GENERATION_QUEUE, IMAGE_PROMPT_QUEUE, imageJobDedupeKey, promptJobDedupeKey } from "../imagePromptAttempts";
@@ -117,7 +118,7 @@ type DeliveryOutcome = "delivered" | "already_delivered" | "returned";
  * so the picture is retried (and collected, never paid for again) or, at the
  * end, failed and returned; it is never swallowed.
  */
-export async function deliverMemberPicture(attemptId: number, storedPath: string, tx: Executor, markedPath: string | null = null): Promise<DeliveryOutcome> {
+export async function deliverMemberPicture(attemptId: number, storedPath: string, tx: Executor, markedPath: string | null = null, boxes: PictureBox[] | null = null): Promise<DeliveryOutcome> {
   const attempt = await lockAttempt(attemptId, tx);
   if (!attempt || !attempt.userId) throw new Error(`member picture ${attemptId} has no owner to deliver to`);
   if (await isDelivered(attempt, tx)) return "already_delivered";
@@ -156,6 +157,7 @@ export async function deliverMemberPicture(attemptId: number, storedPath: string
           permalinkSlug: generatePermalinkSlug(),
           isPublic: attempt.memberIsPublic ?? false,
           markedPath,
+          boxes,
         }).returning({ id: userAiImagesTable.id });
         aiImageId = row!.id;
       });
