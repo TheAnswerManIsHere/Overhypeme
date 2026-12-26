@@ -154,6 +154,7 @@ test("every route to production is listed, and none can choose what runs there w
     expect([step!.if, step!["continue-on-error"]], "always, and it can fail").toEqual([undefined, undefined]);
 
     // What a session may ask of production without David is the operator's menu and nothing off it.
+    expect(askOperator({ action: "restart" }).calls, "what is on it reaches AWS").toEqual(["ecs.update_service"]);
     for (const request of [{ action: "deploy", image: "sha256:0" }, { action: "release", commit: HEAD }, { action: "delete" }, { action: "rollback", taskDefinition: "overhype:1" }, { action: "restart", image: "sha256:0" }, {}]) {
       expect(askOperator(request), `the operator refuses ${JSON.stringify(request)} and asks AWS for nothing`).toEqual({ ok: false, calls: [] });
     }

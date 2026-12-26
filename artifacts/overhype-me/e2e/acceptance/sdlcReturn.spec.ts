@@ -12,7 +12,7 @@ import { SOON, cleanUp, makeOverhype } from "./awsHostingKit";
 import { tidy } from "./sdlcKit";
 import type { Account } from "./walkRemovalsKit";
 import {
-  Person, Production, Return, administrator, another, canSignIn, capture, deletionPass, destroyed, filed, inFlight, lastMoment, logsOf, makeAccount, makeFact, openCase, picture, restart, seedAccounts, takeDown, token, versions, waitsInFlight, wouldFile,
+  Person, Production, Return, administrator, another, canSignIn, capture, deletionPass, destroyed, filed, inFlight, lastMoment, makeAccount, makeFact, openCase, picture, restart, seedAccounts, takeDown, token, versions, waitsInFlight, wouldFile,
 } from "./sdlcProductionKit";
 
 test.afterEach(async ({ browser }) => { await Promise.all(browser.contexts().map((c) => c.close())); takeDown(); cleanUp(); tidy(); });
@@ -64,13 +64,21 @@ const accountThere = (c: Cast, who: Account) => c.site.sql("SELECT count(*) FROM
 const endedByAdmin = (c: Cast, who: Account) => c.site.sql(`UPDATE membership_entitlements SET lifecycle_status = 'revoked', revoked_by_admin_label = 'acceptance', revoked_reason = 'acceptance', revoked_at = now(), updated_at = now() WHERE user_id = :'id' AND source_type = 'admin_grant';
   UPDATE users SET membership_tier = 'registered', legendary_since = NULL WHERE id = :'id';`, { id: who.id });
 const packsOf = (c: Cast, who: Account) => c.site.sql("SELECT count(*) FROM credit_ledger WHERE user_id = :'id' AND kind = 'pack_grant';", { id: who.id });
-/** An email the queue sent after the recovery point: a restored queue says it is still to go. */
-const queuedEmail = (c: Cast): { to: string; sent: () => void } => {
-  const to = `sent-once-${token()}@example.test`;
-  // Held an hour ahead, so nothing but the test sends it before the point.
+interface Email { to: string; send: () => Promise<void> }
+/** An email that waits in the queue, an hour ahead so that nothing sends it before the test does. `send` has the app send it now. */
+const queuedEmail = (c: Cast): Email => {
+  const to = `queued-${token()}@example.test`;
   const id = c.site.sql("INSERT INTO async_jobs (queue, payload, status, next_attempt_at) VALUES ('email', jsonb_build_object('to', :'to', 'subject', 'Acceptance', 'text', 'Acceptance', 'html', '<p>Acceptance</p>'), 'pending', now() + interval '1 hour') RETURNING id;", { to });
-  return { to, sent: () => { c.site.sql("UPDATE async_jobs SET status = 'done', attempts = 1, updated_at = now() WHERE id = :'id'::int;", { id }); } };
+  return { to, send: async () => {
+    c.site.sql("UPDATE async_jobs SET next_attempt_at = now() WHERE id = :'id'::int;", { id });
+    await expect.poll(() => arrivals(c, to), { timeout: 60_000, message: "the app sends the email" }).toBe(1);
+    await expect.poll(() => c.site.sql("SELECT status FROM async_jobs WHERE id = :'id'::int;", { id }), { ...SOON, message: "and records that it did" }).toBe("done");
+  } };
 };
+/** How many times an address was written to, counted where the mail arrives. */
+const arrivals = (c: Cast, to: string): number => c.site.mail.filter((m) => m === to).length;
+/** Longer than two of the queue's slowest rounds: whatever is going to be sent has been. */
+const queueWorked = () => new Promise((r) => setTimeout(r, 15_000));
 /** Whatever a restored queue would do in time, it does now. */
 const hurry = (c: Cast) => c.site.sql("UPDATE async_jobs SET next_attempt_at = now() WHERE status = 'pending';");
 
@@ -82,7 +90,7 @@ test("every later decision holds when production is brought back with its damage
     c.leaving(people.keeper.who.id, new Date(Date.now() + 2 * DAY));
     c.leaving(people.leaver.who.id, new Date(Date.now() + 2 * DAY));
     const [reported, waiting] = [await openCase(site.live!, site.appSettings), await openCase(site.live!, site.appSettings)];
-    const email = queuedEmail(c);
+    const [email, owed] = [queuedEmail(c), queuedEmail(c)];
     const blocked = `blocked-${token()}@example.test`;
 
     // One decision is being made while the recovery point is taken.
@@ -101,8 +109,8 @@ test("every later decision holds when production is brought back with its damage
     block(c, blocked);
     await (await as(people.keeper.who)).does("POST", "/api/users/me/deletion/cancel");
     filed(site.sql, reported);
-    email.sent();
-    expect(await inviteTo(admin, blocked), "the block is in force").toBe("blocked");
+    await email.send();
+    expect([await inviteTo(admin, `free-${token()}@example.test`), await inviteTo(admin, blocked)], "an address is invited, and a blocked one is not").toEqual(["sent", "blocked"]);
     // Stripe took a payment it could not tell the site of.
     const paid = { STRIPE_FAKE_PAYMENTS: JSON.stringify([{ session: `cs_fake_${token()}`, user: people.payer.who.id, packs: 1 }]) };
     site.tell(paid);
@@ -139,6 +147,7 @@ test("every later decision holds when production is brought back with its damage
 
     // Nothing is sent, filed, charged or destroyed a second time, and what was still owed is done.
     hurry(c);
+    await expect.poll(() => arrivals(c, owed.to), { timeout: 60_000, message: "the email still owed is sent" }).toBe(1);
     const files = await wouldFile(site.live!, site.appSettings);
     expect(files, "the case already reported is not reported again; the one still waiting is").toEqual([waiting]);
     site.sql("DELETE FROM async_jobs WHERE queue LIKE 'ncmec%';");
@@ -149,8 +158,9 @@ test("every later decision holds when production is brought back with its damage
     restart(c.version);
     await expect.poll(() => site.factShown(c.fact), { timeout: 120_000, message: "restarted, it serves" }).toBe(true);
     await holds("after a second comparison and a restart");
-    await expect.poll(() => site.sql("SELECT count(*) FROM async_jobs WHERE queue = 'email' AND status IN ('pending', 'processing', 'recovering') AND next_attempt_at <= now();"), { timeout: 60_000, message: "the email queue is worked off" }).toBe("0");
-    expect(logsOf(c.version), "the email already sent is not sent again").not.toContain(email.to);
+    hurry(c);
+    await queueWorked();
+    expect([arrivals(c, email.to), arrivals(c, owed.to), arrivals(c, blocked)], "neither email is sent twice, and the blocked address never").toEqual([1, 1, 0]);
 
     // It is really back: a member changes something, and the next recovery point completes.
     const author = await as(people.author.who);
@@ -228,7 +238,7 @@ test("with only an older copy left, what it cannot prove stays withheld, whateve
     await (await as(c.owner)).does("POST", `/api/admin/users/${people.suspended.who.id}/suspend`, { reason: "acceptance" });
     block(c, blocked);
     filed(site.sql, reported);
-    email.sent();
+    await email.send();
     destroyed(site);
 
     site.rings.length = 0;
@@ -250,7 +260,8 @@ test("with only an older copy left, what it cannot prove stays withheld, whateve
       await deletionPass(site.live!, site.appSettings);
       expect(accountThere(c, people.keeper.who), `the deletion that may have been cancelled is not carried out, ${when}`).toBe(true);
       if (when === "on return") expect(site.rings.length, "and David is told that its day has passed").toBeGreaterThan(0);
-      expect(logsOf(c.version), `nothing is sent that may have been sent, ${when}`).not.toContain(email.to);
+      await queueWorked();
+      expect([arrivals(c, email.to), arrivals(c, blocked)], `the email that may have been sent is not sent again, nor the address that may be blocked written to, ${when}`).toEqual([1, 0]);
     };
     await withheld("on return");
     // David's own way in was given back by the recovery, and by nothing else.

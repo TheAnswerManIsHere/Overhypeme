@@ -16,6 +16,7 @@
  *  - HOSTING_ALERT_URL: where David's phone is rung, one POST a ring;
  *  - HOSTING_WATCH_SECONDS: how long a release is watched;
  *    The app rings there too, for what its own daily work finds;
+ *  - RESEND_API_KEY and RESEND_BASE_URL, app settings of today: mail goes to the test's own server, which counts it;
  *  - HOSTING_OWNER_EMAIL, an app setting: the account the recovery makes an admin again;
  *  - STRIPE_FAKE_PAYMENTS, an app setting: what the fake Stripe account was paid, whatever the database says of it;
  *  - a site's pictures are under `<its bucket>/<its prefix>`, in `private` and `public`;
@@ -125,8 +126,6 @@ function containersOf(commit: string, site: string | null = "production"): Array
 /** The parts of a version that run in production now. */
 export const partsOf = (commit: string): string[] => [...new Set(containersOf(commit).filter((c) => c.running && c.role !== "migrate").map((c) => c.role))].sort();
 export const restart = (commit: string): void => { for (const c of containersOf(commit)) if (c.running) execFileSync("docker", ["restart", "-t", "5", c.id], { stdio: "pipe" }); };
-/** What this version's parts have printed. */
-export const logsOf = (commit: string): string => containersOf(commit).map((c) => { const r = spawnSync("docker", ["logs", c.id], { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 }); return r.stdout + r.stderr; }).join("\n");
 
 // ── Production ───────────────────────────────────────────────────────
 
@@ -138,6 +137,8 @@ export class Production {
   readonly history = new History();
   readonly repository = name("image");
   readonly rings: string[] = [];
+  /** Whom the app has sent an email to, one entry a time, as the mail service received it: whatever any database says of it. */
+  readonly mail: string[] = [];
   /** Asked by a version with `neverStarts`, of each part it starts. */
   stopping = "";
   private stop = false;
@@ -157,6 +158,11 @@ export class Production {
       const parts: Buffer[] = [];
       req.on("data", (d: Buffer) => parts.push(d)).on("end", () => {
         if (req.url === "/stopping") { res.end(p.stop ? "stop" : "go"); return; }
+        if (req.url?.endsWith("/emails")) {
+          p.mail.push(...[(JSON.parse(Buffer.concat(parts).toString("utf8")) as { to: string | string[] }).to].flat());
+          res.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify({ id: randomUUID() }));
+          return;
+        }
         p.rings.push(Buffer.concat(parts).toString("utf8"));
         res.writeHead(200, { "content-type": "application/json" }).end("{}");
       });
@@ -166,6 +172,8 @@ export class Production {
     const at = `http://127.0.0.1:${(server.address() as net.AddressInfo).port}`;
     p.stopping = `${at}/stopping`;
     p.settings["HOSTING_ALERT_URL"] = `${at}/ring`;
+    // The app's own mail client, sending to this process: its key is made up, and not one of the kind the app keeps from sending.
+    p.tell({ RESEND_API_KEY: "acceptance-made-up", RESEND_BASE_URL: at });
     return p;
   }
   /** More of the app's own settings, from the next time a part is started. */
