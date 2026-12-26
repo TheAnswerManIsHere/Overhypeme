@@ -1,17 +1,31 @@
 # When the app stops answering, AWS starts a Claude session and alerts David's
 # phone. Neither goes through the app or GitHub, so both work with the app down.
+# A load balancer with no copies of the app sends no reading at all, and AWS would go on
+# judging by the last good one for minutes. So a missing reading counts as zero copies,
+# and it takes two in a row, since one can simply be late.
 resource "aws_cloudwatch_metric_alarm" "down" {
   alarm_name          = "${local.name}-down"
   alarm_description   = "The throwaway copy of the app is not answering."
-  namespace           = "AWS/ApplicationELB"
-  metric_name         = "HealthyHostCount"
-  dimensions          = { LoadBalancer = aws_lb.app.arn_suffix, TargetGroup = aws_lb_target_group.app["api"].arn_suffix }
-  statistic           = "Maximum"
-  period              = 60
-  evaluation_periods  = 1
+  evaluation_periods  = 2
   comparison_operator = "LessThanThreshold"
   threshold           = 1
   treat_missing_data  = "breaching"
+  metric_query {
+    id          = "up"
+    expression  = "FILL(healthy, 0)"
+    label       = "Healthy copies"
+    return_data = true
+  }
+  metric_query {
+    id = "healthy"
+    metric {
+      namespace   = "AWS/ApplicationELB"
+      metric_name = "HealthyHostCount"
+      dimensions  = { LoadBalancer = aws_lb.app.arn_suffix, TargetGroup = aws_lb_target_group.app["api"].arn_suffix }
+      stat        = "Maximum"
+      period      = 60
+    }
+  }
 }
 
 resource "aws_cloudwatch_event_rule" "alarm" {
